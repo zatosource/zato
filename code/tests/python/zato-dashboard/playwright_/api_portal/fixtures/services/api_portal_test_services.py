@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from dataclasses import dataclass
 from json import dumps
+from time import sleep
 
 # Zato
 from zato.common.typing_ import list_, optional
@@ -23,6 +24,9 @@ User_ID    = 123
 Is_Manager = True
 Street     = '25 Integration Street'
 City       = 'Testville'
+
+# How long the slow service waits before it replies, in seconds
+Slow_Reply_Delay = 5.0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -148,6 +152,20 @@ class DiffingContract(Service):
         out.total_value = 10_000
 
         self.response.payload = out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class SlowReply(Service):
+    """ A service that replies only after a delay, so a relayed invocation stays in progress
+    while other requests to the portal are served.
+    """
+    name = 'api.test.openapi.slow.reply'
+
+    def handle(self) -> 'None':
+        sleep(Slow_Reply_Delay)
+        self.response.payload = dumps({'is_slow': True})
+        self.response.content_type = 'application/json'
 
 # ################################################################################################################################
 # ################################################################################################################################

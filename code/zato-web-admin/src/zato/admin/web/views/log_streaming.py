@@ -34,7 +34,7 @@ _stream_start_id = '0-0'
 # The most entries a single poll may return
 _max_entries_per_poll = 500
 
-# One client per worker process, redis-py clients are connection pools and are thread-safe
+# One client per process, redis-py clients are connection pools from which each greenlet takes a connection of its own
 _redis_client = redis.Redis(host='localhost', port=6379, db=0, decode_responses=True)
 
 # ################################################################################################################################

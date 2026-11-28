@@ -42,7 +42,7 @@ _Zombie_State = 'Z'
 def kill_process_tree(process:'any_') -> 'None':
     """ Kills a subprocess along with every descendant it spawned. The process must have been
     started with start_new_session=True, which makes it the leader of its own process group -
-    killing the group is what reaches launcher wrappers, shells, servers and gunicorn workers
+    killing the group is what reaches launcher wrappers, shells, servers and Dashboard runners
     alike, including the ones whose direct parent has already exited.
     """
     if not process:

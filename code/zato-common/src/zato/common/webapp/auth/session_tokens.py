@@ -30,8 +30,8 @@ logger = logging.getLogger(__name__)
 # The session key under which the encrypted credentials are stored
 Session_Credentials_Key = 'zato_openapi_credentials'
 
-# The key is generated once per process tree - the application is imported in the gunicorn master
-# before workers fork, so all workers share it. Restarting the application invalidates all sessions, which is desired.
+# The key is generated once, when the process imports the application, and the process serves all requests with it.
+# Restarting the application invalidates all sessions, which is desired.
 _credentials_key = Fernet.generate_key()
 _credentials_fernet = Fernet(_credentials_key)
 

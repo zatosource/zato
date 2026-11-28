@@ -128,9 +128,14 @@ def set_postgresql_no_delay(dbapi_connection:'any_', connection_record:'any_') -
     """ Turns off the delay of small TCP segments on the socket of a pg8000 connection. The driver writes a statement
     through a buffered file, so a parameter larger than its buffer leaves a final partial segment that the kernel
     holds until the server acknowledges the previous one, and the server delays that acknowledgment by up to 40 ms,
-    which adds that much to each row of a multi-row insert of message bodies.
+    which adds that much to each row of a multi-row insert of message bodies. A Unix socket has no such delay.
     """
-    dbapi_connection._usock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    sock = dbapi_connection._usock
+
+    if sock.family == socket.AF_UNIX:
+        return
+
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
 # ################################################################################################################################
 
@@ -139,8 +144,13 @@ def set_postgresql_keepalive(dbapi_connection:'any_', connection_record:'any_') 
     sends keepalive probes well before the idle limits of cloud load balancers and NAT gateways, and a connection whose
     sent data remains unacknowledged fails after a bounded time instead of waiting for the kernel's retransmission limit
     of many minutes. Behind a TCP proxy, the read timeout of the socket detects a peer that is no longer reachable.
+    A Unix socket reports a server process that exited as a closed connection, and has no options of TCP.
     """
     sock = dbapi_connection._usock
+
+    if sock.family == socket.AF_UNIX:
+        return
+
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, _keepalive_idle_seconds)
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, _keepalive_interval_seconds)
@@ -280,7 +290,11 @@ def build_connect_args_from_values(values:'stranydict') -> 'stranydict':
     # Our response to produce
     out:'stranydict' = {}
 
-    # SSL is off unless requested explicitly, which pg8000 needs to be told about,
+    # A server on the same host is reached through its Unix socket, in place of the host and port of the URL ..
+    if unix_socket := values['unix_socket']:
+        out['unix_sock'] = unix_socket
+
+    # .. SSL is off unless requested explicitly, which pg8000 needs to be told about,
     # because without a context it attempts an unverified TLS connection first ..
     if not values['ssl']:
         out['ssl_context'] = False

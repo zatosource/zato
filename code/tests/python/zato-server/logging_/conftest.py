@@ -122,7 +122,7 @@ def wait_for_log_content(server_dir:'str', file_name:'str', needle:'str', timeou
 def _kill_process(process:'subprocess.Popen | None') -> 'None':
     """ Kills a subprocess and all its descendants via its process group - the components
     are launched through wrapper scripts and shells, so terminating the direct child alone
-    would leave the actual server or gunicorn workers running.
+    would leave the actual server or the Dashboard runner running.
     """
     kill_process_tree(process)
 

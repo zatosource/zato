@@ -163,6 +163,7 @@ def _get_cache_key(config:'EnvDBConfig') -> 'strtuple':
         config.env_username,
         config.env_password,
         config.env_password_file,
+        config.env_unix_socket,
         config.env_pool_size,
         config.env_name,
         config.env_ssl,

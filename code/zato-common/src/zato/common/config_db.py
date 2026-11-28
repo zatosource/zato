@@ -49,8 +49,8 @@ _last_env_file_keys:'list' = []
 
 def refresh_env_from_file(env_path:'str') -> 'bool':
     """ Re-applies the variables from an env file when its modification time changed
-    since the last call in this process. In multi-worker deployments, e.g. the dashboard
-    under gunicorn, each worker picks a change of the file up through this call. Variables that were removed
+    since the last call in this process. Each process that reads the file, e.g. the Dashboard,
+    picks a change of the file up through this call. Variables that were removed
     from the file since the last application are deleted from the environment too. Returns True if the file was (re-)applied.
     """
     global _last_env_file_mtime, _last_env_file_keys

@@ -24,7 +24,7 @@ _ = os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'zato.common.b2b.portal.sett
 
 application = get_wsgi_application()
 
-# The URL configuration is loaded in the master process, before the workers fork.
+# The URL configuration is loaded when the process starts, before it serves the first request.
 _ = get_resolver().url_patterns
 
 # ################################################################################################################################

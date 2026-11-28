@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 class ModuleCtx:
 
     # Seconds that a kept-alive connection waits for the first bytes of its next request
-    Idle_Timeout = 60.0
+    Idle_Timeout = 15.0
 
     # Seconds that a connection waits for each further read of a request in progress
     Read_Timeout = 30.0

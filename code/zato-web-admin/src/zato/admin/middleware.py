@@ -173,7 +173,7 @@ class ZatoMiddleware:
 
     def process_request(self, req):
 
-        # A Config DB save may have landed in another gunicorn worker - re-apply the env file
+        # A Config DB save may have been made by another process - re-apply the env file
         # this process reads its audit log database configuration from when it changed.
         self._refresh_env_file()
 

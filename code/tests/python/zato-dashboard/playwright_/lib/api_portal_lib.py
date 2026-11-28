@@ -78,12 +78,14 @@ Service_Untyped    = 'api.test.openapi.untyped.echo'
 Service_Methods    = 'api.test.openapi.methods.multi'
 Service_Prestarted = 'api.test.openapi.prestarted.ping'
 Service_Diffing    = 'api.test.openapi.diffing.contract'
+Service_Slow       = 'api.test.openapi.slow.reply'
 
 Path_Typed      = '/api/test/openapi/typed/get-user'
 Path_Untyped    = '/api/test/openapi/untyped/echo'
 Path_Methods    = '/api/test/openapi/methods/multi'
 Path_Prestarted = '/api/test/openapi/prestarted/ping'
 Path_Diffing    = '/api/test/openapi/diffing/contract'
+Path_Slow       = '/api/test/openapi/slow/reply'
 
 # The file that carries all the fixture services, both at boot and during redeployments
 Fixture_Services_File_Name = 'api_portal_test_services.py'

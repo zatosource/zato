@@ -1080,7 +1080,7 @@ class Updater:
                 timeout=5
             )
 
-            process_name = 'zato.web-admin' if component_name == 'dashboard' else 'zato.{}'.format(component_name)
+            process_name = 'zato.admin.run' if component_name == 'dashboard' else 'zato.{}'.format(component_name)
 
             current_pid = os.getpid()
             logger.info('kill_orphaned_processes: current process pid is {}'.format(current_pid))
