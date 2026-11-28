@@ -13,6 +13,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.json_internal import loads
 from zato.common.rate_limiting.cidr import SlottedCIDRRule
 from zato.server.config_audit import record_service_config_change
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -82,7 +83,7 @@ class Edit(AdminService):
     """
     changes_config = True
     name = 'zato.security.tier.edit'
-    input = 'id', 'name', '-description', 'rules_json'
+    input = Int('id'), 'name', '-description', 'rules_json'
     output = 'id', 'name'
 
     def handle(self) -> 'None':
@@ -90,7 +91,7 @@ class Edit(AdminService):
         # Extract and validate the input ..
         input = self.request.input
         input.name = input.name.strip()
-        tier_id = int(input.id)
+        tier_id = input.id
         rule_dicts = _parse_and_validate_rules(input.rules_json)
 
         # .. the tier must exist ..
@@ -136,12 +137,12 @@ class Delete(AdminService):
     """ Deletes a quota tier, refusing if anything still references it.
     """
     name = 'zato.security.tier.delete'
-    input = 'id'
+    input = Int('id')
 
     def handle(self) -> 'None':
 
         # Extract the input ..
-        tier_id = int(self.request.input.id)
+        tier_id = self.request.input.id
 
         # .. a referenced tier must not be deleted ..
         referents = self.server.quota_tiers_manager.get_tier_referents(tier_id)
@@ -174,13 +175,13 @@ class SetForGroup(AdminService):
     """
     changes_config = True
     name = 'zato.security.tier.set-for-group'
-    input = 'group_id', '-quota_tier'
+    input = Int('group_id'), '-quota_tier'
 
     def handle(self) -> 'None':
 
         # Extract the input ..
         input = self.request.input
-        group_id = int(input.group_id)
+        group_id = input.group_id
         quota_tier = input.quota_tier
 
         # .. an empty tier on input means the reference is to be removed ..
@@ -210,12 +211,12 @@ class Get(AdminService):
     """ Returns details of a single quota tier.
     """
     name = 'zato.security.tier.get'
-    input = 'id'
+    input = Int('id')
 
     def handle(self) -> 'None':
 
         # Extract the input ..
-        tier_id = int(self.request.input.id)
+        tier_id = self.request.input.id
 
         # .. look the tier up ..
         tier = self.server.quota_tiers_manager.get_tier(tier_id)

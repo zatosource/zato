@@ -14,6 +14,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.json_internal import dumps, loads
 from zato.common.odb.model import SecurityBase
 from zato.common.rate_limiting.cidr import SlottedCIDRRule
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -27,13 +28,13 @@ if 0:
 
 class _RateLimitingGetBase(AdminService):
 
-    input = 'id'
+    input = Int('id')
 
     def handle(self) -> 'None':
 
         # Read the security definition ID from the request ..
         input = self.request.input
-        sec_def_id = int(input['id'])
+        sec_def_id = input['id']
 
         # .. look up the security definition in the ODB ..
         with closing(self.odb.session()) as session:
@@ -67,7 +68,7 @@ class _RateLimitingGetBase(AdminService):
 class _RateLimitingSaveBase(AdminService):
     changes_config = True
 
-    input = 'id', '-rules_json', '-quota_tier'
+    input = Int('id'), '-rules_json', '-quota_tier'
     _broker_message_type:'any_' = None
 
     def _save_opaque(self, sec_def_id:'int', to_set:'str', value:'any_', to_remove:'str') -> 'None':
@@ -97,7 +98,7 @@ class _RateLimitingSaveBase(AdminService):
 
         # Extract input parameters ..
         input = self.request.input
-        sec_def_id = int(input['id'])
+        sec_def_id = input['id']
         rules_json = input.rules_json
         quota_tier = input.quota_tier
 
@@ -159,14 +160,14 @@ class _RateLimitingSaveBase(AdminService):
 
 class _RateLimitingClearCountersBase(AdminService):
 
-    input = 'id', 'rule_index'
+    input = Int('id'), 'rule_index'
     _key_prefix_template = ''
 
     def handle(self) -> 'None':
 
         # Extract input parameters ..
         input = self.request.input
-        sec_def_id = int(input['id'])
+        sec_def_id = input['id']
         rule_index = int(input['rule_index'])
 
         # .. build the key prefix for this security definition ..

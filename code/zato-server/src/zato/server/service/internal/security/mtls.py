@@ -16,6 +16,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.odb.model import MTLSSecurity
 from zato.common.odb.query import mtls_list
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -116,7 +117,7 @@ class Edit(AdminService):
     """ Updates an mTLS definition.
     """
     changes_config = True
-    input = 'name', 'is_active', '-id', *_mtls_fields
+    input = 'name', 'is_active', Int('-id'), *_mtls_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -181,7 +182,7 @@ class Delete(AdminService):
     """ Deletes an mTLS definition.
     """
     changes_config = True
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

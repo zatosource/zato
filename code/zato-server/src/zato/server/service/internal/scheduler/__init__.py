@@ -530,7 +530,7 @@ class _CreateEdit(_SchedulerAdmin):
         '-cron_definition', '-should_ignore_existing', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
         '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
-        '-imap_conn_id', '-link_conn_type', '-link_conn_id', '-link_kind'
+        Int('-imap_conn_id'), '-link_conn_type', Int('-link_conn_id'), '-link_kind'
     output = '-id', '-name', '-cron_definition'
 
     def handle(self):
@@ -720,7 +720,7 @@ class Delete(_SchedulerAdmin):
     """
     name = _service_name_prefix + 'delete'
 
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         from contextlib import closing
@@ -783,7 +783,7 @@ class Execute(_SchedulerAdmin):
     """
     name = _service_name_prefix + 'execute'
 
-    input = 'job_id',
+    input = Int('job_id'),
 
     def handle(self):
         try:

@@ -24,7 +24,7 @@ from zato.common.odb.query import email_imap_list
 from zato.common.util.imap_scheduler import update_imap_scheduler_fields
 from zato.common.util.interval import interval_from_unit
 from zato.common.util.sql import parse_instance_opaque_attr
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 from zato.server.service.meta import CreateEditMeta, DeleteMeta, GetListMeta
 
@@ -48,7 +48,7 @@ broker_message_prefix = 'IMAP_'
 list_func = email_imap_list
 create_edit_input_optional_extra = ['server_type', AsIs('tenant_id'), AsIs('client_id'), 'filter_criteria',
     'scheduler_run_every', 'scheduler_run_unit', 'scheduler_start_date', 'scheduler_service', 'scheduler_invoke_with',
-    'scheduler_job_id', Boolean('is_audit_log_active')]
+    Int('scheduler_job_id'), Boolean('is_audit_log_active')]
 output_optional_extra = ['server_type', 'server_type_human', AsIs('tenant_id'), AsIs('client_id'), 'filter_criteria',
     'scheduler_run_every', 'scheduler_run_unit', 'scheduler_start_date', 'scheduler_service', 'scheduler_invoke_with',
     'scheduler_job_id', Boolean('is_audit_log_active')]
@@ -324,7 +324,7 @@ class ChangePassword(ChangePasswordBase):
 class Ping(AdminService):
     """ Pings an IMAP connection to check its configuration.
     """
-    input = 'id'
+    input = Int('id')
     output = '-info'
 
     def handle(self):

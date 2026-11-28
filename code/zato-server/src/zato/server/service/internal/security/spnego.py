@@ -16,6 +16,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.odb.model import SPNEGOSecurity
 from zato.common.odb.query import spnego_list
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -117,7 +118,7 @@ class Edit(AdminService):
     """ Updates a Kerberos (SPNEGO) definition.
     """
     changes_config = True
-    input = 'name', 'is_active', '-id', *_spnego_fields
+    input = 'name', 'is_active', Int('-id'), *_spnego_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -182,7 +183,7 @@ class Delete(AdminService):
     """ Deletes a Kerberos (SPNEGO) definition.
     """
     changes_config = True
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

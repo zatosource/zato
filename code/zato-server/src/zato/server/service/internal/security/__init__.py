@@ -29,7 +29,7 @@ if 0:
 class GetByID(AdminService):
     """ Returns a single security definition by its ID.
     """
-    input = 'id'
+    input = Integer('id')
     output = 'id', 'name', 'is_active', 'sec_type', \
         '-username', '-realm', '-password_type', '-proto_version', '-sig_method', Integer('-max_nonce_log')
 

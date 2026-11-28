@@ -14,11 +14,13 @@ from hashlib import pbkdf2_hmac
 import pytest
 
 # SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import Boolean, Column, Integer, MetaData, String, Table
 from sqlalchemy.orm import sessionmaker
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.db_env.engine import create_schemas
+from zato.common.test.direct_sql.seed import seed_rows
 from zato.common.test.zato_database import zato_database_engine
 from zato.common.webapp.auth.dashboard_users import is_dashboard_admin, verify_django_password
 
@@ -55,16 +57,16 @@ _hash_algorithm = 'pbkdf2_sha256'
 _salt_length = 16
 
 # The table the Dashboard keeps its users in, with only the columns the check reads.
-_auth_user_create_table = """
-create table auth_user (
-    id serial primary key,
-    username varchar(150) not null unique,
-    password varchar(128) not null,
-    is_active bool not null
-)
-"""
+_metadata = MetaData()
 
-_insert_user = 'insert into auth_user (username, password, is_active) values (:username, :password, :is_active)'
+_auth_user_table = Table(
+    'auth_user',
+    _metadata,
+    Column('id', Integer, primary_key=True),
+    Column('username', String(150), nullable=False, unique=True),
+    Column('password', String(128), nullable=False),
+    Column('is_active', Boolean, nullable=False),
+)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -96,20 +98,15 @@ def engine() -> 'iterator_[Engine]':
     disabled_hash = _django_hash(_admin_password)
 
     # .. the rows themselves ..
-    insert_statement = text(_insert_user)
-
     admin_row    = {'username':_admin_username, 'password':admin_hash, 'is_active':True}
     disabled_row = {'username':_disabled_username, 'password':disabled_hash, 'is_active':False}
     external_row = {'username':_external_username, 'password':_unusable_password_marker, 'is_active':True}
 
-    # .. and seed the database with them.
+    # .. and seed the database with them, in a table created from its metadata.
     with zato_database_engine() as engine:
 
-        with engine.begin() as connection:
-            _ = connection.execute(text(_auth_user_create_table))
-            _ = connection.execute(insert_statement, admin_row)
-            _ = connection.execute(insert_statement, disabled_row)
-            _ = connection.execute(insert_statement, external_row)
+        create_schemas(engine, (_metadata,))
+        seed_rows(engine, [(_auth_user_table, [admin_row, disabled_row, external_row])])
 
         yield engine
 

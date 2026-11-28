@@ -22,7 +22,7 @@ from zato.common.odb.model import SMTP
 from zato.common.typing_ import cast_
 from zato.common.version import get_version
 from zato.common.odb.query import email_smtp_list
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 from zato.server.service.meta import CreateEditMeta, DeleteMeta, GetListMeta
 
@@ -134,7 +134,7 @@ class ChangePassword(ChangePasswordBase):
 class Ping(AdminService):
     """ Pings an SMTP connection to check its configuration.
     """
-    input = 'id',
+    input = Int('id'),
     output = 'info',
 
     def handle(self):

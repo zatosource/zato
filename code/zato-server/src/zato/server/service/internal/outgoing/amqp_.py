@@ -145,7 +145,7 @@ class Edit(AdminService):
     changes_config = True
     name = 'zato.outgoing.amqp.edit'
 
-    input = 'id', 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
+    input = Int('id'), 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
         '-address', '-username', '-password', '-content_type', '-content_encoding', \
         '-expiration', '-subtype', AsIs('-user_id'), AsIs('-app_id')
     output = 'id', 'name'
@@ -226,7 +226,7 @@ class Delete(AdminService):
     changes_config = True
     name = 'zato.outgoing.amqp.delete'
 
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

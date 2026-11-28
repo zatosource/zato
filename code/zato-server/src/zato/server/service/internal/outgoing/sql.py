@@ -152,7 +152,7 @@ class Edit(AdminService, _SQLService):
     """ Updates an outgoing SQL connection.
     """
     changes_config = True
-    input = 'id', 'name', 'is_active', 'engine', 'host', Integer('port'), 'db_name', 'username', \
+    input = Integer('id'), 'name', 'is_active', 'engine', 'host', Integer('port'), 'db_name', 'username', \
         Integer('pool_size'), '-extra', '-audit_log'
     output = 'id', 'name', 'display_name'
 
@@ -214,7 +214,7 @@ class Delete(AdminService, _SQLService):
     """ Deletes an outgoing SQL connection.
     """
     changes_config = True
-    input = 'id',
+    input = Integer('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
@@ -247,7 +247,7 @@ class ChangePassword(ChangePasswordBase):
 class Ping(AdminService):
     """ Pings an SQL database
     """
-    input = 'id', 'should_raise_on_error'
+    input = Integer('id'), 'should_raise_on_error'
     output = '-id', '-response_time'
 
     def handle(self):

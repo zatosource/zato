@@ -21,7 +21,7 @@ from zato.common.crypto.api import CryptoManager
 from zato.common.db_env.database import dispose_database_engine, get_database_engine
 from zato.common.db_env.fence import ModuleCtx as FenceCtx
 from zato.common.test.pubsub_database import connect, get_db_mode, ModuleCtx as DatabaseModuleCtx, pubsub_db_env, \
-    PubSubDatabase, start_pubsub_database, stop_pubsub_database
+    PubSubDatabase, start_pubsub_database, stop_database_threads, stop_pubsub_database
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -123,6 +123,10 @@ def drop_test_database(env:'strstrdict') -> 'None':
     database = get_test_server()
     db_name = env[ModuleCtx.Env_Name]
 
+    # The background threads of this process that may still be working on the database stop first ..
+    stop_database_threads()
+
+    # .. and only then is the database dropped.
     _run_admin_statement(database, f'drop database {db_name} with (force)')
 
 # ################################################################################################################################

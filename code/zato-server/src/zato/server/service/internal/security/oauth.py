@@ -333,7 +333,7 @@ class GetPublicKey(AdminService):
     """ Returns the public half of a private key JWT definition's key - as PEM and as a JWK set,
     which is what authorization servers ask for when the client is registered with them.
     """
-    input = 'id'
+    input = Int('id')
     output = 'name', 'jwt_algorithm', 'key_id', 'public_key_pem', AsIs('jwks')
 
     def handle(self):

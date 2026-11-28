@@ -23,7 +23,7 @@ from zato.common.odb.query import pubsub_subscription_topic_names, pubsub_topic_
 from zato.common.pubsub.matcher import PatternMatcher
 from zato.common.pubsub.util import validate_topic_name
 from zato.common.util.sql import elems_with_opaque, parse_instance_opaque_attr, set_instance_opaque_attrs
-from zato.server.service import Boolean
+from zato.server.service import Boolean, Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -152,7 +152,7 @@ class Edit(AdminService):
     """ Updates a pub/sub topic.
     """
     changes_config = True
-    input = 'name', 'is_active', '-id', '-description', Boolean('-is_audit_log_active')
+    input = 'name', 'is_active', Int('-id'), '-description', Boolean('-is_audit_log_active')
     output = 'id', 'name'
 
     def handle(self):
@@ -247,7 +247,7 @@ class Delete(AdminService):
     """ Deletes a pub/sub topic.
     """
     changes_config = True
-    input = 'id',
+    input = Int('id'),
 
     def handle(self) -> 'None':
 

@@ -21,6 +21,7 @@ from zato.common.soap.common import SOAPFault
 from zato.common.soap.message import parse as parse_soap_message, serialize as serialize_soap_message
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.server.connection.http_soap import BadRequest
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -85,7 +86,7 @@ def _parse_key_value_params(text):
 class InvokeChannel(AdminService):
 
     name = 'zato.http-soap.invoke-channel'
-    input = 'id', '-payload', '-request_method', '-query_params', '-path_params'
+    input = Int('id'), '-payload', '-request_method', '-query_params', '-path_params'
     output = '-status_code', '-response_body', '-response_time'
 
     def handle(self):
@@ -259,7 +260,7 @@ class InvokeOutconn(AdminService):
     a SOAP one with an operation and an XML body, whose fault comes back as the fault's HTTP status, code and reason.
     """
     name = 'zato.http-soap.invoke-outconn'
-    input = 'id', '-payload', '-request_method', '-query_params', '-path_params', '-operation'
+    input = Int('id'), '-payload', '-request_method', '-query_params', '-path_params', '-operation'
     output = '-status_code', '-response_body', '-response_time'
 
     def handle(self):

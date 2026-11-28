@@ -20,7 +20,7 @@ from zato.common.util.api import utcnow
 from zato.common.util.channel import validate_channel_url_path
 from zato.common.util.gateway import mcp_service_name
 from zato.common.util.sql import parse_instance_opaque_attr, set_instance_opaque_attrs
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal.http_soap.alert_settings import alert_input, prepare_alert_settings
 from zato.server.service.internal.http_soap.common import _CreateEdit, _invocation_input, \
     _is_declarative, _normalize_retry_config, _retry_input, _validate_invocation_config
@@ -36,8 +36,8 @@ class Edit(_CreateEdit):
     """
     name = 'zato.http-soap.edit'
 
-    input = 'id', 'name', 'url_path', 'connection', \
-        '-service', '-service_id', AsIs('-security_id'), '-method', '-soap_action', '-soap_version', \
+    input = Int('id'), 'name', 'url_path', 'connection', \
+        '-service', Int('-service_id'), AsIs('-security_id'), '-method', '-soap_action', '-soap_version', \
         '-data_format', '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', \
         '-params_pri', '-timeout', '-content_type', \
         Boolean('-match_slash'), '-http_accept', \
@@ -117,7 +117,7 @@ class Edit(_CreateEdit):
 
         # Dashboard forms send the id as a string, whereas the collision check below compares it
         # against database ids, so it is an int from here on
-        input_id = int(input.id)
+        input_id = input.id
 
         with closing(self.odb.session()) as session:
 

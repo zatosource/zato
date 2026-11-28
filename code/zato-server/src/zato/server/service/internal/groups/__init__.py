@@ -273,7 +273,7 @@ class Edit(Service):
     """ Updates an existing group.
     """
     changes_config = True
-    input:'any_' = 'id', 'group_type', 'name', AsIs('-member_id_list'), '-skip_gateway_name'
+    input:'any_' = Int('id'), 'group_type', 'name', AsIs('-member_id_list'), '-skip_gateway_name'
     output:'any_' = 'id', 'name'
 
     def handle(self):
@@ -282,7 +282,7 @@ class Edit(Service):
         input = self.request.input
         member_id_list = input.get('member_id_list') or []
         skip_gateway_name = get_skip_gateway_name(input)
-        group_id = int(input.id)
+        group_id = input.id
 
         logger_groups.info('Edit.handle: id=%s, group_type=%s, name=%s, member_id_list=%s',
             input.id, input.group_type, input.name, member_id_list)
@@ -353,13 +353,13 @@ class Delete(Service):
     """ Deletes an existing group.
     """
     changes_config = True
-    input:'any_' = 'id', '-skip_gateway_name'
+    input:'any_' = Int('id'), '-skip_gateway_name'
 
     def handle(self):
 
         # Local variables
         input = self.request.input
-        group_id = int(input.id)
+        group_id = input.id
         skip_gateway_name = get_skip_gateway_name(input)
 
         logger_groups.info('Delete.handle: group_id=%s', group_id)
@@ -490,7 +490,7 @@ class EditMemberList(Service):
     """ Adds members to or removes them from a group.
     """
     changes_config = True
-    input:'any_' = 'group_action', 'group_id', AsIs('-member_id_list'), AsIs('-members'), '-skip_gateway_name'
+    input:'any_' = 'group_action', Int('group_id'), AsIs('-member_id_list'), AsIs('-members'), '-skip_gateway_name'
 
     def _get_member_id_list_from_name_list(self, member_name_list:'any_') -> 'strlist':
 
@@ -545,7 +545,7 @@ class EditMemberList(Service):
             func = self.server.groups_manager.remove_members_from_group
 
             # .. and a gateway with OAuth on keeps a bearer token definition that verifies its tokens.
-            group_id = int(input.group_id)
+            group_id = input.group_id
             skip_gateway_name = get_skip_gateway_name(input)
 
             gateway_name = find_stranded_gateway(self, group_id, [], member_id_list, False, skip_gateway_name)
@@ -561,7 +561,7 @@ class EditMemberList(Service):
         msg = {
             'action': Broker_Message_Groups.Edit_Member_List.value,
             'group_action': input.group_action,
-            'group_id': int(input.group_id),
+            'group_id': input.group_id,
             'member_id_list': member_id_list,
         }
         self.config_dispatcher.publish(msg)
@@ -569,7 +569,7 @@ class EditMemberList(Service):
         # Quota tier resolution depends on group membership, so the server re-resolves tier assignments too.
         msg = {
             'action': SECURITY.QUOTA_TIER_EDIT.value,
-            'id': int(input.group_id),
+            'id': input.group_id,
         }
         self.config_dispatcher.publish(msg)
 

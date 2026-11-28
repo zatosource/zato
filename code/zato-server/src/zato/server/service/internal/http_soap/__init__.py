@@ -18,6 +18,7 @@ from zato.common.exception import ZatoException
 from zato.common.odb.model import HTTPSOAP
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.server.connection.http_soap import BadRequest
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 from zato.server.service.internal.http_soap.common import _health_check, _HTTPSOAPService, _invocation
 from zato.server.service.internal.health_check import get_linked_job
@@ -29,7 +30,7 @@ class Delete(AdminService, _HTTPSOAPService):
     """ Deletes an HTTP/SOAP connection.
     """
     changes_config = True
-    input = '-id', '-name', '-connection', '-should_raise_if_missing'
+    input = Int('-id'), '-name', '-connection', '-should_raise_if_missing'
     output = '-details'
 
     def handle(self):
@@ -117,7 +118,7 @@ class Delete(AdminService, _HTTPSOAPService):
 class Ping(AdminService):
     """ Pings an HTTP/SOAP connection.
     """
-    input = 'id', '-ping_path'
+    input = Int('id'), '-ping_path'
     output = 'id', 'is_success', '-info'
 
     def handle(self) -> 'None':

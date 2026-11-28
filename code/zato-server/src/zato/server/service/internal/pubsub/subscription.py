@@ -430,8 +430,9 @@ class Create(AdminService):
     """ Creates a new pub/sub subscription.
     """
     changes_config = True
-    input = AsIs('topic_name_list'), '-sec_base_id', 'delivery_type', \
-        '-is_delivery_active', '-is_pub_active', '-push_type', '-rest_push_endpoint_id', '-push_service_name', '-sub_key', \
+    input = AsIs('topic_name_list'), Int('-sec_base_id'), 'delivery_type', \
+        '-is_delivery_active', '-is_pub_active', '-push_type', Int('-rest_push_endpoint_id'), '-push_service_name', \
+        '-sub_key', \
         Int('-push_batch_size')
     output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', 'created', '-sec_name', 'security', 'delivery_type', \
         AsIs('-topic_name_list'), AsIs('-topic_link_list')
@@ -624,8 +625,8 @@ class Edit(AdminService):
     """ Updates a pub/sub subscription.
     """
     changes_config = True
-    input = 'sub_key', AsIs('topic_name_list'), '-sec_base_id', 'delivery_type', \
-        '-is_delivery_active', '-is_pub_active', '-push_type', '-rest_push_endpoint_id', '-push_service_name', \
+    input = 'sub_key', AsIs('topic_name_list'), Int('-sec_base_id'), 'delivery_type', \
+        '-is_delivery_active', '-is_pub_active', '-push_type', Int('-rest_push_endpoint_id'), '-push_service_name', \
         Int('-push_batch_size')
     output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', '-sec_name', 'security', 'delivery_type', \
         AsIs('-topic_name_list'), AsIs('-topic_link_list')
@@ -815,7 +816,7 @@ class Delete(AdminService):
     changes_config = True
     skip_before_handle = True
 
-    input = '-id', '-sub_key', '-should_call_pubsub_consumer_backend', AsIs('-session')
+    input = Int('-id'), '-sub_key', '-should_call_pubsub_consumer_backend', AsIs('-session')
 
     def handle(self):
 
@@ -886,7 +887,7 @@ class _BaseModifyTopicList(AdminService):
     action = '<Action-Not-Set>'
 
     input = AsIs('topic_name_list'), '-username', '-sec_name', '-is_delivery_active', '-delivery_type', '-push_type', \
-        '-rest_push_endpoint_id', '-push_service_name', '-sub_key', Int('-push_batch_size')
+        Int('-rest_push_endpoint_id'), '-push_service_name', '-sub_key', Int('-push_batch_size')
     output = AsIs('-topic_name_list'),
 
 # ################################################################################################################################

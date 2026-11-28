@@ -18,7 +18,7 @@ from zato.common.odb.model import WSSecurity
 from zato.common.odb.query import wss_list
 from zato.common.soap.security.wss import Mode, No_X509_Operation_Message
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
-from zato.server.service import Boolean
+from zato.server.service import Boolean, Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 
 # ################################################################################################################################
@@ -195,7 +195,7 @@ class Edit(AdminService):
     """ Updates a WS-Security definition.
     """
     changes_config = True
-    input = 'name', 'is_active', 'username', 'mode', '-id', *_mode_fields
+    input = 'name', 'is_active', 'username', 'mode', Int('-id'), *_mode_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -280,7 +280,7 @@ class Delete(AdminService):
     """ Deletes a WS-Security definition.
     """
     changes_config = True
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

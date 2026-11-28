@@ -188,7 +188,7 @@ class GetByName(_Get):
 class GetByID(_Get):
     """ Returns a particular service by its ID.
     """
-    input = 'id'
+    input = Integer('id')
 
     def add_filter(self, query): # type: ignore
         return query.\
@@ -201,7 +201,7 @@ class Edit(AdminService):
     """ Updates a service.
     """
     changes_config = True
-    input = 'id', 'is_active', Integer('slow_threshold')
+    input = Integer('id'), 'is_active', Integer('slow_threshold')
     output = '-id', '-name', '-impl_name', '-is_internal', Boolean('-may_be_deleted')
 
     def handle(self):
@@ -240,7 +240,7 @@ class Delete(AdminService):
     """ Deletes a service.
     """
     changes_config = True
-    input = 'id',
+    input = Integer('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
@@ -282,7 +282,7 @@ class Delete(AdminService):
 class GetChannelList(AdminService):
     """ Returns a list of channels of a given type through which the service is exposed.
     """
-    input = 'id', 'channel_type'
+    input = Integer('id'), 'channel_type'
     output = 'id', 'name'
 
     def handle(self):
@@ -338,7 +338,7 @@ class GetChannelList(AdminService):
 class GetDeploymentInfoList(AdminService):
     """ Returns detailed information regarding the service's deployment status on each of the servers it's been deployed to.
     """
-    input = '-id', '-needs_details', Boolean('-include_internal')
+    input = Integer('-id'), '-needs_details', Boolean('-include_internal')
     output = 'server_id', 'server_name', 'service_id', 'service_name', 'fs_location', 'file_name', \
         Integer('line_number'), '-details'
 

@@ -17,6 +17,7 @@ from zato.common.exception import BadRequest, ServiceMissingException
 from zato.common.json_internal import dumps
 from zato.common.odb.model import ChannelAMQP, Service
 from zato.common.odb.query import channel_amqp_list
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -142,7 +143,7 @@ class Edit(AdminService):
     changes_config = True
     name = 'zato.channel.amqp.edit'
 
-    input = 'id', 'name', 'is_active', 'address', 'username', '-password', 'queue', \
+    input = Int('id'), 'name', 'is_active', 'address', 'username', '-password', 'queue', \
         'consumer_tag_prefix', 'service', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format', '-subtype'
     output = 'id', 'name'
 
@@ -226,7 +227,7 @@ class Delete(AdminService):
     changes_config = True
     name = 'zato.channel.amqp.delete'
 
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
