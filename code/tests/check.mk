@@ -23,6 +23,9 @@ endif
 export RESTART
 
 Zato_Check_Script := $(Zato_Tests_Dir)/python/tutorial_endpoints_check.py
+
+# The script that prints the build targets of the Rust artifacts that are older than their sources
+Zato_Rust_Build_Check_Script := $(Zato_Tests_Dir)/python/rust_build_check.py
 Zato_Saved_Default_Goal := $(.DEFAULT_GOAL)
 
 # The pytest plugin that appends each failure to /tmp/zato-test-failures.txt the moment it occurs.
@@ -43,6 +46,12 @@ export Zato_Check_Done := 1
 Zato_Check_Status := $(shell $(Zato_Test_Python) $(Zato_Check_Script) 1>&2 && echo ok)
 ifneq ($(Zato_Check_Status),ok)
 $(warning zato-check failed)
+endif
+
+# A test run against Rust artifacts older than their sources tests code that is no longer in the repository
+Zato_Stale_Rust_Builds := $(strip $(shell $(Zato_Test_Python) $(Zato_Rust_Build_Check_Script)))
+ifneq ($(Zato_Stale_Rust_Builds),)
+$(error The installed Rust artifacts are older than their sources, rebuild them with: make $(Zato_Stale_Rust_Builds))
 endif
 endif
 endif
