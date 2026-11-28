@@ -304,8 +304,12 @@ class ZatoApplication:
         unix_socket_path = os.environ.get(ModuleCtx.Env_Unix_Socket)
 
         # The worker binds the port, and the Unix domain socket if there is one, and serves until it is drained.
+        # Its connections wait for their clients without a time limit.
         bind_address = (host, port)
-        http_server = HTTPServer(bind_address, request_handler, server_software, max_msg_size, unix_socket_path)
+        idle_timeout = None
+        read_timeout = None
+        http_server = HTTPServer(
+            bind_address, request_handler, server_software, max_msg_size, unix_socket_path, idle_timeout, read_timeout)
         worker.serve(http_server)
 
 # ################################################################################################################################

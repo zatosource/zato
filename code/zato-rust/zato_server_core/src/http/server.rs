@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
 use super::accept::{AcceptCtx, accept_loop};
+use super::connection::ConnectionTimeouts;
 use super::socket::create_listen_socket;
 use super::unix_socket::{create_unix_listen_socket, remove_bound_socket_file};
 use super::{LISTENERS, PyObject, TCP_LISTENER, UNIX_LISTENER};
@@ -35,6 +36,9 @@ pub struct HTTPServer {
 
     /// Filesystem path of the Unix domain socket that the server listens on in addition to the TCP address, if configured.
     unix_socket_path: Option<String>,
+
+    /// Limits on how long each connection waits for data from its client.
+    timeouts: ConnectionTimeouts,
 }
 
 /// Greenlet that runs the accept loop of the Unix listener, together with the error that ended the loop, if any.
@@ -67,14 +71,24 @@ impl HTTPServer {
     ///
     /// `bind_address` is the `(host, port)` of the TCP listener, and `unix_socket_path`, when not `None`,
     /// is the path of the Unix domain socket that the server listens on as well.
+    ///
+    /// `idle_timeout` is the number of seconds that a kept-alive connection waits for its next request
+    /// and `read_timeout` the number of seconds that it waits for each further read of a request in progress.
+    /// A connection whose wait exceeds its timeout is closed, and `None` sets no limit.
     #[new]
-    #[pyo3(signature = (bind_address, request_handler, server_software, max_msg_size, unix_socket_path))]
+    #[pyo3(signature = (bind_address, request_handler, server_software, max_msg_size, unix_socket_path, idle_timeout, read_timeout))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "PyO3 #[new] signature is the Python constructor called from zato-server, zato-common and the tests"
+    )]
     fn new(
         bind_address: (String, u16),
         request_handler: PyObject,
         server_software: String,
         max_msg_size: usize,
         unix_socket_path: Option<String>,
+        idle_timeout: Option<f64>,
+        read_timeout: Option<f64>,
     ) -> Self {
         let (host, port) = bind_address;
         Self {
@@ -84,6 +98,10 @@ impl HTTPServer {
             port,
             max_msg_size,
             unix_socket_path,
+            timeouts: ConnectionTimeouts {
+                idle: idle_timeout,
+                read: read_timeout,
+            },
         }
     }
 
@@ -107,6 +125,7 @@ impl HTTPServer {
             request_handler: &self.request_handler,
             server_software: &self.server_software,
             max_msg_size: self.max_msg_size,
+            timeouts: self.timeouts,
         };
         let tcp_result = accept_loop(py, &TCP_LISTENER, &ctx);
 
@@ -148,6 +167,7 @@ impl HTTPServer {
         let handler_ref = self.request_handler.clone_ref(py);
         let software = self.server_software.clone();
         let max_msg_size = self.max_msg_size;
+        let timeouts = self.timeouts;
 
         let loop_error = Arc::new(Mutex::new(None));
         let greenlet_error = Arc::clone(&loop_error);
@@ -162,6 +182,7 @@ impl HTTPServer {
                     request_handler: &handler_ref,
                     server_software: &software,
                     max_msg_size,
+                    timeouts,
                 };
 
                 // The error ends the TCP loop as well, and serve_forever raises it once both loops returned

@@ -7,7 +7,7 @@ use pyo3::types::{PyCFunction, PyDict, PyTuple};
 use std::net::Ipv4Addr;
 use std::sync::atomic::Ordering::Relaxed;
 
-use super::connection::{ConnectionCtx, handle_connection};
+use super::connection::{ConnectionCtx, ConnectionTimeouts, handle_connection};
 use super::socket::{setsockopt_logged, sockaddr_in_socklen};
 use super::{GEVENT_IO_READ, Listener, ListenerKind, MAX_BATCH_ACCEPT, PyObject, UNIX_REMOTE_ADDR, UNIX_REMOTE_PORT};
 
@@ -21,6 +21,9 @@ pub(super) struct AcceptCtx<'ctx> {
 
     /// Upper bound on total request size in bytes.
     pub max_msg_size: usize,
+
+    /// Limits on how long each connection waits for data from its client.
+    pub timeouts: ConnectionTimeouts,
 }
 
 /// Connection accepted on a listening socket, with the `REMOTE_ADDR` and `REMOTE_PORT` of its requests.
@@ -151,6 +154,7 @@ fn spawn_connection(py: Python<'_>, gevent: &Bound<'_, PyModule>, connection: Ac
     let handler_ref = ctx.request_handler.clone_ref(py);
     let software = ctx.server_software.to_owned();
     let max_msg_size = ctx.max_msg_size;
+    let timeouts = ctx.timeouts;
 
     let handler = PyCFunction::new_closure(
         py,
@@ -167,6 +171,7 @@ fn spawn_connection(py: Python<'_>, gevent: &Bound<'_, PyModule>, connection: Ac
                     request_handler: &handler_ref,
                     server_software: &software,
                     max_msg_size,
+                    timeouts,
                 },
             );
             // SAFETY: connection.fd is a valid socket obtained from accept4.

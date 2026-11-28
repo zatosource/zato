@@ -93,9 +93,13 @@ def main() -> 'None':
     if has_unix_socket:
         unix_socket_path = sys.argv[ModuleCtx.Unix_Socket_Arg_Index]
 
-    # .. the server is created ..
+    # .. the server is created, with connections that wait for their clients without a time limit ..
     bind_address = (ModuleCtx.Host, port)
-    server = HTTPServer(bind_address, handle_request, ModuleCtx.Server_Software, ModuleCtx.Max_Msg_Size, unix_socket_path)
+    idle_timeout = None
+    read_timeout = None
+    server = HTTPServer(
+        bind_address, handle_request, ModuleCtx.Server_Software, ModuleCtx.Max_Msg_Size, unix_socket_path,
+        idle_timeout, read_timeout)
 
     # .. SIGTERM stops it from a greenlet of its own ..
     def on_sigterm() -> 'None':

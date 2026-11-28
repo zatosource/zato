@@ -1,0 +1,59 @@
+# -*- coding: utf-8 -*-
+
+"""
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
+
+Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
+"""
+
+# stdlib
+from importlib import metadata
+
+# gevent
+from gevent.monkey import patch_builtins, patch_thread, patch_time, patch_os, patch_queue, patch_select, \
+     patch_selectors, patch_signal, patch_socket, patch_ssl, patch_subprocess, patch_sys
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def patch_process() -> 'None':
+    """ Applies the gevent patches of the Zato server to the current process. A process calls it before it imports
+    any module that opens sockets, starts threads or sleeps, so that blocking calls yield to other greenlets.
+    """
+
+    # gevent looks up the entry points of its plugins before and after each patch, and each lookup reads
+    # the metadata of every installed distribution, so the patches select them from a single reading ..
+    all_entry_points = metadata.entry_points()
+    read_entry_points = metadata.entry_points
+
+    def select_entry_points(**params:'any_') -> 'metadata.EntryPoints':
+        out = all_entry_points.select(**params)
+        return out
+
+    metadata.entry_points = select_entry_points
+
+    # .. the patches are applied in the order that patch_all applies them ..
+    patch_os()
+    patch_time()
+    patch_thread()
+    patch_sys()
+    patch_socket()
+    patch_select()
+    patch_selectors()
+    patch_ssl()
+    patch_subprocess()
+    patch_builtins()
+    patch_signal()
+    patch_queue()
+
+    # .. and anything that looks up entry points later reads the distributions installed at that time.
+    metadata.entry_points = read_entry_points
+
+# ################################################################################################################################
+# ################################################################################################################################
