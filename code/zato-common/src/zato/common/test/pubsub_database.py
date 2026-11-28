@@ -120,7 +120,8 @@ _name_suffix_length = 8
 
 # The settings of the PostgreSQL containers. The WAL is sized for the write volume of pub/sub and compressed,
 # backends hand their writes to the kernel every 256 kB, a vacuum reuses a buffer of its ring only after the WAL
-# of its page is flushed, and autovacuum is sized for tables in which every row is inserted, updated and deleted.
+# of its page is flushed, autovacuum is sized for tables in which every row is inserted, updated and deleted,
+# and a commit waits up to 1 ms before its WAL flush while at least 2 other transactions are active, so that their commits share it.
 _postgresql_settings = [
     'max_connections=300',
     'shared_buffers=2GB',
@@ -130,6 +131,8 @@ _postgresql_settings = [
     'wal_compression=lz4',
     'checkpoint_timeout=15min',
     'checkpoint_completion_target=0.9',
+    'commit_delay=1000',
+    'commit_siblings=2',
     'backend_flush_after=256kB',
     'vacuum_buffer_usage_limit=256MB',
     'autovacuum_max_workers=6',
@@ -139,6 +142,11 @@ _postgresql_settings = [
     'shared_preload_libraries=pg_stat_statements',
     'pg_stat_statements.track=all',
 ]
+
+# How many WAL segments of 16 MB the initialization of a container writes before its first start. The shutdown checkpoint
+# of the initialization recycles them, within min_wal_size, so that the tests write into recycled segments, as a database
+# in steady state does, instead of creating and zero-filling a segment on each switch.
+_wal_segments_prepared = 192
 
 # The diagnostics of the containers, which change nothing in how the database writes or commits.
 _postgresql_diagnostics = [
@@ -408,6 +416,28 @@ def _prepare_database(database:'PubSubDatabase', label:'str') -> 'None':
 
 # ################################################################################################################################
 
+def _write_wal_script(path:'str') -> 'None':
+    """ Writes the init script that fills the given number of WAL segments, each with one logical message
+    followed by a switch to the next segment.
+    """
+    statements = [
+        'do $$',
+        'begin',
+        f'    for segment in 1..{_wal_segments_prepared} loop',
+        "        perform pg_logical_emit_message(false, 'zato.test.wal-prepare', '');",
+        '        perform pg_switch_wal();',
+        '    end loop;',
+        'end $$;',
+        '',
+    ]
+
+    script = '\n'.join(statements)
+
+    with open(path, 'w') as script_file:
+        _ = script_file.write(script)
+
+# ################################################################################################################################
+
 def get_standby_container_name(database:'PubSubDatabase') -> 'str':
     out = f'{database.container_name}-standby'
     return out
@@ -523,6 +553,11 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
         command.extend(['-e', 'POSTGRES_PASSWORD=' + out.password])
         command.extend(['-e', 'POSTGRES_DB=' + ModuleCtx.DB_Name])
         command.extend(['-p', f'{out.port}:5432'])
+
+    # .. the initialization writes the WAL segments that the tests reuse ..
+    wal_script = os.path.join(out.work_dir, 'wal-prepare.sql')
+    _write_wal_script(wal_script)
+    command.extend(['-v', f'{wal_script}:/docker-entrypoint-initdb.d/9-wal-prepare.sql:ro'])
 
     # .. the TLS modes accept TCP connections over TLS only ..
     if mode in _tls_modes:
