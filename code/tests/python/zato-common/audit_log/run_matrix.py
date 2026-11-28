@@ -10,26 +10,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import subprocess
 import sys
-from shutil import rmtree
-from tempfile import mkdtemp
-
-sys.path.insert(0, os.path.dirname(__file__))
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'lib')))
 
 # Zato
-from conftest import ModuleCtx as ConftestCtx
-from certificates import generate_certificates
-from live_sql.containers import start_postgresql, stop_container
-from live_sql.env import build_env
+from zato.common.test.pubsub_database import ModuleCtx as DatabaseModuleCtx, PubSubDBMode
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from live_sql.containers import DatabaseServer
     from zato.common.typing_ import stranydict, strlist
-
-    DatabaseServer = DatabaseServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -54,19 +43,16 @@ _ui_test_files = (
 # Where the Playwright test files live
 _ui_test_dir = os.path.join(_base_dir, 'code', 'tests', 'python', 'zato-dashboard', 'playwright_')
 
-# The unit test files that write to the audit log directly, run against every backend as well
+# The unit test files that write to the audit log directly, run against every database mode as well
 _unit_test_files = (
-    os.path.join(_base_dir, 'code', 'zato-server', 'test', 'zato', 'connection', 'test_email_imap.py'),
+    os.path.join(_base_dir, 'code', 'tests', 'python', 'zato-server', 'email_imap_audit', 'test_imap_audit.py'),
 )
 
 # The pytest cache directory for the matrix runs
 _cache_dir = os.path.join(_base_dir, 'code', 'tests', '.pytest_cache_audit_log_ui')
 
-# The database users inside the containers must be able to traverse into the certificate directory
-_certificate_dir_mode = 0o755
-
-# The backends every UI test runs against, in this order
-_backend_names = ('postgresql', 'postgresql-ssl')
+# The database modes every test runs against, in this order
+_modes = (PubSubDBMode.PostgreSQL, PubSubDBMode.PostgreSQL_TLS)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -104,82 +90,41 @@ def _run_unit_tests(env:'stranydict') -> 'int':
 
 def main() -> 'None':
     """ Runs every audit log test - the dashboard UI ones and the unit ones that write
-    to the audit log directly - against every backend: PostgreSQL, both plain
-    and TLS-required. The UI tests create their own
-    server and dashboard which inherit the Zato_Database_* variables set here.
+    to the audit log directly - against every database mode: PostgreSQL, both plain
+    and TLS-required. Each test process starts the PostgreSQL server of the mode
+    that Zato_Test_PubSub_DB_Mode selects, and the server and dashboard of the UI tests
+    inherit the Zato_Database_* variables of the database of the test.
     """
-
-    # Certificates for the TLS-required containers
-    certificate_dir = mkdtemp(prefix='zato-audit-log-certificates-')
-    os.chmod(certificate_dir, _certificate_dir_mode)
-    certificates = generate_certificates(certificate_dir)
-
-    # Containers are started once and reused by both their plain and TLS matrix passes
-    servers:'stranydict' = {}
     failed:'strlist' = []
 
-    try:
-        servers['postgresql'] = start_postgresql(
-            container_name=ConftestCtx.PostgreSQL_Container,
-            port=ConftestCtx.PostgreSQL_Port,
-            username=ConftestCtx.Username,
-            password=ConftestCtx.Password,
-            db_name=ConftestCtx.DB_Name,
-            needs_ssl=False,
-        )
-        servers['postgresql-ssl'] = start_postgresql(
-            container_name=ConftestCtx.PostgreSQL_SSL_Container,
-            port=ConftestCtx.PostgreSQL_SSL_Port,
-            username=ConftestCtx.Username,
-            password=ConftestCtx.Password,
-            db_name=ConftestCtx.DB_Name,
-            needs_ssl=True,
-            certificates=certificates,
-        )
+    for mode in _modes:
 
-        # The per-backend environments the components are restarted with
-        backend_env:'stranydict' = {
-            'postgresql': build_env(servers['postgresql'].details),
-            'postgresql-ssl': build_env(servers['postgresql-ssl'].details),
-        }
+        print(f'Audit log matrix: running against {mode}', flush=True)
 
-        for backend_name in _backend_names:
+        env = dict(os.environ)
+        env['ZATO_TEST_BASE_DIR'] = _base_dir
+        env[DatabaseModuleCtx.Env_Mode] = mode
 
-            print(f'Audit log matrix: running against {backend_name}', flush=True)
+        # The unit tests write to the database from the pytest process itself ..
+        unit_return_code = _run_unit_tests(env)
 
-            env = dict(os.environ)
-            env['ZATO_TEST_BASE_DIR'] = _base_dir
-            env.update(backend_env[backend_name])
+        if unit_return_code:
+            failed.append(f'{mode} (unit)')
+            print(f'Audit log matrix: {mode} unit tests failed with code {unit_return_code}', flush=True)
 
-            # The unit tests write to the backend from the pytest process itself ..
-            unit_return_code = _run_unit_tests(env)
+        # .. while the UI tests spawn their own server and dashboard.
+        ui_return_code = _run_ui_tests(env)
 
-            if unit_return_code:
-                failed.append(f'{backend_name} (unit)')
-                print(f'Audit log matrix: {backend_name} unit tests failed with code {unit_return_code}', flush=True)
-
-            # .. while the UI tests spawn their own server and dashboard which inherit the variables.
-            ui_return_code = _run_ui_tests(env)
-
-            if ui_return_code:
-                failed.append(f'{backend_name} (ui)')
-                print(f'Audit log matrix: {backend_name} UI tests failed with code {ui_return_code}', flush=True)
-
-    finally:
-
-        # Stop all the containers no matter what happened above ..
-        for server in servers.values():
-            stop_container(server.container_name)
-
-        # .. and delete the throwaway certificates.
-        rmtree(certificate_dir, ignore_errors=True)
+        if ui_return_code:
+            failed.append(f'{mode} (ui)')
+            print(f'Audit log matrix: {mode} UI tests failed with code {ui_return_code}', flush=True)
 
     if failed:
         failed_names = ', '.join(failed)
-        print(f'Audit log matrix: failed backends: {failed_names}', flush=True)
+        print(f'Audit log matrix: failed modes: {failed_names}', flush=True)
         sys.exit(1)
 
-    print('Audit log matrix: all backends passed', flush=True)
+    print('Audit log matrix: all modes passed', flush=True)
 
 # ################################################################################################################################
 

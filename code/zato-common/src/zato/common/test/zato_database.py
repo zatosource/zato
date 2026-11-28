@@ -51,6 +51,11 @@ class ModuleCtx:
     # The environment variable with the name of the Zato database
     Env_Name = 'Zato_Database_Name'
 
+    # The environment variable that turns TLS on for the Zato database, and its value for a server without TLS,
+    # which overrides a value inherited from the environment of the process or from any of its aliases
+    Env_SSL = 'Zato_Database_SSL'
+    SSL_Off = 'false'
+
     # The prefix of the directory with the generation file of each database
     Generation_Dir_Prefix = 'zato_test_generation_'
 
@@ -110,7 +115,8 @@ def create_test_database() -> 'strstrdict':
 
     _run_admin_statement(database, f'create database {db_name} owner {DatabaseModuleCtx.Username}')
 
-    out = dict(database.env)
+    out = {ModuleCtx.Env_SSL: ModuleCtx.SSL_Off}
+    out.update(database.env)
     out[ModuleCtx.Env_Name] = db_name
 
     return out
