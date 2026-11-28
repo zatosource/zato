@@ -963,35 +963,62 @@ Zato_Test_PubSub_Plain          := -m pytest -W ignore::DeprecationWarning
 Zato_Test_PubSub_Gevent         := -m gevent.monkey --module pytest -W ignore::DeprecationWarning
 Zato_Test_PubSub_Gevent_Process := -m gevent.monkey --module pytest -W "ignore:This process:DeprecationWarning"
 
-Zato_Test_Step_Runner_pubsub-core := $(Zato_Test_PubSub_Plain)
-Zato_Test_Step_Tests_pubsub-core  := \
+# The unit tests of pub/sub, which require neither a database nor a server.
+Zato_Test_Step_Runner_pubsub-unit := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-unit  := \
 	$(CURDIR)/code/tests/python/zato-common/pubsub/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_service/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_service_subscriber/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_push/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_cleanup/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_combined/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_concurrent/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_push/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_ack_atomicity/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_cli/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_endpoint_delete/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_new_sub/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_sec_delete/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_sec_edit/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_edit/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_delete/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_delete_mismatch/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_subscribe_atomic/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_perm_edit/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_delete/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_delete_atomic/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_rename/ \
-	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_rename_atomic/ \
+	$(CURDIR)/code/tests/python/zato-common/pubsub_encoding/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_services/ \
+	$(CURDIR)/code/tests/python/zato-server/service/test_service_publish.py
+
+# The atomicity and consistency of concurrent operations on a live server - acknowledgements, subscriptions,
+# deletions, renames and clears during publications - each directory on a server of its own.
+Zato_Test_Step_Runner_pubsub-atomicity := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-atomicity  := \
 	$(CURDIR)/code/tests/python/zato-server/pubsub_unsub_atomic/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_concurrent/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_rename_atomic/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_ack_atomicity/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_subscribe_atomic/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_delete_atomic/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_new_sub/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_delete_mismatch/
+
+# The retries, the recovery from outages of the subscribers, the expiry and the cleanup of messages on a live server,
+# and the invalidation of the payload cache.
+Zato_Test_Step_Runner_pubsub-retry := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-retry  := \
+	$(CURDIR)/code/tests/python/zato-common/pubsub_payload_cache/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_cleanup/ \
 	$(CURDIR)/code/tests/python/zato-server/pubsub_publish_retry/ \
-	$(CURDIR)/code/tests/python/zato-common/pubsub_payload_cache/
+	$(CURDIR)/code/tests/python/zato-server/pubsub_push/
+
+# The administration of topics, subscriptions, endpoints, security definitions and queues on a live server.
+Zato_Test_Step_Runner_pubsub-admin := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-admin  := \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_push/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue_combined/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_endpoint_delete/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_delete/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_sec_edit/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_sec_delete/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_perm_edit/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_rename/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_service_subscriber/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_sub_edit/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_topic_delete/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_cli/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_clear_queue/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_service/
+
+# The live tests of push encoding and of the order-to-cash chain, whose unit tests run in pubsub-unit.
+Zato_Test_Step_Runner_pubsub-push-encoding := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-push-encoding  := $(CURDIR)/code/tests/python/zato-server/pubsub_push_encoding/
+
+Zato_Test_Step_Runner_pubsub-services-live := $(Zato_Test_PubSub_Plain)
+Zato_Test_Step_Tests_pubsub-services-live  := \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_services_live/ \
+	$(CURDIR)/code/tests/python/zato-server/pubsub_services_entry_points/
 
 Zato_Test_Step_Runner_pubsub-encoding := $(Zato_Test_PubSub_Plain)
 Zato_Test_Step_Tests_pubsub-encoding  := \
@@ -1040,8 +1067,7 @@ Zato_Test_Step_Tests_pubsub-config-store  := \
 	$(CURDIR)/code/tests/python/zato-server/config_store/test_pubsub_topic.py \
 	$(CURDIR)/code/tests/python/zato-server/config_store/test_pubsub_subscription.py \
 	$(CURDIR)/code/tests/python/zato-server/config_store/test_pubsub_permission.py \
-	$(CURDIR)/code/tests/python/zato-server/config_store/test_pubsub_permission_revoke.py \
-	$(CURDIR)/code/tests/python/zato-server/service/test_service_publish.py
+	$(CURDIR)/code/tests/python/zato-server/config_store/test_pubsub_permission_revoke.py
 
 Zato_Test_Step_Runner_pubsub-backend := $(Zato_Test_PubSub_Gevent_Process)
 Zato_Test_Step_Tests_pubsub-backend  := \
@@ -1068,14 +1094,21 @@ Zato_Test_Step_Tests_pubsub-outgoing  := \
 Zato_Test_Step_Runner_pubsub-outgoing-live := $(Zato_Test_PubSub_Plain)
 Zato_Test_Step_Tests_pubsub-outgoing-live  := $(CURDIR)/code/tests/python/zato-server/pubsub_outgoing/
 
-# The steps of test-pubsub in the order they run, the step of exactly-once delivery, which runs its own walk, last,
-# and the step that the target is currently on.
-Zato_Test_PubSub_Steps := sql-conformance-static sql-conformance-engines \
-	pubsub-core pubsub-encoding pubsub-services pubsub-failover pubsub-replication pubsub-faults \
-	$(foreach mode,$(Zato_Test_PubSub_Managed_Modes),pubsub-managed-$(mode)) \
-	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-stability-$(mode)) \
+# The steps of test-pubsub in the order they run - the durability and consistency checks without a database first,
+# the other tests without a database next, then the durability and consistency checks on live databases and servers,
+# then the other tests on live databases and servers, and the failovers, the faults and the load last.
+# The step of exactly-once delivery, which runs its own walk, runs between the early and the late steps.
+Zato_Test_PubSub_Steps := sql-conformance-static pubsub-outgoing \
+	pubsub-unit \
+	pubsub-delivery pubsub-backend pubsub-atomicity pubsub-retry sql-conformance-engines \
+	pubsub-admin pubsub-push-encoding pubsub-config-store \
 	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-subscription-flags-$(mode)) \
-	pubsub-config-store pubsub-backend pubsub-delivery pubsub-outgoing pubsub-outgoing-live
+	pubsub-services-live pubsub-outgoing-live \
+	pubsub-failover pubsub-replication
+Zato_Test_PubSub_Late_Steps := \
+	$(foreach mode,$(Zato_Test_PubSub_Managed_Modes),pubsub-managed-$(mode)) \
+	pubsub-faults \
+	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-stability-$(mode))
 Zato_Test_PubSub_Exactly_Once_Step := pubsub-exactly-once
 Zato_Test_PubSub_Resume_File       := $(CURDIR)/code/tests/.test-pubsub-resume
 
@@ -1096,8 +1129,12 @@ test-pubsub: ## Every pub/sub functional test - core, SQL and outgoing delivery,
 		echo ">>> Resuming from $$resume" $(Zato_Log); \
 	fi; \
 	$(foreach step,$(Zato_Test_PubSub_Steps),$(call Zato_Test_Step,$(step),$(Zato_Test_PubSub_Resume_File))) \
-	[ -n "$$first_failed" ] || echo "$(Zato_Test_PubSub_Exactly_Once_Step)" > $(Zato_Test_PubSub_Resume_File); \
-	$(MAKE) test-pubsub-exactly-once $(Zato_Log) || first_failed=$${first_failed:-$(Zato_Test_PubSub_Exactly_Once_Step)}; \
+	if [ -z "$$resume" ] || [ "$$resume" = "$(Zato_Test_PubSub_Exactly_Once_Step)" ]; then \
+		resume=''; \
+		[ -n "$$first_failed" ] || echo "$(Zato_Test_PubSub_Exactly_Once_Step)" > $(Zato_Test_PubSub_Resume_File); \
+		$(MAKE) test-pubsub-exactly-once $(Zato_Log) || first_failed=$${first_failed:-$(Zato_Test_PubSub_Exactly_Once_Step)}; \
+	fi; \
+	$(foreach step,$(Zato_Test_PubSub_Late_Steps),$(call Zato_Test_Step,$(step),$(Zato_Test_PubSub_Resume_File))) \
 	$(call Zato_Test_Walk_End,$(Zato_Test_PubSub_Resume_File))
 	$(Zato_Target_Status)
 
