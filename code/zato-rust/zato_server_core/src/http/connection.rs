@@ -9,9 +9,7 @@ use pyo3::types::{PyBytes, PyDict};
 
 use super::headers::set_header;
 use super::io::{GeventLoop, fd_read, fd_write_all, header_value_eq, parse_content_length};
-use super::response::{
-    KEEP_ALIVE_TOKEN, PyHeaders, ResponseParts, build_response, build_response_headers_only, close_body_iterator,
-};
+use super::response::{KEEP_ALIVE_TOKEN, PyHeaders, ResponseParts, build_response, build_response_headers_only, close_body_iterator};
 use super::{MAX_HEADERS, PyObject};
 
 /// Limits on how long a connection waits for data from its client.

@@ -41,7 +41,7 @@ from zato.common.test.zato_database import use_process_database
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anylist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -467,7 +467,7 @@ def check_no_log_errors(zato_server:'anydict', billing_config:'anydict', request
 
     # Record the current size of each log file before the test runs ..
     log_dir = os.path.join(server_dir, 'logs')
-    offsets = {} # type: dict
+    offsets:'anydict' = {}
 
     log_files = glob.glob(os.path.join(log_dir, '*.log'))
     for log_file in log_files:
@@ -477,7 +477,7 @@ def check_no_log_errors(zato_server:'anydict', billing_config:'anydict', request
     yield
 
     # .. after the test, scan for new ERROR or WARNING lines ..
-    problems = [] # type: list
+    problems:'anylist' = []
 
     for log_file, offset in offsets.items():
 

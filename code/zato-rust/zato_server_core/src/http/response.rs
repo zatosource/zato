@@ -462,8 +462,14 @@ mod tests {
             build_response(&parts, &mut buf).expect("should serialize response");
 
             let output = String::from_utf8_lossy(&buf);
-            assert!(output.contains("set-cookie: sessionid=abc123; HttpOnly; Path=/\r\n"), "must write the first cookie");
-            assert!(output.contains("set-cookie: csrftoken=def456; Path=/\r\n"), "must write the second cookie");
+            assert!(
+                output.contains("set-cookie: sessionid=abc123; HttpOnly; Path=/\r\n"),
+                "must write the first cookie"
+            );
+            assert!(
+                output.contains("set-cookie: csrftoken=def456; Path=/\r\n"),
+                "must write the second cookie"
+            );
         });
     }
 
@@ -528,7 +534,11 @@ body = Body()
             let body = locals.get_item("body").expect("should look up the body").expect("body must exist");
             close_body_iterator(&body).expect("should close the body iterator");
 
-            let is_closed: bool = body.getattr("is_closed").expect("should read the flag").extract().expect("must be a bool");
+            let is_closed: bool = body
+                .getattr("is_closed")
+                .expect("should read the flag")
+                .extract()
+                .expect("must be a bool");
             assert!(is_closed, "must close the body iterator");
         });
     }

@@ -12,7 +12,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
 from http.client import OK
 from json import dumps, loads
 from typing import Generator
@@ -31,6 +30,9 @@ from zato.common.test.reservation import PortInUse, start_on_reserved_port  # no
 
 # Live environment
 from live_environment.quickstart import Host, ZatoEnvironment  # noqa: E402
+
+# This suite
+from dashboard_ctx import DashboardCtx  # noqa: E402
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,18 +66,6 @@ class ModuleCtx:
 
     # The output of the Dashboard process, read when it does not start
     Output_File = 'dashboard-output.log'
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-@dataclass(init=False)
-class DashboardCtx:
-    """ A Dashboard started with zato start --fg in a quickstart environment of its own.
-    """
-    port: 'int'
-    dashboard_dir: 'str'
-    pidfile_path: 'str'
-    process: 'any_'
 
 # ################################################################################################################################
 # ################################################################################################################################

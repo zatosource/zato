@@ -599,8 +599,8 @@ def logged_in_page(
 
     # .. listen for page crashes and unexpected closes, buffering the events so they
     # are only logged during teardown, and only for tests that failed ..
-    _close_reasons = [] # type: list
-    _close_events = [] # type: list
+    _close_reasons:'anylist' = []
+    _close_events:'anylist' = []
 
     def _on_page_crash() -> 'None':
         _close_reasons.append('PAGE_CRASH')
@@ -786,7 +786,7 @@ def check_no_log_errors(checked_log_dirs:'anylist', request:'any_') -> 'any_':
     """
 
     # Record the current size of each log file before the test runs ..
-    offsets = {} # type: dict
+    offsets:'anydict' = {}
 
     for label, log_dir in checked_log_dirs:
         log_files = glob.glob(os.path.join(log_dir, '*.log'))
@@ -797,7 +797,7 @@ def check_no_log_errors(checked_log_dirs:'anylist', request:'any_') -> 'any_':
     yield
 
     # .. after the test, scan for new ERROR or WARNING lines ..
-    problems = [] # type: list
+    problems:'anylist' = []
 
     for (label, log_file), offset in offsets.items():
 

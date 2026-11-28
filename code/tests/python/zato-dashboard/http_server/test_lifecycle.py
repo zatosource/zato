@@ -25,7 +25,7 @@ from live_environment.quickstart import Host
 
 if 0:
     from zato.common.typing_ import anydict
-    from conftest import DashboardCtx
+    from dashboard_ctx import DashboardCtx
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -37,8 +37,8 @@ _Max_Allowed_Seconds = 5.0
 
 class TestLiveFormUpdatesWorkerPinning:
     """ With two create dialogs open in two tabs, the dashboard must still serve further requests immediately.
-    Each open dialog runs the live form updates mechanism, so if that mechanism pins a worker,
-    two dialogs exhaust the two sync gunicorn workers and every other request starves.
+    Each open dialog runs the live form updates mechanism, and the single Dashboard process serves each request
+    in a greenlet of its own, so a mechanism that blocked the process would starve every other request.
     """
 
     def test_requests_are_served_while_two_dialogs_are_open(

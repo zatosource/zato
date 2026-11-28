@@ -18,7 +18,7 @@ from zato.common.crypto.api import CryptoManager
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anylist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -139,7 +139,7 @@ class TestLogStreamingDelivery:
         server_dir = zato_dashboard['server_dir']
 
         # Console lines rendered by the log streaming mechanism
-        rendered_lines = [] # type: list
+        rendered_lines:'anylist' = []
 
         def _on_console(message:'any_') -> 'None':
             rendered_lines.append(message.text)

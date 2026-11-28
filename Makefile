@@ -659,7 +659,7 @@ test-server-fuzz: ## Server property, fuzz and mutation tests.
 
 test-rest: ## REST channel and outgoing audit log tests.
 	$(Zato_Log_Reset)
-	-$(ZATO_PY) -m pytest \
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/http_soap/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_rest -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
@@ -1604,6 +1604,7 @@ test-openapi: ## Offline OpenAPI tests - the type mapping of models and annotati
 		$(CURDIR)/code/tests/python/zato-openapi/generator/ \
 		$(CURDIR)/code/tests/python/zato-openapi/portal_client/ \
 		$(CURDIR)/code/tests/python/zato-server/api_portal/ \
+		$(CURDIR)/code/tests/python/zato-common/wsgi_handler/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_openapi -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
@@ -1939,6 +1940,10 @@ test-ui: ## Every dashboard test - the UI kit, the sign-in of Dashboard users, t
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-dashboard/middleware_client/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_middleware_client -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/http_server/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_dashboard_http_server -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	-$(ZATO_PY) $(CURDIR)/code/tests/python/zato-common/audit_log/run_matrix.py $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
