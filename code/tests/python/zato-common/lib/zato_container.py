@@ -12,6 +12,7 @@ import subprocess
 import time
 
 # Zato
+from zato.common.test.progress import report, WaitProgress
 from zato_links.finder import get_link_directories
 
 # local
@@ -74,6 +75,9 @@ def get_docker_repository_directory() -> 'str':
 def build_image() -> 'None':
     """ Builds the image, which takes only as long as the layers that changed since the previous build.
     """
+    report(f'Building the image {Image_Name}')
+    start_time = time.monotonic()
+
     _ = run_command([
         'docker', 'build', '--quiet',
         '--tag', Image_Name,
@@ -82,6 +86,9 @@ def build_image() -> 'None':
         '--build-arg', f'Zato_Group_ID={os.getgid()}',
         _image_directory,
     ], _build_timeout)
+
+    elapsed = time.monotonic() - start_time
+    report(f'The image {Image_Name} was built in {elapsed:.1f} s')
 
 # ################################################################################################################################
 
@@ -126,6 +133,7 @@ def start_container(container_name:'str', mounts:'strstrdict', run_options:'strt
 
     command.append(Image_Name)
 
+    report(f'Starting container {container_name} from {Image_Name}')
     _ = run_command(command)
 
 # ################################################################################################################################
@@ -135,6 +143,7 @@ def wait_until_started(container_name:'str') -> 'None':
     and fails with the container's output if the container stops or the time runs out.
     """
     deadline = time.monotonic() + Start_Timeout
+    progress = WaitProgress(f'container {container_name} to start every component')
 
     while True:
         result = subprocess.run(['docker', 'logs', container_name], capture_output=True, text=True)
@@ -142,6 +151,7 @@ def wait_until_started(container_name:'str') -> 'None':
 
         # Stop as soon as the entrypoint is done ..
         if _ready_text in output:
+            progress.finish(f'Container {container_name} started every component')
             return
 
         # .. or fail if the container is gone ..
@@ -153,6 +163,7 @@ def wait_until_started(container_name:'str') -> 'None':
         if time.monotonic() >= deadline:
             raise Exception(f'Container `{container_name}` did not start within {Start_Timeout}s, output:\n{output}')
 
+        progress.update()
         time.sleep(_start_poll_interval)
 
 # ################################################################################################################################

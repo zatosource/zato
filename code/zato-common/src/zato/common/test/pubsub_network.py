@@ -16,6 +16,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import subprocess
 
+# Zato
+from zato.common.test.progress import report
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -51,6 +54,7 @@ def ensure_net_image() -> 'None':
 
     if result.returncode != 0:
         dockerfile = _net_dockerfile.encode('utf8')
+        report(f'Building the image {_net_image}')
         _ = subprocess.run(['docker', 'build', '-t', _net_image, '-'], input=dockerfile, capture_output=True, check=True)
 
 # ################################################################################################################################

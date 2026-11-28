@@ -31,6 +31,7 @@ from zato.common.crypto.api import CryptoManager
 from zato.common.test.pubsub_bouncer import Bouncer_Port, start_bouncer
 from zato.common.test.local_postgresql import get_cluster_env, LocalCluster, start_local_cluster, stop_local_cluster
 from zato.common.test.pubsub_certs import Chain_Plain, generate_certificates
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_network import add_round_trip_time
 from zato.common.test.pubsub_profile import get_host_name, get_profile_settings, Instance_Port, Managed_Profiles, \
      session_dns, write_roles_script
@@ -360,15 +361,18 @@ def _wait_until_ready(database:'PubSubDatabase', host:'str'='', port:'int'=0) ->
     """ Waits until the database of a container accepts connections from the host.
     """
     deadline = time.monotonic() + _ready_timeout
+    progress = WaitProgress(f'container {database.container_name} to accept connections')
 
     while True:
         try:
             connection = connect(database, host, port)
             connection.close()
+            progress.finish(f'Container {database.container_name} accepts connections')
             return
         except Exception:
             if time.monotonic() > deadline:
                 raise
+            progress.update()
             time.sleep(_ready_poll_interval)
 
 # ################################################################################################################################
@@ -671,6 +675,7 @@ def _run_container(database:'PubSubDatabase', image:'str') -> 'None':
     for setting in database.settings:
         command.extend(['-c', setting])
 
+    report(f'Starting container {database.container_name} from {image}, {_wal_segments_prepared} WAL segments prepared')
     _ = subprocess.run(command, check=True, capture_output=True)
 
 # ################################################################################################################################
@@ -712,6 +717,8 @@ def replace_container(database:'PubSubDatabase', image:'str'='', extra_settings:
     if not image:
         image = ModuleCtx.PostgreSQL_Image
 
+    report(f'Replacing container {database.container_name}, with {downtime_seconds} s of downtime')
+
     _ = subprocess.run(['docker', 'stop', database.container_name], check=True, capture_output=True)
     time.sleep(downtime_seconds)
     _ = subprocess.run(['docker', 'rm', '-f', '-v', database.container_name], check=True, capture_output=True)
@@ -732,6 +739,7 @@ def replace_container(database:'PubSubDatabase', image:'str'='', extra_settings:
 def stop_container(database:'PubSubDatabase') -> 'None':
     """ Stops the container of a database gracefully, with its data left in place.
     """
+    report(f'Stopping container {database.container_name}')
     _ = subprocess.run(['docker', 'stop', database.container_name], check=True, capture_output=True)
 
 # ################################################################################################################################
@@ -739,6 +747,7 @@ def stop_container(database:'PubSubDatabase') -> 'None':
 def kill_container(database:'PubSubDatabase') -> 'None':
     """ Kills the container of a database with SIGKILL, with its data left in place.
     """
+    report(f'Killing container {database.container_name}')
     _ = subprocess.run(['docker', 'kill', '--signal', 'KILL', database.container_name], check=True, capture_output=True)
 
 # ################################################################################################################################
@@ -746,6 +755,7 @@ def kill_container(database:'PubSubDatabase') -> 'None':
 def start_container(database:'PubSubDatabase') -> 'None':
     """ Starts the stopped container of a database again, on the same data, and waits until it accepts connections.
     """
+    report(f'Starting container {database.container_name} again')
     _ = subprocess.run(['docker', 'start', database.container_name], check=True, capture_output=True)
     _wait_until_ready(database)
 
@@ -794,6 +804,7 @@ def stop_pubsub_database(database:'PubSubDatabase') -> 'None':
     if database.bouncer_container:
         _ = subprocess.run(['docker', 'rm', '-f', '-v', database.bouncer_container], capture_output=True, check=False)
 
+    report(f'Removing container {database.container_name}')
     _ = subprocess.run(['docker', 'rm', '-f', '-v', database.container_name], capture_output=True, check=False)
     shutil.rmtree(database.work_dir, ignore_errors=True)
 

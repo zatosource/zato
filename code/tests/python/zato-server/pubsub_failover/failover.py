@@ -27,6 +27,7 @@ from urllib.request import Request, urlopen
 # Zato
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker, find_free_port
 from zato.common.test.container_output import follow_container_output, has_exited_since
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_database import connect, get_runtime_dir
 from zato.common.typing_ import cast_
 from zato_links.finder import get_link_directories
@@ -260,6 +261,7 @@ def run_container(server:'ContainerServer') -> 'None':
     command = _container_command(server, 'run')
     command.insert(2, '-d')
 
+    report(f'Starting server {server.name} in container {server.container_name}')
     _ = subprocess.run(command, capture_output=True, text=True, check=True)
     follow_container_output(server.container_name, server.name, _container_logger)
 
@@ -270,12 +272,14 @@ def create_container(server:'ContainerServer') -> 'None':
     """
     _ = docker('rm', '-f', '-v', server.container_name, check=False)
     command = _container_command(server, 'create')
+    report(f'Creating the stopped container {server.container_name} of the standby server {server.name}')
     _ = subprocess.run(command, capture_output=True, text=True, check=True)
     follow_container_output(server.container_name, server.name, _container_logger)
 
 # ################################################################################################################################
 
 def remove_container(server:'ContainerServer') -> 'None':
+    report(f'Removing container {server.container_name}')
     _ = docker('rm', '-f', '-v', server.container_name, check=False)
 
 # ################################################################################################################################
@@ -308,6 +312,7 @@ def wait_until_up(server:'ContainerServer', timeout_seconds:'float'=_ready_timeo
     start = time.monotonic()
     deadline = start + timeout_seconds
     started_at = datetime.now(timezone.utc)
+    progress = WaitProgress(f'server {server.name} to respond to pings')
 
     while not is_server_up(server):
 
@@ -321,10 +326,12 @@ def wait_until_up(server:'ContainerServer', timeout_seconds:'float'=_ready_timeo
             logs = docker('logs', '--tail', '50', server.container_name, check=False)
             raise Exception(f'Server {server.name} not ready after {timeout_seconds}s:\n{logs.stdout}{logs.stderr}')
 
+        progress.update()
         time.sleep(_ping_poll_seconds)
 
     out = time.monotonic() - start
     logger.info('Server %s ready after %.1fs', server.name, out)
+    progress.finish(f'Server {server.name} responds to pings')
 
     return out
 
@@ -365,11 +372,15 @@ def wait_for_generation(database:'PubSubDatabase', generation:'int', timeout_sec
     """
     start = time.monotonic()
     deadline = start + timeout_seconds
+    progress = WaitProgress(f'the shared database to record generation {generation}')
 
     while read_generation(database) < generation:
         if time.monotonic() > deadline:
             raise Exception(f'Generation {generation} not reached after {timeout_seconds}s')
+        progress.update()
         time.sleep(_ping_poll_seconds)
+
+    progress.finish(f'The shared database records generation {generation}')
 
     out = time.monotonic() - start
     return out
@@ -446,6 +457,7 @@ class Controller:
             '--events', self.events_path,
         ]
 
+        report(f'Starting the controller, active server {self.active.name}, standby server {self.standby.name}')
         self.process = subprocess.Popen(command)
 
     def get_switch_count(self) -> 'int':
@@ -463,10 +475,14 @@ class Controller:
         """ Waits until the controller has exchanged the roles of the servers, while it continues to run.
         """
         deadline = time.monotonic() + timeout_seconds
+        progress = WaitProgress('the controller to exchange the roles of the servers')
 
         while self.get_switch_count() == 0:
             assert time.monotonic() < deadline, self.read_events()
+            progress.update()
             time.sleep(_controller_poll_seconds)
+
+        progress.finish('The controller exchanged the roles of the servers')
 
     def stop(self) -> 'None':
         if self.process and self.process.poll() is None:
@@ -508,16 +524,21 @@ class LinkProxy:
         with open(self.log_path, 'wb') as log_file:
             self.process = subprocess.Popen(command, stdout=log_file, stderr=subprocess.STDOUT)
 
+        report(f'Starting the link proxy on port {self.listen_port}, pointed at port {self.upstream_port}')
+
         # The proxy is ready once its control endpoint answers.
         deadline = time.monotonic() + _proxy_ready_timeout_seconds
+        progress = WaitProgress(f'the link proxy to accept commands on port {self.control_port}')
 
         while True:
             try:
                 _ = self.command('release')
+                progress.finish(f'The link proxy accepts commands on port {self.control_port}')
                 return
             except OSError:
                 if time.monotonic() > deadline:
                     raise
+                progress.update()
                 time.sleep(_ping_poll_seconds)
 
     def command(self, name:'str') -> 'int':

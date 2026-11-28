@@ -105,11 +105,16 @@ fi
 # The plugin tells the passes of a loop of this line apart by the Zato_Test_* variables that the line names
 export Zato_Resume_Line="$line"
 
-# Every pytest run of a test goal, or of a line that names pytest, loads the plugin that resumes it,
-# which a line of a nested make inherits from the line of the make that started it.
+# Every pytest run of a test goal, or of a line that names pytest, loads the plugin that resumes it, and, unless
+# the target is a performance target, the plugin that writes the progress of the test helpers. A line of a nested make
+# inherits both from the line of the make that started it.
 if [ -z "${Zato_Resume_Pytest_Addopts+set}" ] && { [ -n "$Zato_Test_Goal" ] || [[ "$line" == *pytest* ]]; }; then
+    pytest_plugins='-p resume_first_failure'
+    if [[ "$target" != *perf* ]]; then
+        pytest_plugins="$pytest_plugins -p zato.common.test.progress"
+    fi
     export Zato_Resume_Pytest_Addopts="$PYTEST_ADDOPTS"
-    export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+$PYTEST_ADDOPTS }-p resume_first_failure"
+    export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+$PYTEST_ADDOPTS }$pytest_plugins"
     export PYTHONPATH="$Test_Lib_Dir${PYTHONPATH:+:$PYTHONPATH}"
 fi
 

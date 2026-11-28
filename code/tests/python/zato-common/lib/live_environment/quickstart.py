@@ -22,6 +22,7 @@ from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.test.process_util import kill_process_tree
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.reservation import reserve_port
 from zato.common.test.zato_database import create_test_database, drop_test_database
 from zato.common.typing_ import cast_
@@ -105,6 +106,7 @@ def _wait_for_server(port:'int') -> 'None':
     """
     url = f'http://{Host}:{port}/zato/ping'
     deadline = time.monotonic() + _server_ready_timeout
+    progress = WaitProgress(f'the server at {Host}:{port} to respond to pings')
 
     while time.monotonic() < deadline:
 
@@ -112,12 +114,14 @@ def _wait_for_server(port:'int') -> 'None':
             request = Request(url, method='GET')
             with urlopen(request, timeout=5) as response:
                 if response.status == OK:
+                    progress.finish(f'The server at {Host}:{port} responds to pings')
                     return
         except Exception:
 
             # A server that is still starting refuses the connection, which is not yet a failure
             pass
 
+        progress.update()
         time.sleep(0.5)
 
     raise Exception(f'The server at {Host}:{port} did not answer within {_server_ready_timeout}s')
@@ -232,6 +236,7 @@ class ZatoEnvironment:
         environment = _subprocess_environment()
         environment.update(self.database_env)
 
+        report(f'Creating a quickstart environment in {self.environment_directory}')
         result = subprocess.run(command, capture_output=True, text=True, timeout=_quickstart_timeout, env=environment)
 
         if result.returncode != 0:

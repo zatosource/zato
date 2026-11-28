@@ -15,6 +15,7 @@ import shutil
 import subprocess
 
 # Zato
+from zato.common.test.progress import report
 from zato.common.test.pubsub_database import get_runtime_dir
 
 # ################################################################################################################################
@@ -80,6 +81,7 @@ def build_fsfault() -> 'str':
 
     if needs_build:
         command = ['gcc', '-O2', '-Wall', '-Wextra', '-shared', '-fPIC', '-o', out, _fsfault_source, '-ldl', '-lpthread']
+        report(f'Building {out}')
         _ = subprocess.run(command, check=True, capture_output=True, timeout=_build_timeout)
 
     return out
@@ -122,6 +124,7 @@ def build_faketime() -> 'str':
     shutil.rmtree(source_dir, ignore_errors=True)
 
     clone = ['git', 'clone', '--quiet', '--depth', '1', '--branch', _faketime_tag, _faketime_repository, source_dir]
+    report(f'Cloning and building libfaketime {_faketime_tag} in {source_dir}')
     _ = subprocess.run(clone, check=True, capture_output=True, timeout=_build_timeout)
 
     # .. built ..

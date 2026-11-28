@@ -22,6 +22,7 @@ from gevent.event import Event
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.defaults import default_env_base_dir
+from zato.common.test.progress import report
 from zato.common.test.pubsub_database import get_runtime_dir, start_pubsub_database, stop_pubsub_database
 from zato.common.util.api import get_zato_command
 from zato.server.main import run as run_server
@@ -305,6 +306,7 @@ class InProcessServer:
             os.makedirs(default_env_base_dir)
 
         # .. the server is assembled ..
+        report(f'Assembling the in-process server in {self.server_dir}')
         server = run_server(self.server_dir, start_server=False, options=ModuleCtx.Run_Options)
 
         if server is None:
@@ -428,6 +430,8 @@ class InProcessServer:
 
         commands_logger.addHandler(completion)
         commands_logger.setLevel(logging.INFO)
+
+        report(f'Importing {path} into the in-process server')
 
         try:
             _ = self.server.invoke(ModuleCtx.Hot_Deploy_Service, request)

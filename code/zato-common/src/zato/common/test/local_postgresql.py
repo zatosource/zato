@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass
 
 # Zato
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.reservation import forget_name, is_name_live, is_reserved_name, NameReservation, PortInUse, \
     PortReservation, reserve_name, start_on_reserved_port
 from zato.common.test.sql_conformance.disk import get_disk_dir
@@ -251,6 +252,7 @@ def _start_instance(instance:'LocalInstance', settings:'strlist') -> 'None':
     pg_ctl = get_binary('pg_ctl')
     command = [pg_ctl, 'start', '-D', instance.data_dir, '-l', instance.log_path, '-w', '-t', f'{ModuleCtx.Start_Timeout}']
 
+    report(f'Starting the local {instance.role} on port {instance.port}')
     result = subprocess.run(command, capture_output=True, text=True, check=False)
 
     if result.returncode == 0:
@@ -368,17 +370,20 @@ def _wait_until_synchronous(cluster:'LocalCluster') -> 'None':
     """
     query = f"SELECT sync_state FROM pg_stat_replication WHERE application_name = '{ModuleCtx.Standby}'"
     deadline = time.monotonic() + ModuleCtx.Sync_Timeout
+    progress = WaitProgress(f'the local standby on port {cluster.standby.port} to become synchronous')
 
     while True:
 
         sync_state = run_psql(cluster, cluster.primary, query)
 
         if sync_state == 'sync':
+            progress.finish(f'The local standby on port {cluster.standby.port} is synchronous')
             return
 
         if time.monotonic() > deadline:
             raise LocalPostgreSQLError(f'Standby on port {cluster.standby.port} is not synchronous -> `{sync_state}`')
 
+        progress.update()
         time.sleep(ModuleCtx.Poll_Interval)
 
 # ################################################################################################################################
@@ -465,6 +470,7 @@ def start_local_cluster(
     if os.environ.get(ModuleCtx.Env_Data_Checksums) == ModuleCtx.Data_Checksums_Off:
         initdb_command.append(ModuleCtx.No_Data_Checksums_Option)
 
+    report(f'Initializing the local cluster in {out.base_dir}')
     _ = _run(initdb_command)
 
     os.remove(initial_password_file)
@@ -487,6 +493,7 @@ def start_local_cluster(
     standby_dir = os.path.join(out.base_dir, ModuleCtx.Standby)
     pg_basebackup = get_binary('pg_basebackup')
 
+    report('Building the local standby from a base backup of the primary')
     _ = _run([pg_basebackup, '-p', primary_port, '-D', standby_dir, '-R', '-X', 'stream', '--checkpoint=fast'], client_env)
 
     out.standby = _start_on_reserved_port(out.base_dir, ModuleCtx.Standby, settings, listen_addresses)
@@ -528,6 +535,7 @@ def stop_primary(cluster:'LocalCluster') -> 'None':
     pg_ctl = get_binary('pg_ctl')
     primary = cluster.primary
 
+    report(f'Stopping the local primary on port {primary.port}')
     _ = _run([pg_ctl, 'stop', '-D', primary.data_dir, '-m', 'fast', '-w', '-t', f'{ModuleCtx.Stop_Timeout}'])
 
 # ################################################################################################################################
@@ -540,6 +548,7 @@ def start_primary(cluster:'LocalCluster') -> 'None':
     pg_ctl = get_binary('pg_ctl')
     primary = cluster.primary
 
+    report(f'Starting the local primary on port {primary.port} again')
     _ = _run([pg_ctl, 'start', '-D', primary.data_dir, '-l', primary.log_path, '-w', '-t', f'{ModuleCtx.Start_Timeout}'])
 
     # .. and the function returns once the standby streams from the primary again and each commit waits for it.
@@ -551,6 +560,8 @@ def stop_local_cluster(cluster:'LocalCluster') -> 'None':
     """ Stops the standby and the primary, removes their data and releases the reservations of the cluster.
     """
     pg_ctl = get_binary('pg_ctl')
+
+    report(f'Removing the local cluster in {cluster.base_dir}')
 
     for instance in (cluster.standby, cluster.primary):
         _ = _run([pg_ctl, 'stop', '-D', instance.data_dir, '-m', 'fast', '-w', '-t', f'{ModuleCtx.Stop_Timeout}'])

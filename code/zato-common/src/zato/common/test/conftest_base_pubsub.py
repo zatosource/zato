@@ -37,6 +37,7 @@ from zato.common.hl7.mllp.haproxy import Env_Port_Name as MLLP_Env_Port_Name
 from zato.common.queue_bridge import Stream_Prefix_Variable as Queue_Bridge_Stream_Prefix_Variable
 from zato.common.test.process_util import get_process_tree_pids, kill_process_tree_at_once, kill_processes_in_directories
 from zato.common.typing_ import cast_
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_database import get_db_mode, start_pubsub_database, stop_pubsub_database
 from zato.common.test.reservation import PortInUse
 
@@ -280,6 +281,7 @@ def wait_for_server(logger:'logging.Logger', host:'str', port:'int', timeout:'in
     start_time = time.monotonic()
     deadline = start_time + timeout
     attempt_number = 0
+    progress = WaitProgress(f'the server at {host}:{port} to respond to pings')
 
     while time.monotonic() < deadline:
 
@@ -292,11 +294,13 @@ def wait_for_server(logger:'logging.Logger', host:'str', port:'int', timeout:'in
             with urlopen(request, timeout=_process_kill_timeout) as response:
                 if response.status == OK:
                     logger.info('Ping OK after %.1fs (attempt %d)', elapsed, attempt_number)
+                    progress.finish(f'The server at {host}:{port} responds to pings')
                     return
 
         except (ConnectionRefusedError, OSError, URLError):
             logger.debug('Ping attempt %d at %.1fs: not ready', attempt_number, elapsed)
 
+        progress.update()
         time.sleep(_ping_poll_interval)
 
     raise RuntimeError(f'Server at {host}:{port} did not respond within {timeout}s')
@@ -345,9 +349,11 @@ def kill_server_worker(logger:'logging.Logger', state:'SessionState', port:'int'
     if old_pid == _no_worker_pid:
         raise Exception('No worker process of the server found')
 
+    report(f'Killing the worker process {old_pid} of the server')
     os.kill(old_pid, signal.SIGKILL)
 
     deadline = time.monotonic() + _worker_timeout
+    progress = WaitProgress('the arbiter to start a new worker process')
 
     # Wait for a worker with another process ID ..
     while True:
@@ -358,8 +364,10 @@ def kill_server_worker(logger:'logging.Logger', state:'SessionState', port:'int'
         new_pid = _get_worker_pid(state)
 
         if new_pid not in (_no_worker_pid, old_pid):
+            progress.finish(f'The arbiter started the worker process {new_pid}')
             break
 
+        progress.update()
         time.sleep(_worker_poll_interval)
 
     # .. and until it responds.
@@ -445,6 +453,8 @@ def start_server_process(
 
     command = [*command_prefix, zato_bin, 'start', server_directory, '--fg']
 
+    report(f'Starting the server in {server_directory} on port {server_port}')
+
     state.server_process = subprocess.Popen(
         command,
         env=server_environment,
@@ -518,10 +528,15 @@ def start_server_process(
         wait_for_server(logger, host, server_port)
 
         # .. and for its worker.
+        report('Waiting for the worker of the server to deploy its services')
+
         if not worker_ready.wait(_server_wait_timeout):
             raise RuntimeError(f'The worker of the server was not ready within {_server_wait_timeout}s')
 
-        logger.info('Server ready: %.1fs', time.monotonic() - popen_time)
+        server_ready_time = time.monotonic() - popen_time
+
+        logger.info('Server ready: %.1fs', server_ready_time)
+        report(f'The server on port {server_port} is ready after {server_ready_time:.1f} s')
 
     except (ConnectionRefusedError, OSError, RuntimeError) as e:
         logger.error('Server did not become ready')
@@ -653,6 +668,8 @@ def run_quickstart_and_enmasse(
         '--no-scheduler',
     ]
 
+    report(f'Creating a quickstart environment in {state.quickstart_directory}')
+
     result = subprocess.run(
         quickstart_command, capture_output=True, text=True, check=False,
         timeout=_quickstart_timeout, env=quickstart_environment)
@@ -661,7 +678,10 @@ def run_quickstart_and_enmasse(
         raise RuntimeError(f'quickstart create failed:\nstdout: {result.stdout}\nstderr: {result.stderr}')
 
     quickstart_time = time.monotonic()
-    logger.info('Quickstart create: %.1fs', quickstart_time - start_time)
+    quickstart_elapsed = quickstart_time - start_time
+
+    logger.info('Quickstart create: %.1fs', quickstart_elapsed)
+    report(f'The quickstart environment was created in {quickstart_elapsed:.1f} s')
 
     server_directory = os.path.join(state.quickstart_directory, 'server1')
 
@@ -685,6 +705,8 @@ def run_quickstart_and_enmasse(
             zato_bin, 'enmasse', '--import', '--input', rendered_path, server_directory,
         ]
 
+        report(f'Importing {rendered_path} with enmasse')
+
         enmasse_result = subprocess.run(
             enmasse_command, capture_output=True, text=True, check=False,
             timeout=_quickstart_timeout, env=enmasse_environment)
@@ -692,8 +714,10 @@ def run_quickstart_and_enmasse(
         if enmasse_result.returncode != 0:
             raise RuntimeError(f'enmasse import failed:\nstdout: {enmasse_result.stdout}\nstderr: {enmasse_result.stderr}')
 
-        enmasse_time = time.monotonic()
-        logger.info('Enmasse import: %.1fs', enmasse_time - quickstart_time)
+        enmasse_elapsed = time.monotonic() - quickstart_time
+
+        logger.info('Enmasse import: %.1fs', enmasse_elapsed)
+        report(f'The enmasse import completed in {enmasse_elapsed:.1f} s')
 
     return server_directory
 
@@ -713,6 +737,7 @@ def import_into_running_server(zato_bin:'str', server_directory:'str', yaml_text
         '--missing-wait-time', str(_enmasse_missing_wait_time),
     ]
 
+    report(f'Importing {yaml_path} into the running server with enmasse')
     result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=_quickstart_timeout)
 
     if result.returncode != 0:

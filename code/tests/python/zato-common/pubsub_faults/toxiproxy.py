@@ -22,6 +22,7 @@ import requests
 
 # Zato
 from container import run_command
+from zato.common.test.progress import report, WaitProgress
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -96,22 +97,28 @@ class Toxiproxy:
             'docker', 'run', '-d', '--rm', '--name', self.name, '--network', 'host',
             _image, f'-host={_host}', f'-port={self.api_port}', '-proxy-metrics',
         ]
+
+        report(f'Starting Toxiproxy container {self.name}')
         _ = run_command(command)
 
         # The container is ready once its API responds.
         deadline = monotonic() + _start_timeout
+        progress = WaitProgress(f'the API of Toxiproxy container {self.name}')
 
         while True:
             try:
                 _ = self._call('GET', '/version')
+                progress.finish(f'The API of Toxiproxy container {self.name} responds')
                 break
             except requests.ConnectionError:
                 assert monotonic() < deadline, f'Toxiproxy {self.name} not up after {_start_timeout}s'
+                progress.update()
                 sleep(_start_poll_seconds)
 
 # ################################################################################################################################
 
     def stop(self) -> 'None':
+        report(f'Removing Toxiproxy container {self.name}')
         _ = run_command(['docker', 'rm', '-f', '-v', self.name])
 
 # ################################################################################################################################

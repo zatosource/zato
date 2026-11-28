@@ -17,6 +17,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import subprocess
 
+# Zato
+from zato.common.test.progress import report
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -101,6 +104,7 @@ def ensure_tc_image() -> 'None':
     result = subprocess.run(['docker', 'image', 'inspect', _tc_image], capture_output=True, check=False)
 
     if result.returncode != 0:
+        report(f'Building the image {_tc_image}')
         _ = subprocess.run(['docker', 'build', '-t', _tc_image, '-'], input=_tc_dockerfile.encode('utf8'),
             capture_output=True, check=True)
 
@@ -258,11 +262,13 @@ class Container:
 # ################################################################################################################################
 
     def pause(self) -> 'None':
+        report(f'Pausing container {self.name}')
         _ = run_command(['docker', 'pause', self.name])
 
 # ################################################################################################################################
 
     def unpause(self) -> 'None':
+        report(f'Resuming container {self.name}')
         _ = run_command(['docker', 'unpause', self.name])
 
 # ################################################################################################################################
