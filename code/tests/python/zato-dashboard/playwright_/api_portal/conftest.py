@@ -87,6 +87,7 @@ _Module_Order = [
     'test_api_portal_deprecated',
     'test_api_portal_apikey_edit',
     'test_api_portal_typed_values',
+    'test_api_portal_concurrent_invoke',
 ]
 
 # Every process spawned by the fixture registers here so the atexit hook below can kill

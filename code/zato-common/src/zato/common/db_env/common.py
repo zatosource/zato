@@ -244,10 +244,6 @@ class EnvDBConfig:
         self.env_password = f'{env_prefix}Password'
         self.env_name     = f'{env_prefix}Name'
 
-        # The full name of the environment variable with the path to the Unix socket of a PostgreSQL server
-        # on the same host, e.g. /var/run/postgresql/.s.PGSQL.5432, used in place of the host and port when it is set.
-        self.env_unix_socket = f'{env_prefix}Unix_Socket'
-
         # The full name of the environment variable with the path to a file holding the password,
         # read again for each new connection so that a rotated password takes effect without a restart.
         self.env_password_file = f'{env_prefix}Password_File'
@@ -300,9 +296,6 @@ def get_env_values(config:'EnvDBConfig') -> 'stranydict':
     out['username'] = config.get_value(config.env_username)
     out['password'] = config.get_value(config.env_password)
     out['password_file'] = config.get_value(config.env_password_file)
-
-    # .. a server on the same host is reached through its Unix socket if one is given ..
-    out['unix_socket'] = config.get_value(config.env_unix_socket)
 
     # .. SSL is off unless requested explicitly ..
     if ssl_enabled := config.get_value(config.env_ssl):

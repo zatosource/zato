@@ -61,14 +61,6 @@ class ModuleCtx:
     # The address that the instances listen on
     Host = '127.0.0.1'
 
-    # The variable that, set to the value below, makes the instances listen on Unix sockets in the directory
-    # of their cluster as well, and points the Zato database at the socket of the primary in place of its TCP port
-    Env_Transport  = 'Zato_Test_PostgreSQL_Transport'
-    Transport_Unix = 'unix'
-
-    # The prefix of the name of the Unix socket of an instance, followed by its port
-    Socket_Name_Prefix = '.s.PGSQL.'
-
     # The names of the instances, which are also their directories and, on the standby, its cluster_name,
     # which the primary names in synchronous_standby_names
     Primary = 'primary'
@@ -222,29 +214,13 @@ def _write_settings(instance:'LocalInstance', settings:'strlist') -> 'None':
 
 # ################################################################################################################################
 
-def _uses_unix_socket() -> 'bool':
-    """ Returns whether the Zato database is reached through the Unix socket of the primary.
-    """
-    out = os.environ.get(ModuleCtx.Env_Transport) == ModuleCtx.Transport_Unix
-    return out
-
-# ################################################################################################################################
-
 def _get_instance_settings(instance:'LocalInstance', settings:'strlist', synchronous_standby:'str') -> 'strlist':
     """ Returns the settings of the tests together with those of the instance itself.
     """
-    # The sockets of both instances are in the directory of the cluster, outside of the data directories
-    # .. that pg_basebackup copies ..
-    if _uses_unix_socket():
-        socket_dir = os.path.dirname(instance.data_dir)
-    else:
-        socket_dir = ''
-
-    # .. and the settings of the instance follow those of the tests.
     out = list(settings)
     out.append(f'port={instance.port}')
     out.append(f'listen_addresses={instance.listen_addresses}')
-    out.append(f'unix_socket_directories={socket_dir}')
+    out.append('unix_socket_directories=')
     out.append(f'cluster_name={instance.role}')
     out.append(f'synchronous_standby_names={synchronous_standby}')
 
@@ -548,10 +524,6 @@ def get_cluster_env(cluster:'LocalCluster') -> 'strstrdict':
         'Zato_Database_Password': cluster.password,
         'Zato_Database_Name': cluster.database,
     }
-
-    if _uses_unix_socket():
-        socket_name = f'{ModuleCtx.Socket_Name_Prefix}{cluster.primary.port}'
-        out['Zato_Database_Unix_Socket'] = os.path.join(cluster.base_dir, socket_name)
 
     return out
 
