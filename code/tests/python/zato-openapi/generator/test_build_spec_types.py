@@ -13,6 +13,7 @@ from unittest import main, TestCase
 
 # Zato
 from zato.common.marshal_.api import Model
+from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import decimal_, list_
 from zato.openapi.generator import io_scanner, openapi_
 from zato.openapi.generator.io_scanner import TypeConversionError, TypeMapper
@@ -136,6 +137,7 @@ class ServiceSkippedTestCase(TestCase):
     def test_the_generator_catches_the_mapper_s_error(self) -> 'None':
         self.assertIs(openapi_.TypeConversionError, io_scanner.TypeConversionError)
 
+    @expected_records('zato.openapi.generator.openapi_')
     def test_the_other_services_are_documented(self) -> 'None':
         entries = [
             _get_entry('api.invoices.create', '/api/invoices', input=_get_model_input(_unmappable_model_name)),
@@ -148,6 +150,7 @@ class ServiceSkippedTestCase(TestCase):
         self.assertNotIn('requestBody', spec['paths']['/api/invoices']['post'])
         self.assertIn('requestBody', spec['paths']['/api/categories']['post'])
 
+    @expected_records('zato.openapi.generator.openapi_')
     def test_output_that_cannot_be_mapped(self) -> 'None':
         entries = [
             _get_entry('api.invoices.get', '/api/invoices/get', output=_get_model_input(_unmappable_model_name)),

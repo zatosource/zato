@@ -40,7 +40,10 @@ zato-check:
 
 .DEFAULT_GOAL := $(Zato_Saved_Default_Goal)
 
-ifneq ($(filter test%,$(MAKECMDGOALS)),)
+# The goals that only manage the state of test runs and run no tests, for which the checks below are not performed
+Zato_Test_State_Goals := test-clear
+
+ifneq ($(filter-out $(Zato_Test_State_Goals),$(filter test%,$(MAKECMDGOALS))),)
 ifndef Zato_Check_Done
 export Zato_Check_Done := 1
 Zato_Check_Status := $(shell $(Zato_Test_Python) $(Zato_Check_Script) 1>&2 && echo ok)

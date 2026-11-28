@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from unittest import main, TestCase
 
 # Zato
+from zato.common.test.expected_records import expected_records
 from zato.openapi.generator.basic_types import Any_Type_Schema, Basic_Types
 from zato.openapi.generator.io_scanner import TypeConversionError, TypeMapper
 from zato.openapi.generator.schemas import make_nullable
@@ -127,6 +128,7 @@ class OptionalAndUnionMappingTestCase(TestCase):
 
         self.assertEqual(_map({'type': union, 'optional': True}), {'anyOf': [one_of, {'type': 'null'}]})
 
+    @expected_records('zato.openapi.generator.io_scanner')
     def test_a_union_with_a_model_that_cannot_be_mapped(self) -> 'None':
         models:'anydict' = {'Invoice': {}}
         union = {'type': 'union', 'container': 'union', 'union_types': ['str', 'Invoice']}

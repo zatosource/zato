@@ -7,6 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # Zato
+from zato.common.test.expected_records import expected_records
+
+# This suite
 from wsgi_request import make_handler, make_request, ServerCtx
 
 # ################################################################################################################################
@@ -25,6 +28,9 @@ class ModuleCtx:
     Server_Header       = 'Server'
     Application_Server  = 'Apache'
     Content_Type_Header = ('Content-Type', 'text/plain')
+
+    # The logger that reports the exceptions of applications
+    Server_Logger_Name = 'zato.common.webapp.server'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -135,6 +141,7 @@ def test_iterator_body_is_closed() -> 'None':
 
 # ################################################################################################################################
 
+@expected_records(ModuleCtx.Server_Logger_Name)
 def test_exception_returns_500() -> 'None':
     """ An exception of the application is answered with a 500 and an empty body.
     """
@@ -151,6 +158,7 @@ def test_exception_returns_500() -> 'None':
 
 # ################################################################################################################################
 
+@expected_records(ModuleCtx.Server_Logger_Name)
 def test_result_is_closed_on_error() -> 'None':
     """ A result returned without a call to start_response is closed and the response is a 500.
     """

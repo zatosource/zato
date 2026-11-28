@@ -19,7 +19,10 @@ from urllib.request import Request, urlopen
 
 _this_directory = os.path.dirname(__file__)
 
+# Pytest imports test modules with --import-mode=importlib, which does not add their directory to sys.path,
+# so both the live environment and the context class of this suite are made importable here.
 sys.path.insert(0, os.path.join(_this_directory, '..', '..', 'zato-common', 'lib'))
+sys.path.insert(0, _this_directory)
 
 # pytest
 import pytest  # noqa: E402
