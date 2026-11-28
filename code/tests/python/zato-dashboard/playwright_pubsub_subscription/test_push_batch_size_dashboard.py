@@ -14,6 +14,7 @@ from _support import ModuleCtx, create_client, create_pull_subscription_to, crea
     open_subscription_edit, save_edit, subscription_item_id
 
 # Zato
+from zato.common.api import PubSub
 from zato.common.test.playwright_pubsub import create_outgoing_rest, open_subscription_create_dialog, \
     pick_subscription_topic, select_subscription_create_option, submit_subscription_create_dialog, \
     subscription_create_field_selector
@@ -44,6 +45,9 @@ class TestCtx:
     Edit_Batch_Size_Row = '#push-batch-size-edit'
     Edit_Batch_Size     = '#id_edit-push_batch_size'
 
+    # The push batch size that the create dialog offers by default
+    Default_Batch_Size = str(PubSub.Delivery.Push_Batch_Size_Default)
+
     # The number of messages per push request given in the create dialog and then in the edit form
     Created_Batch_Size = '25'
     Edited_Batch_Size  = '40'
@@ -65,9 +69,9 @@ def _create_push_rest_subscription(page:'Page', base_url:'str', sec_name:'str', 
     _ = page.wait_for_selector(endpoint_selector, state='visible', timeout=ModuleCtx.Dialog_Timeout)
     select_subscription_create_option(page, 'endpoint', rest_name)
 
-    # .. whose default is one message ..
+    # .. whose default is the push batch size of the server ..
     batch_size = page.input_value(TestCtx.Create_Batch_Size)
-    assert batch_size == '1', batch_size
+    assert batch_size == TestCtx.Default_Batch_Size, batch_size
 
     # .. and which the test changes before it submits the form.
     page.fill(TestCtx.Create_Batch_Size, TestCtx.Created_Batch_Size)

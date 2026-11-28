@@ -66,7 +66,7 @@ form.config = {
     pushTypeService: 'service',
 
     // How many messages one push request to a REST endpoint holds, by default and at most
-    batchSizeDefault: 1,
+    batchSizeDefault: 50,
     batchSizeMin: 1,
     batchSizeMax: 1000,
 
@@ -87,7 +87,7 @@ form.config = {
         endpoint: 'REST endpoint',
         noEndpoints: 'No REST endpoints',
         addEndpoint: 'Add REST endpoint',
-        batchSize: 'Messages per request',
+        batchSize: 'Push batch size',
         searchPlaceholder: 'Search topics',
         results: 'Search results',
         selectAll: 'Select all',

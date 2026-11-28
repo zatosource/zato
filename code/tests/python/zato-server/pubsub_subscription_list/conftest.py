@@ -102,6 +102,7 @@ pubsub_subscription:
   - security: {Security_Push_Rest}
     delivery_type: push
     push_rest_endpoint: sub.list.push.endpoint.{_suffix}
+    push_batch_size: 1
     topic_list:
       - {Topic_Push_Rest}
 

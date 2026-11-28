@@ -197,60 +197,70 @@ pubsub_subscription:
   - security: test.pubsub.sub.iam.user.created
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.iam.user.created
+    push_batch_size: 1
     topic_list:
       - iam.user.created
 
   - security: test.pubsub.sub.iam.user.deleted
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.iam.user.deleted
+    push_batch_size: 1
     topic_list:
       - iam.user.deleted
 
   - security: test.pubsub.sub.iam.role.assigned
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.iam.role.assigned
+    push_batch_size: 1
     topic_list:
       - iam.role.assigned
 
   - security: test.pubsub.sub.iam.password.changed
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.iam.password.changed
+    push_batch_size: 1
     topic_list:
       - iam.password.changed
 
   - security: test.pubsub.sub.iam.login.failed
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.iam.login.failed
+    push_batch_size: 1
     topic_list:
       - iam.login.failed
 
   - security: test.pubsub.sub.customer.registered
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.customer.registered
+    push_batch_size: 1
     topic_list:
       - customer.registered
 
   - security: test.pubsub.sub.customer.updated
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.customer.updated
+    push_batch_size: 1
     topic_list:
       - customer.updated
 
   - security: test.pubsub.sub.customer.deactivated
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.customer.deactivated
+    push_batch_size: 1
     topic_list:
       - customer.deactivated
 
   - security: test.pubsub.sub.order.placed
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.order.placed
+    push_batch_size: 1
     topic_list:
       - order.placed
 
   - security: test.pubsub.sub.order.shipped
     delivery_type: push
     push_rest_endpoint: test.pubsub.out.order.shipped
+    push_batch_size: 1
     topic_list:
       - order.shipped
 

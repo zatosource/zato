@@ -193,6 +193,7 @@ class Definition:
             'security': out.username,
             'delivery_type': Delivery_Push,
             'push_rest_endpoint': username,
+            'push_batch_size': 1,
             'topic_list': topic_names,
         })
 

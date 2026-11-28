@@ -2830,7 +2830,7 @@ class PubSub:
         Fetch_Error_Sleep = 3
 
         # How many messages one push request of a REST subscription holds, by default and at most
-        Push_Batch_Size_Default = 1
+        Push_Batch_Size_Default = 50
         Push_Batch_Size_Max = 1000
 
     class Repeats:

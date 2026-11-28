@@ -142,7 +142,9 @@ class TestPubSubSubscription:
         assert len(data) >= 5
 
     def test_07_push_batch_size_default(self, client:'ZatoClient') -> 'None':
-        # A subscription created without push_batch_size sends one message per push request
+        # A subscription created without push_batch_size has the default push batch size of 50
+        assert _push_batch_size_default == 50
+
         sub_key = self.__class__.created_sub_keys[1]
         item = _get_item(client, sub_key)
         assert item['push_batch_size'] == _push_batch_size_default

@@ -75,6 +75,7 @@ pubsub_subscription:
   - security: test.reliability.power-loss.pusher
     delivery_type: push
     push_rest_endpoint: test.reliability.power-loss.out.push
+    push_batch_size: 1
     topic_list:
       - reliability.power-loss.pushed
 
