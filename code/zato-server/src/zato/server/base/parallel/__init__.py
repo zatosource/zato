@@ -2996,7 +2996,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
-    def get_bearer_token(self, security_id:'str'='', raw_params:'any_'=None) -> 'any_':
+    def get_bearer_token(self, security_id:'int | None'=None, raw_params:'any_'=None) -> 'any_':
         return self.bearer_token_manager.get_bearer_token_from_odb(self.odb, security_id, raw_params)
 
 # ################################################################################################################################

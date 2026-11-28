@@ -365,8 +365,9 @@ def run_zato_dashboard() -> 'any_':
     # and exported here because the server reads its environment once, at start.
     server_env['KRB5_CONFIG'] = _KerberosCtx.Krb5_Config_Path
 
-    # Fragments of the output lines that tests provoke deliberately, which they declare as they run
-    expected_records:'list[str]' = []
+    # Fragments of the output lines that tests provoke deliberately, which they declare as they run,
+    # after the known noise, which the check of the log files does not report either
+    expected_records:'list[str]' = list(_Log_Noise_Patterns)
 
     server_process = subprocess.Popen(
         [_Zato_Bin, 'start', server_dir, '--fg'],
@@ -765,6 +766,18 @@ def api_client(zato_dashboard:'anydict') -> 'ZatoClient':
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The first line of each log record, which the lines of its traceback follow
+_Log_Record_Start = re.compile(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} - ')
+
+# The records that Django writes for an error response of the Dashboard
+_Django_Error_Response_Patterns = (
+    ' - Internal Server Error: /',
+    ' - Bad Request: /',
+    ' - Unauthorized: /',
+    ' - Forbidden: /',
+    ' - Not Found: /',
+)
+
 # Patterns that are known noise and should not cause test failures.
 _Log_Noise_Patterns = [
     'check_latest_version',
@@ -801,6 +814,20 @@ def checked_log_dirs(zato_dashboard:'anydict') -> 'anylist':
 
 # ################################################################################################################################
 
+def _get_expected_log_patterns(request:'any_') -> 'strlist':
+    """ Returns the patterns of the expect_log_errors marker of a test, together with the records that Django writes
+    for the error responses of the Dashboard, which such a test receives as HTTP errors.
+    """
+    out:'strlist' = []
+
+    if expect_log_errors := request.node.get_closest_marker('expect_log_errors'):
+        out.extend(expect_log_errors.args)
+        out.extend(_Django_Error_Response_Patterns)
+
+    return out
+
+# ################################################################################################################################
+
 @pytest.fixture(autouse=True)
 def expected_log_records(request:'any_') -> 'any_':
     """ Marks the records of the output of the processes of the environment that match the patterns
@@ -809,8 +836,7 @@ def expected_log_records(request:'any_') -> 'any_':
     test_expected_records:'strlist' = []
 
     if 'zato_dashboard' in request.fixturenames:
-        if expect_log_errors := request.node.get_closest_marker('expect_log_errors'):
-            test_expected_records.extend(expect_log_errors.args)
+        test_expected_records.extend(_get_expected_log_patterns(request))
 
     if test_expected_records:
         expected_records:'strlist' = request.getfixturevalue('zato_dashboard')['expected_records']
@@ -857,7 +883,17 @@ def check_no_log_errors(checked_log_dirs:'anylist', request:'any_') -> 'any_':
             _ = log_handle.seek(offset)
             new_content = log_handle.read()
 
+        # .. a record is its first line and the lines of its traceback that follow ..
+        records:'list[list[str]]' = []
         for line in new_content.splitlines():
+            if _Log_Record_Start.match(line) or not records:
+                records.append([line])
+            else:
+                records[-1].append(line)
+
+        for record_lines in records:
+
+            line = record_lines[0]
 
             # .. only care about ERROR and WARNING ..
             if ' - ERROR - ' not in line and ' - WARNING - ' not in line:
@@ -870,12 +906,13 @@ def check_no_log_errors(checked_log_dirs:'anylist', request:'any_') -> 'any_':
                     is_expected = True
                     break
 
-            # .. skip patterns declared by the test via the expect_log_errors marker ..
+            # .. skip patterns declared by the test via the expect_log_errors marker, which may be in the traceback ..
             if not is_expected:
-                marker = request.node.get_closest_marker('expect_log_errors')
-                if marker:
-                    for pattern in marker.args:
-                        if pattern in line:
+                expected_patterns = _get_expected_log_patterns(request)
+                if expected_patterns:
+                    record_text = '\n'.join(record_lines)
+                    for pattern in expected_patterns:
+                        if pattern in record_text:
                             is_expected = True
                             break
 

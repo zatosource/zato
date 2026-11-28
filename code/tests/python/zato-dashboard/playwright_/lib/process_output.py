@@ -30,6 +30,9 @@ class ModuleCtx:
     # The first line of a log record of a streamed process - each other line continues the record before it, e.g. a traceback
     Record_Start_Pattern = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} - ')
 
+    # The levels of a record whose traceback is searched for the expected records as well
+    Problem_Level_Pattern = re.compile(r' - (?:ERROR|CRITICAL|WARNING) - ')
+
     # A process that has no readiness line to look for
     No_Ready_Marker = ''
 
@@ -50,28 +53,67 @@ def stream_output(
     ) -> 'None':
     """ Streams subprocess stdout to the test console with timing information, signalling
     the given event once the process prints the line that says it is ready. A record that contains
-    any of the expected records on its first line is marked as provoked deliberately by a test,
-    together with each line that continues it, such as its traceback.
+    any of the expected records, on its first line or in its traceback, is marked as provoked deliberately
+    by a test, together with each line that continues it. An error or warning record is therefore printed
+    only once the next record begins or the output ends.
     """
     is_expected = False
     stdout:'any_' = process.stdout
+
+    # The lines of an error or warning record not printed yet, each with the time it was read at
+    pending:'list[tuple[float, str]]' = []
 
     for line in iter(stdout.readline, b''):
         text = line.decode('utf-8', errors='replace').rstrip()
         elapsed = time.monotonic() - time_reference
 
-        if ModuleCtx.Record_Start_Pattern.match(text):
-            is_expected = any(record in text for record in expected_records)
-
-        # The output is printed rather than logged, because the targets run with log_cli_level=WARNING
-        if is_expected:
-            print_relayed_line(f'[{label} {elapsed:6.1f}s] {Expected_Record_Marker} {text}')
-        else:
-            print_relayed_line(f'[{label} {elapsed:6.1f}s] {text}')
-
         # An empty marker means this process has no readiness line to wait for
         if ready_marker and ready_marker in text:
             ready_event.set()
+
+        if ModuleCtx.Record_Start_Pattern.match(text):
+
+            # A new record ends the one held so far ..
+            _print_pending(label, pending, expected_records)
+
+            # .. an error or warning record is held until it ends, because its traceback may hold the expected text ..
+            if ModuleCtx.Problem_Level_Pattern.search(text):
+                pending.append((elapsed, text))
+                continue
+
+            is_expected = any(record in text for record in expected_records)
+
+        # .. as is each line that continues it.
+        elif pending:
+            pending.append((elapsed, text))
+            continue
+
+        _print_line(label, elapsed, text, is_expected)
+
+    _print_pending(label, pending, expected_records)
+
+# ################################################################################################################################
+
+def _print_line(label:'str', elapsed:'float', text:'str', is_expected:'bool') -> 'None':
+
+    # The output is printed rather than logged, because the targets run with log_cli_level=WARNING
+    if is_expected:
+        print_relayed_line(f'[{label} {elapsed:6.1f}s] {Expected_Record_Marker} {text}')
+    else:
+        print_relayed_line(f'[{label} {elapsed:6.1f}s] {text}')
+
+# ################################################################################################################################
+
+def _print_pending(label:'str', pending:'list[tuple[float, str]]', expected_records:'list[str]') -> 'None':
+    """ Prints the lines of a held error or warning record, marked as expected if any of them holds an expected record.
+    """
+    record_text = '\n'.join(text for _, text in pending)
+    is_expected = any(record in record_text for record in expected_records)
+
+    for elapsed, text in pending:
+        _print_line(label, elapsed, text, is_expected)
+
+    pending.clear()
 
 # ################################################################################################################################
 

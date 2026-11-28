@@ -115,8 +115,10 @@ class TestChannelHL7MLLPRestBridge:
     is saved again through the wizard. Deleting the channel deletes the bridge.
     """
 
-    # Deleting the bridge removes a REST endpoint, which the API portal notes as a breaking change
-    @pytest.mark.expect_log_errors('No matching MLLP channel for message', 'OpenAPI breaking change: endpoint removed')
+    # Deleting the bridge removes a REST endpoint, which the API portal notes as a breaking change,
+    # and the check that the bridge is gone receives URL not found from the server
+    @pytest.mark.expect_log_errors(
+        'No matching MLLP channel for message', 'OpenAPI breaking change: endpoint removed', 'URL not found `/test/mllp/rest/')
     def test_the_bridge_receives_what_mllp_does_and_survives_an_edit(
         self,
         logged_in_page:'Page',

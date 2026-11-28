@@ -602,7 +602,7 @@ class DeleteMeta(AdminServiceMeta):
 class PingMeta(AdminServiceMeta):
     def __init__(cls, name, bases, attrs):
         attrs = update_attrs(cls, name, attrs)
-        io = PingMeta.get_io(attrs=attrs, name=name, input_required=['id'], output_optional=['info', 'id'])
+        io = PingMeta.get_io(attrs=attrs, name=name, input_required=[IntIO('id')], output_optional=['info', 'id'])
         cls.input = io['input']
         cls.output = io['output']
         cls.handle = PingMeta.handle(attrs)

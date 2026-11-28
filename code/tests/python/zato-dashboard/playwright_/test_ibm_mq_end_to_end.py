@@ -23,7 +23,7 @@ import pytest
 
 # Zato
 from zato.common.crypto.api import CryptoManager
-from containers import ModuleCtx as ContainerCtx, start_ibm_mq, stop_container
+from containers import ModuleCtx as ContainerCtx, start_ibm_mq, stop_ibm_mq
 from ibm_mq_channel import change_ibm_mq_channel_password, create_ibm_mq_channel, delete_ibm_mq_channel
 from ibm_mq_outconn import change_ibm_mq_outconn_password, create_ibm_mq_outconn, delete_ibm_mq_outconn
 from mq_client import MQTestClient, ModuleCtx as MQClientCtx
@@ -70,7 +70,7 @@ def ibm_mq_server() -> 'any_':
 
     yield server
 
-    stop_container(server.container_name)
+    stop_ibm_mq(server)
 
 # ################################################################################################################################
 

@@ -19,7 +19,7 @@ import pytest
 
 # Zato
 from mq_certificates import generate_certificates
-from containers import start_ibm_mq, stop_container
+from containers import start_ibm_mq, stop_ibm_mq
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,7 +64,7 @@ def ibm_mq_server() -> 'servergen':
     server = start_ibm_mq(needs_ssl=False)
     yield server
 
-    stop_container(server.container_name)
+    stop_ibm_mq(server)
 
 # ################################################################################################################################
 
@@ -75,7 +75,7 @@ def ibm_mq_ssl_server(certificate_paths:'CertificatePaths') -> 'servergen':
     server = start_ibm_mq(needs_ssl=True, certificates=certificate_paths)
     yield server
 
-    stop_container(server.container_name)
+    stop_ibm_mq(server)
 
 # ################################################################################################################################
 # ################################################################################################################################

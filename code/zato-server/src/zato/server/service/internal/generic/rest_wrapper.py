@@ -186,8 +186,8 @@ class ChangePassword(_WrapperBase):
         # Reusable
         request = self.request.raw
 
-        # This must always exist
-        id = request['id']
+        # This must always exist, and the Dashboard sends it as a string
+        id = int(request['id'])
 
         # This is optional
         password = request.get('password') or ''

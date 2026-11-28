@@ -675,7 +675,7 @@ class BearerTokenManager:
 
 # ################################################################################################################################
 
-    def get_bearer_token_from_odb(self, odb:'any_', security_id:'any_'='', raw_params:'stranydict | None'=None) -> 'str':
+    def get_bearer_token_from_odb(self, odb:'any_', security_id:'int | None'=None, raw_params:'stranydict | None'=None) -> 'str':
 
         try:
             if raw_params:

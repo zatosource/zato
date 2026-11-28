@@ -261,6 +261,13 @@ class ServerFunctionInvoker(AdminService):
         elif func_name == 'get_bearer_token':
             from json import loads as json_loads
             security_id = self.request.raw.get('security_id', '')
+
+            # The Dashboard sends the ID as a string, and an empty one for a form that has not been saved yet
+            if security_id:
+                security_id = int(security_id)
+            else:
+                security_id = None
+
             raw_params_json = self.request.raw.get('raw_params_json', '')
             raw_params = json_loads(raw_params_json) if raw_params_json else None
             response = func(security_id, raw_params)

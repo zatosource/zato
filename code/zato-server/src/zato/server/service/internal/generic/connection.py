@@ -302,8 +302,9 @@ for _alert_type in set(conn_type_to_alert_type.values()):
 # so nothing else says they are numbers.
 int_attrs = ['pool_size', 'ping_interval', 'pings_missed_threshold', 'socket_read_timeout', 'socket_write_timeout']
 
-# The id of the edited connection arrives in the raw request too, so an id of one reaches this point as True
-int_attrs.append('id')
+# The id of the edited connection arrives in the raw request too, so an id of one reaches this point as True,
+# and so do the id of its connection definition and the id of a security definition sent without a type prefix
+int_attrs.extend(['id', 'conn_def_id', 'security_id'])
 int_attrs = int_attrs + list(MLLP_Channel_Int_Names) + list(MLLP_Outgoing_Int_Names) + list(FHIR_Outgoing_Int_Names)
 
 # The Kafka integer fields
