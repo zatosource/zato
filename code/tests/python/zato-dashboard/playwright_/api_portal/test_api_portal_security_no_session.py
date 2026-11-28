@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 from http.client import FOUND, UNAUTHORIZED
 
+# pytest
+import pytest
+
 from api_portal_lib import Portal_Login_Path, Portal_Path, Path_Diffing, Path_Methods, Path_Typed, Path_Untyped, \
     Relay_Base_Path, Spec_JSON_Path, Spec_YAML_Path
 
@@ -48,6 +51,7 @@ class TestAPIPortalSecurityNoSession:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors('Unauthorized: /openapi', 'Unauthorized: /relay')
     def test_no_session(self, playwright_browser:'any_', zato_dashboard:'anydict') -> 'None':
         """ Requests every portal endpoint from a brand-new browser context with no cookies.
         """

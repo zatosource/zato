@@ -68,6 +68,8 @@ $(document).ready(function() {
 
 $.fn.zato.ide.init_editor = function(initial_header_status) {
 
+    $.fn.zato.ide.highlight.init();
+
     // Global variables
     window.zato_undeployed_prefix = "🔷 ";
 

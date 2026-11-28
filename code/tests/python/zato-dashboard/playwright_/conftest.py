@@ -42,6 +42,7 @@ if _common_lib_dir not in sys.path:
 
 # pytest
 import pytest
+from playwright._impl._errors import TargetClosedError
 from playwright.sync_api import sync_playwright
 
 # Zato
@@ -533,9 +534,14 @@ def playwright_browser() -> 'any_':
 
     yield browser
 
-    # .. shut down browser and playwright.
-    browser.close()
-    playwright.stop()
+    # .. shut down browser and playwright. An interrupted session stops the Playwright driver together with
+    # the test process, in which case the browser is gone already and there is nothing to close.
+    try:
+        browser.close()
+    except TargetClosedError:
+        pass
+    else:
+        playwright.stop()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -551,7 +557,12 @@ def playwright_context(playwright_browser:'any_') -> 'any_':
 
     yield context
 
-    context.close()
+    # An interrupted session stops the Playwright driver together with the test process,
+    # in which case the context is gone already.
+    try:
+        context.close()
+    except TargetClosedError:
+        pass
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -625,15 +636,6 @@ def logged_in_page(
     expect_log_errors = request.node.get_closest_marker('expect_log_errors')
     is_error_expected = expect_log_errors is not None
 
-    # .. the same patterns mark the matching records of the server, dashboard and listener output as expected,
-    # for the duration of this test only ..
-    expected_records = zato_dashboard['expected_records']
-    test_expected_records:'strlist' = []
-
-    if is_error_expected:
-        test_expected_records.extend(expect_log_errors.args)
-        expected_records.extend(test_expected_records)
-
     def _on_response(response:'any_') -> 'None':
         if response.status >= 400:
             if is_error_expected:
@@ -675,10 +677,6 @@ def logged_in_page(
     # which is also why its close listener must be detached here.
     page.close()
     context.remove_listener('close', _on_context_close)
-
-    # .. stop marking the records that this test expected ..
-    for record in test_expected_records:
-        expected_records.remove(record)
 
     # .. the test failed if either its setup or its call phase failed, the reports
     # were stashed on the item by pytest_runtest_makereport, and the call report
@@ -800,6 +798,31 @@ def checked_log_dirs(zato_dashboard:'anydict') -> 'anylist':
     ]
 
     return out
+
+# ################################################################################################################################
+
+@pytest.fixture(autouse=True)
+def expected_log_records(request:'any_') -> 'any_':
+    """ Marks the records of the output of the processes of the environment that match the patterns
+    of the expect_log_errors marker of a test as expected, for the duration of that test only.
+    """
+    test_expected_records:'strlist' = []
+
+    if 'zato_dashboard' in request.fixturenames:
+        if expect_log_errors := request.node.get_closest_marker('expect_log_errors'):
+            test_expected_records.extend(expect_log_errors.args)
+
+    if test_expected_records:
+        expected_records:'strlist' = request.getfixturevalue('zato_dashboard')['expected_records']
+        expected_records.extend(test_expected_records)
+
+        yield
+
+        for record in test_expected_records:
+            expected_records.remove(record)
+
+    else:
+        yield
 
 # ################################################################################################################################
 

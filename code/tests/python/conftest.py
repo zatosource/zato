@@ -80,6 +80,7 @@ class ModuleCtx:
 sys.path.append(ModuleCtx.Test_Lib_Dir)
 
 # Test support
+from api_portal_streams import use_own_streams as use_own_api_portal_streams # noqa: E402
 from logging_teardown import silence_logging_teardown # noqa: E402
 from queue_bridge_streams import use_own_streams # noqa: E402
 from scheduler_streams import use_own_streams as use_own_scheduler_streams # noqa: E402
@@ -91,8 +92,11 @@ _ = atexit.register(silence_logging_teardown)
 # The streams of the queue bridge of this run are named before any suite imports the modules that read their names
 use_own_streams()
 
-# .. and so are the streams of the scheduler.
+# .. so are the streams of the scheduler ..
 use_own_scheduler_streams()
+
+# .. and so are the streams of the API portal.
+use_own_api_portal_streams()
 
 # ################################################################################################################################
 # ################################################################################################################################

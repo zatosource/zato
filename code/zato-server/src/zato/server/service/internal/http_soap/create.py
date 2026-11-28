@@ -12,7 +12,7 @@ from contextlib import closing
 from traceback import format_exc
 
 # Zato
-from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE
 from zato.common.broker_message import CHANNEL, OUTGOING
 from zato.common.odb.model import HTTPSOAP
 from zato.common.util.api import utcnow
@@ -65,7 +65,7 @@ class Create(_CreateEdit):
         skip_opaque = []
 
         input = self.request.input
-        input.security_id = input.security_id if input.security_id not in (ZATO_NONE, ) else None
+        self._set_optional_ids(input)
         input.soap_action = input.soap_action if input.soap_action else ''
         input.timeout = input.get('timeout') or MISC.DEFAULT_HTTP_TIMEOUT
         input.security_groups = self._preprocess_security_groups(input, skip_opaque)
@@ -173,7 +173,6 @@ class Create(_CreateEdit):
                     security_item = get_security_by_id(session, input.security_id)
                 else:
                     security_item = None
-                    input.security_id = None # An empty string is not a valid foreign key
 
                 item:'any_' = HTTPSOAP()
                 item.connection = input.connection

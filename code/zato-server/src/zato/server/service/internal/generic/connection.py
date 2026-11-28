@@ -313,6 +313,7 @@ int_attrs = int_attrs + [
     HTTP_SOAP.Retry.Field_Sleep_Time,
     HTTP_SOAP.Retry.Field_Backoff_Threshold,
     HTTP_SOAP.Retry.Field_Backoff_Multiplier,
+    HTTP_SOAP.HealthCheck.Field_Job_ID,
 ]
 
 # The integer columns of a generic connection that may hold no value, which the database stores as NULL,

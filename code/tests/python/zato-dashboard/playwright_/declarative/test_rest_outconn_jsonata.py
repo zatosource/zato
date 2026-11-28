@@ -217,7 +217,8 @@ class TestRESTOutconnJSONata:
 
 # ################################################################################################################################
 
-    @pytest.mark.expect_log_errors('Invalid jsonata expression', 'Object could not be created')
+    @pytest.mark.expect_log_errors('Invalid jsonata expression', 'Object could not be created',
+        'Internal Server Error: /zato/http-soap/create/')
     def test_invalid_expression_rejected_at_create_time(
         self,
         logged_in_page:'Page',

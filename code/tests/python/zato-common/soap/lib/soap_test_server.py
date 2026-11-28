@@ -65,6 +65,14 @@ class _Handler(BaseHTTPRequestHandler):
 
     protocol_version = 'HTTP/1.1'
 
+    def end_headers(self) -> 'None':
+        """ Closes the connection after each response, so that the thread of a request ends with it
+        and no thread of a server that outlives one test remains after that test.
+        """
+        self.send_header('Connection', 'close')
+        self.close_connection = True
+        super().end_headers()
+
     def _read_body(self) -> 'bytes':
         if 'Content-Length' in self.headers:
             length = int(self.headers['Content-Length'])

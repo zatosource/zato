@@ -57,7 +57,8 @@ class TestAPIPortalSecurityDefaultPosture:
 # ################################################################################################################################
 
     # The 401 checks below make the server log both the rejection itself and the header it had nothing to read
-    @pytest.mark.expect_log_errors('Unauthorized', _No_Credentials_Log)
+    @pytest.mark.expect_log_errors('Unauthorized', _No_Credentials_Log, 'is not active, raising NotFound', \
+        'URL not found `/no/such/path/on/this/server`')
     def test_default_posture(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Walks the untyped channel through inactive, active-with-no-security
         and active-with-security, asserting the server's behavior at each step.

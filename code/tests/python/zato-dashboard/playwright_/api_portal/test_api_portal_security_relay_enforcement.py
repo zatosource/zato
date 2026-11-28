@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 from http.client import NOT_FOUND
 
+# pytest
+import pytest
+
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.playwright_pubsub import create_basic_auth
@@ -47,6 +50,7 @@ class TestAPIPortalSecurityRelayEnforcement:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors('Not Found: /relay')
     def test_relay_enforcement(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Signs in as a user granted one endpoint and invokes another user's endpoint,
         an inactive endpoint and an unknown path through the relay.

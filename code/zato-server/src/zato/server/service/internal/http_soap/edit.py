@@ -12,7 +12,7 @@ from contextlib import closing
 from traceback import format_exc
 
 # Zato
-from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE
 from zato.common.audit_log.common import Export_Payload_Flag
 from zato.common.broker_message import CHANNEL, OUTGOING
 from zato.common.odb.model import HTTPSOAP
@@ -60,7 +60,7 @@ class Edit(_CreateEdit):
         skip_opaque = []
 
         input = self.request.input
-        input.security_id  = input.security_id if input.security_id not in (ZATO_NONE,) else None
+        self._set_optional_ids(input)
         input.soap_action  = input.soap_action if input.soap_action else ''
         input.timeout      = input.get('timeout') or MISC.DEFAULT_HTTP_TIMEOUT
         input.security_groups = self._preprocess_security_groups(input, skip_opaque)
@@ -204,7 +204,7 @@ class Edit(_CreateEdit):
                 item.is_active = input.is_active
                 item.host = input.host
                 item.url_path = input.url_path
-                item.security_id = input.security_id or None # An empty string is not a valid foreign key
+                item.security_id = input.security_id
                 item.connection = input.connection
                 item.transport = input.transport
                 item.method = input.method

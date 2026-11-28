@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 from http.client import FOUND, UNAUTHORIZED
 
+# pytest
+import pytest
+
 from api_portal_lib import portal_login, Admin_Username, Portal_Login_Path, Portal_Logout_Path, Portal_Path, \
     Spec_JSON_Path
 
@@ -38,6 +41,7 @@ class TestAPIPortalSecurityLogout:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors('Unauthorized: /openapi.json')
     def test_logout(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Signs in, signs out and asserts the old session cookie is worthless.
         """

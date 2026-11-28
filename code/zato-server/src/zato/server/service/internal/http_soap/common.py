@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 
 # Zato
-from zato.common.api import CONNECTION, Groups, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE
+from zato.common.api import CONNECTION, Groups, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE, ZATO_NONE
 from zato.common.const import SECRETS
 from zato.common.exception import ServiceMissingException
 from zato.common.json_internal import dumps
@@ -31,7 +31,7 @@ from zato.server.service.internal.http_soap.health_check import has_health_check
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_, anylist, strdict, strintdict
+    from zato.common.typing_ import any_, anylist, intnone, strdict, strintdict
     Bunch = Bunch
 
 # ################################################################################################################################
@@ -50,6 +50,9 @@ _invocation_fields = []
 
 for _invocation_field_name in _invocation.FieldList + _health_check.FieldList:
     _invocation_fields.append('-' + _invocation_field_name)
+
+# The IDs of the jobs linked to a connection, which arrive as strings, because an empty string means no job.
+_job_id_fields = (_invocation.Field_Job_ID, _health_check.Field_Job_ID)
 
 _invocation_input = tuple(_invocation_fields)
 
@@ -221,6 +224,25 @@ class _HTTPSOAPService:
         """
         params['action'] = action
         self.config_dispatcher.publish(params)
+
+    def _get_optional_id(self, value:'any_') -> 'intnone':
+        """ Returns the ID of an object that a connection refers to as an integer, or None if it refers to none.
+        The input arrives as a string, because it can also be ZATO_NONE or an empty string.
+        """
+        if value in (None, '', ZATO_NONE):
+            out = None
+        else:
+            out = int(value)
+
+        return out
+
+    def _set_optional_ids(self, input:'Bunch') -> 'None':
+        """ Turns the IDs of the security definition and of the linked jobs on input into integers or None.
+        """
+        input.security_id = self._get_optional_id(input.security_id)
+
+        for field_name in _job_id_fields:
+            input[field_name] = self._get_optional_id(input.get(field_name))
 
     def _handle_security_info(self, session, security_id, connection, transport):
         """ First checks whether the security type is correct for the given

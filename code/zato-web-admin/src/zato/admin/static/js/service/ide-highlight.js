@@ -230,13 +230,15 @@ $.fn.zato.ide.highlight.install_value_hook = function() {
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
-$(document).ready(function() {
+// Runs before the editor issues its first request, whose response repaints the panes
+// and may arrive before the document is ready.
+$.fn.zato.ide.highlight.init = function() {
 
     for(const pane_name of $.fn.zato.ide.highlight.config.pane_names) {
         $.fn.zato.ide.highlight.init_pane(pane_name);
     }
 
     $.fn.zato.ide.highlight.install_value_hook();
-});
+}
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
