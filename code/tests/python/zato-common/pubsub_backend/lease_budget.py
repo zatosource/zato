@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The rows that one lease statement selects within the size budget of a pull, compared with the rule that a pull applies,
+# The messages that one pull leases within its size budget, compared with the rule that a pull applies,
 # for queues of generated sizes and budgets - an empty queue, a single message larger than the budget, a message larger
 # than the budget after smaller ones and messages that fill the budget exactly among them.
 
@@ -23,7 +23,6 @@ from sqlalchemy import select
 from common import delete_all_rows, delete_audit_rows
 from zato.common.db_env.database import get_database_engine
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
-from zato.common.pubsub.sql.pull import lease_messages
 from zato.common.pubsub.sql.schema import delivery_table, message_table
 from zato.common.test.audit_log_ import new_test_audit_log
 
@@ -41,9 +40,6 @@ if 0:
 # The topic and the subscriber of each example are named after its number
 _topic_prefix   = 'pubsub.backend.test.lease-budget'
 _sub_key_prefix = 'zpsk.test.lease-budget'
-
-# How long each lease of the scenario lasts
-_lease_ms = 60_000
 
 # The sizes of the payloads, the size of a queue and the budgets the examples are generated from
 _min_payload_size = 1
@@ -106,8 +102,7 @@ def _get_queue_sizes(sub_key:'str') -> 'intlist':
 # ################################################################################################################################
 
 def _run_example(backend:'SQLPubSubBackend', payload_sizes:'intlist', max_messages:'int', max_len:'int') -> 'None':
-    """ Leases the queue of a new subscriber once, compares what the lease selected with the rule of a pull
-    and rolls the lease back.
+    """ Pulls the queue of a new subscriber once and compares what the pull leased with the rule of a pull.
     """
     number = next(_example_number)
     topic_name = f'{_topic_prefix}.{number}'
@@ -121,31 +116,20 @@ def _run_example(backend:'SQLPubSubBackend', payload_sizes:'intlist', max_messag
     queue_sizes = _get_queue_sizes(sub_key)
     expected = _expected_sizes(queue_sizes, max_messages, max_len)
 
-    now_ms = backend.clock.now_ms()
-    leased_until_ms = now_ms + _lease_ms
-
-    engine = get_database_engine()
-
-    with engine.connect() as connection:
-        transaction = connection.begin()
-
-        rows, attempts = lease_messages(
-            connection, backend.subscription_list, sub_key, max_messages, max_len, now_ms, leased_until_ms)
-
-        transaction.rollback()
+    messages = backend.pull_messages(sub_key, max_messages, max_len)
 
     leased_sizes:'intlist' = []
 
-    for row in rows:
-        leased_sizes.append(row.data_size)
-        assert attempts[row.id] == 1, attempts
+    for message in messages:
+        leased_sizes.append(message['data_size'])
+        assert message['delivery_attempt'] == 1, message
 
     assert leased_sizes == expected, (queue_sizes, max_messages, max_len, leased_sizes, expected)
 
 # ################################################################################################################################
 
 def run_lease_budget_scenario() -> 'None':
-    """ The rows that one lease statement selects, for generated queues and budgets, starting from empty tables.
+    """ The messages that one pull leases, for generated queues and budgets, starting from empty tables.
     """
     delete_all_rows()
     delete_audit_rows()

@@ -153,7 +153,7 @@ def _publish_in_one_commit(backend:'SQLPubSubBackend', items:'anylist') -> 'strl
         add_published_event(backend, built)
 
         pending_list.append(built.pending)
-        out.append(built.pending.msg_id)
+        out.append(built.pending.message_values['msg_id'])
 
     write_in_one_commit(backend, pending_list)
 
