@@ -1229,7 +1229,8 @@ Zato_Test_PubSub_Perf_Step = \
 		resume=''; \
 		[ -n "$$first_failed" ] || echo "$(1)" > $(Zato_Test_PubSub_Perf_Resume_File); \
 		echo ">>> $(1)" $(Zato_Log); \
-		Zato_Test_PubSub_DB_Mode=$(1) ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest -W ignore::DeprecationWarning \
+		Zato_Test_PubSub_DB_Mode=$(1) Zato_Test_PubSub_DB_Prepare_WAL=on ZATO_TEST_BASE_DIR=$(CURDIR) \
+			$(ZATO_PY) -m pytest -W ignore::DeprecationWarning \
 			$(Zato_Test_PubSub_Perf_Tests) -v -s --tb=short \
 			-o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pubsub_perf_$(1) \
 			$(PYTEST_ARGS) $(Zato_Log) || first_failed=$${first_failed:-$(1)}; \
@@ -1252,7 +1253,8 @@ Zato_Test_PubSub_Perf_Round_Trips := 0.5 1.0 2.0
 test-pubsub-perf-latency: ## Pub/sub capacity through a live server on PostgreSQL, with each round-trip time of a managed database added to the network of the database container.
 	$(Zato_Log_Reset)
 	status=0; for round_trip in $(Zato_Test_PubSub_Perf_Round_Trips); do \
-		Zato_Test_PubSub_DB_Mode=postgresql Zato_Test_PubSub_DB_Round_Trip_Ms=$$round_trip ZATO_TEST_BASE_DIR=$(CURDIR) \
+		Zato_Test_PubSub_DB_Mode=postgresql Zato_Test_PubSub_DB_Round_Trip_Ms=$$round_trip Zato_Test_PubSub_DB_Prepare_WAL=on \
+		ZATO_TEST_BASE_DIR=$(CURDIR) \
 		$(ZATO_PY) -m pytest -W ignore::DeprecationWarning \
 			$(Zato_Test_PubSub_Perf_Dir)/test_capacity.py -v -s --tb=short \
 			-o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pubsub_perf_latency \

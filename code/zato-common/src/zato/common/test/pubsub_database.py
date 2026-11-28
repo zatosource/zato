@@ -106,6 +106,11 @@ class ModuleCtx:
     Env_Bouncer = 'Zato_Test_PubSub_DB_Bouncer'
     Env_Round_Trip_Ms = 'Zato_Test_PubSub_DB_Round_Trip_Ms'
 
+    # The environment variable that, set to the value below, makes the initialization of each container write
+    # the WAL segments that the tests reuse, which the performance suites of pub/sub set
+    Env_Prepare_WAL = 'Zato_Test_PubSub_DB_Prepare_WAL'
+    Prepare_WAL_On  = 'on'
+
 # How long a container may take to accept connections, in seconds, and how often it is checked.
 _ready_timeout = 120
 _ready_poll_interval = 0.5
@@ -420,6 +425,14 @@ def _prepare_database(database:'PubSubDatabase', label:'str') -> 'None':
 
 # ################################################################################################################################
 
+def _prepares_wal() -> 'bool':
+    """ Returns whether the initialization of each container writes the WAL segments that the tests reuse.
+    """
+    out = os.environ.get(ModuleCtx.Env_Prepare_WAL) == ModuleCtx.Prepare_WAL_On
+    return out
+
+# ################################################################################################################################
+
 def _write_wal_script(path:'str') -> 'None':
     """ Writes the init script that fills the given number of WAL segments, each with one logical message
     followed by a switch to the next segment.
@@ -558,10 +571,11 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
         command.extend(['-e', 'POSTGRES_DB=' + ModuleCtx.DB_Name])
         command.extend(['-p', f'{out.port}:5432'])
 
-    # .. the initialization writes the WAL segments that the tests reuse ..
-    wal_script = os.path.join(out.work_dir, 'wal-prepare.sql')
-    _write_wal_script(wal_script)
-    command.extend(['-v', f'{wal_script}:/docker-entrypoint-initdb.d/9-wal-prepare.sql:ro'])
+    # .. the initialization of a performance run writes the WAL segments that the tests reuse ..
+    if _prepares_wal():
+        wal_script = os.path.join(out.work_dir, 'wal-prepare.sql')
+        _write_wal_script(wal_script)
+        command.extend(['-v', f'{wal_script}:/docker-entrypoint-initdb.d/9-wal-prepare.sql:ro'])
 
     # .. the TLS modes accept TCP connections over TLS only ..
     if mode in _tls_modes:
@@ -675,7 +689,11 @@ def _run_container(database:'PubSubDatabase', image:'str') -> 'None':
     for setting in database.settings:
         command.extend(['-c', setting])
 
-    report(f'Starting container {database.container_name} from {image}, {_wal_segments_prepared} WAL segments prepared')
+    if _prepares_wal():
+        report(f'Starting container {database.container_name} from {image}, {_wal_segments_prepared} WAL segments prepared')
+    else:
+        report(f'Starting container {database.container_name} from {image}')
+
     _ = subprocess.run(command, check=True, capture_output=True)
 
 # ################################################################################################################################
