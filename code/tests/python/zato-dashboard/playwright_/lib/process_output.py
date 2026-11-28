@@ -13,6 +13,7 @@ import time
 
 # Zato
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.process_util import print_relayed_line
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,9 +65,9 @@ def stream_output(
 
         # The output is printed rather than logged, because the targets run with log_cli_level=WARNING
         if is_expected:
-            print(f'[{label} {elapsed:6.1f}s] {Expected_Record_Marker} {text}', flush=True)
+            print_relayed_line(f'[{label} {elapsed:6.1f}s] {Expected_Record_Marker} {text}')
         else:
-            print(f'[{label} {elapsed:6.1f}s] {text}', flush=True)
+            print_relayed_line(f'[{label} {elapsed:6.1f}s] {text}')
 
         # An empty marker means this process has no readiness line to wait for
         if ready_marker and ready_marker in text:

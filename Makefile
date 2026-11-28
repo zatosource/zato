@@ -1948,6 +1948,7 @@ test-ui: ## Every dashboard test - the UI kit, the sign-in of Dashboard users, t
 	-$(ZATO_PY) $(CURDIR)/code/tests/python/zato-common/audit_log/run_matrix.py $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-dashboard/playwright_/ \
+		--ignore=$(Zato_Test_SMB_UI_Tests) \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright \
 		$(PYTEST_ARGS) $(Zato_Log); \
 	status=$$?; \

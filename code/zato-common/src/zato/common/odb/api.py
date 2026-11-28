@@ -23,7 +23,7 @@ from zato.common.ext.bunch import Bunch, bunchify
 
 # SQLAlchemy
 from sqlalchemy import and_, create_engine, event, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, NoResultFound
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.orm.query import Query
 from sqlalchemy.pool import NullPool
@@ -1006,7 +1006,7 @@ class ODBManager(SessionWrapper):
                 self.server = _Server(server)
                 self.server_id = server.id
                 return self.server
-            except Exception:
+            except NoResultFound:
                 msg = 'Could not find server in ODB, token:`{}`'.format(
                     self.token)
                 logger.error(msg)

@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
-from zato.common.test.process_util import kill_process_tree
+from zato.common.test.process_util import kill_process_tree, print_relayed_line
 from zato.common.test.progress import report, WaitProgress
 from zato.common.test.reservation import reserve_port
 from zato.common.test.zato_database import create_test_database, drop_test_database
@@ -271,9 +271,9 @@ class ZatoEnvironment:
             text = line.decode('utf8', errors='replace').rstrip()
 
             if any(record in text for record in self._expected_records):
-                print(f'[{label}] {Expected_Record_Marker} {text}')
+                print_relayed_line(f'[{label}] {Expected_Record_Marker} {text}')
             else:
-                print(f'[{label}] {text}')
+                print_relayed_line(f'[{label}] {text}')
 
             # The listener prints this once the server confirmed a file, which is what a deploy waits on ..
             if 'Deployed -> ' in text:

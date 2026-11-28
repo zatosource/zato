@@ -36,6 +36,24 @@ _Exit_Poll_Seconds = 0.05
 # The state in /proc of a process that exited and was not reaped yet
 _Zombie_State = 'Z'
 
+# The file descriptor of the standard output of the test process
+_Stdout_FD = 1
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def print_relayed_line(line:'str') -> 'None':
+    """ Prints one line of the output of a process that a test streams to the standard output of the test process.
+    That standard output can share its file description with the standard error of the Playwright driver,
+    which Node.js switches to the non-blocking mode, in which a full pipe raises BlockingIOError
+    and ends the thread that streams the output. The blocking mode is restored before each line,
+    so that a full pipe delays the line instead.
+    """
+    if not os.get_blocking(_Stdout_FD):
+        os.set_blocking(_Stdout_FD, True)
+
+    print(line, flush=True)
+
 # ################################################################################################################################
 # ################################################################################################################################
 

@@ -355,6 +355,11 @@ class ConfigLoader:
         odb_data.username = values['username']
         odb_data.password = values['password']
         odb_data.db_name = values['name']
+        odb_data.ssl = values['ssl']
+        odb_data.ssl_verify = values['ssl_verify']
+        odb_data.ssl_ca_file = values['ssl_ca_file']
+        odb_data.ssl_cert_file = values['ssl_cert_file']
+        odb_data.ssl_key_file = values['ssl_key_file']
         odb_data.extra = ''
         odb_data.token = parallel_server.fs_server_config.main.token
 
