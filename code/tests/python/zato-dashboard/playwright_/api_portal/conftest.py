@@ -34,12 +34,13 @@ from zato.common.test.zato_database import isolated_database_env
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 
 from cleanup_refs import cleanup_refs as _cleanup_refs
+from process_output import ModuleCtx as Process_Output_Ctx, stream_output
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anylist, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -93,6 +94,9 @@ _Module_Order = [
 # Every process spawned by the fixture registers here so the atexit hook below can kill
 # them all even if Ctrl-C arrives in the middle of setup, before the fixture's own teardown runs.
 _processes_to_kill:'list' = []
+
+# The fragments of the records that the current test expects in the output of the processes
+_expected_records:'strlist' = []
 
 def _cleanup_at_exit() -> 'None':
     for process in _processes_to_kill:
@@ -204,12 +208,10 @@ def _wait_for_http(url:'str') -> 'None':
 # ################################################################################################################################
 
 def _stream_output(process:'any_', label:'str', time_reference:'float') -> 'None':
-    """ Streams subprocess stdout to the test portal with timing information.
+    """ Streams subprocess stdout to the test console with timing information, marking the records
+    that the current test declared as expected.
     """
-    for line in iter(process.stdout.readline, b''):
-        text = line.decode('utf-8', errors='replace').rstrip()
-        elapsed = time.monotonic() - time_reference
-        logger.info(f'[{label} {elapsed:6.1f}s] {text}')
+    stream_output(process, label, time_reference, Process_Output_Ctx.No_Ready_Marker, threading.Event(), _expected_records)
 
 # ################################################################################################################################
 
@@ -467,6 +469,7 @@ def _run_zato_dashboard() -> 'any_':
     _start_streaming(listener_process, 'LISTENER', time_after_server_start)
 
     yield {
+        'expected_records': _expected_records,
         'host': host,
         'server_port': server_port,
         'dashboard_port': dashboard_port,

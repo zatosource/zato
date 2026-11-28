@@ -60,6 +60,10 @@ class ModuleCtx:
         'The above exception was the direct cause of the following exception:',
     }
 
+    # .. the label and the elapsed time that the test fixtures put in front of each line of a process they relay,
+    # e.g. "[SERVER   94.2s] " ..
+    Relay_Prefix_Pattern = re.compile(r'^\[[A-Z][A-Z_-]* +\d+\.\ds\] ?')
+
     # .. a Python warning, such as a DeprecationWarning or an SAWarning ..
     Python_Warning_Pattern = re.compile(r'\b[A-Z]\w*Warning: ')
 
@@ -167,6 +171,7 @@ class LogCounter:
             return
 
         stripped = line.strip()
+        stripped = ModuleCtx.Relay_Prefix_Pattern.sub('', stripped).strip()
 
         # .. a chained traceback continues the traceback before it, so it is classified as that one was ..
         if stripped in ModuleCtx.Chained_Traceback_Markers:

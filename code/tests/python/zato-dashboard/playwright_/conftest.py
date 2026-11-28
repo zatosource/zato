@@ -52,7 +52,7 @@ from zato.common.json_internal import dumps, loads
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist
+    from zato.common.typing_ import any_, anydict, anylist, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -622,7 +622,17 @@ def logged_in_page(
 
     # .. capture all response errors from the dashboard, where a test that provokes server-side errors
     # through the expect_log_errors marker receives them as HTTP errors too, which makes them expected ..
-    is_error_expected = request.node.get_closest_marker('expect_log_errors') is not None
+    expect_log_errors = request.node.get_closest_marker('expect_log_errors')
+    is_error_expected = expect_log_errors is not None
+
+    # .. the same patterns mark the matching records of the server, dashboard and listener output as expected,
+    # for the duration of this test only ..
+    expected_records = zato_dashboard['expected_records']
+    test_expected_records:'strlist' = []
+
+    if is_error_expected:
+        test_expected_records.extend(expect_log_errors.args)
+        expected_records.extend(test_expected_records)
 
     def _on_response(response:'any_') -> 'None':
         if response.status >= 400:
@@ -665,6 +675,10 @@ def logged_in_page(
     # which is also why its close listener must be detached here.
     page.close()
     context.remove_listener('close', _on_context_close)
+
+    # .. stop marking the records that this test expected ..
+    for record in test_expected_records:
+        expected_records.remove(record)
 
     # .. the test failed if either its setup or its call phase failed, the reports
     # were stashed on the item by pytest_runtest_makereport, and the call report
