@@ -633,6 +633,15 @@ def logged_in_page(
 
     page.on('response', _on_response)
 
+    # .. capture uncaught JavaScript exceptions of the page, which are otherwise not visible in the logs ..
+    def _on_page_error(error:'any_') -> 'None':
+        if is_error_expected:
+            logger.error(f'{Expected_Record_Marker} [PAGE-ERROR] {test_name}: {error.name}: {error.message}\n{error.stack}')
+        else:
+            logger.error(f'[PAGE-ERROR] {test_name}: {error.name}: {error.message}\n{error.stack}')
+
+    page.on('pageerror', _on_page_error)
+
     # .. log into the dashboard ..
     password = zato_dashboard['password']
 
