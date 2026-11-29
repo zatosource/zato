@@ -8,10 +8,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import time
 from importlib import util as importlib_util
 
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 from zato.common.typing_ import any_, cast_
 
@@ -121,7 +121,6 @@ def _open_edit_dialog(page:'Page', item_id:'str') -> 'None':
 def _submit_edit_form(page:'Page') -> 'None':
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
 # ################################################################################################################################
 
@@ -129,7 +128,7 @@ def _delete_connection(page:'Page', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.outgoing.mongodb.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 

@@ -17,6 +17,14 @@ class OutcomeUnknown(Exception):
 # ################################################################################################################################
 # ################################################################################################################################
 
+class FileRejected(Exception):
+    """ Raised by the target service of a file transfer schedule to refuse a file. The file is moved to the quarantine
+    directory of the schedule without further attempts and the reason is logged without a traceback.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class VerifyHow:
     """ The ways a connection checks a stored file.
     """

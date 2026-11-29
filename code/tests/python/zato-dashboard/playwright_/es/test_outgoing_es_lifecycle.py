@@ -9,13 +9,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import sys
-import time
 
 # The directory with the shared Elasticsearch server helpers used by the live server tests
 _es_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'zato-server', 'es'))
 sys.path.insert(0, _es_tests_dir)
 
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from es_server import start_es, stop_es
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.reservation import start_on_reserved_port
@@ -110,7 +110,6 @@ def _open_edit_dialog(page:'Page', item_id:'str') -> 'None':
 def _submit_edit_form(page:'Page') -> 'None':
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
 # ################################################################################################################################
 
@@ -118,7 +117,7 @@ def _delete_connection(page:'Page', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.outgoing.es.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 

@@ -20,7 +20,7 @@ from zato.common.typing_ import cast_
 # ################################################################################################################################
 
 if 0:
-    from playwright.sync_api import Page
+    from playwright.sync_api import ConsoleMessage, Page, Response
     from zato.common.typing_ import any_, anytuple, strlist
 
 # ################################################################################################################################
@@ -59,6 +59,10 @@ _Subscription_Create_Timeout = 15000
 # How long the menu of services is given to render its rows, in milliseconds
 _Dropdown_Menu_Render_Wait = 300
 
+# How long a deleted row may take to leave the table - the delete request and the 200 ms fade-out of the row,
+# in milliseconds
+Row_Removed_Timeout = 1000
+
 # ################################################################################################################################
 # ################################################################################################################################
 #
@@ -75,7 +79,7 @@ def navigate_to_page(page:'Page', base_url:'str', url_path:'str') -> 'None':
     _ = page.goto(f'{base_url}{url_path}')
 
     # .. and wait for the table to appear.
-    page.wait_for_selector('#data-table', state='visible')
+    _ = page.wait_for_selector('#data-table', state='visible')
 
 # ################################################################################################################################
 
@@ -87,7 +91,7 @@ def open_create_dialog(page:'Page') -> 'None':
     page.click('#markup .page_prompt a')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
 # ################################################################################################################################
 
@@ -99,7 +103,7 @@ def open_create_dialog_via_js(page:'Page', namespace:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.create()')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
 # ################################################################################################################################
 
@@ -124,13 +128,26 @@ def submit_create_form(page:'Page', timeout:'int'=10000) -> 'None':
         page.click('#create-div input[type="submit"]')
 
         # .. and wait for the dialog to close.
-        page.wait_for_selector('#create-div', state='hidden', timeout=timeout)
+        _ = page.wait_for_selector('#create-div', state='hidden', timeout=timeout)
 
     except PlaywrightTimeoutError as e:
         raise Exception(f'Create dialog did not close within {timeout} ms, alert messages: {alert_messages}') from e
 
     finally:
         page.remove_listener('dialog', handle_dialog)
+
+# ################################################################################################################################
+
+def wait_for_row_removed(page:'Page', item_id:'str') -> 'None':
+    """ Waits until the row of a deleted item leaves the data table, which the page does once the server confirmed
+    the deletion, and fails if the row is still there after the request and the fade-out of the row.
+    """
+    selector = f'#data-table td.item_id_{item_id}, #tr_{item_id}'
+
+    try:
+        _ = page.wait_for_selector(selector, state='detached', timeout=Row_Removed_Timeout)
+    except PlaywrightTimeoutError as e:
+        raise Exception(f'The row of item {item_id} is still in the table {Row_Removed_Timeout} ms after its deletion') from e
 
 # ################################################################################################################################
 
@@ -142,7 +159,7 @@ def close_dialog_via_jquery(page:'Page', dialog_id:'str'='create-div') -> 'None'
     page.evaluate(f'$("#{dialog_id}").dialog("close")')
 
     # .. and wait for it to be hidden.
-    page.wait_for_function(f'!document.querySelector("#{dialog_id}").offsetParent')
+    _ = page.wait_for_function(f'!document.querySelector("#{dialog_id}").offsetParent')
 
 # ################################################################################################################################
 
@@ -150,7 +167,7 @@ def wait_for_sec_def_dropdown(page:'Page') -> 'None':
     """ Waits for the security definitions AJAX dropdown to be populated.
     """
 
-    page.wait_for_function(
+    _ = page.wait_for_function(
         'document.querySelector("#id_sec_base_id") && document.querySelector("#id_sec_base_id").options.length > 1',
         timeout=10000
     )
@@ -367,7 +384,7 @@ def open_edit_dialog(page:'Page', namespace:'str', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.edit("{item_id}")')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#edit-div', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#edit-div', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -379,7 +396,7 @@ def submit_edit_form(page:'Page', timeout:'int'=10000) -> 'None':
     page.click('#edit-div input[type="submit"]')
 
     # .. and wait for the dialog to close.
-    page.wait_for_selector('#edit-div', state='hidden', timeout=timeout)
+    _ = page.wait_for_selector('#edit-div', state='hidden', timeout=timeout)
 
 # ################################################################################################################################
 
@@ -391,7 +408,7 @@ def trigger_delete(page:'Page', namespace:'str', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.delete_("{item_id}")')
 
     # .. and wait for the confirmation dialog.
-    page.wait_for_selector('#popup_container', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -418,7 +435,7 @@ def get_item_id(page:'Page', name:'str') -> 'str':
     """
 
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    row = page.query_selector(row_selector)
+    row = cast_('any_', page.query_selector(row_selector))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -469,7 +486,7 @@ def collect_console_errors(page:'Page', callback_list:'list') -> 'None':
     """ Registers a console event handler that appends error messages to the list.
     """
 
-    def _on_console(msg:'object') -> 'None':
+    def _on_console(msg:'ConsoleMessage') -> 'None':
         if msg.type == 'error':
             callback_list.append(msg.text)
 
@@ -502,7 +519,7 @@ def collect_http_errors(page:'Page', callback_list:'list') -> 'None':
     """ Registers a response handler that appends HTTP 500+ errors to the list.
     """
 
-    def _on_response(response:'object') -> 'None':
+    def _on_response(response:'Response') -> 'None':
         if response.status >= 500:
             callback_list.append(f'{response.status} {response.url}')
 
@@ -541,7 +558,7 @@ def open_publish_overlay(page:'Page', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.topic.publishMessage("{item_id}")')
 
     # .. and wait for it to become visible.
-    page.wait_for_selector('#invoker-modal-overlay:not(.hidden)', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#invoker-modal-overlay:not(.hidden)', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -556,7 +573,7 @@ def publish_via_overlay(page:'Page', payload:'str') -> 'None':
     page.click('#invoker-modal-invoke-button')
 
     # .. wait for the status line to show a result (not "Invoking...").
-    page.wait_for_function(
+    _ = page.wait_for_function(
         '''() => {
             let status = document.querySelector("#invoker-modal-status");
             if (!status) return false;
@@ -599,7 +616,7 @@ def create_basic_auth(page:'Page', base_url:'str', name_prefix:'str', suffix:'st
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
     out = {
         'name': name,
@@ -633,10 +650,10 @@ def create_topic(page:'Page', base_url:'str', name_prefix:'str', suffix:'str', d
 
     # .. wait for the row to appear ..
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
     # .. extract the item_id.
-    row = page.query_selector(row_selector)
+    row = cast_('any_', page.query_selector(row_selector))
     id_cell = row.query_selector('td[class*="item_id_"]')
     item_id = id_cell.inner_text().strip()
 
@@ -671,14 +688,14 @@ def create_permission(
     wait_for_sec_def_dropdown(page)
 
     # .. select the security definition by its visible text ..
-    page.select_option('#id_sec_base_id', label=sec_name)
+    _ = page.select_option('#id_sec_base_id', label=sec_name)
 
     # .. set the access type ..
-    page.select_option('#id_access_type', value=access_type)
+    _ = page.select_option('#id_access_type', value=access_type)
     time.sleep(0.3)
 
     # .. set the pattern type ..
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value=pattern_type)
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value=pattern_type)
 
     # .. fill in the pattern value ..
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', pattern_value)
@@ -688,7 +705,7 @@ def create_permission(
 
     # .. find the row and extract the item_id.
     row_selector = f'#data-table tbody tr:has(td:has(a:text-is("{sec_name}")))'
-    row = page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    row = cast_('any_', page.wait_for_selector(row_selector, state='visible', timeout=5000))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -725,7 +742,7 @@ def create_outgoing_rest(page:'Page', base_url:'str', name_prefix:'str', suffix:
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
     return name
 
@@ -776,20 +793,20 @@ def create_permission_with_two_patterns(
     wait_for_sec_def_dropdown(page)
 
     # .. select the security definition ..
-    page.select_option('#id_sec_base_id', label=sec_name)
+    _ = page.select_option('#id_sec_base_id', label=sec_name)
 
     # .. set the access type to publisher-subscriber ..
-    page.select_option('#id_access_type', value='publisher-subscriber')
+    _ = page.select_option('#id_access_type', value='publisher-subscriber')
     time.sleep(0.3)
 
     # .. first row = pub pattern ..
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='pub')
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='pub')
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', pub_pattern)
 
     # .. add second row = sub pattern ..
     page.click('#create-patterns-container .pattern-row:first-child .pattern-add-button')
     time.sleep(0.2)
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='sub')
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='sub')
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', sub_pattern)
 
     # .. submit ..
@@ -797,7 +814,7 @@ def create_permission_with_two_patterns(
 
     # .. get the item_id.
     row_selector = f'#data-table tbody tr:has(td:has(a:text-is("{sec_name}")))'
-    row = page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    row = cast_('any_', page.wait_for_selector(row_selector, state='visible', timeout=5000))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -861,7 +878,7 @@ def create_outgoing_amqp(
 
     # .. wait for the row to appear ..
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
     # .. and extract the item_id.
     out = get_item_id(page, name)
@@ -911,7 +928,7 @@ def create_amqp_channel(
 
     # .. wait for the row to appear ..
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
     # .. and extract the item_id.
     out = get_item_id(page, name)
@@ -947,26 +964,24 @@ def create_rest_channel(page:'Page', base_url:'str', name:'str', service_name:'s
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
 # ################################################################################################################################
 
 def select_option_by_label(page:'Page', selector:'str', label:'str') -> 'None':
     """ Selects an option by its visible label via JS - needed because Chosen.js hides the underlying select element.
     """
-    was_found = page.evaluate(
-        '(() => {'
-        f'  var sel = document.querySelector("{selector}");'
-        '  for (var i = 0; i < sel.options.length; i++) {'
-        f'    if (sel.options[i].text === {label!r}) {{'
-        '      sel.value = sel.options[i].value;'
-        '      $(sel).trigger("chosen:updated").trigger("change");'
-        '      return true;'
-        '    }'
-        '  }'
-        '  return false;'
-        '})()'
-    )
+    was_found = page.evaluate("""([selector, label]) => {
+        var sel = document.querySelector(selector);
+        for (var i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].text === label) {
+                sel.value = sel.options[i].value;
+                $(sel).trigger('chosen:updated').trigger('change');
+                return true;
+            }
+        }
+        return false;
+    }""", [selector, label])
     if not was_found:
         raise Exception(f'Option with label `{label}` not found in `{selector}`')
 
@@ -998,7 +1013,7 @@ def create_outgoing_rest_with_address(page:'Page', base_url:'str', name:'str', h
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
 # ################################################################################################################################
 

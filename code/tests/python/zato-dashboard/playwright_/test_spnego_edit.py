@@ -6,12 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -149,7 +146,6 @@ class TestSPNEGOEdit:
         # .. submit and wait for the dialog to close ..
         page.click('#edit-div input[type="submit"]')
         _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-        time.sleep(0.3)
 
         # .. the old name is gone ..
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')

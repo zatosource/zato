@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import time
 from http.client import INTERNAL_SERVER_ERROR
 from typing import NamedTuple
 
@@ -20,6 +19,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.file_transfer.api import Default_Encoding, Encoding, Encoding_Human
+from zato.common.test.playwright_pubsub import Row_Removed_Timeout, wait_for_row_removed
 
 # Tests
 from file_transfer_schedule import fill_run_every, fill_service, open_create_wizard, open_schedules, wizard_next, \
@@ -73,8 +73,6 @@ _Dialog_Timeout = 5000
 # How long to wait for a dialog to close or a save to complete, in milliseconds
 _Submit_Timeout = 10000
 
-# How long to let the dashboard settle after a deletion, in seconds
-_Delete_Sleep_Time = 0.5
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -224,7 +222,7 @@ def _delete_connection(page:'Page', kind:'ConnKind', item_id:'str') -> 'None':
     _ = page.evaluate(f'{kind.namespace}.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Dialog_Timeout)
     page.click('#popup_ok')
-    time.sleep(_Delete_Sleep_Time)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -426,7 +424,7 @@ class TestOutgoingFileTransferSchedules:
             page.click('#popup_ok')
 
             try:
-                _ = page.wait_for_selector(row_selector, state='detached', timeout=_Submit_Timeout)
+                _ = page.wait_for_selector(row_selector, state='detached', timeout=Row_Removed_Timeout)
             except PlaywrightTimeoutError as e:
                 raise AssertionError(f'Schedule "{schedule_name}" should be gone after delete') from e
 

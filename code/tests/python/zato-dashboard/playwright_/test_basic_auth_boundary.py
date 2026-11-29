@@ -242,7 +242,6 @@ class TestBasicAuthBoundary:
 
         page.click('#create-div input[type="submit"]')
         _ = page.wait_for_selector('#create-div', state='hidden', timeout=10000)
-        time.sleep(0.5)
 
         # .. reload so Django template escaping applies ..
         _ = page.goto(f'{base_url}{_Page_Url_Pattern}')

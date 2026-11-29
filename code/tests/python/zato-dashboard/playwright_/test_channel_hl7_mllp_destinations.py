@@ -13,6 +13,7 @@ import time
 import pytest
 
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from hl7_client.fhir_receiver import FHIRReceiver
 from hl7_client.mllp_receiver import MLLPReceiver
 from hl7_client.rest_receiver import RESTReceiver
@@ -149,7 +150,7 @@ def _delete_fhir_connection(page:'Page', base_url:'str', name:'str') -> 'None':
     page.evaluate(f'$.fn.zato.outgoing.hl7.fhir.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -187,7 +188,7 @@ def _delete_smtp_connection(page:'Page', base_url:'str', name:'str') -> 'None':
     page.evaluate(f'$.fn.zato.email.smtp.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 

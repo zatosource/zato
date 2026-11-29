@@ -6,12 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -97,7 +94,6 @@ def _open_edit_dialog(page:'Page', item_id:'str') -> 'None':
 def _submit_edit_form(page:'Page') -> 'None':
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
 # ################################################################################################################################
 

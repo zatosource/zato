@@ -19,7 +19,7 @@ from zato.common.audit_log.file_transfer_run import build_ledger_record, days_ag
     Decision_Quarantined, Decision_Skipped, find_seen_before, load_attempt_memory, Phase_Acking, \
     Phase_Checking_Directory, Phase_Delivering, Phase_Listing, Phase_Reading, Phase_Waiting, \
     Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claim_Unconfirmed, Skip_Claimed_Elsewhere
-from zato.common.file_transfer.api import OutcomeUnknown
+from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
 from zato.common.util.file_transfer_scheduler import apply_schedule_defaults
@@ -187,6 +187,8 @@ def _quarantine_one_file(
             quarantine_error)
         failure['quarantine_error'] = error_summary(quarantine_error)
         out = ''
+    else:
+        service.logger.info('Quarantined `%s` as `%s`', current_path, out)
 
     return out
 
@@ -309,22 +311,35 @@ def _process_one_file(
         finally:
             item.close()
 
-    except Exception:
+    except Exception as e:
 
-        error = format_exc()
-        out.error = error_summary(error)
+        # A file the service refused is an expected outcome, which is logged without a traceback ..
+        is_rejected = isinstance(e, FileRejected)
 
-        service.logger.warning('Could not invoke `%s` with file `%s` from `%s` -> `%s`',
-            service_name, full_path, conn_name, error)
+        if is_rejected:
+            error = str(e)
+            out.error = error
+            service.logger.info('Rejected `%s` from `%s` by `%s` -> %s, cid %s', full_path, conn_name, service_name,
+                error, file_cid)
+
+        # .. whereas any other exception is a failure of the service.
+        else:
+            error = format_exc()
+            out.error = error_summary(error)
+            service.logger.warning('Could not invoke `%s` with file `%s` from `%s` -> `%s`',
+                service_name, full_path, conn_name, error)
 
         failure = dict(event_extra)
         failure['read_ms'] = read_ms
         failure['service_ms'] = service_ms
 
-        # The last allowed attempt quarantines the file ..
-        is_last_attempt = max_attempts > 0
-        if is_last_attempt:
-            is_last_attempt = attempt >= max_attempts
+        # A rejected file and the last allowed attempt quarantine the file ..
+        if is_rejected:
+            is_last_attempt = True
+        else:
+            is_last_attempt = max_attempts > 0
+            if is_last_attempt:
+                is_last_attempt = attempt >= max_attempts
 
         if is_last_attempt:
             quarantine_path = _quarantine_one_file(service, conn, run, schedule, directory, file_name, current_path,

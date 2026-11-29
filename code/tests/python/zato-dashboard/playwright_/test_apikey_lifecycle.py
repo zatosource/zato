@@ -6,13 +6,11 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.api import API_Key
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -120,7 +118,6 @@ def _do_full_crud(page:'Page', base_url:'str', suffix:'str') -> 'None':
 
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
     # .. change the key ..
     page.evaluate(f'$.fn.zato.data_table.change_password("{item_id}")')
@@ -134,7 +131,7 @@ def _do_full_crud(page:'Page', base_url:'str', suffix:'str') -> 'None':
     page.evaluate(f'$.fn.zato.security.apikey.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -176,7 +173,7 @@ class TestAPIKeyLifecycle:
                 real_errors.append(error_text)
 
         # .. assert no real errors.
-        assert not real_errors, f'Console errors during CRUD:\n' + '\n'.join(real_errors)
+        assert not real_errors, 'Console errors during CRUD:\n' + '\n'.join(real_errors)
 
 # ################################################################################################################################
 
@@ -200,7 +197,7 @@ class TestAPIKeyLifecycle:
         _do_full_crud(page, base_url, 'http500-check')
 
         # .. assert no 500s.
-        assert not server_errors, f'HTTP 500+ responses during CRUD:\n' + '\n'.join(server_errors)
+        assert not server_errors, 'HTTP 500+ responses during CRUD:\n' + '\n'.join(server_errors)
 
 # ################################################################################################################################
 
@@ -262,7 +259,6 @@ class TestAPIKeyLifecycle:
 
         page.click('#edit-div input[type="submit"]')
         _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-        time.sleep(0.3)
 
         # .. verify old name gone, new name present ..
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{custom_defn["name"]}"))')
@@ -285,14 +281,14 @@ class TestAPIKeyLifecycle:
 
         # .. verify the row still present after the key change ..
         row_after_pwd = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')
-        assert row_after_pwd is not None, f'Row should remain after the key change'
+        assert row_after_pwd is not None, 'Row should remain after the key change'
 
         # .. delete both definitions ..
         for item_id, name in ((custom_id, edited_name), (default_id, default_defn['name'])):
             page.evaluate(f'$.fn.zato.security.apikey.delete_("{item_id}")')
             _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
             page.click('#popup_ok')
-            time.sleep(0.5)
+            wait_for_row_removed(page, item_id)
 
             # .. and verify each is gone.
             row_after_delete = page.query_selector(f'#data-table tbody tr:has(td:text-is("{name}"))')

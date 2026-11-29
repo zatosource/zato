@@ -9,6 +9,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import time
 
+# Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -47,9 +50,6 @@ _Confirm_Timeout = 5000
 # How long a popover is given to settle once it has been asked to open or close - tippy
 # fades them in and out rather than swapping them in place
 _Popover_Settle_Seconds = 0.3
-
-# How long a delete is given to reach the server before the page is read again
-_Delete_Settle_Seconds = 0.5
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -186,7 +186,7 @@ def delete_outgoing_connection(page:'Page', base_url:'str', name:'str') -> 'None
     page.evaluate(f'$.fn.zato.outgoing.hl7.mllp.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Confirm_Timeout)
     page.click('#popup_ok')
-    time.sleep(_Delete_Settle_Seconds)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 # ################################################################################################################################
