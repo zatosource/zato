@@ -75,6 +75,9 @@ class SMBTestServer:
         self.connections = [] # type: list[tuple[Thread, socket.socket]]
         self.connections_lock = Lock()
 
+        # The DCE/RPC servers of the named pipes of the server, stopped along with it
+        self.rpc_servers = [] # type: list[any_]
+
 # ################################################################################################################################
 
     def _wait_until_accepting_connections(self) -> 'None':
@@ -120,6 +123,14 @@ class SMBTestServer:
 
         smb_server.process_request_thread = _process_request_thread
 
+        # .. the threads of the srvsvc and wkssvc named pipes, which SimpleSMBServer starts but never stops,
+        # .. end when _stop_server shuts down their listening sockets ..
+        simple_server:'any_' = self.server
+        self.rpc_servers = [simple_server._SimpleSMBServer__srvsServer, simple_server._SimpleSMBServer__wkstServer]
+
+        for rpc_server in self.rpc_servers:
+            self._run_until_closed(rpc_server)
+
         # .. the server authenticates users against LM and NT hashes rather than plain-text passwords ..
         lmhash = hexlify(compute_lmhash(self.password)).decode('ascii')
         nthash = hexlify(compute_nthash(self.password)).decode('ascii')
@@ -159,6 +170,35 @@ class SMBTestServer:
                 pass
             request.close()
             thread.join(timeout=_start_timeout)
+
+        # .. and shutting down the sockets of each named pipe ends the thread that serves it.
+        for rpc_server in self.rpc_servers:
+            for rpc_socket in (rpc_server._clientSock, rpc_server._sock):
+                if rpc_socket is not None:
+                    try:
+                        rpc_socket.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    rpc_socket.close()
+            rpc_server.join(timeout=_start_timeout)
+
+        self.rpc_servers = []
+
+# ################################################################################################################################
+
+    def _run_until_closed(self, rpc_server:'any_') -> 'None':
+        """ Makes the thread of a named pipe end once its listening socket is shut down, which otherwise
+        raises out of its accept loop.
+        """
+        run = rpc_server.run
+
+        def _run() -> 'None':
+            try:
+                run()
+            except OSError:
+                pass
+
+        rpc_server.run = _run
 
 # ################################################################################################################################
 

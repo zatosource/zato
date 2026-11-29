@@ -16,6 +16,7 @@ from json import loads
 # Zato
 from zato.admin.web.views.destinations import get_connection_list
 from zato.common.api import GENERIC
+from zato.common.test.conftest_base_pubsub import expect_records
 
 # Test support
 from request_stub import new_request
@@ -35,6 +36,9 @@ _rest_service = 'zato.http-soap.get-list'
 _generic_service = 'zato.generic.connection.get-list'
 _smtp_service = 'zato.email.smtp.get-list'
 _service_service = 'zato.service.get-list'
+
+# The logger that reports a list service that could not be read
+_destinations_logger = 'zato.admin.web.views.destinations'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -113,7 +117,9 @@ def test_a_type_with_no_connections_is_reported_as_empty() -> 'None':
     request = new_request()
     request.zato.client.set_response(_rest_service, [{'name': 'test.rest.billing'}])
 
-    response = get_connection_list(request)
+    with expect_records(_destinations_logger):
+        response = get_connection_list(request)
+
     data = loads(response.content)
 
     assert data['rest'] == [{'name': 'test.rest.billing'}]
@@ -134,7 +140,9 @@ def test_a_service_that_cannot_be_reached_leaves_its_group_empty() -> 'None':
     request.zato.client.set_response(_rest_service, None, is_ok=False, details='Server is down')
     request.zato.client.set_response(_smtp_service, [{'name': 'test.smtp.alerts'}])
 
-    response = get_connection_list(request)
+    with expect_records(_destinations_logger):
+        response = get_connection_list(request)
+
     data = loads(response.content)
 
     assert data['rest'] == []

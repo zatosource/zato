@@ -15,7 +15,7 @@ from time import time
 from lxml import etree
 
 # Zato
-from zato.common.api import HTTP_SOAP, MISC, SEC_DEF_TYPE, URL_TYPE
+from zato.common.api import CONTENT_TYPE, DATA_FORMAT, HTTP_SOAP, MISC, SEC_DEF_TYPE, URL_TYPE
 from zato.common.odb.model import HTTPSOAP, SecurityBase
 from zato.common.soap.common import SOAPFault
 from zato.common.soap.message import parse as parse_soap_message, serialize as serialize_soap_message
@@ -101,6 +101,7 @@ class InvokeChannel(AdminService):
                 'transport': item.transport,
                 'soap_action': item.soap_action,
                 'soap_version': item.soap_version,
+                'data_format': item.data_format,
             }
             sec_config = self._get_security_config(session, item.security_id)
 
@@ -180,16 +181,23 @@ class InvokeChannel(AdminService):
         # of its SOAP version, which the SOAP transport of the wrapper adds ..
         if channel_config['transport'] == URL_TYPE.SOAP:
             transport = URL_TYPE.SOAP
-            data_format = None
+            content_type = None
             soap_action = channel_config['soap_action']
             soap_version = channel_config['soap_version']
 
-        # .. and a REST channel receives the payload as JSON.
+        # .. a REST channel receives the payload as text in its own data format, as JSON unless it names another one,
+        # .. and its response is returned as the text it was received in, whatever its format.
         else:
             transport = URL_TYPE.PLAIN_HTTP
-            data_format = 'json'
             soap_action = ''
             soap_version = None
+
+            channel_data_format = channel_config['data_format']
+
+            if channel_data_format and channel_data_format != DATA_FORMAT.JSON:
+                content_type = None
+            else:
+                content_type = CONTENT_TYPE.JSON
 
         wrapper_config = {
             'id': 'temp-invoke-{}'.format(self.cid),
@@ -201,7 +209,7 @@ class InvokeChannel(AdminService):
 
             # A hop to a channel of this very server is never queued
             HTTP_SOAP.Queue.Field_Use_Queue: False,
-            'data_format': data_format,
+            'data_format': None,
             'name': 'temp-invoke-channel-{}'.format(self.cid),
             'transport': transport,
             'address_host': '{}{}:{}'.format(_Invoke_Scheme, _Invoke_Host, port),
@@ -211,7 +219,7 @@ class InvokeChannel(AdminService):
             'ping_method': MISC.DEFAULT_HTTP_PING_METHOD,
             'pool_size': _Invoke_Pool_Size,
             'timeout': _Invoke_Timeout,
-            'content_type': None,
+            'content_type': content_type,
 
             # The hop is a plain-HTTP one, so there is no certificate material in play
             'validate_tls': True,

@@ -183,8 +183,13 @@ class HL7Admission(Service):
 
     def handle(self) -> 'None':
 
-        # A single message, unlike a batch, always comes back parsed
-        message = parse_with_channel_defaults(self.request.input)
+        # The IDE in its HL7 v2 format parses the ER7 text as a parsing MLLP channel does, every other entry point
+        # delivers the text, and a single message, unlike a batch, always comes back parsed
+        message = self.request.input
+
+        if isinstance(message, str):
+            message = parse_with_channel_defaults(message)
+
         message = cast_('HL7Message', message)
 
         control_id = message.get('MSH.10')

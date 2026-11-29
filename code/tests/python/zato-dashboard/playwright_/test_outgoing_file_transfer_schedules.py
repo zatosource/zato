@@ -61,6 +61,9 @@ _Refused_Log_Patterns = (
     'zato.admin.web.views.outgoing.file_transfer_schedule',
 )
 
+# What the browser reports for the response that refuses such a schedule
+_Refused_Console_Error = 'the server responded with a status of 400 (Bad Request)'
+
 # How long to wait for a dialog, a popup or a wizard element, in milliseconds
 _Dialog_Timeout = 5000
 
@@ -280,7 +283,7 @@ def _watch_for_errors(page:'Page') -> 'ErrorLists':
 
 # ################################################################################################################################
 
-def _assert_no_errors(console_errors:'strlist', server_errors:'strlist') -> 'None':
+def _assert_no_errors(console_errors:'strlist', server_errors:'strlist', expected_console_error:'str'='') -> 'None':
 
     real_errors:'strlist' = []
 
@@ -288,6 +291,8 @@ def _assert_no_errors(console_errors:'strlist', server_errors:'strlist') -> 'Non
         if 'favicon.ico' in error_text:
             continue
         if 'Content-Security-Policy' in error_text:
+            continue
+        if expected_console_error and expected_console_error in error_text:
             continue
         real_errors.append(error_text)
 
@@ -561,7 +566,7 @@ class TestOutgoingFileTransferSchedules:
             _delete_connection(page, kind, conn_id)
 
         # A schedule the server will not accept is a request that was understood, never a server error.
-        _assert_no_errors(console_errors, server_errors)
+        _assert_no_errors(console_errors, server_errors, _Refused_Console_Error)
 
 # ################################################################################################################################
 

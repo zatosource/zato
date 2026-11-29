@@ -48,9 +48,10 @@ _Delivery_Enabled_Class  = 'ps-badge-deliv-enabled'
 # ################################################################################################################################
 # ################################################################################################################################
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def rest_receivers() -> 'any_':
-    """ Two live HTTP servers that record what the REST push subscriptions deliver to them.
+    """ Two live HTTP servers that record what the REST push subscriptions deliver to them. They are stopped
+    after each test, which also ends the request threads of the connections that the push client keeps open.
     """
     first = HTTPTestServer(accepts_push_groups=True)
     second = HTTPTestServer(accepts_push_groups=True)

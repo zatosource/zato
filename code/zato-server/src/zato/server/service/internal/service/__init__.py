@@ -17,7 +17,7 @@ from traceback import format_exc
 from uuid import uuid4
 
 # Zato
-from zato.common.api import EMAIL, HL7, HTTP_SOAP, query_parameters
+from zato.common.api import DATA_FORMAT, EMAIL, HL7, HTTP_SOAP, query_parameters
 from zato.common.broker_message import SERVICE
 from zato.common.const import ServiceConst
 from zato.common.exception import BadRequest, ZatoException
@@ -34,6 +34,12 @@ from zato.common.util.file_system import get_tmp_path
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
 from zato.server.service import Boolean, Integer, Service
 from zato.server.service.internal import AdminService
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -502,6 +508,18 @@ class ServiceInvoker(Service):
 
 # ################################################################################################################################
 
+    def _parse_ide_json_payload(self, payload:'any_') -> 'any_':
+        """ Parses JSON text from the IDE into the object that a REST channel with JSON delivers to its service.
+        """
+        try:
+            out = loads(payload)
+        except ValueError as e:
+            raise BadRequest(self.cid, 'JSON payload could not be parsed -> {}'.format(e))
+
+        return out
+
+# ################################################################################################################################
+
     def _check_gateway_allowed(self, service_name):
         """ Checks whether the service is allowed for the current channel's gateway allow list.
         If the allow list is empty, all services are allowed.
@@ -555,6 +573,11 @@ class ServiceInvoker(Service):
 
             if ide_data_format == HL7.Const.Version.v2.id:
                 payload = self._parse_ide_hl7_payload(payload)
+
+            # JSON text from the IDE is parsed into the same object a REST channel with JSON delivers,
+            # an empty request having no text to parse.
+            elif ide_data_format == DATA_FORMAT.JSON and payload is not None:
+                payload = self._parse_ide_json_payload(payload)
 
             # A dictionary of headers that the target service may want to produce
             zato_response_headers_container = {}

@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from http.client import OK
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -45,11 +46,13 @@ from zato.common.test.reservation import PortInUse
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Iterator
     from typing import Literal
     from zato.common.test.pubsub_database import PubSubDatabase
     from zato.common.typing_ import any_, anydict, callable_, intlist, strlist, strnone, strstrdict, strtuple
 
     fixture_scope = Literal['session', 'package', 'module', 'class', 'function']
+    nonegen = Iterator[None]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -257,6 +260,33 @@ class SessionState:
 
         self.quickstart_directory = None
         self.test_data_directory = None
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ExpectedRecordFilter(logging.Filter):
+    """ Prefixes each record of a logger with Expected_Record_Marker.
+    """
+    def filter(self, record:'logging.LogRecord') -> 'bool':
+        record.msg = f'{Expected_Record_Marker} {record.msg}'
+        return True
+
+# ################################################################################################################################
+
+@contextmanager
+def expect_records(logger_name:'str') -> 'nonegen':
+    """ Marks the records that the named logger emits in the test process while the block runs as provoked deliberately
+    by the test, so that tests/log_counter.py does not count them as errors or warnings.
+    """
+    logger = logging.getLogger(logger_name)
+    record_filter = ExpectedRecordFilter()
+
+    logger.addFilter(record_filter)
+
+    try:
+        yield
+    finally:
+        logger.removeFilter(record_filter)
 
 # ################################################################################################################################
 # ################################################################################################################################
