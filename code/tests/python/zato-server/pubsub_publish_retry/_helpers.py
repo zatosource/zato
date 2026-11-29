@@ -196,7 +196,7 @@ def wait_for_empty_queue(
 # ################################################################################################################################
 
 def get_audit_events(msg_id:'str', event_type:'strnone'=None) -> 'anylist':
-    """ The events the audit log holds about one message, oldest first.
+    """ The events in the audit log about one message, oldest first.
     """
     engine = get_database_engine()
 

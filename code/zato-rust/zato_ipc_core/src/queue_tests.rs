@@ -14,7 +14,7 @@ fn new_view() -> Result<RegionView<'static>, RegionError> {
     RegionView::new(words, layout)
 }
 
-/// Returns whether a place holds the turn of the test queue.
+/// Returns whether a place has the turn of the test queue.
 fn has_turn(view: &RegionView<'_>, place: usize) -> Result<bool, RegionError> {
     let (out, _) = view.queue_poll(QUEUE, place)?;
     Ok(out)
@@ -58,7 +58,7 @@ fn abandoned_waiter_is_passed_over() -> Result<(), RegionError> {
     view.queue_enter(QUEUE, WORKER_PLACE)?;
     view.queue_enter(QUEUE, CONFIG_PLACE)?;
 
-    // The deadline of the waiter of the config process passes while the worker holds the lock.
+    // The deadline of the waiter of the config process passes while the worker has the lock.
     assert_eq!(view.queue_abandon(QUEUE, CONFIG_PLACE)?, Some(WORKER_PLACE));
     assert!(!view.queue_has_place(QUEUE, CONFIG_PLACE)?);
 
@@ -78,7 +78,7 @@ fn terminated_holder_passes_its_turn() -> Result<(), RegionError> {
     view.queue_enter(QUEUE, WORKER_PLACE)?;
     view.queue_enter(QUEUE, CONFIG_PLACE)?;
 
-    // The worker terminates while it holds the turn, and the arbiter withdraws its ticket.
+    // The worker terminates while it has the turn, and the arbiter withdraws its ticket.
     assert_eq!(view.queue_abandon(QUEUE, WORKER_PLACE)?, Some(CONFIG_PLACE));
     assert!(has_turn(&view, CONFIG_PLACE)?);
 

@@ -112,7 +112,7 @@
 }
 
 /* The hint is a flex item here, with the gap above as its room - the margin it
-   carries for standing inline after a word would double it */
+   has for standing inline after a word would double it */
 .data-popup .alerts-tab-panel a.summary-link .zato-soft-hint {
     margin-left: 0;
 }

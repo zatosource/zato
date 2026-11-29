@@ -36,7 +36,7 @@ if 0:
 # The services the demo gateway exposes, as the live conftest deploys them
 _demo_services = ['demo.echo', 'test.raise']
 
-# What an initialize request carries - sent by hand for the one request that is refused before it gets a session
+# What an initialize request contains - sent by hand for the one request that is refused before it gets a session
 _initialize_params = {
     'protocolVersion': '2025-06-18',
     'capabilities': {},

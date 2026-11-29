@@ -114,7 +114,7 @@ class SMBAdapter(LocalBackedRemote, FileTransferAdapter):
     def to_local(self, remote_path:'str') -> 'str':
 
         # Everything under the share sits in the directory that backs it, so the share's name
-        # is what a remote path carries in place of that directory.
+        # is what a remote path contains in place of that directory.
         share_prefix = self.server.share_name + '/'
 
         if not remote_path.startswith(share_prefix):

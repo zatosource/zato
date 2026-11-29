@@ -441,7 +441,7 @@ class TestRoundTripOverSeededRules:
         # The window arrives in seconds, five minutes out of the box
         assert values['window'] == 300
 
-        # The seeded rules carry the explain key on, so the Use LLM toggle reads on out of the box
+        # The seeded rules have the explain key on, so the Use LLM toggle reads on out of the box
         assert values['use_llm'] is True
 
 # ################################################################################################################################

@@ -29,7 +29,7 @@ struct RowColumns {
     /// Whether the payload is encrypted at rest.
     payload_encrypted: usize,
 
-    /// Whether the payload is stored as the Base64 of its UTF-8 bytes, because it holds a NUL character.
+    /// Whether the payload is stored as the Base64 of its UTF-8 bytes, because it contains a NUL character.
     payload_base64: usize,
 
     /// The class of the data of the payload.
@@ -256,7 +256,7 @@ impl PulledMessageBuilder {
         let delivery_attempt_key = intern!(py, "delivery_attempt");
 
         for row in rows.iter() {
-            // Each copy of a message carries the number of the pull that handed it out, which a repeated copy raises ..
+            // Each copy of a message has the number of the pull that handed it out, which a repeated copy raises ..
             let shared = self.read_shared_values(&row, crypto_manager)?;
             let message = self.build_message(&row, &shared)?;
 

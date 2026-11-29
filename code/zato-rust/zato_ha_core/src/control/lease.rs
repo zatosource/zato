@@ -54,7 +54,7 @@ impl Control {
     }
 
     /// Makes an active node whose Zato server failed the standby, so that its lease lapses and the other node takes over,
-    /// and holds it off a takeover of its own for the hold-off. A failure found in any other role is discarded,
+    /// and keeps it from a takeover of its own for the hold-off. A failure found in any other role is discarded,
     /// because the server of such a node is stopped already.
     pub(super) fn resign_if_server_failed(&mut self) {
         let now = Instant::now();
@@ -212,7 +212,7 @@ impl Control {
         tracing::warn!("The database names generation {database_generation}, above generation {generation} of this node, fencing");
 
         // The node keeps its own generation, because only the referee raises it, and a generation that a Zato server
-        // without an active-standby node raised is not one that the referee holds.
+        // without an active-standby node raised is not one that the referee stores.
         self.shared.set_fenced(&mut state);
         drop(state);
     }

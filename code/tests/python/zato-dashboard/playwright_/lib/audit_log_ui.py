@@ -109,7 +109,7 @@ def get_rows(page:'Page') -> 'anylist':
 
 def row_selector_by_event(event_label:'str') -> 'str':
     """ The selector of the rows showing one kind of event, by the event's on-screen label -
-    the role tag of a row carries that label in its title.
+    the role tag of a row has that label in its title.
     """
     out = f'{Row_Selector}:has(.audit-log-cell-role .dashboard-tag[title="{event_label}"])'
     return out
@@ -161,7 +161,7 @@ def get_row_event_types(page:'Page') -> 'anylist':
 # ################################################################################################################################
 
 def wait_for_msg_id_row(page:'Page', msg_id:'str', event_type:'str'='') -> 'str':
-    """ Waits until the list holds a row for this message id and returns that row's selector,
+    """ Waits until the list contains a row for this message id and returns that row's selector,
     optionally narrowed down to one raw event type - one message may be written down more
     than once, e.g. as its arrival and as the acknowledgment it was answered with.
     The selector is built on the event's own id, so it survives the refreshes the table
@@ -169,7 +169,7 @@ def wait_for_msg_id_row(page:'Page', msg_id:'str', event_type:'str'='') -> 'str'
     """
     match_args = {'msg_id': msg_id, 'event_type': event_type}
 
-    # Wait until a row model carries the message id ..
+    # Wait until a row model has the message id ..
     _ = page.wait_for_function(
         '''args => {
             for (const model of $.fn.zato.audit_log.listing.visible) {
@@ -199,7 +199,7 @@ def wait_for_msg_id_row(page:'Page', msg_id:'str', event_type:'str'='') -> 'str'
 # ################################################################################################################################
 
 def get_row_event(row:'any_') -> 'str':
-    """ What kind of event one row says it is - the role tag carries the event's full label
+    """ What kind of event one row says it is - the role tag has the event's full label
     in its title, whichever part the event plays in its exchange.
     """
     tag = row.query_selector(_Row_Role_Tag_Selector)
@@ -231,7 +231,7 @@ def get_row_time_text(row:'any_') -> 'str':
 # ################################################################################################################################
 
 def select_row(page:'Page', row:'any_') -> 'None':
-    """ Selects one row and waits until the detail pane holds its event.
+    """ Selects one row and waits until the detail pane contains its event.
     """
     item_id = row.get_attribute('data-item-id')
     row.click()

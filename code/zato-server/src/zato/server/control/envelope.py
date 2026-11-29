@@ -7,9 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The messages of the control channel between the arbiter and its workers. Each message is one SEQPACKET datagram
-# that holds a JSON header, a newline and a JSON body. The header holds a type, a sequence number assigned by the arbiter,
+# that contains a JSON header, a newline and a JSON body. The header contains a type, a sequence number assigned by the arbiter,
 # the originating slot, the target slot and a correlation ID, so the arbiter routes a message without reading its body.
-# A body above a named size is written to a file, the header holds the path of the file instead, and the reader
+# A body above a named size is written to a file, the header contains the path of the file instead, and the reader
 # of the body removes it.
 
 # stdlib

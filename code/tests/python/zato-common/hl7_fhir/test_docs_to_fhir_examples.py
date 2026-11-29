@@ -38,7 +38,7 @@ Smith_Patient_URL = 'urn:uuid:98e4f8aa-a5ad-5791-add1-66fd3afb4f83'
 # The base URL the pages show in their default extension URLs.
 Default_Base_URL = 'urn:zato:hl7v2:extension'
 
-# The system of the UCUM units the resources page example carries.
+# The system of the UCUM units the resources page example contains.
 UCUM_System = 'http://unitsofmeasure.org'
 
 # The system of the bundle's processing-mode tag the config page shows.
@@ -408,7 +408,7 @@ class TestReferencesPage:
         # The UUIDs are deterministic - converting the same message twice yields the same URLs.
         assert msg.to_fhir_dict() == bundle_dict
 
-        # The bundle carries the message's identity too.
+        # The bundle has the message's identity too.
         assert bundle_dict['identifier'] == {'system': 'urn:zato:hl7v2:message-control-id', 'value': 'CTL001'}
         assert bundle_dict['timestamp'] == '2026-03-15T10:11:12+00:00'
         assert bundle_dict['meta'] == {'tag': [{'system': Processing_ID_System, 'code': 'P'}]}

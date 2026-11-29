@@ -59,11 +59,11 @@ _imap_conn_id_param = 'imap_conn_id'
 # that the job was auto-created for, no matter if it runs scheduled invocations or health checks.
 _link_params = list(SchedulerLink.FieldList)
 
-# The key in a job's extra data under which an IMAP-linked job carries the service
+# The key in a job's extra data under which an IMAP-linked job stores the service
 # that is to be invoked once per each message received.
 _imap_extra_service = EMAIL.IMAP.Scheduler.Extra_Service
 
-# The key in a job's extra data under which an IMAP-linked job carries the invoke-with mode,
+# The key in a job's extra data under which an IMAP-linked job stores the invoke-with mode,
 # i.e. whether the service receives whole messages or their individual attachments.
 _imap_extra_invoke_with = EMAIL.IMAP.Scheduler.Extra_Invoke_With
 
@@ -71,7 +71,7 @@ _opaque_stale_keys = frozenset(_ib_params + (
     'repeats', 'service', 'name', 'is_active', 'job_type', 'start_date', 'extra', 'id',
 ))
 
-# What an optional input carries when the caller did not send it at all - none of these
+# What an optional input contains when the caller did not send it at all - none of these
 # may be taken for a value the caller actually asked for.
 _not_sent = ('', None, ZATO_NONE)
 
@@ -271,7 +271,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     logger = self.logger
     cid = self.cid
 
-    # Note whether the caller is the IMAP connection layer - if it is not, and the job carries a link
+    # Note whether the caller is the IMAP connection layer - if it is not, and the job has a link
     # to an IMAP connection, the connection's own scheduler fields will be updated after the job is saved.
     input_had_imap_conn_id = bool(input.get(_imap_conn_id_param))
 
@@ -414,7 +414,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                 ib.repeats = data['repeats']
 
             # An empty value must not overwrite a link stored previously, e.g. when the edit comes
-            # from the scheduler's own UI which does not carry this parameter in its forms.
+            # from the scheduler's own UI which does not include this parameter in its forms.
             if not input_had_imap_conn_id:
                 existing_opaque = parse_instance_opaque_attr(job_row)
                 if existing_link := existing_opaque.get(_imap_conn_id_param):
@@ -501,7 +501,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                         run = unit_from_interval(data['weeks'], data['days'], data['hours'], data['minutes'], data['seconds'])
 
                         # A file transfer job's link kind is the id of the schedule entry it belongs to,
-                        # stored in the list of schedules the connection carries ..
+                        # stored in the list of schedules the connection has ..
                         if link_conn_type in FileTransfer.ConnTypeList:
                             with closing(self.odb.session()) as session:
                                 update_schedule_job_fields(session, link_conn_id, link_kind, run.run_every, run.run_unit,

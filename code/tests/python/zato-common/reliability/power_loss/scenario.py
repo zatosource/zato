@@ -132,7 +132,7 @@ def create_deploy_dir(parent_dir:'str', enmasse_yaml:'str') -> 'str':
 # ################################################################################################################################
 
 def run_power_loss(server:'PowerLossServer', power_loss:'PowerLoss', reader:'DatabaseReader') -> 'None':
-    """ Runs the traffic against a started server, cuts the power and restores it, and checks what the database holds.
+    """ Runs the traffic against a started server, cuts the power and restores it, and checks what the database contains.
     """
     # The endpoint that the server pushes to runs in the test, so it keeps what it received across the loss of power
     push_port = int(server.placeholders[WorkloadCtx.Push_Port_Key])

@@ -1142,7 +1142,7 @@ class PubSubSubscription(Base):
     # This is equivalent to service.name but cannot be turned into a foreing key
     push_service_name = Column(String(400), nullable=True)
 
-    # How many messages one push request to a REST endpoint holds
+    # How many messages one push request to a REST endpoint contains
     push_batch_size = Column(Integer(), nullable=False, server_default=str(PubSub.Delivery.Push_Batch_Size_Default))
 
     # Not used by the DB

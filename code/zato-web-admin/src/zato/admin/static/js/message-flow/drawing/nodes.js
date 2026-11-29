@@ -39,7 +39,7 @@ drawing.nodeWidth = function(node) {
 
     var titleWidth = config.bodyPadLeft + 2 + Math.round(node.channel.length * config.titleCharWidth);
 
-    // The band holds the title and, at its right, the action chips of the
+    // The band contains the title and, at its right, the action chips of the
     // card's lines, with room between the title and them
     var actionsWidth = drawing.bandActionsWidth(node);
 
@@ -122,7 +122,7 @@ drawing.connectorLength = function(node) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// How tall one node stands - the band, one line for each event it holds, and
+// How tall one node stands - the band, one line for each event it contains, and
 // the footer strip with the node's own elapsed words
 drawing.nodeHeight = function(node) {
     var config = drawing.config;
@@ -285,7 +285,7 @@ drawing.addNode = function(host, x, y, width, node) {
     // The hairline of light along the top edge
     drawing.addPolyline(group, [[x + 4, y + 1], [x + width - 4, y + 1]], 'message-flow-rim');
 
-    // The band carries the channel the exchange happened on, and at its right
+    // The band contains the channel the exchange happened on, and at its right
     // whatever its lines offer to be pressed
     kit.draw.addText(group, x + config.bodyPadLeft + 2, y + 15, node.channel, 'message-flow-title', 'start');
     drawing.addBandActions(group, x, y, width, node);
@@ -602,7 +602,7 @@ drawing.render = function(models, seedModel) {
             if (itemIndex === 0) {
 
                 // The row's opening connector - from the hub, or from the parent
-                // node an earlier row holds
+                // node an earlier row contains
                 if (item.fromKey === '') {
                     var fanSet = drawing.addConnectorSet(connectorLayer, rowIndex, item.exchange.key, '');
 
@@ -648,7 +648,7 @@ drawing.render = function(models, seedModel) {
             else {
 
                 // From the second station of a row on, the connector to it
-                // carries the words of how the message got there
+                // has the words of how the message got there
                 var previousKey = row[itemIndex - 1].exchange.key;
                 var previousPlacement = placementByKey[previousKey];
 

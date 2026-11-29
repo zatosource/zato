@@ -482,7 +482,7 @@ def test_versions_migration_between_servers(fhir_server:'FHIRTestServer') -> 'No
             # .. and write it to the new server.
             _ = target.resource('Patient', **data).save()
 
-        # The new server now holds the migrated patient
+        # The new server now has the migrated patient
         migrated = target.resources('Patient').search(name='Chalmers').fetch()
         assert len(migrated) == 1
 

@@ -31,7 +31,7 @@ class ModuleCtx:
     Error_Record_Pattern   = re.compile(r' - (?:ERROR|CRITICAL) - ')
     Warning_Record_Pattern = re.compile(r' - WARN(?:ING)? - ')
 
-    # .. log records at the levels below them, whose traceback, when they carry one, is diagnostic detail ..
+    # .. log records at the levels below them, whose traceback, when they have one, is diagnostic detail ..
     Detail_Record_Pattern = re.compile(r' - (?:DEBUG|INFO) - ')
 
     # .. and all the levels as the tracing crate of the Rust components formats them, after a UTC timestamp
@@ -95,7 +95,7 @@ class ModuleCtx:
     Env_Invocation_Start = 'Zato_Test_Invocation_Start'
     Env_Invocation_Goals = 'Zato_Test_Invocation_Goals'
 
-    # The file, next to the log file, that holds the counts across the recipe lines of one target
+    # The file, next to the log file, that stores the counts across the recipe lines of one target
     Counts_Suffix = '.counts'
 
     # The number of interrupts after which the output is no longer read to its end
@@ -411,7 +411,7 @@ class LogCounter:
 # ################################################################################################################################
 
     def kill_writers(self) -> 'None':
-        """ Kills each process of this process group that holds the pipe of the output, because a process whose output
+        """ Kills each process of this process group that has the pipe of the output open, because a process whose output
         has no reader can no longer report the interrupts it receives, and the tests that it runs would continue unseen.
         """
         pipe = os.readlink(ModuleCtx.Stdin_Path)
@@ -460,7 +460,7 @@ class LogCounter:
 # ################################################################################################################################
 
     def classify(self, line:'str') -> 'None':
-        """ Updates the counts with what a single line of output holds.
+        """ Updates the counts with what a single line of output contains.
         """
         # A pytest section header begins or ends the summary of warnings ..
         if ModuleCtx.Section_Header_Pattern.match(line):
@@ -472,7 +472,7 @@ class LogCounter:
         if self.in_warnings_summary:
             return
 
-        # .. a record that a test provokes deliberately is detail, and so is the traceback that it carries ..
+        # .. a record that a test provokes deliberately is detail, and so is the traceback that it includes ..
         if ModuleCtx.Expected_Record_Marker in line:
             self.previous_is_record = True
             self.is_chained = False
@@ -509,7 +509,7 @@ class LogCounter:
         if is_error:
             self.error_count += 1
 
-        # .. a warning record, a Python warning or a cargo warning is a warning, including the traceback it carries ..
+        # .. a warning record, a Python warning or a cargo warning is a warning, including the traceback it includes ..
         elif is_warning:
             self.warning_count += 1
 
@@ -595,7 +595,7 @@ class LogCounter:
                 # .. without the prefix of a nested log counter ..
                 text = self.nested_prefix_pattern.sub('', text, count=1)
 
-                # .. count what it holds and note the milestone it marks ..
+                # .. count what it contains and note the milestone it marks ..
                 self.classify(text)
                 elapsed = self.get_elapsed()
                 self.progress.observe(text, elapsed)

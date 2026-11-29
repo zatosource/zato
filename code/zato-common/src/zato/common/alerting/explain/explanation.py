@@ -28,7 +28,7 @@ if 0:
 _fence_json = '```json'
 _fence_plain = '```'
 
-# The confidence levels an explanation may carry.
+# The confidence levels an explanation may have.
 _confidence_levels = ('low', 'medium', 'high')
 
 # The three keys of a reply, each read off a document that does not parse as a whole - a JSON string
@@ -119,7 +119,7 @@ def _repair(data:'str') -> 'anydict | None':
 
 def _lift_trailing_lines(parsed:'anydict') -> 'None':
     """ Moves a confidence and a remediation the model wrote as the prose's last lines into keys of their own,
-    when the reply carries no confidence key. The remediation line is only dropped from the prose - a remediation
+    when the reply has no confidence key. The remediation line is only dropped from the prose - a remediation
     written this way is never an object the skill could act on.
     """
     if 'confidence' in parsed:

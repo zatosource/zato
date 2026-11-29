@@ -259,7 +259,7 @@ class TestWrites:
 
         client = _bc_client(business_central_server)
 
-        # Business Central rejects updates that carry no If-Match at all.
+        # Business Central rejects updates that have no If-Match at all.
         with pytest.raises(ODataError) as ctx:
             _ = client.update('customers', 'aaaa0001-0000-0000-0000-000000000001', {'city': 'Boston'})
 
@@ -664,7 +664,7 @@ class TestOperations:
 # ################################################################################################################################
 
 class TestRequestShape:
-    """ The headers and parameters every request carries.
+    """ The headers and parameters every request includes.
     """
 
     def test_v4_version_headers(self, business_central_server:'any_'):

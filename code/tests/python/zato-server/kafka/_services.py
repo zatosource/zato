@@ -168,7 +168,7 @@ def _find_connection(service:'Service', name:'str') -> 'tuple[str, str, any_]':
 # ################################################################################################################################
 
 def _connection_as_dict(kind:'str', conn_type:'str', config:'any_') -> 'stranydict':
-    """ What a connection's configuration holds, as the fields an edit sends back.
+    """ What a connection's configuration contains, as the fields an edit sends back.
     """
     out:'stranydict' = {'conn_type': conn_type, 'kind': kind}
 
@@ -187,7 +187,7 @@ def _connection_as_dict(kind:'str', conn_type:'str', config:'any_') -> 'stranydi
 # ################################################################################################################################
 
 class GetConnection(Service):
-    """ Answers with what a Kafka connection's configuration holds right now - under the name the shared
+    """ Answers with what a Kafka connection's configuration contains right now - under the name the shared
     queue delivery services look a connection up through.
     """
     name = 'test.queue-delivery.get-connection'

@@ -457,7 +457,7 @@ class TestGatewayMCPAlertsExport:
         assert item['url_path'] == _url_path_1
         assert item['services'] == _services_1
 
-        # A gateway that moved nothing carries no alerts key, only what is its own
+        # A gateway that moved nothing has no alerts key, only what is its own
         item = _by_name(exported)[_gateway_name_2]
         assert Alerts_Key not in item
         assert item['url_path'] == _url_path_2

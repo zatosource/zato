@@ -78,7 +78,7 @@ def _get_send_summary(msg:'any_', from_:'any_') -> 'str':
     if from_ is None:
         from_ = msg.from_
 
-    # A message built without headers carries None there
+    # A message built without headers has None there
     headers = msg.headers
     if headers is None:
         headers = {}
@@ -316,7 +316,7 @@ class SMTPConnection(BaseConnection):
         # original one, so the connection stays out of the log for that one send.
         needs_audit = needs_audit and self.needs_audit
 
-        # A message built without headers carries None there
+        # A message built without headers has None there
         headers = msg.headers
         if headers is None:
             headers = {}

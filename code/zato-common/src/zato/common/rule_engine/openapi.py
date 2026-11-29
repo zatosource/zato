@@ -25,7 +25,7 @@ def _attribute_to_schema(attribute:'anydict') -> 'anydict':
     """
     attribute_type = attribute['type']
 
-    # A number range carries its legal bounds ..
+    # A number range has its legal bounds ..
     if attribute_type == TermType.Number_Range:
         domain = attribute['domain']
         out:'anydict' = {'type': 'number', 'minimum': domain['low'], 'maximum': domain['high']}

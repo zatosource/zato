@@ -14,7 +14,7 @@ Its whole contract:
 2. Assignment order is preserved
 3. Assigning a list means repeated elements, for scalars and message nodes alike
 4. Reading gives the same shape back
-5. Nodes that were vivified by reads alone carry no content and are pruned at serialization time
+5. Nodes that were vivified by reads alone have no content and are pruned at serialization time
 
 Subclasses vivify children of their own type, so a tree built through a subclass
 consists of that subclass throughout.
@@ -76,7 +76,7 @@ class Message:
 
     def __len__(self) -> 'int':
 
-        # Only children that actually carry content count - nodes vivified
+        # Only children that actually contain content count - nodes vivified
         # by reads alone are as good as absent.
         out = 0
 
@@ -97,7 +97,7 @@ class Message:
 
     def to_dict(self) -> 'anydict':
         """ Returns the tree as a plain dict, in assignment order - nodes that were
-        vivified by reads alone carry no content and are pruned.
+        vivified by reads alone have no content and are pruned.
         """
         out = {}
 
@@ -123,7 +123,7 @@ class Message:
 # ################################################################################################################################
 
 def has_content(message:'Message') -> 'bool':
-    """ Returns True if a node carries anything worth serializing - at least one child
+    """ Returns True if a node contains anything worth serializing - at least one child
     with content. Nodes vivified by reads alone have none.
     """
     for value in message._children.values():
@@ -135,7 +135,7 @@ def has_content(message:'Message') -> 'bool':
 # ################################################################################################################################
 
 def _value_has_content(value:'any_') -> 'bool':
-    """ Returns True if a child value carries content - scalars always do because
+    """ Returns True if a child value has content - scalars always do because
     only an assignment can have put them there, nodes are checked recursively.
     """
     if isinstance(value, Message):

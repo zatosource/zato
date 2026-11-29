@@ -180,7 +180,7 @@ class RejectThenFailRecorder(ConnectionRecorder):
 # ################################################################################################################################
 
 class ClassifyingRecorder(ConnectionRecorder):
-    """ A connection whose every refusal carries the classification the adapter made of it,
+    """ A connection whose every refusal has the classification the adapter made of it,
     with a status whose wording says the opposite.
     """
     def __init__(self, name:'str', classification:'str', status:'str') -> 'None':

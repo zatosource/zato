@@ -145,7 +145,7 @@ class Ping(AdminService):
         try:
             info = config_item.ping(self.cid, ping_path=self.request.input.ping_path)
 
-        # .. a Zato exception carries the message on its own attribute ..
+        # .. a Zato exception has the message on its own attribute ..
         except ZatoException as e:
             is_success = False
             info = e.msg
@@ -174,7 +174,7 @@ class ProcessScheduledRequest(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity in its extra data,
+        # The scheduler job stores the connection's identity in its extra data,
         # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
         context = self.request.payload
 

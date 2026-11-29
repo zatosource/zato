@@ -395,7 +395,7 @@ def _pull_model(base_url:'str', model:'str') -> 'None':
             if now - last_report >= _pull_report_interval:
                 last_report = now
 
-                # Progress lines carry the layer's completed and total byte counts, other lines only a status
+                # Progress lines contain the layer's completed and total byte counts, other lines only a status
                 if 'total' in status:
                     completed = status.get('completed')
                     if completed is None:
@@ -418,7 +418,7 @@ def ensure_ollama() -> 'OllamaInstance':
         out = _new_ollama_instance(container_name, port)
         _wait_until_ready(out.base_url)
 
-    # .. otherwise a new one is created, and once it answers, Docker holds its port,
+    # .. otherwise a new one is created, and once it answers, Docker keeps its port,
     # which the container keeps after this process exits.
     else:
         reservation = _create_ollama_container(container_name)
@@ -513,7 +513,7 @@ def ensure_console(ollama_port:'int') -> 'str':
         out = f'http://localhost:{port}'
         _wait_until_console_ready(out)
 
-    # .. otherwise a new one is created, and once it answers, Docker holds its port,
+    # .. otherwise a new one is created, and once it answers, Docker keeps its port,
     # which the container keeps after this process exits.
     else:
         reservation = _create_console_container(container_name, ollama_base_url)

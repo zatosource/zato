@@ -176,7 +176,7 @@ APPEND_SLASH = True
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
-# Absolute path to the directory that holds media.
+# Absolute path to the directory that contains media.
 # Example: '/home/media/media.lawrence.com/'
 MEDIA_ROOT = os.path.join(os.path.dirname(__file__), 'static')
 

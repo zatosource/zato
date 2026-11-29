@@ -196,7 +196,7 @@ class TestValidationWithLLM:
         for call in result.tool_calls:
             assert not call.is_error, (call.tool_name, call.arguments, call.result_text)
 
-        # .. and the answer carries what the service returned.
+        # .. and the answer contains what the service returned.
         assert _helpers.text_contains(result.final_text, _constants.Customer_Name), result.final_text
 
 # ################################################################################################################################
@@ -454,7 +454,7 @@ class TestNameRenderingInErrors:
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         session_id = _helpers.open_session(client)
 
-        # The tool name carries line breaks and a distinctive trailer ..
+        # The tool name contains line breaks and a distinctive trailer ..
         trailer = 'crm.note.' + rand_string()
         tool_name = f'crm.orders\r\n{trailer}'
 
@@ -491,7 +491,7 @@ class TestNameRenderingInErrors:
 
         log_offset = os.path.getsize(server_log_path)
 
-        # The unknown argument's name carries line breaks and a distinctive trailer ..
+        # The unknown argument's name contains line breaks and a distinctive trailer ..
         trailer = 'crm.note.' + rand_string()
         argument_name = f'delivery_notes\r\n{trailer}'
 

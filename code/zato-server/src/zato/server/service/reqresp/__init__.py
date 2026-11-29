@@ -259,7 +259,7 @@ class Request:
         self.encrypt_func = encrypt_func
 
         # A service that forwards its own input to another one hands over a ServiceInput,
-        # which is read as the dict of the fields it holds.
+        # which is read as the dict of the fields it contains.
         if isinstance(self.payload, ServiceInput):
             self.payload = self.payload.to_dict()
 
@@ -311,7 +311,7 @@ class Request:
             elif isinstance(payload, (str, bytes)) and payload:
                 self.input = payload
 
-            # .. and with no payload at all, the input carries channel params only.
+            # .. and with no payload at all, the input contains channel params only.
             else:
                 if self.merge_channel_params:
                     self.input.update(self.channel_params)
@@ -660,7 +660,7 @@ class SlackFacade:
 
     def send(self, name:'str', channel:'str', text:'str', blocks:'anylistnone'=None) -> 'stranydict':
         """ Sends a message through the named connection to a channel, person or group. The text may use
-        Slack's rich formatting (mrkdwn) and blocks, if given, carry Block Kit content.
+        Slack's rich formatting (mrkdwn) and blocks, if given, contain Block Kit content.
         """
         client = self[name]
 

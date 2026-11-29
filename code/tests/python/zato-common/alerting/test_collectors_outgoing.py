@@ -108,7 +108,7 @@ class TestOutgoingStatusFacts:
         # The codes are for the sweep to match - nothing is derived here
         assert fact['status_code_count'] == 0
 
-        # A REST connection never carries faults
+        # A REST connection never has faults
         assert fact['fault_counts'] == {}
         assert fact['fault_count'] == 0
 
@@ -226,7 +226,7 @@ class TestOutgoingStatusFacts:
         engine = get_database_engine()
         now = utcnow()
 
-        # A FHIR server's OperationOutcomes carry their issue code as the application outcome ..
+        # A FHIR server's OperationOutcomes contain their issue code as the application outcome ..
         _ = _seed_call(audit_log, 'outcome-1', '500 Internal Server Error', source=AuditSource.FHIR, fault_code='exception')
         _ = _seed_call(audit_log, 'outcome-2', '500 Internal Server Error', source=AuditSource.FHIR, fault_code='exception')
         _ = _seed_call(audit_log, 'outcome-3', '404 Not Found', source=AuditSource.FHIR, fault_code='not-found')
@@ -326,7 +326,7 @@ class TestSources:
         conn_fact = _fact_of(facts, _conn_name)
         channel_fact = _fact_of(facts, _conn_name, AuditSource.REST_Channel)
 
-        # The connection's fact carries the outgoing measures and none of the channel's ..
+        # The connection's fact contains the outgoing measures and none of the channel's ..
         assert conn_fact['status_counts'] == {'503': 1}
         assert conn_fact['connection_failure_count'] == 1
         assert conn_fact['auth_failure_count'] == 0

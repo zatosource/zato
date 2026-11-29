@@ -62,7 +62,7 @@ _Created_Ack_Threshold = '5'
 # ################################################################################################################################
 
 def _text_has(control_id:'str') -> 'any_':
-    """ A predicate matching a receiver delivery whose text carries this control id.
+    """ A predicate matching a receiver delivery whose text contains this control id.
     """
     def _predicate(item:'any_') -> 'bool':
         out = control_id in item.text
@@ -311,7 +311,7 @@ class TestChannelHL7MLLPWizard:
         line_summary = page.inner_text('#mllp-wizard-summary-alerts')
         assert line_summary.startswith('On'), f'Expected the Alerts line to say On, got: "{line_summary}"'
 
-        # The review carries the codes ..
+        # The review contains the codes ..
         page.click('#mllp-wizard-next')
         time.sleep(0.2)
 
@@ -341,7 +341,7 @@ class TestChannelHL7MLLPWizard:
         """ Both external clients get the channel's own acknowledgment, control id echoed and
         all, and each message reaches the destination the channel stores. Runs once on the
         channel the wizard created and once more on the same channel saved through the wizard,
-        so a value the edit failed to carry over is a channel that stops behaving this way.
+        so a value the edit failed to retain is a channel that stops behaving this way.
         """
         wait_until_routed(mllp_port, channel_name, _Wizard_App)
 

@@ -56,7 +56,7 @@ _rest_ruleset_name = 'alerts_rest'
 _soap_ruleset_name = 'alerts_soap'
 _fhir_ruleset_name = 'alerts_fhir'
 
-# The rules the rest ruleset ships, with the defaults each one carries
+# The rules the rest ruleset ships, with the defaults each one has
 _rest_rule_defaults = {
     'Connection_Down':     {'max_consecutive_failures': 3},
     'Slow_Responses':      {'max_avg_duration_ms': 5000, 'window_seconds': 300},

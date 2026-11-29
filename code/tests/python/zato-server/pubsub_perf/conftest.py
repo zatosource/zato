@@ -248,7 +248,7 @@ _push_receiver.start()
 _definition = _build_definition(_publishers, _subscribers, _push_subscribers, _receipt_reader, _push_receiver.port)
 _definition_yaml = yaml.safe_dump(_definition, sort_keys=False)
 
-# The definition holds passwords, so it is kept in a directory that the session removes when it ends.
+# The definition contains passwords, so it is kept in a directory that the session removes when it ends.
 _data_dir = tempfile.mkdtemp(prefix='zato_pubsub_perf_')
 _template_path = os.path.join(_data_dir, 'enmasse.yaml')
 

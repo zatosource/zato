@@ -26,7 +26,7 @@ if 0:
 # The level at which every fault of a combination runs unless a combination says otherwise.
 _level = 50
 
-# How many messages for the pull partners the backlog holds before the partners resume.
+# How many messages for the pull partners the backlog contains before the partners resume.
 _backlog_messages = 4000
 
 # ################################################################################################################################

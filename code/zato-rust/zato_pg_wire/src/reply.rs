@@ -38,7 +38,7 @@ const COMMAND_COMPLETE: u8 = b'C';
 /// What the parser does with one message of a reply.
 enum Step {
 
-    /// The message carries nothing that the driver keeps.
+    /// The message contains nothing that the driver keeps.
     Skip,
 
     /// The message is a row of the result.
@@ -170,7 +170,7 @@ pub fn parse_replies(buffer: &[u8], position: usize, decodes_rows: bool) -> PyRe
 
 /// The result of `read_replies`.
 ///
-/// It holds the decoded rows, the tags of the statements, the position after the last message read,
+/// It contains the decoded rows, the tags of the statements, the position after the last message read,
 /// the number of unread bytes that the next message needs, or 0, and the code and the body of the message
 /// at which the parse stopped, if any.
 type RepliesResult<'py> = (
@@ -437,7 +437,7 @@ mod tests {
 
             assert!(needed > Some(unread), "offset {split} needs {needed:?} bytes with {unread} unread");
 
-            // .. and the bytes it needs, all of which the whole buffer holds, complete it.
+            // .. and the bytes it needs, all of which the whole buffer contains, complete it.
             let rest = parse_replies(&buffer, partial_position, true).ok();
 
             let combined = partial.zip(rest).map(|(first, second)| {

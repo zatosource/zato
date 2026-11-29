@@ -211,7 +211,7 @@ def test_private_key_is_never_exported(zato_server:'stranydict') -> 'None':
     # No PEM block leaves the server in any form ..
     assert 'PRIVATE KEY' not in exported
 
-    # .. and no definition carries its key, which is checked on the parsed YAML because the exporter
+    # .. and no definition contains its key, which is checked on the parsed YAML because the exporter
     # quotes some values and the name of the method, private_key_jwt, contains the key's own name ..
     security = safe_load(exported)['security']
     definitions = {item['name']: item for item in security}
@@ -241,7 +241,7 @@ def test_key_rotation_through_reimport(zato_server:'stranydict') -> 'None':
     run_enmasse(server_directory, rotated_yaml, keys)
 
     try:
-        # .. the definition now carries the rotated key's ID ..
+        # .. the definition now has the rotated key's ID ..
         definition = _get_definition(zato_server, RSA_Sec_Def_Name)
         assert definition['key_id'] == Key_ID_RSA_Rotated, definition
         assert definition['has_private_key'] is True, definition

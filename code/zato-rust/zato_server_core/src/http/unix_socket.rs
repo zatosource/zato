@@ -20,7 +20,7 @@ use super::{LISTEN_BACKLOG, UNIX_SOCKET_MODE};
 /// A socket file that another process binds later under the same path has a different identity.
 #[derive(PartialEq, Eq)]
 struct SocketFileIdentity {
-    /// Device ID of the filesystem that holds the socket file.
+    /// Device ID of the filesystem that contains the socket file.
     device: u64,
 
     /// Inode number of the socket file.

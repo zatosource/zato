@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 
 def _make_shared_client_item(client:'any_') -> 'Bunch':
-    """ One generic connection whose wrapper holds a shared client,
+    """ One generic connection whose wrapper has a shared client,
     the way the Microsoft wrappers hold theirs.
     """
 

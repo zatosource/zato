@@ -79,7 +79,7 @@ def _new_data(last_slot:'strnone', run_count:'int', claimed_by:'strnone') -> 'an
 # ################################################################################################################################
 
 def _get_claimed_by(data:'anydict') -> 'strnone':
-    """ Returns the ID of the fire stream entry whose run holds the latest claimed slot, or None if no run holds it.
+    """ Returns the ID of the fire stream entry whose run has the latest claimed slot, or None if no run has it.
     """
     # The run state written by a server before the claims recorded their entries has no such key
     if ModuleCtx.Key_Claimed_By not in data:
@@ -109,7 +109,7 @@ class SchedulerRunState:
     """ The run state of each scheduler job in the Zato database - the latest slot that any server claimed and
     the number of runs claimed so far. A server runs a firing only after it claimed it here, so each slot of
     a schedule runs once across all the servers that schedule the job. The run state also records the fire stream entry
-    whose run holds the latest slot, until that run returns, so that a delivery of the same entry again,
+    whose run has the latest slot, until that run returns, so that a delivery of the same entry again,
     after its worker terminated, runs the slot in place of the run that never returned.
     """
 
@@ -133,7 +133,7 @@ class SchedulerRunState:
                 version = None
                 run_count = 0
 
-            # .. a slot that a server claimed already is not run again, unless the run of this very entry holds it,
+            # .. a slot that a server claimed already is not run again, unless the run of this very entry has it,
             # which a worker that terminated before the run returned left behind ..
             elif _is_slot_claimed(current.data, nominal_slot) and _get_claimed_by(current.data) != entry_id:
                 last_slot = current.data[ModuleCtx.Key_Last_Slot]
@@ -224,7 +224,7 @@ class SchedulerRunState:
 # ################################################################################################################################
 
     def _release(self, job_name:'str', entry_id:'str') -> 'bool':
-        """ Clears the record of the given entry from a job's run state, unless another entry holds the latest slot.
+        """ Clears the record of the given entry from a job's run state, unless another entry has the latest slot.
         """
         while True:
 
@@ -245,7 +245,7 @@ class SchedulerRunState:
             if self.shared_objects.compare_and_set(ModuleCtx.Object_Type, job_name, data, current.version):
                 return True
 
-            # .. and after a conflict, the state is read again, which tells whether the entry still holds the slot.
+            # .. and after a conflict, the state is read again, which tells whether the entry still has the slot.
             logger.info('Run state of job `%s` changed during the release of entry %s, reading it again', job_name, entry_id)
 
 # ################################################################################################################################

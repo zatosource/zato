@@ -238,8 +238,8 @@ class ToolRegistry:
 # ################################################################################################################################
 
     def _decode_cursor(self, cursor:'any_') -> 'int':
-        """ Returns the start index a cursor carries.
-        Raises InvalidCursor unless the cursor holds this registry's own token and an integer index.
+        """ Returns the start index a cursor contains.
+        Raises InvalidCursor unless the cursor contains this registry's own token and an integer index.
         """
 
         message = f'Invalid cursor value: `{cursor}`'

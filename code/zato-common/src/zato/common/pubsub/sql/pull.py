@@ -47,7 +47,7 @@ _retry = HTTP_SOAP.Retry
 
 def _delivered_topics_filter(prefix:'str') -> 'ColumnElement[bool]':
     """ Returns the condition that keeps the delivery rows of the topics that the subscription list hands out
-    to a subscriber, which holds for every row when the list restricts none.
+    to a subscriber, which is true for every row when the list restricts none.
     """
     is_unrestricted = bindparam(f'{prefix}_is_unrestricted', type_=Boolean())
     is_delivered = any_of(delivery_table.c.topic_name, f'{prefix}_delivered_topics')
@@ -160,7 +160,7 @@ payload_statement        = PlainStatement(payload_query)
 # ################################################################################################################################
 
 # A pull leases its messages in one statement. It first locks the deliverable rows it may hand out - those that no pull
-# holds a lease on, or whose lease has run out - skipping those that a concurrent pull holds, without reading their
+# has a lease on, or whose lease has run out - skipping those that a concurrent pull has, without reading their
 # payloads. The lock is FOR NO KEY UPDATE, which the key share locks that acknowledgements of other subscribers take
 # on live delivery rows do not conflict with, so a pull never skips its own rows only because another subscriber
 # acknowledged the same message ..
@@ -181,7 +181,7 @@ _lease_candidates = _lease_candidates.prefix_with('MATERIALIZED')
 
 # .. then keeps those within the size budget, in the order of the queue, except that a message larger than the budget
 # .. is handed out by the pull that reaches it, after the messages ahead of it, and ends that pull, so that it never
-# .. holds up the queue. A row is kept when no row ahead of it is larger than the budget, the rows ahead of it are within
+# .. blocks the queue. A row is kept when no row ahead of it is larger than the budget, the rows ahead of it are within
 # .. the budget, and either the rows up to and including it are within the budget or it is larger than the budget alone.
 # .. The window functions have a query level of their own, since they cannot share one with a row lock ..
 _lease_queue_order = [_lease_candidates.c.priority.desc(), _lease_candidates.c.message_id.asc()]
@@ -320,7 +320,7 @@ _claim_probe_statement = PlainStatement(_claim_probe_query)
 # ################################################################################################################################
 
 def has_lease_candidates(engine:'Engine', subscription_list:'SubscriptionList', sub_key:'str', now_ms:'int') -> 'bool':
-    """ Whether one subscriber has a deliverable row that no pull holds a lease on, read without a lock and without
+    """ Whether one subscriber has a deliverable row that no pull has a lease on, read without a lock and without
     a write, so that a pull that would hand out nothing does not wait for a commit.
     """
     parameters = delivered_topics_parameters(subscription_list, sub_key, 'probe')

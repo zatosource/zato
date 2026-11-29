@@ -63,7 +63,7 @@ _ping_poll_interval   = 0.5
 # ################################################################################################################################
 
 class _SessionState:
-    """ Holds all mutable session state.
+    """ Contains all mutable session state.
     """
 
     def __init__(self) -> 'None':
@@ -183,7 +183,7 @@ def _start_server(server_directory:'str', server_port:'int', broker_port:'int') 
     server_env['Zato_Broker_HTTP_Port'] = str(broker_port)
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
-    # The test directory holds the pre-generated billing stubs - the server needs them
+    # The test directory contains the pre-generated billing stubs - the server needs them
     # on its path both for the stub_module connections and for the hot-deployed services.
     existing_python_path = server_env.get('PYTHONPATH')
     if existing_python_path:

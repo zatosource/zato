@@ -78,7 +78,7 @@ Message_Invalid_Path    = 'Only `{separator}` followed by a number may follow a 
 # ################################################################################################################################
 
 class ParsedRulesetPath(NamedTuple):
-    """ What one {ruleset} path parameter carries - a name, an optional pinned version and a parse error, if any.
+    """ What one {ruleset} path parameter contains - a name, an optional pinned version and a parse error, if any.
     """
     name:    'str'
     version: 'int | None'

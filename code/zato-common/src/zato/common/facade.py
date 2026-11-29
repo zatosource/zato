@@ -48,7 +48,7 @@ def _service_name_to_topic(service_name:'str') -> 'str':
 
 def add_service_topic(server:'ParallelServer', service_name:'str') -> 'None':
     """ Adds the push subscription of a service's topic to this process, whose delivery starts
-    if this worker owns its sub key. The caller holds the service topic lock.
+    if this worker owns its sub key. The caller must have acquired the service topic lock.
     """
     # Build the subscription key and the topic name ..
     sub_key = _service_sub_key_prefix + service_name

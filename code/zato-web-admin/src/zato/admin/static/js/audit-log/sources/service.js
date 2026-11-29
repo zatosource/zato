@@ -27,7 +27,7 @@ var presenterConfig = {
     chipTone: 'neutral',
     emptyChipLabel: '',
 
-    // A note field named after a unit of time holds a duration in that unit
+    // A note field named after a unit of time contains a duration in that unit
     durationUnitMilliseconds: {
         'ms': 1,
         'milliseconds': 1,

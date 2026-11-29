@@ -30,7 +30,7 @@ FHIR_Bundle_Size    = 250_000
 Ship_Notice_Size    = 300_000
 PDF_Envelope_Sizes  = (3_000_000, 7_000_000)
 
-# How many documents of each kind one cycle of the production mix holds, in addition to the documents of the base mix.
+# How many documents of each kind one cycle of the production mix contains, in addition to the documents of the base mix.
 _admission_count     = 6
 _edifact_order_count = 4
 _fhir_bundle_count   = 2
@@ -501,7 +501,7 @@ def get_production_documents() -> 'strlist':
     """ One cycle of the production mix - the base mix of receipts, lab results, purchase orders and X12 850 batches,
     together with HL7 admissions, EDIFACT orders, FHIR bundles, X12 856 ship notices and PDF invoices of 3 and 7 MB,
     sized from 1 KB to 7 MB with most documents small and few large, interleaved so that each part of the cycle
-    carries documents of each size.
+    contains documents of each size.
     """
     kinds:'list[strlist]' = []
 

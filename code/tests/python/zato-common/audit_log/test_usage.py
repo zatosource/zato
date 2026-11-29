@@ -339,7 +339,7 @@ class TestUsageCSV:
 
             assert lines[0] == 'channel,type,caller,calls,first_call,last_call'
 
-            # The one REST channel row carries its source as the type and its call count
+            # The one REST channel row has its source as the type and its call count
             assert lines[1].startswith(f'{_rest_channel},{AuditSource.REST_Channel},{_rest_caller},2,')
 
 # ################################################################################################################################

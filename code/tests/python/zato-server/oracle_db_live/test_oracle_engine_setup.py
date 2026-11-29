@@ -101,7 +101,7 @@ class TestPoolURL:
 # ################################################################################################################################
 
     def test_url_uses_sid_when_extra_says_so(self, monkeypatch:'any_') -> 'None':
-        """ A connection whose extra carries use_sid keeps the database name in the URL's path.
+        """ A connection whose extra contains use_sid keeps the database name in the URL's path.
         """
         monkeypatch.setenv(License_Key_Name, License_Key_Value)
 

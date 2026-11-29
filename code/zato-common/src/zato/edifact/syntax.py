@@ -25,7 +25,7 @@ una_result  = tuple['Separators', str]
 # The service string advice tag - when present, it is always the very first three characters of an interchange.
 UNA_Tag = 'UNA'
 
-# A full UNA carries six service characters after the tag ..
+# A full UNA contains six service characters after the tag ..
 UNA_Full_Length = 6
 
 # .. but some real-world senders omit the reserved repetition position and send only five.
@@ -291,7 +291,7 @@ def parse_segment(segment_text:'str', separators:'Separators') -> 'RawSegment':
     # .. split the segment into its data elements ..
     element_parts = split_with_release(segment_text, separators.element, separators.release)
 
-    # .. the first element carries the tag and any Medeur repeat counters ..
+    # .. the first element contains the tag and any Medeur repeat counters ..
     tag_parts = split_with_release(element_parts[0], separators.component, separators.release)
     tag = tag_parts[0]
     counters = tag_parts[1:]

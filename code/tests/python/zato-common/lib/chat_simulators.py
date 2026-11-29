@@ -80,7 +80,7 @@ class SlackTestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> 'None':
 
-        # Every method call carries the bot token ..
+        # Every method call includes the bot token ..
         auth_header = self.headers.get('Authorization', '')
         expected_header = f'Bearer {self.expected_token}'
 

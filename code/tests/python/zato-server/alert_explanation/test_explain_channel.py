@@ -60,7 +60,7 @@ def _seed_channel(
     with_security:'bool'=True,
 ) -> 'None':
     """ One channel of the transport with its service, a Basic Auth definition and alert settings of its own.
-    A SOAP channel carries its action and version as well.
+    A SOAP channel has its action and version as well.
     """
     opaque = {
         'is_audit_log_active': True,
@@ -112,7 +112,7 @@ def _seed_channel(
 
 def _seed_channel_failures(source:'str'=AuditSource.REST_Channel, error_text:'str'='Invalid credentials') -> 'None':
     """ The calls a channel answered with an error - the request halves arrive fine, the responses
-    carry the status and the caller.
+    contain the status and the caller.
     """
     audit_log = AuditLog(_server_name)
 

@@ -117,7 +117,7 @@ class TypeUnderTest:
     # What a send's error starts with when the endpoint refuses the message
     refused_error_prefix = ''
 
-    # What a send's error carries when nothing listens on the endpoint's port
+    # What a send's error contains when nothing listens on the endpoint's port
     down_error_text = ''
 
     # Whether the endpoint can turn a read down - a read that is a request is answered as scripted, one that is a
@@ -145,7 +145,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def body_of_envelope_data(self, data:'any_') -> 'any_':
-        """ The document the data part of a queued envelope holds, comparable to what a scenario sent.
+        """ The document the data part of a queued envelope contains, comparable to what a scenario sent.
         """
         out = loads(data)
         return out
@@ -153,7 +153,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def envelope_data_of(self, document:'any_') -> 'str':
-        """ A document as the data part of a queued envelope carries it - what an edit of a message writes.
+        """ A document as the data part of a queued envelope stores it - what an edit of a message writes.
         """
         out = dumps(document)
         return out
@@ -161,7 +161,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def check_envelope_request(self, request_part:'anydict', data:'any_') -> 'None':
-        """ Checks the request part of a queued envelope holds what was sent, in the type's own terms.
+        """ Checks the request part of a queued envelope contains what was sent, in the type's own terms.
         """
         raise NotImplementedError()
 

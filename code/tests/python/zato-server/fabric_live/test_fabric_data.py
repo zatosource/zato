@@ -203,7 +203,7 @@ class TestFabricQuery:
 # ################################################################################################################################
 
     def test_query_after_pools_disposed(self, fabric_live:'FabricLiveEnvironment') -> 'None':
-        """ When the connections a pool holds are closed, the next query opens a new one and succeeds.
+        """ When the connections a pool keeps are closed, the next query opens a new one and succeeds.
         """
         sql = 'select count(*) as admission_count from admissions'
 

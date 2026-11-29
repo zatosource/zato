@@ -57,7 +57,7 @@ Transaction_Successful = 'Successful'
 Transaction_Completed_With_Errors = 'Completed with error(s)'
 Transaction_Failed = 'Failed'
 
-# What a channel's status field carries
+# What a channel's status field contains
 Channel_Enabled = 'enabled'
 Channel_Disabled = 'disabled'
 
@@ -155,7 +155,7 @@ def add_tcp_channel(
     routes:'anylist',
     allow:'anylist',
     ) -> 'anydict':
-    """ A tcp channel on one of the published ports, whose routes carry every message on as it arrived.
+    """ A tcp channel on one of the published ports, whose routes send every message on as it arrived.
     Both bodies are kept, since reading a message back out of the transaction log is what an exchange is for.
     """
     payload = {
@@ -181,7 +181,7 @@ def add_tcp_channel(
 # ################################################################################################################################
 
 def tcp_route(name:'str', host:'str', port:'int', *, is_primary:'bool'=True) -> 'anydict':
-    """ One route writing the bytes a tcp channel received to the far side unchanged - the tcp type carries one
+    """ One route writing the bytes a tcp channel received to the far side unchanged - the tcp type transmits one
     MLLP frame where mllp would add a second, and the far side closing after its acknowledgment ends the read.
     """
     out:'anydict' = {

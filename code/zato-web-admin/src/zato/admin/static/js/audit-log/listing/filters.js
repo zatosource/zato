@@ -108,7 +108,7 @@ listing.applyRange = function() {
 // /////////////////////////////////////////////////////////////////////////////
 
 // The window one clicked stamp unit means - the range pill reads it back and the address
-// bar carries it, so the view deep-links. It is not a rolling range, so the live refresh
+// bar includes it, so the view deep-links. It is not a rolling range, so the live refresh
 // leaves its edges where the click put them.
 listing.applyTimeWindow = function(picked) {
     listing.minutes = 0;
@@ -289,7 +289,7 @@ listing.toggleHideUnchanged = function() {
 // /////////////////////////////////////////////////////////////////////////////
 
 // The filter one clicked event word applies - the log narrows down to events of that kind,
-// the chip beside the legend says so and the address bar carries it, so the view deep-links
+// the chip beside the legend says so and the address bar includes it, so the view deep-links
 listing.applyEventFilter = function(eventType) {
     listing.eventFilter = eventType;
     listing.drawEventFilterChip();

@@ -128,7 +128,7 @@ $.fn.zato.alerts_tab.fillUnitOptions = function(line, slot, unitSelect, unitName
         }
     });
 
-    // A unit longer than the range gives way to the largest one the range holds
+    // A unit longer than the range gives way to the largest one the range contains
     if(hasUnit) {
         unitSelect.value = unitName;
     }

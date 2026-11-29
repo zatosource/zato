@@ -53,16 +53,16 @@ connector_class_list = list_[type[Connector]]
 # The prefix that turns a connector's short type name, e.g. 'crm', into the full connection type, e.g. 'outconn-crm'.
 type_prefix = 'outconn-'
 
-# The prefix GenericConnection.from_model gives to column-backed fields that the incoming message did not carry at all.
+# The prefix GenericConnection.from_model gives to column-backed fields that the incoming message did not include at all.
 _no_value_marker = '<no-value-given-'
 
-# How many connections a pool holds when a definition carries no pool size of its own.
+# How many connections a pool contains when a definition has no pool size of its own.
 default_pool_size = 10
 
 # How long a caller waits for a free pooled connection before giving up, in seconds.
 pool_acquire_timeout = 30
 
-# The watchdog timeout around every invocation when a definition carries no timeout of its own, in seconds.
+# The watchdog timeout around every invocation when a definition has no timeout of its own, in seconds.
 default_invoke_timeout = 60
 
 # How long to wait before the first reconnect attempt and the cap the delay grows to, in seconds.
@@ -222,7 +222,7 @@ class SDKConnectionPool:
 # ################################################################################################################################
 
 def resolve_invoke_timeout(config:'stranydict') -> 'int':
-    """ Returns the watchdog timeout for a definition - its own timeout column if it carries one,
+    """ Returns the watchdog timeout for a definition - its own timeout column if it has one,
     the default otherwise. The value can arrive as a string or a no-value marker from opaque storage.
     """
     value = config.get('timeout')
@@ -554,7 +554,7 @@ def build_invocation(wrapper:'SDKConnectorWrapper', overrides:'stranydict | None
                 try:
                     connector.validate(connector.client)
                 except CredentialsExpired:
-                    # The client is alive, only its credentials expired - refresh and carry on (4.5).
+                    # The client is alive, only its credentials expired - refresh and continue (4.5).
                     connector.refresh_credentials()
                 except InvocationTimeout:
                     # The watchdog fired while validation was stuck - the caller gets the timeout as is.
@@ -798,7 +798,7 @@ def normalize_connector_config(connector_class:'type[Connector]', config:'strany
 
         value = config.get(field_name)
 
-        # Apply the declared default if the field is missing or carries a no-value marker ..
+        # Apply the declared default if the field is missing or has a no-value marker ..
         is_marker = isinstance(value, str) and value.startswith(_no_value_marker)
         if value is None or is_marker:
             config[field_name] = field.default

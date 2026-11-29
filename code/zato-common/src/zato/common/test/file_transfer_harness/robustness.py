@@ -50,7 +50,7 @@ _blocked_file_pattern = 'blocked-*.txt'
 # The part of the record of the local SMB server about a move into the file that stands where the destination should be
 _blocked_move_record = 'Not a directory'
 
-# The shortest retry backoff a schedule may carry, in seconds - a test that wants to watch a file
+# The shortest retry backoff a schedule may have, in seconds - a test that wants to watch a file
 # fail and then go through uses it so that the run after the failure is not the one still waiting.
 _shortest_retry_backoff = 1
 

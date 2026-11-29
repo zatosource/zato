@@ -963,7 +963,7 @@ def get_greenlets_traceback(pid:'int') -> 'strdict':
 
 def dump_stacks(*ignored:'any_') -> 'None':
     """ Logs the stack of each thread and each greenlet of this process, without their local variables, since the dump
-    runs in a signal handler that holds the GIL and the hub of the process until it completes.
+    runs in a signal handler that keeps the GIL and the hub of the process until it completes.
     """
     pid = os.getpid()
 

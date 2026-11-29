@@ -140,7 +140,7 @@ def test_bootstrap(ha_pair:'HAEnvironment') -> 'None':
     assert active_report['generation'] == record['generation'], (active_report, record)
     assert standby_report['generation'] == record['generation'], (standby_report, record)
 
-    # The referee holds the entry of each node in a lease of its own, by which the pod of the other node
+    # The referee keeps the entry of each node in a lease of its own, by which the pod of the other node
     # is found in Kubernetes ..
     names = env.referee.read_node_lease_names()
     expected_names:'list[str]' = []
@@ -186,7 +186,7 @@ def test_scheduler(ha_pair:'HAEnvironment') -> 'None':
 
 def test_haproxy(ha_pair:'HAEnvironment') -> 'None':
     """ Clients reach the active node again shortly after HAProxy restarts, and after each takeover within the time
-    of the takeover and of the start of the new server, and the database holds every acknowledged publication.
+    of the takeover and of the start of the new server, and the database contains every acknowledged publication.
     """
     env = ha_pair
 

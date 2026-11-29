@@ -33,7 +33,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The variable with the path to the file that holds the password of pub/sub.
+# The variable with the path to the file that contains the password of pub/sub.
 _env_password_file = 'Zato_Database_Password_File'
 
 # ################################################################################################################################
@@ -41,7 +41,7 @@ _env_password_file = 'Zato_Database_Password_File'
 
 @pytest.fixture
 def password_path() -> 'strgen':
-    """ The path to the file that holds the password of pub/sub. The file is removed only after the database
+    """ The path to the file that contains the password of pub/sub. The file is removed only after the database
     of the test, whose teardown connects with the password from this file, has been stopped.
     """
     token = secrets.token_hex(4)

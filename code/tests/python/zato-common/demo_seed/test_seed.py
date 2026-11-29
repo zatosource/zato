@@ -137,7 +137,7 @@ class TestSeedContents:
         assert result.alert_count == 3
         assert result.rule_names == [rule_def['name'] for rule_def in get_demo_rule_defs()]
 
-        # The ledger holds one reprocess claim per resubmit chain,
+        # The ledger contains one reprocess claim per resubmit chain,
         # a completed resend and an in-doubt one
         assert result.resubmit_count > 0
         assert result.dedup_count == result.resubmit_count + 2
@@ -171,7 +171,7 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_no_event_lands_on_a_whole_second(self) -> 'None':
-        """ Every event carries the fraction of a second it happened on - a data set
+        """ Every event has the fraction of a second it happened on - a data set
         whose moments all sit on a whole second reads as made up.
         """
         _ = _run_seed()
@@ -183,8 +183,8 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_no_body_carries_a_made_up_msh7(self) -> 'None':
-        """ No stored message body carries a fixed whole-second MSH-7 -
-        every acknowledgment and batch header holds its own moment.
+        """ No stored message body contains a fixed whole-second MSH-7 -
+        every acknowledgment and batch header has its own moment.
         """
         _ = _run_seed()
 
@@ -245,7 +245,7 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_the_lab_burst_is_visible(self) -> 'None':
-        """ The previous day's burst window holds far more lab failures
+        """ The previous day's burst window contains far more lab failures
         than the rest of the week combined.
         """
         _ = _run_seed()
@@ -404,7 +404,7 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_the_dedup_ledger_has_an_in_doubt_entry(self) -> 'None':
-        """ The ledger holds one completed claim per resubmit chain, each with
+        """ The ledger contains one completed claim per resubmit chain, each with
         its actor, a completed resend and one claim still in doubt.
         """
         result = _run_seed()
@@ -447,7 +447,7 @@ class TestSeedContents:
 
     def test_the_fhir_pairs_are_present(self) -> 'None':
         """ Every FHIR request has its response on the same cid, some of them refused,
-        and a save carries the resource it wrote.
+        and a save contains the resource it wrote.
         """
         _ = _run_seed()
 

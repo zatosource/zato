@@ -93,7 +93,7 @@ def extract_request_headers(request_ctx:'stranydict') -> 'strstrdict':
 # ################################################################################################################################
 
 def headers_to_request_ctx(headers:'strstrdict') -> 'strstrdict':
-    """ The reverse of extract_request_headers - the WSGI keys a request context carries the headers under.
+    """ The reverse of extract_request_headers - the WSGI keys a request context stores the headers under.
     """
     out:'strstrdict' = {}
 

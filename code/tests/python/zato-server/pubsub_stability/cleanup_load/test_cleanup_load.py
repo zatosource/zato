@@ -40,7 +40,7 @@ _kill_after_ratio = 0.1
 # How long the cleanup process stays down after it was killed, in seconds.
 _restart_delay_seconds = 5
 
-# How long another transaction holds row locks on traces during a sweep, in seconds - less than the idle
+# How long another transaction keeps row locks on traces during a sweep, in seconds - less than the idle
 # in transaction timeout of 60 seconds after which PostgreSQL ends the session.
 _lock_seconds = 10
 
@@ -117,7 +117,7 @@ class _CleanupChaos:
                 self.kills += 1
                 self.log.append(f'Killed the cleanup process with {count} traces left')
 
-                # .. and the sweep of its last life starts while another transaction holds locks.
+                # .. and the sweep of its last life starts while another transaction keeps locks.
                 if self.kills == _kill_count:
                     self._hold_locks(count)
 

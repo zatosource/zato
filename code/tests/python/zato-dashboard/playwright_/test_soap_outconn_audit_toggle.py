@@ -38,7 +38,7 @@ _Test_Name_Prefix = 'test.soap.outconn.audit.toggle.' + CryptoManager.generate_h
 
 _Audit_Source = 'soap-outgoing'
 
-# The operation invoked and the marker the static response envelope carries back
+# The operation invoked and the marker the static response envelope contains
 _Operation = 'connectivityTest'
 _Namespace = 'urn:cdc:iisb:2014'
 _Static_Echo = 'static-toggle-response'
@@ -164,7 +164,7 @@ class TestSOAPOutconnAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a connection created with the default carries it into the edit dialog.
+        # .. and a connection created with the default keeps it in the edit dialog.
         outconn_name = _Test_Name_Prefix + 'defaults'
         outconn_id = create_soap_outconn(page, base_url, outconn_name, http_test_server.address, {
             'url_path': _new_url_path('defaults'),

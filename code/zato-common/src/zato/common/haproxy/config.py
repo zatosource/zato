@@ -49,7 +49,7 @@ Env_MLLP_Expect_Proxy = 'Zato_MLLP_Expect_Proxy'
 Block_Start = '#<zato-forwarded-headers>'
 Block_End   = '#</zato-forwarded-headers>'
 
-# The same arrangement for the MLLP frontend, which is TCP and so carries no header directives.
+# The same arrangement for the MLLP frontend, which is TCP and so has no header directives.
 MLLP_Block_Start = '#<zato-mllp-expect-proxy>'
 MLLP_Block_End   = '#</zato-mllp-expect-proxy>'
 
@@ -186,7 +186,7 @@ def find_haproxy_config(server_base_directory:'str') -> 'str':
 
 def _rewrite_blocks(config_path:'str', pattern:'re.Pattern', builder:'object', description:'str') -> 'int':
     """ Rewrites every block the pattern marks out in the configuration file. Returns how many
-    blocks were replaced, which is zero for a configuration that carries no markers and zero
+    blocks were replaced, which is zero for a configuration that contains no markers and zero
     for one whose blocks already say what they are being set to.
     """
     with open(config_path, 'r') as config_file:
@@ -216,7 +216,7 @@ def _rewrite_blocks(config_path:'str', pattern:'re.Pattern', builder:'object', d
 
 def set_forwarded_headers_trust(config_path:'str', is_trusted:'bool') -> 'int':
     """ Rewrites every marked forwarded-headers block in the configuration file. Returns how many
-    blocks were replaced, which is zero for a configuration that carries no markers.
+    blocks were replaced, which is zero for a configuration that contains no markers.
     """
     def builder(indent:'str') -> 'str':
         return build_forwarded_headers_block(is_trusted, indent)
@@ -228,7 +228,7 @@ def set_forwarded_headers_trust(config_path:'str', is_trusted:'bool') -> 'int':
 
 def set_mllp_expect_proxy(config_path:'str', is_expected:'bool') -> 'int':
     """ Rewrites the marked MLLP expect-proxy block in the configuration file. Returns how many
-    blocks were replaced, which is zero for a configuration that carries no markers.
+    blocks were replaced, which is zero for a configuration that contains no markers.
     """
     def builder(indent:'str') -> 'str':
         return build_mllp_expect_proxy_block(is_expected, indent)

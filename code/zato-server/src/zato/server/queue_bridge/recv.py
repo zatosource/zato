@@ -232,7 +232,7 @@ class ChannelListener:
         self._greenlet:'anynone' = None
         self._is_stopped = False
 
-        # One lane per partition, so that a message stuck in its rounds holds up its own partition only
+        # One lane per partition, so that a message stuck in its rounds delays its own partition only
         self._lanes:'dict[anytuple, Queue]' = {}
         self._lane_greenlets:'anylist' = []
 

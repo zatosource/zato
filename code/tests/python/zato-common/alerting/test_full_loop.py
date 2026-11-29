@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The full delivery loop - audit events cross the seeded thresholds, the seeded rules
 # load from a real SQL rule store, one sweep runs with real transports, and what each
-# receiver holds afterwards is asserted payload by payload. The plain webhook is an
+# receiver contains afterwards is asserted payload by payload. The plain webhook is an
 # HTTP receiver of its own and email arrives over real SMTP. Slack and Teams deliver
 # through the chat connections behind their transports, so here the transports record
 # the channel and the rendered text - the wire itself belongs to the chat framework
@@ -90,7 +90,7 @@ _actor = 'test-full-loop'
 _rest_conn_name = 'CRM API'
 _sql_conn_name = 'Billing DB'
 
-# The default email addressing - what the sweep job's extra would carry
+# The default email addressing - what the sweep job's extra would contain
 _addresses = ['ops@example.com']
 _email_from = 'zato@example.com'
 
@@ -327,7 +327,7 @@ def _server_url(server:'any_', path:'str') -> 'str':
 # ################################################################################################################################
 
 def _build_defaults(webhook_server:'any_') -> 'AlertDefaults':
-    """ The deployment-level targets - what the sweep job's extra would carry,
+    """ The deployment-level targets - what the sweep job's extra would contain,
     the plain webhook pointing at its simulated receiver.
     """
     out = AlertDefaults()
@@ -361,7 +361,7 @@ def _seed_events() -> 'None':
 # ################################################################################################################################
 
 def _get_raised_events() -> 'list':
-    """ Every alert-raised event the audit log holds.
+    """ Every alert-raised event the audit log contains.
     """
     engine = get_database_engine()
 

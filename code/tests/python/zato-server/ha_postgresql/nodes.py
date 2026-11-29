@@ -308,7 +308,7 @@ class Node:
 # ################################################################################################################################
 
     def start(self) -> 'None':
-        """ Starts the node in a new container, with the data that its home directory holds.
+        """ Starts the node in a new container, with the data that its home directory contains.
         """
         # The name of the container is reserved at the first start and each later start reuses it.
         if not self.container:
@@ -386,7 +386,7 @@ class Node:
 # ################################################################################################################################
 
     def read_logs(self) -> 'str':
-        """ Returns the output of the container of the node, which holds the log of the node and of its server.
+        """ Returns the output of the container of the node, which contains the log of the node and of its server.
         """
         result = docker('logs', self.container_name, check=False)
 

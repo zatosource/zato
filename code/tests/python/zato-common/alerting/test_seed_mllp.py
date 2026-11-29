@@ -54,7 +54,7 @@ _channels_ruleset_name = 'alerts_channels'
 _silent_full_name = 'alerts_mllp_channel_Channel_Silent'
 _channel_name = 'adt.intake'
 
-# The five rules the ruleset ships, with the defaults each one carries
+# The five rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Channel_Failing': {'max_consecutive_failures': 3},
     'Error_Rate':      {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -150,7 +150,7 @@ class TestMllpChannelRules:
 
         assert documents[_silent_full_name]['is_active'] is False
 
-        # A rule that ships active carries no switch at all - only the inactive one is marked
+        # A rule that ships active has no switch at all - only the inactive one is marked
         for full_name, rule_document in documents.items():
             if full_name != _silent_full_name:
                 assert 'is_active' not in rule_document, full_name

@@ -49,7 +49,7 @@ class TestGenericConnectionType(TestCase):
         item_with_type_underscore = {'name': 'enmasse.teams.2', 'type_': 'chat-microsoft-teams'}
 
         # This mirrors the routing loops in sync_from_yaml - items of one type are collected
-        # into the list handled by that type's importer, whichever spelling each item carries.
+        # into the list handled by that type's importer, whichever spelling each item has.
         teams_list = []
 
         for item in [item_with_type, item_with_type_underscore]:

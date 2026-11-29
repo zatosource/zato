@@ -31,7 +31,7 @@ class TestMatchComplex(unittest.TestCase):
         """ Conditions form and-groups joined by or, so one full group is enough to match.
         """
 
-        # The first and-group holds - high trade amount with high volatility ..
+        # The first and-group is satisfied - high trade amount with high volatility ..
         data = {
             'trade_amount': 2000000,
             'currency_volatility': 0.06,
@@ -41,7 +41,7 @@ class TestMatchComplex(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(result.then['approval_level'], 'senior_trader')
 
-        # .. the second and-group holds - high trade amount with a short history ..
+        # .. the second and-group is satisfied - high trade amount with a short history ..
         data = {
             'trade_amount': 2000000,
             'currency_volatility': 0.01,
@@ -50,7 +50,7 @@ class TestMatchComplex(unittest.TestCase):
         result = self.helper.match_rule('exec_03_FX_HighValue_TradeApproval', data)
         self.assertTrue(result)
 
-        # .. and neither group holds when volatility is low and the history is long.
+        # .. and neither group is satisfied when volatility is low and the history is long.
         data = {
             'trade_amount': 2000000,
             'currency_volatility': 0.01,
@@ -62,7 +62,7 @@ class TestMatchComplex(unittest.TestCase):
 # ################################################################################################################################
 
     def test_or_chain_matches_on_any_condition(self) -> 'None':
-        """ A pure or-chain matches as soon as any single condition holds.
+        """ A pure or-chain matches as soon as any single condition is satisfied.
         """
 
         # Severity alone is enough ..

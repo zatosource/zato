@@ -157,7 +157,7 @@ class RaisingClient(ClientRecorder):
 
 class WrapperStub:
     """ Stands in for the connection wrapper - it hands over the stubbed client
-    and carries the audit writer and the content storage flag the real one carries.
+    and has the audit writer and the content storage flag the real one has.
     """
 
     def __init__(self, ftp_client:'ClientRecorder', *, should_store_content:'bool') -> 'None':

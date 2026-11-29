@@ -45,7 +45,7 @@ _fact_query_string = 'Query string'
 _fact_path_params  = 'Path parameters'
 _fact_data_format  = 'Data format'
 
-# The WSGI keys a channel's queued request carries its content type and its SOAP action under
+# The WSGI keys under which a channel's queued request stores its content type and its SOAP action
 _wsgi_content_type = 'CONTENT_TYPE'
 _soap_action_header_key = 'HTTP_{}'.format(SOAP_Action_Header.upper())
 
@@ -182,7 +182,7 @@ def deliver_to_fhir(server:'ParallelServer', cid:'str', wrapper:'any_', request:
 # ################################################################################################################################
 
 def get_http_retry_policy(wrapper:'any_') -> 'RetryPolicy':
-    """ The retry policy of an outgoing REST, SOAP, FHIR or MLLP connection - all four carry the same fields in their config.
+    """ The retry policy of an outgoing REST, SOAP, FHIR or MLLP connection - all four have the same fields in their config.
     """
     out = RetryPolicy.from_config(wrapper.config, _retry)
     return out
@@ -198,7 +198,7 @@ def get_http_dlq_settings(wrapper:'any_') -> 'stranydict':
 # ################################################################################################################################
 
 def _dlq_settings_from_config(config:'stranydict') -> 'stranydict':
-    """ The DLQ settings one config carries, with defaults filled in for the fields it does not say.
+    """ The DLQ settings one config contains, with defaults filled in for the fields it does not say.
     """
     out = {}
 
@@ -445,7 +445,7 @@ def deliver_to_http_channel(server:'ParallelServer', cid:'str', channel_item:'an
 # ################################################################################################################################
 
 def get_channel_retry_policy(channel_item:'any_') -> 'RetryPolicy':
-    """ The retry policy of a REST or SOAP channel's queue - the channel item carries the same fields an outgoing
+    """ The retry policy of a REST or SOAP channel's queue - the channel item has the same fields an outgoing
     connection's config does.
     """
     out = RetryPolicy.from_config(channel_item, _retry)

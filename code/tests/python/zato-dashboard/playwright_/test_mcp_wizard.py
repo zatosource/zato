@@ -280,7 +280,7 @@ def _get_review_value(page:'Page', group_label:'str', row_key:'str') -> 'str':
 
 def _click_review_edit(page:'Page', group_label:'str') -> 'None':
     """ Clicks the Edit link of one review group, which goes back to the step
-    the group's answers came from and opens whatever holds them.
+    the group's answers came from and opens whatever contains them.
     """
     page.click(f'{_review_group_selector(group_label)} .wizard-review-edit')
 

@@ -38,7 +38,7 @@ _moved_path = '/mcp/llm/lifecycle-moved'
 _docstring_first = 'Reports the CRM fingerprint of the first build.'
 _docstring_redeployed = 'Reports the CRM fingerprint after the docstring redeploy.'
 
-# The line the on-disk skill edit appends and the line the fixture always carries
+# The line the on-disk skill edit appends and the line the fixture always contains
 _skill_edit_marker = 'Edited-on-disk marker line.'
 
 # ################################################################################################################################

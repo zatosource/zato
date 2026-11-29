@@ -42,7 +42,7 @@ class Address:
 # ################################################################################################################################
 
 class Directory:
-    """ A class that holds a model, which annotations refer to by a qualified name.
+    """ A class that contains a model, which annotations refer to by a qualified name.
     """
 
     @dataclass(init=False)

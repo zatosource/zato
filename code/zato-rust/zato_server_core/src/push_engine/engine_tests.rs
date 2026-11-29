@@ -108,7 +108,7 @@ fn stop_with_a_job_in_flight() {
     });
     shared.has_work.notify_one();
 
-    // The job is in flight once the endpoint holds its connection
+    // The job is in flight once the endpoint has its connection
     thread::sleep(Duration::from_millis(100));
 
     let start = Instant::now();

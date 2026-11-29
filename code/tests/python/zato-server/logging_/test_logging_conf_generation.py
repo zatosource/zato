@@ -23,7 +23,7 @@ if 0:
 
 class TestLoggingConfGeneration:
     """ The environment was created with Zato_Server_Log_Max_Size and Zato_Server_Log_Backup_Count set,
-    so the generated logging.conf must carry their values in maxBytes and backupCount.
+    so the generated logging.conf must contain their values in maxBytes and backupCount.
     """
 
     def test_generated_conf_carries_max_size(self, zato_server:'anydict') -> 'None':

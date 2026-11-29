@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The side of the control channel of the worker and of the config process. One greenlet reads the datagrams of the arbiter and applies the events
 # in the order in which they arrive, which is the order of their sequence numbers. Each query runs in a greenlet
-# of its own, so a slow query never holds the events that follow it.
+# of its own, so a slow query never delays the events that follow it.
 
 # stdlib
 import socket as stdlib_socket

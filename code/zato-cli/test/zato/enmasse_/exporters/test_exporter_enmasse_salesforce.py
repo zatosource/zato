@@ -129,7 +129,7 @@ class TestEnmasseSalesforceExporter(TestCase):
             self.assertNotIn('consumer_key', item)
             self.assertNotIn('consumer_secret', item)
 
-            # No exported value carries an encryption prefix either
+            # No exported value has an encryption prefix either
             for value in item.values():
                 if isinstance(value, str):
                     self.assertFalse(value.startswith(Secret_Prefixes), f'Encrypted value exported: {value!r}')

@@ -23,7 +23,7 @@ panel.config = {
     // link to the flow as the reader left it, and what separates them there. Within one entry,
     // the choices made on that panel follow the event id - the view when it is not parsed, the
     // kind when it is not the first one, and the word for the whole body being on the screen -
-    // so the link carries not only what is open but how each open thing is being read.
+    // so the link includes not only what is open but how each open thing is being read.
     stepURLKey: 'step',
     stepSeparator: ',',
     stepStateSeparator: '.',
@@ -348,7 +348,7 @@ panel.loadBody = function($panel) {
         }
 
         // A wait already announced beside the caption is not announced over the body too -
-        // what the body holds stays put, which is the point of announcing it there
+        // what the body contains stays put, which is the point of announcing it there
         if ($panel.find('.audit-log-flow-show-all').hasClass('audit-log-flow-show-all-loading')) {
             return;
         }
@@ -438,7 +438,7 @@ panel.stepEntry = function($panel) {
 // /////////////////////////////////////////////////////////////////////////////
 
 // The lines standing open, in the order they were opened and each read the way its reader
-// left it, written where a link to the page will carry them. With any of them open the rest
+// left it, written where a link to the page will include them. With any of them open the rest
 // of the flow steps back, the same way the scheduler's run log does it, so what is open is
 // what is read.
 panel.writeOpenSteps = function() {
@@ -545,7 +545,7 @@ panel.expand = function(eventId, state) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// A link naming lines opens on those of them the flow still holds, each one read the way
+// A link naming lines opens on those of them the flow still contains, each one read the way
 // the link says it was being read - the view, the kind and the whole body all put back
 panel.restoreStep = function() {
     var config = panel.config;

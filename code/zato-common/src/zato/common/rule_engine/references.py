@@ -42,7 +42,7 @@ def node_reference_terms(node:'anydict') -> 'strlist':
         if not term.startswith(Default_Prefix):
             out.append(term)
 
-    # .. and a list carries other value nodes inside.
+    # .. and a list contains other value nodes inside.
     elif kind == NodeKind.List:
         for item in node['items']:
             child_terms = node_reference_terms(item)

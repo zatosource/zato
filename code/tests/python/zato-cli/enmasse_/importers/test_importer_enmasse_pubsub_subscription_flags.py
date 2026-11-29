@@ -32,7 +32,7 @@ class TestEnmassePubSubSubscriptionFlagsImporter(TestCase):
         self.assertTrue(out['is_delivery_enabled'])
 
     def test_topic_dict_carries_flags(self) -> 'None':
-        """ A topic_list entry that is a dict carries is_pub_enabled and is_delivery_enabled.
+        """ A topic_list entry that is a dict has is_pub_enabled and is_delivery_enabled.
         """
         out = self.importer._normalize_topic_item({
             'name': 'orders',

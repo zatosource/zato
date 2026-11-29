@@ -111,7 +111,7 @@ class ProtocolViews(NamedTuple):
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many characters of base64 one line of a MIME part holds
+# How many characters of base64 one line of a MIME part contains
 _base64_line_length = 76
 
 # ################################################################################################################################
@@ -160,7 +160,7 @@ def opaque_bytes(seed:'str', size:'int') -> 'bytes':
 # ################################################################################################################################
 
 def opaque_text(seed:'str', size:'int') -> 'str':
-    """ The base64 form of opaque bytes, on one line, as an XML element holds a key, a token or a signature value.
+    """ The base64 form of opaque bytes, on one line, as an XML element contains a key, a token or a signature value.
     """
     data = opaque_bytes(seed, size)
 

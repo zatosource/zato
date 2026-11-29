@@ -29,7 +29,7 @@ Default_TTL_Seconds = 300
 
 # The most values remembered at once. An unauthenticated caller decides how many values arrive,
 # so the cache has to have a ceiling or it becomes a way to exhaust the server's memory. At this
-# size the cache holds several minutes of traffic at a high request rate, and the effect of the
+# size the cache stores several minutes of traffic at a high request rate, and the effect of the
 # ceiling being reached is that the oldest value is forgotten, which is the same outcome as its
 # time-to-live expiring a moment later.
 Default_Max_Size = 100_000

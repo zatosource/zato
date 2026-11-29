@@ -1,6 +1,6 @@
 //! The subscription list of a worker, built from the configuration database.
 //!
-//! The list governs the rows of `pubsub_topic_sub` of the sub keys that `new_sub_key` produces. It holds the pairs
+//! The list governs the rows of `pubsub_topic_sub` of the sub keys that `new_sub_key` produces. It contains the pairs
 //! that the configuration database configures and the pairs whose rows are committed in the pub/sub database, and the status
 //! of each pair follows from the two. The write path of pub/sub reads it under the write lock of its transactions.
 

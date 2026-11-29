@@ -65,7 +65,7 @@ def test_failure_stall_trips_watchdog(zato_server:'stranydict') -> 'None':
     echo_state.start_stall(_stall_seconds)
 
     try:
-        # .. so this call, which carries a two-second timeout, fails through the watchdog ..
+        # .. so this call, which has a two-second timeout, fails through the watchdog ..
         response = client.invoke('demo.crm.get-customer-timeout', {'customer_id': _customer_id})
         assert response['is_timed_out'], 'The watchdog was expected to raise while the target stalls'
 
@@ -97,7 +97,7 @@ def test_failure_expired_token_is_refreshed(zato_server:'stranydict') -> 'None':
     finally:
         echo_state.expired_keys.discard(_api_key)
 
-    # The reply carries the renewed key, proving the refresh ran and the call was retried.
+    # The reply contains the renewed key, proving the refresh ran and the call was retried.
     assert response['response'] == f'{_renewed_api_key} get-customer {_customer_id}'
 
     log_content = read_server_log(zato_server)

@@ -32,7 +32,7 @@ _activation_file = 'order-to-cash-receivables.yaml'
 # ################################################################################################################################
 
 def test_receivables_deployed_later(late_suite:'Suite') -> 'None':
-    """ The integration runs without the receivables. Its subscription holds the invoices and the rejections
+    """ The integration runs without the receivables. Its subscription contains the invoices and the rejections
     as pending, and once the module is written to the pickup directory and the subscription is activated,
     they drain to the ledger.
     """
@@ -63,7 +63,7 @@ def test_receivables_deployed_later(late_suite:'Suite') -> 'None':
 
     wait_until(_is_up_to_receivables, 'The invoicing of the approved orders and the rejection of the other one')
 
-    # .. where its subscription holds one message of each order.
+    # .. where its subscription contains one message of each order.
     sub_key = get_sub_key(client, ServiceName.Receivables)
 
     def _are_all_pending() -> 'bool':

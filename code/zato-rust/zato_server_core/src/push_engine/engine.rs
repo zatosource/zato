@@ -398,7 +398,7 @@ fn extract_request(item: &Bound<'_, PyAny>) -> PyResult<PushRequest> {
 
 /// Builds the tuple the outcome of one request is returned to Python as.
 ///
-/// The tuple holds the last address, the status, the reason, the concluded IDs, the elapsed microseconds,
+/// The tuple contains the last address, the status, the reason, the concluded IDs, the elapsed microseconds,
 /// the scope of the first push, the error kind, the error message and the redirects followed.
 fn build_outcome_tuple(py: Python<'_>, outcome: RequestOutcome) -> PyResult<Bound<'_, PyTuple>> {
     let redirects = PyList::empty(py);

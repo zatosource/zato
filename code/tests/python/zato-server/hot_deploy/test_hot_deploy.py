@@ -176,7 +176,7 @@ def test_deploy_enmasse_file(zato_server:'PickupListener') -> 'None':
 # ################################################################################################################################
 
 def test_indirect_importer_is_redeployed(zato_server:'PickupListener') -> 'None':
-    """ A service that imports a module which imports another one returns what the other one holds after it changes.
+    """ A service that imports a module which imports another one returns what the other one contains after it changes.
     """
     service_name = 'hot-deploy.test.chain'
 

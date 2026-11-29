@@ -104,7 +104,7 @@ class EndpointResponse:
     # The body is sent without a length, the end of the connection marking its end
     has_no_length: bool
 
-    # The response carries `Connection: close` and the connection is closed after it
+    # The response includes `Connection: close` and the connection is closed after it
     needs_close: bool
 
     # How the connection is ended instead of, or after, a complete response - a CloseMode value or an empty string
@@ -647,7 +647,7 @@ class UnresponsiveListener:
         self.port = listener.getsockname()[1]
         self._listener = listener
 
-        # The accept queue holds a backlog's worth of connections plus one, after which the kernel drops further attempts.
+        # The accept queue contains a backlog's worth of connections plus one, after which the kernel drops further attempts.
         for _ in range(4):
             filler = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             filler.setblocking(False)

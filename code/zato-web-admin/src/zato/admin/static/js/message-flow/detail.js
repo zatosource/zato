@@ -29,7 +29,7 @@ detail.config = {
     charactersLabel: 'characters',
 
     // What the tab of an event's second body says - the reply of a source whose
-    // one event holds both what was sent and what came back
+    // one event contains both what was sent and what came back
     responseTabLabel: 'Response',
 
     // The words of the root's own strip - the message's whole flow summed up
@@ -219,7 +219,7 @@ detail.tabOf = function(model, kind) {
         roleLabel + '</span>';
     labelHtml += '<span class="message-flow-detail-tab-id">' + model.id + '</span>';
 
-    // An event whose word is an outcome carries it on the tab, so a failed leg
+    // An event whose word is an outcome shows it on the tab, so a failed leg
     // says so before it is even opened
     if (model.outcome !== '') {
         var outcomeKind = model.outcome === config.goodOutcome ? 'good' : 'bad';
@@ -267,7 +267,7 @@ detail.bodyKey = function(tab) {
 // The pane's entries for one exchange - one per event in the order the card
 // reads them, as {model, kind, role, isSecond}, the kind naming which body of
 // the event the entry opens, empty for the event's own data. A source whose one
-// event holds both what was sent and what came back - a file transfer run
+// event contains both what was sent and what came back - a file transfer run
 // talking to its server - gives that event two entries, the second one the
 // reply's body. The role is the part the entry plays, which is what a source
 // hangs its further bodies on.
@@ -354,7 +354,7 @@ detail.show = function(nodeDetail) {
         detail.addSummary(host, nodeDetail.flowSummary);
     }
 
-    // The files the events carried are asked about the moment the pane holds
+    // The files the events carried are asked about the moment the pane contains
     // them - an event carrying none keeps its strip's place empty
     var attachments = document.createElement('div');
     attachments.className = 'message-flow-detail-attachments';
@@ -584,7 +584,7 @@ detail.openEvent = function(eventId) {
 
 // The panel's own handler has already put the clicked tab in front by the time
 // this one runs, so what is left is bringing the header and the drawing to the
-// tab's event and saying how much text the open tab holds
+// tab's event and saying how much text the open tab contains
 $(document).on('click', '#message-flow-detail .dashboard-payload-tab', function() {
     var $tab = $(this);
     var $panel = $tab.closest('.dashboard-payload');

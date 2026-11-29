@@ -26,7 +26,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _NK1_Handled = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16})
 _GT1_Handled = frozenset({1, 2, 3, 5, 6, 7, 8, 9, 11})
 
@@ -129,7 +129,7 @@ def map_nk1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Related
 
     preserve_unmapped(accessor, _NK1_Handled, out, context)
 
-    # A next-of-kin with no data at all carries nothing to build a person from.
+    # A next-of-kin with no data at all has nothing to build a person from.
     content = out.to_dict()
     all_keys = set(content)
     content_keys = all_keys - {'resourceType', 'patient'}

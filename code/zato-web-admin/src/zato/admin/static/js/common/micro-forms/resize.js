@@ -134,7 +134,7 @@ microForms.installResize = function(host, forms) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-    // Whether the popover holds anything a taller popover would give room to
+    // Whether the popover contains anything a taller popover would give room to
     forms.growsTall = function(container) {
         var out = container.querySelector(resizeConfig.growsSelector) !== null;
         return out;

@@ -332,7 +332,7 @@ class TestCloudMicrosoftFabricPing:
         assert 'Fabric token error' in ping_response['message'], f'Expected a token error in the response, got: {ping_result}'
 
         # The message is a display-ready summary that may be cut short,
-        # while the details always carry the error in full.
+        # while the details always contain the error in full.
         assert 'invalid_client' in ping_response['details'], \
             f'Expected the token error details in the response, got: {ping_result}'
 

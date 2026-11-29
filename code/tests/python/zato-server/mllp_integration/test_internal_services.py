@@ -262,7 +262,7 @@ class TestInternalServices:
         assert report['is_ok'], report
         assert report['control_id'] == 'RESEND-EDITED-001', report
 
-        # .. and the new event carries the edited message's identity, not the original's.
+        # .. and the new event has the edited message's identity, not the original's.
         sent_events = _wait_for_events(database_env, _outconn_name, 3, AuditEvent.Message_Sent)
         resent = sent_events[-1]
 
@@ -347,7 +347,7 @@ class TestInternalServices:
         channel_names = [item['name'] for item in response]
         assert _channel_name in channel_names, channel_names
 
-        # .. and the IDE response carries the same binding for its mode selector.
+        # .. and the IDE response contains the same binding for its mode selector.
         response = zato_client.invoke(
             'zato.service.ide.get-service', {'service_name': _channel_service_name})
 

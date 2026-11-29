@@ -7,8 +7,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The SOAP fault codes an outgoing SOAP connection alerts on - the text a person types, `Receiver, Server`,
-# parsed into fault code names, and the count of a connection's faults that carry one of them. The names are
-# the ones the envelope carries, as the SOAP client hands them over - the standard local names of either version,
+# parsed into fault code names, and the count of a connection's faults that have one of them. The names are
+# the ones the envelope contains, as the SOAP client hands them over - the standard local names of either version,
 # `Sender`, `Receiver`, `Client`, `Server`, `VersionMismatch`, `MustUnderstand`, `DataEncodingUnknown`, and
 # an endpoint's own code with its prefix, `x:Timeout`. The collector does not know the codes, it counts a
 # connection's faults per code, and the sweep turns those counts into the one number the SOAP_Faults rule
@@ -42,7 +42,7 @@ Prefix_Separator = ':'
 # What a fault code name is made of - letters, digits, dots, dashes and underscores, the way an XML name is
 Name_Extra_Chars = '._-'
 
-# The key a fact carries the matching counts under - by code, e.g. {'Receiver': 2, 'Sender': 1}
+# The key a fact stores the matching counts under - by code, e.g. {'Receiver': 2, 'Sender': 1}
 Fault_Code_Counts_Key = 'fault_code_counts'
 
 # The keys of a fact the sweep derives from the counts
@@ -116,7 +116,7 @@ def parse_fault_codes(text:'str') -> 'strlist':
 # ################################################################################################################################
 
 def count_matching_faults(fault_counts:'strintdict', codes:'strlist') -> 'strintdict':
-    """ The counts of the faults that carry one of the codes, by code - a fault is matched by its code as the
+    """ The counts of the faults that have one of the codes, by code - a fault is matched by its code as the
     envelope carried it, so a connection naming `Receiver` counts `Receiver` faults and no others.
     """
 

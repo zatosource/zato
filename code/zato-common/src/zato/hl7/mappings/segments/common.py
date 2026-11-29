@@ -40,31 +40,31 @@ No_Consumed_Fields:'intfrozen' = frozenset()
 # The status an Encounter gets when the patient class does not say otherwise
 Default_Encounter_Status = 'in-progress'
 
-# The class an Encounter gets when PV1-2 is empty or carries an unknown code - FHIR requires one
+# The class an Encounter gets when PV1-2 is empty or has an unknown code - FHIR requires one
 Default_Encounter_Class = {'system': 'http://terminology.hl7.org/CodeSystem/v3-NullFlavor', 'code': 'UNK'}
 
 # The status an Encounter gets once a discharge time is present
 Finished_Encounter_Status = 'finished'
 
-# The status an Observation gets when OBX-11 is empty or carries an unknown code
+# The status an Observation gets when OBX-11 is empty or has an unknown code
 Default_Observation_Status = 'unknown'
 
-# The status a ServiceRequest gets when ORC-1 and ORC-5 are empty or carry unknown codes
+# The status a ServiceRequest gets when ORC-1 and ORC-5 are empty or have unknown codes
 Default_Order_Status = 'unknown'
 
-# The status a DiagnosticReport gets when OBR-25 is empty or carries an unknown code
+# The status a DiagnosticReport gets when OBR-25 is empty or has an unknown code
 Default_Report_Status = 'unknown'
 
-# The status an Appointment gets when SCH-25 is empty or carries an unknown code
+# The status an Appointment gets when SCH-25 is empty or has an unknown code
 Default_Appointment_Status = 'booked'
 
 # The status an Appointment built from an ARQ - a request - always starts with
 Requested_Appointment_Status = 'proposed'
 
-# The status an Immunization gets when RXA-20 is empty or carries an unknown code
+# The status an Immunization gets when RXA-20 is empty or has an unknown code
 Default_Immunization_Status = 'completed'
 
-# The status a MedicationAdministration gets when RXA-20 is empty or carries an unknown code
+# The status a MedicationAdministration gets when RXA-20 is empty or has an unknown code
 Default_Administration_Status = 'completed'
 
 # The status a MedicationRequest derived from RXE or RXG always has
@@ -88,19 +88,19 @@ Procedure_Status = 'completed'
 # The status a Coverage derived from IN1 always has
 Coverage_Status = 'active'
 
-# The status a DocumentReference gets when TXA-19 is empty or carries an unknown code
+# The status a DocumentReference gets when TXA-19 is empty or has an unknown code
 Document_Status = 'current'
 
-# The status a ChargeItem gets when FT1-6 is empty or carries an unknown code
+# The status a ChargeItem gets when FT1-6 is empty or has an unknown code
 Default_Charge_Status = 'billable'
 
-# The severity an OperationOutcome issue gets when ERR-4 is empty or carries an unknown code
+# The severity an OperationOutcome issue gets when ERR-4 is empty or has an unknown code
 Default_Issue_Severity = 'error'
 
-# The issue type an OperationOutcome issue gets when ERR-3 is empty or carries an unknown code
+# The issue type an OperationOutcome issue gets when ERR-3 is empty or has an unknown code
 Default_Issue_Type = 'processing'
 
-# The endpoint a MessageHeader source or destination gets when MSH carries no usable value
+# The endpoint a MessageHeader source or destination gets when MSH has no usable value
 Default_Message_Endpoint = 'urn:zato:hl7v2:unknown'
 
 # The system of Encounter participant type codes
@@ -153,7 +153,7 @@ Coded_Value_Types = ('CE', 'CWE', 'CNE', 'CF', 'IS')
 # The OBX value types that become dateTimes
 Datetime_Value_Types = ('DT', 'DTM', 'TS')
 
-# The OBX value type that carries encapsulated data - a document or an image
+# The OBX value type that contains encapsulated data - a document or an image
 Encapsulated_Value_Type = 'ED'
 
 # The OBX value type that points at data kept elsewhere
@@ -162,7 +162,7 @@ Reference_Pointer_Value_Type = 'RP'
 # The IN1-17 codes that say the insured person is the patient
 Self_Relationship_Codes = ('SEL', 'SELF')
 
-# The extension that states a required field carries no value
+# The extension that states a required field has no value
 Data_Absent_Extension_URL = 'http://hl7.org/fhir/StructureDefinition/data-absent-reason'
 
 # The data-absent-reason code for a value the message never carried
@@ -178,7 +178,7 @@ Location_Instance_Mode = 'instance'
 # ################################################################################################################################
 
 class _PLLevel(NamedTuple):
-    """ One level of the PL location hierarchy - which component carries it and what kind of place it is.
+    """ One level of the PL location hierarchy - which component contains it and what kind of place it is.
     """
     position:'int'
     physical_type:'strnone'
@@ -200,10 +200,10 @@ _PL_Levels = (
 # The PL component that spells out what the location is
 _PL_Description_Position = 9
 
-# The PL component that carries the comprehensive location identifier
+# The PL component that contains the comprehensive location identifier
 _PL_Identifier_Position = 10
 
-# The PL components that carry the location status and the person location type
+# The PL components that contain the location status and the person location type
 _PL_Status_Position = 5
 _PL_Type_Position   = 6
 
@@ -318,7 +318,7 @@ def preserve_inexact_number(
     position:'int',
     value:'str',
     ) -> 'None':
-    """ Preserves the digits of a number the float in the resource cannot carry exactly and records that it happened.
+    """ Preserves the digits of a number the float in the resource cannot store exactly and records that it happened.
     """
     preserve_value(resource, context, segment_id, position, value)
 
@@ -369,11 +369,11 @@ def preserve_other_components(
     resource:'any_',
     context:'ConversionContext',
     ) -> 'None':
-    """ Preserves a whole field as an extension when it carries data outside the components a mapper consumed -
+    """ Preserves a whole field as an extension when it contains data outside the components a mapper consumed -
     other populated components in its first repetition, or any further repetitions.
     """
 
-    # An empty field carries nothing to preserve ..
+    # An empty field has nothing to preserve ..
     repetitions = accessor.repetitions(position)
     if not repetitions:
         return
@@ -485,7 +485,7 @@ def add_location(
     """ Builds the Location hierarchy a PL repetition spells out - each of the facility, building,
     point of care, floor, room and bed becomes a Location that is part of the one before it -
     adds them to the bundle and returns a reference to the most granular one, which also
-    carries the operational status - a bed status coding - when one is given.
+    has the operational status - a bed status coding - when one is given.
     """
     config = context.config
 
@@ -496,7 +496,7 @@ def add_location(
         if location := _pl_level_location(repetition, level, context):
             levels.append(location)
 
-    # .. a PL with no levels at all still yields a Location when it carries a description.
+    # .. a PL with no levels at all still yields a Location when it has a description.
     description = component_value(repetition, _PL_Description_Position)
 
     if not levels:
@@ -508,7 +508,7 @@ def add_location(
         location.name = description
         levels.append(location)
 
-    # The most granular Location carries the description, the comprehensive identifier
+    # The most granular Location has the description, the comprehensive identifier
     # and whatever the hierarchy did not consume ..
     most_granular = levels[-1]
 

@@ -40,7 +40,7 @@ if 0:
 Minimum_Credential_Position = 1
 
 # What body credentials look like when a connection enables them without spelling out
-# a mapping of its own - one element per credential, each named after what it carries.
+# a mapping of its own - one element per credential, each named after what it contains.
 Default_Body_Credential_Mappings = [
     {'name': 'username', 'source': 'username'},
     {'name': 'password', 'source': 'password'},
@@ -96,7 +96,7 @@ def inject_body_credentials(body_credentials:'stranydict', operation:'any_') -> 
 
         positioned_rows.append(row)
 
-    # The default rows go in ahead of whatever the operation already carries. They are built
+    # The default rows go in ahead of whatever the operation already has. They are built
     # first and inserted in one reversed pass at the front, so each one is placed without
     # walking past the elements the previous ones were placed at.
     default_elements = []
@@ -133,7 +133,7 @@ def _new_credential_element(body_credentials:'stranydict', row:'anydict', namesp
 # ###############################################################################################################################
 
 def body_credential_names(body_credentials:'stranydict') -> 'strlist | None':
-    """ Returns the names of the operation children that carry credentials, if any do.
+    """ Returns the names of the operation children that contain credentials, if any do.
 
     Only the connection knows them, since they come from its own mapping rather than from
     anything in the message, and an audit record cannot mask what it cannot name.

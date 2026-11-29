@@ -161,7 +161,7 @@ class PubSubRESTCredentialsTestCase(TestCase):
 
     def test_the_username_of_the_definition_has_to_match_too(self):
 
-        # A definition that carries another username is not the caller's, no matter what the store says
+        # A definition that has another username is not the caller's, no matter what the store says
         sec_defs = _CountingDict({_sec_name: _make_sec_def(username='orders.client.renamed')})
         service = _make_service(sec_defs, {_username: _sec_name})
 

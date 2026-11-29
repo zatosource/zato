@@ -76,7 +76,7 @@ rule
     Status_Codes
 docs
     An LLM connection answered with one of the status codes it alerts on, three times within the window, raises an error email alert.
-    The codes are a comma-separated list of three-digit codes and classes, e.g. 429, 401 and 5xx, and a connection may carry a list of its own.
+    The codes are a comma-separated list of three-digit codes and classes, e.g. 429, 401 and 5xx, and a connection may have a list of its own.
     A 429 is the provider's rate limit and comes first because it is the code an LLM provider answers with most often -
     a 401 or a 403 is a key that is wrong or lacks access to the model, a 5xx the provider's own trouble.
 defaults

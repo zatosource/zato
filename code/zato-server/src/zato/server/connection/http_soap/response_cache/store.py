@@ -52,7 +52,7 @@ def serve_hit(ctx:'ResponseCacheContext', entry:'stranydict', outcome:'str') -> 
     headers = ctx.request_ctx['zato.http.response.headers']
     headers[ModuleCtx.Header_Cache] = ModuleCtx.Cache_Hit
 
-    # The Age header carries how long ago the entry was stored, in whole seconds
+    # The Age header contains how long ago the entry was stored, in whole seconds
     age_seconds = int(time() - entry['stored_at'])
     headers[ModuleCtx.Header_Age] = str(age_seconds)
 
@@ -127,7 +127,7 @@ def store(ctx:'ResponseCacheContext', body:'any_', status_code:'int') -> 'None':
     # The response goes out uncached no matter what happens below
     headers[ModuleCtx.Header_Cache] = ModuleCtx.Cache_Miss
 
-    # Only textual bodies are stored - the wire always carries text on REST and SOAP channels
+    # Only textual bodies are stored - the wire always transmits text on REST and SOAP channels
     if isinstance(body, bytes):
         try:
             body = body.decode('utf8')

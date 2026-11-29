@@ -385,7 +385,7 @@ def expected_open_ids(events:'anylist') -> 'intset':
 # ################################################################################################################################
 
 def read_open_ids() -> 'intlist':
-    """ The event ids the table of open exchanges holds, duplicates included.
+    """ The event ids the table of open exchanges contains, duplicates included.
     """
     engine = get_database_engine()
 
@@ -417,7 +417,7 @@ def _previous_metadata() -> 'MetaData':
             if index.name in _ordered_indexes:
                 previous_table.indexes.remove(index)
 
-    # A copy of a table carries no hooks of the creation of the original
+    # A copy of a table has no hooks of the creation of the original
     previous_event_table = out.tables[event_table.name]
     previous_payload_table = out.tables[event_payload_table.name]
     previous_attr_table = out.tables[event_attr_table.name]

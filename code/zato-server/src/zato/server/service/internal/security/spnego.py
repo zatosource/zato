@@ -29,7 +29,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The definition-specific details every definition may carry - they all travel as opaque attributes.
+# The definition-specific details every definition may have - they all travel as opaque attributes.
 _spnego_fields = (
 
     # The client principal and the path to the keytab file mounted into the container.

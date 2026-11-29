@@ -36,7 +36,7 @@ if 0:
 # Which TQ1 field positions the timing mappers consume.
 _TQ1_Handled = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14})
 
-# Which TQ components carry the interval, the start time, the end time and the priority.
+# Which TQ components contain the interval, the start time, the end time and the priority.
 _TQ_Interval_Component = 2
 _TQ_Start_Component    = 4
 _TQ_End_Component      = 5
@@ -119,7 +119,7 @@ _Fixed_Repeat_Patterns = {
 # The repeat pattern that says the service is given only when needed
 _As_Needed_Pattern = 'PRN'
 
-# Which CQ - composite quantity - component carries the units, a CWE of its own
+# Which CQ - composite quantity - component contains the units, a CWE of its own
 _CQ_Units_Component = 2
 
 # The repeat elements of a Timing that says nothing beyond when the service starts and ends
@@ -171,7 +171,7 @@ def _cq_quantity(
         preserve_value(target, context, segment_id, position, serialized)
         return None
 
-    # .. a number the float cannot carry exactly keeps its digits as an extension ..
+    # .. a number the float cannot represent exactly keeps its digits as an extension ..
     if not number.is_exact:
         preserve_inexact_number(target, context, segment_id, position, amount)
 
@@ -358,7 +358,7 @@ def apply_tq_timing(
     ) -> 'None':
     """ Applies one TQ - quantity/timing - field to a ServiceRequest, the start and end
     times becoming the occurrence and the priority component the request priority.
-    Whatever else the field carries is preserved whole.
+    Whatever else the field contains is preserved whole.
     """
     config = context.config
     segment_id = accessor.segment_id
@@ -433,7 +433,7 @@ def apply_tq1(accessor:'SegmentAccessor', context:'ConversionContext', service_r
     built = _build_tq1_timing(accessor, context, service_request)
     instruction = accessor.value(11)
 
-    # A Timing that carries nothing but its bounds becomes the occurrence itself,
+    # A Timing that has nothing but its bounds becomes the occurrence itself,
     # .. anything richer - or a text instruction, which becomes the Timing's code - stays a Timing ..
     occurrence_timing:'dictnone' = None
     bounds:'dictnone'            = None
@@ -535,7 +535,7 @@ def apply_tq1_to_dosage(accessor:'SegmentAccessor', context:'ConversionContext',
     if dosage:
         medication.dosageInstruction = instructions
 
-    # A MedicationRequest carries a priority, a MedicationDispense does not.
+    # A MedicationRequest has a priority, a MedicationDispense does not.
     if current['resourceType'] == 'MedicationRequest':
         _apply_priority(accessor, medication, context)
     else:

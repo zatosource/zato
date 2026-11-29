@@ -70,7 +70,7 @@ _addresses = ['ops@example.com']
 # The connection the settings route the explanations through
 _llm_name = 'ops.llm'
 
-# The message and the ack the rows carry as their bodies
+# The message and the ack the rows have as their bodies
 _message_text = 'MSH|^~\\&|ADT|GENERAL_HOSPITAL|ZATO|ZATO|20260914||ADT^A01|MSG-1|P|2.5\rPID|||123'
 _ack_text = 'MSH|^~\\&|ZATO|ZATO|ADT|GENERAL_HOSPITAL|20260914||ACK^A01|ACK-1|P|2.5\rMSA|{code}|MSG-1'
 

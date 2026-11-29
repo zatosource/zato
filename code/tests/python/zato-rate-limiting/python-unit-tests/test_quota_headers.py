@@ -25,7 +25,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The correlation ID every dispatched request carries
+# The correlation ID every dispatched request has
 _test_cid = 'K05TZ0HBKTN0QGPJ3MSGEZYGXVX0'
 
 # ################################################################################################################################
@@ -126,7 +126,7 @@ class QuotaHeadersAllowedTestCase(unittest.TestCase):
     @patch.object(RequestDispatcher, '_extract_request_meta')
     def test_headers_present_on_allowed_response(self, mock_extract_meta:'any_', mock_match_url:'any_',
             mock_check_security:'any_', mock_invoke:'any_', mock_format:'any_'):
-        """ An allowed request governed by a sec-def limit carries both X-RateLimit headers.
+        """ An allowed request governed by a sec-def limit includes both X-RateLimit headers.
         """
         dispatcher = _make_dispatcher()
 
@@ -190,7 +190,7 @@ class QuotaHeadersRateLimitedTestCase(unittest.TestCase):
     @patch.object(RequestDispatcher, '_match_url')
     @patch.object(RequestDispatcher, '_extract_request_meta')
     def test_headers_present_on_429(self, mock_extract_meta:'any_', mock_match_url:'any_', mock_check_security:'any_'):
-        """ A 429 from a sec-def limit carries the X-RateLimit headers next to Retry-After.
+        """ A 429 from a sec-def limit includes the X-RateLimit headers next to Retry-After.
         """
         dispatcher = _make_dispatcher()
 
@@ -222,7 +222,7 @@ class QuotaHeadersRateLimitedTestCase(unittest.TestCase):
     @patch.object(RequestDispatcher, '_match_url')
     @patch.object(RequestDispatcher, '_extract_request_meta')
     def test_channel_429_stays_silent(self, mock_extract_meta:'any_', mock_match_url:'any_', mock_check_security:'any_'):
-        """ A 429 from a channel-level limit carries Retry-After but no X-RateLimit headers.
+        """ A 429 from a channel-level limit includes Retry-After but no X-RateLimit headers.
         """
         dispatcher = _make_dispatcher()
 

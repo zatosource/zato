@@ -106,7 +106,7 @@ pub const fn plural<'word>(count: usize, singular: &'word str, plural_form: &'wo
 /// for its predecessor are still in progress. The runs in flight of every job are therefore kept, and a run
 /// whose worker terminated is removed by `check_in_flight_timeouts` once its execution time is exceeded.
 /// The run state of each job is restored from what the server loaded from the Zato database,
-/// which holds the runs claimed by every server, not only by this one.
+/// which contains the runs claimed by every server, not only by this one.
 ///
 /// The server draws the number of a reload before it reads the ODB and the number of a job command after
 /// its ODB commit, so a job whose latest applied command or reload has a higher number than this reload
@@ -140,7 +140,7 @@ pub fn reload_jobs(state: &mut scheduler::SchedulerState, new_jobs: &[crate::mod
         if let Some(existing) = state.jobs.get_mut(&job_id) {
             existing.update_from_job(scheduler_job);
 
-            // The scheduler kept the schedule of a job it holds running, so only a job it did not hold catches up
+            // The scheduler kept the schedule of a job it keeps running, so only a job it did not hold catches up
             existing.restore_run_count(reloaded.current_run);
             let interval = humanize_ms(existing.interval_ms);
             let next = existing.next_fire_utc.map_or_else(|| "none".to_string(), crate::job::to_rfc3339);

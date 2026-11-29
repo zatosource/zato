@@ -60,7 +60,7 @@ Burst_Size = 20
 # An order control code no archive has a mapping for
 Unknown_Order_Control = 'ZZ'
 
-# The audit attribute a received message carries its sender's address under
+# The audit attribute a received message stores its sender's address under
 Column_Endpoint = 'endpoint'
 
 # ################################################################################################################################
@@ -396,7 +396,7 @@ def test_orders(registration:'RegistrationEnvironment') -> 'None':
 # ################################################################################################################################
 
 def test_identity_reconciliation(registration:'RegistrationEnvironment') -> 'None':
-    """ The PACS publishes what changes in its records - the engine records it, answers and carries it
+    """ The PACS publishes what changes in its records - the engine records it, answers and sends it
     on to the second department, and what the engine refuses the PACS keeps as a failed task.
     """
     patient = new_patient('Garcia', 'Maria', '19920505', 'F')

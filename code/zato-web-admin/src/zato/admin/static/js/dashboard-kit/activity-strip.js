@@ -58,7 +58,7 @@
         mixed_floor: 0.5
     };
 
-    /* Gradient ids carry the series key, which may hold characters an id may not */
+    /* Gradient ids include the series key, which may hold characters an id may not */
     kit.activity_strip._sanitize = function(key) {
         return String(key).replace(/[^A-Za-z0-9_]/g, '_');
     };
@@ -185,7 +185,7 @@
          records:         the raw records, with record_time and record_series
                           saying when each one happened and which series it is,
                           and min_span_ms the least window they stretch over
-         buckets:         counted elsewhere instead of records - each one holds
+         buckets:         counted elsewhere instead of records - each one has
                           start and end in ms and a count per series key
          on_bucket_click: called with (start_iso, end_iso) of a clicked bucket */
     kit.activity_strip.render = function(strip) {
@@ -307,7 +307,7 @@
            contested it is - a handful of errors in a thousand successes tints the
            blue rather than replacing it, so the hue never claims more than the
            counts say. The gradient blends the stretches into each other on its
-           own. The ids carry the host, so two strips on one page never read each
+           own. The ids include the host, so two strips on one page never read each
            other's colours. */
         if (visible_keys.length > 0) {
             var host_id = kit.activity_strip._sanitize(strip.host);

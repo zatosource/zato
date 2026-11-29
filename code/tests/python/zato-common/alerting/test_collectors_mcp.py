@@ -60,7 +60,7 @@ _sec_def_name = 'orders.agent'
 # The window the measures cover in these tests, in seconds
 _window_seconds = 3600
 
-# The method attribute every row carries
+# The method attribute every row has
 _method_tools_call = 'tools/call'
 
 # ################################################################################################################################

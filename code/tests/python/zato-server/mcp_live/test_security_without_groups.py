@@ -34,7 +34,7 @@ _initialize_params = {
     'clientInfo': {'name': 'zato-mcp-test', 'version': '1.0'},
 }
 
-# The two gateways that carry no security - one with no groups at all
+# The two gateways that have no security - one with no groups at all
 # and one whose only group has no members
 _url_keys = ['mcp_url_without_groups', 'mcp_url_empty_group']
 

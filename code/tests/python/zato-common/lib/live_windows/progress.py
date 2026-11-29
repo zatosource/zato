@@ -143,7 +143,7 @@ class _LogTail:
         self.partial = ''
 
     def skip_existing(self) -> 'None':
-        """ Leaves out what the file holds already, e.g. the lines of earlier tests.
+        """ Leaves out what the file contains already, e.g. the lines of earlier tests.
         """
         self.offset = os.path.getsize(self.path)
 
@@ -425,7 +425,7 @@ class Monitor:
 # ################################################################################################################################
 
     def wait_until(self, condition:'callable_', what:'str') -> 'None':
-        """ Waits until the condition holds, raising at once on a failure and when the time of the test is up.
+        """ Waits until the condition is true, raising at once on a failure and when the time of the test is up.
         """
         while True:
 

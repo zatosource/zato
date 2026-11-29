@@ -30,7 +30,7 @@ if 0:
 
 class ModuleCtx:
 
-    # The installation, which holds the directory of the links
+    # The installation, which contains the directory of the links
     Installation_Dir = os.path.dirname(LinksModuleCtx.Links_Dir)
 
     # The suffixes of the files that the checks read

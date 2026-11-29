@@ -307,7 +307,7 @@ class AuditLog:
         # The event time is always assigned here so all rows share one clock ..
         event_time = utcnow()
 
-        # .. events sharing a cid carry an explicit sequence so their order is never ambiguous ..
+        # .. events sharing a cid have an explicit sequence so their order is never ambiguous ..
         if cid:
             cid_sequence = self._get_next_cid_sequence(cid)
         else:

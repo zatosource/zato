@@ -232,7 +232,7 @@ class Create(AdminService):
 # ################################################################################################################################
 
     def _lock_backup(self, lock_file:'any_') -> 'None':
-        """ Waits until this process holds the lock of the backup directory, which the closing of the file releases.
+        """ Waits until this process has the lock of the backup directory, which the closing of the file releases.
         """
         while True:
             try:
@@ -481,7 +481,7 @@ class Create(AdminService):
 
     def _deploy_user_conf(self, payload:'str', payload_name:'str') -> 'None':
 
-        # A relayed deployment carries the path of the file only
+        # A relayed deployment contains the path of the file only
         if payload:
             data = b64decode(payload).decode('utf8')
         else:

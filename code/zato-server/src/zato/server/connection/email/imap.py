@@ -80,7 +80,7 @@ def _get_message_summary(data:'any_') -> 'str':
     else:
         subject = ''
 
-    # A message carries a plain-text body, an HTML one or both - the first available one goes to the summary ..
+    # A message has a plain-text body, an HTML one or both - the first available one goes to the summary ..
     body = data.body
 
     if body['plain']:
@@ -670,7 +670,7 @@ class Microsoft365IMAPConnection(_IMAPConnection):
     def send(self, msg:'SMTPMessage') -> 'None':
         """ Sends one message through the mailbox over Graph - what an alert about an object
         that names this connection as its email connection leaves through. The message is the
-        same object the SMTP connections send, so a caller does not care which kind it holds.
+        same object the SMTP connections send, so a caller does not care which kind it has.
         """
         cid = new_cid_server()
 

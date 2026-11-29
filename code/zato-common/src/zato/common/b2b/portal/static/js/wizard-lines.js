@@ -61,7 +61,7 @@ lines.formSpecs = function(line) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// A line bound to the value of another line is shown only while that line holds it, any other line always is.
+// A line bound to the value of another line is shown only while that line has it, any other line always is.
 lines.isShown = function(line, state) {
 
     if (line.shown_when.length === 0) {
@@ -170,7 +170,7 @@ lines.optionNote = function(options, value) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The summary of a micro-form, each name in braces replaced with what its field holds.
+// The summary of a micro-form, each name in braces replaced with what its field contains.
 lines.summary = function(line, state) {
 
     var specs = lines.formSpecs(line);
@@ -211,7 +211,7 @@ lines.labels = function(line, values) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What a line of a single value holds, as a review shows it, and an empty string when it holds nothing.
+// What a line of a single value contains, as a review shows it, and an empty string when it contains nothing.
 lines.display = function(line, state) {
 
     var value = state[line.name];

@@ -50,7 +50,7 @@ class BadgeRender(Service):
 
     def handle(self):
 
-        # The badge is binary image data, which no MCP text response can carry
+        # The badge is binary image data, which no MCP text response can contain
         self.response.payload = _badge_bytes
 
 # ################################################################################################################################

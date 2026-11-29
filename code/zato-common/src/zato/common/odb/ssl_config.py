@@ -34,7 +34,7 @@ Default_SSL_Verify = True
 def _get_config_value(config:'any_', key:'str', default:'any_') -> 'any_':
     """ Returns one key from a connection configuration, using the default
     when the key is absent or empty - configurations written by older releases
-    do not carry the newer keys at all.
+    do not have the newer keys at all.
     """
     value = config.get(key)
 

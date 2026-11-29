@@ -45,7 +45,7 @@ _scopes:'anydict' = {}
 # ################################################################################################################################
 
 def new_delivery_scope() -> 'DeliveryScope':
-    """ Returns a scope that holds nothing, opened for no greenlet.
+    """ Returns a scope that contains nothing, opened for no greenlet.
     """
     out = DeliveryScope()
     out.msg_ids = []

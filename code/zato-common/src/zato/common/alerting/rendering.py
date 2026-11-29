@@ -54,7 +54,7 @@ template_names = [
     Template_Webhook,
 ]
 
-# The extension every template file carries on disk.
+# The extension every template file has on disk.
 _template_suffix = '.j2'
 
 # ################################################################################################################################

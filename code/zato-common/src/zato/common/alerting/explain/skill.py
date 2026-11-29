@@ -141,7 +141,7 @@ def _read_header_remediations(data:'str') -> 'strlist':
 # ################################################################################################################################
 
 def parse_skill(source:'str', data:'str') -> 'Skill':
-    """ Parses one SKILL.md document - the header carries the name, the description and the remediations,
+    """ Parses one SKILL.md document - the header contains the name, the description and the remediations,
     everything after it is the instructions.
     """
 

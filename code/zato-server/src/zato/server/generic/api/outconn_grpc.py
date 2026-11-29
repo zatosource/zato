@@ -176,7 +176,7 @@ class OutconnGRPCWrapper(Wrapper):
             if target_dir not in sys.path:
                 sys.path.insert(0, target_dir)
 
-        # .. otherwise, the user deployed pre-generated modules and tells us which one holds the stub.
+        # .. otherwise, the user deployed pre-generated modules and tells us which one contains the stub.
         else:
             module_name = self.config.stub_module
 

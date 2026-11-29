@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This module holds the half of EnmasseYAMLImporter that deletes objects. An item marked should_delete is taken out of
+# This module contains the half of EnmasseYAMLImporter that deletes objects. An item marked should_delete is taken out of
 # its section before anything is imported, the file is checked for items that conflict with or refer to what it
 # deletes, and each marked item is then deleted through the same admin service the Dashboard invokes, with the id
 # enmasse resolves from the item's name. The registry of sections, rows and services is in delete_targets.py.
@@ -228,7 +228,7 @@ class DeleteSync:
         """ Invokes the admin service that deletes the row - the one the Dashboard invokes.
         """
 
-        # The session holds no open transaction while the service writes to the same database ..
+        # The session has no open transaction while the service writes to the same database ..
         session.commit()
 
         client = self.get_delete_client(session, server_dir)

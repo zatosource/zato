@@ -45,7 +45,7 @@ _operation_field = 'operation'
 # ################################################################################################################################
 
 def test_a_send_is_the_operation_posted_to_the_connection_path() -> 'None':
-    """ A send arrives as a POST whose envelope carries the operation, in the version the template declares.
+    """ A send arrives as a POST whose envelope contains the operation, in the version the template declares.
     """
     client = get_client()
 
@@ -65,7 +65,7 @@ def test_a_send_is_the_operation_posted_to_the_connection_path() -> 'None':
 # ################################################################################################################################
 
 def test_a_read_is_a_ping() -> 'None':
-    """ A read arrives as the connection's ping, which carries no envelope.
+    """ A read arrives as the connection's ping, which has no envelope.
     """
     client = get_client()
 
@@ -128,7 +128,7 @@ def test_the_switch_off_answers_with_the_fault() -> 'None':
 # ################################################################################################################################
 
 def test_the_audit_log_records_the_fault_of_each_attempt() -> 'None':
-    """ Each response received from the queue carries its HTTP status and, for a fault, the fault's code.
+    """ Each response received from the queue has its HTTP status and, for a fault, the fault's code.
     """
     client = get_client()
     receiver = get_receiver(Conn_Orders)

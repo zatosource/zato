@@ -209,7 +209,7 @@ def _get_request_ctx(server:'any_') -> 'anydict':
 # ################################################################################################################################
 
 def _get_headers(reply:'anydict') -> 'anydict':
-    """ Returns the response headers that the reply carries.
+    """ Returns the response headers that the reply contains.
     """
     out = dict(loads(reply['headers']))
     return out

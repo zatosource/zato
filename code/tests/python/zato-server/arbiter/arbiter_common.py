@@ -357,7 +357,7 @@ def _new_mains(region:'SharedRegion', probe:'Probe', mode:'str') -> 'anytuple':
     def query_config(ctx:'WorkerContext') -> 'None':
         process = ProcessUnderTest(region, probe, ctx, True)
 
-        # The config process queries the worker once it is ready, and counts a response that carries its process ID
+        # The config process queries the worker once it is ready, and counts a response that contains its process ID
         def query() -> 'None':
             process.wait_for_worker()
             entry = process.client.query(None)
@@ -388,7 +388,7 @@ def _new_mains(region:'SharedRegion', probe:'Probe', mode:'str') -> 'anytuple':
         binding = get_outgoing_binding()
         assert binding is not None
 
-        # The first worker takes the publish lock and holds it until it is terminated
+        # The first worker takes the publish lock and keeps it until it is terminated
         if ctx.generation == 1:
             lock = SharedPublishLock(binding, Lock_Sub_Key)
             lock.__enter__()
@@ -405,7 +405,7 @@ def _new_mains(region:'SharedRegion', probe:'Probe', mode:'str') -> 'anytuple':
 
         lock = SharedPublishLock(binding, Lock_Sub_Key)
 
-        # The config process waits for the lock in a greenlet, once the worker holds it
+        # The config process waits for the lock in a greenlet, once the worker has it
         def publish_behind_holder() -> 'None':
             while not probe.reached(Lock_Metric, 1):
                 gevent.sleep(Condition_Interval)

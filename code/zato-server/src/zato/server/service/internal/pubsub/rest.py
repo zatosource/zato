@@ -131,7 +131,7 @@ class PubSubRESTService(Service):
         return out
 
     def _validate_credentials(self, username:'str') -> 'bool':
-        """ Whether the credentials the request carries are those of the pub/sub client
+        """ Whether the credentials the request contains are those of the pub/sub client
         the username belongs to.
         """
         config = self._get_sec_def(username)

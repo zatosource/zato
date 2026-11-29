@@ -43,7 +43,7 @@ class GRPCFacade:
         # This will raise a KeyError if there is no such connection
         item = self._outconn_grpc[name]
 
-        # The wrapper holds the underlying channel and stub
+        # The wrapper contains the underlying channel and stub
         wrapper = item['conn']
 
         grpc_module = import_module(_grpc_module)

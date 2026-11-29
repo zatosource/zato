@@ -74,7 +74,7 @@ DB_Username = 'zato_mcp_connections'
 DB_Password = 'test-mcp-connections-password'
 DB_Name = 'zato_mcp_connections'
 
-# What the seeded table holds
+# What the seeded table contains
 Table_Name = 'account_balances'
 Seeded_Customer = '123'
 Seeded_Balance = 357

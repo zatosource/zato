@@ -84,7 +84,7 @@ _mcp_username_b     = 'test.mcp.live.user.b'
 _mcp_password_b     = 'test.mcp.live.b.' + rand_string()
 _mcp_sec_def_name_b = 'test.mcp.live.auth.b'
 
-# A member whose definition carries a rate limit - three requests a day and no more, for the 429 tests
+# A member whose definition has a rate limit - three requests a day and no more, for the 429 tests
 _mcp_username_limited     = 'test.mcp.live.user.limited'
 _mcp_password_limited     = 'test.mcp.live.limited.' + rand_string()
 _mcp_sec_def_name_limited = 'test.mcp.live.auth.limited'
@@ -98,7 +98,7 @@ _mcp_bearer_sales_name      = 'test.mcp.live.bearer.sales'
 
 _mcp_group_name = 'mcp.test-live-group'
 
-# The group with no members and the two gateways that carry no security
+# The group with no members and the two gateways that have no security
 _mcp_empty_group_name       = 'mcp.test-live-empty-group'
 
 _reports_directory = os.path.join(_zato_base, 'code', 'tests', 'python', 'zato-server', 'mcp_live', 'reports')

@@ -175,7 +175,7 @@ class TestStatelessRevision:
         mcp_url = zato_server['mcp_url'](_constants.Path_Main)
         client = MCPStatelessClient(mcp_url, auth=zato_server['basic_auth'])
 
-        # tools/list needs no session and carries its cache hints ..
+        # tools/list needs no session and has its cache hints ..
         response = client.tools_list()
         result = response.json()['result']
 
@@ -307,7 +307,7 @@ class TestMalformedRequests:
         tools = _helpers.list_tools(client, session_id)
         assert tools, tools
 
-        # .. and the audit event carries the literal method name.
+        # .. and the audit event contains the literal method name.
         events = _audit.wait_for_events(
             database_env, 1, object_name=_constants.Gateway_Main, event_type=_notification_method, min_id=min_id)
 
@@ -519,7 +519,7 @@ class TestRequestValueRendering:
         min_id = _audit.last_event_id(database_env)
         log_offset = os.path.getsize(server_log_path)
 
-        # The method name carries line breaks and a distinctive trailer ..
+        # The method name contains line breaks and a distinctive trailer ..
         trailer = 'orders.note.' + rand_string()
         method = f'orders/refresh\r\n{trailer}'
 
@@ -632,7 +632,7 @@ class TestRequestValueRendering:
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
 
-        # A tab is the one control character an HTTP header value can carry -
+        # A tab is the one control character an HTTP header value can contain -
         # the session id is unknown, so the request is refused ..
         trailer = 'orders.note.' + rand_string()
         session_id = f'mcp00000000\t{trailer}'

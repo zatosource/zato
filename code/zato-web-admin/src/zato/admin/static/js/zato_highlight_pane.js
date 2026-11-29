@@ -323,8 +323,8 @@
                     var buttonConfig = config.buttons[buttonIndex];
                     var buttonElement;
 
-                    // A button that carries an address is a download, which is a navigation and not a click handler.
-                    // Such an anchor also carries .zato-link-unstyled, which keeps the dashboard's link face off it.
+                    // A button that has an address is a download, which is a navigation and not a click handler.
+                    // Such an anchor also has .zato-link-unstyled, which keeps the dashboard's link face off it.
                     if (buttonConfig.href) {
                         buttonElement = document.createElement('a');
                         buttonElement.setAttribute('href', buttonConfig.href);

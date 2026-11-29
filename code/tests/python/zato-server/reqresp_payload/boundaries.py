@@ -250,7 +250,7 @@ class MLLPBoundary(Boundary):
         decoder = FrameDecoder(_mllp_start_sequence, _mllp_end_sequence, _mllp_max_message_size)
         decoder.feed(wire)
 
-        # The wire always carries one complete frame here, so a message is always available.
+        # The wire always transmits one complete frame here, so a message is always available.
         message = cast_('bytes', decoder.next_message())
         out = message.decode('utf8')
 

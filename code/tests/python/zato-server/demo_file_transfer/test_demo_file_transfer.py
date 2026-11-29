@@ -125,7 +125,7 @@ def _get_items(zato_server:'stranydict') -> 'anydict':
 # ################################################################################################################################
 
 def _wait_until(condition:'callable_', description:'str') -> 'None':
-    """ Polls the condition until it holds, failing the test if it does not within the processing timeout.
+    """ Polls the condition until it is true, failing the test if it does not within the processing timeout.
     """
     deadline = time.monotonic() + _processing_timeout
 

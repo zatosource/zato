@@ -10,12 +10,12 @@
 
 // ////////////////////////////////////////////////////////////////////////
 
-    // Initializes one tab strip. Tab buttons match tabSelector and carry
+    // Initializes one tab strip. Tab buttons match tabSelector and have
     // data-tab, panels are resolved as '#' + panelPrefix + name.
     // tabsConfig:
     //   tabSelector: the selector the tab buttons match
     //   panelPrefix: the id prefix the panels resolve under
-    //   activeClass: the class the active tab button carries
+    //   activeClass: the class the active tab button has
     //   storageKey:  browser storage key the selection is kept under
     //   defaultTab:  the tab shown when nothing is remembered
     // Returns {getTab, setTab}.

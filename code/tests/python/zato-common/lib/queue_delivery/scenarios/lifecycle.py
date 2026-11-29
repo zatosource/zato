@@ -41,7 +41,7 @@ _throwaway_suffix = '.throwaway'
 # and the test process has to register itself.
 register_delivery_handlers()
 
-# A rename or a delete holds the queue still first, which means waiting for the round of the message at its head to end -
+# A rename or a delete pauses the queue first, which means waiting for the round of the message at its head to end -
 # and with the DLQ on, a round that ends with the endpoint still refusing moves that message to the DLQ. This is why the
 # tests below send two messages behind the one already in the DLQ, the head goes to the DLQ while the queue is held
 # and the one behind it is what waits in the queue through the rename or the delete.
@@ -68,7 +68,7 @@ def count_topic_messages(topic_name:'str') -> 'int':
 # ################################################################################################################################
 
 def original_msg_ids_of(dlq_messages:'anylist') -> 'strlist':
-    """ The ids of the messages that a run of DLQ entries holds, in order.
+    """ The ids of the messages that a run of DLQ entries contains, in order.
     """
     out = [message['document'][Key_Msg_ID] for message in dlq_messages]
     return out
@@ -106,7 +106,7 @@ class LifecycleScenarios(ScenarioBase):
             assert queue['depth'] == 1, queue
             assert msg_ids_of(queue['messages']) == [waiting['msg_id']]
 
-            # A DLQ entry has an id of its own, the id of the message it holds is inside its document
+            # A DLQ entry has an id of its own, the id of the message it contains is inside its document
             dlq = get_dlq(client, new_name)
             assert original_msg_ids_of(dlq['messages']) == [in_dlq['document'][Key_Msg_ID], head['msg_id']], dlq
 

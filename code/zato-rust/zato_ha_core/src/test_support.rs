@@ -174,7 +174,7 @@ fn answer_stub(stream: TcpStream, status: u16) -> std::io::Result<StubRequest> {
     })
 }
 
-/// Waits until `condition` holds and returns whether it did before the timeout of the tests.
+/// Waits until `condition` is true and returns whether it did before the timeout of the tests.
 pub fn wait_until(condition: impl Fn() -> bool) -> bool {
     let deadline = Instant::now() + CONDITION_TIMEOUT;
     while Instant::now() < deadline {

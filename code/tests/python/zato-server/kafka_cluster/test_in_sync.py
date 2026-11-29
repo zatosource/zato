@@ -147,7 +147,7 @@ def test_a_send_with_too_few_instances_in_sync_fails_fast_waits_in_the_queue_and
     assert result['is_in_queue'] is True, result
     assert 'timed out' in result['send_error'], result
 
-    # .. the queue holds it and the Delivery tab says so ..
+    # .. the queue retains it and the Delivery tab says so ..
     queue = _queue(kafka_suite, names.outgoing)
     assert queue['depth'] == 1, queue
     assert [elem['envelope']['request']['data'] for elem in queue['messages']] == [payload]

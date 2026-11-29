@@ -62,7 +62,7 @@ class ModuleCtx:
     # How long to sleep between readiness checks
     Ready_Sleep = 2
 
-    # How long to wait for a host port to be released by whatever container still holds it
+    # How long to wait for a host port to be released by whatever container still uses it
     Port_Free_Timeout = 120
 
     # How long to sleep between checks of whether a host port can be bound

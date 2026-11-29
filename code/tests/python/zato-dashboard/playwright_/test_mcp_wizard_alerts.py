@@ -136,7 +136,7 @@ class TestMCPWizardAlerts:
         page.click(_Alerts_Line_Popover + _Ok_Button)
         _ = page.wait_for_selector(_Alerts_Line_Popover, state='hidden', timeout=_UI_Timeout)
 
-        # The hidden fields carry the size and the window with their units, the line reads gigabytes and an hour
+        # The hidden fields contain the size and the window with their units, the line reads gigabytes and an hour
         assert page.input_value('#id_alert_volume_budget') == _Created_Volume_Budget
         assert page.input_value('#id_alert_volume_budget_unit') == _Created_Volume_Budget_Unit
         assert page.input_value('#id_alert_volume_budget_window') == _Created_Volume_Budget_Window
@@ -153,7 +153,7 @@ class TestMCPWizardAlerts:
         line_summary = page.inner_text('#mcp-wizard-summary-alerts')
         assert line_summary.startswith('On'), f'Expected the Alerts line to say On, got: "{line_summary}"'
 
-        # The review carries the two lines ..
+        # The review contains the two lines ..
         wizard_page.go_to_step(page, wizard_page.Review_Step)
 
         review_text = page.inner_text('#mcp-wizard-review')

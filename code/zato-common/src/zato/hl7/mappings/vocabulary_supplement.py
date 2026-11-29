@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The generated vocabulary in vocabulary.py mirrors the HL7 v2-to-FHIR ConceptMaps exactly.
 # This module supplements it with standard v2 table codes the ConceptMaps do not cover
-# and with spelled-out variants of those codes that messages can carry.
+# and with spelled-out variants of those codes that messages can contain.
 # The two layers merge in codes.py, with this one applied on top of the generated maps.
 
 # ################################################################################################################################

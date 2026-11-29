@@ -174,7 +174,7 @@ def make_basic_auth_config(username:'str', password:'str') -> 'anydict':
 # ################################################################################################################################
 
 def make_config_store(username:'str', password:'str') -> 'ConfigStore':
-    """ A configuration with one REST channel and the one Basic Auth definition its security group holds.
+    """ A configuration with one REST channel and the one Basic Auth definition its security group contains.
     """
     channel_item = make_channel_item()
     basic_auth = make_basic_auth_config(username, password)

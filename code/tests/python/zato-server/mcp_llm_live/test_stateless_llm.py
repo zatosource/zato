@@ -110,7 +110,7 @@ class TestStatelessLLM:
         assert _helpers.text_contains(session_result.final_text, _constants.Customer_City), session_result.final_text
 
         # .. and the audit tells them apart by the session key - the session-based
-        # calls carry theirs, the stateless ones carry none.
+        # calls have theirs, the stateless ones have none.
         expected_count = len(stateless_result.tool_calls) + len(session_result.tool_calls)
 
         events = _audit.wait_for_events(

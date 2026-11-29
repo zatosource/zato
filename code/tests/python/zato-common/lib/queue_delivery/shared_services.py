@@ -107,7 +107,7 @@ class GetQueue(Service):
 # ################################################################################################################################
 
 class GetDLQ(Service):
-    """ Answers with what the DLQ of one outgoing connection holds, oldest first.
+    """ Answers with what the DLQ of one outgoing connection contains, oldest first.
     """
 
     name = 'test.queue-delivery.get-dlq'

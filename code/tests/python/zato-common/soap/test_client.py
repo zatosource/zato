@@ -167,7 +167,7 @@ class TestCustomSOAPHeaders:
         assert element.text == '4.1'
 
     def test_a_namespaced_header_keeps_its_namespace(self, soap_server:'any_'):
-        # A name in Clark notation carries its own namespace, which is how a header belonging to a
+        # A name in Clark notation includes its own namespace, which is how a header belonging to a
         # specification the endpoint names is emitted rather than one in no namespace at all.
         soap_server.configure('/hdr-ns')
 
@@ -202,7 +202,7 @@ class TestCustomSOAPHeaders:
 
     def test_a_non_string_value_is_written_in_its_lexical_form(self):
         # The rows a dashboard field produces are strings, but a JSONata expression may evaluate to
-        # a number or a boolean, and XML has no way to carry a Python repr.
+        # a number or a boolean, and XML has no way to store a Python repr.
         config = {
             'address': 'http://127.0.0.1:1/never-reached',
             'soap_version': SOAPVersion.V12,
@@ -420,7 +420,7 @@ class TestSignedSAML:
         channel = {'mode': Mode.SAML, 'issuer': 'urn:qhin:example', 'sign': True,
             'trust_anchors': certificate_pem_path(parties.ca_certificate)}
 
-        # A definition that pins a different issuer name than the message carries is refused.
+        # A definition that pins a different issuer name than the message contains is refused.
         wrong_issuer_channel = dict(channel, issuer='urn:qhin:other')
         soap_server.configure('/xua-wrong', enforce_wss=wrong_issuer_channel)
 
@@ -557,7 +557,7 @@ class TestAddressing:
 
         request_addressing = soap_server.last_request['addressing']
 
-        # The request carries Action, To and a generated MessageID ..
+        # The request contains Action, To and a generated MessageID ..
         assert request_addressing.action == 'urn:ihe:iti:2007:CrossGatewayQuery'
         assert request_addressing.to == config['address']
         assert request_addressing.message_id

@@ -234,7 +234,7 @@ class DispatchModeTests(FileTransferScheduleTestBase):
             harness.run(conn, schedule)
 
         # A claim that does not go through means the file belongs to somebody else, which is not an error -
-        # the file stays where it is and the rest of the run carries on.
+        # the file stays where it is and the rest of the run continues.
         assert harness.delivered_names(schedule_name) == ['free.txt']
         harness.assert_names(directory, [claim_name, 'contested.txt', _move_directory])
 

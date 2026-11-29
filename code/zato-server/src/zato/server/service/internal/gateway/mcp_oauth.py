@@ -50,7 +50,7 @@ class ProtectedResourceMetadata(AdminService):
 
     def handle(self) -> 'None':
 
-        # The path parameter carries the gateway's URL path without its leading slash ..
+        # The path parameter contains the gateway's URL path without its leading slash ..
         path = self.request.http.params.path or ''
         url_path = '/' + path.lstrip('/')
 

@@ -62,7 +62,7 @@ engine_generator:TypeAlias = Generator[Engine, None, None]
 # The LLM connection the notifications name as the deployment's default for explanations
 _llm_name = 'enmasse.alerts.default.llm'
 
-# The same YAML a person would write - the rule entries carry every field
+# The same YAML a person would write - the rule entries have every field
 # of their type so the export at the end can be compared with them whole.
 _yaml_text = """
 alert_rules:
@@ -427,7 +427,7 @@ class TestAlertNotificationsImport:
         assert processed['alert_notifications'] == yaml_config['alert_notifications']
         assert processed['alert_rules'] == yaml_config['alert_rules']
 
-        # Two files that both carry the mapping merge field by field, the later one over the earlier one
+        # Two files that both contain the mapping merge field by field, the later one over the earlier one
         merged:'stranydict' = {}
         importer._merge_configs(merged, {'alert_notifications': {'email_to': 'first@example.com', 'email_from': 'a@example.com'}})
         importer._merge_configs(merged, {'alert_notifications': {'email_to': 'second@example.com'}})

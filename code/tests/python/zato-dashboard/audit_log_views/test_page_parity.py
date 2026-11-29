@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# Every rendering of the audit log page carries the same filter selects and the same
+# Every rendering of the audit log page has the same filter selects and the same
 # resubmit labels, whether it was opened from the menu or from a listing's own link -
 # only the columns follow the source the address names.
 

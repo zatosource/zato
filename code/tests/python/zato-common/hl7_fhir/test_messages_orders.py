@@ -125,7 +125,7 @@ class TestORUGrouping:
         assert len(reports) == 2
         assert len(observations) == 2
 
-        # Each report holds exactly the observation from its own group.
+        # Each report contains exactly the observation from its own group.
         first_report = reports[0]
         second_report = reports[1]
 
@@ -178,7 +178,7 @@ class TestORUGrouping:
 # ################################################################################################################################
 
     def test_nte_keeps_unescaped_separators(self) -> 'None':
-        # Comment text can carry raw carets without escaping them.
+        # Comment text can contain raw carets without escaping them.
         obr = 'OBR|1|ORD-1^EHR||24331-1^Lipid panel^LN'
         obx = 'OBX|1|NM|2093-3^Cholesterol^LN||180|mg/dL^^UCUM||N|||F'
         nte = 'NTE|1||Culture >10^5 CFU/mL, monomicrobial'
@@ -410,7 +410,7 @@ class TestORMOrders:
 
     def test_order_response_without_patient_states_absent_subject(self) -> 'None':
 
-        # An ORL order response carries no PID, yet FHIR requires ServiceRequest.subject,
+        # An ORL order response has no PID, yet FHIR requires ServiceRequest.subject,
         # so the subject states the absence of the patient explicitly.
         msh = 'MSH|^~\\&|LAB|LABFAC|EHR|EHRFAC|20240517143055||ORL^O22^ORL_O22|MSG00017|P|2.5'
         msa = 'MSA|AA|MSG00016|Order received'
@@ -471,7 +471,7 @@ class TestOMIImaging:
 # ################################################################################################################################
 
     def test_zds_adds_the_study_uid_to_the_order(self) -> 'None':
-        # The quasi-standard ZDS carries the DICOM study instance UID in imaging feeds.
+        # The quasi-standard ZDS contains the DICOM study instance UID in imaging feeds.
         orc = 'ORC|NW|IMG-2^RIS'
         obr = 'OBR|1|IMG-2^RIS||70450^CT Head without contrast^C4'
         zds = 'ZDS|1.2.40.0.34.1.1.99.20250401.100000.001^RIS^APPLICATION^DICOM'
@@ -547,7 +547,7 @@ class TestPRTParticipation:
 
     def test_prt_without_a_person_is_preserved_on_the_report(self) -> 'None':
         # French senders route result copies with person-less PRT segments
-        # that carry only a telecommunication address - the participation
+        # that have only a telecommunication address - the participation
         # still concerns the report, so that is where it is preserved.
         obr = 'OBR|1|ORD-10^EHR||24331-1^Lipid panel^LN'
         prt = 'PRT||UC||RCT^Results Copies To^participation|||||||||||^^X.400^copies@example.org'
@@ -604,7 +604,7 @@ class TestIGOrderConversions:
         # There is exactly one service request in the bundle.
         one_resource(bundle, 'ServiceRequest')
 
-        # The message carries three OBX segments and the report collects them all.
+        # The message contains three OBX segments and the report collects them all.
         assert len(observations) == 3
 
         results = report['result']
@@ -673,7 +673,7 @@ def test_order_samples_end_to_end(file_path:'any_') -> 'None':
     patients = resources_of_type(bundle, 'Patient')
     assert len(patients) == 1
 
-    # Result messages carry at least one report with its results attached.
+    # Result messages contain at least one report with its results attached.
     file_name = os.path.basename(file_path)
 
     if file_name.startswith('ORU'):

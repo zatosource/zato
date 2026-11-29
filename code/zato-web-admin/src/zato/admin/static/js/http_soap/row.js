@@ -32,7 +32,7 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
 
     var data_encoding = '';
 
-    // The reply carries the canonical security name and href, the same values the listing renders
+    // The reply contains the canonical security name and href, the same values the listing renders
     var has_security = Boolean(data.security_name);
 
     if(is_soap) {
@@ -112,8 +112,8 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
     }
 
     /* 9 - one link for the whole cell. A channel's opens the tabbed security panel and says
-       what the row holds - the definition, the groups beneath it, or the invitation when
-       it holds neither. An outgoing connection's opens the definition menu. */
+       what the row contains - the definition, the groups beneath it, or the invitation when
+       it has neither. An outgoing connection's opens the definition menu. */
     var security_cell = '';
 
     if(is_channel) {
@@ -248,7 +248,7 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
     /* 40 - declarative invocation and health check fields for REST outgoing connections */
     if(is_outgoing && !is_soap) {
 
-        // After a submit the instance carries the callback widgets rather than the resolved name,
+        // After a submit the instance has the callback widgets rather than the resolved name,
         // so the name is derived from the widget matching the callback type selected.
         if(!item.callback_name && item.callback_type) {
             item.callback_name = item['callback_' + item.callback_type];

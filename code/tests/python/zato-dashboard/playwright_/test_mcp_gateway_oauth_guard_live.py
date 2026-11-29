@@ -327,7 +327,7 @@ class TestMCPGatewayOAuthGuardLive:
 
     @pytest.mark.expect_log_errors(*Group_Log_Patterns, _no_active_members_log_pattern)
     def test_inactive_definition_refused(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
-        """ A Basic Auth definition made inactive is refused by the gateways whose group holds it.
+        """ A Basic Auth definition made inactive is refused by the gateways whose group includes it.
         """
         page = logged_in_page
         base_url = zato_dashboard['dashboard_url']
@@ -344,7 +344,7 @@ class TestMCPGatewayOAuthGuardLive:
         auth_headers = basic_auth_headers(definition['username'], definition['password'])
         call_echo(server_port, url_path, auth_headers)
 
-        # The edit form carries is_active as a hidden input, so leaving it out submits the definition as inactive
+        # The edit form has is_active as a hidden input, so leaving it out submits the definition as inactive
         _edit_basic_auth(page, base_url, definition['name'], '$("#edit-form input[name=\'edit-is_active\']").remove()')
 
         _ = assert_status(server_port, url_path, auth_headers, FORBIDDEN)

@@ -6,7 +6,7 @@
 //! are validated and the JSON is written after the GIL is released.
 //!
 //! A push body is encoded in three parts. The payload is escaped once per message and shared by every subscriber,
-//! and only the envelope fields around it, which carry the attempt of each delivery, are encoded for each subscriber.
+//! and only the envelope fields around it, which contain the attempt of each delivery, are encoded for each subscriber.
 
 use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -187,7 +187,7 @@ struct EnvelopeFields {
     /// The fields that precede the payload.
     before: Vec<(String, FieldValue)>,
 
-    /// The key under which the envelope carries the payload.
+    /// The key under which the envelope stores the payload.
     payload_key: String,
 
     /// The fields that follow the payload.
@@ -204,7 +204,7 @@ impl EnvelopeFields {
         for (key, value) in envelope.iter() {
             let key: String = key.extract()?;
 
-            // The payload is escaped once per message by escape_push_payload, the envelope holds only its position
+            // The payload is escaped once per message by escape_push_payload, the envelope stores only its position
             if key == payload_key {
                 has_payload = true;
                 continue;

@@ -68,7 +68,7 @@ _raised_error = 'The server went away'
 # what makes the overwriting write delete it first.
 _existing_file_ls_line = '-rw-------    1 user1    group1         336 Mar  3 11:50 report.csv'
 
-# The listing line the SFTP recorder answers an `ls` of a file it holds with - a regular file of the given size,
+# The listing line the SFTP recorder answers an `ls` of a file it stores with - a regular file of the given size,
 # which is what the verification of a stored file reads the size off
 _ls_line = '-rw-r--r--    1 user1    group1    {size} Mar  3 11:50 {name}'
 
@@ -88,7 +88,7 @@ def _audit_db_env() -> 'envgen':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -143,7 +143,7 @@ class _SFTPClientRecorder:
 # ################################################################################################################################
 
 class _SFTPExistingFileClient(_SFTPClientRecorder):
-    """ An SFTP server whose remote path already holds a file - e.g. what a partial upload
+    """ An SFTP server whose remote path already contains a file - e.g. what a partial upload
     of an earlier attempt left behind.
     """
 
@@ -191,7 +191,7 @@ class _SFTPWrapper:
 
 class _SMBClientRecorder:
     """ Stands in for the SMB client - it remembers what it was told to write and reports the size
-    of what it holds, which is what the verification of the store reads.
+    of what it stores, which is what the verification of the store reads.
     """
 
     def __init__(self) -> 'None':
@@ -241,7 +241,7 @@ class _SMBWrapper:
 
 class _FTPClientRecorder:
     """ Stands in for the FTP client - it remembers what it was told to write and reports the size
-    of what it holds, which is what the verification of the store reads.
+    of what it stores, which is what the verification of the store reads.
     """
 
     def __init__(self) -> 'None':
@@ -296,7 +296,7 @@ class _FTPWrapper:
 # ################################################################################################################################
 
 def _new_server(conn_type_attr:'str', wrapper:'any_') -> 'MagicMock':
-    """ A server whose configuration holds one file transfer connection of the given kind.
+    """ A server whose configuration has one file transfer connection of the given kind.
     """
     item = Bunch()
     item.id = _conn_id

@@ -373,7 +373,7 @@ class TestBaseline:
 
 def _seed_channel_call(audit_log:'AuditLog', cid:'str', status:'str', *, caller:'str'='partner-a') -> 'int':
     """ The request and the response one call of a REST channel leaves behind - the request always arrives fine,
-    the response carries the status and the outcome.
+    the response contains the status and the outcome.
     """
     if status.startswith('2'):
         outcome = AuditOutcome.OK

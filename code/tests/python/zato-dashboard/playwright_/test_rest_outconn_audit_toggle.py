@@ -119,7 +119,7 @@ class TestRESTOutconnAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a connection created with the default carries it into the edit dialog.
+        # .. and a connection created with the default keeps it in the edit dialog.
         outconn_name = _Test_Name_Prefix + 'defaults'
         outconn_id = create_outconn(page, base_url, outconn_name, http_test_server.address, {
             'url_path': _new_url_path('defaults'),

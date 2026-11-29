@@ -33,11 +33,11 @@ _REST_Channel_Name_Prefix = 'hl7.rest.'
 # .. the multi-step wizard template, serving both the create and the edit page ..
 _Wizard_Template = 'zato/channel/hl7/mllp-wizard.html'
 
-# .. the alert settings a channel carries and the names they travel under between the wizard and the backend ..
+# .. the alert settings a channel has and the names they travel under between the wizard and the backend ..
 _alert_type = alert_type_mllp_channel
 _alert_field_names = alerts_tab.get_storage_field_names(_alert_type)
 
-# .. what the security selects carry in front of a definition's id, an id alone being
+# .. what the security selects have in front of a definition's id, an id alone being
 # .. what a channel stores under security_id ..
 _MTLS_Select_Prefix = SEC_DEF_TYPE.MTLS + '/'
 

@@ -48,7 +48,7 @@
     /* One line.
        parts:
          classes:        what this line is besides a log line, e.g. the mirror of a record
-         attrs:          the attributes the line carries, e.g. which record it stands for
+         attrs:          the attributes the line has, e.g. which record it stands for
          style:          the style of the line itself, e.g. the rule under it
          stripe:         the colour of the stripe down its left edge
          lead_html:      what the line is read by - a time, a number, a link
@@ -82,11 +82,11 @@
          tag:        what the shell is, 'tr' for a panel under a table row and 'div' otherwise
          colspan:    how many cells it spans, for a shell that is a table row
          classes:    what this shell is besides a panel row
-         attrs:      the attributes the shell carries, e.g. which record it belongs to
+         attrs:      the attributes the shell has, e.g. which record it belongs to
          is_framed:  whether the shell draws the dark frame itself - a shell already inside
-                     one holds a plain body instead
-         body_attrs: the attributes of what the shell holds
-         body_html:  what it holds, empty for a shell filled in later */
+                     one contains a plain body instead
+         body_attrs: the attributes of what the shell contains
+         body_html:  what it contains, empty for a shell filled in later */
     kit.log_line.panel = function(config) {
         var is_table_row = config.tag === 'tr';
         var panel_classes = kit.log_line._classes('detail-panel-row', config.classes);

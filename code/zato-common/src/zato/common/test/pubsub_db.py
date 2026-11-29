@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 
 def get_subscribed_topics(sub_key:'str') -> 'strlist':
-    """ Returns the names of all the topics a subscriber holds subscription rows for.
+    """ Returns the names of all the topics a subscriber has subscription rows for.
     """
     query = select(topic_sub_table.c.topic_name)
     query = query.where(topic_sub_table.c.sub_key == sub_key)
@@ -229,7 +229,7 @@ def count_empty_count_rows() -> 'int':
 # ################################################################################################################################
 
 def delete_all_messages() -> 'None':
-    """ Removes every message, delivery row and dedup record so no in-flight deliveries and no message IDs carry over
+    """ Removes every message, delivery row and dedup record so no in-flight deliveries and no message IDs remain
     across tests, while the subscription state stays as the server knows it.
     """
     engine = get_database_engine()

@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The mode-specific details every definition may carry - they all travel as opaque attributes.
+# The mode-specific details every definition may have - they all travel as opaque attributes.
 _mode_fields = (
 
     # UsernameToken - whether the password goes out in digest form.

@@ -33,7 +33,7 @@ if 0:
 Id_Size_Bits = 128
 
 # A UUID is 128 bits wide, of which six are the version and variant bits that RFC 4122 fixes,
-# so a random version 4 UUID carries 122 bits of randomness.
+# so a random version 4 UUID has 122 bits of randomness.
 _uuid_size_bits = 128
 
 # How many qualified names are kept. The namespaces and local names come from the specifications
@@ -59,7 +59,7 @@ def parse_xml(data:'strbytes') -> 'any_':
     """ Parses untrusted XML and returns its root element. Every parse in the SOAP family goes
     through here rather than calling lxml directly.
 
-    The parse uses the shared parser above, and the document is then refused if it carries a document
+    The parse uses the shared parser above, and the document is then refused if it contains a document
     type declaration. Both SOAP 1.1 and SOAP 1.2 forbid one in a message.
     """
     try:
@@ -83,7 +83,7 @@ def qname(namespace:'str', tag:'str') -> 'str':
 
     The result is cached because this is called several times per element on every message and the
     arguments are a small fixed set of namespaces and local names drawn from the specifications this
-    implementation speaks - so the cache holds every combination that will ever be asked for after
+    implementation speaks - so the cache stores every combination that will ever be asked for after
     the first few messages, and each later call is a dict lookup instead of building a string.
     """
     out = f'{{{namespace}}}{tag}'
@@ -152,7 +152,7 @@ def from_timestamp(text:'str') -> 'datetime':
 # ################################################################################################################################
 
 def element_text(element:'any_') -> 'str':
-    """ Returns the text of an element - an empty element genuinely carries None.
+    """ Returns the text of an element - an empty element genuinely has None.
     """
     out = element.text
     if out is None:
@@ -175,7 +175,7 @@ def element_attribute(element:'any_', name:'str') -> 'str':
 # ################################################################################################################################
 
 class XMLException(Exception):
-    """ Raised when generic XML processing fails - e.g. a message carries
+    """ Raised when generic XML processing fails - e.g. a message contains
     a value of a type that has no XML lexical form.
     """
 

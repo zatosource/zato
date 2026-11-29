@@ -467,7 +467,7 @@ class TestOutgoingFTPCommandShell:
             # The command fails ..
             assert not result['is_ok'], f'Expected the command to fail, stdout was: "{result["stdout"]}"'
 
-            # .. stderr carries the error message itself ..
+            # .. stderr contains the error message itself ..
             assert result['stderr'] != _Empty_Output, 'Expected stderr to contain the failure'
             assert 'refused' in result['stderr'].lower(), f'Expected a connection error in stderr, got: "{result["stderr"]}"'
 

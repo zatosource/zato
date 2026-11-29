@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The connection allow lists of an MCP gateway - the catalogs that carry them
+# The connection allow lists of an MCP gateway - the catalogs that contain them
 # and the writer that puts them into enmasse files.
 
 # stdlib
@@ -117,7 +117,7 @@ class TestConnectionListWriter(TestCase):
         self.assertEqual(written['rest_connections'], gateway['rest_connections'])
         self.assertEqual(written['sql_connections'], gateway['sql_connections'])
 
-        # .. while a list the gateway does not carry stays out of the file.
+        # .. while a list the gateway does not have stays out of the file.
         self.assertNotIn('odoo_connections', written)
 
 # ################################################################################################################################

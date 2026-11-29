@@ -140,7 +140,7 @@ class PushDeliveryServer:
             self.server_port.release()
             self.server_port = None
 
-        # .. and the server starts on a port that no other test holds.
+        # .. and the server starts on a port that no other test uses.
         started = start_on_reserved_port(ModuleCtx.Port_Purpose, self._start_on_port)
 
         self.server_port = started.reservation
@@ -233,7 +233,7 @@ def _start_receiver(output_dir:'str', url_path:'str', port:'int') -> 'WebhookRec
 
 def start_receiver(output_dir:'str', url_path:'str') -> 'ReservedStart':
     """ Starts the endpoint that the outgoing REST connection of the server calls, on a reserved port.
-    The result holds the reservation of the port and the receiver.
+    The result contains the reservation of the port and the receiver.
     """
     start = partial(_start_receiver, output_dir, url_path)
 

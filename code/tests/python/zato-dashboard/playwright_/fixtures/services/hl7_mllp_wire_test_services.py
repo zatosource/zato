@@ -87,7 +87,7 @@ class HL7MLLPWireAckIdentity(Service):
         now = datetime.now(timezone.utc)
         timestamp = now.strftime(_Timestamp_Format)
 
-        # The acknowledgment swaps sender and receiver, echoes the control id and carries
+        # The acknowledgment swaps sender and receiver, echoes the control id and includes
         # the channel's name in MSA-3
         ack_msh = (
             f'MSH|^~\\&|{receiving_app}|{receiving_facility}|{sending_app}|{sending_facility}'

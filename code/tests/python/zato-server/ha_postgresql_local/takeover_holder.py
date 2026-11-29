@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # A server that takes the Zato database over on the database that its variables select, opens a transaction that
 # its generation guard confirms with the row of the active server locked for share, prints one line of JSON with
-# its process identifier and the process identifier of its session in PostgreSQL, and holds the transaction open
+# its process identifier and the process identifier of its session in PostgreSQL, and keeps the transaction open
 # until its standard input is closed.
 
 # stdlib
@@ -36,7 +36,7 @@ _locking_read_query = text('SELECT msg_id FROM pubsub_message LIMIT 1 FOR SHARE'
 # ################################################################################################################################
 
 def main() -> 'None':
-    """ Takes the database over and holds a guarded transaction open until standard input is closed.
+    """ Takes the database over and keeps a guarded transaction open until standard input is closed.
     """
     backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     backend.take_over()
@@ -60,7 +60,7 @@ def main() -> 'None':
         line = json.dumps(report)
         print(line, flush=True)
 
-        # .. which it holds until the test lets it go.
+        # .. which it keeps until the test lets it go.
         _ = sys.stdin.read()
         transaction.rollback()
 

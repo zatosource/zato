@@ -67,7 +67,7 @@ Max_Cleaner_Cache_Entries = 100
 @dataclass(init=False)
 class SafeguardConfig:
     """ What the safeguards should do to a document - every behavior is off by default.
-    The list fields carry no defaults - a caller that enables a stage assigns its lists first,
+    The list fields have no defaults - a caller that enables a stage assigns its lists first,
     possibly as empty ones.
     """
 
@@ -163,7 +163,7 @@ def add_signal(signals:'signal_dict', kind:'str', count:'int', path:'str') -> 'N
     """
 
     # An existing signal grows its count and, while there is room, its path sample -
-    # a path already in the sample is not repeated, e.g. when one string holds many findings ..
+    # a path already in the sample is not repeated, e.g. when one string contains many findings ..
     if signal := signals.get(kind):
         signal.count += count
 

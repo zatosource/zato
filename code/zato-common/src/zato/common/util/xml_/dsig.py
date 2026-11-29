@@ -72,7 +72,7 @@ def _require_algorithm(element:'any_', description:'str') -> 'str':
 # ################################################################################################################################
 
 def _text_of(element:'any_') -> 'str':
-    """ Returns the text of an element, which an empty element genuinely carries as None.
+    """ Returns the text of an element, which an empty element genuinely has as None.
     """
     out = element.text
 
@@ -162,7 +162,7 @@ def _reference_canonicalization(transforms:'any_', signed_info:'any_') -> 'str':
 # ################################################################################################################################
 
 def _check_document_reference(root:'any_', signed_info:'any_') -> 'None':
-    """ Recomputes the digest of the one reference the signature is required to carry, which covers
+    """ Recomputes the digest of the one reference the signature is required to include, which covers
     the whole document with the ds:Signature element taken out of it.
     """
     references = signed_info.findall(qname(NS.DS, 'Reference'))
@@ -218,7 +218,7 @@ def verify_enveloped_signature(root:'any_', keystore:'Keystore') -> 'certificate
     """ Verifies an enveloped XML Signature over a whole document, the shape used outside the
     WS-Security family - SMP service metadata among others. Returns the signer's chain.
 
-    The signature is required to be a direct child of the root element and to carry one reference
+    The signature is required to be a direct child of the root element and to include one reference
     covering the document. Trust comes from the keystore, as it does everywhere else.
     """
     signature = root.find(qname(NS.DS, 'Signature'))

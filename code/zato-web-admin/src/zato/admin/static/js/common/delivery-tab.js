@@ -269,7 +269,7 @@ $.fn.zato.delivery_tab.unitField = function(fieldName) {
     return out;
 }
 
-// A count of seconds as the form holds it, with its unit
+// A count of seconds as the form stores it, with its unit
 $.fn.zato.delivery_tab.durationText = function(fieldName) {
 
     var tab = $.fn.zato.delivery_tab;

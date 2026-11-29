@@ -90,7 +90,7 @@ class TestPIDCounty:
 # ################################################################################################################################
 
     def test_county_defers_to_a_district_already_there(self) -> 'None':
-        # XAD-9 carries its own county, which becomes the district first.
+        # XAD-9 contains its own county, which becomes the district first.
         pid = segment('PID', {1: '1', 3: '12345^^^GENHOSP^MR', 5: 'Smith^John', 11: '10 Main St^^Metropolis^ST^12345^^^^Albany', 12: 'Greene'})
 
         bundle = convert(MSH, pid)

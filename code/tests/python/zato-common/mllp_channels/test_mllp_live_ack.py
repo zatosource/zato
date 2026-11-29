@@ -34,7 +34,7 @@ _reply_message_size = 1_000_000
 # ################################################################################################################################
 
 def _oversized_message(control_id:'str') -> 'bytes':
-    """ Returns an ordinary message with an observation long enough to carry it past the size
+    """ Returns an ordinary message with an observation long enough to make it exceed the size
     the listener is told to accept.
     """
     out = sample_adt_a01(control_id) + b'\rOBX|1|ST|NOTE||' + b'X' * _padding_size

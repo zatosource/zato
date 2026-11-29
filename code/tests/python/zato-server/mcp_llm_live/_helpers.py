@@ -58,7 +58,7 @@ _initialize_params = {
 # so a comma and a plain space are all that can remain.
 _digit_group_separator = re.compile(r'(?<=\d)[, ](?=\d)')
 
-# NFKC already folds the space variants, so this table holds only the characters NFKC keeps.
+# NFKC already folds the space variants, so this table contains only the characters NFKC keeps.
 _unicode_variants = (
     ('\u2018', "'"),  # Left single quotation mark
     ('\u2019', "'"),  # Right single quotation mark
@@ -164,7 +164,7 @@ def admin_invoke(zato_server:'anydict', service_name:'str', request:'anydict') -
     out = response.json()
 
     # The invoker proxies the target service, so a failure inside the target
-    # still comes back as HTTP 200 - the envelope carries the actual result.
+    # still comes back as HTTP 200 - the envelope contains the actual result.
     if 'zato_env' in out:
         zato_env = out['zato_env']
 

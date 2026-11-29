@@ -69,7 +69,7 @@ class PushReplyError(Exception):
 _header_msg_id = 'X-Zato-Msg-ID'
 _header_delivery_attempt = 'X-Zato-Delivery-Attempt'
 
-# The key of a push envelope that holds the payload
+# The key of a push envelope that contains the payload
 _payload_key = 'data'
 
 # The bytes around and between the envelopes of a push of several messages
@@ -97,7 +97,7 @@ _error_classes:'dict[str, type[Exception]]' = {
 # ################################################################################################################################
 
 def _get_rest_push_outconn(config_store:'ConfigStore', sub_config:'anydict') -> 'any_':
-    """ Returns the outgoing REST connection that a subscription pushes to, as the config store holds it
+    """ Returns the outgoing REST connection that a subscription pushes to, as the config store stores it
     at the time of the delivery, so that a change of the connection applies to the next delivery.
     """
     endpoint_id = sub_config['rest_push_endpoint_id']
@@ -139,7 +139,7 @@ def get_rest_push_url(config_store:'ConfigStore', sub_config:'anydict') -> 'str'
 def _get_envelope_parts(payload_cache:'PayloadCache', message:'anydict') -> 'bytestuple':
     """ Returns the parts of the envelope of one message, its payload escaped in the middle.
     """
-    # Each copy of a message carries its identifier and the number of its attempt, by which a subscriber recognizes
+    # Each copy of a message includes its identifier and the number of its attempt, by which a subscriber recognizes
     # a copy it processed already. The delivery row is internal to the database.
     envelope = dict(message)
     del envelope['delivery_id']

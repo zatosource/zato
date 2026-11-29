@@ -98,7 +98,7 @@ def get_columns_to_visit(columns, is_required):
 # ################################################################################################################################
 
 def as_optional_elem(elem):
-    """ Returns an optional version of an I/O element - an IOElem carries its own required flag,
+    """ Returns an optional version of an I/O element - an IOElem has its own required flag,
     which is set from the name it was built with, so it needs to be rebuilt rather than prefixed.
     """
     if isinstance(elem, str):

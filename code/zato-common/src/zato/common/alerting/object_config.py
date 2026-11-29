@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The alert settings one object carries of its own - a file transfer connection above all.
+# The alert settings one object has of its own - a file transfer connection above all.
 # The settings are the fields of the object's alert type from config_map, with an Active
 # switch before them and an email connection and an LLM connection after them, stored flat
 # in the object's opaque attributes under the alert_ prefix. The Dashboard's Alerts tab, the generic
@@ -54,7 +54,7 @@ Unit_Field_Suffix = '_unit'
 Email_Connection_Config_Key = 'email_connection'
 LLM_Connection_Config_Key = 'llm_connection'
 
-# The kinds of the three fields above - the type's own fields carry the kinds config_map gives them
+# The kinds of the three fields above - the type's own fields have the kinds config_map gives them
 Kind_Active = 'active'
 Kind_Email = 'email'
 Kind_LLM = 'llm'
@@ -101,7 +101,7 @@ conn_type_to_alert_type:'strstrdict' = {
     GENERIC.CONNECTION.TYPE.GATEWAY_MCP:      alert_type_mcp,
 }
 
-# The HTTPSOAP rows that carry alert settings of their own, by connection and transport -
+# The HTTPSOAP rows that have alert settings of their own, by connection and transport -
 # REST and SOAP channels under the channels type, outgoing REST connections under the rest type,
 # outgoing SOAP connections under the soap type, which is the rest type plus the SOAP faults
 alert_type_by_http_soap:'dict[tuple[str, str], str]' = {
@@ -114,7 +114,7 @@ alert_type_by_http_soap:'dict[tuple[str, str], str]' = {
 # The two alert types of outgoing HTTP connections - what asks whether a row is an outgoing one asks for both
 alert_types_outgoing_http = (alert_type_rest, alert_type_soap)
 
-# The HTTPSOAP rows that carry channel alert settings - REST and SOAP channels
+# The HTTPSOAP rows that have channel alert settings - REST and SOAP channels
 Alert_Channel_Connection = CONNECTION.CHANNEL
 Alert_Channel_Transports = (URL_TYPE.PLAIN_HTTP, URL_TYPE.SOAP)
 
@@ -137,9 +137,9 @@ transport_by_outgoing_source:'strstrdict' = {
 # ################################################################################################################################
 
 def get_alert_type(connection:'str', transport:'str') -> 'str':
-    """ The alert type an HTTPSOAP row of the given connection and transport carries settings under -
+    """ The alert type an HTTPSOAP row of the given connection and transport stores settings under -
     the channels type for a REST or SOAP channel, the rest type for an outgoing REST connection,
-    the soap type for an outgoing SOAP connection, an empty string for a row that carries none.
+    the soap type for an outgoing SOAP connection, an empty string for a row that has none.
     """
     key = (connection, transport)
 
@@ -153,7 +153,7 @@ def get_alert_type(connection:'str', transport:'str') -> 'str':
 # ################################################################################################################################
 
 def is_alert_channel(connection:'str', transport:'str') -> 'bool':
-    """ Whether an HTTPSOAP row of the given connection and transport carries channel alert settings.
+    """ Whether an HTTPSOAP row of the given connection and transport has channel alert settings.
     """
     if connection != Alert_Channel_Connection:
         return False
@@ -410,7 +410,7 @@ def to_storage(alert_type:'str', values:'anydict') -> 'anydict':
 # ################################################################################################################################
 
 def from_storage(alert_type:'str', item:'anydict') -> 'anydict':
-    """ The alert settings of one stored object under their own names - only the fields the object carries.
+    """ The alert settings of one stored object under their own names - only the fields the object has.
     """
     out:'anydict' = {}
 
@@ -424,7 +424,7 @@ def from_storage(alert_type:'str', item:'anydict') -> 'anydict':
 # ################################################################################################################################
 
 def apply_defaults(alert_type:'str', item:'anydict') -> 'None':
-    """ Fills in, in place, every alert setting a stored object does not carry yet with its default,
+    """ Fills in, in place, every alert setting a stored object does not have yet with its default,
     so that an object created before a field existed reads the same as one created after.
     """
     defaults = get_defaults(alert_type)

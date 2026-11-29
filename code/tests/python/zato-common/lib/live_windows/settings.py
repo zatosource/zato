@@ -140,7 +140,7 @@ class Control:
     # The share through which the harness and the agent exchange commands and events
     Share = 'control'
 
-    # The directory on each guest that holds the control share
+    # The directory on each guest that contains the control share
     Local_Path = r'C:\shares\control'
 
     # The files and directories in the control share
@@ -194,7 +194,7 @@ class Step:
 # ################################################################################################################################
 
 def storage_dir(version:'str') -> 'Path':
-    """ Returns the directory that holds the prepared disk of one Windows version.
+    """ Returns the directory that contains the prepared disk of one Windows version.
     """
     out = Paths.Cache_Dir / version / 'storage'
     return out
@@ -220,7 +220,7 @@ def shard_instance(instance:'str', index:'int') -> 'str':
 @cache
 def current_instance() -> 'str':
     """ Returns the name of the guests of this process - the suffix of the name of its run of make, which every
-    process of that run holds and shares, followed by the index of its shard if the process runs one.
+    process of that run has and shares, followed by the index of its shard if the process runs one.
     """
     run_name = hold_run_name(Guest.Name_Prefix)
     run_name_prefix = f'{Guest.Name_Prefix}{ResourcesCtx.Name_Separator}'

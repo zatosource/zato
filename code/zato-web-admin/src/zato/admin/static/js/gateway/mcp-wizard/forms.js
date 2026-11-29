@@ -3,7 +3,7 @@
 // The popover engine itself comes from the wizard kit - this file declares
 // which micro-forms the MCP wizard has and wires the size caps line that
 // opens the first of them. The option cards under the More options line
-// are wired in review.js, next to the summaries they carry.
+// are wired in review.js, next to the summaries they contain.
 
 (function($) {
 

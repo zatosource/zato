@@ -166,7 +166,7 @@ _socket_fd_key = 'zato.socket_fd'
 Portal_Caller_Key = 'zato.api_portal.caller'
 
 # The statuses a SOAP fault does not override. A fault's status normally belongs to its fault code,
-# but these four carry HTTP-level meaning of their own that a client acts on before it looks at any
+# but these four have HTTP-level meaning of their own that a client acts on before it looks at any
 # body: 401 is what makes a WWW-Authenticate challenge mean anything, 403 and 404 say the resource
 # is not the caller's to reach, and 429 is what a client retries against. Replacing them with the
 # fault's 500 would leave the fault well-formed and the transport semantics lost.
@@ -194,7 +194,7 @@ def get_deprecation_headers(channel_item:'anydict') -> 'stranydict':
     # .. otherwise, this is what we are building here ..
     out:'stranydict' = {}
 
-    # .. the Deprecation header carries the moment the channel became deprecated (RFC 9745) ..
+    # .. the Deprecation header contains the moment the channel became deprecated (RFC 9745) ..
     if deprecation_since := channel_item.get('deprecation_since'):
         since = _datetime_class.fromisoformat(deprecation_since)
         since_timestamp = int(since.timestamp())
@@ -1062,7 +1062,7 @@ class RequestDispatcher:
     ) -> 'any_':
 
         # Bind the logging context to this request before anything is logged, otherwise a pooled greenlet
-        # would still carry the previous request's cid and service name in its log prefix.
+        # would still have the previous request's cid and service name in its log prefix.
         cid_token = current_cid.set(cid)
         service_name_token = current_service_name.set('')
 
@@ -1071,7 +1071,7 @@ class RequestDispatcher:
             return out
 
         finally:
-            # Restore the previous logging context so an idle, pooled greenlet holds no request context.
+            # Restore the previous logging context so an idle, pooled greenlet retains no request context.
             current_cid.reset(cid_token)
             current_service_name.reset(service_name_token)
 
@@ -1092,13 +1092,13 @@ class RequestDispatcher:
         # Extract core request metadata from the request context
         meta = self._extract_request_meta(request_ctx)
 
-        # Cross-origin browser requests carry the Origin header - anything else, e.g. curl or server-to-server calls,
+        # Cross-origin browser requests include the Origin header - anything else, e.g. curl or server-to-server calls,
         # skips this block at the cost of a single dictionary lookup ..
         if origin := request_ctx.get('HTTP_ORIGIN'):
             if is_allowed_origin(origin):
 
                 # .. a preflight request is answered right away, before authentication,
-                # because preflights never carry credentials ..
+                # because preflights never include credentials ..
                 if meta.http_method == _http_options:
                     out = handle_preflight_request(origin, request_ctx)
                     return out
@@ -1121,7 +1121,7 @@ class RequestDispatcher:
         payload = url_match_result.payload
 
         # Now that we know what service will handle the request, bind its name to the logging context
-        # so all log lines emitted from this point on, including the inbound summary below, carry it.
+        # so all log lines emitted from this point on, including the inbound summary below, include it.
         if channel_item:
             _ = current_service_name.set(channel_item['service_name'])
 
@@ -1317,13 +1317,13 @@ class RequestDispatcher:
                 source = AuditSource.SOAP_Channel
 
         # .. the caller is the security definition that authenticated the request - requests audited
-        # before authentication have no caller yet, so only response events carry one ..
+        # before authentication have no caller yet, so only response events have one ..
         if sec_def_info := request_ctx.get('zato.sec_def'):
             ext_client_id = sec_def_info['name']
         else:
             ext_client_id = ''
 
-        # .. a request event carries no HTTP status - a response event carries the one
+        # .. a request event has no HTTP status - a response event has the one
         # the response is leaving with, which is 200 OK unless something set it explicitly ..
         if event_type == AuditEvent.Response_Sent:
             if status := request_ctx.get('zato.http.response.status'):
@@ -1474,7 +1474,7 @@ class RequestDispatcher:
         # Extract Basic Auth information from input ..
         basic_auth_info = request_ctx.get('HTTP_AUTHORIZATION')
 
-        # .. the same header may carry a bearer token instead ..
+        # .. the same header may contain a bearer token instead ..
         bearer_token = extract_bearer_token(basic_auth_info or '')
 
         # .. in which case it is not Basic Auth information at all ..
@@ -1745,7 +1745,7 @@ class RequestHandler:
         """
 
         # A model that was vivified by a read but never given any field is the same
-        # as no response at all - the wire carries an empty response, never a half-built instance.
+        # as no response at all - the wire transmits an empty response, never a half-built instance.
         # The payload has to be read first because it is that read that vivifies the model.
         payload = response.payload
         if response._payload_vivified and isinstance(payload, Model) and not payload.zato_has_content():

@@ -49,7 +49,7 @@ def _write_skill(repo_location:'str', name:'str', contents:'str') -> 'None':
 class ParseSkillDocument(TestCase):
 
     def test_frontmatter_and_instructions(self) -> 'None':
-        """ The frontmatter carries the name and description, everything after it is the instructions.
+        """ The frontmatter has the name and description, everything after it is the instructions.
         """
         document = parse_skill_document(_invoice_skill)
 

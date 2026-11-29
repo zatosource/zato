@@ -20,7 +20,7 @@ pub enum Role {
     /// The node has not read the referee record yet.
     Down,
 
-    /// The node holds the lease of the record and runs the Zato server.
+    /// The node has the lease of the record and runs the Zato server.
     Active,
 
     /// The node waits for the lease of the active node to lapse and may take over.
@@ -73,7 +73,7 @@ pub struct NodeState {
 }
 
 impl NodeState {
-    /// Whether the node holds the role in which its Zato server runs.
+    /// Whether the node has the role in which its Zato server runs.
     pub const fn serves(&self) -> bool {
         self.role.is_active() && !self.isolated
     }

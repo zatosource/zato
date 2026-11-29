@@ -42,7 +42,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many milliseconds one second holds - used when converting send durations
+# How many milliseconds one second contains - used when converting send durations
 _ms_per_second = 1000
 
 _use_queue_field = HTTP_SOAP.Queue.Field_Use_Queue
@@ -176,7 +176,7 @@ class _HL7MLLPConnection:
         # and what the control id is extracted from ..
         message_text = to_message_text(data)
 
-        # .. and the wire carries the bytes given as they are, or the text as UTF-8 when none were.
+        # .. and the wire transmits the bytes given as they are, or the text as UTF-8 when none were.
         if isinstance(data, bytes):
             wire_data = data
         else:
@@ -329,7 +329,7 @@ class OutconnHL7MLLPWrapper(Wrapper):
 # ################################################################################################################################
 
     def send_from_queue(self, cid:'str', request:'stranydict') -> 'AckResult':
-        """ Makes one attempt to deliver a message the queue holds, raising when the receiving system turned it down -
+        """ Makes one attempt to deliver a message the queue contains, raising when the receiving system turned it down -
         the same test the direct attempt applies, so both agree on what a failure is.
         """
         with self.client(should_block=True, block_timeout=pool_block_timeout) as connection:

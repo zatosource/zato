@@ -173,7 +173,7 @@ class TestDedup:
 # ################################################################################################################################
 
     def test_two_sources_on_one_object_raise_two_alerts(self) -> 'None':
-        """ A connection's health check and the traffic it carries share a name and are
+        """ A connection's health check and the traffic it transmits share a name and are
         measured apart, so what is measured apart is also reported apart.
         """
         engine = _new_engine()

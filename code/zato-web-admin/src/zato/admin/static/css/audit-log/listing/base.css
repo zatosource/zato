@@ -36,10 +36,10 @@
     --audit-log-error-tint: rgba(var(--audit-log-error-rgb), 0.05);
 
     /* The room left between the end of a row and the list's own edge, so that a framed row stops
-       short of the scrollbar the list carries rather than running into it */
+       short of the scrollbar the list has rather than running into it */
     --audit-log-list-end-gap: 6px;
 
-    /* Every row is this tall whatever it holds, so a dropped tag does not shorten the rows and
+    /* Every row is this tall whatever it contains, so a dropped tag does not shorten the rows and
        walk the list up under the reader. It is the height the tallest of them already came to.  */
     --audit-log-row-height: 28px;
 

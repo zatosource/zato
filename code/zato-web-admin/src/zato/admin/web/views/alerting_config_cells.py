@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # What the alert rules config screen shows of each rule type - the title of each type's row, which cells the row
-# carries and how one cell reads on screen, shared by the config view and by the tests reading the tables directly.
+# has and how one cell reads on screen, shared by the config view and by the tests reading the tables directly.
 
 # Zato
 from zato.common.alerting import config_map
@@ -53,7 +53,7 @@ _llm_cell_label = 'LLM'
 _percent_unit = '%'
 
 # The five cell slots of each type's row - the columns line up across the rows,
-# so a type without a value in some column carries a placeholder there.
+# so a type without a value in some column has a placeholder there.
 _type_cells = {
     'rest':          ['consecutive_failures', 'error_rate', 'window', 'status_codes', 'max_latency', 'dlq_messages', 'queue_depth',
         'use_llm'],

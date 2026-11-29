@@ -130,7 +130,7 @@ $.fn.zato.email.smtp.on_mode_changed = function(fieldPrefix) {
     var portField = $('#id_' + fieldPrefix + 'port');
     var portValue = portField.val();
 
-    // The port follows the mode only if it is empty or still holds one of the default values ..
+    // The port follows the mode only if it is empty or still has one of the default values ..
     var isDefaultPort = !portValue;
 
     for(var mode in modePort) {

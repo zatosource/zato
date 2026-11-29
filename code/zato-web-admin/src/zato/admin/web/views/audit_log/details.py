@@ -75,7 +75,7 @@ def _record_content_view(req:'any_', event_id:'int', source:'str', object_name:'
     Access to patient data is itself an audited operation, with a cid of its own.
     """
 
-    # A view record holds no patient data, so reading one is not itself a recordable
+    # A view record contains no patient data, so reading one is not itself a recordable
     # view - without this, browsing the log access records writes views of views without end
     if source == AuditSource.Config:
         return
@@ -98,7 +98,7 @@ def _record_content_view(req:'any_', event_id:'int', source:'str', object_name:'
 @method_allowed('POST')
 def details(req:'any_') -> 'HttpResponse':
     """ Returns the payload of one audit event, along with the human-readable rendering of the
-    document it carries, if it carries one at all. A caller that only shows the top of a message -
+    document it contains, if it contains one at all. A caller that only shows the top of a message -
     a line of a flow opened for a look at it - asks for a preview instead, and gets the first few
     thousand characters with no parsed view, because a fragment of a message parses into nothing.
     Either way the full length is reported, so the reader is told how much of it is on the screen.
@@ -142,7 +142,7 @@ def details(req:'any_') -> 'HttpResponse':
     if row:
         _record_content_view(req, event_id, source, object_name)
 
-    # A named body is one the data column never holds, so it always comes out of the body store ..
+    # A named body is one the data column never stores, so it always comes out of the body store ..
     if kind:
         data = ''
 

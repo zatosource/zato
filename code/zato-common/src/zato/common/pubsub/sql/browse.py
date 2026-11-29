@@ -61,7 +61,7 @@ _browse_columns = [
 ]
 _browse_columns.extend(message_retry_columns)
 
-# The additional columns read only when the entry carries the full payload.
+# The additional columns read only when the entry includes the full payload.
 _browse_payload_columns = [
     message_payload,
     message_table.c.payload_encrypted,
@@ -257,7 +257,7 @@ class SQLBrowseAPI(SQLBackendCore):
             delivery_table.c.topic_name == topic_name,
         ))
 
-        # The delivery rows are ordered by their own message column, which the index of subscriber queues holds in order,
+        # The delivery rows are ordered by their own message column, which the index of subscriber queues keeps in order,
         # whereas ordering by the joined message identifier makes the database sort the whole queue for each page.
         query = self._apply_cursor_and_order(query, delivery_table.c.message_id, cursor, reverse)
         query = query.limit(page_size)

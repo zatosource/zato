@@ -130,7 +130,7 @@ def start_memory_trimmer() -> 'None':
 
 def stop_memory_trimmer() -> 'None':
     """ Stops the trimmer of this process and waits for its thread to end, if one is running, so that a process
-    which forks workers carries no trimmer thread into them.
+    which forks workers passes no trimmer thread on to them.
     """
     if ModuleCtx.Trimmer:
         ModuleCtx.Trimmer.stop()

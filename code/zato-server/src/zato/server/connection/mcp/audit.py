@@ -75,7 +75,7 @@ def _find_error(body:'any_') -> 'anydictnone':
     or None when there is no error at all.
     """
 
-    # A response carries the error at its top level - a notification has no body at all.
+    # A response has the error at its top level - a notification has no body at all.
     if isinstance(body, dict):
         out = body.get('error')
         return out
@@ -143,7 +143,7 @@ def build_audit_event(
         else:
             event_type = method
 
-    # .. only tools/call events carry a tool name ..
+    # .. only tools/call events have a tool name ..
     if tool_name is None:
         tool_name = ''
 
@@ -152,7 +152,7 @@ def build_audit_event(
         session_id = ''
 
     # .. the outcome is an error when the HTTP status is not 2xx, when the JSON-RPC
-    # response body carries an error object, or when a tool result reports isError ..
+    # response body contains an error object, or when a tool result reports isError ..
     error = _find_error(response_body)
     is_tool_error = _is_tool_error(response_body)
     is_http_success = _http_success_min <= status_code <= _http_success_max
@@ -186,7 +186,7 @@ def build_audit_event(
             attrs[MCPAttr.Error_Code] = data['error_code']
 
     # .. and what shaping did to the response goes in as it was traced - the trace only ever
-    # carries the keys of stages that found something, and the ones the collectors count
+    # contains the keys of stages that found something, and the ones the collectors count
     # become attributes of the row as well ..
     if trace:
         data.update(trace)
@@ -204,7 +204,7 @@ def build_audit_event(
             if value := auth.get(attr_name):
                 attrs[attr_name] = value
 
-    # .. and this is the whole published mapping - the duration column holds whole
+    # .. and this is the whole published mapping - the duration column stores whole
     # milliseconds for the listings, rounded up so a sub-millisecond request never
     # stores the zero that marks an event nothing was timed for, while the data
     # document keeps the precise value.

@@ -150,7 +150,7 @@ $.fn.zato.form_settings.handleSave = function(state) {
         },
         error: function(xhr) {
 
-            // .. on error, it carries the full error text for the copy icon.
+            // .. on error, it has the full error text for the copy icon.
             var errorMessage = config.saveErrorLabel;
             try {
                 var response = JSON.parse(xhr.responseText);

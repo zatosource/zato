@@ -102,7 +102,7 @@ def export(req:'any_', id:'str') -> 'HttpResponse':
 
     # .. the tools the gateway exposes, each with its description and both schemas,
     # built server-side the same way the runtime tools/list builds them -
-    # the request carries the services and every connection allow list the gateway has ..
+    # the request includes the services and every connection allow list the gateway has ..
     services = gateway.get('services') or []
     tool_list_request = {'services': services}
 

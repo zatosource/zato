@@ -74,7 +74,7 @@ class FHIRTestServer:
 
         self.auth_type = auth_type
 
-        # The store that holds all the resources
+        # The store that contains all the resources
         self.store = FHIRStore()
 
         # The HTTP server and its thread, populated in .start

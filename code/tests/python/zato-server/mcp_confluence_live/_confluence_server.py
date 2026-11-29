@@ -77,7 +77,7 @@ class ConfluenceTestHandler(BaseHTTPRequestHandler):
     spaces, content by ID, content queries, page creation and updates, and CQL search.
     """
 
-    # Credentials every request must carry as basic auth
+    # Credentials every request must include as basic auth
     expected_username:'strnone' = None
     expected_token:'strnone' = None
 
@@ -114,7 +114,7 @@ class ConfluenceTestHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 
     def _check_auth(self) -> 'bool':
-        """ Every request must carry the basic credentials the site was started with.
+        """ Every request must include the basic credentials the site was started with.
         """
 
         authorization = self.headers.get('Authorization')

@@ -93,7 +93,7 @@ _sftp_error_text = 'No such file or directory'
 # How many failures each test produces
 _failure_count = 3
 
-# The deployment-level email addressing the alerts are delivered with - the same the server's own sweep job carries
+# The deployment-level email addressing the alerts are delivered with - the same the server's own sweep job has
 _email_to = [LiveServer.email_to]
 
 # The values an explanation's confidence may take
@@ -107,7 +107,7 @@ _sftp_explanation_words = ['director', 'path', 'no such', 'not exist', 'missing'
 # ################################################################################################################################
 
 class _ConfigManager:
-    """ Carries just what the LLM wrapper reaches for on the real config manager.
+    """ Has only what the LLM wrapper reaches for on the real config manager.
     """
     def __init__(self, cache_api:'CacheAPI') -> 'None':
         self.cache_api = cache_api
@@ -116,7 +116,7 @@ class _ConfigManager:
 # ################################################################################################################################
 
 class _ParallelServer:
-    """ Carries just what the LLM wrapper and the SFTP client reach for on the real parallel server.
+    """ Has only what the LLM wrapper and the SFTP client reach for on the real parallel server.
     """
     def __init__(self, cache_api:'CacheAPI', repo_location:'str') -> 'None':
         self.name = _server_name

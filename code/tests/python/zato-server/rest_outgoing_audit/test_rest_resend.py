@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# Repeating one recorded REST or SOAP call out of what the row carries.
+# Repeating one recorded REST or SOAP call out of what the row contains.
 
 # stdlib
 from http.client import OK
@@ -49,7 +49,7 @@ _templated_path = '/api/cases/{case_id}/notes'
 _case_id = 'ABC-7'
 _resolved_address = f'{Address_Host}/api/cases/{_case_id}/notes'
 
-# What one call carries besides its body
+# What one call sends besides its body
 _query_string = {'mode': 'full', 'lang': 'is'}
 _caller_header = {'X-Zato-Case-Source': 'parking-form'}
 
@@ -81,7 +81,7 @@ class _Connections:
 # ################################################################################################################################
 
 class _Invoker:
-    """ What a service holds for one outgoing connection - the wrapper behind it is what a
+    """ What a service has for one outgoing connection - the wrapper behind it is what a
     repeat calls.
     """
 
@@ -104,7 +104,7 @@ def _recording_invoke_http(calls:'anylist') -> 'any_':
 # ################################################################################################################################
 
 def _get_stored_call() -> 'stranydict':
-    """ The document the newest request-sent row of the log carries.
+    """ The document the newest request-sent row of the log contains.
     """
     engine = get_database_engine()
 
@@ -157,7 +157,7 @@ def test_a_templated_address_is_repeated_as_it_resolved() -> 'None':
 # ################################################################################################################################
 
 def test_the_query_string_goes_out_again_as_it_went_out() -> 'None':
-    """ Parameters that did not fill the path became the query string, and the repeat carries it.
+    """ Parameters that did not fill the path became the query string, and the repeat includes it.
     """
     with rest_audit_env():
 
@@ -182,7 +182,7 @@ def test_the_query_string_goes_out_again_as_it_went_out() -> 'None':
 # ################################################################################################################################
 
 def test_a_caller_header_goes_out_again() -> 'None':
-    """ A header the caller added is part of the call, so the repeat carries it too.
+    """ A header the caller added is part of the call, so the repeat includes it too.
     """
     with rest_audit_env():
 
@@ -252,7 +252,7 @@ def test_a_row_from_before_the_address_was_stored_still_repeats_a_plain_call() -
 # ################################################################################################################################
 
 def test_a_soap_envelope_is_repeated_rather_than_wrapped_again() -> 'None':
-    """ What a SOAP row carries is the envelope as it went on the wire, and the repeat sends it
+    """ What a SOAP row contains is the envelope as it went on the wire, and the repeat sends it
     as it stands rather than wrapping it again.
     """
     with rest_audit_env():

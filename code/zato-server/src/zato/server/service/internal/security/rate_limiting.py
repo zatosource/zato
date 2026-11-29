@@ -72,7 +72,7 @@ class _RateLimitingSaveBase(AdminService):
     _broker_message_type:'any_' = None
 
     def _save_opaque(self, sec_def_id:'int', to_set:'str', value:'any_', to_remove:'str') -> 'None':
-        """ Sets one opaque key and removes the other - a definition either references a tier or carries its own rules.
+        """ Sets one opaque key and removes the other - a definition either references a tier or has its own rules.
         """
         with closing(self.odb.session()) as session:
 
@@ -105,7 +105,7 @@ class _RateLimitingSaveBase(AdminService):
         self.logger.info('SecDefRateLimitingSave; sec_def_id:%s, rules_json:%s, quota_tier:%s',
             sec_def_id, rules_json, quota_tier)
 
-        # .. a definition either references a tier or carries its own rules, never both ..
+        # .. a definition either references a tier or has its own rules, never both ..
         if quota_tier:
             if rules_json:
                 rule_dicts:'anylist' = loads(rules_json)

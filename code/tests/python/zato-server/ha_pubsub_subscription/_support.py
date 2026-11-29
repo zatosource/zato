@@ -84,7 +84,7 @@ class ModuleCtx:
     # The status of a pair whose rows match the subscription list
     Status_Confirmed = 'confirmed'
 
-    # The lock that a session of the test holds on PostgreSQL to fail the writes of subscription rows past the lock timeout
+    # The lock that a session of the test has on PostgreSQL to fail the writes of subscription rows past the lock timeout
     # of the server, which leaves plain reads of the table and every other table to proceed
     Table_Write_Lock = 'lock table pubsub_topic_sub in exclusive mode'
 
@@ -310,7 +310,7 @@ class Runtime:
 # ################################################################################################################################
 
     def queue_depth(self, sub_key:'str') -> 'int':
-        """ Returns how many deliveries the queue of a subscriber holds.
+        """ Returns how many deliveries the queue of a subscriber contains.
         """
         response = self.client.invoke(ModuleCtx.Get_Queue_Depths_Service, {'sub_keys': [sub_key]})
         out = response['depths'][sub_key]
@@ -368,7 +368,7 @@ def connect_environment(database:'PubSubDatabase', environment:'ZatoEnvironment'
 # ################################################################################################################################
 
 class RowLock:
-    """ Holds a lock on rows of a pub/sub table of PostgreSQL from a session of the test.
+    """ Keeps a lock on rows of a pub/sub table of PostgreSQL from a session of the test.
     """
 
     def __init__(

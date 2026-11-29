@@ -282,7 +282,7 @@ class TestSOAPChannelEndToEnd:
             'use_mtom': True,
         })
 
-        # .. the submission carries the document as an MTOM part ..
+        # .. the submission contains the document as an MTOM part ..
         document_bytes = ('BINARY-DOCUMENT-' + CryptoManager.generate_hex_string()).encode()
 
         message = SOAPMessage()
@@ -500,7 +500,7 @@ class TestSOAPChannelEndToEnd:
         name = _Test_Name_Prefix + 'wss-x509-encrypted'
         url_path = '/' + name
 
-        # The definition holds the path to the channel's own decryption key ..
+        # The definition contains the path to the channel's own decryption key ..
         wss_id = create_wss_definition(page, base_url, name, 'user.' + name, 'x509', {
             'sign': False,
             'encrypt': True,

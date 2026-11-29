@@ -39,7 +39,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many connections the pool holds and how many greenlets contend for them
+# How many connections the pool keeps and how many greenlets contend for them
 _pool_size    = 25
 _worker_count = 40
 

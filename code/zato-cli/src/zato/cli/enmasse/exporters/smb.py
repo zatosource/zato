@@ -43,7 +43,7 @@ _field_defaults = {
     'port': SMB.DEFAULT.PORT,
 }
 
-# The alert type whose settings SMB connections carry
+# The alert type whose settings SMB connections have
 _alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_SMB]
 
 # ################################################################################################################################

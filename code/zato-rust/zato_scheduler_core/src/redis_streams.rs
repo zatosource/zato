@@ -415,7 +415,7 @@ struct ReloadPayload {
     sequence: u64,
 }
 
-/// Adds a job the server has just created to the running set, or applies it as an edit to a job the set already holds.
+/// Adds a job the server has just created to the running set, or applies it as an edit to a job the set already contains.
 pub fn handle_create_job(shared: &SchedulerShared, payload: &str) {
     let parsed: JobCommandPayload = match crate::wire::parse_payload(payload) {
         Ok(parsed) => parsed,

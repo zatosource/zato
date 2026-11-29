@@ -7,9 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The Queue section of the Alerts tab - the two queue delivery lines every outgoing connection that can use a queue
-# carries, REST, SOAP, FHIR, MLLP and Kafka outgoing alike, each a popover over one number with no window, at the seeded
+# has, REST, SOAP, FHIR, MLLP and Kafka outgoing alike, each a popover over one number with no window, at the seeded
 # defaults, in a section of their own at the end of the tab, and on no other type's tab. The cells of the alert
-# rules screen carry the two fields for the same five types.
+# rules screen have the two fields for the same five types.
 
 # Zato
 from zato.admin.web import alerts_tab

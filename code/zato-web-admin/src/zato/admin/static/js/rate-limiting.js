@@ -28,7 +28,7 @@
         {value: 'month', label: 'month'}
     ];
 
-    // What a fresh slot holds before anything is typed into it
+    // What a fresh slot contains before anything is typed into it
     var slotDefaults = {rate: '10', burst: '20', limit: '100'};
 
     // The slot lists of every rule on the page, keyed by the rule element
@@ -599,7 +599,7 @@
 
         var data = {rules_json: rules_json};
 
-        // Rate limiting pages carry a quota tier vs. custom rules choice expressed
+        // Rate limiting pages have a quota tier vs. custom rules choice expressed
         // with tabs - an entity governed by a tier does not send its own rules.
         var tier_tab = document.querySelector('.dashboard-tab[data-mode="tier"]');
         var tier_select = document.getElementById('quota-tier-select');

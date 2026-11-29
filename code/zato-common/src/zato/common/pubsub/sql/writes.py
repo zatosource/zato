@@ -530,7 +530,7 @@ class PubSubWriter(PublicationInserts, AckDeletes):
             for update in updates:
                 update.is_updated = update_message_payload(connection, update)
 
-            # .. the payloads are dropped after all the writes of delivery rows. Dropping one holds the delivery rows
+            # .. the payloads are dropped after all the writes of delivery rows. Dropping one locks the delivery rows
             # of the other subscribers of its message until the commit, so a transaction that locked a delivery row
             # after a drop could wait for one that waits for it in turn ..
             if ack_by_message_id:

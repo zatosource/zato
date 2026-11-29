@@ -225,7 +225,7 @@ _soap_body = f"""<?xml version="1.0" encoding="utf-8"?>
 # What a SOAP fault the server builds for a service that raised says - a traceback never reaches the caller
 _soap_fault_string = 'An error has occurred'
 
-# The lines of the Object section that only a channel of the given transport carries
+# The lines of the Object section that only a channel of the given transport has
 _object_lines_by_label = {
     'REST': [],
     'SOAP': [f'SOAP action: {_soap_action}', f'SOAP version: {_soap_version}'],
@@ -389,7 +389,7 @@ def _produce_channel_failures(channel:'_ChannelDescription') -> 'None':
     """
     url = f'http://{LiveServer.host}:{LiveServer.server_port}{channel.url_path}'
 
-    # A REST call carries its body as JSON, a SOAP call as the envelope text with its own headers
+    # A REST call sends its body as JSON, a SOAP call as the envelope text with its own headers
     request_args:'anydict'
 
     if channel.headers:

@@ -94,7 +94,7 @@ struct Call<'call, 'py> {
     /// The parts of the body, in order, none if the call has no body.
     body: &'call [&'call [u8]],
 
-    /// Whether the request carries the `Authorization` header the credentials of the connection produce.
+    /// Whether the request has the `Authorization` header the credentials of the connection produce.
     is_authorized: bool,
 }
 
@@ -306,7 +306,7 @@ impl HTTPTransport {
         let target = address::parse(call.url).ok_or(TransportError::NeedsRequests)?;
         let settings = self.call_settings(target.is_tls, call.is_authorized)?;
 
-        // Empty parts carry nothing to write, and requests sends an empty body as no body at all
+        // Empty parts contain nothing to write, and requests sends an empty body as no body at all
         let parts: Vec<&[u8]> = call.body.iter().copied().filter(|part| !part.is_empty()).collect();
         let total_len: usize = parts.iter().map(|part| part.len()).sum();
         let body_len = (!parts.is_empty()).then_some(total_len);

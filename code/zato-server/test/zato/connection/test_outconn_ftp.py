@@ -58,7 +58,7 @@ All_Letters = Ascii_Letters + Dutch_Letters + Dutch_Letters_Lower + Greek_Letter
 # ################################################################################################################################
 
 class _TestWrapperClient:
-    """ A context manager that hands out the one client that the test wrapper holds.
+    """ A context manager that hands out the one client that the test wrapper keeps.
     """
     def __init__(self, client:'FTPClient') -> 'None':
         self.client_object = client
@@ -317,7 +317,7 @@ class OutconnFTPTestCase(TestCase):
             upload_path = os.path.join(local_dir, 'large.dat')
             conn.upload(upload_path, file_name)
 
-            # .. the server's disk holds the very bytes and the audit log kept them ..
+            # .. the server's disk contains the very bytes and the audit log kept them ..
             self.assertEqual(checksum_of_path(self.get_local_path(file_name)), expected)
             self.assertEqual(get_kept_content(file_name), data)
 

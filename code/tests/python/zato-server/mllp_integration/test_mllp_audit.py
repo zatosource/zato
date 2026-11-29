@@ -325,7 +325,7 @@ class TestMLLPAudit:
         with parsing on, an audited error route and an unaudited quiet route.
         """
 
-        # The audited default route - parsing is on, so the events carry parsed attributes
+        # The audited default route - parsing is on, so the events include parsed attributes
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
             name='test-mllp-audit-accept',
@@ -398,7 +398,7 @@ class TestMLLPAudit:
         ack_bytes = _send_and_receive('127.0.0.1', mllp_port, message_bytes)
         assert b'MSA|AA|AUDIT-001' in ack_bytes
 
-        # The received event carries the message and its searchable attributes ..
+        # The received event contains the message and its searchable attributes ..
         received_events = _wait_for_events(
             database_env, 'test-mllp-audit-accept', 1, AuditEvent.Message_Received)
 
@@ -504,7 +504,7 @@ class TestMLLPAudit:
         child_ids = _get_children(database_env, parent['id'], AuditLink.Batch_Item_Of)
         assert len(child_ids) == 2, child_ids
 
-        # .. and each child carries its own control id and attributes.
+        # .. and each child has its own control id and attributes.
         child_msg_ids = []
 
         for child_id in child_ids:
@@ -587,7 +587,7 @@ class TestMLLPAudit:
         ack_bytes = _send_and_receive('127.0.0.1', mllp_port, message_bytes)
         assert b'MSA|AA|AUDIT-FWD-001' in ack_bytes
 
-        # .. the sent event carries the message and where it went ..
+        # .. the sent event contains the message and where it went ..
         sent_events = _wait_for_events(
             database_env, _forward_outconn_name, 1, AuditEvent.Message_Sent)
 

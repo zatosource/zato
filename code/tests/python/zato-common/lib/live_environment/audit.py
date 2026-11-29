@@ -45,7 +45,7 @@ def events(
     msg_id:'str'='',
     cid:'str'='',
     ) -> 'anylist':
-    """ The events of one type the trail holds, oldest first, each as a dict of its columns, narrowed by
+    """ The events of one type the trail contains, oldest first, each as a dict of its columns, narrowed by
     whichever of the object, the message id and the correlation id is given.
     """
     out:'anylist' = []

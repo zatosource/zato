@@ -153,7 +153,7 @@ class Scope:
 
     def get_command_prefix(self) -> 'strlist':
         """ What starts a process in the cgroup - a shell that has the helper move the shell into the cgroup
-        and then replaces itself with the command, whose processes the cgroup holds from their start on.
+        and then replaces itself with the command, whose processes the cgroup contains from their start on.
         """
         helper = ' '.join(Helper_Command)
         move = f'{helper} "echo $$ > {self.helper_cgroup_dir}/cgroup.procs" > /dev/null'

@@ -85,7 +85,7 @@ class ModuleCtx:
     # How many bytes of the wake-up pipe one read drains
     Wake_Read_Size = 4096
 
-    # The prefix of the directory under the server's tmp directory that holds the control bodies of one arbiter
+    # The prefix of the directory under the server's tmp directory that stores the control bodies of one arbiter
     Body_Dir_Prefix = 'zato-control-'
 
     Exit_Code_OK           = 0
@@ -142,7 +142,7 @@ class ArbiterConfig:
     native_log_max_bytes:    'int'
     native_log_backup_count: 'int'
 
-    # The server's tmp directory, which holds the control bodies above the inline size
+    # The server's tmp directory, which stores the control bodies above the inline size
     tmp_dir: 'str'
 
     @staticmethod

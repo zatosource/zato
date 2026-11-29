@@ -63,7 +63,7 @@ class PendingEvent:
     # The digest the payload is stored under, None for an empty payload
     payload_digest: 'strnone' = None
 
-    # The words of the payload that the search index holds
+    # The words of the payload that the search index stores
     search_text: 'str' = ''
 
 # ################################################################################################################################

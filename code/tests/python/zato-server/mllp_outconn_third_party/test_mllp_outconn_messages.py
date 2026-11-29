@@ -33,7 +33,7 @@ _One_Megabyte = 1024 * 1024
 # the message which crosses it is quick to build and quick to send
 _Small_Max_Message_Size = 4096
 
-# How many observation segments the repeating-segments message carries
+# How many observation segments the repeating-segments message contains
 _Observation_Count = 20
 
 # The non-standard framing bytes the framing test sets. Neither is the standard one, so a listener
@@ -52,7 +52,7 @@ _Short_Recv_Timeout = 2000
 _Large_Message_Recv_Timeout = 30000
 
 # The names the encoding test sends, each of them written in a script that a message limited to
-# what fits in seven bits could not carry
+# what fits in seven bits could not transmit
 _Non_Ascii_Names = [
     ('Ostrowski', 'Zbigniew'),
     ('Müller', 'Jürgen'),
@@ -66,7 +66,7 @@ _Non_Ascii_Names = [
 # ################################################################################################################################
 
 class TestOutconnEverydayMessages:
-    """ What an outgoing connection is asked to carry on any day of the week, sent from a live
+    """ What an outgoing connection is asked to transmit on any day of the week, sent from a live
     server to the receiving stacks a hospital actually runs.
     """
 
@@ -242,7 +242,7 @@ class TestOutconnEncoding:
 
 class TestOutconnMessageSize:
     """ What a connection does with a message at the size a report with a history in it comes to,
-    and with one past the size the connection was told to carry.
+    and with one past the size the connection was told to transmit.
     """
 
 # ################################################################################################################################
@@ -292,7 +292,7 @@ class TestOutconnMessageSize:
         outconn_environment:'OutconnEnvironment',
         receiver:'any_',
     ) -> 'None':
-        """ A message larger than the connection was told to carry is turned away here rather than
+        """ A message larger than the connection was told to transmit is turned away here rather than
         sent, so nothing of it reaches the listener at all.
         """
         client = outconn_environment.client

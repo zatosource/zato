@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # A process that starts a local PostgreSQL cluster, writes its directory, its ports and the PIDs of its postmasters
-# to its standard output as one line of JSON, and holds the cluster until it is killed.
+# to its standard output as one line of JSON, and keeps the cluster running until it is killed.
 
 # stdlib
 import json

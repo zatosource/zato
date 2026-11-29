@@ -98,7 +98,7 @@ def _validate_object(value:'anydict', schema:'stranydict', path:'str') -> 'strno
 
     properties = schema['properties']
 
-    # Schemas only carry the required list when at least one field is required.
+    # Schemas only include the required list when at least one field is required.
     if 'required' in schema:
         required = schema['required']
     else:

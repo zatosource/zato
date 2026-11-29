@@ -38,7 +38,7 @@ _checkpoint_query = 'checkpoint'
 # ################################################################################################################################
 
 def reserve_wal_segments(database:'PubSubDatabase') -> 'None':
-    """ Creates as many WAL segments as min_wal_size holds and runs a checkpoint, which keeps all of them
+    """ Creates as many WAL segments as min_wal_size retains and runs a checkpoint, which keeps all of them
     as recycled segments ahead of the current one.
     """
     connection = connect(database, is_admin=True, timeout=_statement_timeout)
@@ -56,7 +56,7 @@ def reserve_wal_segments(database:'PubSubDatabase') -> 'None':
         row = cursor.fetchone()
         min_wal_size = row[0]
 
-        # .. the current segment is one of those that min_wal_size holds ..
+        # .. the current segment is one of those that min_wal_size retains ..
         segment_count = min_wal_size // segment_size
         segment_count -= 1
 

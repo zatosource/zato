@@ -153,7 +153,7 @@ class Workload:
         self.puller_auth = _build_auth(ModuleCtx.Puller_Username, passwords[ModuleCtx.Puller_Password_Key])
         self.caller_auth = _build_auth(ModuleCtx.Caller_Username, passwords[ModuleCtx.Caller_Password_Key])
 
-        # Each publication carries a correlation ID unique to this workload
+        # Each publication has a correlation ID unique to this workload
         self.token = uuid4().hex
 
         self.lock = threading.Lock()
@@ -355,7 +355,7 @@ class Workload:
 # ################################################################################################################################
 
     def drain(self) -> 'None':
-        """ Pulls and acknowledges what the queue holds once the server is back, until every acknowledged publication
+        """ Pulls and acknowledges what the queue contains once the server is back, until every acknowledged publication
         was delivered, including the messages whose lease the loss of power left behind.
         """
         pull_url = self._url(ModuleCtx.Pull_Path)

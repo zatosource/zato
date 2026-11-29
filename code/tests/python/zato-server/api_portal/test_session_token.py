@@ -196,7 +196,7 @@ class ResolveSessionTestCase(TestCase):
         server = _make_server()
         _ = _sign_in(server, _make_fields(PortalAuthType.Basic_Auth, _basic_auth_username, _basic_auth_password))
 
-        # The token carries the time of its issue, which the check compares with the current time
+        # The token contains the time of its issue, which the check compares with the current time
         issued_at = server.crypto_manager.secret_key.extract_timestamp(server.test_session_token.encode('utf8'))
 
         with patch('cryptography.fernet.time') as fernet_time:

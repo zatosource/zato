@@ -92,7 +92,7 @@ class LocalDirectoryClient:
 # ################################################################################################################################
 
 class LocalDirectoryWrapper:
-    """ Carries what the connection object reads off its wrapper - the client,
+    """ Stores what the connection object reads off its wrapper - the client,
     the audit writer and the connection's configuration.
     """
     def __init__(self, base_dir:'str') -> 'None':
@@ -132,7 +132,7 @@ def _new_connection(tmp_path:'any_', check_name:'str') -> 'SMBConnection':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything in the audit log, oldest first.
     """
     engine = get_database_engine()
 

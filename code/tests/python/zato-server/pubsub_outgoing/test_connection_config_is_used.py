@@ -21,7 +21,7 @@ from _helpers import get_client, publish
 # ################################################################################################################################
 
 class ConnectionConfigIsUsedTestCase(unittest.TestCase):
-    """ A publication carries the payload and nothing else - the method, the path, the query string,
+    """ A publication contains the payload and nothing else - the method, the path, the query string,
     the headers and the credentials all come from the connection that is published to.
     """
 

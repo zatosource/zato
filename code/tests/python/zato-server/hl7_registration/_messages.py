@@ -76,7 +76,7 @@ def new_patient(family_name:'str', given_name:'str', birth_date:'str', sex:'str'
 
 def new_order(modality:'str', procedure_code:'str', procedure_name:'str') -> 'Order':
     """ One imaging order with fresh placer, accession and admission numbers, scheduled for the timestamp
-    every message here carries.
+    every message here contains.
     """
     out = Order(
         placer_number=messages.new_identifier('PL'),

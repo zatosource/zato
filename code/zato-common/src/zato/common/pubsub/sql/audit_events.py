@@ -71,7 +71,7 @@ def collect_audit_events(
 
 def prepare_batch_payloads(batch:'anylist') -> 'None':
     """ Prepares the payloads of a batch before it is written - those of the audit events that the publications
-    and the fenced acknowledgements with their publications carry, and those of the messages of the publications,
+    and the fenced acknowledgements with their publications contain, and those of the messages of the publications,
     which are stored in the same payload table. The audit events of a pull are built in the transaction
     that leases its messages.
     """

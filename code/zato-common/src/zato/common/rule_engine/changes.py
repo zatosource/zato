@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All rule engine stream keys carry this per-environment prefix so that multiple Zato environments
+# All rule engine stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The server-side listener reads the same variable.
 _stream_prefix = os.environ.get('Zato_Rule_Engine_Stream_Prefix', 'zato:rule-engine')
 

@@ -88,7 +88,7 @@ class GroupRegistryShape(TestCase):
 # ################################################################################################################################
 
     def test_every_group_is_complete(self) -> 'None':
-        """ Verifies that each registered group carries all its parts
+        """ Verifies that each registered group has all its parts
         and is keyed by its own group name.
         """
 

@@ -105,7 +105,7 @@ class TestAFrameArrivingInPieces:
     def test_a_boundary_inside_a_bare_header_keeps_the_message(self) -> 'None':
         decoder = _new_decoder()
 
-        # A sender that omits the opening sequence begins at MSH, and the read that carries
+        # A sender that omits the opening sequence begins at MSH, and the read that contains
         # the M and the S has to be held rather than dropped
         decoder.feed(b'MS')
 

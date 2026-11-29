@@ -102,7 +102,7 @@ class ExportConfig:
     sources:          'strset'
     max_payload_size: int
 
-    # What the resource carries on top of the process identity
+    # What the resource includes on top of the process identity
     environment:         str
     resource_attributes: 'strstrdict'
 

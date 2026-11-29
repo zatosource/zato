@@ -41,7 +41,7 @@ def _visit(result:'WalkResult', node_count:'int', value:'any_', path:'str', dept
     elif isinstance(value, list):
         node_count = _visit_list(result, node_count, value, path, depth)
 
-    # Strings above the length floor are candidates, provided a container holds them -
+    # Strings above the length floor are candidates, provided a container contains them -
     # a root-level string has no container and is handled by the caller directly.
     elif isinstance(value, str):
         _visit_str(result, value, path, parent, key)

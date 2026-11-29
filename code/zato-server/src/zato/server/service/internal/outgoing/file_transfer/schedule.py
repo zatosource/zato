@@ -281,7 +281,7 @@ def _get_job(service:'Service', job_id:'intnone') -> 'any_':
 
 def sync_schedule_job(service:'Service', conn:'any_', schedule:'stranydict') -> 'int':
     """ Creates or updates the scheduler job linked to one schedule, returning the job's ID.
-    The job invokes the per-type dispatch service and its extra data carries the full schedule
+    The job invokes the per-type dispatch service and its extra data contains the full schedule
     so a fire event is self-contained.
     """
     extra = build_job_extra(conn.id, conn.name, conn.type_, schedule)
@@ -409,7 +409,7 @@ class Create(AdminService):
         with schedule_lock(self, conn.id):
 
             # The name is a label, so the only rule about it is that no other schedule
-            # of this connection carries it right now ..
+            # of this connection has it right now ..
             with closing(self.odb.session()) as session:
                 schedules = get_schedule_list(session, conn.id)
 
@@ -470,7 +470,7 @@ class Edit(AdminService):
                     if schedule['id'] != input.id:
                         raise BadRequest(self.cid, f'Schedule `{input.name}` already exists')
 
-            # .. an edit that says nothing about the switch keeps what the entry already carries, which
+            # .. an edit that says nothing about the switch keeps what the entry already has, which
             # .. the sync-back keeps in step with the job, so a job switched off by hand stays off ..
             is_active = input.is_active
             if is_active is None:

@@ -182,13 +182,13 @@ hl7_fhir_demo_contents = """
 [bundle]
 type=transaction
 
-# The timezone offset applied to HL7 date/time values that do not carry their own.
+# The timezone offset applied to HL7 date/time values that do not have their own.
 # The default is +00:00.
 [datetime]
 default_timezone=+00:00
 
 # Maps assigning authorities from your HL7 messages to FHIR identifier system URIs.
-# The authority is what your messages carry, e.g. in PID-3.4, and the system
+# The authority is what your messages contain, e.g. in PID-3.4, and the system
 # is the URI the resulting FHIR identifiers should use.
 [identifiers]
 

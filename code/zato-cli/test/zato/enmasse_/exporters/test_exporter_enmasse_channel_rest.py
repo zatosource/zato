@@ -161,7 +161,7 @@ class TestEnmasseChannelRESTExporter(TestCase):
                 if rate_limiting := channel_def.get('rate_limiting'):
                     channel_required['rate_limiting'] = rate_limiting
 
-                # Add response_cache if present - the template carries only non-default values,
+                # Add response_cache if present - the template contains only non-default values,
                 # so the export returns the same block verbatim
                 if response_cache := channel_def.get('response_cache'):
                     channel_required['response_cache'] = response_cache

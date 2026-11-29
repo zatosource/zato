@@ -61,7 +61,7 @@ def remove_network(name:'str') -> 'None':
 # ################################################################################################################################
 
 def _remove_stale_networks(name:'str') -> 'None':
-    """ Removes the shared networks of the runs that no process holds any longer, other than the network of the name.
+    """ Removes the shared networks of the runs that no process uses any longer, other than the network of the name.
     """
     name_filter = f'name=^{Network_Prefix}-'
     command = ['docker', 'network', 'ls', '--format', '{{.Name}}', '--filter', name_filter]

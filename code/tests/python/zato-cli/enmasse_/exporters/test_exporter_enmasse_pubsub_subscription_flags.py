@@ -23,7 +23,7 @@ class TestEnmassePubSubSubscriptionFlagsExporter(TestCase):
     """
 
     def test_export_includes_flags(self) -> 'None':
-        """ Each exported subscription carries is_pub_active and the flags of every topic.
+        """ Each exported subscription has is_pub_active and the flags of every topic.
         """
         row = SimpleNamespace(
             id=1,

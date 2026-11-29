@@ -28,7 +28,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _RF1_Handled = frozenset({1, 2, 3, 6, 7, 8, 9, 10, 11})
 _PRD_Handled = frozenset({1, 2, 3, 5, 7})
 
@@ -41,7 +41,7 @@ _Referred_To_Provider = 'RT'
 # ################################################################################################################################
 
 def map_rf1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'ServiceRequest':
-    """ Converts RF1 - referral information - to the ServiceRequest that carries the referral.
+    """ Converts RF1 - referral information - to the ServiceRequest that contains the referral.
     """
     config = context.config
 

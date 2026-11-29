@@ -113,7 +113,7 @@ class IMAPImporter:
         # Store the resolved mode back so the connection's opaque attributes always describe it explicitly
         imap_def['scheduler_invoke_with'] = invoke_with
 
-        # The job invokes the internal dispatch service and its extra data carries the connection's identity
+        # The job invokes the internal dispatch service and its extra data contains the connection's identity
         # along with the user's service, which the dispatch service invokes either once per each message received
         # or once per each of a message's attachments, depending on the invoke-with mode.
         extra = dumps({

@@ -201,7 +201,7 @@ def _get_started_threads() -> 'threadlist':
 @pytest.fixture(autouse=True)
 def no_thread_outlives_its_test() -> 'nonegen':
     """ Fails a test that leaves a thread running in this process. Later tests fork workers from this process,
-    and a forked worker inherits in their locked state the locks that such a thread holds at the time of the fork.
+    and a forked worker inherits in their locked state the locks that such a thread has acquired at the time of the fork.
     The threads of the engines and of the memory trimmer that the test started are stopped first,
     and a test that needs an engine again receives a new one. Threads are compared by name, so a test that stops
     a thread of its session and starts it again under the same name leaves nothing behind.

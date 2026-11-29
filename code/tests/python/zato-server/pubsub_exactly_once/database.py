@@ -132,7 +132,7 @@ def _find_delayed_session() -> 'int':
 
 def remove_insert_delay() -> 'None':
     """ Ends the delay of the inserts, waits until no insert waits in it, and removes the trigger, whose removal
-    needs a lock on the table that a delayed insert holds until its delay ends.
+    needs a lock on the table that a delayed insert keeps until its delay ends.
     """
     _execute(_no_delay_function)
 

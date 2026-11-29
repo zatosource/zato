@@ -85,7 +85,7 @@ def _open_command_shell(page:'Page', base_url:'str', name:'str') -> 'None':
     """ Goes from the list of connections to the command shell page of the connection of the given name.
     """
 
-    # The link carries the connection's ID and name slug, which is why it is followed
+    # The link contains the connection's ID and name slug, which is why it is followed
     # rather than reconstructed from the name here ..
     open_sftp_page(page, base_url)
     page.click(row_selector(name) + ' a:has-text("Command shell")')

@@ -28,7 +28,7 @@ const HEX_RADIX: u32 = 16;
 /// The characters a percent-encoded octet decodes to that requests decodes back when it re-quotes an address.
 const UNRESERVED_PUNCTUATION: &[u8] = b"-._~";
 
-/// An address split into what a connection is opened to and what the request line carries.
+/// An address split into what a connection is opened to and what the request line contains.
 pub struct Target<'url> {
     /// Whether the connection uses TLS.
     pub is_tls: bool,

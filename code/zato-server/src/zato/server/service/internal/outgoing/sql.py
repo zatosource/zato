@@ -37,7 +37,7 @@ if 0:
 # The connection attributes that live in the opaque column rather than in columns of their own
 _opaque_attrs = ['audit_log']
 
-# What the extra column stores when a connection carries no extra options
+# What the extra column stores when a connection has no extra options
 _empty_extra = ''
 
 class _SQLService:

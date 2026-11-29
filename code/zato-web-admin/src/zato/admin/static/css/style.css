@@ -578,14 +578,14 @@ div.prompt form {
 
 /* The standard link face - also available as .zato-link-face for a span
    inside a larger anchor, when only part of the anchor's text is meant
-   to carry the link look. A dashboard action badge that happens to be a
+   to have the link look. A dashboard action badge that happens to be a
    link keeps the badge's own face instead, so it is left out here. The
    exclusions live in :where(), which weighs nothing, so this face always
    sits at the bottom of the cascade and anything more specific - a table
    header's own link rule, a badge's - wins by mere existence, never by
    out-shooting it.
 
-   A link that wants nothing from these rules - no face, no hover - carries
+   A link that wants nothing from these rules - no face, no hover - has
    .zato-link-unstyled and is left entirely alone, no edits here needed. */
 a:where(:not(.menu-link, .dashboard-panel-action-badge, .zato-link-unstyled)),
 .zato-link-face {

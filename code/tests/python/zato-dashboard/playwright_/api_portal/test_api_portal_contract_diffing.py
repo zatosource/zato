@@ -29,11 +29,11 @@ if 0:
 
 logger = logging.getLogger(__name__)
 
-# The lines the new version of the module no longer carries - one output field is gone
+# The lines the new version of the module no longer has - one output field is gone
 _Removed_Field_Line      = '    total_value:   int\n'
 _Removed_Assignment_Line = '        out.total_value = 10_000\n'
 
-# The output field that the new version removes and the schema of the output that carries it
+# The output field that the new version removes and the schema of the output that contains it
 _Removed_Field   = 'total_value'
 _Contract_Schema = 'ContractResponse'
 

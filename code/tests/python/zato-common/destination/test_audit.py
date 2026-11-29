@@ -105,7 +105,7 @@ class TestAuditTrail:
 
         assert mllp_details == {'payload': Request_Payload, 'destination_name': MLLP_Connection}
 
-        # .. whereas an HTTP one also carries the call that was made.
+        # .. whereas an HTTP one also includes the call that was made.
         fhir_details = loads(rows[2]['data'])
 
         assert fhir_details['payload'] == Request_Payload

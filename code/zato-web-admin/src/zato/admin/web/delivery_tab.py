@@ -30,7 +30,7 @@ _retry = HTTP_SOAP.Retry
 _queue = HTTP_SOAP.Queue
 _dlq = HTTP_SOAP.DLQ
 
-# Which HTTP/SOAP list pages carry the Delivery tab - outgoing REST connections and REST and SOAP channels
+# Which HTTP/SOAP list pages have the Delivery tab - outgoing REST connections and REST and SOAP channels
 _transports_with_delivery_tab = {
     CONNECTION.OUTGOING: (URL_TYPE.PLAIN_HTTP,),
     CONNECTION.CHANNEL: (URL_TYPE.PLAIN_HTTP, URL_TYPE.SOAP),
@@ -39,7 +39,7 @@ _transports_with_delivery_tab = {
 # ################################################################################################################################
 
 def has_delivery_tab(connection:'str', transport:'str') -> 'bool':
-    """ Whether the list page of this connection and transport carries the Delivery tab.
+    """ Whether the list page of this connection and transport has the Delivery tab.
     """
     if connection not in _transports_with_delivery_tab:
         return False
@@ -239,7 +239,7 @@ def type_retry_fields(input_dict:'stranydict') -> 'None':
 # ################################################################################################################################
 
 def fill_retry_row(item:'any_') -> 'None':
-    """ Fills in the retry fields a listed generic connection does not carry yet with their defaults, in place.
+    """ Fills in the retry fields a listed generic connection does not have yet with their defaults, in place.
     """
     for name, default in retry_field_defaults.items():
         if item.get(name) is None:

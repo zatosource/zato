@@ -61,7 +61,7 @@ def start_logged_process(command:'strlist', log_path:'str') -> 'Popen':
 # ################################################################################################################################
 
 def read_pid_file(pid_file_path:'str') -> 'int':
-    """ Returns the pid a pid file holds, zero if there is no such file or it holds no number.
+    """ Returns the pid a pid file contains, zero if there is no such file or it contains no number.
     """
     if not os.path.exists(pid_file_path):
         return 0

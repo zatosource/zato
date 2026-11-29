@@ -98,7 +98,7 @@ class TestAuditCompleteness:
 
         assert event_types == expected_types, (event_types, expected_types)
 
-        # Every event carries a unique CID, a size, a duration and the right outcome
+        # Every event has a unique CID, a size, a duration and the right outcome
         cids = set()
 
         for event in events:

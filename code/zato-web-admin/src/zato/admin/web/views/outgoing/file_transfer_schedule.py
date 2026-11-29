@@ -110,7 +110,7 @@ def get_schedules_by_conn_id(req:'any_', conn_id:'str') -> 'dictlist':
 # ################################################################################################################################
 
 def get_schedules(item:'any_') -> 'dictlist':
-    """ Returns the schedules a connection list item carries in its opaque attributes.
+    """ Returns the schedules a connection list item stores in its opaque attributes.
     """
     out = getattr(item, _scheduler.Schedules_Field, None)
 

@@ -87,7 +87,7 @@ Path_Prestarted = '/api/test/openapi/prestarted/ping'
 Path_Diffing    = '/api/test/openapi/diffing/contract'
 Path_Slow       = '/api/test/openapi/slow/reply'
 
-# The file that carries all the fixture services, both at boot and during redeployments
+# The file that contains all the fixture services, both at boot and during redeployments
 Fixture_Services_File_Name = 'api_portal_test_services.py'
 
 # What a service without typed input or output is documented with - any JSON object
@@ -146,12 +146,12 @@ _Log_Poll_Interval = 0.5
 # ################################################################################################################################
 
 def portal_logout(page:'Page', portal_url:'str') -> 'None':
-    """ Ends whatever session the browser context carries and leaves the sign-in form open.
+    """ Ends whatever session the browser context has and leaves the sign-in form open.
     """
     # Signing out redirects to the sign-in page, which is where the form is rendered ..
     _ = page.goto(portal_url + Portal_Logout_Path)
 
-    # .. and a session that carries no identity always gets the form itself, never a redirect.
+    # .. and a session that has no identity always gets the form itself, never a redirect.
     _ = page.wait_for_selector('#username', state='visible', timeout=_Render_Timeout_MS)
 
 # ################################################################################################################################
@@ -250,7 +250,7 @@ def get_spec_yaml(page:'Page', portal_url:'str') -> 'anydict':
 # ################################################################################################################################
 
 def wait_for_spec(page:'Page', portal_url:'str', condition:'callable_', timeout:'int'=_Spec_Timeout) -> 'anydict':
-    """ Polls the JSON document endpoint until the condition holds, covering the window between
+    """ Polls the JSON document endpoint until the condition is met, covering the window between
     a Dashboard change and its propagation to the servers. Returns the matching document.
     """
     deadline = time.monotonic() + timeout
@@ -258,7 +258,7 @@ def wait_for_spec(page:'Page', portal_url:'str', condition:'callable_', timeout:
     while True:
         out = get_spec_json(page, portal_url)
 
-        # The condition holds, so the change has propagated ..
+        # The condition is met, so the change has propagated ..
         if condition(out):
             return out
 
@@ -281,7 +281,7 @@ def spec_paths(spec:'anydict') -> 'any_':
 # ################################################################################################################################
 
 def spec_schema_names(spec:'anydict') -> 'any_':
-    """ Returns the set of component schema names a document carries.
+    """ Returns the set of component schema names a document contains.
     """
     out = set(spec['components']['schemas'])
 

@@ -164,7 +164,7 @@ class ZatoEnvironment:
         self.server_directory = os.path.join(self.environment_directory, 'server1')
         self.pickup_directory = os.path.join(self.server_directory, 'pickup', 'incoming', 'services')
 
-        # The Zato_Database_* variables of the environment's own database, which holds its configuration
+        # The Zato_Database_* variables of the environment's own database, which contains its configuration
         # and the audit trail that a test reads back what was received and delivered from
         self.database_env:'strstrdict' = {}
 
@@ -208,7 +208,7 @@ class ZatoEnvironment:
 
     def create(self, *, needs_scheduler:'bool'=False, redis_port:'intnone'=None) -> 'None':
         """ Lays the environment down with quickstart - into a directory of its own, because quickstart
-        refuses to write into one that already holds anything. Without needs_scheduler the scheduler component is left out.
+        refuses to write into one that already contains anything. Without needs_scheduler the scheduler component is left out.
         With redis_port the server is pointed at a Redis on that port instead of the default one.
         """
         os.makedirs(self.environment_directory)
@@ -216,7 +216,7 @@ class ZatoEnvironment:
         # The environment receives a database of its own ..
         self.database_env = create_test_database()
 
-        # .. and the environments are ended before the PostgreSQL server that holds their databases is removed at exit ..
+        # .. and the environments are ended before the PostgreSQL server that stores their databases is removed at exit ..
         atexit.unregister(_stop_all)
         _ = atexit.register(_stop_all)
 

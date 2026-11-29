@@ -136,7 +136,7 @@ def is_gateway_source(source:'str') -> 'bool':
 
 def is_outgoing_source(source:'str') -> 'bool':
     """ Whether a source's rows are the calls an outgoing connection made, or its health check's pings -
-    the rows that carry a status line and name the endpoint they called.
+    the rows that have a status line and name the endpoint they called.
     """
     if is_channel_source(source):
         return False
@@ -169,7 +169,7 @@ def _failures_intro_of(source:'str') -> 'str':
 
 def groups_by_status(source:'str') -> 'bool':
     """ Whether a source's failures are told apart by their status line first - the calls a channel received
-    and the calls an outgoing connection made both carry one, a `401 Unauthorized` or a `timeout`, and a 401
+    and the calls an outgoing connection made both have one, a `401 Unauthorized` or a `timeout`, and a 401
     and a 500 with one text are two different failures.
     """
     out = source in response_event_type_by_source
@@ -242,7 +242,7 @@ def group_failures(rows:'dictlist', source:'str'='') -> 'dictlist':
     first and its last row and the files or endpoints it touched, the groups in the order of
     their newest rows, newest first, which is the order the rows arrive in. A channel's and an outgoing
     connection's rows are grouped by their status line and error text together, an outgoing connection's
-    group names each endpoint once, and a channel's group also collects the callers whose calls it holds,
+    group names each endpoint once, and a channel's group also collects the callers whose calls it contains,
     each caller once.
     """
     by_text:'dict[str, stranydict]' = {}

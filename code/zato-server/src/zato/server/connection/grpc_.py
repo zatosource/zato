@@ -61,13 +61,13 @@ def exception_from_rpc_error(error:'grpc.RpcError', cid:'str') -> 'Exception':
     """ Turns a gRPC error into the matching Zato exception, keyed on the error's status code.
     """
 
-    # A failed call is also a grpc.Call, which is what carries the code and the details.
+    # A failed call is also a grpc.Call, which is what contains the code and the details.
     code = error.code()       # type: ignore
     details = error.details() # type: ignore
 
     message = f'gRPC error {code.name} -> {details}'
 
-    # Authentication errors carry a challenge, hence the dedicated branch ..
+    # Authentication errors include a challenge, hence the dedicated branch ..
     if code is StatusCode.UNAUTHENTICATED:
         out = Unauthorized(cid, message, _auth_challenge)
 

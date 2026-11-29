@@ -58,7 +58,7 @@ _priority_count = 10
 _short_expiration = 1
 _long_expiration = 3_600
 
-# How much binary data one binary message holds, in bytes.
+# How much binary data one binary message contains, in bytes.
 _binary_size = 1_000_000
 
 # The share of the publications whose duration is at most the reported percentile.
@@ -68,7 +68,7 @@ _percentile = 0.99
 # ################################################################################################################################
 
 def _as_received(data:'str') -> 'any_':
-    """ The data of a message as a pull returns it, which is the JSON document it holds, if it holds one.
+    """ The data of a message as a pull returns it, which is the JSON document it contains, if it contains one.
     """
     try:
         out = json.loads(data)

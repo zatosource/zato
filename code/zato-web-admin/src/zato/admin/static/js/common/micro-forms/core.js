@@ -148,7 +148,7 @@ microForms.defaults = {
     // The per-field help badge label
     helpBadgeLabel: 'How does it work?',
 
-    // Whether the popover carries the How does it work? badge
+    // Whether the popover has the How does it work? badge
     showHowItWorks: true,
 
     // The classes of the button that accepts a page and of the ones that do not - a host whose popovers
@@ -215,7 +215,7 @@ microForms.setup = function(host, config) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-    // What one field is called where it is edited. A field no popover holds is named by
+    // What one field is called where it is edited. A field no popover contains is named by
     // whoever asks for it instead.
     forms.fieldLabel = function(fieldName) {
 

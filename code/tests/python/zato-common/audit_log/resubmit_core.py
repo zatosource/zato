@@ -588,7 +588,7 @@ def _run_bulk_resubmit_checks(audit_log:'AuditLog') -> 'None':
     # .. and nothing is left in doubt - every claimed key recorded its outcome.
     assert get_in_doubt(engine) == []
 
-    # A row that carries nothing to send is an error row of its own - the rows after it are reached, the
+    # A row that has nothing to send is an error row of its own - the rows after it are reached, the
     # operation is recorded, and the row has no key to leave behind ..
     no_payload_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _bulk_connection_name,
         cid='cid-core-bulk-no-payload', outcome=AuditOutcome.Error, status='Connection timeout',

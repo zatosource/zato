@@ -100,7 +100,7 @@ for _window_unit_field in _window_unit_fields:
 Silence_Slots_Field = config_map.Silence_Slots_Field_Name
 
 # The status codes an outgoing connection alerts on, as typed, and what the field shows before anything is typed -
-# the default the seeded rule carries, so the two can never drift apart
+# the default the seeded rule has, so the two can never drift apart
 Status_Codes_Field = config_map.Status_Codes_Field_Name
 Status_Codes_Default = get_defaults(alert_type_rest)[Status_Codes_Field]
 
@@ -117,7 +117,7 @@ Ack_Codes_Field = config_map.Ack_Codes_Field_Name
 Ack_Codes_Default = get_defaults(alert_type_mllp_channel)[Ack_Codes_Field]
 
 # How often an outgoing connection is pinged - fields of the connection's own form rather than alert settings,
-# which the tab edits in place, so they carry no alert prefix and travel outside of the alert settings
+# which the tab edits in place, so they have no alert prefix and travel outside of the alert settings
 Health_Check_Run_Every_Field = HTTP_SOAP.HealthCheck.Field_Run_Every
 Health_Check_Run_Unit_Field = HTTP_SOAP.HealthCheck.Field_Run_Unit
 Health_Check_Summary_Empty = 'No health checks'
@@ -350,7 +350,7 @@ def _health_check_line() -> 'anydict':
 
 # ################################################################################################################################
 
-# The status codes an outgoing connection alerts on - each type's line starts from the codes its own seeded rule carries
+# The status codes an outgoing connection alerts on - each type's line starts from the codes its own seeded rule has
 def status_codes_line(codes_default:'str'=Status_Codes_Default) -> 'anydict':
     out = {
         'name': 'status_codes',
@@ -392,7 +392,7 @@ def connection_failures_line() -> 'anydict':
 
 # ################################################################################################################################
 
-# The faults an outgoing SOAP connection alerts on - counted by the fault code the envelope carries, apart from the status codes
+# The faults an outgoing SOAP connection alerts on - counted by the fault code the envelope contains, apart from the status codes
 def _soap_faults_line() -> 'anydict':
     out = {
         'name': 'soap_faults',
@@ -415,7 +415,7 @@ def _soap_faults_line() -> 'anydict':
 
 # ################################################################################################################################
 
-# The operation outcomes an outgoing FHIR connection alerts on - counted by the issue code the OperationOutcome carries,
+# The operation outcomes an outgoing FHIR connection alerts on - counted by the issue code the OperationOutcome contains,
 # apart from the status codes
 def _operation_outcomes_line() -> 'anydict':
     out = {
@@ -558,7 +558,7 @@ def _http_lines(*, extra_failure_line:'anydict | None'=None) -> 'anylist':
 # of its numbers, its `slots_field` is a list of time slots and it reads as its `summary_off` while its `off_field` is off.
 # A line with a `depends_on` toggle is dimmed while that toggle is off. A line's `text_fields` are lists of names
 # edited as chips and stored comma-separated, each with the seeded default it starts from. A line with `page_fields` edits fields of the page's own
-# form rather than alert settings - they carry no alert prefix and the page sends them on its own - it reads as its
+# form rather than alert settings - they have no alert prefix and the page sends them on its own - it reads as its
 # `summary_empty` while its first field is empty, and one that is `always_on` is not dimmed when Active is off.
 # The lines of an outgoing LLM connection are built from these in alerts_tab_lines_llm.py and alerts_tab.py lists them
 # next to the types here.

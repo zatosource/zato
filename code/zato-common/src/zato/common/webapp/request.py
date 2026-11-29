@@ -18,7 +18,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# What the address resolves to when no header carries one - the same value the server's HTTP core uses
+# What the address resolves to when no header contains one - the same value the server's HTTP core uses
 No_Remote_Address = '(None)'
 
 # ################################################################################################################################

@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # with a before/after summary of only the fields that differ, whether the change was
 # persistent or runtime-only, and both the original and the effective principal,
 # so escalation never hides the actor. A view event records who opened which message body
-# from which screen - access logging for content that may carry PHI.
+# from which screen - access logging for content that may contain PHI.
 
 # Zato
 from zato.common.audit_log.common import AuditEvent, AuditOutcome, AuditSource
@@ -164,7 +164,7 @@ def record_config_change(
     if not effective_actor:
         effective_actor = actor
 
-    # The summary carries only the fields that differ, with secrets masked
+    # The summary contains only the fields that differ, with secrets masked
     summary = build_change_summary(before, after)
     summary['object_type'] = object_type
 
@@ -206,7 +206,7 @@ def record_view_event(
     ) -> 'intnone':
     """ Writes one view-access event - who opened which message body and from which screen.
     A body read off an audit event names the event's id, a body read off a message that is
-    not an audit event, e.g. one waiting in a delivery queue, names no event id and carries the
+    not an audit event, e.g. one waiting in a delivery queue, names no event id and includes the
     message id instead. This is access logging, not access control - the view already happened,
     this records it. Returns the event id.
     """

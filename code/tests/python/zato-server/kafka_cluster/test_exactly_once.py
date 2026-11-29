@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Exactly once under failure - the leader stores a message but cannot confirm it, because the topic wants every
 # instance in sync and one of them is frozen, so the confirmation does not come, Kafka reports the attempt as timed
 # out with the message already in its log, and the connection sends again. With exactly once on, Kafka knows the
-# second copy for what it is and the topic holds the message once. With exactly once off, the topic holds it twice.
+# second copy for what it is and the topic contains the message once. With exactly once off, the topic contains it twice.
 
 # stdlib
 import threading

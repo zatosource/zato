@@ -55,7 +55,7 @@ _ruleset_name = 'alerts_mllp_outgoing'
 _channel_ruleset_name = 'alerts_mllp_channel'
 _conn_name = 'lab.results'
 
-# The seven rules the ruleset ships, with the defaults each one carries
+# The seven rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Connection_Down':     {'max_consecutive_failures': 3},
     'Error_Rate':          {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -173,7 +173,7 @@ class TestMllpOutgoingRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all
+        # A rule that ships active has no switch at all
         for full_name, rule_document in documents.items():
             assert 'is_active' not in rule_document, full_name
 

@@ -46,7 +46,7 @@ $.fn.zato.copy.confirm = function(elem, placement, offset, message) {
     }
 
     // A confirmation from a moment ago may still be on screen, and one element
-    // holds one tooltip at a time - a second one for the same element is refused,
+    // has one tooltip at a time - a second one for the same element is refused,
     // so the previous one goes first
     if(elem._tippy) {
         elem._tippy.destroy();

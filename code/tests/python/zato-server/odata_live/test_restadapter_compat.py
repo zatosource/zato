@@ -144,7 +144,7 @@ class TestLookupAdapter:
         assert by_code['PCT15']['currency'] == 'USD'
         assert by_code['PCT25']['currency'] == 'GBP'
 
-        # Business keys are composite and each model carries a hash.
+        # Business keys are composite and each model has a hash.
         assert by_code['PCT10']['key'] == f'{_company}-PCT10'
         assert len(by_code['PCT10']['record_hash']) == 64
 

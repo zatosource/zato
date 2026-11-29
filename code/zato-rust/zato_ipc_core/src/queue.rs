@@ -2,7 +2,7 @@
 //!
 //! There is one queue per entry of the table of keyed locks, through which the two processes take turns.
 //!
-//! A place takes a ticket and holds the lock when the queue serves its ticket. A place never holds
+//! A place takes a ticket and has the lock when the queue serves its ticket. A place never has
 //! more than one ticket of one queue, so a process orders its own greenlets before it enters.
 //!
 //! Each place records its ticket in a block of its own. Before it takes a ticket, the place marks
@@ -25,7 +25,7 @@ const HEAD_NOW_SERVING: usize = 1;
 /// Position of the ticket record within the block of a place.
 const PLACE_RECORD: usize = 0;
 
-/// Record of a place that holds no ticket.
+/// Record of a place that has no ticket.
 const RECORD_NONE: u64 = 0;
 
 /// Record of a live place between the start of its entry and the recording of its ticket.
@@ -41,13 +41,13 @@ const ABANDONED_FLAG: u64 = 1 << 62;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Record {
 
-    /// The place holds no ticket, or its process terminated while it was entering.
+    /// The place has no ticket, or its process terminated while it was entering.
     Nothing,
 
     /// The place is between the start of its entry and the recording of its ticket.
     Entering,
 
-    /// The place waits for, or holds the turn of, this ticket.
+    /// The place waits for, or has the turn of, this ticket.
     Waiting(u64),
 
     /// The place no longer waits for this ticket.
@@ -102,7 +102,7 @@ impl RegionView<'_> {
         self.word(Self::block_word(layout.queues_start, place_block, PLACE_RECORD)?)
     }
 
-    /// Returns whether a place holds a ticket of a queue that the queue still serves.
+    /// Returns whether a place has a ticket of a queue that the queue still serves.
     pub fn queue_has_place(&self, queue: usize, place: usize) -> Result<bool, RegionError> {
         let record = self.queue_record(queue, place)?;
         let out = matches!(parse_record(record.load(Ordering::SeqCst)), Record::Waiting(_));
@@ -165,7 +165,7 @@ impl RegionView<'_> {
         }
     }
 
-    /// Returns whether a place holds the turn of a queue, after moving the queue past the tickets of places that no longer wait.
+    /// Returns whether a place has the turn of a queue, after moving the queue past the tickets of places that no longer wait.
     pub fn queue_poll(&self, queue: usize, place: usize) -> Result<(bool, Option<usize>), RegionError> {
         let turn = self.queue_advance(queue)?;
         let has_turn = turn == Some(place);
@@ -176,7 +176,7 @@ impl RegionView<'_> {
         Ok((has_turn, other))
     }
 
-    /// Releases the turn that a place holds, and returns the place whose turn it is next, if one records it.
+    /// Releases the turn that a place has, and returns the place whose turn it is next, if one records it.
     pub fn queue_release(&self, queue: usize, place: usize) -> Result<Option<usize>, RegionError> {
         let (_, serving) = self.queue_head(queue)?;
         let record = self.queue_record(queue, place)?;

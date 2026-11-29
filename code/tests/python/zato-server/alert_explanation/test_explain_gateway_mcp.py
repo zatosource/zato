@@ -325,7 +325,7 @@ class TestGatewayMCP:
             }
             prompt = _explain(session, repo_dir, llm_address, ['repeat_call_count'], fact_extra)
 
-            # The Alert section names the session and the tool the fact carries ..
+            # The Alert section names the session and the tool the fact contains ..
             assert f'repeat_call_tool = {_looped_tool}' in prompt
             assert f'repeat_call_session = {_looping_session}' in prompt
 

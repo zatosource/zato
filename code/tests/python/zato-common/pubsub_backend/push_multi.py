@@ -47,7 +47,7 @@ if 0:
 _topic = 'pubsub.backend.test.push-multi'
 _sub_key = 'zpsk.test.push-multi.1'
 
-# How many messages one push request of the subscriber holds
+# How many messages one push request of the subscriber contains
 _push_batch_size = 3
 
 # The ID of the outgoing REST connection of the endpoint of the subscriber
@@ -125,7 +125,7 @@ class _Receiver:
 # ################################################################################################################################
 
 class _OutconnItem:
-    """ An outgoing REST connection as the config store holds it, with its address and its connection.
+    """ An outgoing REST connection as the config store keeps it, with its address and its connection.
     """
     def __init__(self, base:'str', conn:'HTTPSOAPWrapper') -> 'None':
         self.config = {'host': base, 'url_path': _path}
@@ -153,7 +153,7 @@ class _StubConfigStore:
 # ################################################################################################################################
 
 class _StubConfigManager:
-    """ Carries the push subscriptions and the config store the way the config manager of the server does.
+    """ Contains the push subscriptions and the config store the way the config manager of the server does.
     """
     def __init__(self, config_store:'_StubConfigStore') -> 'None':
         self._push_subs:'anydict' = {}

@@ -349,7 +349,7 @@ class TestOutgoingRESTAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A connection that moved nothing carries no alerts key
+        # A connection that moved nothing has no alerts key
         item = _by_name(exported)[_conn_name_2]
         assert Alerts_Key not in item
         assert item['is_audit_log_active'] is False

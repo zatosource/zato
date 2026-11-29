@@ -21,7 +21,7 @@ if 0:
 
 _MSH10_Index = 9
 
-# How many control ids one cache holds before the oldest are dropped to make room. A sender that
+# How many control ids one cache stores before the oldest are dropped to make room. A sender that
 # never repeats a control id would otherwise grow the cache for as long as the TTL window lasts.
 Default_Max_Entries = 100_000
 

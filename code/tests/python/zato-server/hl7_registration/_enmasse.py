@@ -43,7 +43,7 @@ PACS_Channel = 'pacs.adt'
 PACS_Destination = 'pacs'
 Department_Destination = 'department'
 
-# Message types, as MSH-9 carries them
+# Message types, as MSH-9 contains them
 ADT_Type = 'ADT'
 ORM_Type = 'ORM'
 MDM_Type = 'MDM'

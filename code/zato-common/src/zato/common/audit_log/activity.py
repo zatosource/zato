@@ -204,7 +204,7 @@ def get_match_window(connection:'Connection', filters:'SearchFilters') -> 'Match
 
         first_time, last_time = connection.execute(statement).one()
 
-    # .. while any other one reads them from the first and last minute that holds a matching event.
+    # .. while any other one reads them from the first and last minute that has a matching event.
     else:
         split = split_window(filters.time_from, filters.time_to)
 

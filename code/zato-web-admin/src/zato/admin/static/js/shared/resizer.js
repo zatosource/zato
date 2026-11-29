@@ -6,7 +6,7 @@
 //
 // options:
 //   container            - the flex container holding both panels
-//   first                - the panel whose size carries the split, it is the one
+//   first                - the panel whose size determines the split, it is the one
 //                          that receives the explicit size
 //   handles              - the handle elements, one per draggable border
 //   axis                 - 'x' for a left/right split, 'y' for a top/bottom one

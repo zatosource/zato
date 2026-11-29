@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The SQLite database of Dashboard, which holds the tables of Django - the users of Dashboard, their sessions
+# The SQLite database of Dashboard, which contains the tables of Django - the users of Dashboard, their sessions
 # and their preferences. Each Dashboard keeps the file in its own configuration directory.
 
 # stdlib
@@ -33,7 +33,7 @@ DB_File_Name = 'zato.db'
 # The name of the directory of Dashboard in an environment, next to the directories of its servers
 Dashboard_Dir_Name = 'web-admin'
 
-# How long a connection waits for a lock that another process holds on the database file, in seconds
+# How long a connection waits for a lock that another process has on the database file, in seconds
 Busy_Timeout_Seconds = 5.0
 
 # ################################################################################################################################

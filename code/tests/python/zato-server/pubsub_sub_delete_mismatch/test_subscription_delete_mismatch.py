@@ -131,7 +131,7 @@ def _delete_subscription(admin:'any_', sub_id:'int') -> 'None':
 # ################################################################################################################################
 
 def _wait_until_unsubscribed(sub_key:'str') -> 'None':
-    """ Waits until the pub/sub database holds no subscription rows of the given sub_key.
+    """ Waits until the pub/sub database has no subscription rows of the given sub_key.
     """
     deadline = time.monotonic() + _removal_timeout
 

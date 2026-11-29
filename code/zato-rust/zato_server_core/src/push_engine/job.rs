@@ -15,7 +15,7 @@ pub struct PushRequest {
     /// The parts of the body, in order, copied from Python when the job was submitted.
     pub parts: Vec<Vec<u8>>,
 
-    /// The IDs of the messages the request carries, in their order.
+    /// The IDs of the messages the request contains, in their order.
     pub msg_ids: Vec<String>,
 
     /// Whether the body is a JSON list of envelopes, whose response names the messages it accepted.

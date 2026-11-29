@@ -331,7 +331,7 @@ def wait_until(check:'callable_', description:'str', timeout:'float'=ModuleCtx.W
 # ################################################################################################################################
 
 def get_audit_events(msg_id:'str', event_type:'str') -> 'anylist':
-    """ Returns the events of one type that the audit log holds about one message.
+    """ Returns the events of one type that the audit log contains about one message.
     """
     engine = get_database_engine()
 
@@ -347,7 +347,7 @@ def get_audit_events(msg_id:'str', event_type:'str') -> 'anylist':
 # ################################################################################################################################
 
 def count_audit_events(msg_id:'str', event_type:'str') -> 'int':
-    """ Returns how many events of one type the audit log holds about one message.
+    """ Returns how many events of one type the audit log contains about one message.
     """
     events = get_audit_events(msg_id, event_type)
 
@@ -357,7 +357,7 @@ def count_audit_events(msg_id:'str', event_type:'str') -> 'int':
 # ################################################################################################################################
 
 def count_outgoing_requests(key:'str') -> 'int':
-    """ Returns how many requests of the outgoing connection with the key the audit log holds.
+    """ Returns how many requests of the outgoing connection with the key the audit log contains.
     """
     engine = get_database_engine()
 
@@ -406,7 +406,7 @@ def count_rejected(env:'PushEnvironment', key:'str') -> 'int':
 # ################################################################################################################################
 
 def count_outputs(key:'str') -> 'int':
-    """ Returns how many messages with the key the output topic holds.
+    """ Returns how many messages with the key the output topic contains.
     """
     engine = get_database_engine()
     correl_ids = read_correl_ids(engine, ModuleCtx.Output_Topic, key)

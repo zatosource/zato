@@ -99,7 +99,7 @@ class TestExplainLiveOutgoingFHIROutcomes:
             assert LiveServer.outcome_text in row['data'], row
 
         # .. the outcomes fired the outcomes rule and not the status codes one, because a 500 carrying
-        # an OperationOutcome is counted as the issue code it carries ..
+        # an OperationOutcome is counted as the issue code it contains ..
         explanations = _get_stored_outcome_explanations(AuditSource.FHIR, _outcome_name)
         by_rule = {}
 
@@ -261,7 +261,7 @@ _status_server_error_line = '500 Internal Server Error'
 _outcome_group = _status_server_error_line + _status_separator + LiveServer.outcome_code
 
 # The channels of the live server the connections call - open to everyone, in front of the service that answers
-# with OperationOutcomes. The upstream's base path is what the connections carry as their address, the Patient
+# with OperationOutcomes. The upstream's base path is what the connections have as their address, the Patient
 # channel answers the reads of the first proof and the CapabilityStatement channel the pings of the second.
 _upstream_path = '/explain-live/upstream/fhir'
 _patient_channel_name = 'explain.live.upstream.fhir.patient.channel'

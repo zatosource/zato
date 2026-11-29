@@ -88,7 +88,7 @@ def test_vocabulary_to_schema_maps_every_term_type() -> 'None':
     customer = schema['properties']['customer']
     assert customer['type'] == 'object'
 
-    # A number range carries its legal bounds ..
+    # A number range has its legal bounds ..
     score = customer['properties']['creditScore']
     assert score == {
         'type': 'number',
@@ -114,7 +114,7 @@ def test_vocabulary_to_schema_maps_every_term_type() -> 'None':
 # ################################################################################################################################
 
 def test_example_from_vocabulary_is_legal_and_skips_deprecated_terms() -> 'None':
-    """ The synthesized example carries one legal value per term and no deprecated ones.
+    """ The synthesized example contains one legal value per term and no deprecated ones.
     """
     example = example_from_vocabulary(_vocabulary_document())
 
@@ -134,7 +134,7 @@ def test_example_from_vocabulary_is_legal_and_skips_deprecated_terms() -> 'None'
 # ################################################################################################################################
 
 def test_ruleset_operation_documents_the_vocabulary(backend:'RuleSQLBackend') -> 'None':
-    """ A published ruleset's operation carries the vocabulary-typed request schema
+    """ A published ruleset's operation has the vocabulary-typed request schema
     and an example synthesized from the vocabulary.
     """
     vocabulary = backend.definitions.create(
@@ -155,7 +155,7 @@ def test_ruleset_operation_documents_the_vocabulary(backend:'RuleSQLBackend') ->
     )
     _ = backend.versions.publish(definition_id=definition.id, version=1)
 
-    # The live definition record carries the live pointer the operation builder needs.
+    # The live definition record has the live pointer the operation builder needs.
     published = backend.definitions.list_published_rulesets()
     assert len(published) == 1
 

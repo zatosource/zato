@@ -93,7 +93,7 @@ class TestExplainLiveOutgoingSOAPFaults:
             assert row['application_outcome'] == FaultCode.Receiver, row
 
         # .. the faults fired the faults rule and not the status codes one, because a 500 carrying a fault
-        # is counted as the fault it carries ..
+        # is counted as the fault it contains ..
         explanations = _get_stored_fault_explanations()
         by_rule = {}
 
@@ -173,7 +173,7 @@ _faulting_channel_path = '/explain-live/upstream/faulting'
 # where 1.1 would call the same fault a Server one
 _soap_version = '1.2'
 
-# The connection itself and the operation its calls carry
+# The connection itself and the operation its calls invoke
 _faulting_name = 'explain.live.upstream.faulting'
 _faulting_operation = 'orders'
 _faulting_message = f'<{_faulting_operation} xmlns="{_soap_action}"><order_id>ORD-1</order_id></{_faulting_operation}>'

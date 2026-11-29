@@ -125,7 +125,7 @@ def get_payload_digest(data:'str') -> 'strnone':
 def prepare_payloads(batch:'pending_event_list') -> 'None':
     """ Computes the digest and the search text of the payload of each event of a batch, before the write
     that stores them, so that the transaction of the write is shorter. Each distinct payload
-    of the batch is processed once, however many events carry it.
+    of the batch is processed once, however many events contain it.
     """
 
     # The digest of each payload of the batch, by the payload, and the search text of each digest
@@ -173,7 +173,7 @@ def get_event_rows(batch:'pending_event_list', payloads:'strstrdict', search_tex
         event_row = dict(pending.values)
         data = event_row.pop('data')
 
-        # A prepared event carries its digest and search text ..
+        # A prepared event has its digest and search text ..
         if pending.is_payload_prepared:
             digest = pending.payload_digest
 

@@ -150,7 +150,7 @@ def run_job(
 
 class ReprocessSchedulerJob(AdminService):
     """ Runs the job recorded by a job-executed audit event once more - the job is read from the ODB
-    by the name the event carries and its service is invoked with the job's extra data, the way the
+    by the name the event has and its service is invoked with the job's extra data, the way the
     server invokes it when the scheduler fires. The run is recorded here as its own job-executed
     event linked to the original by the correlation id and the parent link.
     """
@@ -177,7 +177,7 @@ class ReprocessSchedulerJob(AdminService):
 
         try:
 
-            # The data column of a failed run holds a traceback, not a JSON document.
+            # The data column of a failed run contains a traceback, not a JSON document.
             event = load_event(event_id, is_raw_payload=True)
             require_event_type(event, AuditEvent.Job_Executed, 'run again')
 

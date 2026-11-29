@@ -383,7 +383,7 @@ class TestMTLSCreate:
 
         _open_create_dialog(page, base_url)
 
-        # The channels tab holds Name and the match criteria ..
+        # The channels tab contains Name and the match criteria ..
         channel_fields = page.eval_on_selector_all(
             f'{_Channels_Panel_Id} input',
             'nodes => nodes.map(node => "#" + node.id)',
@@ -392,7 +392,7 @@ class TestMTLSCreate:
         assert channel_fields == expected_channel_fields, \
             f'Expected {expected_channel_fields} on the channels tab, got: {channel_fields}'
 
-        # .. the outgoing tab holds its own Name and the paths ..
+        # .. the outgoing tab contains its own Name and the paths ..
         outgoing_fields = page.eval_on_selector_all(
             f'{_Outgoing_Panel_Id} input',
             'nodes => nodes.map(node => "#" + node.id)',

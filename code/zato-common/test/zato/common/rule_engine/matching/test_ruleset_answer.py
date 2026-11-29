@@ -97,7 +97,7 @@ class TestRulesetAnswer(unittest.TestCase):
 # ################################################################################################################################
 
     def test_the_trace_names_every_rule_that_fired(self) -> 'None':
-        """ The outcome carries one trace line per fired rule, in rule order, with its statement.
+        """ The outcome contains one trace line per fired rule, in rule order, with its statement.
         """
         outcome = self.ruleset.match({'amount': 1000, 'credit_score': 720})
         fired = outcome.fired

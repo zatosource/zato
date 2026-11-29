@@ -4,7 +4,7 @@
 // The popover engine and the segments come from the wizard kit - this file
 // declares which micro-forms the schedule wizard has, paints the segments
 // strips off the hidden mode fields and wires the edit links beside them.
-// The summaries the links carry are recomputed in review.js.
+// The summaries the links contain are recomputed in review.js.
 
 (function($) {
 
@@ -19,7 +19,7 @@ forms.config_own = {
 
     // The two ways a file counts as ready and the two things done with one
     // once it is processed - the names are the values the hidden mode
-    // fields carry and the backend reads
+    // fields have and the backend reads
     readyOptions: [
         {name: 'stability', label: 'Stable size', is_active: true},
         {name: 'marker',    label: 'Marker file', is_active: true}

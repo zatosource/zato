@@ -142,11 +142,11 @@ def poll(req:'any_') -> 'HttpResponse':
         # Everything else the frontend reads off a row - this source's own extra columns, its
         # attrs, a preview of a payload kept elsewhere, the lineage, the message bodies there
         # are to read and the resubmitted marker - is merged in here, a query per set of rows
-        # rather than one per row. The rows still carry their full data documents because
+        # rather than one per row. The rows still include their full data documents because
         # the per-source enrichment reads columns out of them, e.g. a file transfer's counts.
         hydrate_rows(connection, rows)
 
-        # The watched rows the page no longer holds are read on their own.
+        # The watched rows the page no longer contains are read on their own.
         page_ids = set()
 
         for row in rows:
@@ -338,7 +338,7 @@ def _read_flow_rows(connection:'any_', seed_id:'int') -> 'anylist':
     for db_row in flow_result:
         row_values = zip(_flow_columns, db_row)
 
-        # A line of a flow carries two keys no column of the event table has
+        # A line of a flow contains two keys no column of the event table has
         row:'anydict' = dict(row_values)
 
         normalize_row(row)

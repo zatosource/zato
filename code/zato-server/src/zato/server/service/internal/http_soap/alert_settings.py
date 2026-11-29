@@ -28,7 +28,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The alert settings a REST or SOAP channel and an outgoing REST or SOAP connection carry, under their storage names -
+# The alert settings a REST or SOAP channel and an outgoing REST or SOAP connection have, under their storage names -
 # the switches as booleans, the numbers and the durations as integers, the rest as text, each optional so that
 # a caller that knows nothing of them sends nothing. The two types share most names, and a name both have is
 # of one kind in all, so the input covers the union of the types once.
@@ -134,7 +134,7 @@ def prepare_alert_settings(service:'AdminService', input:'Bunch', skip_opaque:'a
 
 def apply_list_defaults(item:'strdict') -> 'None':
     """ A channel or an outgoing REST or SOAP connection created before a setting existed reads the same
-    as one created after it - the defaults fill in whatever a listed item does not carry yet.
+    as one created after it - the defaults fill in whatever a listed item does not have yet.
     """
     if alert_type := get_alert_type(item['connection'], item['transport']):
         apply_defaults(alert_type, item)

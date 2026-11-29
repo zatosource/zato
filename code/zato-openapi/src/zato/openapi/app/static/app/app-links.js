@@ -99,7 +99,7 @@ zatoApp.links.getRequestQuery = function(card) {
     var defaults = zatoApp.links.getDefaults(entry);
     var params = new URLSearchParams();
 
-    // A link carries only what differs from what the card starts with, beginning with the request ..
+    // A link contains only what differs from what the card starts with, beginning with the request ..
     var text = zatoApp.links.getCompactText(card.querySelector(config.inputSelector).value);
     var defaultText = zatoApp.links.getCompactText(defaults.requestText);
 
@@ -196,7 +196,7 @@ zatoApp.links.applyRequest = function(entryId, query) {
     var card = document.getElementById(entryId);
     var params = new URLSearchParams(query);
 
-    // A card that already holds the request linked to is left as it is, with the caret where it was ..
+    // A card that already contains the request linked to is left as it is, with the caret where it was ..
     if(zatoApp.links.getRequestQuery(card) === params.toString()) {
         return;
     }

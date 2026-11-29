@@ -886,7 +886,7 @@ class Service:
     ) -> 'any_':
 
         # Bind the logging context to this invocation, keeping the tokens so the previous context
-        # can be restored afterwards - this matters both for pooled greenlets, which must not carry
+        # can be restored afterwards - this matters both for pooled greenlets, which must not retain
         # a finished request's context, and for nested self.invoke() calls, where the parent's
         # service name must come back once the child returns.
         cid_token = _current_cid.set(cid)
@@ -1289,7 +1289,7 @@ class Service:
                 extra_keys = set(kwargs) - _publish_meta_keys
 
                 # .. if extra keys were found, build a dict payload
-                # .. from them and pop each one so it does not carry over
+                # .. from them and pop each one so it does not persist
                 # .. into the downstream publish call ..
                 if extra_keys:
                     data = {}
@@ -1941,7 +1941,7 @@ class BusinessCentralAdapter(AdapterBase):
 
 class ODataAdapter(AdapterBase):
     """ Reads entities from an OData service through a self.odata connection - the entity
-    set and key may carry {placeholder} elements filled in from the input payload or from
+    set and key may contain {placeholder} elements filled in from the input payload or from
     config files, query options are static class attributes or built dynamically, and an
     optional model maps each returned item.
     """
@@ -1977,7 +1977,7 @@ class ODataAdapter(AdapterBase):
         # Local aliases
         out:'strdict' = {}
 
-        # The string options may carry placeholders, e.g. filter = "City eq '{city}'" ..
+        # The string options may contain placeholders, e.g. filter = "City eq '{city}'" ..
         for name in ('filter', 'select', 'expand', 'orderby'):
             value = getattr(self, name)
             if value:
@@ -2003,7 +2003,7 @@ class ODataAdapter(AdapterBase):
         model = self.model or self.get_model()
         conn_name = self.conn_name or self.get_conn_name()
 
-        # Resolve the placeholders the path elements may carry ..
+        # Resolve the placeholders the path elements may contain ..
         entity_set = self._replace_placeholders(self.entity_set)
 
         # .. get the connection from the facade this adapter reads through ..

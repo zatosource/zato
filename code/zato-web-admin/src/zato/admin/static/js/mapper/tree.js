@@ -54,7 +54,7 @@
         var badges = document.createElement('span');
         badges.className = 'mapper-tree-badges';
 
-        // A repeating node carries a cardinality badge ..
+        // A repeating node has a cardinality badge ..
         if (node.kind === 'array') {
             var cardinality = document.createElement('span');
             cardinality.className = 'dashboard-outcome-badge mapper-tree-cardinality-badge';
@@ -62,7 +62,7 @@
             badges.appendChild(cardinality);
         }
 
-        // .. every node carries a type badge ..
+        // .. every node has a type badge ..
         var typeBadge = document.createElement('span');
         typeBadge.className = 'dashboard-outcome-badge mapper-tree-type-badge mapper-tree-type-' + typeClassOf(node);
         typeBadge.textContent = typeLabelOf(node);

@@ -41,7 +41,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The attr each schedule-level event carries its schedule's name under.
+# The attr each schedule-level event stores its schedule's name under.
 Attr_Schedule = 'schedule'
 
 # How far back a connection's quarantines and failed verifications are counted.
@@ -68,7 +68,7 @@ def collect_file_transfer_facts(
     run_window_seconds_by_object:'strintdict | None' = None,
     ) -> 'dictlist':
     """ The arrival, expectation and run facts of each schedule and the quarantine and verification facts
-    of each connection. The in-window run counts cover run_window_seconds, the window the type's failure rules carry,
+    of each connection. The in-window run counts cover run_window_seconds, the window the type's failure rules have,
     or a schedule's own window when it has one, by schedule name.
     """
 
@@ -107,7 +107,7 @@ def _collect_arrival_facts(engine:'Engine', now:'datetime', arrival_windows:'str
         return out
 
     # When each schedule last handed a file to its service - every delivered event
-    # carries its schedule's name as a searchable attr.
+    # stores its schedule's name as a searchable attr.
     query = select(
         event_attr_table.c.value,
         func.max(event_table.c.event_time),

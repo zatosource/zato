@@ -52,7 +52,7 @@ if 0:
 @dataclass
 class _OutgoingDescription:
     """ One outgoing connection the proof runs against - what it is called, where it points, which rule
-    its failures fire, what its audit rows say and what the evidence of its explanation has to carry.
+    its failures fire, what its audit rows say and what the evidence of its explanation must contain.
     """
     label:'str'
     name:'str'
@@ -268,7 +268,7 @@ class TestExplainLiveOutgoingSOAP:
 # How many calls the proof makes through each connection - one more than the thresholds below ask for
 _outgoing_call_count = 4
 
-# The thresholds each connection carries of its own, so four calls are enough for each rule
+# The thresholds each connection has of its own, so four calls are enough for each rule
 _status_code_threshold = 3
 _connection_failures_threshold = 3
 

@@ -29,7 +29,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The definition-specific details every definition may carry - they all travel as opaque attributes.
+# The definition-specific details every definition may have - they all travel as opaque attributes.
 _mtls_fields = (
 
     # Outgoing connections - paths to the PEM files mounted into the container.

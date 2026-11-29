@@ -75,7 +75,7 @@ def _is_allowed_site(source:'SourceFile') -> 'bool':
 
 @cache
 def _get_test_module_paths() -> 'set[str]':
-    """ Returns the path of each Rust file that holds a module only the tests compile.
+    """ Returns the path of each Rust file that contains a module only the tests compile.
     """
     out = get_test_module_paths(get_rust_files())
     return out

@@ -70,7 +70,7 @@ _cid = 'cid-explanation-1'
 # The connection the alerts are about
 _conn_name = 'CRM API'
 
-# The alert the payloads carry - the sweep already made the link absolute
+# The alert the payloads contain - the sweep already made the link absolute
 _alert_id = 1234
 
 # The LLM connection the deployment's alerting config names for explanations
@@ -87,7 +87,7 @@ _llm_reply = json.dumps({
     'remediation': {'action': 'resubmit'},
 })
 
-# What the error events the evidence pack collects carry
+# What the error events the evidence pack collects contain
 _error_data = 'HTTP 503 Service Unavailable'
 
 # The Slack workspace's details
@@ -101,7 +101,7 @@ _teams_client_secret = 'secret-' + CryptoManager.generate_hex_string()
 _teams_team_id = 'team-001'
 _teams_channel_id = 'channel-001'
 
-# The deployment-level email addressing the sweep job's extra carries
+# The deployment-level email addressing the sweep job's extra contains
 _email_to = ['ops@example.com', 'oncall@example.com']
 _email_from = 'zato@example.com'
 
@@ -439,7 +439,7 @@ def object_section(document:'str') -> 'str':
 # ################################################################################################################################
 
 def get_explained_events() -> 'anylist':
-    """ Every alert-explained event the audit log holds.
+    """ Every alert-explained event the audit log contains.
     """
     engine = get_database_engine()
 

@@ -57,7 +57,7 @@
 }
 
 /* The resize grips - one in each bottom corner, drawn into the corner
-   itself so they take no room from what the popup holds */
+   itself so they take no room from what the popup contains */
 .zato-popup-grip {
     position: absolute;
     bottom: 1px;

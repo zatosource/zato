@@ -92,7 +92,7 @@ class GetList(AdminService):
         # .. add custom fields that do not exist in the database ..
         self._add_custom_conn_dict_fields(conn_dict)
 
-        # .. and an object whose type has alert settings carries every one of them, the ones it was
+        # .. and an object whose type has alert settings has every one of them, the ones it was
         # never given at their defaults, so that the Dashboard and enmasse read a complete picture.
         conn_type = conn_dict['type_']
         if conn_type in conn_type_to_alert_type:

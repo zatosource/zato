@@ -102,7 +102,7 @@ class CustomConnectorExporter:
             'name': row['name'],
         }
 
-        # .. inactive definitions carry the flag explicitly, active is the default ..
+        # .. inactive definitions include the flag explicitly, active is the default ..
         if not row['is_active']:
             item['is_active'] = False
 

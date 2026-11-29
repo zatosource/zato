@@ -85,7 +85,7 @@ fn replacement_happens_only_while_the_counter_holds_the_value_read() -> Result<(
     let view = new_view(small_params())?;
     let entry = view.lock_entry(CONNECTION)?;
 
-    // A new counter holds zero
+    // A new counter has the value zero
     assert_eq!(view.lock_counter(entry)?, 0);
     assert!(view.lock_counter_replace(entry, 0, NAME_MARK)?);
     assert_eq!(view.lock_counter(entry)?, NAME_MARK);

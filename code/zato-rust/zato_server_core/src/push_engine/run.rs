@@ -162,7 +162,7 @@ pub fn run_job(pools: &EnginePools, job: &PushJob) -> Vec<RequestOutcome> {
 
         out.push(outcome);
 
-        // What follows a request that was not fully concluded is not sent, so the order of the messages holds
+        // What follows a request that was not fully concluded is not sent, so the order of the messages is preserved
         if !is_concluded {
             break;
         }
@@ -283,7 +283,7 @@ fn send_once(
 
     let (pool, tls_config) = pools.select(target.is_tls, &job.tls, job.tls_generation).map_err(|message| (ErrorKind::TlsConfig, message))?;
 
-    // Empty parts carry nothing to write
+    // Empty parts have nothing to write
     let parts: Vec<&[u8]> = request.parts.iter().map(Vec::as_slice).filter(|part| !part.is_empty()).collect();
     let total_len: usize = parts.iter().map(|part| part.len()).sum();
     let body_len = (!parts.is_empty()).then_some(total_len);

@@ -394,7 +394,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
 # ################################################################################################################################
 
     def _deploy_existing_files(self, directory_path:'str') -> 'None':
-        """ Deploys each file that a new directory holds, once its size is stable. The subdirectories
+        """ Deploys each file that a new directory contains, once its size is stable. The subdirectories
         of the new directory are reported with created events of their own.
         """
         # The directory may have been removed again before its event was handled
@@ -413,7 +413,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         # Get normalized path
         event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
 
-        # The files that a new directory holds when it appears were written before it was watched,
+        # The files that a new directory contains when it appears were written before it was watched,
         # so with inotify no event follows their created event, and they are checked here instead.
         if event.is_directory:
             if not self.is_polling:

@@ -50,7 +50,7 @@ if 0:
 
 _publisher_username = 'test.encoding.publisher'
 
-# A request of the publisher carries a payload of several MiB, escaped as JSON, so the server accepts requests of up to 64 MiB
+# A request of the publisher contains a payload of several MiB, escaped as JSON, so the server accepts requests of up to 64 MiB
 _server_env = {
     'Zato_TCP_Max_Msg_Size': '64',
 }

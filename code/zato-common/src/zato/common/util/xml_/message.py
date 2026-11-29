@@ -55,7 +55,7 @@ if 0:
 # ################################################################################################################################
 
 # The bracket keys that are not XML attributes - one sets a per-node namespace override,
-# the other sets the text of a node that also carries attributes or children.
+# the other sets the text of a node that also has attributes or children.
 _reserved_namespace_key = 'namespace'
 _reserved_text_key = 'text'
 
@@ -63,11 +63,11 @@ _xsi_nil = f'{{{NS.XSI}}}nil'
 _xop_include = f'{{{NS.XOP}}}Include'
 
 # The attribute an element carrying an xop:Include uses to say what media type the referenced part
-# holds. Without it the receiver has only the part's own Content-Type header to go on, and a
+# contains. Without it the receiver has only the part's own Content-Type header to go on, and a
 # receiver that reads the envelope alone - which is what schema-driven tooling does - learns nothing.
 _xmime_content_type = f'{{{NS.XMIME}}}contentType'
 
-# What an MTOM part is declared as when the value handed over is bare bytes. Bytes carry no media
+# What an MTOM part is declared as when the value handed over is bare bytes. Bytes have no media
 # type of their own, and octet-stream is the one answer that is never wrong about opaque data.
 Default_Part_Content_Type = 'application/octet-stream'
 
@@ -243,7 +243,7 @@ class XMLMessage(Message):
 
     def __len__(self) -> 'int':
 
-        # Only children that actually carry content count - the check is the XML-aware one,
+        # Only children that actually have content count - the check is the XML-aware one,
         # so children that hold only text or attributes count as well.
         out = 0
 
@@ -274,7 +274,7 @@ class XMLMessage(Message):
 # ################################################################################################################################
 
 def has_content(message:'XMLMessage') -> 'bool':
-    """ Returns True if a node carries anything worth serializing - text, attributes
+    """ Returns True if a node contains anything worth serializing - text, attributes
     or at least one child with content. Nodes vivified by reads alone have none.
     """
     if message._text is not None:
@@ -292,7 +292,7 @@ def has_content(message:'XMLMessage') -> 'bool':
 # ################################################################################################################################
 
 def _value_has_content(value:'any_') -> 'bool':
-    """ Returns True if a child value carries content - scalars always do because
+    """ Returns True if a child value has content - scalars always do because
     only an assignment can have put them there, nodes are checked recursively.
     """
     if isinstance(value, XMLMessage):
@@ -313,7 +313,7 @@ def _value_has_content(value:'any_') -> 'bool':
 
 def to_plain_dict(message:'XMLMessage') -> 'anydict':
     """ Returns the children of a node as a plain dict, in document order - nested elements become dicts,
-    repeated elements become lists and an element that carries attributes next to its text becomes its text.
+    repeated elements become lists and an element that has attributes next to its text becomes its text.
     Attributes are not part of the dict and nodes without content are left out.
     """
     out = {}
@@ -489,7 +489,7 @@ def _append_child(
             part.data = value
             xop_parts.append(part)
 
-            # The element says what the part it points at holds, so a receiver reading the
+            # The element says what the part it points at contains, so a receiver reading the
             # envelope knows the media type without having to go and look at the part's headers.
             child.set(_xmime_content_type, Default_Part_Content_Type)
 
@@ -565,7 +565,7 @@ def _element_to_node(
 
     for child in element:
 
-        # Comments and processing instructions have non-string tags and carry no data.
+        # Comments and processing instructions have non-string tags and contain no data.
         if not isinstance(child.tag, str):
             continue
 

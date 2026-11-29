@@ -123,7 +123,7 @@ class TestMTLSEdit:
         # .. open the edit dialog ..
         _click_edit_for_row(page, defn['name'])
 
-        # .. verify each field holds the created value.
+        # .. verify each field contains the created value.
         field_map = {
             '#id_edit-name': defn['name'],
             '#id_edit-cert_path': defn['cert_path'],
@@ -175,7 +175,7 @@ class TestMTLSEdit:
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
         assert old_row is None, f'Old name "{defn["name"]}" should be gone after edit'
 
-        # .. and the new row holds the new values.
+        # .. and the new row contains the new values.
         new_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')
         assert new_row is not None, f'Edited name "{edited_name}" should be present'
 

@@ -321,7 +321,7 @@ ProgressLog.prototype.confirmCopied = function() {
     var config = this.config;
     var button = this.copyButton;
 
-    // One element holds one tooltip at a time, and the one from a moment ago may still be on screen.
+    // One element contains one tooltip at a time, and the one from a moment ago may still be on screen.
     if(button._tippy) {
         button._tippy.destroy();
     }

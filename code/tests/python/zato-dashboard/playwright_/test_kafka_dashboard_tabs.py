@@ -149,7 +149,7 @@ def _field_id(form_type:'str', field_name:'str') -> 'str':
 # ################################################################################################################################
 
 def _field_value(page:'Page', form_type:'str', field_name:'str') -> 'str':
-    """ What one field of a dialog currently holds.
+    """ What one field of a dialog currently contains.
     """
     out = page.input_value(f'#{_field_id(form_type, field_name)}')
     return out
@@ -232,7 +232,7 @@ def _get_stored(api_client:'ZatoClient', type_:'str', name:'str') -> 'anydict':
 # ################################################################################################################################
 
 def _routing_rules(page:'Page', form_type:'str') -> 'anylist':
-    """ The routing rules the hidden field of a channel dialog currently holds.
+    """ The routing rules the hidden field of a channel dialog currently contains.
     """
     out = json.loads(_field_value(page, form_type, _consumer.Field_Routing))
     return out

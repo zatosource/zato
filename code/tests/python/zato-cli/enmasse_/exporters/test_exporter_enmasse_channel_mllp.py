@@ -156,7 +156,7 @@ class TestEnmasseChannelMLLPExporter(TestCase):
 
     def test_export_writes_the_destinations_as_a_list(self) -> 'None':
         """ A channel stores its destinations as the JSON text the Dashboard writes, and what an
-        export carries is a list, so a file this export produces reads the way a hand-written one does.
+        export contains is a list, so a file this export produces reads the way a hand-written one does.
         """
         self._setup_test_environment()
 
@@ -193,7 +193,7 @@ class TestEnmasseChannelMLLPExporter(TestCase):
 # ################################################################################################################################
 
     def test_export_omits_the_options_a_destination_does_not_have(self) -> 'None':
-        """ A destination of a type that takes no options carries no options key, there being
+        """ A destination of a type that takes no options has no options key, there being
         nothing for a hand-written file to say about them.
         """
         self._setup_test_environment()

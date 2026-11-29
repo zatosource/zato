@@ -24,7 +24,7 @@ if 0:
 
 _scheduler = FileTransfer.Scheduler
 
-# A connection ID that no connection ever carries
+# A connection ID that no connection ever has
 _missing_conn_id = 987654321
 
 # ################################################################################################################################

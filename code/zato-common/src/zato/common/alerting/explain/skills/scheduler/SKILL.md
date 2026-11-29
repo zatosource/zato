@@ -34,7 +34,7 @@ a partial problem - an object with successes between its failures is not down.
 
 ## Failure modes to consider
 
-The service fails - the error texts carry the same exception over and over. The job runs
+The service fails - the error texts contain the same exception over and over. The job runs
 fine and its service breaks on something - a connection it uses, data it meets, a bug.
 Read the exception text itself and name the service when the text names it.
 

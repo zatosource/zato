@@ -342,7 +342,7 @@ $.fn.zato.audit_log.sources['file-outgoing'] = $.extend({}, defaultPresenter, {
         return rowModel.headline;
     },
 
-    // One event carries the whole conversation with the server - the commands the run sent on one side,
+    // One event contains the whole conversation with the server - the commands the run sent on one side,
     // what the server said back on the other.
     paneKinds: function(_rowModel) {
         return fileOutgoing.config.paneKinds;

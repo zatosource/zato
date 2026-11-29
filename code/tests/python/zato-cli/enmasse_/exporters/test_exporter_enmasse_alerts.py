@@ -290,7 +290,7 @@ class TestAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A connection that moved nothing carries no alerts key at all.
+        """ A connection that moved nothing has no alerts key at all.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
         item = _by_name(exported['sftp'])['enmasse.alerts.export.sftp.3']
@@ -355,7 +355,7 @@ class TestChannelAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A REST channel's alerts mapping carries what the channel was configured away from, in field order,
+        """ A REST channel's alerts mapping contains what the channel was configured away from, in field order,
         durations in seconds, and the flat storage names never reach the file.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
@@ -384,7 +384,7 @@ class TestChannelAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A REST channel that moved nothing carries no alerts key, whatever else it carries.
+        """ A REST channel that moved nothing has no alerts key, whatever else it has.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
         item = _by_name(exported['channel_rest'])['enmasse.alerts.export.channel.2']

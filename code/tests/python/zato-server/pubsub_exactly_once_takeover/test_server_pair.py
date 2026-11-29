@@ -32,9 +32,9 @@ _takeover_timeout = 180
 # ################################################################################################################################
 
 def test_frozen_server_on_postgresql(server_pair:'ServerPair') -> 'None':
-    """ The active server is frozen while its relay holds the last key of a batch, the standby takes over and
+    """ The active server is frozen while its relay retains the last key of a batch, the standby takes over and
     delivers the batch, and the frozen server resumes and finishes the held key, whose commit is rejected.
-    The database holds each output once.
+    The database contains each output once.
     """
     pair = server_pair
 
@@ -43,7 +43,7 @@ def test_frozen_server_on_postgresql(server_pair:'ServerPair') -> 'None':
 
     generation = read_generation(pair.database)
 
-    # The relay of the active server holds the last key of a batch ..
+    # The relay of the active server retains the last key of a batch ..
     TestConfig.base_url = pair.active.base_url
     stage_batch(keys)
 

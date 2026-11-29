@@ -89,7 +89,7 @@
         check('an empty value with the omit flag is omitted', omittedResults.rows[0].omitted === true);
         check('an omitted row writes nothing', omittedResults.output.notes === undefined);
 
-        // A broken expression carries its own error, other rows still run.
+        // A broken expression has its own error, other rows still run.
         var broken = zato.mapper.store.newArtifact();
         broken.mappings.push(makeRow('first', '$number(customer)', ''));
         broken.mappings.push(makeRow('second', 'customer', ''));

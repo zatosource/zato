@@ -359,7 +359,7 @@ class TransportResponse(Response):
 
     def _build_request(self) -> 'any_':
 
-        # A response restored from a pickle carries its request, so only a response received has to build one
+        # A response restored from a pickle contains its request, so only a response received has to build one
         session = cast_('RequestsSession', self._session)
         call = cast_('TransportCall', self._call)
 

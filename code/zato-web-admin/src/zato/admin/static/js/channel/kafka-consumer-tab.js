@@ -170,7 +170,7 @@ $.fn.zato.channel.kafka.consumer_tab.unitField = function(fieldName) {
     return out;
 }
 
-// A stored number as the form holds it, with its unit
+// A stored number as the form stores it, with its unit
 $.fn.zato.channel.kafka.consumer_tab.unitText = function(fieldName) {
 
     var tab = $.fn.zato.channel.kafka.consumer_tab;

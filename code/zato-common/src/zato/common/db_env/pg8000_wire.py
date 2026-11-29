@@ -102,7 +102,7 @@ class PreparedStatement(NamedTuple):
 
 class SocketWire:
     """ The socket of a connection after its startup, collecting the messages written to it until they are flushed
-    in one send, and returning from each read whatever the socket holds, without the buffered file of pg8000 in between.
+    in one send, and returning from each read whatever the socket has, without the buffered file of pg8000 in between.
     """
     __slots__ = ('_socket', '_buffer', 'read1')
 
@@ -238,7 +238,7 @@ def _read(sock:'any_', size:'int') -> 'bytes':
 # ################################################################################################################################
 
 def _receive(self:'any_', needed:'int') -> 'None':
-    """ Reads from the socket of a connection until its buffer holds at least the number of unread bytes given.
+    """ Reads from the socket of a connection until its buffer contains at least the number of unread bytes given.
     Each read returns whatever the socket has, so the replies to several messages arrive in one call.
     """
     # The bytes not read yet are kept ..
@@ -320,7 +320,7 @@ def _execute_simple(self:'any_', statement:'str') -> 'any_':
 
     if statement == _begin_statement:
 
-        # A begin within lock_timeout_begin carries the lock timeout ..
+        # A begin within lock_timeout_begin includes the lock timeout ..
         if (lock_timeout_ms := transaction_lock_timeout_ms.get()) is not None:
             statement = _begin_lock_timeout_statement.format(lock_timeout_ms)
 
@@ -341,7 +341,7 @@ def _execute_simple(self:'any_', statement:'str') -> 'any_':
 def _read_replies(self:'any_', context:'any_') -> 'None':
     """ Reads the reply to a pending begin, if one was written before the statement, then the replies to the statements
     sent before it without their replies being read, and then the reply to the statement. Every reply is read before
-    the first error among them is raised, so that the socket holds no reply of a statement sent before.
+    the first error among them is raised, so that the socket has no reply of a statement sent before.
     """
     first_error = read_deferred(self, None)
 

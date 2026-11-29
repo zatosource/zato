@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The takeover of the Zato database while the previous server is frozen in a transaction that holds the row of the active
+# The takeover of the Zato database while the previous server is frozen in a transaction that locks the row of the active
 # server. The server of an active-standby node ends the session of the frozen server at once, because its node replaced
 # that server before it started this one, while a server without a node waits for the frozen server first.
 
@@ -49,7 +49,7 @@ class ModuleCtx:
     # The variable through which an active-standby node passes its generation to its server
     Env_HA_Generation = 'Zato_HA_Generation'
 
-    # The server that holds the row of the active server in a transaction until its standard input is closed
+    # The server that locks the row of the active server in a transaction until its standard input is closed
     Holder_Path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takeover_holder.py')
 
     # How long the holder may take to take the database over and to report its transaction
@@ -80,7 +80,7 @@ class ModuleCtx:
 
 @dataclass(init=False)
 class FrozenServer:
-    """ A holder whose process is stopped while its transaction holds the row of the active server.
+    """ A holder whose process is stopped while its transaction locks the row of the active server.
     """
     process: 'subprocess.Popen[str]'
     backend_pid: int
@@ -89,7 +89,7 @@ class FrozenServer:
 # ################################################################################################################################
 
 def _read_generation(database:'PubSubDatabase') -> 'int':
-    """ Returns the generation of the active server as the database holds it.
+    """ Returns the generation of the active server as the database stores it.
     """
     connection = connect(database)
 
@@ -126,7 +126,7 @@ def _is_session_present(database:'PubSubDatabase', backend_pid:'int') -> 'bool':
 
 def _freeze_holder(database:'PubSubDatabase', pool_size:'int', ha_generation:'int | None') -> 'FrozenServer':
     """ Starts a holder that takes the database over, at the generation of a node if one is given,
-    and stops its process once its transaction holds the row of the active server.
+    and stops its process once its transaction locks the row of the active server.
     """
     work_dir = tempfile.mkdtemp(prefix=ModuleCtx.Holder_Dir_Prefix)
 
@@ -197,7 +197,7 @@ def _timed_takeover(database:'PubSubDatabase', pool_size:'int', ha_generation:'i
 
 def test_node_takeover_ends_the_frozen_server_at_once(pubsub_database:'PubSubDatabase') -> 'None':
     """ The server of a node takes the database over within Node_Takeover_Limit while the server of the previous
-    generation is frozen in a transaction that holds the row of the active server, and the session of that server is ended.
+    generation is frozen in a transaction that locks the row of the active server, and the session of that server is ended.
     """
     stored_generation = _read_generation(pubsub_database)
     previous_generation = stored_generation + ModuleCtx.Generation_Step

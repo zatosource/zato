@@ -44,8 +44,8 @@ class DocumentInvalidError(Exception):
 # ################################################################################################################################
 
 def required(body:'anydict', name:'str') -> 'any_':
-    """ Returns a field every request of a given kind must carry. A text field arrives stripped,
-    so what is stored is what is read back, and it must carry something.
+    """ Returns a field every request of a given kind must have. A text field arrives stripped,
+    so what is stored is what is read back, and it must contain something.
     """
     if name not in body:
         message = f'Missing required field -> {name}'
@@ -144,11 +144,11 @@ def completion_terms(backend:'RuleSQLBackend', definition_id:'int') -> 'tuple[st
             'comparators': comparators,
         }
 
-        # Choices carry their closed pick list ..
+        # Choices have their closed pick list ..
         if 'values' in attribute:
             term['values'] = attribute['values']
 
-        # .. and ranges carry their domain.
+        # .. and ranges have their domain.
         if 'domain' in attribute:
             term['domain'] = attribute['domain']
 
@@ -233,7 +233,7 @@ def preview_definition(backend:'RuleSQLBackend', definition_id:'int') -> 'tuple[
     record = backend.definitions.get(definition_id)
     document = deserialize_document(record.document)
 
-    # Only documents that carry rule documents have a readable rendered form.
+    # Only documents that contain rule documents have a readable rendered form.
     if Documents_Key in document:
         documents = document[Documents_Key]
         rendered = render_documents(documents)

@@ -46,7 +46,7 @@ class ModuleCtx:
 # ################################################################################################################################
 
 def read_run_states(env:'HAEnvironment') -> 'anydict':
-    """ Returns the run state of each scheduler job as the Zato database that both nodes share holds it.
+    """ Returns the run state of each scheduler job as the Zato database that both nodes share stores it.
     """
     object_type = "'" + SchedulerJobsCtx.Run_State_Object_Type + "'"
     query = f'select name, data from zato_shared_object where object_type = {object_type}'
@@ -117,7 +117,7 @@ def check_no_runs_while_replaced(env:'HAEnvironment', replaced:'Node', boundary:
 # ################################################################################################################################
 
 def check_publications_stored(env:'HAEnvironment', active:'Node', msg_ids:'strlist') -> 'None':
-    """ Checks that the Zato database holds every publication with the given message IDs that the active node acknowledged.
+    """ Checks that the Zato database contains every publication with the given message IDs that the active node acknowledged.
     """
     query = 'select msg_id from pubsub_message'
     rows = read_database_rows(cast_('any_', env), query)

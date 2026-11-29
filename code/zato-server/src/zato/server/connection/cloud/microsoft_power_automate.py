@@ -182,7 +182,7 @@ class MicrosoftPowerAutomateClient:
             # Make sure we have a token to send ..
             self._ensure_token()
 
-            # .. each request carries the API version unless the caller chose one explicitly ..
+            # .. each request includes the API version unless the caller chose one explicitly ..
             query_params = {'api-version': _default.API_Version}
             if params:
                 query_params.update(params)
@@ -369,7 +369,7 @@ class MicrosoftPowerAutomateClient:
 
     def trigger_url(self, url:'str', payload:'anydictnone'=None) -> 'anydictnone':
         """ Runs an instant flow by sending a payload directly to a trigger's callback URL.
-        The URL carries its own authorization so no bearer token is needed.
+        The URL contains its own authorization so no bearer token is needed.
         """
         response = self.session.post(url, json=payload)
 

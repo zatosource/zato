@@ -145,7 +145,7 @@ class SkillPromptsListing(TestCase):
         self.assertTrue(SkillPrompts('', ['invoice-mapping']).has_prompts())
 
     def test_page_holds_names_and_descriptions(self) -> 'None':
-        """ A page carries names and descriptions only - the instructions do not travel here.
+        """ A page contains names and descriptions only - the instructions do not travel here.
         """
         with TemporaryDirectory() as repo_location:
 

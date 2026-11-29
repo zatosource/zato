@@ -76,7 +76,7 @@ class TestConfigAuditLive:
 
     def test_01_create_writes_config_created(self, zato_client:'any_', zato_server:'dict') -> 'None':
         """ Creating a generic connection writes a config-created event -
-        the summary carries the new state and the before side is empty.
+        the summary contains the new state and the before side is empty.
         """
         database_env = zato_server['database_env']
 
@@ -124,7 +124,7 @@ class TestConfigAuditLive:
 
     def test_02_edit_writes_only_the_difference(self, zato_client:'any_', zato_server:'dict') -> 'None':
         """ Editing the connection writes a config-edited event whose summary
-        carries only the fields whose values changed.
+        contains only the fields whose values changed.
         """
         database_env = zato_server['database_env']
 
@@ -160,7 +160,7 @@ class TestConfigAuditLive:
 
     def test_03_delete_writes_config_deleted(self, zato_client:'any_', zato_server:'dict') -> 'None':
         """ Deleting the connection writes a config-deleted event - the summary
-        carries what the connection looked like and the after side is empty.
+        contains what the connection looked like and the after side is empty.
         """
         database_env = zato_server['database_env']
 

@@ -98,7 +98,7 @@ listing.buildRows = function(rows) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The event of one id among the ones the list currently holds, and null for an event
+// The event of one id among the ones the list currently contains, and null for an event
 // that is on a page of its own
 listing.modelById = function(eventId) {
     var out = null;
@@ -115,7 +115,7 @@ listing.modelById = function(eventId) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The action cell holds the link alone - being resubmitted already is a fact about the
+// The action cell contains the link alone - being resubmitted already is a fact about the
 // message, so it stands among the row's other badges, not next to an action
 listing.actionHTML = function(rowModel) {
     var html = '';
@@ -169,7 +169,7 @@ listing.columnCount = function() {
     var columns = listing.columns;
 
     // Where a row stands, when it happened, which way it went and what it was are the four
-    // the list always holds.
+    // the list always contains.
     var out = 4;
 
     if (columns.action) {
@@ -181,7 +181,7 @@ listing.columnCount = function() {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The chips a row carries, which is the first few of the ones the presenter named
+// The chips a row has, which is the first few of the ones the presenter named
 listing.rowChips = function(rowModel) {
     var presenter = $.fn.zato.audit_log.presenterFor(rowModel.raw.source);
 
@@ -261,7 +261,7 @@ listing.rowHTML = function(rowModel) {
 
     var html = '<tr class="' + rowClass + '" data-item-id="' + rowModel.id + '">';
 
-    // The event's own number, the one the address bar carries, so a row points at the same
+    // The event's own number, the one the address bar contains, so a row points at the same
     // event tomorrow as it does now - where it happens to stand in the list does not.
     html += '<td class="audit-log-cell-number">' + rowModel.id + '</td>';
 

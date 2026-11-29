@@ -265,7 +265,7 @@ def reissue_client_material(material:'TLSMaterial', needs_rename:'bool') -> 'str
 def build_tls_material(host:'str', directory:'str'='') -> 'TLSMaterial':
     """ Builds a CA plus a server certificate for the given host and a client certificate,
     writing every artifact to the given directory, or to a fresh temporary one when none is given.
-    The server certificate carries the host both as a DNS name and, for numeric hosts,
+    The server certificate contains the host both as a DNS name and, for numeric hosts,
     as an IP address, so TLS validation passes.
     """
     if not directory:

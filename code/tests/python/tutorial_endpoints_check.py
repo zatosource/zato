@@ -94,7 +94,7 @@ def check_billing_sql() -> 'None':
         if len(rows) != 1:
             raise Exception(f'Billing SQL: expected one row, got {len(rows)}: {rows}')
 
-        # .. and it must carry the balance the tutorial documents.
+        # .. and it must have the balance the tutorial documents.
         row = rows[0]
         if row != _Billing_SQL_Expected:
             raise Exception(f'Billing SQL: unexpected row {row}, expected {_Billing_SQL_Expected}')

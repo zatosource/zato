@@ -233,7 +233,7 @@ class TestEnmasseSecurity(TestCase):
 # ################################################################################################################################
 
     def _get_wss_defs_from_yaml(self) -> 'anylist':
-        """ Returns all the WS-Security definitions the YAML template holds.
+        """ Returns all the WS-Security definitions the YAML template contains.
         """
 
         # Our response to produce
@@ -334,7 +334,7 @@ class TestEnmasseSecurity(TestCase):
         _, _ = self.security_importer.sync_security_definitions(wss_defs, self.session)
 
         # Build an update for the X.509 definition that changes the username
-        # and carries none of the PEM file paths the definition already holds.
+        # and has none of the PEM file paths the definition already stores.
         original = cast_('stranydict', None)
 
         for item in wss_defs:

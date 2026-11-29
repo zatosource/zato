@@ -152,14 +152,14 @@ impl SharedRegion {
         Ok(out)
     }
 
-    /// Replaces the value of the counter of a keyed lock if it still holds the value that the caller read,
+    /// Replaces the value of the counter of a keyed lock if it still has the value that the caller read,
     /// returning whether this call replaced it.
     fn lock_counter_replace(&self, entry: usize, expected: i64, value: i64) -> PyResult<bool> {
         let out = self.view()?.lock_counter_replace(entry, expected, value)?;
         Ok(out)
     }
 
-    /// Returns whether a place holds a ticket of the queue of a keyed lock that the queue still serves.
+    /// Returns whether a place has a ticket of the queue of a keyed lock that the queue still serves.
     fn lock_has_place(&self, entry: usize, place: usize) -> PyResult<bool> {
         let queue = self.lock_place_queue(entry, place)?;
         let out = self.view()?.queue_has_place(queue, place)?;
@@ -173,7 +173,7 @@ impl SharedRegion {
         Ok(out)
     }
 
-    /// Returns whether a place holds a keyed lock, waking the other place when the turn is its own.
+    /// Returns whether a place has acquired a keyed lock, waking the other place when the turn is its own.
     fn lock_poll(&self, entry: usize, place: usize) -> PyResult<bool> {
         let queue = self.lock_place_queue(entry, place)?;
         let (has_turn, other) = self.view()?.queue_poll(queue, place)?;
@@ -182,7 +182,7 @@ impl SharedRegion {
         Ok(has_turn)
     }
 
-    /// Releases a keyed lock that a place holds, waking the place whose turn it is next.
+    /// Releases a keyed lock that a place has acquired, waking the place whose turn it is next.
     fn lock_release(&self, entry: usize, place: usize) -> PyResult<()> {
         let queue = self.lock_place_queue(entry, place)?;
         let turn = self.view()?.queue_release(queue, place)?;

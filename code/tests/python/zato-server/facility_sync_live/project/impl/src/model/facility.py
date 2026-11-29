@@ -241,7 +241,7 @@ class ReferenceIDs:
 
 @dataclass(init=False)
 class FacilityReferences:
-    """ What the current tables say about the IDs a batch of changes carries - each ID to what the target needs.
+    """ What the current tables say about the IDs a batch of changes contains - each ID to what the target needs.
     """
 
     # A patient's or a staff member's ID to the reference the target knows them by.

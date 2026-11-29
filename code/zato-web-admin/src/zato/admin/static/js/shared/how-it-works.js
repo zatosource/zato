@@ -537,7 +537,7 @@ $.fn.zato.how_it_works._onTabSwitch = function(state) {
 $.fn.zato.how_it_works._getActiveTabName = function(container) {
 
     // .. a tab is told apart by its visible panel, not by its button - decision
-    // .. line segments inside a panel carry the same active tab class ..
+    // .. line segments inside a panel have the same active tab class ..
     var panels = container.querySelectorAll('.dashboard-tab-panel');
 
     for (var panelIndex = 0; panelIndex < panels.length; panelIndex++) {

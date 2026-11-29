@@ -70,7 +70,7 @@ _body_kind_by_source = {
     AuditSource.MLLP_Channel: AuditBody.Response,
 }
 
-# The sources whose failed rows may say nothing in their status and carry what happened in an attr instead -
+# The sources whose failed rows may say nothing in their status and store what happened in an attr instead -
 # an outgoing MLLP connection's ack row has the ack's error text as its status, and a message no ack came back
 # for has an empty one, its ack status attr reading `timeout`, so the evidence reads that onto the row.
 _status_attr_by_source = {
@@ -254,7 +254,7 @@ def collect_truncations(engine:'Engine', fact:'stranydict', now:'datetime') -> '
 
 def collect_no_rows(engine:'Engine', fact:'stranydict', now:'datetime') -> 'dictlist':
     """ What a measure that is a sum or a reading rather than a count of failures has for rows - none. A token
-    budget alert's evidence is the count and its split into input and output, both of which the fact carries
+    budget alert's evidence is the count and its split into input and output, both of which the fact contains
     already, and listing every call that added to the sum would say nothing the numbers do not - the same goes
     for a gateway's response volume and for its tool count, which is read off the gateway rather than the log.
     """
@@ -334,7 +334,7 @@ def collect_troubled_runs(engine:'Engine', fact:'stranydict', now:'datetime') ->
 
 def collect_deliveries(engine:'Engine', fact:'stranydict', now:'datetime') -> 'dictlist':
     """ The files the fact's schedule delivered within its window - a delivered event is stored
-    under its connection and carries its schedule's name as an attr.
+    under its connection and has its schedule's name as an attr.
     """
     conditions = [
         is_source(AuditSource.File_Outgoing),

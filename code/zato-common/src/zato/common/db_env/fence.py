@@ -248,7 +248,7 @@ class GenerationGuard:
 
         state = connection.info.get(_state_key)
 
-        # The transaction holds the lock already ..
+        # The transaction has the lock already ..
         if state == _state_locked:
             return
 

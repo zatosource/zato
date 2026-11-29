@@ -74,7 +74,7 @@ def _compute_digest(nonce:'bytes', created:'str', password:'str') -> 'str':
     is computed over the password itself, so checking one means computing the same digest, which
     means having the plaintext - a channel configured for digest cannot store a hash of the password
     the way a password store otherwise would. The digest form protects the password in transit, on a
-    hop that would otherwise carry it in clear, and it does so at the cost of how the password can
+    hop that would otherwise transmit it in clear, and it does so at the cost of how the password can
     be kept at rest. Where that trade is the wrong way round, the text form under TLS keeps the
     password out of the receiver's own storage instead.
     """
@@ -143,7 +143,7 @@ def _verify_digest_password(
     nonce_text = element_text(nonce_element)
     created_text = element_text(created_element)
 
-    # An empty Nonce element carries None rather than text, which decode_base64 cannot take,
+    # An empty Nonce element has None rather than text, which decode_base64 cannot take,
     # so it is refused here as the security failure it is rather than surfacing as a TypeError.
     if not nonce_text:
         raise SOAPSecurityException('Digest token has an empty Nonce')
@@ -232,7 +232,7 @@ def verify_username_token(
     if password_type != expected_type:
         raise SOAPSecurityException('UsernameToken password type is not the configured one')
 
-    # An empty XML element carries None instead of text and this is external input,
+    # An empty XML element has None instead of text and this is external input,
     # so both credentials are normalized to empty strings for the comparisons below.
     username_received = element_text(username_element)
     password_received = element_text(password_element)

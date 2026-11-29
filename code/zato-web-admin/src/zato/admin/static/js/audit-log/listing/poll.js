@@ -11,7 +11,7 @@ var listing = $.fn.zato.audit_log.listing;
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The newest rows carry a fading tint, and a row that arrived on a live refresh puffs once.
+// The newest rows have a fading tint, and a row that arrived on a live refresh puffs once.
 // A page the reader asked for - a search, a page turned, a filter - puffs nothing, because
 // everything on it is new and a whole list blinking says nothing about any of it.
 listing.markNewRows = function() {
@@ -205,7 +205,7 @@ listing.draw = function() {
     // the page at all, the poll filters it out in the database
     listing.visible = listing.rowModels;
 
-    // Which cells a row holds is settled before a single one of them is drawn.
+    // Which cells a row contains is settled before a single one of them is drawn.
     listing.updateColumns();
 
     listing.panes.set_items(listing.visible, listing.detached);
@@ -221,7 +221,7 @@ listing.draw = function() {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The ids of the rows the page keeps hearing about whether or not the next page still holds
+// The ids of the rows the page keeps hearing about whether or not the next page still contains
 // them - the running rows, whose words are still changing, and the selected row, so that new
 // rows pushing it off the page never take the pane away from what is being read.
 listing.watchedIds = function() {

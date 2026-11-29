@@ -214,7 +214,7 @@ class SearchEventsTestCase(TestCase):
         """
         self._insert_arrivals()
 
-        # The arrival carries the patient's MRN as a searchable attribute ..
+        # The arrival has the patient's MRN as a searchable attribute ..
         arrival_id = self._insert_event(
             cid='cid-visit-7',
             source=AuditSource.MLLP_Channel,

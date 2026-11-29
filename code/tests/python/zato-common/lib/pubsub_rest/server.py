@@ -207,7 +207,7 @@ class PubSubServer:
 # ################################################################################################################################
 
     def hold_locks(self, topic_name:'str', row_count:'int', hold_seconds:'float') -> 'None':
-        """ Holds the locks that a cleanup sweep meets for the given time and returns once they are released.
+        """ Takes and keeps the locks that a cleanup sweep meets for the given time and returns once they are released.
         """
         _ = self.invoke(_service_hold_locks, {'topic_name': topic_name, 'row_count': row_count, 'hold_seconds': hold_seconds})
 
@@ -353,7 +353,7 @@ def get_fixture_arguments(
     ) -> 'anydict':
     """ Returns the arguments of create_zato_server_fixture that start the server of a suite. The setup function
     receives the server object and the enmasse definition, to which it adds what the suite needs, and it may set
-    what the server object holds for the time before the server starts and once it is ready.
+    what the server object contains for the time before the server starts and once it is ready.
     """
 
     def _build_config(

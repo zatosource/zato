@@ -39,7 +39,7 @@ const RECONNECT_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
 /// Cipher used when a TLS connection does not specify one explicitly.
 const DEFAULT_CIPHER_SPEC: &str = "ANY_TLS12_OR_HIGHER";
 
-/// Format name of messages that carry an MQRFH2 header.
+/// Format name of messages that have an MQRFH2 header.
 const FORMAT_RF_HEADER_2: &str = "MQHRF2";
 
 /// Environment variable that overrides the IBM MQ client library path.

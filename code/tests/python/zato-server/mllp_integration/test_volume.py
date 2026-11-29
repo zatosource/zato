@@ -254,7 +254,7 @@ def _wait_for_error_route(port:'int') -> 'None':
 # ################################################################################################################################
 
 def _get_audit_counts(zato_client:'AdminClient') -> 'anydict':
-    """ Returns how many events of each kind the audit log holds and the size of the Zato database.
+    """ Returns how many events of each kind the audit log contains and the size of the Zato database.
     """
     out = zato_client.invoke(_audit_counts_service)
     return out
@@ -262,7 +262,7 @@ def _get_audit_counts(zato_client:'AdminClient') -> 'anydict':
 # ################################################################################################################################
 
 def _wait_for_audit_counts(zato_client:'AdminClient', received:'int', acks:'int') -> 'anydict':
-    """ Polls until the audit log holds the expected number of received messages and acknowledgments - the buffered
+    """ Polls until the audit log contains the expected number of received messages and acknowledgments - the buffered
     writer flushes on max-wait, so the tail of a run arrives shortly after it ends.
     """
     deadline = time.monotonic() + _flush_wait_seconds

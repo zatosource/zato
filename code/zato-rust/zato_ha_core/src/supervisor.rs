@@ -28,7 +28,7 @@
 //! because it stopped answering, never answered after its start or exited repeatedly, the supervisor records
 //! the failure in the shared state and clears the mark under one lock, so the label of the pod is removed first.
 //! The supervisor then stops the server and keeps it stopped, the control loop resigns the active role, the lease
-//! lapses and the node holds off its own takeovers. An exit below the exit limit starts the server again.
+//! lapses and the node postpones its own takeovers. An exit below the exit limit starts the server again.
 //!
 //! The supervisor marks the server as running from the moment it commits to a start until the process exited or its
 //! stop completed, and a warm server never sets the mark. On a stop of the node, the label thread removes the label
@@ -615,7 +615,7 @@ fn receives_reparented_processes() -> bool {
 }
 
 /// Reaps the processes of earlier servers that were reparented to this node, except the process `held`
-/// that the supervisor holds.
+/// that the supervisor retains.
 ///
 /// This happens when the node is the first process of a container. An unreaped process keeps its PID,
 /// and the server does not start while its pidfile names a PID that it cannot inspect. A node to which

@@ -41,7 +41,7 @@ _base_middleware = [
 static_url = '/static/'
 
 # The loaders are named here rather than left to APP_DIRS, because Django then wraps them in its
-# caching loader, which holds every compiled screen in memory for the life of a worker process.
+# caching loader, which keeps every compiled screen in memory for the life of a worker process.
 _template_loaders = [
     'django.template.loaders.filesystem.Loader',
     'django.template.loaders.app_directories.Loader',

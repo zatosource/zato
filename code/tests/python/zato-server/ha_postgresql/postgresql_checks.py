@@ -42,7 +42,7 @@ class ModuleCtx:
 # ################################################################################################################################
 
 def read_active_server(env:'HAEnvironment') -> 'tuple[int, str]':
-    """ Returns the pub/sub generation and the owner of the active server as the database holds them.
+    """ Returns the pub/sub generation and the owner of the active server as the database stores them.
     """
     rows = read_rows(cast_('any_', env), 'select generation, owner from zato_active')
     generation, owner = rows[0]
@@ -53,7 +53,7 @@ def read_active_server(env:'HAEnvironment') -> 'tuple[int, str]':
 # ################################################################################################################################
 
 def has_shared_message(env:'HAEnvironment', node:'Node', msg_id:'str') -> 'bool':
-    """ Tells whether the database that both nodes share holds a message, which is the same whichever node is given.
+    """ Tells whether the database that both nodes share contains a message, which is the same whichever node is given.
     """
     rows = read_rows(cast_('any_', env), f"select 1 from pubsub_message where msg_id = '{msg_id}'")
 

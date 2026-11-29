@@ -155,7 +155,7 @@ def test_jwt_wrong_issuer(zato_server:'stranydict') -> 'None':
 
 def test_jwt_claim_mismatch(zato_server:'stranydict') -> 'None':
 
-    # This token carries department=Sales while the definition requires Accounting
+    # This token has department=Sales while the definition requires Accounting
     token = keycloak_.get_token(keycloak_.Client_Sales, keycloak_.Secret_Sales)
     response = _get(zato_server['jwt_url'], token)
 
@@ -216,7 +216,7 @@ def test_jwt_unknown_signing_key(zato_server:'stranydict') -> 'None':
 
 def test_jwt_key_rotation(zato_server:'stranydict') -> 'None':
 
-    # A new realm key means new tokens carry a key ID the server has never cached, which must
+    # A new realm key means new tokens have a key ID the server has never cached, which must
     # trigger a JWKS refetch rather than a permanent rejection - the refetch is held back until
     # the interval that follows the previous fetch has passed.
     keycloak_.rotate_keys()

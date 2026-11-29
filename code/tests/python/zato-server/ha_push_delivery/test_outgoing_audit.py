@@ -29,11 +29,11 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How long the test waits for an invocation that the test holds, in seconds,
+# How long the test waits for an invocation that the test keeps pending, in seconds,
 # which includes the wait of a retry round before the held attempt
 _hold_timeout = 120.0
 
-# The invocation of the failing message that the test holds - its second attempt, after the first one failed
+# The invocation of the failing message that the test keeps pending - its second attempt, after the first one failed
 _second_invocation = 2
 
 # The record of the server about a failure that the subscriber was asked for
@@ -43,7 +43,7 @@ _requested_failure_record = 'Failure requested for key `{}`'
 # ################################################################################################################################
 
 def _assert_calls_recorded(env:'PushEnvironment', key:'str', expected:'int') -> 'None':
-    """ The audit log holds one event for each request with the key that the endpoint received.
+    """ The audit log contains one event for each request with the key that the endpoint received.
     """
     outgoing_count = count_outgoing_requests(key)
     received_count = count_received(env, key)
@@ -54,7 +54,7 @@ def _assert_calls_recorded(env:'PushEnvironment', key:'str', expected:'int') -> 
 # ################################################################################################################################
 
 def _assert_rejected_calls_recorded(env:'PushEnvironment', key:'str', expected:'int') -> 'None':
-    """ The audit log holds one event for each request with the key that the endpoint rejected.
+    """ The audit log contains one event for each request with the key that the endpoint rejected.
     """
     outgoing_count = count_outgoing_requests(key)
     rejected_count = count_rejected(env, key)

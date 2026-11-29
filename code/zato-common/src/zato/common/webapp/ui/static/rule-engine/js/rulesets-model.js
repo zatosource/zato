@@ -103,14 +103,14 @@ var rulesetsModel = {
         data.get(this.config.urls.preview(id), function(payload) {
             var documents = payload.document.documents;
 
-            // A set stored before it ever got a rule carries no documents at all.
+            // A set stored before it ever got a rule has no documents at all.
             if (documents === undefined) { documents = {}; }
 
             var out = [];
             Object.keys(documents).forEach(function(key) {
                 var entry = documents[key];
 
-                // Documents stored before rules could be deactivated carry no flag at all
+                // Documents stored before rules could be deactivated have no flag at all
                 var isActive = entry.is_active !== false;
 
                 out.push({

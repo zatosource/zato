@@ -30,7 +30,7 @@ if 0:
 # A roster of this many customers goes over the pipeline gateways' cap
 _oversized_count = '100'
 
-# The prefix every replacement of the roster's emails carries
+# The prefix every replacement of the roster's emails has
 _email_replacement_prefix = 'REPLACED_EMAIL_'
 
 # A truncated text must never end inside a replacement
@@ -43,7 +43,7 @@ _whole_replacement = re.compile(r'REPLACED_[A-Z_]+\d+')
 _reject_kind_markup = 'markup'
 
 # The detector name and the first stable replacement of the one email
-# the mixed-script record carries
+# the mixed-script record contains
 _detector_email = 'email'
 _email_replacement_first = 'REPLACED_EMAIL_1'
 
@@ -148,7 +148,7 @@ class TestPipelineInterplay:
 
         assert event_data['was_truncated'] is True, event_data
 
-        # The truncated content carries replacements ..
+        # The truncated content contains replacements ..
         text = _helpers.get_result_text(body)
         assert _email_replacement_prefix in text, text
 
@@ -175,7 +175,7 @@ class TestPipelineInterplay:
         text = _helpers.get_result_text(body)
         assert _reject_kind_markup in text, text
 
-        # .. and the audit event carries exactly one rejection kind -
+        # .. and the audit event has exactly one rejection kind -
         # the cap never ran, so no size keys are in the trace.
         assert event_data['reject_kind'] == _reject_kind_markup, event_data
         assert 'tokens_before' not in event_data, event_data

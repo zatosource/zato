@@ -102,7 +102,7 @@ class ConfigRoute:
 # ################################################################################################################################
 
     def _to_config(self, origin_slot:'int', header:'anydict', body:'bytes') -> 'None':
-        """ Sends a message of a worker to the config process, or holds it until the config process reports ready.
+        """ Sends a message of a worker to the config process, or retains it until the config process reports ready.
         """
         config_channel = self.get_config_channel()
 

@@ -2,7 +2,7 @@
 // /////////////////////////////////////////////////////////////////////////////
 //
 // Time slots - the time suggestions menu, the time inputs and the field group helpers.
-// Loads before /static/js/shared/time-slots.js, which holds the constructor.
+// Loads before /static/js/shared/time-slots.js, which contains the constructor.
 //
 // /////////////////////////////////////////////////////////////////////////////
 

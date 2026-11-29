@@ -146,7 +146,7 @@ _expected = {
 # ################################################################################################################################
 
 def _assert_reference(references:'references_dict', kind:'str') -> 'None':
-    """ Fails unless the reference of a service holds what its canonical request must lead to.
+    """ Fails unless the reference of a service contains what its canonical request must lead to.
     """
     expected_input, expected_result = _expected[kind]
     reference = references[kind]
@@ -163,7 +163,7 @@ def _assert_reference(references:'references_dict', kind:'str') -> 'None':
 # ################################################################################################################################
 
 def test_typed(references:'references_dict') -> 'None':
-    """ Every declared type of the typed service converts the value that the request carries.
+    """ Every declared type of the typed service converts the value that the request contains.
     """
     _assert_reference(references, Typed_Target.kind)
 

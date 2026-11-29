@@ -92,7 +92,7 @@ Route_Main   = 'DEMO_HOSPITAL_ADT'
 Route_Lab    = 'DEMO_LAB_ORU'
 Route_Clinic = 'DEMO_CLINIC_ADT'
 
-# Which route each channel's messages carry in MSH-3 - a seeded body is stamped with it,
+# Which route each channel's messages have in MSH-3 - a seeded body is stamped with it,
 # so its history reads the way the live wire would have delivered it
 Routes_By_Channel = {
     Channel_Main:   Route_Main,
@@ -168,10 +168,10 @@ Resubmit_Count = 12
 # that goes through - a two-hop DAG
 Second_Hop_Every = 3
 
-# How many content-viewed records the access log carries
+# How many content-viewed records the access log contains
 View_Count = 40
 
-# Every FHIR pair this many is a save rather than a read - the pair that carries
+# Every FHIR pair this many is a save rather than a read - the pair that has
 # a body to view and a payload a resend can repeat
 FHIR_Save_Every = 3
 
@@ -210,7 +210,7 @@ class SeedConfig:
     # How many days back the traffic reaches
     days:'int' = 7
 
-    # How many messages one day carries on average
+    # How many messages one day has on average
     messages_per_day:'int' = 1200
 
     # How many extra messages the error burst adds
@@ -695,7 +695,7 @@ def _write_messages(
     # Every this many accepted receipts, one goes into the view candidates
     ok_sample_step = 100
 
-    # The parsed attributes of each distinct body - one template's messages all carry
+    # The parsed attributes of each distinct body - one template's messages all have
     # the same searchable attributes, the control id and the stamped facility not being
     # among them, so the parse runs once per template rather than once per message
     attrs_by_template:'intanydict' = {}
@@ -853,7 +853,7 @@ def _write_batch(
     batch_cid = f'{Cid_Prefix}batch-00000001'
     batch_when = now.replace(hour=11, minute=0, second=0, microsecond=0) - timedelta(days=2) + _draw_fraction(rng)
 
-    # The batch header carries the batch's own moment
+    # The batch header has the batch's own moment
     batch_timestamp = _to_hl7_timestamp(batch_when)
     batch_header = 'BHS|^~\\&|DEMO_BATCH|{}|ZATO|ZATO|{}'.format(Batch_Facility, batch_timestamp)
     batch_text = batch_header + '\r' + body + '\rBTS|3'
@@ -1506,7 +1506,7 @@ def seed_demo_data(
     with write_path(Mechanism.Seed):
         _ = call_database(engine, _write_seed, engine, audit_log, out, now, resubmit_sources, alert_rows, planned_views, rng)
 
-    # The final count is what the database actually holds
+    # The final count is what the database actually contains
     statement = select(func.count()).select_from(event_table).where(event_table.c.cid.like(Cid_Prefix + '%'))
 
     with engine.connect() as connection:

@@ -1,7 +1,7 @@
 //! The pool of connections a transport keeps open between requests, per endpoint.
 //!
 //! A request takes the most recently returned connection, the way urllib3's pool hands them out,
-//! and a connection that is returned while the pool already holds as many as its size is closed.
+//! and a connection that is returned while the pool already contains as many as its size is closed.
 
 use std::collections::HashMap;
 

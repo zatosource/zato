@@ -46,7 +46,7 @@ Invoker_Security_Username = 'zato.channel_security_username'
 # ################################################################################################################################
 
 def get_model_snapshot(model:'any_') -> 'stranydict':
-    """ Returns the configuration one ODB model row carries as a flat dict -
+    """ Returns the configuration one ODB model row contains as a flat dict -
     the SQL columns plus everything from the opaque attribute, which is where
     generic objects and connections keep most of their fields.
     """

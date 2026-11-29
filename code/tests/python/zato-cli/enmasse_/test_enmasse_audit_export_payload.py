@@ -42,7 +42,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The key under test and the object types that carry it - every type whose events hold payloads
+# The key under test and the object types that have it - every type whose events hold payloads
 Flag = 'is_audit_export_payload_active'
 
 Object_Types = (
@@ -215,7 +215,7 @@ outgoing_mllp:
 # ################################################################################################################################
 
 class TestEnmasseAuditExportPayloadLive(BaseEnmasseTestCase):
-    """ Live CLI tests for the audit export payload flag - imported for every object type that carries it,
+    """ Live CLI tests for the audit export payload flag - imported for every object type that has it,
     exported only when it is on, and absent from the export of an object that never set it.
     """
 
@@ -324,7 +324,7 @@ class TestEnmasseAuditExportPayloadLive(BaseEnmasseTestCase):
             # .. import one object of each type with the flag on and one without ..
             _ = self.invoke_enmasse(import_path, server_dir=self.zato.server_directory)
 
-            # .. the export carries the flag only where it is on ..
+            # .. the export includes the flag only where it is on ..
             exported = self._export(export_path, suffix)
             self._assert_flag_round_trip(exported, suffix)
 

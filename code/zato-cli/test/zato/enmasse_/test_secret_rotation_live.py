@@ -251,7 +251,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
 
     def _assert_listing_hides(self, service_names:'tuple', request:'anydict', secret_keys:'tuple', *secrets:'str') -> 'None':
         """ Asserts that none of the listing services returns any of the secrets, nor any key a secret is kept under -
-        a listing carries no password in any form, encrypted or not.
+        a listing contains no password in any form, encrypted or not.
         """
         for service_name in service_names:
             response = self.client.invoke(service_name, request)

@@ -1,6 +1,6 @@
 //! Wake-up descriptors of the places of the queues, one `eventfd` per place.
 //!
-//! A write to the descriptor of a place makes it readable in the gevent hub of the process that holds the place,
+//! A write to the descriptor of a place makes it readable in the gevent hub of the process that owns the place,
 //! and writes that arrive before the process reads coalesce into one readiness event.
 
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};

@@ -30,7 +30,7 @@ _output_topic  = 'ha-push-delivery.output'
 class Target(Service):
     """ The subscriber of the input topic. It calls the outgoing REST connection with the key of the message,
     publishes the key to the output topic under the message ID that the message names, if any, and records
-    the outcome of the publication, waits while the test holds the key in the invocation that the message names
+    the outcome of the publication, waits while the test retains the key in the invocation that the message names
     and fails if the message says so.
     """
 

@@ -40,7 +40,7 @@ $.fn.zato.audit_log.sources['config'] = $.extend({}, $.fn.zato.audit_log.sources
 
     headline: function(row) {
 
-        // A view record written by older code carries no actor - then, like any
+        // A view record written by older code has no actor - then, like any
         // other config event, it is read the default way. A record that names
         // no viewed object is read that way too - its own object name is the
         // screen the reading happened on, and a screen is not what was viewed.

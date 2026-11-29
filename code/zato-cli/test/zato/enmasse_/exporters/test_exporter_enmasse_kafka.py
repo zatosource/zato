@@ -102,7 +102,7 @@ class TestEnmasseChannelKafkaExport(TestCase):
             if 'address' in yaml_def:
                 self.assertEqual(exported_def['address'], yaml_def['address'])
 
-        # Only the second connection carries a security definition.
+        # Only the second connection has a security definition.
         self.assertEqual(exported_by_name['enmasse.kafka.channel.2']['security'], 'enmasse.basic_auth.1')
         self.assertEqual(exported_by_name['enmasse.kafka.channel.2']['sasl_mechanism'], 'SCRAM-SHA-512')
         self.assertNotIn('security', exported_by_name['enmasse.kafka.channel.1'])
@@ -177,7 +177,7 @@ class TestEnmasseOutgoingKafkaExport(TestCase):
             if 'address' in yaml_def:
                 self.assertEqual(exported_def['address'], yaml_def['address'])
 
-        # Only the second connection carries a security definition.
+        # Only the second connection has a security definition.
         self.assertEqual(exported_by_name['enmasse.kafka.outgoing.2']['security'], 'enmasse.bearer_token.1')
         self.assertEqual(exported_by_name['enmasse.kafka.outgoing.2']['sasl_mechanism'], 'OAUTHBEARER')
         self.assertNotIn('security', exported_by_name['enmasse.kafka.outgoing.1'])

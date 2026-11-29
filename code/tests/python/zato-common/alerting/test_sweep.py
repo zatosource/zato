@@ -169,7 +169,7 @@ def _seed_outcome(audit_log:'AuditLog', cid:'str', outcome:'str', *, object_name
 
 def _seed_exchange(audit_log:'AuditLog', source:'str', cid:'str') -> 'None':
     """ Stores the failed request/response pair an outgoing connection leaves behind, the way
-    its wrapper writes it - the request half goes out fine, the response half carries the failure.
+    its wrapper writes it - the request half goes out fine, the response half contains the failure.
     """
     _ = audit_log.insert(source, AuditEvent.Request_Sent, _connection_name, cid=cid, outcome=AuditOutcome.OK)
     _ = audit_log.insert(source, AuditEvent.Response_Received, _connection_name, cid=cid, outcome=AuditOutcome.Error)
@@ -335,7 +335,7 @@ class TestRunSweep:
 
     def test_a_ruleset_the_llm_explains_hands_its_alerts_to_the_explain_service(self) -> 'None':
         """ With the ruleset's explain_with_llm key on, the match goes to the explain service
-        instead of the rule's own action - the payload carries the action and the deployment
+        instead of the rule's own action - the payload contains the action and the deployment
         defaults so the service can run that action itself once the LLM has spoken.
         """
         audit_log = AuditLog(_server_name)
@@ -886,7 +886,7 @@ class TestObjectSettings:
         object_settings = _new_object_settings(warning_failures=1, use_llm=True, llm_connection=_settings_llm_name)
         rules_text = _window_rules_text.format(window_seconds=86400)
 
-        # The ruleset does not explain its alerts - the documents carry no key at all ..
+        # The ruleset does not explain its alerts - the documents have no key at all ..
         result, recorder = _run_settings_sweep(engine, audit_log, now, rules_text, 'cid-settings-llm-on', object_settings)
 
         assert result.raised_count == 2
@@ -902,7 +902,7 @@ class TestObjectSettings:
         assert service == Alerting.Service_Explain
         assert payload['object_name'] == _settings_object_name
 
-        # The payload carries the object's own LLM connection and everything the evidence is collected from -
+        # The payload contains the object's own LLM connection and everything the evidence is collected from -
         # the object's own threshold stands in for the rule's default.
         assert payload['action_config'][LLM_Connection_Config_Key] == _settings_llm_name
         assert payload['fact']['object_name'] == _settings_object_name
@@ -1117,7 +1117,7 @@ class TestFindingLinks:
         assert result.raised_count == 1
         assert len(recorder.invocations) == 1
 
-        # The notification carries a full address - the dashboard first, the page's path after it
+        # The notification contains a full address - the dashboard first, the page's path after it
         link = recorder.invocations[0][1]['link']
         assert link == (
             f'https://dashboard.example.com/zato/audit-log/?source=email-smtp'

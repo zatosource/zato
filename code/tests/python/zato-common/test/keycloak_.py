@@ -51,24 +51,24 @@ Realm_Other = 'zato-test-other'
 Audience_Main  = 'zato-test-audience'
 Audience_Other = 'zato-other-audience'
 
-# The claim the test clients carry and its per-client values
+# The claim the test clients have and its per-client values
 Claim_Department      = 'department'
 Department_Accounting = 'Accounting'
 Department_Sales      = 'Sales'
 
-# A client whose tokens carry the main audience and the Accounting department claim
+# A client whose tokens contain the main audience and the Accounting department claim
 Client_Accounting = 'zato-test-accounting'
 Secret_Accounting = 'zato-test-secret-accounting'
 
-# A client whose tokens carry the main audience and the Sales department claim
+# A client whose tokens contain the main audience and the Sales department claim
 Client_Sales = 'zato-test-sales'
 Secret_Sales = 'zato-test-secret-sales'
 
-# A client whose tokens carry a different audience
+# A client whose tokens contain a different audience
 Client_Wrong_Audience = 'zato-test-wrong-audience'
 Secret_Wrong_Audience = 'zato-test-secret-wrong-audience'
 
-# A client whose tokens carry the main audience but no department claim at all
+# A client whose tokens contain the main audience but no department claim at all
 Client_No_Department = 'zato-test-no-department'
 Secret_No_Department = 'zato-test-secret-no-department'
 
@@ -259,7 +259,7 @@ def _ensure_container_running() -> 'str':
             out = f'http://localhost:{port}'
             _wait_until_ready(out)
 
-        # .. otherwise a new one is created, and once it answers, Docker holds its port,
+        # .. otherwise a new one is created, and once it answers, Docker has bound its port,
         # which the container keeps after this process exits.
         else:
             reservation = _create_container(container_name)
@@ -564,7 +564,7 @@ def provision_jwt_client(
 def _provision(admin_token:'str') -> 'None':
     """ Creates the realms and clients the live tests expect. Safe to run repeatedly.
     """
-    # The main realm holds most of the test clients ..
+    # The main realm contains most of the test clients ..
     _ensure_realm(admin_token, Realm_Main)
 
     _ensure_client(admin_token, Realm_Main, Client_Accounting, Secret_Accounting, Audience_Main,
@@ -583,7 +583,7 @@ def _provision(admin_token:'str') -> 'None':
     _ensure_client(admin_token, Realm_Main, Client_Expires_In_Session, Secret_Expires_In_Session, Audience_Main,
         department=Department_Accounting, token_lifespan=In_Session_Token_Lifespan)
 
-    # .. and the second realm exists only so its tokens carry a different issuer.
+    # .. and the second realm exists only so its tokens have a different issuer.
     _ensure_realm(admin_token, Realm_Other)
 
     _ensure_client(admin_token, Realm_Other, Client_Other_Realm, Secret_Other_Realm, Audience_Main)

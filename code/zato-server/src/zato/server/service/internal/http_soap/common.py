@@ -86,7 +86,7 @@ _outgoing_only_sec_types = (SEC_DEF_TYPE.NTLM, SEC_DEF_TYPE.SPNEGO)
 # ################################################################################################################################
 
 def _is_declarative(input:'Bunch') -> 'bool':
-    """ Returns True if this connection carries the declarative invocation profile,
+    """ Returns True if this connection has the declarative invocation profile,
     i.e. it is an outgoing REST or SOAP connection.
     """
     if input.connection != CONNECTION.OUTGOING:
@@ -421,7 +421,7 @@ class _CreateEdit(AdminService, _HTTPSOAPService):
 # ################################################################################################################################
 
     def _preprocess_security_groups(self, input, skip_opaque):
-        """ Turns whatever security groups the input carries into a list of their IDs, or into None
+        """ Turns whatever security groups the input contains into a list of their IDs, or into None
         when the input did not mention them at all.
         """
         # This will contain only IDs
@@ -490,7 +490,7 @@ class _CreateEdit(AdminService, _HTTPSOAPService):
 
     def _encrypt_own_password(self, input):
         """ Encrypts the object's own password unless it is encrypted already. This is the password
-        that a channel or connection carries itself, not the one of a security definition it points to.
+        that a channel or connection has itself, not the one of a security definition it points to.
         """
         if password := input.get('password'):
             if not password.startswith(SECRETS.PREFIX):

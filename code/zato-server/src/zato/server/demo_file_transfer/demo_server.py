@@ -37,7 +37,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The configuration holds passwords, so it is readable to its owner only
+# The configuration contains passwords, so it is readable to its owner only
 _config_mode = 0o600
 
 # The keys of the configuration that hold the three ports, in the order they are picked in

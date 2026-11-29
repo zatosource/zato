@@ -311,7 +311,7 @@ def wait_for_queue_empty(
 # ################################################################################################################################
 
 def get_audit_events(cid:'str', event_type:'strnone'=None) -> 'anylist':
-    """ The events the audit log holds under one correlation id, oldest first, each with its payload under data.
+    """ The events the audit log contains under one correlation id, oldest first, each with its payload under data.
     """
     engine = get_database_engine()
 
@@ -335,7 +335,7 @@ def get_audit_events(cid:'str', event_type:'strnone'=None) -> 'anylist':
 # ################################################################################################################################
 
 def get_audit_attrs(event_id:'int') -> 'strdict':
-    """ The attributes one audit event carries, by name.
+    """ The attributes one audit event has, by name.
     """
     engine = get_database_engine()
 
@@ -354,7 +354,7 @@ def get_audit_attrs(event_id:'int') -> 'strdict':
 # ################################################################################################################################
 
 def get_audit_bodies(event_id:'int') -> 'strdict':
-    """ The bodies one audit event carries, by their kind.
+    """ The bodies one audit event has, by their kind.
     """
     engine = get_database_engine()
 

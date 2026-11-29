@@ -59,7 +59,7 @@ _batch_with_one_message = (
     b'\rBTS|1'
 )
 
-# What the sender is told when its batch holds no message
+# What the sender is told when its batch contains no message
 _no_message_error_text = 'Batch contains no MSH segment'
 
 # The loggers that report a batch with no message, a batch that matched no channel and a refused sender,
@@ -173,7 +173,7 @@ def _get_events(event_type:'str') -> 'dictlist':
 class TestWhatABatchLeavesBehind:
 
     def test_a_batch_with_no_message_in_it_is_answered(self) -> 'None':
-        """ The sender waiting on an acknowledgment is told the batch holds nothing, rather than being
+        """ The sender waiting on an acknowledgment is told the batch contains nothing, rather than being
         left with a connection that goes quiet - with the reason, this channel returning errors.
         """
         server, router, callback = _new_server(RouteSettings(should_parse_on_input=False, should_return_errors=True))

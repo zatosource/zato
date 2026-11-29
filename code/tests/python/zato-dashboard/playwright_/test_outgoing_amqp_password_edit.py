@@ -103,7 +103,7 @@ def _assert_stored_password(server_dir:'str', model:'any_', name:'str', expected
 # ################################################################################################################################
 
 def _assert_page_hides(page:'Page', base_url:'str', page_url:'str', *passwords:'str') -> 'None':
-    """ Reloads a page and asserts that its HTML carries no password in any form.
+    """ Reloads a page and asserts that its HTML contains no password in any form.
     """
     navigate_to_page(page, base_url, page_url)
     html = page.content()

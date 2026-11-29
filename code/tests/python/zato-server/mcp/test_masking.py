@@ -171,7 +171,7 @@ class TestMaskingInToolsCall(TestCase):
         text = serialize_service_response(handler, {'contact': 'jane@example.com', 'note': 'jane@example.com'}, trace)
         response = loads(text)
 
-        # The masked field holds the masking value, not a PII replacement ..
+        # The masked field contains the masking value, not a PII replacement ..
         self.assertEqual(response['contact'], Masked_Value)
 
         # .. and PII removal found only the value masking left in place.

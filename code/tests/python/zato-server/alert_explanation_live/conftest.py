@@ -359,7 +359,7 @@ def _wait_for_tcp_port(port:'int', timeout:'int'=_redis_wait_timeout) -> 'None':
 
 @pytest.fixture(autouse=True, scope='session')
 def quiet_when_traced() -> 'None':
-    """ With the trace on, the screen carries the exchanges alone - the tracebacks the probe
+    """ With the trace on, the screen shows the exchanges alone - the tracebacks the probe
     logs about the failures it is meant to produce and gevent's fork warnings stay off it.
     """
     if not is_trace_on():

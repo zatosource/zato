@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# Repeating one recorded FHIR call out of the method, the path and the query string the row carries.
+# Repeating one recorded FHIR call out of the method, the path and the query string the row contains.
 
 # stdlib
 from http.client import BAD_REQUEST, OK
@@ -73,7 +73,7 @@ class _Connections:
 # ################################################################################################################################
 
 def _get_stored_call() -> 'stranydict':
-    """ The document the one request-sent row of the log carries.
+    """ The document the one request-sent row of the log contains.
     """
     engine = get_database_engine()
 

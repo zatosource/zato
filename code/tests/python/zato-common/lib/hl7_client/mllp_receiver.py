@@ -210,7 +210,7 @@ class MLLPReceiver:
         self.ack_note = ack_note
         self.host = host
 
-        # What every acknowledgment this receiver sends carries in MSA-1
+        # What every acknowledgment this receiver sends has in MSA-1
         self.ack_code = ack_code
 
         # A certificate turns TLS on, an authority on top of it turns the verification of the sender on too

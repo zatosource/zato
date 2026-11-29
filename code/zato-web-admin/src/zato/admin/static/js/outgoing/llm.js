@@ -173,7 +173,7 @@ $.fn.zato.outgoing.llm.init_model_select = function(form_type) {
     var select = $('#llm-model-select-' + form_type);
     var input = $.fn.zato.outgoing.llm.get_model_input(form_type);
 
-    // The options show the friendly names but carry the wire ids the input receives
+    // The options show the friendly names but store the wire ids the input receives
     $.each($.fn.zato.outgoing.llm.models, function(ignored, model) {
         select.append($('<option/>').attr('value', model.id).text(model.name));
     });

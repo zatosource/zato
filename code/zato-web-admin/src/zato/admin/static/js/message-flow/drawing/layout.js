@@ -209,7 +209,7 @@ drawing.canvas = function() {
 };
 
 // /////////////////////////////////////////////////////////////////////////////
-// The SVG helpers the kit's primitives do not carry - groups, elbowed paths,
+// The SVG helpers the kit's primitives do not include - groups, elbowed paths,
 // right-pointing arrowheads and chips
 // /////////////////////////////////////////////////////////////////////////////
 

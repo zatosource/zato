@@ -125,7 +125,7 @@ def get_receipt_key(key:'str', subscriber_name:'str') -> 'str':
 class Publisher:
     """ An API client that publishes messages under its own keys, one after another, as fast as the server confirms them.
     Each message has its key as the message ID, so a request sent again after an error stores nothing new.
-    Each message carries the next of the documents of the run, starting from the offset of the publisher.
+    Each message contains the next of the documents of the run, starting from the offset of the publisher.
     """
 
     def __init__(

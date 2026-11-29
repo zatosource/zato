@@ -62,7 +62,7 @@ class ModuleCtx:
     # Where the container reads installation media that it does not download itself
     Custom_ISO_Path = '/boot.iso'
 
-    # The directory in the container storage that holds a download in progress
+    # The directory in the container storage that contains a download in progress
     Download_Dir = 'tmp'
 
     # The suffix of the file that marks a download as incomplete

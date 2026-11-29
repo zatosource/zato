@@ -30,7 +30,7 @@ if 0:
 
 class ModuleCtx:
 
-    # The file in the storage directory of a version that holds the memory and device state of its guest,
+    # The file in the storage directory of a version that stores the memory and device state of its guest,
     # saved once the agent runs and the layout is applied
     State_Name = 'ready.state'
 
@@ -52,7 +52,7 @@ class ModuleCtx:
     # The script that saves the state, run by the Python of the image
     Save_Script = Path(__file__).parent / 'qmp_save.py'
 
-    # The file in a container that holds the console output of the firmware, which the boot watch of the image reads
+    # The file in a container that stores the console output of the firmware, which the boot watch of the image reads
     Boot_Log = '/run/shm/qemu.pty'
 
     # The console line that the firmware of a guest writes when it hands control to the Windows boot manager. A guest

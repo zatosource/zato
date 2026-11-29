@@ -75,7 +75,7 @@ class HubRefused(Exception):
 # ################################################################################################################################
 
 def _has_active_gateways(gateways:'strdictlist') -> 'bool':
-    """ Whether any of the gateways given is active. Only an active gateway carries traffic through the hub.
+    """ Whether any of the gateways given is active. Only an active gateway transmits traffic through the hub.
     """
     for gateway in gateways:
         if gateway['is_active']:

@@ -62,7 +62,7 @@ class ModuleCtx:
     # The isolation level under which each statement commits on its own
     Autocommit = 'AUTOCOMMIT'
 
-    # How many rows of a bulk seed one statement carries
+    # How many rows of a bulk seed one statement contains
     Bulk_Batch_Size = 50_000
 
 # ################################################################################################################################

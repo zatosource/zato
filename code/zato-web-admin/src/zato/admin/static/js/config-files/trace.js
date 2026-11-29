@@ -1,10 +1,10 @@
 // Config files kit - what a part of the drawing stands for in the file itself.
 //
-// Every code and the value in the drawing carries the lines of the file it was drawn off,
+// Every code and the value in the drawing has the lines of the file it was drawn off,
 // so resting on one washes those lines over in the file - the answer and the file it was
-// read out of are then read as the one thing. A code carries the one line it came off, so
-// a table that holds the same key twice is drawn as two codes that point at a line each,
-// while the value carries every line that holds it.
+// read out of are then read as the one thing. A code has the one line it came off, so
+// a table that contains the same key twice is drawn as two codes that point at a line each,
+// while the value has every line that contains it.
 //
 // A group of the drawing is a table of the file, so resting on the box or on the name over
 // it washes the whole of that table over, exactly as resting on the number of the line its
@@ -192,7 +192,7 @@ trace.stop = function() {
 // ////////////////////////////////////////////////////////////////////////
 
 // The line whose turn it is, brought on screen and washed over. The wash is held, so the
-// file being scrolled to it carries it along instead of taking it away.
+// file being scrolled to it moves it along instead of taking it away.
 trace.show = function() {
 
     var state = trace.state;

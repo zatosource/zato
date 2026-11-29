@@ -318,7 +318,7 @@ class PubSubCleanup:
             # Each batch is its own transaction so other work interleaves between the batches.
             with self.engine.begin() as connection:
 
-                # The next releases, without those that another sweep holds ..
+                # The next releases, without those that another sweep has locked ..
                 query = select(released_payload_table.c.id, released_payload_table.c.payload_id)
                 query = query.order_by(released_payload_table.c.id)
                 query = query.limit(batch_size)
@@ -390,7 +390,7 @@ class PubSubCleanup:
 # ################################################################################################################################
 
     def _sweep_over_cap_traces(self) -> 'int':
-        """ Deletes the oldest delivered-message traces of each topic that holds
+        """ Deletes the oldest delivered-message traces of each topic that has
         more of them than the per-topic cap allows. Returns how many traces were deleted.
         """
         batch_size = get_batch_size()

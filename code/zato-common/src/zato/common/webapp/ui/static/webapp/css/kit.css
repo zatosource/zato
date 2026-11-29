@@ -177,8 +177,8 @@
 /* ---------------------------------------------------------- */
 
 /* The caret of a field stands where the text of it begins, which is where the browser's own
-   placeholder would be as well, so the hint is written beside the caret instead - it carries the
-   text a field is wrapped with and it goes as soon as the field holds anything. */
+   placeholder would be as well, so the hint is written beside the caret instead - it shows the
+   text a field is wrapped with and it goes as soon as the field contains anything. */
 .rule-engine-ui .field {
     position: relative;
     display: flex;
@@ -464,7 +464,7 @@
 /* ---------------------------------------------------------- */
 
 /* The standard link face - the page's own ink with a dashed rule under it, the accent on
-   hover. On an anchor that also carries an icon, put it on the span holding the text. */
+   hover. On an anchor that also has an icon, put it on the span holding the text. */
 .rule-engine-ui .link {
     color: var(--text);
     text-decoration: none;
@@ -489,7 +489,7 @@
 /* Shared - problems panel                                    */
 /* ---------------------------------------------------------- */
 
-/* The split bar above the panel carries the dividing line, the panel
+/* The split bar above the panel has the dividing line, the panel
    itself brings no border of its own to it - and a panel snapped shut
    to no height at all must show nothing, its head included */
 .rule-engine-ui .problems-panel {

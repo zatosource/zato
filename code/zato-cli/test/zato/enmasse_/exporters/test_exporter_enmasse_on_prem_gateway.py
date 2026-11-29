@@ -43,7 +43,7 @@ _Section = 'on_prem_gateway'
 # The prefix the fixture's own gateways go by
 _Name_Prefix = 'enmasse.'
 
-# Everything an exported gateway carries
+# Everything an exported gateway contains
 _Exported_Keys = ['hosts', 'is_active', 'is_key_reset_required', 'name']
 
 _Default_Is_Key_Reset_Required = On_Prem_Gateway.Default.Is_Key_Reset_Required

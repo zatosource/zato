@@ -41,7 +41,7 @@ Default_SSL = False
 Default_SSL_Verify = True
 
 # How many connections the Redis client of one process opens at most,
-# each greenlet that issues a command holds one of them until the reply arrives
+# each greenlet that issues a command occupies one of them until the reply arrives
 Default_Pool_Size = 100
 
 # How long a greenlet waits for a connection while every connection of the pool is in use, in seconds
@@ -52,7 +52,7 @@ Default_Pool_Timeout = 20
 
 def _get_section_value(section:'any_', key:'str', default:'any_') -> 'any_':
     """ Returns one key from a [redis] configuration section, falling back to the default
-    when the key is absent or empty - sections written by older releases do not carry
+    when the key is absent or empty - sections written by older releases do not have
     the newer keys at all.
     """
     value = section.get(key)

@@ -36,7 +36,7 @@ logger = logging.getLogger('zato.test.ha_postgresql_kubernetes.faults')
 
 class ModuleCtx:
 
-    # The chain of iptables in a node container that holds the rules of a partition
+    # The chain of iptables in a node container that contains the rules of a partition
     Chain = 'ZATO-HA-TEST'
 
     # The chains that jump to it
@@ -51,7 +51,7 @@ class ModuleCtx:
     # The name of the worker process of the Zato server
     Worker_Process = 'zato-worker'
 
-    # The scopes of a freeze - the process group of the command of the server that the node started, which holds
+    # The scopes of a freeze - the process group of the command of the server that the node started, which contains
     # the arbiter, the worker and the scheduler, or the worker alone
     Scope_Group = 'group'
     Scope_Worker = 'worker'
@@ -154,7 +154,7 @@ def get_server_pids(pod_name:'str') -> 'intset':
     """ Returns the PIDs of the processes of the Zato server that run in a pod, the warm server of a standby included.
     """
     # pgrep exits with a non-zero code and prints nothing when it finds no process. The pattern does not match itself,
-    # so the shell that runs pgrep, whose command line holds the pattern, is not listed.
+    # so the shell that runs pgrep, whose command line contains the pattern, is not listed.
     output = _exec_shell(pod_name, f'pgrep -f {ModuleCtx.Server_Process_Pattern}', check=False)
 
     out = {int(line) for line in output.split()}

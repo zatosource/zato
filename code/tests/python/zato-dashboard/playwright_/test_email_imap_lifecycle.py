@@ -161,7 +161,7 @@ class TestEmailIMAPLifecycle:
 
         _create_connection(page, name, _scheduler.InvokeWith.EachAttachment)
 
-        # .. the row's hidden cells carry the each-attachment mode ..
+        # .. the row's hidden cells contain the each-attachment mode ..
         row_text = _get_row_hidden_text(page, name)
         assert _scheduler.InvokeWith.EachAttachment in row_text, f'Expected each-attachment mode in row, got: "{row_text}"'
 
@@ -183,7 +183,7 @@ class TestEmailIMAPLifecycle:
         _ = page.select_option('#id_edit-scheduler_invoke_with', _scheduler.InvokeWith.Message)
         _submit_edit_form(page)
 
-        # .. the row now carries the message mode ..
+        # .. the row now has the message mode ..
         row_text = _get_row_hidden_text(page, name)
         assert _scheduler.InvokeWith.Message in row_text, f'Expected the message mode in row, got: "{row_text}"'
 

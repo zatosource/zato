@@ -30,7 +30,7 @@ _any_port = 0
 _header_msg_id = 'HTTP_X_ZATO_MSG_ID'
 _header_attempt = 'HTTP_X_ZATO_DELIVERY_ATTEMPT'
 
-# The keys of an envelope that identify the message and its attempt, which a push of several messages carries
+# The keys of an envelope that identify the message and its attempt, which a push of several messages includes
 # in each envelope rather than in the headers.
 _envelope_msg_id = 'msg_id'
 _envelope_attempt = 'delivery_attempt'

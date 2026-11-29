@@ -27,7 +27,7 @@ def test_redis_plain() -> 'None':
 # ################################################################################################################################
 
 def test_redis_section_defaults() -> 'None':
-    """ A [redis] section written by an older release carries none of the newer keys -
+    """ A [redis] section written by an older release has none of the newer keys -
     normalizing it must fill in the defaults, which describe a plain localhost server.
     """
     section = {

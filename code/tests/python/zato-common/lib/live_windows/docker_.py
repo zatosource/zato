@@ -32,7 +32,7 @@ def run_docker(command:'list[str]') -> 'subprocess.CompletedProcess[str]':
 # ################################################################################################################################
 
 def remove_directory(path:'Path', image:'str') -> 'None':
-    """ Removes a directory that holds files a container created as root, through a short-lived container of the same image.
+    """ Removes a directory that contains files a container created as root, through a short-lived container of the same image.
     """
     command = [
         'docker', 'run', '--rm',

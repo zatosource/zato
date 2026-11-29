@@ -72,7 +72,7 @@ class MicrosoftFabricTables(MicrosoftFabricSQL):
         Returns the address the operation can be tracked at, e.g. with wait_for_operation.
         """
 
-        # CSV files carry their own options, other formats only need their name.
+        # CSV files have their own options, other formats only need their name.
         if file_format == 'Csv':
             format_options = {'format': 'Csv', 'header': header, 'delimiter': delimiter}
         else:

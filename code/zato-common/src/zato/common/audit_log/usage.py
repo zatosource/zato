@@ -78,7 +78,7 @@ _usage_event_by_source = {
 # The covered sources in their display order - what the page's source filter offers
 Usage_Sources = tuple(_usage_event_by_source)
 
-# The report's outgoing sources, whose rows carry no caller of their own
+# The report's outgoing sources, whose rows have no caller of their own
 _outgoing_sources = {AuditSource.REST_Outgoing, AuditSource.MLLP_Outgoing, AuditSource.FHIR}
 
 # The CSV headers of the usage table, matching the columns the page renders

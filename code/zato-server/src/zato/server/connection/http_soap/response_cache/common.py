@@ -89,7 +89,7 @@ def parse_cache_control(value:'str') -> 'strlist':
         directive = parts[0]
         directive = directive.strip()
 
-        # .. and empty tokens carry no directive at all.
+        # .. and empty tokens contain no directive at all.
         if directive:
             out.append(directive)
 

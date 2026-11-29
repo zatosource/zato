@@ -87,7 +87,7 @@ def _get_run_row(event_id:'intnone') -> 'any_':
 # ################################################################################################################################
 
 def _wait_for_entries(event_id:'intnone', entries:'int') -> 'any_':
-    """ Waits until the run's row carries the given entry count in its data and returns the row.
+    """ Waits until the run's row has the given entry count in its data and returns the row.
     """
     deadline = monotonic() + _progress_wait_seconds
 
@@ -322,7 +322,7 @@ def test_a_deleting_schedule_says_so_in_the_ack(tmp_path:'any_') -> 'None':
 # ################################################################################################################################
 
 def test_the_read_carries_a_checksum(tmp_path:'any_') -> 'None':
-    """ The read event carries a SHA-256 digest of the bytes as a searchable attribute.
+    """ The read event has a SHA-256 digest of the bytes as a searchable attribute.
     """
     with audit_db_env():
 

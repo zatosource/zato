@@ -138,7 +138,7 @@ class TestExplainLiveGatewayMCP:
 
         _assert_sound_explanation(by_rule[_invalid_calls_rule], _invalid_words)
 
-        # .. the repeated calls name the session and the tool the fact carries, the six calls as the evidence ..
+        # .. the repeated calls name the session and the tool the fact contains, the six calls as the evidence ..
         repeated_evidence = by_rule[_repeated_calls_rule]['evidence']
 
         assert f'repeat_call_tool = {_tool_name}' in repeated_evidence
@@ -196,7 +196,7 @@ _repeat_calls_threshold = 5
 _invalid_calls_rule = 'Invalid_Tool_Calls'
 _repeated_calls_rule = 'Repeated_Calls'
 
-# What every MCP request carries and how long one may take, in seconds
+# What every MCP request includes and how long one may take, in seconds
 _content_type = 'application/json'
 _accept = 'application/json, text/event-stream'
 _protocol_version = '2025-06-18'

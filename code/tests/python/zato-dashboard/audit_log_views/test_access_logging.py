@@ -52,7 +52,7 @@ _conn_name = 'test.access.logging'
 # Who is logged into the dashboard in these tests
 _username = 'dashboard.reader'
 
-# The file the viewed event carries
+# The file the viewed event refers to
 _pdf_name = 'referral.pdf'
 _pdf_type = 'application/pdf'
 _pdf_content = b'%PDF-1.4 referral'
@@ -87,7 +87,7 @@ def _event_to_view() -> 'envgen':
 # ################################################################################################################################
 
 def _get_view_events() -> 'any_':
-    """ The content-viewed rows the access log holds, with their attributes, oldest first.
+    """ The content-viewed rows the access log contains, with their attributes, oldest first.
     """
     engine = get_database_engine()
 

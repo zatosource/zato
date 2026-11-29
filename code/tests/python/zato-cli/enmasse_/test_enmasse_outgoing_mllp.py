@@ -159,7 +159,7 @@ class TestEnmasseOutgoingMLLPLive(BaseEnmasseTestCase):
             self.assertEqual(connections_by_name[connection_3_name]['tls_cert_path'], '/path/to/client.pem')
             self.assertEqual(connections_by_name[connection_3_name]['tls_key_path'], '/path/to/client.key')
 
-            # .. the alerts mapping carries what moved off the defaults and nothing else, last among the fields ..
+            # .. the alerts mapping contains what moved off the defaults and nothing else, last among the fields ..
             connection_4 = connections_by_name[connection_4_name]
             self.assertEqual(connection_4['alerts'], {
                 'ack_codes': 'AR, CR',

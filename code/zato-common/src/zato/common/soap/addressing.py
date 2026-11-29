@@ -98,11 +98,11 @@ def _add_text_header(header:'any_', tag:'str', value:'str') -> 'any_':
 # ################################################################################################################################
 
 def _has_addressing(header:'any_') -> 'bool':
-    """ Says whether a header carries any WS-Addressing block at all.
+    """ Says whether a header contains any WS-Addressing block at all.
     """
     for child in header:
 
-        # Comments and processing instructions carry a callable tag rather than a string one.
+        # Comments and processing instructions have a callable tag rather than a string one.
         if not isinstance(child.tag, str):
             continue
 
@@ -235,7 +235,7 @@ def _check_required(header:'any_', info:'AddressingInfo') -> 'None':
     Action is required in every message that uses addressing at all - it is what a receiver
     dispatches on, and the specification names it as the one block with no default. A MessageID is
     required once the message names anywhere for a reply to go, since the reply's RelatesTo has
-    nothing to carry otherwise.
+    no value otherwise.
     """
     if not info.action:
         raise SOAPAddressingException('WS-Addressing message has no wsa:Action', [
@@ -259,7 +259,7 @@ def parse_addressing(envelope:'any_') -> 'AddressingInfo':
 
     A message carrying no addressing at all is left alone - addressing is optional, and a channel
     that requires it says so through its own configuration rather than through this function. A
-    message that does carry addressing is validated, because half-formed addressing is worse than
+    message that does contain addressing is validated, because half-formed addressing is worse than
     none: the sender believes it asked for something the receiver never saw.
     """
     header = find_header(envelope)
@@ -267,7 +267,7 @@ def parse_addressing(envelope:'any_') -> 'AddressingInfo':
     # Our response to produce
     out = AddressingInfo()
 
-    # A message with no header carries no addressing, so there is nothing to read or to check.
+    # A message with no header has no addressing, so there is nothing to read or to check.
     if header is None:
         return out
 

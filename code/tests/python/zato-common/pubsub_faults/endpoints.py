@@ -55,7 +55,7 @@ Redirect_Statuses = {
     Behavior_Redirect_Loop: TEMPORARY_REDIRECT,
 }
 
-# How long a silent endpoint or a stalled TLS handshake holds a connection, how long a late response takes,
+# How long a silent endpoint or a stalled TLS handshake keeps a connection open, how long a late response takes,
 # which is beyond the timeout of the delivery, and how often a slow reader reads one byte, in seconds.
 _hold_seconds = 3600
 _late_response_seconds = 12

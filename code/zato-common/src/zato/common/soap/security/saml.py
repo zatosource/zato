@@ -184,7 +184,7 @@ def sign_assertion(
     digest_method = etree.SubElement(reference, qname(NS.DS, 'DigestMethod'))
     digest_method.set('Algorithm', Algorithm.SHA256)
 
-    # The assertion carries no signature yet, so this is already the enveloped digest.
+    # The assertion has no signature yet, so this is already the enveloped digest.
     digest_value = etree.SubElement(reference, qname(NS.DS, 'DigestValue'))
     digest_value.text = digest_element(assertion)
 
@@ -294,7 +294,7 @@ def verify_assertion(assertion:'any_', keystore:'Keystore') -> 'any_':
 
 def _check_conditions_window(conditions:'any_', skew_seconds:'int') -> 'None':
     """ Checks that an assertion's Conditions put the message inside the validity window the
-    issuer set. Both bounds are written on the emitting side, so an assertion that carries
+    issuer set. Both bounds are written on the emitting side, so an assertion that has
     neither is either not from this implementation or has had them stripped.
     """
     not_before_text = conditions.get('NotBefore')

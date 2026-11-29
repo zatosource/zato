@@ -1,12 +1,12 @@
 'use strict';
 
 // The shared pane split bar - a bar in the flow between two panes, grabbed
-// and pulled to share the room between them. The bar carries one pane's size,
+// and pulled to share the room between them. The bar sets one pane's size,
 // the other side takes whatever is left.
 //
 // options:
 //   bar         - the element grabbed and pulled
-//   pane        - the pane whose size the bar carries
+//   pane        - the pane whose size the bar sets
 //   container   - the element both panes share the room of
 //   axis        - 'y' for a pane below the bar growing as it is pulled up,
 //                 'x' for a pane at the right growing as it is pulled left

@@ -171,7 +171,7 @@ $.fn.zato.channel.kafka.routing_tab.descriptions = function() {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The rules as the hidden field holds them
+// The rules as the hidden field stores them
 $.fn.zato.channel.kafka.routing_tab.readRules = function() {
 
     var tab = $.fn.zato.channel.kafka.routing_tab;

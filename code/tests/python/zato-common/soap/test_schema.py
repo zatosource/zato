@@ -157,7 +157,7 @@ class TestAddressingConformance:
         wire = self._addressed_wire()
 
         # The core spec models ReplyTo as an EndpointReference whose required
-        # Address child here carries the spec's own anonymous URI.
+        # Address child here contains the spec's own anonymous URI.
         address = wire.find(f'.//{_wsa}ReplyTo/{_wsa}Address')
 
         assert address is not None

@@ -77,7 +77,7 @@ def _new_message() -> 'SMTPMessage':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 

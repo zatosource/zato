@@ -54,7 +54,7 @@ $.fn.zato.highlight.config = {
     jinja_tag_pattern: /(\{#[\s\S]*?#\})|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g,
     jinja_delimiter_length: 2,
 
-    // What a Jinja tag holds - a string literal, a number standing on its own, a
+    // What a Jinja tag contains - a string literal, a number standing on its own, a
     // keyword of the template language, and a name of what the template is given
     jinja_token_pattern: /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(?<![\w.])(-?\d+(?:\.\d+)?)(?![\w])|\b(if|elif|else|endif|for|endfor|in|not|and|or|is|set|include|extends|import|block|endblock|macro|endmacro|with|endwith|raw|endraw|true|false|none|True|False|None)\b|([A-Za-z_][\w.]*)/g,
 
@@ -511,7 +511,7 @@ $.fn.zato.highlight.json_to_html = function(text) {
 
 // Puts the overlay behind one textarea and keeps the two in step - typing
 // repaints it and scrolling drags it along. The tokenizer is whichever format
-// the textarea holds.
+// the textarea contains.
 //
 // The colored copy is held in a box of its own inside the overlay and that box is
 // moved, rather than the overlay being scrolled. A textarea with a long line in it
@@ -554,7 +554,7 @@ $.fn.zato.highlight.attach = function(textarea, to_html) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Repaints one textarea's overlay from what the textarea now holds - anything
+// Repaints one textarea's overlay from what the textarea now contains - anything
 // that sets its value from code calls this, since no input event is fired for it.
 $.fn.zato.highlight.refresh = function(textarea) {
 

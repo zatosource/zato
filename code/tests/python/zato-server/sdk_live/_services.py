@@ -47,7 +47,7 @@ class SendMainframeCommand(Service):
 # ################################################################################################################################
 
 class HasConnection(Service):
-    """ Tells whether the server holds a definition of a connector type, e.g. `crm`, under a given name.
+    """ Tells whether the server has a definition of a connector type, e.g. `crm`, under a given name.
     """
     name = 'demo.sdk.has-connection'
 

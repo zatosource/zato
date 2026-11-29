@@ -185,7 +185,7 @@ class GatewayMCPExporter:
                 'name': row['name'],
             }
 
-            # A field is exported whenever the row carries a value other than the field's
+            # A field is exported whenever the row has a value other than the field's
             # documented default - an explicit False against a True default survives that way,
             # while fields left at their defaults stay out of the export.
             for field in Gateway_Optional_Fields:

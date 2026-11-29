@@ -59,7 +59,7 @@ class Arity:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# A literal node whose value is the ISO-8601 text of a datetime carries this marker.
+# A literal node whose value is the ISO-8601 text of a datetime has this marker.
 Value_Type_Datetime = 'datetime'
 
 # References to defaults use this prefix in their term names.

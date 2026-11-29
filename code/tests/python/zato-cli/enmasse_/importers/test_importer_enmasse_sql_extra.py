@@ -152,7 +152,7 @@ class TestEnmasseSQLImporterExtraList(TestCase):
 
         _ = self.sql_importer.sync_sql_definitions(sql_definitions, self.session)
 
-        # .. and the row carries what the update said.
+        # .. and the row contains what the update said.
         row = self.session.query(SQLConnectionPool).filter_by(name='enmasse.sql.extra.1').one()
         self.assertEqual(row.extra, 'connect_timeout=30\ncharset=utf8mb4')
 

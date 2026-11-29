@@ -217,8 +217,8 @@ def _run_publication_events(backend:'SQLPubSubBackend') -> 'None':
 
 def _deliver_batch(backend:'SQLPubSubBackend', msg_id:'str', receipt_msg_id:'str') -> 'None':
     """ Delivers one message to a push subscriber as a batch of its own, recording its delivery and publishing
-    a receipt in the scope of the batch, and acknowledges the batch with the receipt. The delivery carries the payload
-    of the message as it was published, which its row no longer holds once the message is acknowledged.
+    a receipt in the scope of the batch, and acknowledges the batch with the receipt. The delivery contains the payload
+    of the message as it was published, which its row no longer stores once the message is acknowledged.
     """
     message = _get_message_values(_topic_input, msg_id)
     pub_time = parse_utc(message['pub_time_iso'])

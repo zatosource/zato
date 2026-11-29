@@ -192,7 +192,7 @@ _poll_interval = 0.5
 # How many orders are submitted at the same time
 _submit_workers = 10
 
-# A page that holds every message of a subscription
+# A page that contains every message of a subscription
 _browse_page_size = 100_000
 
 # The length of the random part of a purchase order number
@@ -211,7 +211,7 @@ def read_source(path:'str') -> 'str':
 
 def render_definitions(partner_password:'str', *, is_receivables_active:'bool') -> 'str':
     """ The enmasse definitions of the integration. Without is_receivables_active the subscription of the receivables
-    holds its messages until it is activated.
+    retains its messages until it is activated.
     """
     placeholders = {
         'partner_password': partner_password,
@@ -532,7 +532,7 @@ def get_topic_messages(client:'AdminClient') -> 'anylist':
 # ################################################################################################################################
 
 def count_messages_by_topic(client:'AdminClient') -> 'counter_dict':
-    """ How many messages each topic of the chain holds for each purchase order.
+    """ How many messages each topic of the chain contains for each purchase order.
     """
     out:'counter_dict' = {topic_name: Counter() for topic_name in Chain_Topics}
 
@@ -570,7 +570,7 @@ def get_pending_count(client:'AdminClient') -> 'int':
 # ################################################################################################################################
 
 def count_audit_events(database_env:'strstrdict', msg_id:'str', event_type:'str') -> 'int':
-    """ How many events of one type the audit log of an environment holds about one message.
+    """ How many events of one type the audit log of an environment contains about one message.
     """
     query = select(event_table.c.id)
     query = query.where(event_table.c.msg_id == msg_id)
@@ -605,7 +605,7 @@ def check_terminal_state(trail:'anydict', expectations:'strstrdict') -> 'None':
 # ################################################################################################################################
 
 def check_one_message_per_order(client:'AdminClient', expectations:'strstrdict') -> 'None':
-    """ Every topic of the chain holds exactly one message of each order that passed through it, and none of any other.
+    """ Every topic of the chain contains exactly one message of each order that passed through it, and none of any other.
     """
     counts = count_messages_by_topic(client)
 

@@ -195,7 +195,7 @@ def _sync_scheduler_job(service:'Service', input:'Bunch', instance:'any_', attrs
     # We are to keep a job in sync with what was given on input ..
     if has_config:
 
-        # The job invokes the internal dispatch service and its extra data carries the connection's identity
+        # The job invokes the internal dispatch service and its extra data contains the connection's identity
         # along with the user's service, which the dispatch service invokes either once per each message received
         # or once per each of a message's attachments, depending on the invoke-with mode.
         extra = dumps({
@@ -374,14 +374,14 @@ class ProcessMessages(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity and the target service in its extra data,
+        # The scheduler job has the connection's identity and the target service in its extra data,
         # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
         context = self.request.payload
 
         conn_name = context[_scheduler_common.Extra_Conn_Name]
         target_service = context[_scheduler_common.Extra_Service]
 
-        # Jobs created before the invoke-with mode existed do not carry it in their extra data
+        # Jobs created before the invoke-with mode existed do not have it in their extra data
         invoke_with = context.get(_scheduler_common.Extra_Invoke_With)
         if not invoke_with:
             invoke_with = _scheduler_common.InvokeWith.Message

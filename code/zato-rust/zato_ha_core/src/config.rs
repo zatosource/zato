@@ -21,7 +21,7 @@ pub const MODE_ACTIVE_STANDBY: &str = "active-standby";
 /// The environment variable that selects the referee.
 pub const ENV_REFEREE_TYPE: &str = "Zato_HA_Referee_Type";
 
-/// The environment variable with the name of the `Lease` that holds the referee record.
+/// The environment variable with the name of the `Lease` that stores the referee record.
 pub const ENV_LEASE_NAME: &str = "Zato_HA_Lease_Name";
 
 /// The environment variable with the name of this node.
@@ -230,7 +230,7 @@ impl std::error::Error for ConfigError {}
 /// The settings of the `Lease` referee.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KubernetesConfig {
-    /// The name of the `Lease` that holds the referee record, which also prefixes the leases of the nodes.
+    /// The name of the `Lease` that stores the referee record, which also prefixes the leases of the nodes.
     pub lease_name: String,
 }
 
@@ -306,7 +306,7 @@ impl Timers {
     }
 }
 
-/// How the node decides that its Zato server failed and how long it holds off after it resigned.
+/// How the node decides that its Zato server failed and how long it waits after it resigned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServerHealthConfig {
     /// How long a server that has answered may remain without an answer.

@@ -78,7 +78,7 @@ class TestRESTChannelAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a channel created with the default carries it into the edit dialog.
+        # .. and a channel created with the default retains it in the edit dialog.
         channel_name = _Test_Name_Prefix + 'defaults'
         channel_id = create_channel(page, base_url, channel_name, _Echo_Service, _new_url_path('defaults'), {
             'data_format': 'json',

@@ -117,7 +117,7 @@ def check_fenced(connection:'Connection', ack:'PendingAck', has_new_message:'boo
 
         row = rows[msg_id]
 
-        # .. a message handed out again since belongs to the delivery that holds its current attempt ..
+        # .. a message handed out again since belongs to the delivery that has its current attempt ..
         if ack.expected_attempts is not None:
             expected_attempt = ack.expected_attempts[index]
 
@@ -147,7 +147,7 @@ def check_fenced(connection:'Connection', ack:'PendingAck', has_new_message:'boo
 
 def delete_fenced(connection:'Connection', ack:'PendingAck', rows:'FencedRows') -> 'None':
     """ Removes the delivery rows that check_fenced returned, in the caller's transaction, which drops the payloads
-    of their messages once it holds every delivery row that it locks.
+    of their messages once it has every delivery row that it locks.
     """
 
     # The rows are removed in the order of their keys, so that concurrent transactions lock them in the same order.

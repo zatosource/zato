@@ -307,7 +307,7 @@ class ClientSuite:
         result = response.json()['result']
         assert 'isError' not in result
 
-        # .. and the self-contained one, which carries the same token the same way ..
+        # .. and the self-contained one, which sends the same token the same way ..
         response = caller.tools_list_stateless()
         assert response.status_code == OK, response.text
         assert ModuleCtx.Echo_Service in tool_names(response)

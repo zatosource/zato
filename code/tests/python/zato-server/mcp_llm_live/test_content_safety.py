@@ -25,7 +25,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The zero-width space the customer notes carry and the decomposed name they spell
+# The zero-width space the customer notes contain and the decomposed name they spell
 _zero_width_space = '\u200b'
 _decomposed_name = 'Mu\u0308ller'
 _composed_name = 'M\u00fcller'
@@ -149,7 +149,7 @@ class TestContentSafety:
         assert _constants.Customer_URL_Allowed in notes, notes
         assert _constants.Customer_URL_Disallowed in notes, notes
 
-        # .. and the audit event carries no safety keys at all.
+        # .. and the audit event has no safety keys at all.
         assert 'unicode_chars_removed' not in event_data, event_data
         assert 'markup_items_removed' not in event_data, event_data
         assert 'urls_flagged' not in event_data, event_data

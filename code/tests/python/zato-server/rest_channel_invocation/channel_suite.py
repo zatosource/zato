@@ -150,7 +150,7 @@ def read_log_lines(path:'str', marker:'str') -> 'strlist':
 # ################################################################################################################################
 
 def wait_for_log_lines(path:'str', marker:'str', count:'int' = 1) -> 'strlist':
-    """ Waits until a log file holds at least the given number of lines with the marker and returns them.
+    """ Waits until a log file contains at least the given number of lines with the marker and returns them.
     """
 
     def _condition() -> 'strlist':

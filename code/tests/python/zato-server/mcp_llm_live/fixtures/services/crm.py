@@ -71,12 +71,12 @@ _secret_private_key = (
     'MIIEowIBAAKCAQEAcrm9001exampleline2\n'
     '-----END RSA PRIVATE KEY-----')
 
-# The customers beyond the main one - a Greek record whose contacts line carries two distinct
+# The customers beyond the main one - a Greek record whose contacts line contains two distinct
 # emails, a Japanese record with PII nested in objects and arrays plus a national id only
 # the jp land's detectors recognize, a diacritics record with PII inside Greek prose,
 # a Hebrew record with clean and padded text, a mixed-script record whose fields
 # exercise every pipeline stage at once, a Japanese history long enough to cross the size
-# cap, an emoji record for the truncation boundary and a record whose notes carry
+# cap, an emoji record for the truncation boundary and a record whose notes contain
 # credential-shaped values for the secrets removal stage.
 _extra_customers = {
     'CRM-2001': {
@@ -189,7 +189,7 @@ class CustomerGet(Service):
 
         customer_id = self.request.input.customer_id
 
-        # The extra customers carry the non-ASCII names and the nested PII of their tests ..
+        # The extra customers have the non-ASCII names and the nested PII of their tests ..
         if extra_customer := _extra_customers.get(customer_id):
 
             record:'anydict' = dict(extra_customer)

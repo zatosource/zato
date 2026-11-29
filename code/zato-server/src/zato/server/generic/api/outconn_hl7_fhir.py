@@ -65,7 +65,7 @@ _oauth = HL7.Const.FHIR_Auth_Type.OAuth.id
 
 _retry = HTTP_SOAP.Retry
 
-# How many milliseconds one second holds - used when converting request durations
+# How many milliseconds one second has - used when converting request durations
 _ms_per_second = 1000
 
 # The statuses the client tells apart, as fhirpy does - a good response, a not-modified one and the failures
@@ -356,7 +356,7 @@ class _HL7FHIRConnection(FHIRAuditMixin, SyncFHIRClient):
 # ################################################################################################################################
 
     def zato_send_from_queue(self, cid:'str', request:'stranydict') -> 'None':
-        """ Makes one attempt to deliver a request the queue holds, raising when the server turned it down.
+        """ Makes one attempt to deliver a request the queue stores, raising when the server turned it down.
         """
         data_text = request[Key_Data]
 
@@ -390,7 +390,7 @@ class _HL7FHIRConnection(FHIRAuditMixin, SyncFHIRClient):
         ) -> 'Response':
         """ One call to the server, with its audit pair. The request is performed here rather than by fhirpy so that
         the response is in hand when the pair is written - its status line, its outcome and, on a failure, the issue
-        code of the OperationOutcome it carries. A direct send is tried again under the connection's retry policy,
+        code of the OperationOutcome it contains. A direct send is tried again under the connection's retry policy,
         an attempt from the queue is made once, the queue having a policy of its own.
         """
         headers = self._build_request_headers()
@@ -403,7 +403,7 @@ class _HL7FHIRConnection(FHIRAuditMixin, SyncFHIRClient):
             out = requests.request(method, url, json=data, headers=headers, **self.requests_config)
             return out
 
-        # A health check is always written, the traffic a connection carries only when its audit log is on
+        # A health check is always written, the traffic a connection transmits only when its audit log is on
         if is_health_check:
             needs_audit = True
         elif not self.zato_is_audit_log_active:
@@ -455,7 +455,7 @@ class _HL7FHIRConnection(FHIRAuditMixin, SyncFHIRClient):
         """
         self._raise_for_status(response)
 
-        # A 304 carries no body to parse
+        # A 304 has no body to parse
         if response.status_code == _status_not_modified:
             r_data = None
         elif response.content:

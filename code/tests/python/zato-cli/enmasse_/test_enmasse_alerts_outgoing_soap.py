@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing SOAP connection's alerts mapping - the same one an outgoing REST connection carries, imported into
+# An outgoing SOAP connection's alerts mapping - the same one an outgoing REST connection has, imported into
 # the alert_ opaque keys of the rest type next to the SOAP action and version, the settings left out taking the
 # defaults, the status codes travelling as the text they are typed as and a bad one refused, a re-import changing
 # nothing, an update making the file the source of truth, and the export writing only what moved away from the
@@ -394,7 +394,7 @@ class TestOutgoingSOAPAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A connection that moved nothing carries no alerts key
+        # A connection that moved nothing has no alerts key
         item = _by_name(exported)[_conn_name_2]
         assert Alerts_Key not in item
         assert item['is_audit_log_active'] is False

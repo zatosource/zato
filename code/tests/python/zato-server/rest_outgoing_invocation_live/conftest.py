@@ -175,7 +175,7 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     _state.database_env = create_test_database()
     os.environ.update(_state.database_env)
 
-    # .. which is dropped at exit before the PostgreSQL server that holds it is removed.
+    # .. which is dropped at exit before the PostgreSQL server that contains it is removed.
     atexit.unregister(_state.cleanup)
     _ = atexit.register(_state.cleanup)
 

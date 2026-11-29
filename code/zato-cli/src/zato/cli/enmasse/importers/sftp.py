@@ -52,10 +52,10 @@ class SFTPImporter(GenericConnectionImporter):
     connection_secret_keys = ['password', 'secret']
     connection_required_attrs = ['name', 'address']
 
-    # SFTP connections may carry file transfer schedules
+    # SFTP connections may have file transfer schedules
     supports_schedules = True
 
-    # SFTP connections carry file transfer alert settings of their own
+    # SFTP connections have file transfer alert settings of their own
     alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_SFTP]
 
 # ################################################################################################################################

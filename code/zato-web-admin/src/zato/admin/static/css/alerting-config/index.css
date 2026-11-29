@@ -27,7 +27,7 @@
 }
 
 /* Every switch of the screen - on the rows and in the popover editors,
-   which are appended to document.body and so carry a class of their own -
+   which are appended to document.body and so have a class of their own -
    renders as the smaller slider in the accent, through the site-wide
    checkbox slider tokens */
 .alert-rules,
@@ -74,7 +74,7 @@
 
 /* The kit sizes dashboard cards for charts - these are slim quiet bands,
    the header in a fixed left column and the values filling the rest.
-   Hovering one band gently recedes the others, so the opacity carries
+   Hovering one band gently recedes the others, so the opacity has
    a short transition of its own. */
 .dashboard-grid-section .alert-rules-set-card {
     min-height: 0;
@@ -122,7 +122,7 @@
 /* The type sliders wait for their own screen - the badge says what
    state a type is in for now. The long selector is deliberate: the
    global toggle rule in style.css weighs (0,4,4) through its three
-   :not() clauses, so this one carries five class-level parts to win. */
+   :not() clauses, so this one has five class-level parts to win. */
 .alert-rules .alert-rules-grid .alert-rules-set-card .alert-rules-set-header input[type="checkbox"] {
     display: none;
 }
@@ -234,7 +234,7 @@
     flex: 1;
 }
 
-/* The badge's own link keeps to the text line so the baseline holds -
+/* The badge's own link keeps to the text line so the baseline is kept -
    the wizard link it reuses sizes itself for sliders that are not here */
 .alert-rules-set-status .summary-link {
     height: auto;

@@ -109,7 +109,7 @@ def _ensure_image() -> 'None':
 # ################################################################################################################################
 
 class LazyFSMount:
-    """ LazyFS over one directory. The content that the directory holds when it is mounted becomes the content
+    """ LazyFS over one directory. The content that the directory contains when it is mounted becomes the content
     of the file system, and it returns to the directory once the file system is unmounted.
     """
 

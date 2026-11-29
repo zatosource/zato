@@ -37,7 +37,7 @@ if 0:
 # ################################################################################################################################
 
 # The window a source with no window rule of its own is measured over - each type's
-# rules carry their own window_seconds default and the sweep hands those to the collectors.
+# rules have their own window_seconds default and the sweep hands those to the collectors.
 Default_Window_Seconds = 300
 
 # A health check runs on an interval a person chose, which reaches into the hours,
@@ -100,10 +100,10 @@ Measure_Repeat_Calls     = 'repeat_calls'
 Measure_MCP_Truncations  = 'mcp_truncations'
 Measure_Volume           = 'volume'
 
-# The key a merged fact carries the window of each of its measures under
+# The key a merged fact stores the window of each of its measures under
 Window_Seconds_By_Measure_Key = 'window_seconds_by_measure'
 
-# The one event type of a source that carries a call's outcome - a channel writes a request
+# The one event type of a source that has a call's outcome - a channel writes a request
 # event and a response event per call, an MLLP channel a message-received and an ack-sent one, an outgoing
 # MLLP connection a message-sent and an ack-received one, an outgoing
 # REST or SOAP connection a request-sent and a response-received one, as does each ping of its health check,
@@ -154,16 +154,16 @@ request_event_type_by_source = {
     AuditSource.MCP:          AuditEvent.MCP_Tools_Call,
 }
 
-# The channels - the sources whose rows are the calls a service received, and whose HTTPSOAP rows carry
+# The channels - the sources whose rows are the calls a service received, and whose HTTPSOAP rows have
 # alert settings under the channels type
 channel_sources = (AuditSource.REST_Channel, AuditSource.SOAP_Channel)
 
-# Every channel - the HTTP ones and the MLLP channels, whose generic rows carry alert settings under the
+# Every channel - the HTTP ones and the MLLP channels, whose generic rows have alert settings under the
 # mllp_channel type - the sources whose rows name the service that answered and the caller that asked ..
 all_channel_sources = (AuditSource.REST_Channel, AuditSource.SOAP_Channel, AuditSource.MLLP_Channel)
 
 # .. and whose silence is measured, each off its own request event - the MCP gateways among them,
-# whose generic rows carry alert settings under the mcp type
+# whose generic rows have alert settings under the mcp type
 silence_sources = all_channel_sources + (AuditSource.MCP,)
 
 # The outgoing connections whose responses are counted by their status code - the HTTPSOAP rows carrying
@@ -233,7 +233,7 @@ def is_outcome_row() -> 'any_':
 def is_unanswered_row() -> 'any_':
     """ The predicate picking the rows of an outgoing MLLP connection that record no acknowledgment arriving at all -
     the acknowledgment row of a send that raised, a transient failure with no code, as audit_ack_received writes it
-    from the timeout marker. Such a row carries how long the wait took, not how long a response did.
+    from the timeout marker. Such a row records how long the wait took, not how long a response did.
     """
     out = and_(
         event_table.c.source == AuditSource.MLLP_Outgoing,
@@ -290,7 +290,7 @@ def new_fact(source:'str', object_name:'str') -> 'stranydict':
         # The average duration of the object's completed calls within the window.
         'avg_duration_ms': 0,
 
-        # How many authentication failures the window holds - a channel's 401 and 403 responses count here too.
+        # How many authentication failures the window contains - a channel's 401 and 403 responses count here too.
         'auth_failure_count': 0,
 
         # The failed responses of a channel by what they say about the caller and the service -
@@ -346,7 +346,7 @@ def new_fact(source:'str', object_name:'str') -> 'stranydict':
         'tool_count': 0,
 
         # The queue delivery of an outgoing connection - how many messages wait in its queue and how many its DLQ
-        # holds right now, both read off the connection itself rather than the audit log, so neither has a window
+        # contains right now, both read off the connection itself rather than the audit log, so neither has a window
         'queue_depth': 0,
         'dlq_depth': 0,
 
@@ -491,7 +491,7 @@ def apply_newest_error(fact:'stranydict', newest_errors:'dict', engine:'Engine')
     source = fact['source']
     key = (source, fact['object_name'])
 
-    # An object whose window holds no failing event has nothing to point at
+    # An object whose window contains no failing event has nothing to point at
     if key not in newest_errors:
         return
 

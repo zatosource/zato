@@ -61,7 +61,7 @@ class _APIKeySecDef:
     header: 'str'
     header_value: 'str'
 
-    # What apikey_credentials holds this definition under
+    # What apikey_credentials stores this definition under
     index_key: 'str'
 
 # ################################################################################################################################
@@ -104,7 +104,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
         self._bearer_token_verifier = None
 
         # Each context object indexes its API keys under keys of its own, built on first use
-        # and never stored anywhere, so that what the dictionary holds is not the keys themselves.
+        # and never stored anywhere, so that what the dictionary contains is not the keys themselves.
         self._index_key = CryptoManager.generate_bytes(_index_key_size)
 
         self._lock = RLock()
@@ -112,7 +112,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 # ################################################################################################################################
 
     def _apikey_index_key(self, header_value:'str') -> 'str':
-        """ Returns what apikey_credentials holds the given API key under.
+        """ Returns what apikey_credentials stores the given API key under.
         """
         out = hmac_new(self._index_key, header_value.encode('utf8'), sha256).hexdigest()
 
@@ -205,7 +205,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
     ) -> 'bool':
 
         # One username identifies one definition, so a definition claiming a username that another
-        # one in this channel's groups already holds is left out rather than taking it over ..
+        # one in this channel's groups already has is left out rather than taking it over ..
         if existing := self.basic_auth_credentials.get(username):
             if existing.security_id != security_id:
                 logger.error(_username_conflict, username, existing.security_id, security_id)
@@ -241,7 +241,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
                 return False
 
         # .. one API key identifies one definition, so a definition whose key another one in this
-        # .. channel's groups already holds is left out rather than taking it over ..
+        # .. channel's groups already has is left out rather than taking it over ..
         index_key = self._apikey_index_key(header_value)
 
         if existing := self.apikey_credentials.get(index_key):
@@ -543,7 +543,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 # ################################################################################################################################
 
     def _has_secret(self, sec_def:'anydict') -> 'bool':
-        """ Whether a Basic Auth or API key definition carries the secret it authenticates with.
+        """ Whether a Basic Auth or API key definition has the secret it authenticates with.
         """
         if not sec_def['password']:
             logger.warning('Security definition `%s` (%s) has no password, leaving it out of the group',
@@ -600,7 +600,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 
     def on_security_definition_edited(self, security_id:'int', group_id_list:'intlist') -> 'None':
         """ Builds one definition anew from its current configuration in each of this channel's groups
-        that holds it, which leaves out a definition that is no longer active.
+        that contains it, which leaves out a definition that is no longer active.
         """
         with self._lock:
 
@@ -609,7 +609,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
             _ = self._delete_apikey(security_id)
             _ = self._delete_bearer_token(security_id)
 
-            # .. and then added to each group that holds it.
+            # .. and then added to each group that contains it.
             for group_id in group_id_list:
                 self._on_member_added_to_group(group_id, security_id)
 

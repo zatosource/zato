@@ -97,7 +97,7 @@ class RESTClient:
 # ################################################################################################################################
 
     def publish(self, topic_name:'str', payload:'anydict') -> 'anydict':
-        """ Publishes one message and returns the body of the response, which holds its msg_id.
+        """ Publishes one message and returns the body of the response, which contains its msg_id.
         """
         path = f'{Publish_Path_Prefix}{topic_name}'
 

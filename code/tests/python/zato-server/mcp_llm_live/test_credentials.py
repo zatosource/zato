@@ -161,7 +161,7 @@ class TestBasicAuth:
         min_id = _audit.last_event_id(database_env)
         log_offset = os.path.getsize(server_log_path)
 
-        # The username of the failing credentials carries line breaks and a distinctive trailer ..
+        # The username of the failing credentials contains line breaks and a distinctive trailer ..
         trailer = 'crm.note.' + rand_string()
         username = f'test.llm.user\r\n{trailer}'
 
@@ -206,7 +206,7 @@ class TestBasicAuth:
 
         assert response.status_code == FORBIDDEN, response.text
 
-        # .. and the refusal's log line carries the origin on the same line.
+        # .. and the refusal's log line contains the origin on the same line.
         new_log_text = _helpers.read_new_log_text(server_log_path, log_offset)
         assert 'rejected origin' in new_log_text, new_log_text
 
@@ -419,7 +419,7 @@ class TestCredentialSecrecy:
             event_type=AuditEvent.Auth_Failed,
             min_id=min_id)
 
-        # .. the server log carries no trace of the secret ..
+        # .. the server log contains no trace of the secret ..
         new_log_text = _helpers.read_new_log_text(zato_server['server_log_path'], log_offset)
         assert secret not in new_log_text, new_log_text
 
@@ -428,7 +428,7 @@ class TestCredentialSecrecy:
         events_text = repr(events)
         assert secret not in events_text, events_text
 
-        # .. and the payload the invoked service received holds the tool arguments only.
+        # .. and the payload the invoked service received contains the tool arguments only.
         payload_text = _markers.read_payload_text(zato_server['payload_path'], payload_offset)
         assert _constants.Order_ID in payload_text, payload_text
         assert secret not in payload_text, payload_text

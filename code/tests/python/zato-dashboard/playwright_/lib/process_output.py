@@ -118,7 +118,7 @@ def _print_line(label:'str', elapsed:'float', text:'str', is_expected:'bool') ->
 # ################################################################################################################################
 
 def _print_pending(label:'str', pending:'list[tuple[float, str]]', expected_records:'list[str]') -> 'None':
-    """ Prints the lines of a held error or warning record, marked as expected if any of them holds an expected record.
+    """ Prints the lines of a held error or warning record, marked as expected if any of them contains an expected record.
     """
     record_text = '\n'.join(text for _, text in pending)
     is_expected = any(record in record_text for record in expected_records)

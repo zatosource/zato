@@ -381,14 +381,14 @@ class SQLAdminAPI(SQLBrowseAPI):
         cleared_count = 0
 
         # Work in bounded batches, each committed in a transaction of its own, so that no single transaction
-        # holds the locks of a deep queue for the whole duration of the operation ..
+        # keeps the locks of a deep queue for the whole duration of the operation ..
         while True:
 
             rows_found, batch_cleared = call_database(self.engine, self._clear_queue_batch, self.engine, sub_key, batch_size)
 
             cleared_count += batch_cleared
 
-            # .. an empty read means the queue holds no more pending rows ..
+            # .. an empty read means the queue has no more pending rows ..
             if not rows_found:
                 break
 
@@ -598,7 +598,7 @@ class SQLAdminAPI(SQLBrowseAPI):
             rows_found = call_database(self.engine, self._update_topic_name_batch, self.engine, table,
                 old_topic_name, new_topic_name, batch_size)
 
-            # An empty read means the table holds no more rows of the old name ..
+            # An empty read means the table has no more rows of the old name ..
             if not rows_found:
                 break
 
@@ -674,7 +674,7 @@ class SQLAdminAPI(SQLBrowseAPI):
 
             rows_found = call_database(self.engine, self._delete_topic_rows_batch, self.engine, table, topic_name, batch_size)
 
-            # An empty read means the table holds no more rows of the topic ..
+            # An empty read means the table has no more rows of the topic ..
             if not rows_found:
                 break
 

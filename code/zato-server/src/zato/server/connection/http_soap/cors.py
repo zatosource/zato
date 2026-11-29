@@ -95,7 +95,7 @@ def is_allowed_origin(origin:'str') -> 'bool':
 
 def add_cors_response_headers(origin:'str', request_ctx:'stranydict') -> 'None':
     """ Adds the headers that let a browser expose our response, and the response headers it names,
-    to a page from an allowed origin. The origin header holds one origin only, which is why the matched origin is echoed back.
+    to a page from an allowed origin. The origin header contains one origin only, which is why the matched origin is echoed back.
     """
     headers = request_ctx['zato.http.response.headers']
     headers[_header_allow_origin]   = origin
@@ -104,7 +104,7 @@ def add_cors_response_headers(origin:'str', request_ctx:'stranydict') -> 'None':
 # ################################################################################################################################
 
 def handle_preflight_request(origin:'str', request_ctx:'stranydict') -> 'str':
-    """ Answers a CORS preflight request. This runs before authentication because preflights never carry credentials,
+    """ Answers a CORS preflight request. This runs before authentication because preflights never include credentials,
     so letting them reach a channel would end in an authentication error and the browser would block the actual request.
     """
 
@@ -115,7 +115,7 @@ def handle_preflight_request(origin:'str', request_ctx:'stranydict') -> 'str':
     headers[_header_allow_headers] = _allow_headers
     headers[_header_max_age]       = _max_age
 
-    # .. a preflight response carries no body, which its status also indicates.
+    # .. a preflight response has no body, which its status also indicates.
     request_ctx['zato.http.response.status'] = _status_no_content
 
     out = ''

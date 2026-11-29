@@ -28,7 +28,7 @@ and the alert thresholds the channel sets of its own when they differ from the d
 
 Failures - the responses the channel sent with an error, newest first, grouped by their status line
 and error text together, with a count and the first and last time per group, the services that
-answered and the callers whose calls the group holds. A SOAP channel's error text is the fault string
+answered and the callers whose calls the group contains. A SOAP channel's error text is the fault string
 of the SOAP fault it answered with. A caller is the name of the security definition
 the call authenticated with - an open channel has no callers to name. This section is the only one
 that may have been shortened to fit - when it was, a line at its end says how many older groups
@@ -41,7 +41,7 @@ requests - a channel with successes between its failures is up.
 
 ## Failure modes to consider
 
-The service raising - 5xx responses whose error text carries a traceback or an exception name,
+The service raising - 5xx responses whose error text contains a traceback or an exception name,
 across every caller, from one service. The code behind the channel fails, or something it depends
 on does. Name the service and quote the exception. The callers did nothing wrong.
 
@@ -63,7 +63,7 @@ longer than its setting allows. Nothing failed - the caller stopped calling. Say
 request came in and which caller sent it when the evidence names one.
 
 A not-found burst - 404 responses, often from one caller. A client calls a path that moved or a
-resource that no longer exists. Name the caller and the path when the error text carries it.
+resource that no longer exists. Name the caller and the path when the error text contains it.
 
 ## What to produce
 

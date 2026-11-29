@@ -24,7 +24,7 @@ Unmapped = 'urn:zato:hl7v2:extension/unmapped'
 # ################################################################################################################################
 
 class TestMFI:
-    """ MFI describes the master file the message carries, which belongs on the MessageHeader.
+    """ MFI describes the master file the message contains, which belongs on the MessageHeader.
     """
 
     def test_bare_codes_get_their_tables(self) -> 'None':

@@ -68,8 +68,8 @@ def parse_extra(extra:'any_') -> 'stranydict':
 # ################################################################################################################################
 
 def read_notification_config(extra:'any_') -> 'stranydict':
-    """ The notification values the extra holds, every screen key present -
-    a key the extra does not carry reads as an empty string.
+    """ The notification values the extra contains, every screen key present -
+    a key the extra does not contain reads as an empty string.
     """
     parsed = parse_extra(extra)
 
@@ -88,7 +88,7 @@ def read_notification_config(extra:'any_') -> 'stranydict':
 
 def set_notification_config(session:'any_', values:'stranydict') -> 'bool':
     """ Writes the given notification values into the sweep job's extra, merging
-    with whatever other keys the extra already carries - the commit stays with
+    with whatever other keys the extra already contains - the commit stays with
     the caller. Returns whether the row actually changed.
     """
     job = session.query(Job).\
@@ -119,7 +119,7 @@ def set_notification_config(session:'any_', values:'stranydict') -> 'bool':
 
     current_extra = job.extra
 
-    # The column is nullable, so a job that never carried an extra holds None
+    # The column is nullable, so a job that never carried an extra has None
     if current_extra is None:
         current_extra = ''
 

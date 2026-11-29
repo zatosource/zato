@@ -152,7 +152,7 @@ def redis_tls_server(certificate_paths:'CertificatePaths') -> 'servergen':
         try:
             _wait_until_ready(details, process)
 
-        # .. a server that exited while another process holds its port is started again on another port.
+        # .. a server that exited while another process uses its port is started again on another port.
         except Exception:
             if process.poll() is not None:
                 if not is_port_free(port):

@@ -127,7 +127,7 @@ class DatabaseVersionError(Exception):
 def set_postgresql_no_delay(dbapi_connection:'any_', connection_record:'any_') -> 'None':
     """ Turns off the delay of small TCP segments on the socket of a pg8000 connection. The driver writes a statement
     through a buffered file, so a parameter larger than its buffer leaves a final partial segment that the kernel
-    holds until the server acknowledges the previous one, and the server delays that acknowledgment by up to 40 ms,
+    retains until the server acknowledges the previous one, and the server delays that acknowledgment by up to 40 ms,
     which adds that much to each row of a multi-row insert of message bodies.
     """
     dbapi_connection._usock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -159,7 +159,7 @@ def set_postgresql_read_timeout(dbapi_connection:'any_', connection_record:'any_
 # ################################################################################################################################
 
 def set_postgresql_session(dbapi_connection:'any_', connection_record:'any_') -> 'None':
-    """ Ends a session that holds a transaction open without activity, so that a client which stopped
+    """ Ends a session that keeps a transaction open without activity, so that a client which stopped
     responding in the middle of a transaction does not keep its row locks indefinitely. Each commit of the session
     returns only once its write-ahead log record is flushed to disk. A level that the server configures and that waits
     for more than the local flush, such as remote_apply, is kept as it is. A server with the relaxed level of durability

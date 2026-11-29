@@ -21,7 +21,7 @@ const NO_REMOTE_ADDRESS: &str = "(None)";
 /// Sentinel used when the client sent no `User-Agent` header.
 const NO_USER_AGENT: &str = "(None)";
 
-/// Placeholder logged when the channel item carries no name or no service name.
+/// Placeholder logged when the channel item has no name or no service name.
 const NO_CHANNEL_VALUE: &str = "-";
 
 /// Status line assumed when the dispatcher did not set one.

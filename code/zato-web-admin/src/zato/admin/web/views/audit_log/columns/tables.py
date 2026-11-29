@@ -38,7 +38,7 @@ _preview_length = 4000
 _row_columns = ('id', 'cid', 'source', 'event_type', 'object_name', 'event_time', 'msg_id', 'correl_id',
     'endpoint', 'ext_client_id', 'outcome', 'status', 'classification', 'size', 'duration_ms', 'data')
 
-# A flow row also carries the event's position among the others of its own cid.
+# A flow row also has the event's position among the others of its own cid.
 _flow_columns = _row_columns + ('cid_sequence',)
 
 # The row columns holding numbers.
@@ -396,7 +396,7 @@ _source_body_preview = {'mllp-channel', 'mllp-outgoing', 'kafka-channel', 'servi
 # ################################################################################################################################
 
 # What outcomes a source's events report, which is what the listing offers as filters. Everything
-# that carries a message reports whether it went through or failed ..
+# that has a message reports whether it went through or failed ..
 _default_outcomes = (AuditOutcome.OK, AuditOutcome.Error)
 
 # .. and a pushed pub/sub message may also run out of time before it can be delivered, which is

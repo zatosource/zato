@@ -31,7 +31,7 @@ class TopicManager:
         # Zato
         from zato.common.odb.query.pubsub import pubsub_subscriptions_by_topic_id, pubsub_topic_by_name
 
-        # Each lookup opens a session of its own, because lookups run concurrently and a session holds one connection
+        # Each lookup opens a session of its own, because lookups run concurrently and a session keeps one connection
         self._new_session = new_session
 
         self._pubsub_topic_by_name = pubsub_topic_by_name

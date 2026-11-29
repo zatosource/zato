@@ -424,7 +424,7 @@ class Monitor:
         self._max_drive_flush = 0.0
 
         # The marks of the minute move to its report before the server is read, because a server that a fault
-        # holds up holds up the read, and the marks that the suite sets in the meantime belong to the next minute ..
+        # delays also delays the read, and the marks that the suite sets in the meantime belong to the next minute ..
         report.is_exempt = self.is_minute_exempt
         report.allows_errors = self.allows_errors
         self.is_minute_exempt = False
@@ -484,7 +484,7 @@ class Monitor:
 # ################################################################################################################################
 
     def has_checkable_interval(self) -> 'bool':
-        """ Whether the current interval holds enough publish, pull and push latencies for each of its p99 values
+        """ Whether the current interval contains enough publish, pull and push latencies for each of its p99 values
         to be checked.
         """
         traffic = self.traffic

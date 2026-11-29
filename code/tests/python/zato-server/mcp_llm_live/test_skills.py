@@ -122,7 +122,7 @@ class TestSkillsAsPrompts:
         result = response.json()['result']
 
         # The instructions travel as the one message of the prompt
-        # and carry the marker phrase the skill mandates.
+        # and contain the marker phrase the skill mandates.
         message = result['messages'][0]
         instructions = message['content']['text']
 
@@ -163,7 +163,7 @@ class TestSkillsAsPrompts:
         client = _helpers.make_client(zato_server, _constants.Path_Skills)
         session_id = _helpers.open_session(client)
 
-        # The prompt name carries line breaks and a distinctive trailer ..
+        # The prompt name contains line breaks and a distinctive trailer ..
         trailer = 'crm.note.' + rand_string()
         prompt_name = f'crm-house-style\r\n{trailer}'
 
@@ -208,7 +208,7 @@ class TestSkillUseByLLM:
 
         task = f'What is the name and city of customer {_constants.Customer_ID}? Use the tools.'
 
-        # With the skill in the conversation, the answer carries the mandated marker ..
+        # With the skill in the conversation, the answer contains the mandated marker ..
         with_skill = _agent.run_agent(client, task, system_text=instructions)
         assert _helpers.text_contains(with_skill.final_text, _constants.Skill_Marker), with_skill.final_text
 

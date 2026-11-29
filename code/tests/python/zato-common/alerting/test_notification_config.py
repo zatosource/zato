@@ -138,7 +138,7 @@ class TestSetNotificationConfig:
 
     def test_unrelated_extra_keys_survive_a_save(self, odb_session:'any_') -> 'None':
 
-        # The extra already carries a key that is not ours to touch
+        # The extra already has a key that is not ours to touch
         job = _get_sweep_job(odb_session)
         job.extra = json.dumps({'unrelated': 'stays'})
         seed_config_objects(odb_session, [job])

@@ -81,7 +81,7 @@ class Index(_Index):
     def on_before_append_item(self, item:'any_') -> 'any_':
 
         # The scheduler names the health check's unit in the plural, the form in the singular,
-        # and a connection that was never given a health check carries no unit at all
+        # and a connection that was never given a health check has no unit at all
         if _health_check.Field_Run_Unit in item:
             run_unit = item[_health_check.Field_Run_Unit]
         else:
@@ -89,7 +89,7 @@ class Index(_Index):
 
         item[_health_check.Field_Run_Unit] = health_check_unit_for_form(run_unit)
 
-        # The retry fields are opaque attributes - a connection that predates them carries no values, so the defaults show
+        # The retry fields are opaque attributes - a connection that predates them has no values, so the defaults show
         delivery_tab.fill_retry_row(item)
 
         # The Delivery tab's fields are opaque attributes too, shown with their defaults and durations split into a count and a unit

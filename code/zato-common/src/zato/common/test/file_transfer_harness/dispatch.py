@@ -277,7 +277,7 @@ class DispatchTests(FileTransferScheduleTestBase):
         directory = harness.make_directory()
         schedule_name = harness.new_schedule_name('claimed.elsewhere')
 
-        # A file another consumer is already working on carries the claim suffix
+        # A file another consumer is already working on has the claim suffix
         claimed_name = 'taken.txt' + _scheduler.Claim_Suffix
 
         harness.write(directory, claimed_name, 'Someone else is reading this')

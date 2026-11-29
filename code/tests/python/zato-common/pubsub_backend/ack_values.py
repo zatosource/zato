@@ -185,7 +185,7 @@ def _run_by_msg_id(backend:'SQLPubSubBackend') -> 'None':
     pending = _ack(backend, _sub_key_second, [first, _unknown_msg_id])
     _assert_ack(pending, 0, 0)
 
-    # .. and neither does an acknowledgement of a message that only the other subscriber's queue still holds.
+    # .. and neither does an acknowledgement of a message that only the other subscriber's queue still contains.
     pending = _ack(backend, _sub_key_first, [second])
     _assert_ack(pending, 0, 0)
 

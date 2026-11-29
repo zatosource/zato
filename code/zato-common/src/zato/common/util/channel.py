@@ -35,7 +35,7 @@ Channel_URL_Path_Max_Length = 200
 # What a path parameter's name may be built of - the same set the runtime compiles its matcher from.
 _url_path_param_name_pattern = re_compile(r'^[\w $.\-:|=~^/]+$')
 
-# The runtime joins a method, an Accept header and a URL path with this, so a path cannot carry it.
+# The runtime joins a method, an Accept header and a URL path with this, so a path cannot contain it.
 _target_separator = MISC.SEPARATOR
 
 # What opens and closes a path parameter in a channel's URL path
@@ -183,7 +183,7 @@ def find_channel_collision(
     when both sit at the same URL path and their HTTP method and Accept header are equal too.
     A channel that claims its whole path, i.e. the channel of an MCP gateway, which answers every
     HTTP method there, collides with any other channel at that path.
-    Each existing item carries id, name, url_path, method, http_accept and claims_whole_path, and the item
+    Each existing item has id, name, url_path, method, http_accept and claims_whole_path, and the item
     whose id is skip_id is the candidate itself, which an edit compares against everything but itself.
     Returns the name of the colliding channel or None. Callers differ only in how they load
     the existing items - zato.http-soap.create with its per-candidate query, enmasse with
@@ -300,7 +300,7 @@ def _url_path_segments(url_path:'str') -> 'anylist':
 
 def _is_param_segment(segment:'str') -> 'bool':
     """ Whether the whole of a segment is one path parameter, which is what makes it stand for
-    whatever a caller sends there. A segment that merely carries a parameter within it, such as
+    whatever a caller sends there. A segment that merely contains a parameter within it, such as
     `invoice-{id}`, is compared as the literal it mostly is.
     """
     if not segment.startswith('{'):
@@ -355,7 +355,7 @@ def _channel_reaches(pattern:'anylist', path:'anylist', match_slash:'bool') -> '
 
         reached = next_reached
 
-        # No way of matching the pattern is left, so there is nothing to carry on with
+        # No way of matching the pattern is left, so there is nothing to continue with
         if not reached:
             return False
 
@@ -506,7 +506,7 @@ def ensure_channel_definitions_are_unique(session:'any_', channel_defs:'anylist'
 
         http_accept = channel_def.get('http_accept')
 
-        # An update carries the id of the channel it updates, which it does not collide with
+        # An update contains the id of the channel it updates, which it does not collide with
         skip_id = channel_def.get('id')
 
         colliding_name = find_channel_collision(url_path, http_accept, method, existing_items, skip_id)

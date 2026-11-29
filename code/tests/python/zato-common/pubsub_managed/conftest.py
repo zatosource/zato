@@ -77,7 +77,7 @@ _outage_records = [
 
 class ManagedDatabase:
     """ The PostgreSQL container of a managed mode that the conditions of one test apply to, with the disk
-    that holds its data and the directory of the run.
+    that stores its data and the directory of the run.
     """
 
     def __init__(self, database:'PubSubDatabase', work_dir:'str') -> 'None':

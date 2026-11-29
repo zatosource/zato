@@ -105,7 +105,7 @@ def _invoice() -> 'Invoice':
 
 @pytest.fixture
 def base_dir(tmp_path:'Path') -> 'str':
-    """ The server directory of the services, which holds their stores and the control files.
+    """ The server directory of the services, which contains their stores and the control files.
     """
     out = str(tmp_path)
     return out

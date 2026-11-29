@@ -42,7 +42,7 @@ _connection_type = 'outgoing SOAP'
 
 def _as_credential_list(value:'any_') -> 'anylist':
     """ Normalizes body-credential mappings to a list of rows - the Dashboard stores them
-    in the database as a JSON string while YAML files carry them as a list of dicts.
+    in the database as a JSON string while YAML files store them as a list of dicts.
     """
 
     # Our response to produce

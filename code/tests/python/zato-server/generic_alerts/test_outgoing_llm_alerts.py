@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing LLM connection carries the failure settings an outgoing REST one does plus what is the LLM's own - the two
+# An outgoing LLM connection has the failure settings an outgoing REST one does plus what is the LLM's own - the two
 # latencies in seconds, the truncations, the refusals and the token budget with their windows - stored, defaulted, validated
 # and listed under the llm type through the generic connection services, with no silence and no health check field on it.
 

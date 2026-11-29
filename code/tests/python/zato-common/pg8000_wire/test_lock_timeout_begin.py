@@ -50,7 +50,7 @@ class ModuleCtx:
     Short_Lock_Timeout_Ms = 500
     Wait_Max_Share = 4
 
-    # The advisory lock that one session holds and another one waits for
+    # The advisory lock that one session has acquired and another one waits for
     Advisory_Lock_Key = 4711
 
     # The statement that reads the lock timeout of the transaction, and the statement that takes the advisory lock
@@ -153,7 +153,7 @@ class TestLockTimeoutBegin:
         holder = engine.raw_connection()
         holder_cursor = holder.cursor()
 
-        # One session holds the lock ..
+        # One session has the lock ..
         _ = holder_cursor.execute(ModuleCtx.Take_Advisory_Lock, (ModuleCtx.Advisory_Lock_Key,))
 
         try:

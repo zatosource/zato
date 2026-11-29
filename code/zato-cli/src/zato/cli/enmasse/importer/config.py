@@ -6,7 +6,7 @@ Copyright (C) 2025, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This module holds the half of EnmasseYAMLImporter that reads a YAML config and runs the import: from_path and
+# This module contains the half of EnmasseYAMLImporter that reads a YAML config and runs the import: from_path and
 # from_string load the file, _process_includes, _merge_configs and _process_config shape it, and sync_from_yaml calls
 # every sync_* wrapper in dependency order. The wrappers themselves and the attributes read here are defined on
 # EnmasseYAMLImporter and OutgoingSync, this class is only ever used as one of their bases.
@@ -716,7 +716,7 @@ class ConfigSync:
             self.updated_objects['alert_notifications'] = [alert_notifications]
 
         # Process custom connector definitions - each top-level key with the custom_ prefix
-        # holds the definitions of one connector type built with the Connector SDK.
+        # contains the definitions of one connector type built with the Connector SDK.
         for yaml_key in sorted(yaml_config):
             if yaml_key.startswith(ModuleCtx.Custom_Key_Prefix):
                 custom_created, custom_updated = importer.sync_custom_connectors(yaml_key, yaml_config[yaml_key], session)

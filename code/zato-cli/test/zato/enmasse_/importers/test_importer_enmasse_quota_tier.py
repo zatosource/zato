@@ -151,7 +151,7 @@ class TestEnmasseQuotaTiers(TestCase):
 # ################################################################################################################################
 
     def test_quota_tier_and_rate_limiting_are_mutually_exclusive(self):
-        """ A security definition cannot reference a tier and carry its own rules at the same time.
+        """ A security definition cannot reference a tier and have its own rules at the same time.
         """
         self._setup_test_environment()
 

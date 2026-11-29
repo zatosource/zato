@@ -21,7 +21,7 @@ const LOW_SURROGATE_MIN: u32 = 0xDC00;
 /// The last code unit of a low surrogate.
 const LOW_SURROGATE_MAX: u32 = 0xDFFF;
 
-/// How many bits the high surrogate of a pair carries above the low one.
+/// How many bits the high surrogate of a pair contributes above the low one.
 const SURROGATE_SHIFT: u32 = 10;
 
 /// The first code point that a surrogate pair encodes.

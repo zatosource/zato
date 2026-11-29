@@ -50,7 +50,7 @@ def seed_outcome(audit_log:'AuditLog', cid:'str', outcome:'str', *, object_name:
 
 def seed_exchange(audit_log:'AuditLog', source:'str', cid:'str', outcome:'str') -> 'None':
     """ Stores the request/response pair an outgoing connection leaves behind, the way its
-    wrapper writes it - the request half always goes out fine, the response half carries
+    wrapper writes it - the request half always goes out fine, the response half contains
     what actually happened.
     """
     event_time = utcnow()

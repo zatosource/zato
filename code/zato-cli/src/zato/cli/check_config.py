@@ -90,7 +90,7 @@ class CheckConfig(ManageCommand):
 # ################################################################################################################################
 
     def ping_sql_odb(self) -> 'None':
-        """ Opens a connection to the Zato database, which holds the ODB, and runs a query against it.
+        """ Opens a connection to the Zato database, which contains the ODB, and runs a query against it.
         The ping waits for the database through an outage or a failover, as the component that starts after it does.
         """
         outage_module = import_module(ModuleCtx.Outage_Module)

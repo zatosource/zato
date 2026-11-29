@@ -28,7 +28,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 # MSH-7, 10 and 11 are consumed at the bundle level - the timestamp, the identifier and the meta tag.
 _MSH_Handled = frozenset({1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 17, 19, 21})
 

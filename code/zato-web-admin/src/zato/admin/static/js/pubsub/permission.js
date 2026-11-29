@@ -948,7 +948,7 @@ function populatePatterns(formType, patternString) {
             patternValue = patternValue.substring(4);
         }
 
-        // The first select carries the id the Patterns caption label points at
+        // The first select has the id the Patterns caption label points at
         var selectId = index === 0 ? 'id_' + (formType === 'edit' ? 'edit-' : '') + 'pattern_type_0' : '';
         var row = $('<div class="pattern-row">' +
             '<select' + (selectId ? ' id="' + selectId + '"' : '') + ' name="pattern_type_' + index + '" class="pattern-type-select">' +

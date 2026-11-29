@@ -17,7 +17,7 @@ from zato.hl7v2.tests.fakers.msg_adt import fake_adta01
 # ################################################################################################################################
 # ################################################################################################################################
 
-# An admission whose patient carries two identifiers - a national one first
+# An admission whose patient has two identifiers - a national one first
 # and the medical record number second, so extraction has to pick by type, not by position.
 _adt_a01 = (
     'MSH|^~\\&|HIS|GENERAL_HOSPITAL|LAB_SYSTEM|CENTRAL_LAB|20260115103000||ADT^A01^ADT_A01|MSG000001|P|2.9\r'
@@ -34,7 +34,7 @@ _oru_r01 = (
     'OBX|1|NM|2093-3^Cholesterol^LN||182|mg/dL|||||F\r'
 )
 
-# An admission whose patient identifier carries no type code at all
+# An admission whose patient identifier has no type code at all
 _adt_a01_untyped_identifier = (
     'MSH|^~\\&|HIS|GENERAL_HOSPITAL|LAB_SYSTEM|CENTRAL_LAB|20260115103000||ADT^A01^ADT_A01|MSG000003|P|2.9\r'
     'EVN|A01|20260115103000\r'

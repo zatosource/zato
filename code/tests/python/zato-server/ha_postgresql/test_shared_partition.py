@@ -172,7 +172,7 @@ def test_active_node_without_the_database(ha_pair:'HAEnvironment') -> 'None':
 
     publisher.stop()
 
-    # .. and the database holds every publication that a server acknowledged.
+    # .. and the database contains every publication that a server acknowledged.
     check_publications_stored(env, standby, publisher.get_msg_ids())
     check_active_server(env, standby)
 
@@ -230,7 +230,7 @@ def test_active_node_without_the_api_server(ha_pair:'HAEnvironment') -> 'None':
 
     publisher.stop()
 
-    # .. and the database holds every publication that a server acknowledged.
+    # .. and the database contains every publication that a server acknowledged.
     check_publications_stored(env, standby, publisher.get_msg_ids())
     check_active_server(env, standby)
 

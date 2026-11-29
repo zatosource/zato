@@ -373,7 +373,7 @@ class TestChannelRules:
 
         assert documents[_channel_silent_full_name]['is_active'] is False
 
-        # A rule that ships active carries no switch at all - only the inactive one is marked
+        # A rule that ships active has no switch at all - only the inactive one is marked
         for full_name, rule_document in documents.items():
             if full_name != _channel_silent_full_name:
                 assert 'is_active' not in rule_document, full_name
@@ -382,7 +382,7 @@ class TestChannelRules:
 
     def test_an_old_channel_ruleset_gains_the_rest_channel_rules_on_upgrade(self, backend:'RuleSQLBackend') -> 'None':
 
-        # An environment from before the REST channel rules holds the channel ruleset with the error rate rule alone ..
+        # An environment from before the REST channel rules has the channel ruleset with the error rate rule alone ..
         old_document = build_ruleset_document(_channels_ruleset_name, _old_channels_rules)
         ruleset = backend.definitions.create(
             name=_channels_ruleset_name,
@@ -611,7 +611,7 @@ class TestChannelRulesUpgrade:
 _channels_ruleset_name = 'alerts_channels'
 _channel_silent_full_name = 'alerts_channels_Channel_Silent'
 
-# The REST channel rules the channel ruleset ships, with the defaults each one carries
+# The REST channel rules the channel ruleset ships, with the defaults each one has
 _channel_rule_defaults = {
     'Channel_Failing': {'max_consecutive_failures': 3},
     'Server_Errors':   {'server_error_rate_threshold': 0.05, 'min_events': 10, 'window_seconds': 300},

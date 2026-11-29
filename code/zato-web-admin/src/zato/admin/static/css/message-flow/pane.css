@@ -333,7 +333,7 @@
     background: var(--dashboard-unchosen-badge-fill-hover);
 }
 
-/* How much text the open tab holds, in the caption's dim ink */
+/* How much text the open tab contains, in the caption's dim ink */
 
 .message-flow-detail-caption {
     flex: 0 0 auto;

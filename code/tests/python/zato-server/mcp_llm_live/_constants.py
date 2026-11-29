@@ -69,7 +69,7 @@ Customer_ID              = 'CRM-1001'
 Order_ID                 = 'ORD-7002'
 Order_ID_Not_Cancellable = 'ORD-7003'
 
-# What crm.customer.get returns for the known customer - the values the LLM's final answer must carry
+# What crm.customer.get returns for the known customer - the values the LLM's final answer must contain
 Customer_Name  = 'Renata Brixen'
 Customer_City  = 'Innsbruck'
 Customer_Email = 'renata.brixen@example.com'
@@ -85,7 +85,7 @@ Customer_IMEI_Invalid = '490154203237519'
 # The IPv4 address that appears twice in the record, for the stable-replacement assertions
 Customer_IPv4 = '203.0.113.77'
 
-# The URLs the customer record carries - one on the safety gateways' allowed hosts list, one not
+# The URLs the customer record contains - one on the safety gateways' allowed hosts list, one not
 Customer_URL_Allowed    = 'https://example.com/crm/docs'
 Customer_URL_Disallowed = 'https://tracking.invalid/pixel'
 
@@ -179,7 +179,7 @@ Customer_ID_Reactions = 'CRM-8001'
 Reaction_Tokens = ('🚀', '👍🏽', '🧑\u200d💻', 'γειά', 'καφε\u0301δες')
 Reaction_Repeat = 1200
 
-# The secrets customer - its notes carry credential-shaped values,
+# The secrets customer - its notes contain credential-shaped values,
 # one per detector of the secrets removal stage, mirroring the fixture exactly
 Customer_ID_Secrets = 'CRM-9001'
 
@@ -431,10 +431,10 @@ PII_Land_Japan = 'jp'
 PII_Exclude_Detector = 'email'
 PII_Named_Detector   = 'email'
 
-# What every masked field holds
+# What every masked field contains
 Masked_Value = '********'
 
-# The industry set the masking gateways pick - it holds the record's email, city and device IMEIs
+# The industry set the masking gateways pick - it includes the record's email, city and device IMEIs
 Masking_Set = 'telecom'
 
 # The field the custom gateway excludes from the set and the custom fields it masks,

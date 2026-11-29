@@ -68,7 +68,7 @@ class TestOriginValidation:
 # ################################################################################################################################
 
     def test_request_without_origin_allowed(self, client:'MCPClient', session_id:'str') -> 'None':
-        """ A request that carries no Origin header is processed normally,
+        """ A request that has no Origin header is processed normally,
         proving the rejection above comes from the Origin check.
         """
 
@@ -83,7 +83,7 @@ class TestOriginValidation:
 
     def test_initialize_with_disallowed_origin_rejected(self, client:'MCPClient') -> 'None':
         """ Even initialize, the one method that needs no session, is rejected
-        when it carries a disallowed Origin.
+        when it has a disallowed Origin.
         """
 
         params = {

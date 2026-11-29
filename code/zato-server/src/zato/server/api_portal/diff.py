@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The content type under which operations carry their schemas
+# The content type under which operations have their schemas
 _content_type = 'application/json'
 
 # The name under which each operation's flattened request fields are kept in a contract
@@ -61,7 +61,7 @@ def _resolve_ref(schema:'anydict', schemas:'anydict') -> 'anydict':
     if ref := schema.get('$ref'):
         schema_name = ref.rsplit('/', 1)[1]
 
-        # A reference may point to a schema the document no longer carries
+        # A reference may point to a schema the document no longer contains
         if schema_name in schemas:
             return schemas[schema_name]
         return {}

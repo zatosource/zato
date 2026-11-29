@@ -69,10 +69,10 @@ def _get_error_summary(error_text:'str') -> 'str':
 
 def _get_resubmit_message(report:'anydict') -> 'str':
     """ The one-line summary of what a resubmit did, built out of the fields
-    its source's report carries.
+    its source's report contains.
     """
 
-    # The per-hop resend report carries no action at all
+    # The per-hop resend report has no action at all
     if 'action' in report:
         action = report['action']
     else:
@@ -181,7 +181,7 @@ def resubmit(req:'any_') -> 'HttpResponse':
     actions = _source_resubmit[source]
     action = actions[event_type]
 
-    # Who asked for the resubmit travels with the request, so the new event carries the actor
+    # Who asked for the resubmit travels with the request, so the new event has the actor
     response = invoke_action_handler(req, action['service'],
         extra={'event_id': event_id, 'actor': req.user.username})
 

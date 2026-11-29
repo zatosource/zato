@@ -69,7 +69,7 @@ def get_scenario_name(test_name:'str', scenario:'Scenario') -> 'str':
 # Each pull subscriber publishes one receipt per batch in the transaction of its acknowledgement
 Receipts_Topic = 'perf.receipts'
 
-# How many messages one push request to each push subscriber holds
+# How many messages one push request to each push subscriber contains
 Push_Batch_Size = 50
 
 # Many publishers to many subscribers, half of them pulling and half of them receiving pushes

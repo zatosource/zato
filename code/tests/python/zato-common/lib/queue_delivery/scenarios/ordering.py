@@ -66,7 +66,7 @@ class OrderingScenarios(ScenarioBase):
 # ################################################################################################################################
 
     def test_many_sends_behind_a_waiting_message_arrive_in_order(self) -> 'None':
-        """ A run of sends while the queue holds a message all go to the queue and all arrive in the order they were made.
+        """ A run of sends while the queue has a message all go to the queue and all arrive in the order they were made.
         """
         client = get_client()
         receiver = self.receiver(Conn_Orders)

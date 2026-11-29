@@ -159,7 +159,7 @@ class RESTDeliveryTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_a_renamed_connection_still_receives_the_message(self) -> 'None':
-        """ The envelope carries the name from before the rename, and it is the id that finds the connection.
+        """ The envelope has the name from before the rename, and it is the id that finds the connection.
         """
         del self.config_dict[_conn_name]
         self._store_under(_conn_name_renamed)
@@ -286,7 +286,7 @@ class FHIRDeliveryTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_the_document_reaches_the_client_parsed(self) -> 'None':
-        """ The queue carries a document as text, and what the client is given is the document itself.
+        """ The queue stores a document as text, and what the client is given is the document itself.
         """
         envelope = _new_envelope(OutgoingType.FHIR, dumps(_fhir_document))
         deliver_envelope(self.server, 'test-cid', envelope)

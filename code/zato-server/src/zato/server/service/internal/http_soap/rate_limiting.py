@@ -36,7 +36,7 @@ class RateLimitingSave(AdminService):
     input = Int('id'), '-rules_json', '-quota_tier'
 
     def _save_opaque(self, channel_id:'int', to_set:'str', value:'any_', to_remove:'str') -> 'None':
-        """ Sets one opaque key and removes the other - a channel either references a tier or carries its own rules.
+        """ Sets one opaque key and removes the other - a channel either references a tier or has its own rules.
         """
         with closing(self.odb.session()) as session:
 
@@ -65,7 +65,7 @@ class RateLimitingSave(AdminService):
 
         self.logger.info('RateLimitingSave; channel_id:%s, rules_json:%s, quota_tier:%s', channel_id, rules_json, quota_tier)
 
-        # A channel either references a tier or carries its own rules, never both ..
+        # A channel either references a tier or has its own rules, never both ..
         if quota_tier:
             if rules_json:
                 rule_dicts:'anylist' = loads(rules_json)

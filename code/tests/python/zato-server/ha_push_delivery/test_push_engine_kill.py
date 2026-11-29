@@ -29,7 +29,7 @@ def test_server_killed_with_request_in_flight(rest_push_environment:'RESTPushEnv
     receiver = env.receiver
     receiver.reset()
 
-    # The subscriber holds the first request of the batch ..
+    # The subscriber retains the first request of the batch ..
     first_request = receiver.hold_next()
     msg_ids = stage_batch(env, {})
     receiver.wait_for_requests(1)

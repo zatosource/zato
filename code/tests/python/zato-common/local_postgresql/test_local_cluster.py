@@ -48,7 +48,7 @@ class ModuleCtx:
     Process_Timeout = 120
     Poll_Interval = 0.1
 
-    # The program of the process that holds a cluster
+    # The program of the process that keeps a cluster running
     Holder_Path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cluster_holder.py')
 
 # ################################################################################################################################

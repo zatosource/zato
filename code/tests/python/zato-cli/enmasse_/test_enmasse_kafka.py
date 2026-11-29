@@ -56,7 +56,7 @@ _dlq = HTTP_SOAP.DLQ
 _security_name = 'enmasse.kafka.basic'
 _security_id = 1234
 
-# One connection of each kind moves every field away from its default, the other carries only what it must
+# One connection of each kind moves every field away from its default, the other has only what it must
 _channel_name_1 = 'enmasse.kafka.channel.1'
 _channel_name_2 = 'enmasse.kafka.channel.2'
 _outgoing_name_1 = 'enmasse.kafka.outgoing.1'
@@ -705,7 +705,7 @@ class TestKafkaExport:
         assert item[_consumer.Field_Dedup_Header] == 'msg-id'
         assert item[_consumer.Field_Dedup_TTL] == 3600
 
-        # A rule carries only the keys it sets
+        # A rule contains only the keys it sets
         assert item[_consumer.Field_Routing] == [
             {_routing.Key_Topic: 'invoices', _routing.Key_Service: 'enmasse.kafka.invoices'},
             {_routing.Key_Header_Name: 'kind', _routing.Key_Header_Value: 'urgent', _routing.Key_Service: 'enmasse.kafka.urgent'},

@@ -61,7 +61,7 @@ _path_param_chars = r'\w \$.\-:|=~^%@+,;!()'
 # everything but the separator, so the slot stays within its own part of the target.
 _accept_any_pattern = '[^:]*'
 
-# What the Accept slot of a match target carries for a channel that accepts anything, and what
+# What the Accept slot of a match target contains for a channel that accepts anything, and what
 # an incoming header no channel names is turned into - see PyURLData._bucket_accept.
 _accept_any = to_internal_accept(HTTP_SOAP.ACCEPT.ANY)
 
@@ -185,8 +185,8 @@ class PyURLData:
     def _bucket_accept(self, http_accept:'str') -> 'str':
         """ Returns what the Accept slot of a match target is built with for the given header.
 
-        A channel names either one Accept value, which a request has to carry exactly, or */*, which
-        every request carries. A header that no channel names can therefore only ever reach the
+        A channel names either one Accept value, which a request must send exactly, or */*, which
+        every request satisfies. A header that no channel names can therefore only ever reach the
         latter kind, and the any/any form reaches that same kind, so as far as matching goes the two
         stand for one and the same thing - and taking them for one keeps the caches keyed by what
         the configuration has in it rather than by what arrives.
@@ -230,7 +230,7 @@ class PyURLData:
 # ################################################################################################################################
 
     def _remove_by_match_target(self, match_target:'str') -> 'None':
-        """ Drops the cached entries whose channel item carries the given match target.
+        """ Drops the cached entries whose channel item has the given match target.
         """
         targets_to_remove = []
 

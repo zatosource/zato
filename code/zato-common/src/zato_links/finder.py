@@ -207,7 +207,7 @@ def get_links() -> 'anylist':
 # ################################################################################################################################
 
 def get_link_directories() -> 'strlist':
-    """ Returns the directory of each linked repository, which holds its source roots and the files its targets use,
+    """ Returns the directory of each linked repository, which contains its source roots and the files its targets use,
     e.g. for a container to mount at the same paths.
     """
     out:'strlist' = []

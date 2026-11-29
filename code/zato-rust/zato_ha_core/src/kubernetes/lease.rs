@@ -36,10 +36,10 @@ const LEASE_API_VERSION: &str = "coordination.k8s.io/v1";
 /// The kind of a `Lease` document.
 const LEASE_KIND: &str = "Lease";
 
-/// The annotation that holds the referee record.
+/// The annotation that stores the referee record.
 const RECORD_ANNOTATION: &str = "zato.io/ha-record";
 
-/// The annotation that holds the entry a node published.
+/// The annotation that stores the entry a node published.
 const ENTRY_ANNOTATION: &str = "zato.io/ha-node";
 
 /// The label that ties the node leases to the lease of the record.
@@ -54,7 +54,7 @@ const RESOURCE_VERSION_PATH: &str = "/metadata/resourceVersion";
 /// The JSON Pointer of the record annotation, in which `~1` stands for `/`.
 const RECORD_PATH: &str = "/metadata/annotations/zato.io~1ha-record";
 
-/// The JSON Pointer of the annotation `zato.io/ha-renewed-from`, which holds the version a renewal was made from
+/// The JSON Pointer of the annotation `zato.io/ha-renewed-from`, which stores the version a renewal was made from
 /// and therefore differs in every renewal.
 const RENEWED_FROM_PATH: &str = "/metadata/annotations/zato.io~1ha-renewed-from";
 
@@ -119,7 +119,7 @@ struct NewMetadata<'input> {
 /// The specification of a `Lease`.
 #[derive(Serialize)]
 struct Spec<'input> {
-    /// The node that holds the lease, which `kubectl get lease` shows.
+    /// The node that has the lease, which `kubectl get lease` shows.
     #[serde(rename = "holderIdentity")]
     holder_identity: &'input str,
 }

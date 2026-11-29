@@ -135,7 +135,7 @@ fn every_escape_class() -> serde_json::Result<()> {
     expected.push(b'"');
     assert_eq!(escape_payload(&unescaped)?, expected);
 
-    // Every control character is escaped, so the escaped payload holds none
+    // Every control character is escaped, so the escaped payload contains none
     let escaped = escape_payload(&payload_of_every_escape_class())?;
     let last_control_byte = u8::try_from(LAST_CONTROL_CHARACTER).unwrap_or(u8::MAX);
     assert!(escaped.iter().all(|byte| *byte > last_control_byte));

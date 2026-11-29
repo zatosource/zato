@@ -129,7 +129,7 @@ def run_conflict_isolated_in_batch_scenario() -> 'None':
     now_ms = backend.clock.now_ms()
     attempts = lease(backend, now_ms)
 
-    # The first acknowledgement holds the attempt of the lease and the second one does not ..
+    # The first acknowledgement has the attempt of the lease and the second one does not ..
     committed_publication = build(backend, First_Output_Topic, 'committed')
     rejected_publication = build(backend, First_Output_Topic, 'rejected')
     plain_publication = build(backend, Second_Output_Topic, 'plain')

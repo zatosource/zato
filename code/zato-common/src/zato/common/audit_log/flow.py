@@ -99,7 +99,7 @@ Max_Flow_Rounds = 4
 @dataclass(init=False)
 class ResolvedSeed:
     """ What one search term led to - the event a flow is read from and which of the term's
-    possible meanings it turned out to carry, both empty when the term matched nothing.
+    possible meanings it turned out to have, both empty when the term matched nothing.
     """
     seed_id: int = 0
     resolved_by: str = ''
@@ -116,7 +116,7 @@ def _new_resolved_seed() -> 'ResolvedSeed':
 # ################################################################################################################################
 
 def _newest_event_id(connection:'any_', column:'any_', term:'str') -> 'int':
-    """ The newest event whose given column carries the term, zero when there is none -
+    """ The newest event whose given column contains the term, zero when there is none -
     two events of one moment are told apart by their ids, the way the flow itself reads.
     """
     statement = select(event_table.c.id)
@@ -292,7 +292,7 @@ def _select_origins_of_held(frontier:'_Frontier') -> 'any_':
 
 def _select_same_msg_id(frontier:'_Frontier') -> 'any_':
     """ The acknowledgments that pair with what they answer by echoing its message id, and what they
-    answer - a pairing that carries no cid in common at all.
+    answer - a pairing that has no cid in common at all.
     """
     pair_conditions:'anylist' = []
 

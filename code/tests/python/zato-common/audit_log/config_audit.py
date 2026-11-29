@@ -123,7 +123,7 @@ def _run_masking_checks() -> 'None':
 # ################################################################################################################################
 
 def _run_summary_checks() -> 'None':
-    """ Confirms the before/after summary carries only the fields that differ,
+    """ Confirms the before/after summary contains only the fields that differ,
     with additions, removals and secrets each handled correctly.
     """
 
@@ -210,7 +210,7 @@ def _run_config_change_checks(audit_log:'AuditLog') -> 'None':
     assert attr_map['actor'][0] == _actor
     assert attr_map['effective_actor'][0] == _effective_actor
 
-    # .. the summary carries only the changed field, the unchanged secret stays out ..
+    # .. the summary contains only the changed field, the unchanged secret stays out ..
     summary = loads(_get_event_row(cast_('any_', edit_id))['data'])
     assert summary['before'] == {'address': 'example.com'}, summary
     assert summary['after'] == {'address': 'example.net'}, summary

@@ -163,7 +163,7 @@ $.fn.zato.audit_log.initFilterSelects = function(filterOptions) {
         pickedObjectsExcluded = [];
     } else {
 
-        // The picks the address bar carries, so a reloaded page starts where it was left
+        // The picks in the address bar, so a reloaded page starts where it was left
         pickedSources = $.fn.zato.audit_log.filtersFromURL(config.sourcesURLKey);
         pickedObjects = $.fn.zato.audit_log.filtersFromURL(config.objectsURLKey);
         pickedSourcesExcluded = $.fn.zato.audit_log.filtersFromURL(config.sourcesExcludedURLKey);
@@ -355,7 +355,7 @@ $.fn.zato.audit_log.init = function(initConfig) {
 
     // .. wire up the paginated listing - a per-source page polls for its one source
     // and one object, the all-events page starts with whatever picks the address
-    // bar carries, so a reload keeps the filters ..
+    // bar contains, so a reload keeps the filters ..
     var sources = [];
     var objectNames = [];
     var sourcesExcluded = [];

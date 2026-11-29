@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The FTP part of the file transfer demo - a plain FTP connection and an FTPS one, each logging in to the demo server
-# as a user of its own, with a home directory that holds the directories its schedules poll.
+# as a user of its own, with a home directory that contains the directories its schedules poll.
 
 # stdlib
 import os

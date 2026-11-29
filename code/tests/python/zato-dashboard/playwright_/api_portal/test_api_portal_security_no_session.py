@@ -57,7 +57,7 @@ class TestAPIPortalSecurityNoSession:
         """
         portal_url = zato_dashboard['portal_url']
 
-        # A brand-new context carries no cookies of any kind
+        # A brand-new context has no cookies of any kind
         context = playwright_browser.new_context()
 
         try:

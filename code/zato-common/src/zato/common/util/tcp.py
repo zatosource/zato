@@ -92,7 +92,7 @@ def _has_listener(path:'str', port:'int') -> 'bool':
 
     with open(path) as table:
 
-        # The first line of each table holds the names of its columns ..
+        # The first line of each table contains the names of its columns ..
         _ = next(table)
 
         # .. and each of the other lines is a socket, with its local address in the form of hex_ip:hex_port.

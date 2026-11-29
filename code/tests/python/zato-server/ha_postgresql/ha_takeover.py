@@ -168,7 +168,7 @@ def _pull_msg_ids(env:'HAEnvironment') -> 'strlist':
 def check_repeat_across_takeover(env:'HAEnvironment', has_message:'callable_') -> 'None':
     """ Publishes a message, delivers it, lets a retention sweep on the active node remove it, stops the active node,
     and after the takeover publishes the same msg_id again, which is a repeat that stores and delivers nothing.
-    The function given tells whether the database of a node holds the message of a msg_id.
+    The function given tells whether the database of a node contains the message of a msg_id.
     """
     active = env.get_active()
     assert active is not None, 'No active node'

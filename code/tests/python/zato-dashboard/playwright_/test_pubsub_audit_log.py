@@ -127,12 +127,12 @@ class TestPubSubAuditLog:
         assert endpoint == _Publish_Service, \
             f'Expected the endpoint "{_Publish_Service}" in the detail pane, got: "{endpoint}"'
 
-        # .. the CID is filled in because self-published messages carry the CID
+        # .. the CID is filled in because self-published messages have the CID
         # .. of the publishing service, and it is a link that opens the complete message ..
         cid = get_pane_cid(page)
         assert cid.strip() != '', 'Expected a non-empty CID in the detail pane'
 
-        # .. and the Data tab holds the payload itself.
+        # .. and the Data tab contains the payload itself.
         open_data(page, rows[0])
         wait_for_payload_text(page, 'single-event')
 
@@ -315,11 +315,11 @@ class TestPubSubAuditLog:
         row_count = len(rows)
         assert row_count == 1, f'Expected 1 audit log row, got {row_count}'
 
-        # .. the row itself carries no payload - the message is read in the pane ..
+        # .. the row itself has no payload - the message is read in the pane ..
         main_text = get_row_main_text(rows[0])
         assert 'test-order-1' not in main_text, f'Expected no payload on the row, got: "{main_text}"'
 
-        # .. the overlay behind the CID holds the payload in full, read through the Ace API
+        # .. the overlay behind the CID contains the payload in full, read through the Ace API
         # .. because Ace renders only the visible part of the text into the DOM ..
         open_summary(page, rows[0])
         click_pane_cid(page)
@@ -397,7 +397,7 @@ class TestPubSubAuditLog:
         clipboard_text = page.evaluate('navigator.clipboard.readText()')
         assert clipboard_text == cid, f'Expected the CID "{cid}" in the clipboard, got: "{clipboard_text}"'
 
-        # .. the overlay editor holds the complete message, read through the Ace API
+        # .. the overlay editor contains the complete message, read through the Ace API
         # .. because Ace renders only the visible part of the text into the DOM ..
         editor_value = read_overlay_text(page)
         assert editor_value == payload, f'Expected the complete payload in the overlay, got: "{editor_value}"'

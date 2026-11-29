@@ -363,7 +363,7 @@ class TestEnmasseSFTPFromYAML(TestCase):
         instance = created[0]
         opaque = parse_instance_opaque_attr(instance)
 
-        # The stored list carries the full entries with the defaults filled in
+        # The stored list contains the full entries with the defaults filled in
         schedules = opaque[_scheduler.Schedules_Field]
         self.assertEqual(len(schedules), 2)
 

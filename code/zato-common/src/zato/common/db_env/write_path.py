@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The write paths of the Zato database. Each mechanism that carries the guarantees of durability marks the work it runs,
+# The write paths of the Zato database. Each mechanism that provides the guarantees of durability marks the work it runs,
 # and every engine of the Zato database refuses a statement that writes while no mechanism is marked, or a write
 # to the tables of the audit log that its mechanism is not allowed to make. A seed creates and removes rows only.
 # A thread or a greenlet starts with no mark of its own, so a write handed over to one is refused as well.
@@ -56,7 +56,7 @@ class Mechanism:
 class ModuleCtx:
 
     # How many statement texts the parse of the write keywords and the table names is kept for. The statements
-    # of the platform are a fixed set, so the cache holds all of them, and a statement evicted is parsed again.
+    # of the platform are a fixed set, so the cache keeps all of them, and a statement evicted is parsed again.
     Max_Parsed_Statements = 4096
 
     # The first keyword of a statement that writes rows or changes the schema, possibly after the common table expressions

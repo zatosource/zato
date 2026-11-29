@@ -175,7 +175,7 @@ class TestEnmasseChannelMLLPLive(BaseEnmasseTestCase):
             self.assertEqual(channel_1['security'], f'enmasse.hl7.mllp.mtls.{test_suffix}')
             self.assertNotIn('security_id', channel_1)
 
-            # .. while a channel that names none carries neither key ..
+            # .. while a channel that names none has neither key ..
             channel_2 = channels_by_name[channel_2_name]
             self.assertNotIn('security', channel_2)
             self.assertNotIn('security_id', channel_2)
@@ -195,7 +195,7 @@ class TestEnmasseChannelMLLPLive(BaseEnmasseTestCase):
             self.assertEqual(destinations[1]['type'], 'hl7-mllp')
             self.assertFalse(destinations[1]['is_active'])
 
-            # .. a destination with no options of its own carries no options key at all ..
+            # .. a destination with no options of its own has no options key at all ..
             self.assertNotIn('options', destinations[1])
 
             # .. and the reply and the order the rest are delivered in travel too ..

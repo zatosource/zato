@@ -194,8 +194,8 @@
             parsed = null;
         }
 
-        // The test service always answers with JSON - success carries a message
-        // with the response time, failure carries the Redis client's error,
+        // The test service always answers with JSON - success includes a message
+        // with the response time, failure includes the Redis client's error,
         // shown in full in the tooltip and again in the copyable details modal.
         if(parsed) {
             if(parsed.success) {

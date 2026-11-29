@@ -325,7 +325,7 @@ def dispose_env_engine(config:'EnvDBConfig') -> 'None':
 # ################################################################################################################################
 
 def get_cached_engine_count() -> 'int':
-    """ Returns how many engines this process holds for its callers, none of which a process that forks may hold,
+    """ Returns how many engines this process keeps for its callers, none of which a process that forks may hold,
     because a pooled connection inherited by several processes is used by all of them at once.
     """
     out = len(_engine_cache)

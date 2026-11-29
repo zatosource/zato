@@ -1,8 +1,8 @@
 // HL7 MLLP outgoing connection wizard - the card summaries and the review
 // step.
 //
-// Each row of steps 1 and 2 carries a one-line summary of what its popover
-// currently holds, so a step reads as a set of answers rather than as a set
+// Each row of steps 1 and 2 has a one-line summary of what its popover
+// currently contains, so a step reads as a set of answers rather than as a set
 // of links. The review step says the same things again, grouped, each group
 // linking back to the popover its answers came from.
 

@@ -231,7 +231,7 @@ class TestMCPAuditLog:
             ]
             assert event_types == expected_types, f'Expected {expected_types}, got: {events}'
 
-            # Every event carries the published columns ..
+            # Every event has the published columns ..
             for event in events:
                 assert event['source'] == AuditSource.MCP
                 assert event['object_name'] == mcp_gateway_name

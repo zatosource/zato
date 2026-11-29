@@ -88,7 +88,7 @@ class ModuleCtx:
     Pod_Placement_Key  = 'zato.io/test-placement'
     Pod_Placement_None = 'none'
 
-    # The annotation of the lease that holds the referee record
+    # The annotation of the lease that stores the referee record
     Record_Annotation = 'zato.io/ha-record'
 
     # The API paths of the leases

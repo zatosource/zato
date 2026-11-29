@@ -117,12 +117,12 @@ impl TestNode {
         self.control.shared.state.lock().isolated
     }
 
-    /// Returns the record the referee holds.
+    /// Returns the record the referee stores.
     fn record(&self) -> Versioned<RefereeRecord> {
         self.referee.record.lock().clone().unwrap()
     }
 
-    /// Replaces the record the referee holds, as the other node or a failover of the database does.
+    /// Replaces the record the referee stores, as the other node or a failover of the database does.
     fn replace_record(&self, value: RefereeRecord, number: u64) {
         *self.referee.record.lock() = Some(Versioned {
             value,
@@ -599,7 +599,7 @@ fn a_server_ready_for_the_exit_window_resets_the_hold_off() {
     node.control.resign_if_server_failed();
     assert_eq!(node.control.hold_off, HEALTH.hold_off);
 
-    // .. so the next resignation holds off for the hold-off itself.
+    // .. so the next resignation waits for the hold-off itself.
     node.set_server_failure(ServerFailure::Unanswered);
     node.control.resign_if_server_failed();
     assert_eq!(node.control.hold_off, HEALTH.hold_off);

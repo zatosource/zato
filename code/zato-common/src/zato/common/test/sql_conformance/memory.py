@@ -33,7 +33,7 @@ memory_pattern_list = list[MemoryPattern]
 
 class ModuleCtx:
 
-    # This module, which is the only file that holds the patterns themselves
+    # This module, which is the only file that contains the patterns themselves
     Definition_Path = os.path.abspath(__file__)
 
     # The name of each pattern and its source

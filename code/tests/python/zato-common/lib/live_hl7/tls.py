@@ -211,8 +211,8 @@ class Authority:
 # ################################################################################################################################
 
     def issue(self, label:'str', common_name:'str', *, host_names:'strlist | None'=None) -> 'Identity':
-        """ One identity, its files named after the label. A server's identity carries the names it is
-        connected by, a client's carries none.
+        """ One identity, its files named after the label. A server's identity has the names it is
+        connected by, a client's has none.
         """
         if host_names is None:
             host_names = []

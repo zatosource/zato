@@ -43,7 +43,7 @@ logger = getLogger(__name__)
 
 class ModuleCtx:
 
-    # The PostgreSQL container that holds the Zato database of the environment under test
+    # The PostgreSQL container that stores the Zato database of the environment under test
     Database_Purpose          = 'dashboard-enmasse-postgresql'
     Database_Container_Prefix = 'zato-dashboard-enmasse-postgresql'
     Database_Username         = 'zato_dashboard_enmasse'

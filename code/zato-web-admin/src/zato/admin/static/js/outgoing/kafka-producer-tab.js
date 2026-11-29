@@ -180,7 +180,7 @@ $.fn.zato.outgoing.kafka.producer_tab.unitField = function(fieldName) {
     return out;
 }
 
-// A stored number as the form holds it, with its unit
+// A stored number as the form stores it, with its unit
 $.fn.zato.outgoing.kafka.producer_tab.unitText = function(fieldName) {
 
     var tab = $.fn.zato.outgoing.kafka.producer_tab;

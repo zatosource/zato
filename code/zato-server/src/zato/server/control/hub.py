@@ -6,11 +6,11 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The arbiter's side of the control channel. The hub holds one SEQPACKET socket for the worker and one for the config
-# process, relays the events of each to the other in the order of their sequence numbers, holds the events of a starting
+# The arbiter's side of the control channel. The hub keeps one SEQPACKET socket for the worker and one for the config
+# process, relays the events of each to the other in the order of their sequence numbers, retains the events of a starting
 # process until it reports ready, sends the queries of the config process to the worker and returns their results,
 # and sends drain, reload and log reopen commands. Its sockets are non-blocking, and a datagram that a socket cannot
-# take waits in the queue of its slot, so a process that reads nothing never holds the arbiter.
+# take waits in the queue of its slot, so a process that reads nothing never blocks the arbiter.
 
 # stdlib
 import os
@@ -311,7 +311,7 @@ class ControlHub:
 # ################################################################################################################################
 
     def deliver(self, channel:'SlotChannel', datagram:'bytes') -> 'None':
-        """ Sends a relayed datagram to a ready process, or holds it until the process reports ready.
+        """ Sends a relayed datagram to a ready process, or retains it until the process reports ready.
         """
         if channel.is_ready:
             self.send(channel, datagram)

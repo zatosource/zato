@@ -54,7 +54,7 @@ const STARTUP_RETRY_INTERVAL: Duration = Duration::from_secs(1);
 /// Errors that stop the node.
 #[derive(Debug)]
 pub enum ControlError {
-    /// The referee holds a lower generation than this node has seen, or no record at all.
+    /// The referee has a lower generation than this node has seen, or no record at all.
     RefereeLostData {
         /// The generation in the referee, if there is a record.
         referee: Option<u64>,
@@ -486,7 +486,7 @@ mod tests {
         node
     }
 
-    /// Returns the number of the version of the record the referee holds.
+    /// Returns the number of the version of the record the referee stores.
     fn version_number(node: &TestNode) -> u64 {
         node.referee.read().unwrap().unwrap().version.parse().unwrap()
     }
@@ -505,7 +505,7 @@ mod tests {
         })
     }
 
-    /// Returns the record the referee holds.
+    /// Returns the record the referee stores.
     fn record(control: &Control) -> RefereeRecord {
         control.shared.referee.read().unwrap().unwrap().value
     }

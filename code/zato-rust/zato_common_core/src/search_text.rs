@@ -114,7 +114,7 @@ impl Extraction {
             let next = bytes.get(index + 1);
 
             // A word is a run of letters and digits, and a decimal point continues it only between two digits.
-            // A span holds no characters other than letters, digits and ASCII symbols, so each of its non-ASCII bytes
+            // A span contains no characters other than letters, digits and ASCII symbols, so each of its non-ASCII bytes
             // belongs to a letter or a digit, and a word always starts and ends at the boundary of a character.
             let is_word_byte = !byte.is_ascii() || byte.is_ascii_alphanumeric() || is_decimal_point(byte, previous, next);
 

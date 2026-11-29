@@ -34,7 +34,7 @@ class SettleBarrier:
     what = f'{ModuleCtx.Settle_Seconds}s after the last file'
 
     def begin(self) -> 'callable_':
-        """ Returns a condition that holds once the files that a run started now would process have arrived.
+        """ Returns a condition that is met once the files that a run started now would process have arrived.
         """
         until = monotonic() + ModuleCtx.Settle_Seconds
 

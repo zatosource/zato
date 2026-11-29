@@ -87,14 +87,14 @@ class TestConcurrency:
             for future in futures:
                 bodies.append(future.result())
 
-        # .. every response carries its own request's id and its own request's arguments ..
+        # .. every response has its own request's id and its own request's arguments ..
         for call_index, body in enumerate(bodies):
             assert body['id'] == call_index, body
 
             data = _helpers.get_result_data(body)
             assert data['order_id'] == f'{_constants.Order_ID}-{call_index}', body
 
-        # .. and the audit holds exactly one row per call, each with a CID of its own.
+        # .. and the audit contains exactly one row per call, each with a CID of its own.
         _ = _audit.wait_for_events(
             database_env, _parallel_session_calls,
             object_name=_constants.Gateway_Main,
@@ -139,7 +139,7 @@ class TestConcurrency:
                 order_id = f'{_constants.Order_ID}-c{conversation_index}-n{call_index}'
                 body = _helpers.call_tool(client, session_id, _constants.Service_Order_Status, {'order_id': order_id})
 
-                # No response ever carries another conversation's data
+                # No response ever contains another conversation's data
                 data = _helpers.get_result_data(body)
                 assert data['order_id'] == order_id, body
 
@@ -325,7 +325,7 @@ class TestConcurrency:
             for future in futures:
                 future.result()
 
-        # .. and each gateway's audit holds exactly one row per call - no insert
+        # .. and each gateway's audit contains exactly one row per call - no insert
         # was ever lost or duplicated, each with a CID of its own.
         expected_per_gateway = _writer_threads * _writes_per_thread
 
@@ -381,7 +381,7 @@ class TestConcurrency:
                 else:
                     refusals.append(result['body'])
 
-            # .. exactly the cap was admitted and every rejection carries the defined error ..
+            # .. exactly the cap was admitted and every rejection has the defined error ..
             assert len(session_ids) == _constants.Session_Cap, len(session_ids)
             assert len(refusals) == _past_cap_count, len(refusals)
 

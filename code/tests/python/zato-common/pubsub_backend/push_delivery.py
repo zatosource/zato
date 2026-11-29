@@ -69,7 +69,7 @@ _slack_seconds = 0.5
 # ################################################################################################################################
 
 class _StubConfigManager:
-    """ Carries the push subscriptions the way the server's config manager does.
+    """ Stores the push subscriptions the way the server's config manager does.
     """
     def __init__(self) -> 'None':
         self._push_subs:'anydict' = {}
@@ -120,7 +120,7 @@ def _assert_gap_within(gap:'float', expected:'float') -> 'None':
 # ################################################################################################################################
 
 def _wait_until(condition:'callable_', description:'str') -> 'None':
-    """ Polls until the condition holds, failing loudly if it does not in time.
+    """ Polls until the condition is met, failing loudly if it does not in time.
     """
     deadline = monotonic() + _wait_timeout_seconds
 
@@ -268,7 +268,7 @@ def _run_push_delivery_flow(backend:'SQLPubSubBackend', server:'_StubServer', de
     # .. the expired message was never delivered ..
     assert len(server.invoked) == delivered_so_far, server.invoked[-1]
 
-    # .. yet the pull subscriber still holds it, payload included.
+    # .. yet the pull subscriber still has it, payload included.
     pull_rows = get_delivery_rows(_sub_key_pull)
     assert len(pull_rows) == 1, pull_rows
 

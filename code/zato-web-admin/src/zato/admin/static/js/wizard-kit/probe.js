@@ -29,7 +29,7 @@
 //          runLabel: 'Ping'
 //      });
 //
-// The template holds the row and its label, the label pointing at buttonId
+// The template contains the row and its label, the label pointing at buttonId
 // so the check is a regular "How does it work?" stop, and the kit fills the
 // slot with the button, the spinner and the verdict.
 //

@@ -74,7 +74,7 @@ class ModuleCtx:
     Audit_Event_Type = 'durability.write'
     Audit_Object = 'durability-writers'
 
-    # The author of the rulesets and the rule that each of their versions holds
+    # The author of the rulesets and the rule that each of their versions contains
     Author = 'durability.writers'
     Rule_ID = 'durability-rule'
 

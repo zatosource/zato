@@ -25,7 +25,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The name of the definition and the token it holds
+# The name of the definition and the token it stores
 _sec_def_name = 'test.bearer.static'
 _token = 'static.token.6f2a1c9e4b7d4a1f8c3e2b5d9a7f1c4e'
 

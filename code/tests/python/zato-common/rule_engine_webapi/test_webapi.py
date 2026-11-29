@@ -135,7 +135,7 @@ class TestCompletion:
         assert outstanding['type'] == 'number'
         assert 'is at least' in outstanding['comparators']
 
-        # .. and a choice term carries its closed pick list.
+        # .. and a choice term has its closed pick list.
         action = by_path['outcome.action']
         assert action['type'] == 'choice'
         assert 'slack' in action['values']
@@ -169,7 +169,7 @@ class TestSave:
         assert result['definition_id'] == ruleset.id
         assert result['version'] == ruleset.current_version + 1
 
-        # The stored document now carries the new rule alongside the seeded ones
+        # The stored document now contains the new rule alongside the seeded ones
         preview, _ = webapi.preview_definition(backend, ruleset.id)
         assert f'{_ruleset_name}_Test_Backlog' in preview['document'][Documents_Key]
 

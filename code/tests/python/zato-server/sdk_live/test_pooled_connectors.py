@@ -181,7 +181,7 @@ def test_pooled_invoke_runs_hooks(zato_server:'stranydict') -> 'None':
 # ################################################################################################################################
 
 def test_pooled_concurrent_invocations_use_distinct_connections(zato_server:'stranydict') -> 'None':
-    """ Concurrent service invocations borrow distinct pooled connections - each reply carries
+    """ Concurrent service invocations borrow distinct pooled connections - each reply contains
     the session ID of the connection that served it, so distinct IDs prove distinct connections.
     """
     session_ids = []

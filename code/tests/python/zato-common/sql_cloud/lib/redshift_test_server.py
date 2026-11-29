@@ -45,7 +45,7 @@ _Protocol_Version = 196608
 _Auth_MD5_Password = 5
 _Auth_OK = 0
 
-# Type OIDs for the columns canned results can carry.
+# Type OIDs for the columns canned results can have.
 _OID_Int4 = 23
 _OID_Text = 25
 
@@ -437,7 +437,7 @@ class _ConnectionHandler(socketserver.BaseRequestHandler):
 # ################################################################################################################################
 
     def _parse_bind_parameters(self, data:'bytes') -> 'any_':
-        """ Extracts the text values of the parameters a Bind message carries,
+        """ Extracts the text values of the parameters a Bind message contains,
         along with the result format codes its tail requests for the data rows.
         """
         parameters = []
@@ -495,7 +495,7 @@ class _ConnectionHandler(socketserver.BaseRequestHandler):
 # ################################################################################################################################
 
 class _Server(socketserver.ThreadingTCPServer):
-    """ Holds the recorded requests, the credentials and the regex-keyed canned results.
+    """ Stores the recorded requests, the credentials and the regex-keyed canned results.
     """
     daemon_threads = True
     allow_reuse_address = True

@@ -105,7 +105,7 @@ def names() -> 'Names':
 
 @pytest.fixture(scope='module')
 def database() -> 'PubSubDatabase':
-    """ The PostgreSQL server that holds the database of the module's live server.
+    """ The PostgreSQL server that stores the database of the module's live server.
     """
     out = get_test_server()
     return out

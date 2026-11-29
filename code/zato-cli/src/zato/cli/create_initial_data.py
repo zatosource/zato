@@ -313,7 +313,7 @@ class Create(ZatoCommand):
 
             session.add(connection)
 
-        # SMTP has a table of its own - it carries no password until a person sets one, the same
+        # SMTP has a table of its own - it has no password until a person sets one, the same
         # as a connection created from the dashboard, because a password on its own, with no
         # username next to it, would make the connection log in to a server that asks for no login.
         smtp_conn = SMTP()

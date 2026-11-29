@@ -139,7 +139,7 @@ def _wait_for_deliveries(receiver:'WebhookReceiver', msg_ids:'strlist') -> 'dict
 # ################################################################################################################################
 
 def _assert_repeats_have_higher_attempts(delivered:'dictlist') -> 'None':
-    """ Every repeated copy of a message carries the same identifier with a higher attempt number.
+    """ Every repeated copy of a message has the same identifier with a higher attempt number.
     """
     attempts_by_msg_id:'dict[str, list[int]]' = {}
 
@@ -370,7 +370,7 @@ def test_takeover_from_cut_off_server(failover_env:'FailoverEnvironment') -> 'No
 # ################################################################################################################################
 
 def test_takeover_from_open_session(failover_env:'FailoverEnvironment') -> 'None':
-    """ A session that holds the row of the generation open does not keep the standby from taking over,
+    """ A session that keeps the row of the generation open does not keep the standby from taking over,
     which terminates the session after it waited for it.
     """
     env = failover_env

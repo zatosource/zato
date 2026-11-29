@@ -38,11 +38,11 @@ from zato.server.service.internal import AdminService
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many messages one push request of a REST subscription holds, by default and at most
+# How many messages one push request of a REST subscription contains, by default and at most
 _push_batch_size_default = PubSub.Delivery.Push_Batch_Size_Default
 _push_batch_size_max     = PubSub.Delivery.Push_Batch_Size_Max
 
-# The fewest messages one push request holds
+# The fewest messages one push request contains
 _push_batch_size_min = 1
 
 # ################################################################################################################################

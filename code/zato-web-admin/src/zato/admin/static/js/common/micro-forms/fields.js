@@ -188,7 +188,7 @@ microForms.installFields = function(host, forms) {
         var formField = host.field(fieldSpec.field);
         var inputId = forms.inputId(fieldSpec.field);
 
-        // A checkbox carries its slider at the end of the line the label takes ..
+        // A checkbox has its slider at the end of the line the label takes ..
         if(fieldSpec.kind === 'checkbox') {
             if(!fieldSpec.labelAbove) {
                 var checkboxLabel = document.createElement('label');

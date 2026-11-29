@@ -33,7 +33,7 @@ class ModuleCtx:
     # A statement in an SQL file ends with this on a line of its own.
     Statement_Terminator = re.compile(r'^/[ \t]*$', re.MULTILINE)
 
-    # What the SQL files carry where the password of every user goes.
+    # What the SQL files contain where the password of every user goes.
     Password_Placeholder = '{{password}}'
 
     # The administrator of the pluggable database.

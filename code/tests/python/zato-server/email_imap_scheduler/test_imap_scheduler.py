@@ -199,7 +199,7 @@ def _edit_conn(client:'any_', imap_test_server:'any_', name:'any_', conn_id:'any
 # ################################################################################################################################
 
 def _job_extra(conn_id:'any_', conn_name:'any_', service:'any_', invoke_with:'any_' = None):
-    """ The extra data that an IMAP-linked job carries for the dispatch service.
+    """ The extra data that an IMAP-linked job has for the dispatch service.
     """
     out = {
         _scheduler.Extra_Conn_ID: conn_id,
@@ -289,7 +289,7 @@ def test_create_conn_with_scheduler_fields_creates_job(client:'any_', imap_test_
     assert int(job['minutes']) == 2
     assert int(job['imap_conn_id']) == int(conn_id)
 
-    # The job's extra data carries the connection's identity, the per-message service
+    # The job's extra data contains the connection's identity, the per-message service
     # and the invoke-with mode, which defaults to the message one.
     extra = loads(job['extra'])
 
@@ -318,7 +318,7 @@ def test_create_conn_with_each_attachment_mode(client:'any_', imap_test_server:'
     fields = _scheduler_fields(2, _unit.Minutes, invoke_with=_scheduler.InvokeWith.EachAttachment)
     _ = _create_conn(client, imap_test_server, conn_name, **fields)
 
-    # The job's extra data carries the each-attachment mode ..
+    # The job's extra data contains the each-attachment mode ..
     job = _get_job(client, job_name)
     extra = loads(job['extra'])
 
@@ -551,7 +551,7 @@ def test_conn_without_scheduler_fields_creates_no_job(client:'any_', imap_test_s
     # No job was auto-created for this connection ..
     assert job_name not in _get_job_names(client)
 
-    # .. and its row carries no scheduler fields.
+    # .. and its row has no scheduler fields.
     item = cast_('any_', _get_imap_item(client, conn_name))
     assert not item['scheduler_job_id']
     assert not item['scheduler_service']

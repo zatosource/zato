@@ -305,7 +305,7 @@ $.fn.zato.http_soap.init_how_it_works = function(action) {
         return;
     }
 
-    // The Delivery tab's lines are described wherever the page carries the tab
+    // The Delivery tab's lines are described wherever the page has the tab
     if($.fn.zato.http_soap.has_delivery_tab()) {
         descriptions = $.extend(descriptions, $.fn.zato.delivery_tab.descriptions());
     }

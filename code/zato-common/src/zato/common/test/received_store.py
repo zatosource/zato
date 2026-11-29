@@ -51,7 +51,7 @@ def read_items(service:'Service', store_name:'str') -> 'anylist':
     """
     path = _get_store_path(service, store_name)
 
-    # A store that nothing was recorded to yet holds no items
+    # A store that nothing was recorded to yet has no items
     if not os.path.exists(path):
         return []
 

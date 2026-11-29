@@ -59,7 +59,7 @@ class ModuleCtx:
     # The directory of the threads of the calling process, one entry each
     Task_Dir = '/proc/self/task'
 
-    # The file of each thread that holds its name
+    # The file of each thread that contains its name
     Task_Name_File = 'comm'
 
     # How long the arbiter waits for the threads of the gevent thread pool to exit, and how often it checks, in seconds
@@ -70,7 +70,7 @@ class ModuleCtx:
 # ################################################################################################################################
 
 def get_server_name(server_config:'Bunch') -> 'str':
-    """ Returns the name of the server, which the configuration database holds under the token of the server
+    """ Returns the name of the server, which the configuration database stores under the token of the server
     and which the server itself loads only after the fork, through a session whose engine is disposed before the fork.
     """
     token = server_config.main.token.decode('utf8')
@@ -165,7 +165,7 @@ def stop_threadpool() -> 'None':
 
 def check_fork_ready() -> 'None':
     """ Raises ArbiterError if the arbiter runs a thread other than its main one, which a fork does not copy,
-    or holds a database engine, whose pooled connections the forked processes would use at once.
+    or has a database engine, whose pooled connections the forked processes would use at once.
     """
     thread_names = _get_thread_names()
 

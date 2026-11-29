@@ -32,7 +32,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# One connection with every field it can carry, one with the required fields only, one naming
+# One connection with every field it can have, one with the required fields only, one naming
 # the security definition it authenticates with, and one alerting on outcome codes of its own.
 _Connection_Count = 4
 
@@ -169,7 +169,7 @@ class TestEnmasseOutgoingFHIRImporter(TestCase):
 # ################################################################################################################################
 
     def test_outgoing_fhir_every_field_is_stored(self) -> 'None':
-        """ A connection declaring every field it can carry has each of them stored,
+        """ A connection declaring every field it can have has each of them stored,
         the columns as columns and the rest in the opaque blob.
         """
         self._setup_test_environment()

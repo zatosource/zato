@@ -48,7 +48,7 @@ if 0:
 # How many time buckets the chart is aggregated into
 Chart_Bucket_Count = 120
 
-# Window the chart falls back to when every event carries the same timestamp,
+# Window the chart falls back to when every event has the same timestamp,
 # or when the caller asks for a range of zero length.
 _default_chart_range_ms = 3_600_000
 
@@ -210,7 +210,7 @@ def _rows_to_records(connection:'any_', rows:'anylist', job_id:'intnone'=None) -
         else:
             record_job_id = job_id
 
-        # A run that is still going has no duration, and only a failed one carries an error
+        # A run that is still going has no duration, and only a failed one has an error
         if row.outcome == SCHEDULER.OUTCOME.RUNNING:
             duration_ms = None
         else:

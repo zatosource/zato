@@ -130,7 +130,7 @@ def _clear_tables(engine:'Engine') -> 'None':
 
 def _write_checkpoint(engine:'Engine') -> 'None':
     """ Writes the seeded pages to the database in a checkpoint of its own, so that the checkpoint of the seed does not
-    run during the measurement that follows it. A managed database runs its own checkpoints and its role holds
+    run during the measurement that follows it. A managed database runs its own checkpoints and its role has
     no privilege to request one.
     """
     if is_managed_mode(get_db_mode()):

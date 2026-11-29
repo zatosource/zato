@@ -351,7 +351,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def dlq(self, conn_name:'str') -> 'anydict':
-        """ What a connection's DLQ holds - its sub key, its topic and the documents, oldest first.
+        """ What a connection's DLQ contains - its sub key, its topic and the documents, oldest first.
         """
         out = self.client.invoke('test.queue-delivery.get-dlq', {'conn_name': conn_name})
         return out
@@ -359,7 +359,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def wait_for_dlq_count(self, conn_name:'str', expected:'int', *, timeout:'float'=ModuleCtx.Receive_Timeout) -> 'anydict':
-        """ Waits until a DLQ holds that many messages and returns what it holds.
+        """ Waits until a DLQ contains that many messages and returns what it contains.
         """
         deadline = time.monotonic() + timeout
         out = self.dlq(conn_name)
@@ -453,7 +453,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def audit_events(self, cid:'str', event_type:'str'='') -> 'anylist':
-        """ The events the server's audit log holds under one cid, oldest first.
+        """ The events the server's audit log stores under one cid, oldest first.
         """
         engine = new_database_engine(self.zato.database_env)
 

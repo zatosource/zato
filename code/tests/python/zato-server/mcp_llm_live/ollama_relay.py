@@ -238,7 +238,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(response.status_code, response.content, response.headers['Content-Type'])
                 return
 
-            # .. otherwise each event of the stream carries the next tokens ..
+            # .. otherwise each event of the stream contains the next tokens ..
             for line in response.iter_lines():
 
                 if not line.startswith(ModuleCtx.Data_Prefix):
@@ -254,7 +254,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if not first_chunk:
                     first_chunk = chunk
 
-                # .. the last event carries the token usage alone ..
+                # .. the last event contains the token usage alone ..
                 if 'usage' in chunk:
                     chunk_usage = chunk['usage']
                     if chunk_usage is not None:
@@ -321,7 +321,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 class _Server(ThreadingHTTPServer):
     """ The HTTP server of the relay, which knows the base address of Ollama that it forwards to
-    and holds the reservation of its port.
+    and keeps the reservation of its port.
     """
     daemon_threads = True
     target_url:'str'

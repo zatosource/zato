@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The canonical request of each service under test, rendered as the body that each entry point carries - a dict
+# The canonical request of each service under test, rendered as the body that each entry point transmits - a dict
 # for self.invoke and self.pubsub, a JSON document for REST and Dashboard, a SOAP 1.1 or SOAP 1.2 envelope
 # and an ER7 message for HL7 v2.
 
@@ -145,7 +145,7 @@ Model_Target     = _new_target(Kind.Model, ServiceName.Model_Input, Topic.Model_
 Free_Form_Target = _new_target(Kind.Free_Form, ServiceName.Free_Form, Topic.Free_Form)
 HL7_Target       = _new_target(Kind.HL7, ServiceName.HL7, Topic.HL7)
 
-# The services that take a structured request, which REST and SOAP carry as JSON and XML
+# The services that take a structured request, which REST and SOAP transmit as JSON and XML
 Structured_Targets = (Typed_Target, Model_Target, Free_Form_Target)
 
 # Every service under test
@@ -246,7 +246,7 @@ def new_model_request(request_id:'str') -> 'anydict':
 
 def new_free_form_request(request_id:'str') -> 'anydict':
     """ The request of the free-form service. Without a declaration, nothing converts the text of an XML leaf,
-    so every value is text, which JSON and XML carry the same way.
+    so every value is text, which JSON and XML represent the same way.
     """
     out = {
         'request_id': request_id,

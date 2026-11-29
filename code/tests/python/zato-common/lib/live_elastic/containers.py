@@ -271,7 +271,7 @@ def _set_kibana_password(es_url:'str', auth:'any_', password:'str') -> 'None':
 # ################################################################################################################################
 
 def _create_api_key(es_url:'str', auth:'any_') -> 'str':
-    """ An API key that may write into log data streams and nothing else, in the form an Authorization header carries.
+    """ An API key that may write into log data streams and nothing else, in the form an Authorization header contains.
     """
     request:'anydict' = {
         'name': ModuleCtx.API_Key_Name,

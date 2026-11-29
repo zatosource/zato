@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The resource type of a failed response that carries an issue code
+# The resource type of a failed response that has an issue code
 Operation_Outcome_Type = 'OperationOutcome'
 
 # The keys of an OperationOutcome that say why a write was turned down
@@ -49,7 +49,7 @@ _source_by_is_health_check = {
 
 def get_fhir_rejection(response:'Response') -> 'fhirrejection':
     """ Why a write was turned down and what the server answered with - the status line with the text of the
-    OperationOutcome the body carries, or with the body itself when it is not one, and the body as parsed.
+    OperationOutcome the body contains, or with the body itself when it is not one, and the body as parsed.
     """
     body:'any_' = response.text
     reason = response.text
@@ -84,7 +84,7 @@ def get_fhir_rejection(response:'Response') -> 'fhirrejection':
 # ################################################################################################################################
 
 class FHIRAuditMixin:
-    """ Writes the audit pair of one call - the client this is mixed into carries the config and the log.
+    """ Writes the audit pair of one call - the client this is mixed into has the config and the log.
     """
 
     zato_config: 'stranydict'
@@ -113,7 +113,7 @@ class FHIRAuditMixin:
             'method': method.upper(),
         }
 
-        # A read carries no body, a save carries the resource being written
+        # A read has no body, a save sends the resource being written
         if data is None:
             request_body = ''
         else:
@@ -184,7 +184,7 @@ class FHIRAuditMixin:
         is_health_check:'bool',
         ) -> 'None':
         """ The second event of a call's pair - the response with the HTTP status it came with in whole, so a 500 reads
-        as itself, and the issue code of the OperationOutcome it carries, if any, as its application outcome.
+        as itself, and the issue code of the OperationOutcome it contains, if any, as its application outcome.
         """
         if response.ok:
             outcome = AuditOutcome.OK
@@ -209,7 +209,7 @@ class FHIRAuditMixin:
 # ################################################################################################################################
 
     def _get_application_outcome(self, response:'Response') -> 'str':
-        """ The issue code of the OperationOutcome a failed response carries - `exception`, `not-found` - or nothing
+        """ The issue code of the OperationOutcome a failed response contains - `exception`, `not-found` - or nothing
         for a good response or one whose body is not an OperationOutcome, so a plain 503 counts by its status alone.
         """
         if response.ok:

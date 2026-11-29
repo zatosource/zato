@@ -61,7 +61,7 @@ pub const MAX_MAX_EXECUTION_TIME_MS: u64 = 86_400_000;
 
 /// Scheduling-state summary of a scheduler job for the dashboard API.
 ///
-/// Execution history lives in the server's audit log - this summary carries
+/// Execution history lives in the server's audit log - this summary contains
 /// only what the scheduler itself owns: the schedule and the in-flight state.
 /// Built by `RunningJob::summary()` under the state mutex, then serialized
 /// to JSON for the HTTP query API.

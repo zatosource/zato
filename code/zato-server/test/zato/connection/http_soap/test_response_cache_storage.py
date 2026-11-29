@@ -276,7 +276,7 @@ class ETagTestCase(TestCase):
 
     def test_etag_round_trip(self) -> 'None':
 
-        # Store a response - the entry carries an ETag
+        # Store a response - the entry has an ETag
         ctx1 = self.get_ctx()
         _ = lookup(ctx1)
         store(ctx1, '{"result":"ok"}', OK)

@@ -8,14 +8,14 @@
     margin-right: 8px;
 }
 
-/* Headers that carry a logo or a pill center their text against it */
+/* Headers with a logo or a pill center their text against it */
 h2.zato:has(.header-logo),
 h2.zato:has(.detail-component-pill) {
     display: flex;
     align-items: center;
 }
 
-/* Headers that carry a logo or a badge center their text against it */
+/* Headers with a logo or a badge center their text against it */
 h2.zato:has(> .header-logo),
 h2.zato:has(> .detail-component-pill) {
     display: flex;

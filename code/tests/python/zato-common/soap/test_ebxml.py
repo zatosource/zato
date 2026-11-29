@@ -65,7 +65,7 @@ def _reparse(envelope:'any_'):
 # ################################################################################################################################
 
 class TestMessageHeader:
-    """ The ebMS 2.0 MessageHeader, which carries the addressing of every business message.
+    """ The ebMS 2.0 MessageHeader, which contains the addressing of every business message.
     """
 
     def test_header_roundtrip(self):

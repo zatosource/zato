@@ -1,7 +1,7 @@
 //! Keyed locks shared by the worker and the config process, one per outgoing connection, each with a counter
 //! and a first-in first-out queue.
 //!
-//! A key claims one entry of the lock table, whose block holds the hash of the key and the counter. The queue
+//! A key claims one entry of the lock table, whose block contains the hash of the key and the counter. The queue
 //! of the entry has the same number as the entry and is taken in turns by the worker and the config process,
 //! so the lock of a process terminated at any instruction passes on once the arbiter abandons its tickets.
 //! The counter starts at zero.
@@ -87,7 +87,7 @@ impl RegionView<'_> {
         Ok(word.cast_signed())
     }
 
-    /// Replaces the value of the counter of the lock of an entry, if it still holds the value that the caller read,
+    /// Replaces the value of the counter of the lock of an entry, if it still has the value that the caller read,
     /// returning whether this call replaced it.
     pub fn lock_counter_replace(&self, entry: usize, expected: i64, value: i64) -> Result<bool, RegionError> {
         let word = self.lock_counter_word(entry)?;

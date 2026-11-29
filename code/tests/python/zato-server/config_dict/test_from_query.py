@@ -98,7 +98,7 @@ class TestFromQuery:
         ]
         assert sorted(config_dict.keys()) == expected
 
-        # Each connection is reachable under its own type and carries its own details
+        # Each connection is reachable under its own type and has its own details
         sftp = config_dict[f'{_type_sftp}/{_shared_name}'].config
         smb = config_dict[f'{_type_smb}/{_shared_name}'].config
         mongodb = config_dict[f'{_type_mongodb}/{_shared_name}'].config

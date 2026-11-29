@@ -39,7 +39,7 @@ if 0:
 # One minute expressed in milliseconds, the width of the publication counts.
 Milliseconds_Per_Minute = 60 * 1000
 
-# What the publisher column of a publication count holds for messages published without a publisher.
+# What the publisher column of a publication count contains for messages published without a publisher.
 No_Publisher = ''
 
 # The count tables, each with its key columns and the column holding the count.
@@ -217,7 +217,7 @@ class _TriggerExists(_TriggerIsMissing):
 # ################################################################################################################################
 
 def _listen(metadata:'MetaData', statement:'str', condition:'_TriggerIsMissing | None') -> 'None':
-    """ Runs the given statement after all the tables are created, and only when the condition holds, if there is one.
+    """ Runs the given statement after all the tables are created, and only when the condition is met, if there is one.
     """
 
     # DDL formats its statement with the % operator, so the modulo operator is written twice.

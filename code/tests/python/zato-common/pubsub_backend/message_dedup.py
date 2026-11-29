@@ -180,7 +180,7 @@ def _run_conflict_of_message_insert() -> 'None':
 
 def _run_sweep_against_renewed_record() -> 'None':
     """ A dedup record that a publication renews while the dedup sweep runs remains with the window of the renewal.
-    The sweep holds the lock of the expired dedup record, so the renewal waits for the sweep and writes the dedup record
+    The sweep has the lock of the expired dedup record, so the renewal waits for the sweep and writes the dedup record
     again.
     """
     backend = _new_backend()

@@ -203,7 +203,7 @@ def _rows_by_event(table:'any_', event_column:'str') -> 'anydict':
 
 @pytest.mark.parametrize('event_count', _batch_sizes)
 def test_event_rows(audit_backend:'str', event_count:'int') -> 'None':
-    """ Each event row holds the values its event was created with, under the id the event received,
+    """ Each event row contains the values its event was created with, under the id the event received,
     in the order of the batch.
     """
     written = _write_value_batch(event_count)

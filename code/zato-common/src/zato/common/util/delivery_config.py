@@ -46,7 +46,7 @@ Delivery_Actions = (_dlq.Action.Keep, _dlq.Action.Retry, _dlq.Action.Forward, _d
 # ################################################################################################################################
 
 def apply_delivery_defaults(item:'anydict') -> 'None':
-    """ Fills in, in place, every delivery field the item does not carry.
+    """ Fills in, in place, every delivery field the item does not have.
     """
     for name, default in Delivery_Field_Defaults.items():
         if item.get(name) is None:

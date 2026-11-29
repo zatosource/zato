@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 # What a new connection is unless its definition says otherwise.
 _default_is_active = True
 
-# What the extra column stores when a definition carries no extra options.
+# What the extra column stores when a definition has no extra options.
 _empty_extra = ''
 # ################################################################################################################################
 # ################################################################################################################################
@@ -120,7 +120,7 @@ class SQLImporter:
         connection_type = sql_definition['type']
         engine = get_engine_from_type(connection_type)
 
-        # .. the basic fields every definition carries ..
+        # .. the basic fields every definition has ..
         out.name      = sql_definition['name']
         out.is_active = sql_definition.get('is_active', _default_is_active)
         out.engine    = engine
@@ -146,7 +146,7 @@ class SQLImporter:
         # .. payloads leave with the audit export only if the YAML definition says so ..
         sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
 
-        # .. whatever else the definition carries goes to the opaque attributes ..
+        # .. whatever else the definition contains goes to the opaque attributes ..
         set_instance_opaque_attrs(out, sql_definition)
 
         # .. and the flush gives the new connection its ID.
@@ -168,7 +168,7 @@ class SQLImporter:
         query = query.filter_by(id=sql_id)
         out = query.one()
 
-        # The plain columns are assigned directly, one by one, if the definition carries them ..
+        # The plain columns are assigned directly, one by one, if the definition contains them ..
         if 'name' in sql_definition:
             out.name = sql_definition['name']
 
@@ -210,7 +210,7 @@ class SQLImporter:
         # .. payloads leave with the audit export only if the YAML definition says so ..
         sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
 
-        # .. and whatever else the definition carries goes to the opaque attributes.
+        # .. and whatever else the definition contains goes to the opaque attributes.
         set_instance_opaque_attrs(out, sql_definition)
 
         session.add(out)

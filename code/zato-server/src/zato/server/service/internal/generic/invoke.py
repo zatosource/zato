@@ -261,7 +261,7 @@ class InvokeGRPC(_BaseService):
 
         request_data = self.request.input.request_data or '{}'
 
-        # .. the connection's wrapper holds the underlying channel and stub ..
+        # .. the connection's wrapper has the underlying channel and stub ..
         config = self.server.config_manager.outconn_grpc[name]
         wrapper = config['conn']
 

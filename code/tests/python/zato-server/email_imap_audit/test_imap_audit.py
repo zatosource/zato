@@ -40,7 +40,7 @@ if 0:
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -141,7 +141,7 @@ def _new_ms365_connection() -> 'Microsoft365IMAPConnection':
 
 def test_a_microsoft_365_message_writes_the_decoded_bytes() -> 'None':
     """ A native Microsoft 365 message goes through the conversion and the audit write -
-    the envelope carries the decoded bytes and the service-side stream still reads in full.
+    the envelope contains the decoded bytes and the service-side stream still reads in full.
     """
     with imap_audit_env():
 
@@ -164,7 +164,7 @@ def test_a_microsoft_365_message_writes_the_decoded_bytes() -> 'None':
         event = events[0]
         assert event['cid'] == 'cid-ms365-1'
 
-        # The envelope carries the bytes the Graph API sent base64-encoded, decoded back
+        # The envelope contains the bytes the Graph API sent base64-encoded, decoded back
         engine = get_database_engine()
         items = list_attachments(engine, event['id'])
 

@@ -265,7 +265,7 @@ def _run_lease_ran_out(backend:'SQLPubSubBackend') -> 'None':
     after which only the attempt of the latest pull is.
     """
 
-    # A lease that ran out without another pull leaves the attempt as it was, which the acknowledgement holds ..
+    # A lease that ran out without another pull leaves the attempt as it was, which the acknowledgement keeps ..
     msg_id, attempt = _with_lease_seconds(_publish_and_pull, backend)
     sleep(0.01)
 

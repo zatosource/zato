@@ -320,7 +320,7 @@ def check_scope_publication(
             fingerprint = earlier.fingerprint
             break
 
-    # .. while any other ID stands for what the database holds for it, if anything ..
+    # .. while any other ID stands for what the database stores for it, if anything ..
     else:
         candidates:'pending_publication_list' = [pending]
 

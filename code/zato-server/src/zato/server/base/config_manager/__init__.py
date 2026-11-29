@@ -611,12 +611,12 @@ class ConfigManager(_ConfigManagerBase):
 
         wrapper_config.update(sec_config)
 
-        # A WS-Security definition carries its whole mode-specific configuration - the wrapper
+        # A WS-Security definition contains its whole mode-specific configuration - the wrapper
         # passes it to the SOAP client, which applies it to each outgoing envelope.
         if sec_config['sec_type'] == SEC_DEF_TYPE.WSS and _sec_config:
             wrapper_config['security'] = dict(_sec_config)
 
-        # An mTLS definition carries paths to the client certificate material - the wrapper
+        # An mTLS definition contains paths to the client certificate material - the wrapper
         # maps them to its TLS fields itself when it sets up its authentication.
         if sec_config['sec_type'] == SEC_DEF_TYPE.MTLS and security_name:
             mtls_config = self.request_dispatcher.url_data.mtls_get(security_name).config
@@ -624,7 +624,7 @@ class ConfigManager(_ConfigManagerBase):
             wrapper_config['key_path'] = mtls_config.get('key_path')
             wrapper_config['ca_certs_path'] = mtls_config.get('ca_certs_path')
 
-        # A Kerberos (SPNEGO) definition carries the client principal and its keytab -
+        # A Kerberos (SPNEGO) definition contains the client principal and its keytab -
         # the wrapper builds an HTTPSPNEGOAuth object out of them when it sets up its session.
         if sec_config['sec_type'] == SEC_DEF_TYPE.SPNEGO and security_name:
             spnego_config = self.request_dispatcher.url_data.spnego_get(security_name).config
@@ -702,7 +702,7 @@ class ConfigManager(_ConfigManagerBase):
             # To make the API consistent with that of SQL connection pools
             config_data.ping = wrapper.ping
 
-            # A REST connection can also be published to, through the publisher its wrapper carries
+            # A REST connection can also be published to, through the publisher its wrapper has
             if config_data.config['transport'] == URL_TYPE.PLAIN_HTTP:
                 config_data.publish = wrapper.publish
 
@@ -832,7 +832,7 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def update_apikeys(self) -> 'None':
-        """ API keys need to be upper-cased and in the HTTP_ key format the request context holds headers in.
+        """ API keys need to be upper-cased and in the HTTP_ key format the request context stores headers in.
         """
         for config_dict in self.config_store.apikey.values():
             config_dict.config.header = config_dict.config.get('header') or API_Key.Default_Header
@@ -1068,7 +1068,7 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def _get_channel_listener_config(self, msg:'any_') -> 'any_':
-        """ The configuration a channel's listener runs with - the normalized one the config manager holds.
+        """ The configuration a channel's listener runs with - the normalized one the config manager keeps.
         """
         out = self.generic_conn_api[msg['type_']][msg['name']]
         return out
@@ -1364,7 +1364,7 @@ class ConfigManager(_ConfigManagerBase):
             if opaque.get('is_audit_export_payload_active') is True:
                 self.server.pubsub_backend.set_topic_payload_flag(topic_name, True)
 
-        # The set is the same object the backend holds, so it is updated in place
+        # The set is the same object the backend keeps, so it is updated in place
         self.server.pubsub_inactive_topics.clear()
         self.server.pubsub_inactive_topics.update(inactive_topics)
 
@@ -2568,7 +2568,7 @@ class ConfigManager(_ConfigManagerBase):
         # The REST endpoint URL is read before any memory change of the subscription
         rest_push_url = self._resolve_push_url(msg)
 
-        # The subscriptions store holds API clients, a subscriber that is a service has no username ..
+        # The subscriptions store contains API clients, a subscriber that is a service has no username ..
         if username:
             self.server.pubsub_subscriptions.register_user(username, sec_name, sub_key)
 

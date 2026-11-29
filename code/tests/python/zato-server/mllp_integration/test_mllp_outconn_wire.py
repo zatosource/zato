@@ -325,7 +325,7 @@ class TestMLLPOutconnWire:
             # The forward service needs the raw ER7 text to send it through the outconn
             should_parse_on_input=False,
 
-            # The test asserts the ERR segment carries error details
+            # The test asserts the ERR segment contains error details
             should_return_errors=True,
         )
 

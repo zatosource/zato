@@ -70,7 +70,7 @@ def test_java_client_over_a_verified_tls_connection(mllp_environment:'MLLPEnviro
 # ################################################################################################################################
 
 def test_the_secured_channel_turns_away_an_unverified_sender(mllp_environment:'MLLPEnvironment') -> 'None':
-    """ The same message sent over the plaintext bind carries no verified certificate, so the
+    """ The same message sent over the plaintext bind has no verified certificate, so the
     channel that requires one turns it away and its service never runs.
     """
     mllp_environment.expected_records.append(_refused_record)

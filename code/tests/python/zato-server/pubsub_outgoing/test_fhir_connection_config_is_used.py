@@ -21,7 +21,7 @@ from _helpers import get_client, publish_fhir
 # ################################################################################################################################
 
 class FHIRConnectionConfigIsUsedTestCase(unittest.TestCase):
-    """ A publication carries the document and nothing else - the address the request goes to and
+    """ A publication contains the document and nothing else - the address the request goes to and
     the credentials it goes out with both come from the connection that is published to.
     """
 

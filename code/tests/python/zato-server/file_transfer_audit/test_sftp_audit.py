@@ -76,7 +76,7 @@ class _CorruptingClient(ClientRecorder):
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -165,7 +165,7 @@ def test_an_upload_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike
         assert summary['remote_path'] == Remote_Path
         assert summary['size'] == len(_local_content)
 
-        # The event carries a SHA-256 digest of the bytes as a searchable attribute
+        # The event has a SHA-256 digest of the bytes as a searchable attribute
         attrs = _get_attrs(event['id'])
         assert attrs['checksum'] == sha256(_local_content).hexdigest()
 
@@ -198,7 +198,7 @@ def test_a_raising_upload_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'N
 # ################################################################################################################################
 
 def test_no_bytes_are_ever_stored(tmp_path:'os.PathLike') -> 'None':
-    """ The trail says what moved but never carries the file itself.
+    """ The trail says what moved but never contains the file itself.
     """
     with audit_db_env():
 
@@ -350,7 +350,7 @@ def test_a_read_to_spool_writes_the_file_and_one_event(tmp_path:'os.PathLike', m
         conn = new_sftp_connection(sftp_client, should_store_content=True)
         spooled = conn.read_to_spool(Remote_Path)
 
-        # The spool file holds the bytes as they were on the server ..
+        # The spool file contains the bytes as they were on the server ..
         with open(spooled.path, 'rb') as spool_file:
             assert spool_file.read() == data
 

@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing SOAP connection carries the alert settings an outgoing REST one does plus the SOAP faults it alerts on -
+# An outgoing SOAP connection has the alert settings an outgoing REST one does plus the SOAP faults it alerts on -
 # the fault codes, their threshold and window - stored, defaulted, validated and listed under the soap type, and its health
 # check asks for how often to ping and nothing else, the check job naming the connection as a SOAP one.
 

@@ -47,7 +47,7 @@ _shutdown_timeout_seconds = 5
 Accept_Code = 'AA'
 Refuse_Code = 'AR'
 
-# The error text a refused message's acknowledgment carries in its ERR segment
+# The error text a refused message's acknowledgment includes in its ERR segment
 Refuse_Error_Text = 'The message was not accepted'
 
 # The connection is closed without an acknowledgment - what a sender reads as no answer at all

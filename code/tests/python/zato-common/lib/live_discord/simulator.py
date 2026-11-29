@@ -325,7 +325,7 @@ class DiscordSimulator:
         method = handler.command
         path = handler.path
 
-        # Every call carries the bot token ..
+        # Every call includes the bot token ..
         authorization = handler.headers.get('Authorization', '')
         if authorization != f'Bot {self.token}':
             self._reject(handler, method, path, UNAUTHORIZED, {

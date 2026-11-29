@@ -666,7 +666,7 @@ class HL7MLLPInvoker:
 
     def ping(self) -> 'None':
         """ Opens a connection to the receiving system and closes it again, through a pooled connection - a system that
-        is not there raises. Nothing is sent, so a ping goes to the wire whether or not the queue holds messages.
+        is not there raises. Nothing is sent, so a ping goes to the wire whether or not the queue contains messages.
         """
         wrapper = self._outconn_hl7_mllp[self._conn_name].conn
 
@@ -789,7 +789,7 @@ class SFTPFacade:
 
         item = self._outconn_sftp[name]
 
-        # The wrapper holds a queue with the underlying SFTP client
+        # The wrapper contains a queue with the underlying SFTP client
         wrapper = item['conn']
 
         out = SFTPConnection(self.cid, wrapper)
@@ -815,7 +815,7 @@ class SMBFacade:
         # This will raise a KeyError if there is no such connection
         item = self._outconn_smb[name]
 
-        # The wrapper holds a queue with the underlying SMB client
+        # The wrapper contains a queue with the underlying SMB client
         wrapper = item['conn']
 
         out = SMBConnection(self.cid, wrapper)
@@ -845,7 +845,7 @@ class FTPFacade:
 
         item = self._outconn_ftp[name]
 
-        # The wrapper holds a queue with the underlying FTP client
+        # The wrapper contains a queue with the underlying FTP client
         wrapper = item['conn']
 
         out = FTPConnection(self.cid, wrapper)
@@ -871,7 +871,7 @@ class MongoDBFacade:
         # This will raise a KeyError if there is no such connection
         item = self._outconn_mongodb[name]
 
-        # The wrapper holds the underlying pymongo client
+        # The wrapper contains the underlying pymongo client
         wrapper = item['conn']
 
         out = wrapper.client
@@ -897,7 +897,7 @@ class ESFacade:
         # This will raise a KeyError if there is no such connection
         item = self._outconn_es[name]
 
-        # The wrapper holds the underlying Elasticsearch client
+        # The wrapper contains the underlying Elasticsearch client
         wrapper = item['conn']
 
         out = wrapper.client

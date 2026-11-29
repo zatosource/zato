@@ -65,7 +65,7 @@ Caller_Anonymous = 'Anonymous'
 # ################################################################################################################################
 
 def get_analytics_engine() -> 'Engine':
-    """ Returns the SQLAlchemy engine of the Zato database, which holds the tables of the analytics store.
+    """ Returns the SQLAlchemy engine of the Zato database, which contains the tables of the analytics store.
     """
     out = get_database_engine()
     return out

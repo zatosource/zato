@@ -176,7 +176,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
 
     def test_the_security_definition_comes_back_by_name(self) -> 'None':
         """ What is stored is the definition's id, which means nothing in another environment,
-        so the export carries the name it goes by instead.
+        so the export contains the name it goes by instead.
         """
         exported_by_name = self._import_and_export()
 
@@ -184,7 +184,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
         self.assertEqual(item['security'], 'enmasse.fhir.export.basic_auth.1')
         self.assertNotIn('security_id', item)
 
-        # A connection with no definition of its own carries neither
+        # A connection with no definition of its own has neither
         item = exported_by_name['enmasse.fhir.export.2']
         self.assertNotIn('security', item)
         self.assertNotIn('security_id', item)
@@ -193,7 +193,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
 
     def test_the_alerts_moved_away_from_their_defaults_come_back_as_one_mapping(self) -> 'None':
         """ The alert settings a connection sets of its own come back under one alerts mapping, last among
-        its fields, and a connection on the defaults carries no mapping at all.
+        its fields, and a connection on the defaults has no mapping at all.
         """
         exported_by_name = self._import_and_export()
 

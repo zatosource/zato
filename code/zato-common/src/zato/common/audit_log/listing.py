@@ -236,7 +236,7 @@ def split_window(time_from:'datetime | None', time_to:'datetime | None') -> 'Min
         if out.whole_to < time_to:
             out.upper_edge = (out.whole_to, time_to)
 
-    # .. and a window that holds no whole minute at all is read from the events as one range.
+    # .. and a window that contains no whole minute at all is read from the events as one range.
     if out.whole_from:
         if out.whole_to:
             if out.whole_from >= out.whole_to:

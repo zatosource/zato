@@ -54,7 +54,7 @@ Initial_Revision = 0
 # The cache expiry of a token whose response did not say how long it is valid for.
 Default_Cache_Expiry_Seconds = 60
 
-# The opaque fields a private key JWT definition carries, each with the value an older definition reads as.
+# The opaque fields a private key JWT definition has, each with the value an older definition reads as.
 Private_Key_JWT_Fields = {
     'client_auth_method': OAuth.Default.Client_Auth_Method,
     'private_key': '',
@@ -64,7 +64,7 @@ Private_Key_JWT_Fields = {
     'certificate': '',
 }
 
-# The case-insensitive prefix inbound Authorization headers carry
+# The case-insensitive prefix inbound Authorization headers have
 Bearer_Prefix = 'bearer '
 
 # How jwt_decode reads the claims of a token without verifying its signature
@@ -75,7 +75,7 @@ _claims_options:'any_' = {'verify_signature': False}
 
 def extract_bearer_token(auth_header:'str') -> 'str':
     """ Returns the token from an Authorization header carrying a case-insensitive Bearer prefix,
-    or an empty string if the header does not carry one.
+    or an empty string if the header does not have one.
     """
     # No header means no token at all ..
     if not auth_header:
@@ -109,7 +109,7 @@ def get_claims(token:'str') -> 'stranydict':
 # ################################################################################################################################
 
 def normalize_scopes(scopes:'str') -> 'str':
-    """ Turns a multi-line scopes string into the single-line form OAuth requests carry -
+    """ Turns a multi-line scopes string into the single-line form OAuth requests use -
     each line is stripped of surrounding whitespace, empty lines are dropped and the rest
     is joined with single spaces.
     """
@@ -167,7 +167,7 @@ class BearerTokenManager:
 # ################################################################################################################################
 
     def _get_local_token(self, key:'str') -> 'BearerTokenInfoResult | None':
-        """ Returns a token this process holds under a cache key, or None if it holds none or its cache entry expired.
+        """ Returns a token this process stores under a cache key, or None if it stores none or its cache entry expired.
         """
         if not (local := self.local_tokens.get(key)):
             return None
@@ -554,7 +554,7 @@ class BearerTokenManager:
 
     def _get_bearer_token_info(self, sec_def:'stranydict', scopes:'str', data_format:'str') -> 'BearerTokenInfoResult':
 
-        # A token this process already holds is returned without a round trip to the cache ..
+        # A token this process already has is returned without a round trip to the cache ..
         key = self._get_cache_key(sec_def['name'], scopes)
 
         if result := self._get_local_token(key):
@@ -641,7 +641,7 @@ class BearerTokenManager:
 # ################################################################################################################################
 
     def _get_sec_def_from_raw_params(self, odb:'any_', security_id:'any_', raw_params:'stranydict') -> 'stranydict':
-        """ Builds a bearer token definition from what a Dashboard form holds - a private key left empty
+        """ Builds a bearer token definition from what a Dashboard form contains - a private key left empty
         in the edit form means the key stored in the database is to be used.
         """
         out = {

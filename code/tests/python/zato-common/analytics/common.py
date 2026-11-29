@@ -279,7 +279,7 @@ def run_rollup_scenario() -> 'None':
     assert anonymous['error_count_rate_limit'] == 1
     assert anonymous['error_count_auth'] == 0
 
-    # .. and the other channel's hour holds both of its successes.
+    # .. and the other channel's hour contains both of its successes.
     bob_ok = rows[(_period_two, _channel_b, _caller_bob, '2xx')]
     assert bob_ok['request_count'] == 2
     assert bob_ok['size_sum'] == 50
@@ -325,7 +325,7 @@ def run_rollup_scenario() -> 'None':
     empty_buckets = [0] * Latency_Bucket_Count
     assert get_percentile(empty_buckets, 0.95) == 0
 
-    # Events written through the real audit log writer carry the credential and the duration
+    # Events written through the real audit log writer include the credential and the duration
     # from 3.1-3.2, and the rollup picks both up.
     audit_log = AuditLog(_server_name)
     audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, _channel_a,

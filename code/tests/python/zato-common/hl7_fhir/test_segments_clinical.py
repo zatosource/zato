@@ -209,7 +209,7 @@ class TestOBX:
 # ################################################################################################################################
 
     def test_encapsulated_data_with_spelled_out_media_type(self) -> 'None':
-        # ED-2 carries the literal media type word instead of the HL7 table code.
+        # ED-2 contains the literal media type word instead of the HL7 table code.
         obx = 'OBX|1|ED|DOC^Document||^application^pdf^Base64^JVBERi0xLjQK||||||F'
 
         bundle = convert(MSH, PID, obx)
@@ -225,7 +225,7 @@ class TestOBX:
 # ################################################################################################################################
 
     def test_encapsulated_data_with_full_mime_subtype(self) -> 'None':
-        # ED-3 carries a complete MIME type already, which must not be prefixed again.
+        # ED-3 contains a complete MIME type already, which must not be prefixed again.
         obx = 'OBX|1|ED|IMG^Image||^image^image/jpeg^Base64^/9j/4AAQ||||||F'
 
         bundle = convert(MSH, PID, obx)

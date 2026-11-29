@@ -92,7 +92,7 @@ def _copy_module(environment:'ZatoEnvironment', file_name:'str', source_path:'st
 
 def _create_suite(*, is_receivables_deployed:'bool') -> 'Generator[Suite, None, None]':
     """ Creates the environment with the modules of the integration, starts it and imports its definitions.
-    Without is_receivables_deployed the receivables module is left out and its subscription holds its messages.
+    Without is_receivables_deployed the receivables module is left out and its subscription keeps its messages.
     """
     directory = tempfile.mkdtemp(prefix=SuiteCtx.Directory_Prefix)
     environment = ZatoEnvironment(directory, password_prefix=SuiteCtx.Password_Prefix)
@@ -153,7 +153,7 @@ def suite() -> 'Generator[Suite, None, None]':
 
 @pytest.fixture(scope='module')
 def late_suite() -> 'Generator[Suite, None, None]':
-    """ The integration without the receivables, whose subscription holds the invoices and the rejections.
+    """ The integration without the receivables, whose subscription keeps the invoices and the rejections.
     """
     yield from _create_suite(is_receivables_deployed=False)
 

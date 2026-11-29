@@ -113,7 +113,7 @@ def merge_rule_engine_spec(server:'ParallelServer', spec:'anydict', channel_map:
 
     This runs fresh on every spec request - a spec fetch is a cold path, so the published
     rulesets and their vocabularies are read straight from the rule engine database and the
-    document is always exactly what that database holds at this moment. Nothing is cached,
+    document is always exactly what that database contains at this moment. Nothing is cached,
     nothing invalidates and there is no staleness of any kind.
     """
     api_objects = server.config_manager.gateway_rule_engine

@@ -57,7 +57,7 @@ metadata.entry_points = _read_entry_points
 from zato.server.grpc_import_hook import install_grpc_import_hook
 install_grpc_import_hook()
 
-# The TLS verification that each requests session is configured with holds whatever CA bundle the environment names.
+# The TLS verification that each requests session is configured with uses whatever CA bundle the environment names.
 from zato.common.util.tls_verify import patch_requests_session_verify
 patch_requests_session_verify()
 

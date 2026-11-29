@@ -198,7 +198,7 @@ def test_postgresql_schema_drops_trace_update_trigger(pubsub_database:'PubSubDat
 
         engine = get_database_engine()
 
-        # A database created before the change holds the trigger and its function, which a schema of its own
+        # A database created before the change contains the trigger and its function, which a schema of its own
         # creates over the tables that exist ..
         legacy_metadata = MetaData()
         legacy_function = postgresql_function('pubsub_trace_update', '')

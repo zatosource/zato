@@ -172,7 +172,7 @@ def hold(key:'str') -> 'None':
 # ################################################################################################################################
 
 def wait_until_held(key:'str', timeout:'float') -> 'None':
-    """ Waits until an invocation of the relay holds the key.
+    """ Waits until an invocation of the relay has the key.
     """
     pattern = _get_path(_held_dir_name, f'{key}.*')
     deadline = time.monotonic() + timeout
@@ -185,7 +185,7 @@ def wait_until_held(key:'str', timeout:'float') -> 'None':
 # ################################################################################################################################
 
 def release(key:'str') -> 'None':
-    """ Releases the invocation that holds the key, and a hold not claimed yet.
+    """ Releases the invocation that has the key, and a hold not claimed yet.
     """
     hold_path = _get_path(_hold_dir_name, key)
     held_pattern = _get_path(_held_dir_name, f'{key}.*')

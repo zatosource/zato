@@ -274,7 +274,7 @@
         $panel.find('.dashboard-payload-text[data-tab-index="' + tab_index + '"]').removeAttr('hidden');
     };
 
-    /* Whether a panel already carries this very set of tabs, which is what tells a frame
+    /* Whether a panel already has this very set of tabs, which is what tells a frame
        that can be kept from one that has to be built again. */
     kit.payload_panel._same_tabs = function($panel, tabs) {
 

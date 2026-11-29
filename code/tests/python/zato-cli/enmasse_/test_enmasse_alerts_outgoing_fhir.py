@@ -452,7 +452,7 @@ class TestOutgoingFHIRAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A connection that moved nothing carries no alerts key and no health check
+        # A connection that moved nothing has no alerts key and no health check
         item = _by_name(exported)[_conn_name_2]
         assert Alerts_Key not in item
         assert _health_check.Field_Run_Every not in item

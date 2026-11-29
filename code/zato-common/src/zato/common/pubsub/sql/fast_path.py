@@ -74,7 +74,7 @@ State_Released  = 'released'
 # The attempt that a delivery row claimed by a publication has
 _first_attempt = 1
 
-# The lease of a row that no pull holds
+# The lease of a row that no pull has
 _not_leased = 0
 
 # How many milliseconds one second has
@@ -134,7 +134,7 @@ class PushTarget:
     was empty.
     """
 
-    # Whose greenlet it is and how many messages one batch of it holds at most
+    # Whose greenlet it is and how many messages one batch of it contains at most
     sub_key: 'str'
     max_messages: 'int'
     max_len: 'int'

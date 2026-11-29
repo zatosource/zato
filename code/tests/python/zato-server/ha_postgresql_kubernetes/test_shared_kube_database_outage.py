@@ -138,7 +138,7 @@ def _wait_for_lease_write(env:'KubeEnvironment', version:'str') -> 'None':
 # ################################################################################################################################
 
 def _run_outage(env:'KubeEnvironment', cluster:'LocalCluster', workload:'Workload', index:'int') -> 'OutageResult':
-    """ Stops the primary for longer than the takeover time, starts it again and returns which pod holds the lease
+    """ Stops the primary for longer than the takeover time, starts it again and returns which pod has the lease
     once the pair serves again.
     """
     # Our response to produce
@@ -194,7 +194,7 @@ def _run_outage(env:'KubeEnvironment', cluster:'LocalCluster', workload:'Workloa
 
 def test_database_outage_keeps_the_active_pod(local_pair:'KubeEnvironment') -> 'None':
     """ The primary is unavailable to both pods for longer than the takeover time, repeatedly and under traffic.
-    After every outage, the pod that was active holds the lease at its generation with the same server,
+    After every outage, the pod that was active has the lease at its generation with the same server,
     the other pod is its standby, and nothing acknowledged is lost.
     """
     env = local_pair

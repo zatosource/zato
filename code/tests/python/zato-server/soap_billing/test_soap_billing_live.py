@@ -276,7 +276,7 @@ class TestSOAPBillingLive:
 
         record = soap_test_server.last_request
 
-        # This operation shares the endpoint but carries its own action
+        # This operation shares the endpoint but has its own action
         assert record['path'] == _Path_Header_Main
         assert record['headers']['SOAPAction'] == _quoted_action(_Action_Create_Lines)
 

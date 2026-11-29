@@ -28,7 +28,7 @@ if 0:
 
 def test_publish_becomes_visible_through_its_change_announcement(backend:'RuleSQLBackend') -> 'None':
     """ A publish changes what a live invocation runs the moment its announcement is applied -
-    and until it is applied, the cache keeps serving what it holds, which is the whole point.
+    and until it is applied, the cache keeps serving what it contains, which is the whole point.
     """
     definition = create_ruleset(backend)
     publish(backend, definition.id)

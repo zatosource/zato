@@ -40,7 +40,7 @@ if 0:
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -110,7 +110,7 @@ def test_a_store_writes_one_event_with_the_path_and_size() -> 'None':
         assert summary['remote_path'] == Remote_Path
         assert summary['size'] == len(File_Content)
 
-        # The event carries a SHA-256 digest of the bytes as a searchable attribute.
+        # The event has a SHA-256 digest of the bytes as a searchable attribute.
         event_id = event['id']
         attributes = _get_attributes(event_id)
 
@@ -173,7 +173,7 @@ def test_the_flag_turned_on_stores_the_bytes() -> 'None':
 # ################################################################################################################################
 
 def test_the_flag_turned_off_stores_no_bytes() -> 'None':
-    """ By default the trail says what moved but never carries the file itself.
+    """ By default the trail says what moved but never contains the file itself.
     """
     with audit_db_env():
 

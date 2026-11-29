@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The faults that sessions of the test cause inside PostgreSQL - locks, transactions that stay open, backends ended
-# or cancelled, forced checkpoints and connection slots that the test holds.
+# or cancelled, forced checkpoints and connection slots that the test occupies.
 
 # stdlib
 import math
@@ -126,7 +126,7 @@ class SessionFault(Fault):
 # ################################################################################################################################
 
     def _lock_tables(self) -> 'None':
-        """ Holds an ACCESS EXCLUSIVE lock on each table in turn.
+        """ Takes and keeps an ACCESS EXCLUSIVE lock on each table in turn.
         """
         connection = self._connections[0]
         cursor = connection.cursor()
@@ -205,7 +205,7 @@ class SessionFault(Fault):
     def apply(self, level:'int') -> 'None':
         self.level = level
 
-        # Each kind has a session of its own, apart from the slots that the last kind holds with all of its connections.
+        # Each kind has a session of its own, apart from the slots that the last kind occupies with all of its connections.
         if self.kind == Session_Connections:
             self._hold_connections()
             return

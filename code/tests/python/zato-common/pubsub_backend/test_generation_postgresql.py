@@ -143,7 +143,7 @@ def _restore_previous_generation(database:'PubSubDatabase') -> 'None':
 # ################################################################################################################################
 
 def _read_active(database:'PubSubDatabase') -> 'tuple[int, str]':
-    """ Returns the generation and the owner of the active server as the database holds them.
+    """ Returns the generation and the owner of the active server as the database stores them.
     """
     connection = connect(database)
 
@@ -281,7 +281,7 @@ def test_generation_reached_again_by_another_server(pubsub_database:'PubSubDatab
 
         message_count = _count_messages(pubsub_database)
 
-        # .. the database fails over to a replica that holds the generation before the raise of the backend ..
+        # .. the database fails over to a replica that has the generation before the raise of the backend ..
         _restore_previous_generation(pubsub_database)
 
         # .. another server raises the generation to the value of the backend ..
@@ -379,7 +379,7 @@ def test_equal_ha_generation_replaces_the_earlier_server(pubsub_database:'PubSub
 
 def test_replaced_server_after_engine_disposal(pubsub_database:'PubSubDatabase') -> 'None':
     """ Once another server raises the generation and the replaced server disposes of the engine of the Zato database,
-    the engine that the replaced server builds next carries the fence of its generation, so the creation of its schema
+    the engine that the replaced server builds next includes the fence of its generation, so the creation of its schema
     is rejected, as are an audit insert, a publication and an acknowledgment of its backend.
     """
     env = _new_server_env(pubsub_database, _pool_size_disposed)

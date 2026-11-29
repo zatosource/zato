@@ -33,7 +33,7 @@ if 0:
 # which is well within the wait before the second attempt
 _commit_timeout = HarnessCtx.Retry_Wait_Seconds / 2
 
-# How long the test waits for an invocation that the test holds, in seconds
+# How long the test waits for an invocation that the test blocks, in seconds
 _hold_timeout = 120.0
 
 # ################################################################################################################################

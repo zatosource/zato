@@ -237,7 +237,7 @@ class PubSubTestCheckTopics(Service):
 # ################################################################################################################################
 
 class PubSubTestCheckSubscriptions(Service):
-    """ Returns the subscription keys of service topics that the pub/sub database holds.
+    """ Returns the subscription keys of service topics that the pub/sub database contains.
     """
 
     name = 'test.pubsub.check-subscriptions'

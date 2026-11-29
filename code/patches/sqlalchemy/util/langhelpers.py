@@ -460,7 +460,7 @@ _GeneratedCode.code_by_key = _load_generated_code()
 
 def _compile_generated_code(source: str, filename: str) -> CodeType:
     """Zato - returns the code object of the source text, from the file if it
-    holds one, compiled otherwise."""
+    contains one, compiled otherwise."""
     key = (filename, source)
     _GeneratedCode.used_keys.add(key)
 

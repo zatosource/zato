@@ -67,7 +67,7 @@ def _payload(name:'str') -> 'str':
 # ################################################################################################################################
 
 def _read_row(event_id:'int') -> 'stranydict':
-    """ The event's row as the database holds it.
+    """ The event's row as the database stores it.
     """
     engine = get_database_engine()
     query = select(event_table, event_data).where(event_table.c.id == event_id)

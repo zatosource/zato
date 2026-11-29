@@ -40,7 +40,7 @@ _detail_suffixes = {
     'ssl_verify':    'SSL_Verify',
 }
 
-# The connection detail key that names the type of a database server, which no variable of the Zato database holds
+# The connection detail key that names the type of a database server, which no variable of the Zato database contains
 _type_key = 'type'
 
 # ################################################################################################################################

@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # What a row of the listing says about resubmitting - whether it was already sent again,
-# and whether it carries anything to send again at all.
+# and whether it contains anything to send again at all.
 
 # stdlib
 from contextlib import contextmanager

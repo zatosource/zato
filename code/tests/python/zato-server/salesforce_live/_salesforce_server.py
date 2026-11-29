@@ -40,7 +40,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
     # The REST API version the instance serves
     api_version:'strnone' = None
 
-    # Tokens issued so far - every API request must carry one of them
+    # Tokens issued so far - every API request must include one of them
     valid_tokens:'strset' = set()
 
     # How many tokens were issued so far
@@ -52,10 +52,10 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
     # How many campaigns were created so far, used to build new IDs
     campaign_counter = 0
 
-    # How many records a single query response carries - larger result sets are paginated
+    # How many records a single query response contains - larger result sets are paginated
     query_page_size = 2
 
-    # Query locators for pagination - maps each locator to the records it still holds
+    # Query locators for pagination - maps each locator to the records it still contains
     query_locators:'anydict' = {}
 
     def log_message(self, format:'any_', *args:'any_') -> 'None':
@@ -104,7 +104,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
         and a valid set of them is answered with a fresh access token.
         """
 
-        # What each credential parameter has to carry for the request to be accepted.
+        # What each credential parameter has to contain for the request to be accepted.
         expected_credentials = {
             'username': self.expected_username,
             'password': self.expected_password,
@@ -139,7 +139,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 
     def _check_bearer_token(self) -> 'bool':
-        """ Every API request must carry one of the tokens the token endpoint issued.
+        """ Every API request must include one of the tokens the token endpoint issued.
         """
 
         if not (authorization := self.headers.get('Authorization')):
@@ -217,7 +217,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
 
     def _handle_campaign_update(self, campaign_id:'str') -> 'None':
         """ PATCH /services/data/v{version}/sobjects/Campaign/{id} - updates the fields
-        the request carries, answered with 204 No Content the way Salesforce answers updates.
+        the request contains, answered with 204 No Content the way Salesforce answers updates.
         """
 
         if campaign_id not in self.campaigns:
@@ -264,7 +264,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
                 self._send_no_content()
                 return
 
-        # .. otherwise, create a new record that carries the external ID.
+        # .. otherwise, create a new record that has the external ID.
         campaign_data = dict(request_data)
         campaign_data[external_id_field] = external_id_value
 
@@ -310,7 +310,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
 
     def _handle_query(self, params:'anydict') -> 'None':
         """ GET /services/data/v{version}/query/ - a SOQL query, answered with every
-        campaign record the instance holds, paginated the way Salesforce paginates queries.
+        campaign record the instance stores, paginated the way Salesforce paginates queries.
         """
 
         if not params.get('q'):
@@ -357,7 +357,7 @@ class SalesforceTestHandler(BaseHTTPRequestHandler):
         path = parsed_path.path
         params = parse_qs(parsed_path.query)
 
-        # The token endpoint is the only path that carries no bearer token ..
+        # The token endpoint is the only path that has no bearer token ..
         if path == '/services/oauth2/token':
             if method == 'POST':
                 self._handle_token_request(params)

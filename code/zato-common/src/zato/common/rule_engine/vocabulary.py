@@ -178,7 +178,7 @@ def build_attribute_index(vocabulary:'anydict') -> 'anydict':
 def validate_vocabulary(vocabulary:'anydict') -> 'dictlist':
     """ Validates the structure of a vocabulary document itself, returning a list of structured errors.
 
-    Every attribute has to carry name, type, phrase and status, choices need their values,
+    Every attribute must have name, type, phrase and status, choices need their values,
     ranges need a coherent domain, and no two terms may share a phrase - two terms wearing
     the same words is exactly the ambiguity that makes rules unreadable.
     """

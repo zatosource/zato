@@ -206,7 +206,7 @@ class HandleSecurityWSSTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_a_username_token_records_no_signature(self) -> 'None':
-        # A UsernameToken carries no signature, so there is nothing for the payload resolution to
+        # A UsernameToken has no signature, so there is nothing for the payload resolution to
         # hold the body against - and recording something here would claim coverage that does not
         # exist.
         body = _make_envelope(_username, _password)

@@ -412,7 +412,7 @@ class _CountingHandler(socketserver.StreamRequestHandler):
 # ################################################################################################################################
 
 class _SessionState:
-    """ Holds all mutable session state.
+    """ Stores all mutable session state.
     """
 
     def __init__(self) -> 'None':
@@ -672,7 +672,7 @@ def zato_server() -> 'any_':
     _state.database_env = create_test_database()
     os.environ.update(_state.database_env)
 
-    # .. the cleanup at exit runs before the PostgreSQL server that holds the database is removed ..
+    # .. the cleanup at exit runs before the PostgreSQL server that contains the database is removed ..
     atexit.unregister(_state.cleanup)
     _ = atexit.register(_state.cleanup)
 

@@ -69,7 +69,7 @@ Attr_Job_ID      = 'job_id'
 Attr_Current_Run = 'current_run'
 Attr_Delay_Ms    = 'delay_ms'
 
-# The event body kinds log lines are stored under - the kind carries the level bucket
+# The event body kinds log lines are stored under - the kind includes the level bucket
 # so per-level counts are one GROUP BY away, while the original level name stays in the body.
 Log_Kind_System = 'scheduler-log-system'
 Log_Kind_Info   = 'scheduler-log-info'

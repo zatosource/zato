@@ -77,7 +77,7 @@ def _rename_international_detectors() -> 'None':
             new_name = _phone_public_name
             new_token = _phone_public_token
 
-        # .. every other detector just loses the prefix, in its token too when it carries one.
+        # .. every other detector just loses the prefix, in its token too when it has one.
         else:
             new_name = name.removeprefix(_library_prefix)
             new_token = detector.token.removeprefix(_library_token_prefix)

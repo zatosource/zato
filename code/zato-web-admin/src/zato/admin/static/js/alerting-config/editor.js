@@ -1,7 +1,7 @@
 // Alert rules - the popover editor.
 //
 // The wizard kit's micro-form, hosted here on the hidden fields the
-// template carries, one set serving every row. The row clicked fills
+// template contains, one set serving every row. The row clicked fills
 // them in before the popover opens on the very value that was clicked.
 
 (function($) {

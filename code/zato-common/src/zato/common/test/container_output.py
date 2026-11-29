@@ -183,7 +183,7 @@ def _follow_container(name:'str', container_id:'str', label:'str', logger:'Logge
             if ModuleCtx.Entry_Start.match(text):
                 is_entry_expected = _is_expected(name, text)
 
-            # .. and each line of an expected entry carries the marker.
+            # .. and each line of an expected entry has the marker.
             if is_entry_expected:
                 logger.info('[%s] %s %s', label, Expected_Record_Marker, text)
             else:

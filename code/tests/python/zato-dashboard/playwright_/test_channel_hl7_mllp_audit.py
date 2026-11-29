@@ -52,7 +52,7 @@ _Retry_Exhaustion_Wait = 6.0
 # ################################################################################################################################
 
 def _wait_for_received_row(page:'Page', control_id:'str') -> 'str':
-    """ Waits until the audit list holds the arrival of the message with this control id
+    """ Waits until the audit list contains the arrival of the message with this control id
     and returns the selector of its row - an HL7 message is named by its control id, MSH-10.
     """
     out = wait_for_msg_id_row(page, control_id, event_type=_Event_Message_Received)
@@ -61,7 +61,7 @@ def _wait_for_received_row(page:'Page', control_id:'str') -> 'str':
 # ################################################################################################################################
 
 def _text_has(control_id:'str') -> 'any_':
-    """ A predicate matching a receiver delivery whose text carries this control id.
+    """ A predicate matching a receiver delivery whose text contains this control id.
     """
     def _predicate(item:'any_') -> 'bool':
         out = control_id in item.text
@@ -182,7 +182,7 @@ class TestChannelHL7MLLPAudit:
 # ################################################################################################################################
 
 def _mllp_destination_of(connection:'str') -> 'anydict':
-    """ One MLLP destination entry in the shape the wizard's state holds them in.
+    """ One MLLP destination entry in the shape the wizard's state stores them in.
     """
     out = {'connection': connection, 'type': 'hl7-mllp', 'is_active': True, 'options': {}}
     return out

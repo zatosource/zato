@@ -57,7 +57,7 @@ def _distribute(smb_suite:'SMBWindowsSuite', version:'str', partner_version:'str
     _ = handle.observe(run, Shares.Documents)
     _ = partner.consume(run, Shares.Partner_Drop, ModuleCtx.Drop_Folder, ModuleCtx.Document_Pattern)
 
-    # .. each document carries the time it was issued at ..
+    # .. each document has the time it was issued at ..
     now = datetime.now(timezone.utc)
     numbers = smb_suite.sequences.next_numbers(ModuleCtx.Document_Count)
 

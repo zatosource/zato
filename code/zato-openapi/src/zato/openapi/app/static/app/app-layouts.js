@@ -150,7 +150,7 @@ zatoApp.layouts.apply = function(section, group) {
     var resizer = zatoApp.layouts.buildResizer();
     var detail = zatoApp.render.createElement('div', 'app-layout-detail');
 
-    // The list of operations stands next to the detail column that holds the cards ..
+    // The list of operations stands next to the detail column that contains the cards ..
     var cards = zatoApp.layouts.getCards(section);
     zatoApp.layouts.moveCards(cards, detail);
 

@@ -119,7 +119,7 @@ class TestChannelCounters(TestCase):
         self.assertEqual(len(callback.messages), 1)
 
         # .. and both receipts and both acknowledgments count on the channel's own state,
-        # .. since a duplicate was received all the same, as the listener's state already holds.
+        # .. since a duplicate was received all the same, as the listener's state already records.
         self.assertEqual(channel_state.received, 2)
         self.assertEqual(channel_state.acked, 2)
 

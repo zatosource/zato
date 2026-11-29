@@ -79,7 +79,7 @@ def _run_publish_fetch_ack_flow(backend:'SQLPubSubBackend') -> 'None':
     # .. non-string payloads were serialized to JSON on publish ..
     assert messages[1]['data'] == json.dumps(dict_data)
 
-    # .. every message carries the full metadata set ..
+    # .. every message has the full metadata set ..
     high_priority = messages[0]
 
     assert high_priority['topic_name'] == _topic

@@ -25,7 +25,7 @@ logger = getLogger('zato')
 # ################################################################################################################################
 
 class GatewayRuleEngineWrapper:
-    """ Holds configuration for one Rule engine API object - the base URL path and the ruleset grants.
+    """ Stores configuration for one Rule engine API object - the base URL path and the ruleset grants.
     All the heavy lifting happens in the invoke service, this wrapper only keeps the config current,
     so grant and path edits apply the moment the connection is edited, without a restart.
     """
@@ -36,7 +36,7 @@ class GatewayRuleEngineWrapper:
 # ################################################################################################################################
 
     def build_wrapper(self) -> 'None':
-        """ Nothing to build - the config dict this wrapper holds is the whole runtime state.
+        """ Nothing to build - the config dict this wrapper stores is the whole runtime state.
         """
         rulesets = self.config.get('rulesets') or []
         suffix = 'grant' if len(rulesets) == 1 else 'grants'

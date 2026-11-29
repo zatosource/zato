@@ -116,7 +116,7 @@ def run_send_and_consume_scenario(harness:'QueueBridgeHarness', channel_name:'st
     assert event['topic'] == ContainerCtx.Request_Queue
     assert b64decode(event['payload']) == message
 
-    # .. whose headers carry the MQMD fields of the incoming message.
+    # .. whose headers contain the MQMD fields of the incoming message.
     headers = json.loads(event['headers'])
 
     assert headers['mqmd.format'] == 'MQSTR'
@@ -145,7 +145,7 @@ def run_reply_scenario(harness:'QueueBridgeHarness', client:'MQTestClient', chan
         reply_to_queue_manager=ContainerCtx.Queue_Manager,
     )
 
-    # .. the channel consumes it and the recv event carries the reply-to details ..
+    # .. the channel consumes it and the recv event contains the reply-to details ..
     event = harness.wait_for_recv_event(channel_name)
 
     assert b64decode(event['payload']) == request

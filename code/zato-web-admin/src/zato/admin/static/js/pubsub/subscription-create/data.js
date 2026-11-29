@@ -1,5 +1,5 @@
 // Pub/sub - the form creating a subscription, opened in the data table's create dialog.
-// This file holds the data, the state and the helpers, render.js the subscriber's fields and the cards,
+// This file contains the data, the state and the helpers, render.js the subscriber's fields and the cards,
 // subscriber.js the subscriber row, pane.js the pane of topics and the clicks,
 // layouts.js the toggles of a few topics, and dialog.js the data from the server, the dialog and the submission.
 
@@ -65,7 +65,7 @@ form.config = {
     pushTypeREST: 'rest',
     pushTypeService: 'service',
 
-    // How many messages one push request to a REST endpoint holds, by default and at most
+    // How many messages one push request to a REST endpoint contains, by default and at most
     batchSizeDefault: 50,
     batchSizeMin: 1,
     batchSizeMax: 1000,

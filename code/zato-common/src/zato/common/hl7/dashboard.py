@@ -80,7 +80,7 @@ def get_channel_dashboard(engine:'Engine', now:'datetime', time_range:'str') -> 
 
     period_column = hour_period(event_table.c.event_time)
 
-    # One query carries everything - per channel, per hour, per outcome
+    # One query returns everything - per channel, per hour, per outcome
     query = select(
         event_table.c.object_name,
         period_column,

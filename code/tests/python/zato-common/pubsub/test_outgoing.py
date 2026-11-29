@@ -207,7 +207,7 @@ class OutgoingRegistryTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_a_renamed_connection_still_receives_the_message(self) -> 'None':
-        """ The envelope carries the name from before the rename and the id, and it is the id that decides.
+        """ The envelope contains the name from before the rename and the id, and it is the id that decides.
         """
         self._register(_type_ftp)
         self.connections[_conn_id] = _conn_name_renamed
@@ -432,7 +432,7 @@ class OutgoingPublisherTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_publish_options_reach_the_backend(self) -> 'None':
-        """ Expiration and everything else a publication may carry go through untouched, except for the priority -
+        """ Expiration and everything else a publication may include go through untouched, except for the priority -
         the queue is fetched by priority first, so every message it stores has the queue's own.
         """
         _ = self.publisher.publish('Order 1234', priority=7, expiration=60)

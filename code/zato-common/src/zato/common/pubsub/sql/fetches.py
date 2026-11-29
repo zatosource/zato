@@ -201,7 +201,7 @@ class SQLFetchAPI(SQLPullAPI):
 
         # .. convert the rows into message dicts, keeping within the total size budget, in the order of the queue,
         # .. except that a message larger than the budget goes out with the batch that reaches it, after the messages
-        # .. ahead of it, and ends that batch, so that it never holds up its queue.
+        # .. ahead of it, and ends that batch, so that it never delays its queue.
         out:'anylist' = []
         total_len = 0
 

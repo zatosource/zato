@@ -86,7 +86,7 @@ class TestBearerTokenCRUD:
 
     def test_02_create_dynamic_with_inbound_fields(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Creates a dynamic definition with all the inbound verification fields
-        and verifies the row carries them all.
+        and verifies the row contains them all.
         """
 
         page = logged_in_page
@@ -229,7 +229,7 @@ class TestBearerTokenCRUD:
             'claims': new_claims,
         })
 
-        # .. and verify the row carries the new values.
+        # .. and verify the row contains the new values.
         row = find_definition_row(page, definition_name)
         cells = get_cell_texts(row)
 

@@ -86,7 +86,7 @@ rule_engine_rule_list = list['Rule']
 # The entity every fact travels under - rules read `alert.error_rate` and friends.
 Fact_Entity = 'alert'
 
-# The prefix a rule's then targets carry - `outcome.action`, `outcome.severity` and so on.
+# The prefix a rule's then targets have - `outcome.action`, `outcome.severity` and so on.
 Outcome_Prefix = 'outcome.'
 
 # What each outcome.action value means in engine terms.
@@ -99,7 +99,7 @@ _action_by_outcome = {
     'webhook':          AlertAction.Webhook,
 }
 
-# The severities an outcome may carry.
+# The severities an outcome may have.
 _severities = (AlertSeverity.Info, AlertSeverity.Warning, AlertSeverity.Error)
 
 # Which alert type each ruleset's rules belong to - the reverse of the config map's table
@@ -161,7 +161,7 @@ def is_alert_ruleset(name:'str') -> 'bool':
 
 def load_alert_rules(backend:'RuleSQLBackend') -> 'rule_engine_rule_list':
     """ Loads the live versions of every alert ruleset from the rule engine store -
-    each ruleset whose name carries the alerts prefix - returning their rules
+    each ruleset whose name has the alerts prefix - returning their rules
     in ruleset order, then rule order. No such rulesets or nothing published yet
     means there is nothing to sweep with - an empty list, not an error.
     """
@@ -355,7 +355,7 @@ def build_dispatch(
     if not link:
         link = build_finding_link(fact)
 
-    # What a notification carries is a full address - the dashboard the deployment
+    # What a notification contains is a full address - the dashboard the deployment
     # configured, with the page's own path after it.
     if link.startswith('/') and dashboard_url:
         link = dashboard_url.rstrip('/') + link
@@ -473,7 +473,7 @@ def run_sweep(
 
         out.rule_count += 1
 
-        # The objects of the rule's own type carry settings, anyone else's are not its business -
+        # The objects of the rule's own type have settings, anyone else's are not its business -
         # a ruleset outside the config map's table, e.g. one a person wrote by hand, has none.
         alert_type = ''
         settings_by_object:'anydict' = {}

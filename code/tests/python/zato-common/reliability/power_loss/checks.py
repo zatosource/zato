@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# What the database of a server holds once the server is back after a loss of power, compared with what the server
+# What the database of a server contains once the server is back after a loss of power, compared with what the server
 # acknowledged to the clients of the workload before the loss.
 
 # stdlib

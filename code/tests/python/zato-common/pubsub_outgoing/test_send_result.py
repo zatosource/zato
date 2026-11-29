@@ -214,7 +214,7 @@ class SendOrQueueTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def _assert_msg_id_is_the_envelope_one(self, result:'SendResult') -> 'None':
-        """ The id a result carries is the one stamped into the envelope that went to the queue.
+        """ The id a result has is the one stamped into the envelope that went to the queue.
         """
         call_args = self.server.pubsub_backend.publish.call_args
         envelope = loads(call_args[0][1])
@@ -491,7 +491,7 @@ class SendOrQueueTestCase(unittest.TestCase):
 # ################################################################################################################################
 
 class OutgoingQueueDepthTestCase(unittest.TestCase):
-    """ The count of what each queue holds.
+    """ The count of what each queue contains.
     """
 
     def test_an_unknown_queue_is_empty(self) -> 'None':

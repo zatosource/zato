@@ -93,7 +93,7 @@ def _get_log_files(native_log_files:'strlist') -> 'strlist':
     """
     loggers = [logging.getLogger()]
 
-    # The manager holds placeholders, too, for the parents of loggers that were never created themselves
+    # The manager keeps placeholders, too, for the parents of loggers that were never created themselves
     for item in logging.Logger.manager.loggerDict.values():
         if isinstance(item, logging.Logger):
             loggers.append(item)

@@ -46,7 +46,7 @@ Env_Retention_Days_Prefix = 'Zato_Audit_Log_Retention_Days_'
 Default_Retention_Days = 30
 
 # How many days a health check's own events are kept for. A check running every ten seconds writes
-# more rows in a day than most connections carry in a month, and a ping that answered a week ago
+# more rows in a day than most connections transmit in a month, and a ping that answered a week ago
 # tells nobody anything, so these age out well before the traffic events do.
 _default_health_check_retention_days = 7
 
@@ -144,7 +144,7 @@ health_sources = {
 # ################################################################################################################################
 
 # What each source is called in a sentence a person reads, an alert message above all. The code
-# an event carries is what the tables are keyed by, not a name anyone should have to read.
+# an event has is what the tables are keyed by, not a name anyone should have to read.
 _source_label = {
     AuditSource.PubSub: 'Pub/sub',
     AuditSource.REST_Channel: 'REST channel',
@@ -188,7 +188,7 @@ def get_source_label(source:'str') -> 'str':
 # ################################################################################################################################
 
 class LLMAttr:
-    """ The attributes an LLM call's row carries - the model asked, why the provider stopped generating
+    """ The attributes an LLM call's row has - the model asked, why the provider stopped generating
     and the tokens the call used, the two counts as numbers so they can be added up in SQL.
     """
     Model         = 'model'
@@ -210,7 +210,7 @@ class LLMFinish:
 # ################################################################################################################################
 
 class MCPAttr:
-    """ The attributes an MCP gateway's row carries next to its data document, so SQL can count them -
+    """ The attributes an MCP gateway's row has next to its data document, so SQL can count them -
     the JSON-RPC method, the request's bytes, the error code of a failed call, what refused a tool's response,
     whether the size cap cut it and the tokens before and after the cut. The last five appear only when they apply.
     """
@@ -229,7 +229,7 @@ class MCPAttr:
 
 # ################################################################################################################################
 
-# The searchable attributes each source's events carry in the event_attr table -
+# The searchable attributes each source's events have in the event_attr table -
 # the free-text search covers them and the Dashboard renders them as columns of their own.
 source_attr_names = {
     AuditSource.MLLP_Channel: ('msg_type', 'mrn', 'facility', 'ack_status'),
@@ -393,8 +393,8 @@ class AuditOutcome:
 # ################################################################################################################################
 
 class TransportStatus:
-    """ The status a response event carries when a call failed before any response arrived - where a response
-    carries its HTTP status line, `503 Service Unavailable`, a failed call names how it failed, so a timeout
+    """ The status a response event has when a call failed before any response arrived - where a response
+    has its HTTP status line, `503 Service Unavailable`, a failed call names how it failed, so a timeout
     and a refused connection are told apart from each other and from any HTTP status.
     """
     Timeout          = 'timeout'
@@ -411,7 +411,7 @@ transport_statuses = (TransportStatus.Timeout, TransportStatus.Connection_Error,
 def classify_transport_error(e:'Exception') -> 'str':
     """ The transport status of an exception an outgoing call raised - a timeout, a connection error, a TLS failure
     or any other error, with a TLS failure told first because requests makes it a kind of connection error.
-    An invocation error the connection already classified answers with what it carries.
+    An invocation error the connection already classified answers with what it contains.
     """
     if isinstance(e, BackendInvocationError):
         if e.transport_status:
@@ -437,7 +437,7 @@ Status_Outstanding = 'outstanding'
 # ################################################################################################################################
 
 class AuditBody:
-    """ The kinds of message bodies an event may carry - what was sent, what came back,
+    """ The kinds of message bodies an event may contain - what was sent, what came back,
     what the other side said when it failed, and the files that travelled with the message.
     """
     Request    = 'request'
@@ -554,7 +554,7 @@ _event_columns = [
     Index('idx_event_msg_id', 'msg_id', postgresql_using='hash'),
 
     # A resubmission names the event it was born from by that event's cid, so reading a message's
-    # flow asks which events point back at the cids it already holds - the only correlation
+    # flow asks which events point back at the cids it already has - the only correlation
     # question of the four with no index of its own behind it. Most events have an empty correl_id,
     # which the index leaves out, so a query uses the index only with the condition of has_correl_id.
     Index('idx_event_correl_id', 'correl_id', postgresql_using='hash', postgresql_where=_has_correl_id),
@@ -579,7 +579,7 @@ has_correl_id = event_table.c.correl_id != literal_column("''")
 
 # ################################################################################################################################
 
-# Each distinct payload of the events, stored once under its digest however many events carry it.
+# Each distinct payload of the events, stored once under its digest however many events contain it.
 _event_payload_columns = [
     _new_id_column(),
     Column('digest', _short_column),
@@ -634,7 +634,7 @@ _event_count_columns = [
     Column('status', _short_column),
     Column('event_count', BigInteger),
 
-    # The index holds every column a read of the counts uses, so a range of minutes is read from the index alone
+    # The index contains every column a read of the counts uses, so a range of minutes is read from the index alone
     Index('idx_event_count_period', 'period_start', 'source', 'object_name', 'event_type', 'outcome', 'status', 'event_count'),
 ]
 

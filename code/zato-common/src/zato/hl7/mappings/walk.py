@@ -96,7 +96,7 @@ class WalkState:
     current_compound:       'any_'
     current_compound_owner: 'any_'
 
-    # The message metadata the bundle itself will carry
+    # The message metadata the bundle itself will contain
     message_datetime: 'strnone'
     control_id:       'strnone'
     processing_id:    'strnone'
@@ -176,7 +176,7 @@ def apply_pending_mfe(state:'WalkState', context:'ConversionContext', resource:'
 # ################################################################################################################################
 
 def flush_pending_mfe(state:'WalkState', context:'ConversionContext') -> 'None':
-    """ Preserves whole a master file entry whose group built no resource to carry it.
+    """ Preserves whole a master file entry whose group built no resource to contain it.
     """
     if state.pending_mfe:
         add_basic(state.pending_mfe, context)
@@ -206,7 +206,7 @@ def apply_pending_tq1(state:'WalkState', context:'ConversionContext', service_re
 
 def apply_tq1_to_medication(accessor:'SegmentAccessor', context:'ConversionContext', medication:'any_') -> 'None':
     """ Applies a TQ1 to the pharmacy resource it follows - a MedicationRequest and a MedicationDispense
-    carry dosage instructions the timing goes into, anything else preserves it whole.
+    have dosage instructions the timing goes into, anything else preserves it whole.
     """
     current = medication.to_dict()
     resource_type = current['resourceType']

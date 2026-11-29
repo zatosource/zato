@@ -110,7 +110,7 @@ def _get_newest_settled_event_id(engine:'Engine') -> 'int':
     lock_statement = text(f'LOCK TABLE {table_name} IN SHARE MODE')
     max_statement = select(func.max(event_table.c.id))
 
-    # Each insert holds the ROW EXCLUSIVE lock of the table from before it draws its id until its transaction ends,
+    # Each insert keeps the ROW EXCLUSIVE lock of the table from before it draws its id until its transaction ends,
     # so the SHARE lock is granted only after every id drawn so far is committed or rolled back,
     # and every id drawn after the release of the lock is higher than the one read here.
     with engine.begin() as connection:
@@ -128,7 +128,7 @@ def _get_newest_settled_event_id(engine:'Engine') -> 'int':
 
 def _load_new_events(last_event_id:'int') -> 'list':
     """ Reads the channel responses the analytics store has not aggregated yet, oldest first.
-    Responses are what the rollup runs on - they carry the caller, the HTTP status
+    Responses are what the rollup runs on - they include the caller, the HTTP status
     and the request duration, while request events know none of these yet.
     """
     engine = get_database_engine()

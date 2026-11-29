@@ -75,7 +75,7 @@ class ModuleCtx:
     Pod_Image_Repository = 'zato-test-kube-pod'
     Pod_Image_Tag_Length = 12
 
-    # The path at which each worker node holds the local volumes of the Zato pods
+    # The path at which each worker node stores the local volumes of the Zato pods
     Volume_Dir = '/zato-ha-data'
 
     # The manifests of the suites
@@ -277,7 +277,7 @@ def prepare_runtime_dir() -> 'str':
 # ################################################################################################################################
 
 def get_zone_volume_dir(run_dir:'str', zone:'str') -> 'str':
-    """ Returns the host directory that the worker node of a zone holds the local volumes of the Zato pods in.
+    """ Returns the host directory that the worker node of a zone stores the local volumes of the Zato pods in.
     """
     out = os.path.join(run_dir, 'workers', zone)
     return out
@@ -345,7 +345,7 @@ def delete_cluster() -> 'None':
     """
     _ = run(['kind', 'delete', 'cluster', '--name', cluster.name], check=False)
 
-    # A session that failed before the cluster was created holds no port of an API server.
+    # A session that failed before the cluster was created has no port of an API server.
     if cluster.api_server_reservation:
         cluster.api_server_reservation.release()
 
@@ -359,7 +359,7 @@ def load_image(image:'str', node_names:'strlist') -> 'None':
     if result.returncode != 0:
         _ = docker('pull', image)
 
-    # The containerd image store of the host holds the index of every platform of a pulled image but the content
+    # The containerd image store of the host contains the index of every platform of a pulled image but the content
     # of its own platform alone, which an import of all platforms in the nodes refuses, so only that platform is loaded.
     platform = docker('image', 'inspect', '-f', '{{.Os}}/{{.Architecture}}', image).stdout.strip()
 

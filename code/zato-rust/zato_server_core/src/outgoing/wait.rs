@@ -2,7 +2,7 @@
 //!
 //! The transport never blocks the process. A socket operation that would block is followed by a wait
 //! through `gevent.socket.wait_read` or `wait_write`, so the hub schedules other greenlets until the socket
-//! is ready, and host names are resolved through gevent's resolver. A thread of the push engine holds no GIL
+//! is ready, and host names are resolved through gevent's resolver. A thread of the push engine never acquires the GIL
 //! and runs no greenlets, so it waits with `poll` and resolves host names with the resolver of the thread.
 
 use std::net::{IpAddr, SocketAddr, SocketAddrV4, SocketAddrV6, ToSocketAddrs};

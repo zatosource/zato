@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 # which keeps it apart from the key of a security definition that has the same name as the service.
 Service_Identity_Prefix = 'service\n'
 
-# The fewest and the most messages that one push request of a subscription holds
+# The fewest and the most messages that one push request of a subscription contains
 _push_batch_size_min = 1
 _push_batch_size_max = PubSub.Delivery.Push_Batch_Size_Max
 

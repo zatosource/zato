@@ -15,7 +15,7 @@ if 0:
 
 SERVICE = 'zato.pubsub.subscription'
 
-# How many messages one push request holds by default, at most, and after the edit of the tests
+# How many messages one push request contains by default, at most, and after the edit of the tests
 _push_batch_size_default = PubSub.Delivery.Push_Batch_Size_Default
 _push_batch_size_max     = PubSub.Delivery.Push_Batch_Size_Max
 _push_batch_size_edited  = 25

@@ -249,7 +249,7 @@ def _start_receiver(port:'int') -> 'ListReceiver':
 # ################################################################################################################################
 
 def start_list_receiver() -> 'ReservedStart':
-    """ Starts the receiver of a REST push subscription on a reserved port. The result holds the reservation
+    """ Starts the receiver of a REST push subscription on a reserved port. The result keeps the reservation
     of the port and the receiver.
     """
     out = start_on_reserved_port(ServerCtx.Port_Purpose, _start_receiver)

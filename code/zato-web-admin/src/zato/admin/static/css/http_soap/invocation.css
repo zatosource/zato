@@ -98,7 +98,7 @@ a.request-param-remove:active {
     /* The badge used to hold a lowercase x, whose ink sits between the baseline and the
        x-height while the baseline itself sits low in the em box, so it landed about 1px
        below the geometric center and a bottom padding corrected that optically. The icon
-       it holds now is an SVG that centers on its own */
+       it contains now is an SVG that centers on its own */
     box-sizing:border-box;
     background:#dddddd;
     background-image:linear-gradient(#ffffff, #dddddd);

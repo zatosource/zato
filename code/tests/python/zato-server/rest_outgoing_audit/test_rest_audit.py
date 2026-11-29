@@ -56,7 +56,7 @@ _connection_error = 'The endpoint went away'
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything in the audit log, oldest first.
     """
     engine = get_database_engine()
 
@@ -99,7 +99,7 @@ def _raising_invoke_http(error:'Exception | None'=None) -> 'any_':
 
 def test_a_response_carries_its_http_status() -> 'None':
     """ A call that went through leaves a pair under one cid, and the response row
-    carries the HTTP status the endpoint answered with.
+    contains the HTTP status the endpoint answered with.
     """
     with rest_audit_env():
 
@@ -120,7 +120,7 @@ def test_a_response_carries_its_http_status() -> 'None':
         assert request_sent['cid'] == _cid
         assert request_sent['endpoint'] == f'POST {_address}'
 
-        # The request went out before any response existed, so it carries no status
+        # The request went out before any response existed, so it has no status
         assert request_sent['status'] == ''
 
         # The stored document is the resubmit convention - the whole call, so that repeating it

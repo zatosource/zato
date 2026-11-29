@@ -484,7 +484,7 @@ def api_name_exists(req:'any_') -> 'JsonResponse':
     name = req.POST['value'].strip()
     exists = False
 
-    # A store without the ruleset holds no rules yet, so no name can be taken.
+    # A store without the ruleset has no rules yet, so no name can be taken.
     if definition:
         document = deserialize_document(definition.document)
         documents = document[Documents_Key]

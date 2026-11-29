@@ -152,7 +152,7 @@ class Harness:
 # ################################################################################################################################
 
     def names(self, directory:'str') -> 'strlist':
-        """ The sorted names of everything a remote directory holds, read once.
+        """ The sorted names of everything a remote directory contains, read once.
         """
         out = self.adapter.list_names(directory)
         return out
@@ -176,7 +176,7 @@ class Harness:
 # ################################################################################################################################
 
     def assert_names(self, directory:'str', expected:'strlist', timeout:'float'=0.0) -> 'None':
-        """ Waits until a remote directory holds exactly the given names, within the protocol's settle timeout,
+        """ Waits until a remote directory contains exactly the given names, within the protocol's settle timeout,
         so that a protocol whose writes take a moment to become visible does not fail on timing alone.
         A caller that has no way of knowing when the run it is watching finished gives a timeout of its own.
         """

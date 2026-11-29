@@ -35,7 +35,7 @@ if 0:
 # How many tool calls the long conversation makes
 _long_call_count = 22
 
-# How many characters the large-but-accepted argument carries
+# How many characters the large-but-accepted argument contains
 _large_argument_size = 200_000
 
 # An argument of this many characters is past the published request bound
@@ -104,7 +104,7 @@ class TestConversationsAtScale:
 
         assert len(cids) == _long_call_count, cids
 
-        # .. and the wire log carries the whole conversation - the initialize round trip
+        # .. and the wire log contains the whole conversation - the initialize round trip
         # plus one request per call.
         wire_requests = _diag.get_entries('mcp_request')
         assert len(wire_requests) == _long_call_count + 1, len(wire_requests)
@@ -156,7 +156,7 @@ class TestConversationsAtScale:
         task = f'Get the record of customer {_constants.Customer_ID_Greek} and report the name and city exactly as returned.'
         result = _agent.run_agent(client, task)
 
-        # The text the model reads carries the characters themselves, not their escape sequences ..
+        # The text the model reads contains the characters themselves, not their escape sequences ..
         result_text = result.tool_calls[0].result_text
         assert _constants.Customer_Name_Greek in result_text, result_text
         assert _constants.Customer_City_Greek in result_text, result_text
@@ -174,7 +174,7 @@ class TestConversationsAtScale:
         task = f'Get the record of customer {_constants.Customer_ID_Japanese} and report the name and city exactly as returned.'
         result = _agent.run_agent(client, task)
 
-        # The text the model reads carries the characters themselves, not their escape sequences ..
+        # The text the model reads contains the characters themselves, not their escape sequences ..
         result_text = result.tool_calls[0].result_text
         assert _constants.Customer_Name_Japanese in result_text, result_text
         assert _constants.Customer_City_Japanese in result_text, result_text

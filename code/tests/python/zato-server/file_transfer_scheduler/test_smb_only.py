@@ -150,7 +150,7 @@ class TestSMBOnly(FileTransferScheduleTestBase):
         assert harness.delivered(schedule_name) == []
         assert harness.exists(directory, 'invoice.txt')
 
-        # .. and once the connection carries the secret the server knows, the file goes through.
+        # .. and once the connection has the secret the server knows, the file goes through.
         harness.client.edit_conn(conn.id, conn.name)
         harness.run(conn, schedule)
 

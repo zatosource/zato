@@ -134,7 +134,7 @@ def _write_event_list(audit_log:'AuditLog', index:'int') -> 'pending_event_list'
 # ################################################################################################################################
 
 def _new_pending(index:'int') -> 'PendingEvent':
-    """ An event of the queue tests, which only carries its position.
+    """ An event of the queue tests, which only has its position.
     """
     out = PendingEvent()
     out.values = {'cid': f'cid-{index}'}
@@ -431,7 +431,7 @@ class TestCommitQueue:
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
 
-        # The first caller holds the commit ..
+        # The first caller occupies the commit ..
         greenlets:'anylist' = [spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)]
         sleep(0)
 
@@ -462,7 +462,7 @@ class TestCommitQueue:
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events, max_urgent_in_flight=1)
 
-        # The first caller holds the only regular commit ..
+        # The first caller occupies the only regular commit ..
         first = spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)
         sleep(0)
 
@@ -539,7 +539,7 @@ class TestCommitQueue:
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
 
-        # The first caller holds the commit ..
+        # The first caller occupies the commit ..
         first = spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)
         sleep(0)
 

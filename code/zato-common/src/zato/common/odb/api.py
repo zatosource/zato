@@ -383,7 +383,7 @@ class SessionWrapper:
             out = self.pool.ping(fs_sql_config)
             return out
 
-        # The same query the pool's ping runs - a direct-mode engine carries its own
+        # The same query the pool's ping runs - a direct-mode engine has its own
         engine:'any_' = self.pool.engine
 
         if hasattr(engine, 'ping'):
@@ -590,7 +590,7 @@ class SQLConnectionPool:
         extra_parsed = parse_extra_into_dict(extra) # type: ignore
 
         # The audit level comes from the connection's own Audit log setting - a connection
-        # created before the setting existed carries none, which means off. An unknown level
+        # created before the setting existed has none, which means off. An unknown level
         # is refused outright because an audit trail that silently is not there is worse
         # than a connection that will not start.
         sql_audit_level = self.config.get(Config_Audit_Log)
@@ -874,7 +874,7 @@ class PoolStore:
 
             # Every real outgoing connection receives a writer so its completed calls
             # are on record for the alerting collectors - the ODB's own pool and unittest
-            # pools carry none, and a connection that also opted into statement auditing
+            # pools have none, and a connection that also opted into statement auditing
             # records its statements through the same writer.
             is_odb_pool = name == ZATO_ODB_POOL_NAME
             is_unittest_pool = pool.engine_name == UNITTEST.SQL_ENGINE

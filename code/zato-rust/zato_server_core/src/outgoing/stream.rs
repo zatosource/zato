@@ -2,7 +2,7 @@
 //!
 //! Every socket is non-blocking. An operation that would block waits for the socket to become ready,
 //! with the timeout of the connection, and is then repeated. A greenlet waits through gevent,
-//! and a thread of the push engine, which holds no GIL, waits by blocking itself.
+//! and a thread of the push engine, which has no GIL, waits by blocking itself.
 
 use std::io::{ErrorKind, IoSlice, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -27,7 +27,7 @@ pub enum Waiter<'ctx, 'py> {
         gevent: &'ctx Gevent,
     },
 
-    /// By blocking the calling OS thread, which holds no GIL.
+    /// By blocking the calling OS thread, which has no GIL.
     Blocking,
 }
 
@@ -43,7 +43,7 @@ pub struct IoContext<'ctx, 'py> {
 
 impl IoContext<'_, '_> {
 
-    /// Runs a syscall, without the GIL if the caller holds it, so that other interpreter threads proceed meanwhile.
+    /// Runs a syscall, without the GIL if the caller has it, so that other interpreter threads proceed meanwhile.
     pub fn detach<T, F>(&self, func: F) -> T
     where
         F: Ungil + FnOnce() -> T,
@@ -321,7 +321,7 @@ impl TlsStream {
                 break;
             }
 
-            // The session accepts as much plaintext as its buffer holds, and sending makes room for more,
+            // The session accepts as much plaintext as its buffer can store, and sending makes room for more,
             // with encryption running without the GIL, so that other interpreter threads proceed meanwhile
             let accepted = ctx.detach(|| self.session.writer().write(remaining)).map_err(IoError::System)?;
             offset += accepted;
@@ -366,7 +366,7 @@ impl TlsStream {
                 return false;
             }
 
-            // Records that carry no data leave the session reusable, whereas data or a close alert do not
+            // Records that contain no data leave the session reusable, whereas data or a close alert do not
             match self.session.reader().read(&mut probe) {
                 Err(err) if err.kind() == ErrorKind::WouldBlock => {}
                 _ => return false,

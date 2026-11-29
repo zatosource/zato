@@ -55,7 +55,7 @@ _name_orders = 'Order Intake'
 _name_archive = 'Archive Upload'
 _name_orders_renamed = 'Order Intake EU'
 
-# The connections themselves, by id, the way a server's configuration holds them. Each type has
+# The connections themselves, by id, the way a server's configuration stores them. Each type has
 # its own set, because a name and an id mean something only within one type of connection.
 _connections:'anydict' = {}
 _other_connections:'anydict' = {}
@@ -82,7 +82,7 @@ _short_expiration_seconds = 1
 # How long to keep watching for further delivery attempts after a message expired, in seconds.
 _quiet_period_seconds = 5
 
-# How long the connection in the rename-during-delivery flow holds on to a message, in seconds.
+# How long the connection in the rename-during-delivery flow keeps a message, in seconds.
 _hold_seconds = 2
 
 # ################################################################################################################################
@@ -130,7 +130,7 @@ class _Connection:
 # ################################################################################################################################
 
 class _StubConfigManager:
-    """ Carries the state that the server's own subscription methods work on. Those methods are
+    """ Contains the state that the server's own subscription methods work on. Those methods are
     taken as they are, so what runs here is what runs in a server.
     """
 
@@ -335,7 +335,7 @@ def _stop_all_deliveries() -> 'None':
 # ################################################################################################################################
 
 def _wait_until(condition:'callable_', description:'str') -> 'None':
-    """ Polls until the condition holds, failing loudly if it does not in time.
+    """ Polls until the condition is met, failing loudly if it does not in time.
     """
     deadline = monotonic() + _wait_timeout_seconds
 
@@ -390,7 +390,7 @@ def _run_publish_delivers_flow() -> 'None':
 # ################################################################################################################################
 
 def _run_queue_isolation_flow() -> 'None':
-    """ A connection that is down holds up its own queue and nobody else's.
+    """ A connection that is down blocks its own queue and nobody else's.
     """
     delete_all_rows()
 
@@ -533,7 +533,7 @@ def _run_expiration_flow() -> 'None':
 # ################################################################################################################################
 
 def _run_restart_recovery_flow() -> 'None':
-    """ What a connection's queue holds when a server stops is delivered when it starts again.
+    """ What a connection's queue contains when a server stops is delivered when it starts again.
     """
     delete_all_rows()
 
@@ -564,7 +564,7 @@ def _run_restart_recovery_flow() -> 'None':
     sub_key = get_outgoing_sub_key(_conn_type, _conn_id_orders)
     assert sub_key in second_server.config_manager._push_subs, second_server.config_manager._push_subs
 
-    # .. the connection its queue belongs to was found by the id that sub key carries ..
+    # .. the connection its queue belongs to was found by the id that sub key contains ..
     sub_config_list = second_server.config_manager._push_subs[sub_key]
     sub_config = sub_config_list[0]
 
@@ -928,7 +928,7 @@ def _run_dlq_rename_crash_flow() -> 'None':
 
     connection = _new_connection(_conn_id_orders, _name_orders)
 
-    # The queue and the DLQ exist and the DLQ holds one message ..
+    # The queue and the DLQ exist and the DLQ contains one message ..
     first_server.config_manager.ensure_outgoing_subscription(_conn_type, _conn_id_orders)
     dlq_topic, _ = first_server.config_manager.ensure_outgoing_dlq(_conn_type, _conn_id_orders)
     _ = first_server.pubsub_backend.publish(dlq_topic, '{"request": "Order 1"}')

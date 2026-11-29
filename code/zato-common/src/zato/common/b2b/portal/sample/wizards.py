@@ -145,7 +145,7 @@ def _after(field:'anydict', other:'anydict') -> 'anydict':
 # ################################################################################################################################
 
 def _required_when(field:'anydict', name:'str', value:'str') -> 'anydict':
-    """ A text field that is required only while the list field of the given name holds the given value.
+    """ A text field that is required only while the list field of the given name has the given value.
     """
     field['is_required'] = False
     field['required_when'] = [name, value]
@@ -162,7 +162,7 @@ def _listed(field:'anydict') -> 'anydict':
 # ################################################################################################################################
 
 def _shown_when(lines:'anylist', name:'str', value:'str') -> 'anylist':
-    """ Lines shown and checked only while the line of the given name holds the given value.
+    """ Lines shown and checked only while the line of the given name has the given value.
     """
     for line in lines:
         line['shown_when'] = [name, value]
@@ -256,7 +256,7 @@ def _wizard(title:'str', list_path:'str', done_label:'str', steps:'anylist') -> 
 # ################################################################################################################################
 
 def _done_when(wizard:'anydict', name:'str', value:'str', label:'str') -> 'None':
-    """ The label of the button that completes the wizard while the line of the given name holds the given value.
+    """ The label of the button that completes the wizard while the line of the given name has the given value.
     """
     wizard['done_when'] = {'name': name, 'value': value, 'label': label}
 

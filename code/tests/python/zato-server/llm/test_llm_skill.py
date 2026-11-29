@@ -47,7 +47,7 @@ Map the invoice number to the reference field.
 # ################################################################################################################################
 
 class _TestConfigManager:
-    """ Carries just what the wrapper reaches for on the real config manager.
+    """ Has only what the wrapper reaches for on the real config manager.
     """
     def __init__(self, cache_api:'CacheAPI') -> 'None':
         self.cache_api = cache_api
@@ -57,7 +57,7 @@ class _TestConfigManager:
 # ################################################################################################################################
 
 class _TestParallelServer:
-    """ Carries just what the wrapper reaches for on the real parallel server,
+    """ Has only what the wrapper reaches for on the real parallel server,
     including where the user skills live.
     """
     def __init__(self, cache_api:'CacheAPI', repo_location:'str') -> 'None':
@@ -188,7 +188,7 @@ class TestLLMSkill:
             llm_test_server.configure('/v1/chat/completions', reply_text='reply-2')
             _ = wrapper.chat('Second question', 'chat-skill', skill=_skill_name)
 
-            # .. the second request carries the system context once, in front of the history ..
+            # .. the second request contains the system context once, in front of the history ..
             request = llm_test_server.last_request
             body = request['body']
             messages = body['messages']

@@ -176,7 +176,7 @@ def load_theme(path:'str') -> 'anydict':
             theme_type = included['type']
 
     # The colors map itself is optional in the format, an included
-    # skeleton file may carry none of its own.
+    # skeleton file may have none of its own.
     if own_colors := data.get('colors'):
         colors.update(own_colors)
 

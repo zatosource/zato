@@ -382,7 +382,7 @@ class FaultRun:
 # ################################################################################################################################
 
     def _run_window(self, max_seconds:'int') -> 'float':
-        """ Lets the traffic run until the window is long enough and holds enough latencies of each kind to be checked,
+        """ Lets the traffic run until the window is long enough and contains enough latencies of each kind to be checked,
         and returns how long it ran.
         """
         monitor = self.monitor

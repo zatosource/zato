@@ -22,7 +22,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Every key a canonical rule document has to carry - the engine reads all of them.
+# Every key a canonical rule document must have - the engine reads all of them.
 Required_Keys = ('name', 'ruleset_name', 'full_name', 'docs', 'defaults', 'conditions', 'joiners', 'then', 'else')
 
 # The keys that are plain text.
@@ -63,7 +63,7 @@ def _check_value_node(node:'any_', rule:'str', block:'str', field:'str', errors:
 
     if kind == NodeKind.Literal:
 
-        # A literal carries its value, and None is not a value any rule may compare against.
+        # A literal has its value, and None is not a value any rule may compare against.
         if node.get('value') is None:
             errors.append(_bad(rule, block, field, 'A literal value node needs a value'))
 
@@ -327,7 +327,7 @@ def validate_documents(documents:'any_') -> 'dictlist':
         if key != document['full_name']:
             errors.append(_bad(rule, 'rule', 'full_name', f'The document stored as {key!r} calls itself {document["full_name"]!r}'))
 
-        # .. and one stored ruleset holds the rules of one ruleset only, because that is
+        # .. and one stored ruleset contains the rules of one ruleset only, because that is
         # the name the whole snapshot is loaded under.
         if not ruleset_name:
             ruleset_name = document['ruleset_name']
@@ -358,7 +358,7 @@ _validators = {
     Definition_Type_Vocabulary:     validate_vocabulary,
 }
 
-# The top-level keys each type's document carries, with the kind of container each one holds.
+# The top-level keys each type's document has, with the kind of container in each one.
 # A validator reads these directly, so they are checked before it runs and their absence is
 # reported by name rather than as a failure inside it.
 _document_keys = {

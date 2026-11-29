@@ -63,7 +63,7 @@ def _get_customer_record(
 
 class TestDataMasking:
     """ The masking stage replaces the whole value of every field a gateway names, whatever the value
-    holds, and the audit trace counts how many fields it masked.
+    contains, and the audit trace counts how many fields it masked.
     """
 
 # ################################################################################################################################
@@ -147,7 +147,7 @@ class TestDataMasking:
         data, event_data = _get_customer_record(
             zato_server, _constants.Path_Masking_PII, _constants.Gateway_Masking_PII)
 
-        # The masked field holds the masking value, not a PII replacement ..
+        # The masked field contains the masking value, not a PII replacement ..
         assert data['email'] == _constants.Masked_Value, data
 
         # .. PII removal still finds what masking left in place ..
@@ -182,7 +182,7 @@ class TestDataMasking:
 # ################################################################################################################################
 
 class TestMaskingThroughModel:
-    """ The model wire - every chat request and the final answer carry the masking value only,
+    """ The model wire - every chat request and the final answer contain the masking value only,
     never a value of a masked field.
     """
 
@@ -207,7 +207,7 @@ class TestMaskingThroughModel:
             for value in masked_values:
                 assert value not in request_text, value
 
-        # .. at least one of them carries the masking value itself ..
+        # .. at least one of them contains the masking value itself ..
         all_requests_text = dumps(chat_requests, ensure_ascii=False)
         assert _constants.Masked_Value in all_requests_text, all_requests_text
 

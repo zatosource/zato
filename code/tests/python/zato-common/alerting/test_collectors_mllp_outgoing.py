@@ -57,7 +57,7 @@ _window_seconds = 3600
 # A Failures in a row threshold above the depth the collector reads by default
 _deep_threshold = 4
 
-# The message the sent rows carry as their body
+# The message the sent rows have as their body
 _message_text = 'MSH|^~\\&|ZATO|ZATO|LAB|LAB_SYSTEM|20260914||ORU^R01|MSG-1|P|2.5\rPID|||123'
 
 # What a remote system says when it rejects a message
@@ -447,7 +447,7 @@ class TestCollectFacts:
         facts = collect_facts(engine, {}, AuditSource.MLLP_Outgoing, now, window_seconds=_window_seconds)
         fact = _fact_of(facts, _conn_name)
 
-        # The ack row carries the failed outcome but nothing goes out again from it - the message
+        # The ack row has the failed outcome but nothing goes out again from it - the message
         # it never answered is what the operator sends once more, so the link lands one row earlier,
         # and it is the newest message of this cid rather than any message the cid names.
         assert fact['last_error_event_id'] == ack_id - 1

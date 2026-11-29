@@ -103,7 +103,7 @@ def switch_to_tab(page:'Page', page_prefix:'str', form_type:'str') -> 'None':
 # ################################################################################################################################
 
 def get_field_value(page:'Page', form_type:'str', field_name:'str') -> 'str':
-    """ The value one hidden field of the tab currently holds.
+    """ The value one hidden field of the tab currently has.
     """
     out = page.input_value(f'#{field_id(form_type, field_name)}')
     return out
@@ -126,7 +126,7 @@ def click_switch(page:'Page', form_type:'str', field_name:'str') -> 'None':
 # ################################################################################################################################
 
 def _has_class(page:'Page', selector:'str', class_name:'str') -> 'bool':
-    """ Whether the element carries the class - every element the tab dims has a class attribute, so a missing one
+    """ Whether the element has the class - every element the tab dims has a class attribute, so a missing one
     is a page that did not render.
     """
     class_names = page.get_attribute(selector, 'class')

@@ -38,7 +38,7 @@ def test_feed_is_reproducible() -> 'None':
 # ################################################################################################################################
 
 def test_control_ids_are_unique_and_sequential() -> 'None':
-    """ Every message carries its own sequential control id, stamped into MSH-10.
+    """ Every message has its own sequential control id, stamped into MSH-10.
     """
     config = FeedConfig()
     items = generate_feed_items(10, config)
@@ -55,7 +55,7 @@ def test_control_ids_are_unique_and_sequential() -> 'None':
 # ################################################################################################################################
 
 def test_messages_are_parseable_with_expected_types() -> 'None':
-    """ Every message the feed produces parses, and its wire attributes carry
+    """ Every message the feed produces parses, and its wire attributes have
     the type the mix says it is.
     """
     config = FeedConfig()

@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The queue delivery lines of the Alerts tab - the two an outgoing connection that can use a queue carries in a
+# The queue delivery lines of the Alerts tab - the two an outgoing connection that can use a queue has in a
 # section of their own, messages in the DLQ and a queue backing up. alerts_tab.py appends them to the lines of the
 # REST, SOAP, FHIR and MLLP outgoing types that alerts_tab_lines.py builds.
 

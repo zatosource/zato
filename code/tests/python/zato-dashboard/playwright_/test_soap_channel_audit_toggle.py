@@ -118,7 +118,7 @@ class TestSOAPChannelAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a channel created with the default carries it into the edit dialog.
+        # .. and a channel created with the default retains it in the edit dialog.
         channel_name = _Test_Name_Prefix + 'defaults'
         channel_id = create_soap_channel(page, base_url, channel_name, _Echo_Service, '/' + channel_name, {
             'soap_action': _Echo_Soap_Action,

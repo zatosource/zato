@@ -22,7 +22,7 @@
     min-height: 0;
 }
 
-/* The maps area - its width carries the split, set by the resizer. */
+/* The maps area - its width retains the split, set by the resizer. */
 .mapper-design-maps {
     display: flex;
     flex-direction: column;
@@ -669,7 +669,7 @@
     display: none;
 }
 
-/* The input pane is editable - it carries a caret and marks
+/* The input pane is editable - it has a caret and marks
    itself when its text stops being valid JSON. */
 .mapper-preview-input {
     outline: none;

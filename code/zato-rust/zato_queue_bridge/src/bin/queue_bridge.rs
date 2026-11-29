@@ -240,7 +240,7 @@ async fn main() -> std::io::Result<()> {
 
     // Replies from sends and pings spawned on the runtime are published here, so the
     // command thread's own connection is never shared across threads. The thread lives
-    // as long as the shared state holds its sender, which is until the process exits,
+    // as long as the shared state keeps its sender, which is until the process exits,
     // so it is never joined.
     let _reply_pub_thread = std::thread::Builder::new()
         .name("zato-reply-pub".into())

@@ -37,7 +37,7 @@ _ORC_Handled_Request = ORC_Handled_Pharmacy | frozenset({9, 12})
 
 def apply_orc_to_request(orc_accessor:'SegmentAccessor', context:'ConversionContext', request:'any_') -> 'None':
     """ Fills a MedicationRequest in from its ORC - the transaction time is when the request was authored,
-    the ordering provider its requester - and preserves whatever else the ORC carries that nothing consumes.
+    the ordering provider its requester - and preserves whatever else the ORC contains that nothing consumes.
     """
     # A transaction time that is not a date/time at all is preserved as-is ..
     transaction_value = orc_accessor.value(9)

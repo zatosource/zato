@@ -330,7 +330,7 @@ def _stop_data_dir(data_dir:'str') -> 'None':
 # ################################################################################################################################
 
 def remove_stale_clusters() -> 'None':
-    """ Stops and removes every cluster whose name no process that runs holds.
+    """ Stops and removes every cluster whose name is not reserved by any running process.
     """
     disk_dir = get_disk_dir(ModuleCtx.Disk_Dir_Name)
 

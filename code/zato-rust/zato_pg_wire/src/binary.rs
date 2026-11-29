@@ -170,7 +170,7 @@ impl ValueType {
         }
 
         // .. while any other value is converted first and then replaces the value in the buffer,
-        // which holds one value at a time, so that a value that cannot be converted leaves the buffer as it was.
+        // which stores one value at a time, so that a value that cannot be converted leaves the buffer as it was.
         match self {
             Self::Int2 => replace_value(buffer, &value.extract::<i16>()?.to_be_bytes()),
             Self::Int4 => replace_value(buffer, &value.extract::<i32>()?.to_be_bytes()),
@@ -305,7 +305,7 @@ fn special_numeric(sign: u16) -> Vec<u8> {
     out
 }
 
-/// Replaces the value that a buffer holds with the bytes given.
+/// Replaces the value that a buffer contains with the bytes given.
 fn replace_value(buffer: &mut Vec<u8>, bytes: &[u8]) {
     buffer.clear();
     buffer.extend_from_slice(bytes);

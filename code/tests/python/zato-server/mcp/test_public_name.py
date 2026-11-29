@@ -48,7 +48,7 @@ _gateway_name = 'healthcare.analytics'
 # The public name the tests configure on a gateway
 _public_name = 'Healthcare Analytics'
 
-# What an initialize request carries
+# What an initialize request contains
 _initialize_params = {
     'protocolVersion': _mcp_protocol_version,
     'capabilities': {},

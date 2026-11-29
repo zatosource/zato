@@ -50,7 +50,7 @@ _first_time = datetime(2026, 1, 1, 10, 0, 0, tzinfo=timezone.utc)
 _middle_time = datetime(2026, 1, 1, 11, 0, 0, tzinfo=timezone.utc)
 _last_time = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 
-# The same moments as the bucket edges of the response carry them
+# The same moments as the bucket edges of the response contain them
 _first_time_iso = _first_time.isoformat()
 _middle_time_iso = _middle_time.isoformat()
 _last_time_iso = _last_time.isoformat()

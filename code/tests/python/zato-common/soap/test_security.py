@@ -112,7 +112,7 @@ class TestUsernameToken:
         envelope = _sample_envelope()
         _ = add_username_token(envelope, 'MYUSER', 'MYPASS', use_digest=True)
 
-        # The digest form never carries the password itself.
+        # The digest form never contains the password itself.
         wire = to_bytes(envelope)
         assert b'MYPASS' not in wire
 
@@ -402,7 +402,7 @@ class TestBodyEncryption:
 
         encrypt_body(envelope, parties.sender)
 
-        # The wire carries no plaintext.
+        # The wire transmits no plaintext.
         wire = to_bytes(envelope)
         assert b'INV-2026-0401' not in wire
 
@@ -443,7 +443,7 @@ class TestSAML:
         assert name_id.text == 'CN=Dr Smith,O=Example Hospital'
 
     def test_xua_style_attributes(self):
-        # IHE XUA carries the user's role and organization as SAML attributes.
+        # IHE XUA includes the user's role and organization as SAML attributes.
         assertion = new_assertion('urn:qhin:example', 'CN=Dr Smith', audience='urn:qhin:other')
 
         add_attribute(assertion, 'urn:oasis:names:tc:xspa:1.0:subject:organization', 'Example Hospital')

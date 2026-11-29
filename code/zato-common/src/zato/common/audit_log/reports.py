@@ -25,7 +25,7 @@ Range_Week  = 'week'
 Range_Month = 'month'
 
 # How far back each range reaches - the widest one is the audit log's own retention window,
-# so the report never claims to cover more than the log actually holds.
+# so the report never claims to cover more than the log actually contains.
 Range_Hours = {
     Range_Day:   24,
     Range_Week:  7 * 24,

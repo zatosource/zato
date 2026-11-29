@@ -58,7 +58,7 @@ _name_wait_interval = 0.01
 # ################################################################################################################################
 
 class OutgoingNameMark:
-    """ The name marks of a server of one process, whose configuration holds the current name of each connection.
+    """ The name marks of a server of one process, whose configuration contains the current name of each connection.
     """
 
     def set_name(self, sub_key:'str', conn_name:'str') -> 'None':
@@ -194,11 +194,11 @@ class OutgoingQueues(ConfigManagerImpl):
 
     @contextmanager
     def hold_outgoing_queue(self, conn_type:'str', conn_id:'int', resumes_on_success:'bool'=True) -> 'any_':
-        """ Holds one connection's queue still for as long as the block runs - nothing is published to it and its delivery
+        """ Pauses one connection's queue for as long as the block runs - nothing is published to it and its delivery
         stops between two rounds, so no message is in flight while the block changes the connection or the messages of its
         queue. A round in flight would otherwise resolve the connection's topics from a configuration the block is replacing,
         or go on with a message the block discarded or replaced. The delivery stops in the worker,
-        whichever process holds the queue. Without resumes_on_success, a block that completes leaves the delivery stopped,
+        whichever process owns the queue. Without resumes_on_success, a block that completes leaves the delivery stopped,
         and only a block that raises starts it again.
         """
         sub_key = get_outgoing_sub_key(conn_type, conn_id)
@@ -252,7 +252,7 @@ class OutgoingQueues(ConfigManagerImpl):
 # ################################################################################################################################
 
     def hold_outgoing_queue_for_change(self, conn_type:'str', conn_id:'int') -> 'any_':
-        """ Holds one connection's queue through hold_outgoing_queue while a change of configuration renames or deletes it
+        """ Pauses one connection's queue through hold_outgoing_queue while a change of configuration renames or deletes it
         in the process that changes the shared queues. The config process leaves the delivery of the queue in the worker
         stopped, and the worker starts it again once it applied the relayed change, so that no round runs under
         the configuration that the change replaces. The worker that applies the relayed change takes no publish lock,
@@ -273,7 +273,7 @@ class OutgoingQueues(ConfigManagerImpl):
 # ################################################################################################################################
 
     def _wait_for_current_outgoing_name(self, conn_type:'str', conn_id:'int', sub_key:'str') -> 'None':
-        """ Waits until the configuration of this process holds the name of one outgoing connection that the config process
+        """ Waits until the configuration of this process contains the name of one outgoing connection that the config process
         gave it last. The change that renames a connection reaches the worker after the config process released
         the publish lock of the queue, and a publication under the previous name would go to a topic that no queue reads.
         """
@@ -356,7 +356,7 @@ class OutgoingQueues(ConfigManagerImpl):
 # ################################################################################################################################
 
     def rename_outgoing_subscription(self, conn_type:'str', conn_id:'int', old_name:'str', new_name:'str') -> 'None':
-        """ Moves the topic of one outgoing connection to the connection's new name. The caller holds the queue
+        """ Moves the topic of one outgoing connection to the connection's new name. The caller pauses the queue
         through hold_outgoing_queue, so nothing is published to the topic and no round is in flight while it moves.
         """
         sub_key = get_outgoing_sub_key(conn_type, conn_id)
@@ -483,7 +483,7 @@ class OutgoingQueues(ConfigManagerImpl):
         # The depths are read before the first send is made
         pending_counts = self.server.pubsub_backend.get_pending_counts_by_prefix(PubSub.Outgoing.Sub_Key_Prefix)
 
-        # A send does not wait behind what a DLQ holds
+        # A send does not wait behind what a DLQ contains
         for sub_key in list(pending_counts):
             if is_dlq_sub_key(sub_key):
                 del pending_counts[sub_key]

@@ -56,8 +56,8 @@ _failover_records = (
 # ################################################################################################################################
 
 def test_database_failover_on_postgresql(relay_ha_session:'HASession', request:'any_') -> 'None':
-    """ The primary of the shared database fails while the relay of the active node holds the last key of a batch,
-    and its synchronous standby is promoted. The promoted database holds each output once.
+    """ The primary of the shared database fails while the relay of the active node has the last key of a batch,
+    and its synchronous standby is promoted. The promoted database contains each output once.
     """
     hook = ControlDirHook(get_control_dir(relay_ha_session))
 
@@ -71,7 +71,7 @@ def test_database_failover_on_postgresql(relay_ha_session:'HASession', request:'
         prefix, keys = new_keys(_batch_count)
         last_key = keys[-1]
 
-        # The relay of the active node holds the last key of a batch ..
+        # The relay of the active node has the last key of a batch ..
         TestConfig.base_url = active.server_url
         stage_batch(keys)
 

@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The warm server that an active-standby node keeps on a host without an active server. The test acts as the node -
 # it creates the activation FIFO, spawns the server by the command of the node with the path of the FIFO and without
-# a generation, confirms that the waiting server holds nothing that the active server shares, and writes the generation.
+# a generation, confirms that the waiting server has nothing that the active server shares, and writes the generation.
 
 # stdlib
 import errno

@@ -191,7 +191,7 @@ def _parse_part(part:'str') -> 'BatchResponse':
     """
     part_headers, _, http_message = part.partition(_crlf + _crlf)
 
-    # A changeset part carries a nested multipart body instead of a single response.
+    # A changeset part contains a nested multipart body instead of a single response.
     if 'multipart/mixed' in part_headers:
         raise ODataSyntaxError('A changeset part cannot be parsed as a single response')
 

@@ -35,7 +35,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many leading characters of a payload its preview holds
+# How many leading characters of a payload its preview contains
 _data_preview_len = PubSub.Message.Data_Preview_Len
 
 # The character that a text column of PostgreSQL cannot hold ..
@@ -49,7 +49,7 @@ _nul_replacement = '\ufffd'
 
 def get_data_preview(data:'str') -> 'str':
     """ Returns the preview of a payload, its leading characters with each NUL character replaced,
-    because the preview is stored as text, which holds no NUL character.
+    because the preview is stored as text, which contains no NUL character.
     """
     out = data[:_data_preview_len]
     out = out.replace(_nul_character, _nul_replacement)
@@ -59,7 +59,7 @@ def get_data_preview(data:'str') -> 'str':
 # ################################################################################################################################
 
 def needs_base64(data:'str') -> 'bool':
-    """ Tells whether a payload is stored as Base64, because it holds a NUL character, which text cannot hold.
+    """ Tells whether a payload is stored as Base64, because it contains a NUL character, which text cannot hold.
     """
     out = _nul_character in data
     return out

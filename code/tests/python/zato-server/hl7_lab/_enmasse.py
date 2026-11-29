@@ -31,7 +31,7 @@ Results_Channel = 'lab.results'
 # What the results channel calls its destination
 LIS_Destination = 'lis'
 
-# Message types, as MSH-9 carries them
+# Message types, as MSH-9 contains them
 ORU_Type = 'ORU'
 
 # ################################################################################################################################

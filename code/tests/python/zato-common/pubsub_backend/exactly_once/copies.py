@@ -77,7 +77,7 @@ def run_concurrent_copies_scenario() -> 'None':
 
     assert lease_result.attempts[msg_id] == _copy_count
 
-    # .. each copy holds one of the attempts ..
+    # .. each copy stores one of the attempts ..
     copies:'copy_list' = []
 
     for index in range(_copy_count):

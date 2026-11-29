@@ -98,7 +98,7 @@ class BearerTokenVerifyConfig(Model):
 class BearerTokenVerifyResult(Model):
     """ The outcome of checking one inbound bearer token against one security definition.
     When the token is accepted, claims are the verified ones. When it is refused, reason says
-    why and claims carry whatever could be read from the token without trusting it.
+    why and claims contain whatever could be read from the token without trusting it.
     """
     is_ok:'bool' = False
     reason:'str' = ''

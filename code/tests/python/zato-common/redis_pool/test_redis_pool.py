@@ -63,7 +63,7 @@ class ModuleCtx:
     # How long the test waits for a caller to hold its connection, in seconds
     Hold_Timeout = 10.0
 
-    # How long to wait between two checks of the connections that the server holds, in seconds
+    # How long to wait between two checks of the connections that the server has, in seconds
     Hold_Sleep = 0.02
 
     # How long the test waits for a process or a thread, in seconds
@@ -108,7 +108,7 @@ def _get_pool(client:'Redis') -> 'BlockingConnectionPool':
 # ################################################################################################################################
 
 def _block(client:'Redis', errors:'strlist') -> 'None':
-    """ Holds a connection of the client for the time of a blocking pop of a key that no one pushes to.
+    """ Keeps a connection of the client busy for the time of a blocking pop of a key that no one pushes to.
     """
     try:
         _ = client.blpop([ModuleCtx.Absent_Key], timeout=ModuleCtx.Block_Seconds)
@@ -134,7 +134,7 @@ def _block_concurrently(client:'Redis', caller_count:'int') -> 'strlist':
 # ################################################################################################################################
 
 def _wait_for_clients(redis_server:'RedisServer', expected:'int') -> 'None':
-    """ Waits until the server holds the expected number of connections other than the probe.
+    """ Waits until the server has the expected number of connections other than the probe.
     """
     deadline = time.monotonic() + ModuleCtx.Hold_Timeout
 
@@ -193,7 +193,7 @@ def _run_worker(results:'SimpleQueue', client:'Redis') -> 'None':
 # ################################################################################################################################
 
 def test_each_forked_worker_opens_connections_of_its_own(redis_server:'RedisServer') -> 'None':
-    """ Workers forked from a process whose client holds a connection open their own connections,
+    """ Workers forked from a process whose client has a connection open their own connections,
     and the connection of the parent stays usable after they exit.
     """
     client = _new_client(redis_server.port)

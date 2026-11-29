@@ -200,7 +200,7 @@ class CustomerList(Service):
                 'note': 'Priority    review  pending',
             })
 
-        # The roster note carries markup and URLs on and off the allow list,
+        # The roster note contains markup and URLs on and off the allow list,
         # the attachment is a base64 blob - one response exercises every stage.
         self.response.payload = {
             'count': count,

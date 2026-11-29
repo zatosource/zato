@@ -154,7 +154,7 @@ class TestRESTOutconnCRUD:
         assert cells[_Cell_Ping] == 'Ping', f'Expected the ping link, got: "{cells[_Cell_Ping]}"'
         assert cells[_Cell_Invoke] == 'Invoke', f'Expected the invoke link, got: "{cells[_Cell_Invoke]}"'
 
-        # .. and the hidden columns carry the defaults the create form arrived with.
+        # .. and the hidden columns contain the defaults the create form arrived with.
         assert hidden_cells[_Cell_Timeout] == _Default_Timeout, \
             f'Expected timeout "{_Default_Timeout}", got: "{hidden_cells[_Cell_Timeout]}"'
         assert hidden_cells[_Cell_Validate_TLS] == 'True', \
@@ -388,7 +388,7 @@ class TestRESTOutconnCRUD:
 # ################################################################################################################################
 
     def test_get_outconn_id_matches_row(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
-        """ Creates a connection and verifies the ID cell matches what the edit dialog carries.
+        """ Creates a connection and verifies the ID cell matches what the edit dialog contains.
         """
 
         page = logged_in_page
@@ -406,7 +406,7 @@ class TestRESTOutconnCRUD:
         row_outconn_id = get_outconn_id(page, outconn_name)
         assert row_outconn_id == outconn_id, f'Expected connection ID "{outconn_id}", got: "{row_outconn_id}"'
 
-        # .. and the edit dialog carries the same ID.
+        # .. and the edit dialog contains the same ID.
         open_edit_dialog(page, outconn_id)
 
         dialog_id = page.input_value('#id_edit-id')

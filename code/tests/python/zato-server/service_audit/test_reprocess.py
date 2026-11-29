@@ -126,7 +126,7 @@ def test_the_catalog_offers_reprocess_for_service_requests() -> 'None':
 # ################################################################################################################################
 
 def test_the_resubmit_links_come_from_the_request_context() -> 'None':
-    """ An ordinary invocation carries no links, a resubmit carries the correlation id and the parent.
+    """ An ordinary invocation has no links, a resubmit has the correlation id and the parent.
     """
     assert get_resubmit_links({}) == {}
     assert get_resubmit_links({'zato.request_ctx.async_msg': {}}) == {}

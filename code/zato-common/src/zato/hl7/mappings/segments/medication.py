@@ -33,7 +33,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _RXA_Immunization_Handled = frozenset({1, 2, 3, 4, 5, 6, 7, 9, 10, 15, 16, 17, 20})
 _RXA_Administration_Handled = frozenset({1, 2, 3, 4, 5, 6, 7, 9, 10, 20})
 _RXD_Handled = frozenset({1, 2, 3, 4, 5, 7})
@@ -42,7 +42,7 @@ _RXO_Handled = frozenset({1, 2, 3, 4, 6, 7, 11, 12, 13})
 _RXG_Handled = frozenset({3, 4, 5, 7})
 _RXR_Handled = frozenset({1, 2})
 
-# Which component of a TQ quantity/timing field carries the start time
+# Which component of a TQ quantity/timing field contains the start time
 _TQ_Start_Component = 4
 _TQ_Consumed        = frozenset({_TQ_Start_Component})
 
@@ -62,7 +62,7 @@ def _dose_quantity(
     ) -> 'stranydict | None':
     """ Builds a dose Quantity from an amount field and its units field.
     Amounts that are not numbers are preserved on the target resource, and so are
-    the digits of an amount the float cannot carry exactly.
+    the digits of an amount the float cannot store exactly.
     """
     config = context.config
     segment_id = accessor.segment_id
@@ -144,7 +144,7 @@ def map_rxa(
     else:
         out.vaccineCode = absent_value()
 
-    # .. the administration time carries over, a message without one says so in words ..
+    # .. the administration time is kept, a message without one says so in words ..
     occurrence_value = accessor.value(3)
     occurrence = context.datetime(occurrence_value, 'RXA', 3)
 
@@ -186,7 +186,7 @@ def map_rxa(
     if performer := add_practitioner(provider_repetition, context):
         out.performer = [{'actor': performer}]
 
-    # .. the lot number and expiration date carry over directly ..
+    # .. the lot number and expiration date are kept directly ..
     lot_number = accessor.value(15)
     if lot_number:
         out.lotNumber = lot_number
@@ -592,7 +592,7 @@ def map_rxg(
         out.medicationCodeableConcept = absent_value()
 
     # .. the give amount and units make the dose, timed by the quantity/timing start -
-    # .. whatever else the quantity/timing carries stays preserved whole.
+    # .. whatever else the quantity/timing contains stays preserved whole.
     dosage:'stranydict' = {}
 
     if dose := _dose_quantity(accessor, 5, 7, context, out):
@@ -637,7 +637,7 @@ def enrich_rxr(accessor:'SegmentAccessor', context:'ConversionContext', target:'
     target_dict = target.to_dict()
     resource_type = target_dict['resourceType']
 
-    # An Immunization carries the route and site directly ..
+    # An Immunization has the route and site directly ..
     if resource_type == 'Immunization':
         if route:
             target.route = route

@@ -60,7 +60,7 @@ _silence_rule_name = 'Gateway_Silent'
 # The rule the release before this one shipped and this one retired
 _retired_rule_name = 'Server_Down'
 
-# The fourteen rules the ruleset ships, with the defaults each one carries
+# The fourteen rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Gateway_Failing':      {'max_consecutive_failures': 3},
     'Error_Rate':           {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -247,7 +247,7 @@ class TestMCPRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all, the one that ships off carries it turned off
+        # A rule that ships active has no switch at all, the one that ships off has it turned off
         for full_name, rule_document in documents.items():
             if full_name == f'{_ruleset_name}_{_silence_rule_name}':
                 assert rule_document['is_active'] is False, full_name

@@ -41,7 +41,7 @@ logger = logging.getLogger('zato.test.queue_delivery_soap.receiver')
 
 _shutdown_timeout_seconds = 5
 
-# What a refused invocation is answered with - a Receiver fault, which SOAP 1.2 carries on a 500
+# What a refused invocation is answered with - a Receiver fault, which SOAP 1.2 sends on a 500
 Fault_Reason = 'Service unavailable'
 
 # The element a response envelope answers an operation with and what it says
@@ -88,7 +88,7 @@ class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
 # ################################################################################################################################
 
 def _operation_element(envelope_bytes:'bytes') -> 'tuple[str, str, any_]':
-    """ The version of an envelope and the name and element of the one operation its body carries.
+    """ The version of an envelope and the name and element of the one operation its body contains.
     """
     envelope = parse_envelope(envelope_bytes)
     version = get_version(envelope)
@@ -156,7 +156,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
         parts = urlsplit(self.path)
 
-        # A delivery carries an envelope, whose operation element is what is recorded, a ping carries nothing
+        # A delivery contains an envelope, whose operation element is what is recorded, a ping contains nothing
         if raw_body:
             version, operation, operation_element = _operation_element(raw_body)
             body = etree_tostring(operation_element, encoding='unicode')

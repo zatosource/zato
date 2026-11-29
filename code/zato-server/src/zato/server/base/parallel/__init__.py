@@ -1501,7 +1501,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         if delay_ms < 0:
             delay_ms = 0
 
-        # .. the cid the record carries is the very cid the service runs under, so everything
+        # .. the cid the record has is the very cid the service runs under, so everything
         # the service touches downstream shares it and the run seeds the message flow ..
         cid = new_cid_server()
 
@@ -1873,7 +1873,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         logger.info('Reloading queue bridge with %d %s and %d %s', len(channels), channel_noun, len(outgoing), outgoing_noun)
         self._queue_bridge.reload(channels=channels, outgoing=outgoing, needs_reply=True)
 
-        # The listeners follow the channels the config manager holds now - the normalized configurations, not the raw rows.
+        # The listeners follow the channels the config manager has now - the normalized configurations, not the raw rows.
         if self._channel_listeners:
             listener_configs = []
             for type_ in channel_types:

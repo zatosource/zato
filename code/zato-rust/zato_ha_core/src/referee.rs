@@ -47,7 +47,7 @@ pub trait Referee: Send + Sync {
 /// The outcome of a conditional transition of the record.
 #[derive(Debug)]
 pub enum Transition {
-    /// The record now holds the intended value.
+    /// The record now has the intended value.
     Applied,
 
     /// The condition does not hold for the current record, which is returned.
@@ -57,7 +57,7 @@ pub enum Transition {
     Unreachable(RefereeError),
 }
 
-/// Moves the record to `intended` if `condition` holds for the current record.
+/// Moves the record to `intended` if `condition` is true for the current record.
 ///
 /// Every attempt begins with a read, and a record that already equals `intended` counts as applied,
 /// so a write whose answer was lost is recognized on the next attempt and never applied twice.
@@ -85,7 +85,7 @@ pub fn transition(referee: &dyn Referee, intended: &RefereeRecord, condition: im
             Ok(true) => return Transition::Applied,
 
             // Another writer changed the record or only renewed it between the read and the write,
-            // and the next attempt tells whether the condition still holds for what that writer left.
+            // and the next attempt tells whether the condition is still true for what that writer left.
             Ok(false) => {}
             Err(error) => return Transition::Unreachable(error),
         }
@@ -130,7 +130,7 @@ pub mod tests {
     }
 
     impl MemoryReferee {
-        /// Returns a referee that holds `record` at the version `number`.
+        /// Returns a referee that stores `record` at the version `number`.
         pub fn holding(record: Option<RefereeRecord>, number: u64) -> Self {
             let out = Self::default();
             *out.record.lock() = record.map(|value| Versioned {
@@ -303,7 +303,7 @@ pub mod tests {
         let first = transition(&referee, &intended, |current| current.is_none());
         assert!(matches!(first, Transition::Unreachable(_)));
 
-        // The condition no longer holds, but the record is the intended one.
+        // The condition is no longer true, but the record is the intended one.
         let second = transition(&referee, &intended, |current| current.is_none());
         assert!(matches!(second, Transition::Applied));
     }

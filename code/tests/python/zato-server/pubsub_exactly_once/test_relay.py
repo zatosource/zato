@@ -104,7 +104,7 @@ def test_no_visibility_before_commit(zato_server:'any_') -> 'None':
     reader_username = TestConfig.reader_username
     reader_password = TestConfig.reader_password
 
-    # The queue of the reader holds the outputs of the earlier tests, which are not of interest ..
+    # The queue of the reader contains the outputs of the earlier tests, which are not of interest ..
     _ = drain(reader_username, reader_password)
 
     prefix, keys = new_keys(_batch_count)

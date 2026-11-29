@@ -27,7 +27,7 @@ pub struct StreamKeys {
 
     /// Prefix of the per-channel streams where the queue bridge publishes received messages.
     ///
-    /// The channel ID follows the prefix, so one slow channel never holds back another.
+    /// The channel ID follows the prefix, so one slow channel never delays another.
     pub recv_prefix: String,
 
     /// Stream where the queue bridge publishes synchronous replies.

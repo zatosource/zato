@@ -95,7 +95,7 @@ class RuleEngineAPIInvoke(AdminService):
         if result.status != InvocationStatus.OK:
             status_code = _status_code_map[result.status]
 
-            # .. input validation failures carry the validator's own domain-term errors ..
+            # .. input validation failures include the validator's own domain-term errors ..
             if result.errors:
                 body = {
                     'ruleset': result.ruleset,
@@ -104,13 +104,13 @@ class RuleEngineAPIInvoke(AdminService):
                 }
                 self._set_response(status_code, body)
 
-            # .. and everything else carries its one readable message.
+            # .. and everything else has its one readable message.
             else:
                 self._set_error(status_code, result.ruleset, result.message)
 
             return
 
-        # .. a completed evaluation always carries its decision.
+        # .. a completed evaluation always has its decision.
         decision = result.decision
         assert decision is not None
 

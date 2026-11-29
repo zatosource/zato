@@ -207,7 +207,7 @@ def _get_forwarded_count(server:'_DeliveringServer') -> 'int':
 # ################################################################################################################################
 
 def _get_dlq_messages(server:'_DeliveringServer') -> 'anylist':
-    """ Every message the DLQ of the connection holds, each as its id and its document.
+    """ Every message in the DLQ of the connection, each as its id and its document.
     """
     dlq_sub_key = _get_dlq_sub_key()
     dlq_topic_name = get_dlq_topic_name(_conn_type, _name_orders)
@@ -225,7 +225,7 @@ def _get_dlq_messages(server:'_DeliveringServer') -> 'anylist':
 # ################################################################################################################################
 
 def _wait_for_one_dlq_message(server:'_DeliveringServer', rounds:'int') -> 'anytuple':
-    """ Blocks until the DLQ holds one message with that many rounds, then returns its id and its document.
+    """ Blocks until the DLQ contains one message with that many rounds, then returns its id and its document.
     """
     found:'anylist' = []
 
@@ -417,7 +417,7 @@ def _run_dlq_deeper_than_a_page_flow() -> 'None':
     dlq_topic_name = get_dlq_topic_name(_conn_type, _name_orders)
     backend.subscribe(dlq_sub_key, dlq_topic_name)
 
-    # The DLQ holds more messages than one page of a browse returns, each due at once ..
+    # The DLQ contains more messages than one page of a browse returns, each due at once ..
     message_count = PubSub.Message.Default_Max_Messages + 5
     moved_time = utcnow().isoformat()
 

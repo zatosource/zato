@@ -262,7 +262,7 @@ def dlq_ids(kafka_suite:'KafkaSuite', conn_name:'str') -> 'set[str]':
 # ################################################################################################################################
 
 def wait_for_new_dlq_message(kafka_suite:'KafkaSuite', conn_name:'str', before:'set[str]') -> 'anydict':
-    """ Waits until a DLQ holds one message more than before and returns the new one.
+    """ Waits until a DLQ contains one message more than before and returns the new one.
     """
     dlq = kafka_suite.wait_for_dlq_count(conn_name, len(before) + 1, timeout=Round_Timeout)
     new = [elem for elem in dlq['messages'] if elem['msg_id'] not in before]
@@ -282,7 +282,7 @@ def send_to_dlq(
     key:'str | None'=None,
     partition:'int | None'=None,
     ) -> 'tuple[any_, anydict]':
-    """ Produces a message the receiver refuses and returns where it landed and what the DLQ holds of it.
+    """ Produces a message the receiver refuses and returns where it landed and what the DLQ stores of it.
     """
     before = dlq_ids(kafka_suite, conn_name)
     kafka_suite.set_behaviour(receiver, fail_always=True)
@@ -299,7 +299,7 @@ def send_to_dlq(
 # ################################################################################################################################
 
 def wait_for_rounds(kafka_suite:'KafkaSuite', conn_name:'str', rounds:'int') -> 'anydict':
-    """ Blocks until a DLQ holds exactly one message that the rule has put back that many times.
+    """ Blocks until a DLQ contains exactly one message that the rule has put back that many times.
     """
     deadline = monotonic() + Round_Timeout
 
@@ -418,7 +418,7 @@ def test_exhausted_retries_move_the_message_to_the_dlq_and_commit(kafka_suite:'K
     assert dlq_header[Header_Source_Topic] == names.topic_dlq
     assert dlq_header[Header_Source] == {_header.Topic: names.topic_dlq, _header.Partition: 0, _header.Offset: landed.offset}
 
-    # Each attempt ran under the one cid the DLQ holds
+    # Each attempt ran under the one cid the DLQ stores
     invocations = kafka_suite.wait_for_payload(request[Key_Data], Max_Retries + 1)
     assert [elem['outcome'] for elem in invocations] == ['failed'] * (Max_Retries + 1)
     assert {elem['cid'] for elem in invocations} == {document[Key_CID]}
@@ -742,8 +742,8 @@ def test_keep_leaves_the_message_and_an_edit_of_the_action_applies_to_the_next_r
     kafka_suite:'KafkaSuite',
     names:'Names',
     ) -> 'None':
-    """ Under the keep action the rule does not touch the DLQ, and once the action is edited the very next run carries
-    the new one out.
+    """ Under the keep action the rule does not touch the DLQ, and once the action is edited the very next run applies
+    the new one.
     """
     _, message = send_to_dlq(kafka_suite, names.channel_keep, names.topic_keep, Receiver)
 

@@ -140,7 +140,7 @@ def delete_generic_connections(session:'Session', name_pattern:'str') -> 'None':
 
 def delete_config_job(session:'Session', job_name:'str') -> 'None':
     """ Deletes one scheduler job of the Zato database together with its interval and commits, which leaves
-    the database as an environment that never started holds it.
+    the database as it is in an environment that never started.
     """
     job = session.query(Job).filter(Job.name==job_name).one()
 

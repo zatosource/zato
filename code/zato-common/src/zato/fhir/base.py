@@ -54,7 +54,7 @@ class FHIRAttr(Generic[T]):
     __getattr__ and __setattr__.
 
     TODO: not used by the generated resources.py and datatypes.py yet, they still
-    carry plain-union annotations - the switch is described in the TODO in
+    have plain-union annotations - the switch is described in the TODO in
     tools/generate_fhir_resources.py in the health repo.
     """
 

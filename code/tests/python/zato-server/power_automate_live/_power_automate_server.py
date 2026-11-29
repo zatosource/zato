@@ -158,7 +158,7 @@ class PowerAutomateTestHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 
     def _check_token(self) -> 'bool':
-        """ Confirms the request carries a valid, non-expired bearer token.
+        """ Confirms the request contains a valid, non-expired bearer token.
         """
         auth_header = self.headers.get('Authorization', '')
 
@@ -216,7 +216,7 @@ class PowerAutomateTestHandler(BaseHTTPRequestHandler):
 
     def _handle_trigger_request(self, flow_id:'str') -> 'None':
         """ An HTTP request trigger - records the payload it received and starts a new run.
-        The callback URL carries its own signature so no bearer token is expected here.
+        The callback URL contains its own signature so no bearer token is expected here.
         """
         body = self._read_body()
 

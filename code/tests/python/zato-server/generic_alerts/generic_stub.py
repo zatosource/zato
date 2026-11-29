@@ -312,7 +312,7 @@ def stored_opaque(session_factory:'any_', item_id:'int') -> 'anydict':
 # ################################################################################################################################
 
 def count_connections(session_factory:'any_') -> 'int':
-    """ How many connections the database holds.
+    """ How many connections the database has.
     """
     session = session_factory()
     out = session.query(GenericConn).count()

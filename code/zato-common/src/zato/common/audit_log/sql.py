@@ -51,7 +51,7 @@ Level_Full             = 'full'
 # than a connection that refuses to start.
 all_levels = {Level_Off, Level_Statement, Level_Statement_Params, Level_Full}
 
-# The levels that carry the statement's parameters with the event
+# The levels that store the statement's parameters with the event
 _levels_with_params = {Level_Statement_Params, Level_Full}
 
 # ################################################################################################################################

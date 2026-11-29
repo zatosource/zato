@@ -118,7 +118,7 @@ class HubUnderTest:
         return out
 
     def has_nothing(self, slot:'int') -> 'bool':
-        """ Returns whether the end of a process holds no datagram.
+        """ Returns whether the end of a process contains no datagram.
         """
         end = self.ends[slot]
         end.setblocking(False)
@@ -318,7 +318,7 @@ def test_closing_a_starting_worker_removes_its_undelivered_bodies(tmp_path:'Path
     body_size = EnvelopeCtx.Max_Inline_Body + 1
     body = 'a' * body_size
 
-    # The starting worker holds a body in its startup buffer ..
+    # The starting worker has a body in its startup buffer ..
     test.send(_config, MessageType.Event, body)
     assert len(os.listdir(body_dir)) == 1
 
@@ -335,7 +335,7 @@ def test_a_process_that_reads_nothing_does_not_hold_the_hub(tmp_path:'Path') -> 
 
     body = 'a' * _backlog_body_size
 
-    # More events than the socket of the recipient holds wait in the queue of its slot ..
+    # More events than the socket of the recipient accepts wait in the queue of its slot ..
     for _ in range(_backlog_count):
         test.send(_worker, MessageType.Event, body)
 

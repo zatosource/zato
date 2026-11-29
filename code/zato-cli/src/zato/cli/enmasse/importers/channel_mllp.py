@@ -132,7 +132,7 @@ class ChannelMLLPImporter(GenericConnectionImporter):
 # ################################################################################################################################
 
     def _resolve_destinations(self, connection_def:'anydict') -> 'None':
-        """ A hand-written file holds a channel's destinations as a list of its own while a channel
+        """ A hand-written file contains a channel's destinations as a list of its own while a channel
         stores the JSON text the Dashboard writes, so what YAML says becomes that text - one stored
         form no matter which of the two wrote it. A list that could not be delivered to is refused
         here rather than after it has been written.

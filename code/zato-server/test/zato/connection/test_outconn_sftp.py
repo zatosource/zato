@@ -57,7 +57,7 @@ class ModuleCtx:
 # ################################################################################################################################
 
 class _TestWrapperClient:
-    """ A context manager that hands out the one client that the test wrapper holds.
+    """ A context manager that hands out the one client that the test wrapper keeps.
     """
     def __init__(self, client:'SFTPClient') -> 'None':
         self.client_object = client
@@ -398,7 +398,7 @@ class OutconnSFTPTestCase(TestCase):
             out = conn.upload(upload_path, remote_path)
             self.assertTrue(out.is_ok, out.stderr)
 
-            # .. the server's disk holds the very bytes and the audit log kept them ..
+            # .. the server's disk stores the very bytes and the audit log kept them ..
             self.assertEqual(checksum_of_path(remote_path), expected)
             self.assertEqual(get_kept_content(remote_path), data)
 

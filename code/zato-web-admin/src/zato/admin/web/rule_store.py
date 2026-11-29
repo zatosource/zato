@@ -31,7 +31,7 @@ _backend:'RuleSQLBackend | None' = None
 # ################################################################################################################################
 
 def init_storage() -> 'None':
-    """ Opens the Zato database, which holds the rule engine tables, and creates the typed SQL facade. Idempotent.
+    """ Opens the Zato database, which contains the rule engine tables, and creates the typed SQL facade. Idempotent.
     """
     global _engine, _backend
 
@@ -51,7 +51,7 @@ def init_storage() -> 'None':
     _backend.set_change_publisher(ChangePublisher())
 
     # A new environment gains the alerting vocabulary and the default alert rules -
-    # a store that already holds them keeps what it has.
+    # a store that already contains them keeps what it has.
     ensure_alerting_definitions(_backend)
 
 # ################################################################################################################################

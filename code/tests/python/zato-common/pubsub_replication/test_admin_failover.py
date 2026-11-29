@@ -42,7 +42,7 @@ if 0:
 _topic_name = 'replication.admin'
 _sub_key = 'zpsk.replication.admin'
 
-# How many messages the queue holds before the operation starts, and how many publish at once while it is filled.
+# How many messages the queue contains before the operation starts, and how many publish at once while it is filled.
 _message_count = 3_000
 _fill_concurrency = 50
 
@@ -53,7 +53,7 @@ _batch_size = '10'
 _operation_timeout = 300
 _poll_interval = 0.05
 
-# The lock that holds the writes of an operation to the deliveries while the counts of the test still read them.
+# The lock that blocks the writes of an operation to the deliveries while the counts of the test still read them.
 _lock_mode = 'exclusive'
 
 # ################################################################################################################################
@@ -119,7 +119,7 @@ def _fail_over_during(database:'ReplicatedDatabase', operation:'Callable[[], any
         assert monotonic() < deadline, 'The operation committed nothing'
         sleep(_poll_interval)
 
-    # .. while a lock on the deliveries holds its next batch, so the operation is still in progress
+    # .. while a lock on the deliveries blocks its next batch, so the operation is still in progress
     # .. for the whole time that the primary takes to end ..
     lock_connection = connect_active(database)
     lock_cursor = lock_connection.cursor()

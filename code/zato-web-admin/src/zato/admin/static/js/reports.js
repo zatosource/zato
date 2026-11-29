@@ -188,7 +188,7 @@ $.fn.zato.reports.init_filter_selects = function(formId, filterOptions, pickedSo
     };
 
     // The picks reload the report - they land in the hidden inputs and the GET form
-    // carries them, the same way the range tabs do. The reload waits until the menu
+    // sends them, the same way the range tabs do. The reload waits until the menu
     // closes, so several values can be toggled in one visit.
     var submitWith = function(sources, objects) {
         $(config.sourcesInput).val(sources.join(','));
@@ -266,7 +266,7 @@ $.fn.zato.reports.init_filter_tabs = function(formId, rangeInputId) {
     var form = $('#' + formId);
     var rangeInput = $('#' + rangeInputId);
 
-    // Each tab carries its range value - clicking one applies it immediately
+    // Each tab has its range value - clicking one applies it immediately
     // by writing it into the hidden input and submitting the GET form.
     form.on('click', '.dashboard-tab', function() {
         var tab = $(this);

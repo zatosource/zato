@@ -67,7 +67,7 @@ _default_depth = 3
 _deep_threshold = 4
 _deeper_threshold = 6
 
-# The schedules the SFTP connection carries
+# The schedules the SFTP connection has
 _schedule_name = 'Daily results'
 _other_schedule_name = 'Weekly summary'
 
@@ -149,7 +149,7 @@ def _add_http_soap(
 # ################################################################################################################################
 
 def _new_schedule(name:'str') -> 'stranydict':
-    """ The fields a stored schedule always carries.
+    """ The fields a stored schedule always has.
     """
     out = {
         'id': name,
@@ -354,7 +354,7 @@ class TestLoadObjectSettings:
         by_rest = settings[alert_type_rest]
         by_soap = settings[alert_type_soap]
 
-        # Each outgoing connection carries its settings under the type of its transport, the channel under its own type
+        # Each outgoing connection stores its settings under the type of its transport, the channel under its own type
         assert list(by_rest) == [_rest_outgoing_name]
         assert list(by_soap) == [_soap_outgoing_name]
         assert list(settings[alert_type_channels]) == [_rest_channel_name]

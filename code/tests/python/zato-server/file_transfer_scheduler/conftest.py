@@ -46,7 +46,7 @@ if 0:
 # ################################################################################################################################
 
 # The SFTP client key's path must be known before any connection is created because the connections
-# carry it themselves, while the key is written out only once the test SSH server runs.
+# store it themselves, while the key is written out only once the test SSH server runs.
 _key_directory = tempfile.mkdtemp(prefix='zato_file_transfer_key_')
 _key_path = os.path.join(_key_directory, 'client-key')
 
@@ -64,7 +64,7 @@ _scheduler_start_timeout = 30
 _scheduler_start_sleep_time = 0.5
 
 # Where the scheduler this suite runs writes its log, and the name of the copy of the server log. The FTP, SFTP and SMB tests
-# of this suite run in pytest processes of their own at the same time, so the names carry the ID of the process.
+# of this suite run in pytest processes of their own at the same time, so the names include the ID of the process.
 _scheduler_log_path = f'/tmp/zato-file-transfer-test-scheduler-{os.getpid()}.log'
 _server_log_copy_name = f'server-logs-file-transfer-scheduler-{os.getpid()}.txt'
 

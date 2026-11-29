@@ -46,7 +46,7 @@ _reimport_poll_interval = 0.5
 _audit_silence_wait = 2
 
 # Every trace key any option family can write - the pass-through side of each
-# isolation pair must carry none of them
+# isolation pair must have none of them
 _all_trace_keys = (
     'pii_removed',
     'nulls_removed',
@@ -123,7 +123,7 @@ def _call_customer(zato_server:'anydict', url_path:'str', gateway_name:'str') ->
 # ################################################################################################################################
 
 def _assert_no_trace_keys(event_data:'anydict') -> 'None':
-    """ The audit data document of a pass-through call carries no trace key of any family.
+    """ The audit data document of a pass-through call has no trace key of any family.
     """
 
     for key in _all_trace_keys:
@@ -253,7 +253,7 @@ class TestProcessingIsolation:
         event_data_a = events[-1]['data']
         assert event_data_a['pii_removed']['email'] == 1, event_data_a
 
-        # .. A's row carries only its own family's trace keys ..
+        # .. A's row has only its own family's trace keys ..
         assert 'nulls_removed' not in event_data_a, event_data_a
         assert 'was_truncated' not in event_data_a, event_data_a
         assert 'markup_items_removed' not in event_data_a, event_data_a
@@ -812,7 +812,7 @@ class TestConcurrentIsolation:
 
         assert blocked_calls, result_block.messages
 
-        # .. and in the audit trail, each gateway holds only its own agent's events,
+        # .. and in the audit trail, each gateway has only its own agent's events,
         # with no CID appearing under both.
         events_truncate = _audit.wait_for_events(
             database_env, 1, object_name=_constants.Gateway_Shaping_Truncate, min_id=min_id)
@@ -858,7 +858,7 @@ class TestConcurrentIsolation:
 
 class TestAuditIsolation:
     """ Per-gateway audit queries return only that gateway's events, the counts add up
-    exactly and no event ever carries another gateway's name or another caller's identity.
+    exactly and no event ever contains another gateway's name or another caller's identity.
     """
 
 # ################################################################################################################################
@@ -895,7 +895,7 @@ class TestAuditIsolation:
         assert len(events_b) == 2, events_b
         assert len(events_c) == 2, events_c
 
-        # .. every event carries its own gateway's name, its own session and its own caller ..
+        # .. every event has its own gateway's name, its own session and its own caller ..
         for event in events_a:
             assert event['object_name'] == _constants.Gateway_Iso_A, event
             assert event['sub_key'] == session_a, event

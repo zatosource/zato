@@ -322,7 +322,7 @@ class TestRXOPharmacyOrder:
 
     def test_rxo_shares_its_orc_with_the_rxe_that_follows(self) -> 'None':
         # In an RDE message the RXO and the RXE belong to one order group,
-        # so both resources carry the group's order number.
+        # so both resources have the group's order number.
         msh = 'MSH|^~\\&|CPOE|HOSP|RX|PHARMACY|20240517143055||RDE^O11|MSG00021|P|2.5'
         orc = 'ORC|NW|RX011^CPOE'
         rxo = 'RXO|314076^Lisinopril 10 mg PO^RXNORM|10||mg^milligram^UCUM'
@@ -465,7 +465,7 @@ class TestRDSPharmacyDispense:
 
     def test_dispense_without_medication_code(self) -> 'None':
 
-        # A dispense with an empty RXD-2 still carries the required medication element.
+        # A dispense with an empty RXD-2 still has the required medication element.
         msh = 'MSH|^~\\&|PHARM|HOSP|EHR|HOSPFAC|20240517143055||RDS^O13|MSG00009|P|2.5'
         rxd = 'RXD|1||20240517143000|1|TAB^Tablet^HL70505'
 

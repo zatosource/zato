@@ -7,7 +7,7 @@
  * Each name is a chip with a cross, the input for the next one comes after
  * the chips, and all of it sits inside one bordered box that reads as the
  * field it stands for. The chips themselves wear the look every chip in the
- * app shares, from shared/chips.css - this file holds only the box. The box
+ * app shares, from shared/chips.css - this file contains only the box. The box
  * is two rows of chips tall from the start and stays that tall - a chip
  * wrapping onto the second row moves nothing below it, a third row scrolls
  * inside the box. The popover the box is in has a width of its own, so the

@@ -30,7 +30,7 @@ if 0:
 # The version every message here is written in
 Version = '2.5'
 
-# The timestamp every message here carries in MSH-7 and EVN-2
+# The timestamp every message here has in MSH-7 and EVN-2
 Timestamp = '20260919100000'
 
 # How long a test waits for something asynchronous to show up, and how often it looks
@@ -40,14 +40,14 @@ Wait_Interval = 0.5
 # What separates segments on the wire
 Segment_Separator = '\r'
 
-# How much randomness an identifier carries - 48 bits is 12 hex characters, short enough for MSH-10
+# How much randomness an identifier contains - 48 bits is 12 hex characters, short enough for MSH-10
 # and the identifier fields, long enough that no two of one run collide
 Identifier_Bits = 48
 
 # The coding scheme a site's own procedure codes are issued under
 Local_Coding_Scheme = 'L'
 
-# TXA-2, TXA-3 and TXA-17 of a document sent as an encapsulated PDF, and OBX-3 naming what the OBX carries
+# TXA-2, TXA-3 and TXA-17 of a document sent as an encapsulated PDF, and OBX-3 naming what the OBX contains
 Document_Type_Discharge_Summary = 'DS'
 Document_Content_PDF = 'AP'
 Document_Status_Authenticated = 'AU'
@@ -85,7 +85,7 @@ class Envelope(NamedTuple):
 # ################################################################################################################################
 
 class Patient(NamedTuple):
-    """ One person, as PID carries them - the identifier and what it is issued under, then demographics.
+    """ One person, as PID contains them - the identifier and what it is issued under, then demographics.
     """
     patient_id: 'str'
     id_type: 'str'
@@ -97,7 +97,7 @@ class Patient(NamedTuple):
 # ################################################################################################################################
 
 class Order(NamedTuple):
-    """ One imaging or laboratory order - what ORC, OBR and, for an imaging archive, IPC carry.
+    """ One imaging or laboratory order - what ORC, OBR and, for an imaging archive, IPC contain.
     """
     placer_number: 'str'
     accession_number: 'str'

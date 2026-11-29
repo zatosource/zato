@@ -432,13 +432,13 @@ class TestOutgoingLLMAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A connection that moved nothing carries no alerts key, only what is its own
+        # A connection that moved nothing has no alerts key, only what is its own
         item = _by_name(exported)[_conn_name_2]
         assert Alerts_Key not in item
         assert item['model'] == _model_2
         assert item['max_tokens'] == 2048
 
-        # The one that explains, created with no settings at all, carries no mapping either
+        # The one that explains, created with no settings at all, has no mapping either
         item = _by_name(exported)[_explainer_name]
         assert Alerts_Key not in item
 

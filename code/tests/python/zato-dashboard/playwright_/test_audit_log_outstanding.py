@@ -23,7 +23,7 @@ if 0:
 
 _Audit_Source = 'mllp-outgoing'
 
-# What the seeded events carry
+# What the seeded events contain
 _Event_Message_Sent = 'message-sent'
 
 # ################################################################################################################################

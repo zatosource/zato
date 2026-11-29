@@ -35,7 +35,7 @@ _immutable_resource_types = frozenset({'Practitioner', 'Location', 'Organization
 # ################################################################################################################################
 
 class ConversionContext:
-    """ Carries everything one message conversion accumulates - the resources produced so far,
+    """ Contains everything one message conversion accumulates - the resources produced so far,
     their bundle-internal references, deduplication state and conversion warnings.
     """
 
@@ -196,7 +196,7 @@ class ConversionContext:
 
         out = builder.build()
 
-        # .. while collection and message bundles carry the resources as-is, without any requests.
+        # .. while collection and message bundles contain the resources as-is, without any requests.
         if bundle_type in ('collection', 'message'):
             out.type_ = bundle_type
 

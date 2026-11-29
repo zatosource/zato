@@ -304,7 +304,7 @@ class ParseSOAPRequestTestCase(unittest.TestCase):
 
     def test_saml_security_is_surfaced(self) -> 'None':
 
-        # The incoming message carries an assertion whose subject the service can read.
+        # The incoming message contains an assertion whose subject the service can read.
         envelope = build_envelope(SOAPVersion.V12)
         _ = attach_body(envelope, _make_request_message(), _test_operation)
 
@@ -390,7 +390,7 @@ class BuildSOAPResponseTestCase(unittest.TestCase):
         self.assertIn('urn:uuid:11112222-3333-4444-5555-666677778888', wire)
         self.assertIn('urn:cdc:iisb:2011:submitSingleMessageResponse', wire)
 
-        # .. and carries a fresh message id of its own.
+        # .. and has a fresh message id of its own.
         self.assertIn('MessageID', wire)
 
 # ################################################################################################################################
@@ -416,7 +416,7 @@ class BuildSOAPResponseTestCase(unittest.TestCase):
 
         body, content_type = build_soap_response(context, message)
 
-        # The reply is a multipart package whose part carries the raw bytes.
+        # The reply is a multipart package whose part contains the raw bytes.
         self.assertIn('multipart/related', content_type)
 
         envelope_bytes, parts = parse_message(body, content_type)

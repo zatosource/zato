@@ -67,7 +67,7 @@ def _find_open_alert(engine:'Engine', rule_name:'str', finding:'Finding') -> 'an
     it still absorbs repetitions is the dedup window's timestamps' call alone.
 
     The source is part of what identifies an alert because one object writes to more than one
-    of them - a connection's health check and the traffic it carries share a name - and what is
+    of them - a connection's health check and the traffic it transmits share a name - and what is
     measured apart is reported apart.
     """
     statement = select(alert_table)

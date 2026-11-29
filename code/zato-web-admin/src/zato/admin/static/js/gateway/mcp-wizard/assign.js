@@ -3,7 +3,7 @@
 // On the step, each of the three sections is a row with its summary. A click
 // on a row opens this popover - a strip of three tabs, each naming its section
 // and how many items it has assigned, and under it the pane with the section
-// picked in the strip. The pane holds the section's own body, moved out of its card
+// picked in the strip. The pane contains the section's own body, moved out of its card
 // and back into it once another section is picked or the popover closes, so
 // the pickers, the tool sources and the OAuth fields keep their state and
 // the form keeps its inputs. The pickers edit the form directly, which is

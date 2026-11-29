@@ -274,7 +274,7 @@ class TestAlertsImport:
         sftp_importer:'SFTPImporter',
     ) -> 'None':
         """ A mapping naming a few settings only has the rest stored at their defaults,
-        so that every stored connection carries every field.
+        so that every stored connection has every field.
         """
         created, _ = sftp_importer.sync_definitions(yaml_config['sftp'], session)
         connection = _by_name(created)['enmasse.alerts.sftp.2']

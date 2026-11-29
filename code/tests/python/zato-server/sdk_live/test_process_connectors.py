@@ -78,7 +78,7 @@ def test_jar_invoke(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.inventory.get-stock', {'item': 'widget'})
     text = response['response']
 
-    # The reply carries the helper's own pid, proving the call went through the jar.
+    # The reply contains the helper's own pid, proving the call went through the jar.
     marker, pid, echoed = text.split(' ', 2)
     assert marker == 'jar'
     assert int(pid)
@@ -153,7 +153,7 @@ def test_runner_invoke(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.textproc.transform', {'text': 'hello'})
     text = response['response']
 
-    # The reply carries the runner's own pid, proving the call ran in another interpreter.
+    # The reply contains the runner's own pid, proving the call ran in another interpreter.
     assert text.startswith('HELLO pid=')
     runner_pid = int(text.split('pid=')[1])
     assert runner_pid

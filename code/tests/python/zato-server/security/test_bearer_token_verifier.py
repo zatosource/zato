@@ -366,7 +366,7 @@ class JWKSFetchInterval(TestCase):
     """ One JWKS URL is fetched at most once per JWKS_Fetch_Interval seconds.
 
     Which key a token asks for is chosen by whoever sends the token, and a key ID that no cached
-    document carries is what asks for a fetch, so the two are kept apart by the interval.
+    document contains is what asks for a fetch, so the two are kept apart by the interval.
     """
 
     def test_unknown_key_ids_do_not_each_cost_a_fetch(self) -> 'None':
@@ -421,7 +421,7 @@ class JWKSFetchInterval(TestCase):
 # ################################################################################################################################
 
     def test_a_key_already_in_the_document_needs_no_fetch_at_all(self) -> 'None':
-        # The interval is never reached on the ordinary path - a key ID the cached document carries
+        # The interval is never reached on the ordinary path - a key ID the cached document contains
         # is served from it, so traffic with valid tokens is not affected by the interval.
         config = make_config()
         verifier = make_verifier()

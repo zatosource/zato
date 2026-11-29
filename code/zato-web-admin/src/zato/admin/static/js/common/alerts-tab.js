@@ -73,7 +73,7 @@ $.fn.zato.alerts_tab.config = {
     summaryToken: /\{([a-z_]+)(?:@([a-z_]+))?(?:#([^|}]+)\|([^}]+))?(?:\|([^|}]+)\|([^}]+))?\}/g,
     allDayRules: 1,
 
-    // The class a slots field carries so the popover leaves the kit's controls to the kit's own styles
+    // The class a slots field has so the popover leaves the kit's controls to the kit's own styles
     slotsFieldClass: 'micro-form-field-own',
 
     // A slots popover is this wide from the start, so adding and removing ranges never changes its width
@@ -422,7 +422,7 @@ $.fn.zato.alerts_tab.formatToken = function(fieldName, countFieldName, slotsSing
     var value = field.val();
     var out;
 
-    // The rules a slots field stands for - the all-day one and one per range of the day it holds
+    // The rules a slots field stands for - the all-day one and one per range of the day it contains
     if(slotsSingular !== undefined) {
         var rulesCount = tab.config.allDayRules + JSON.parse(value).length;
         out = $.fn.zato.count_text(rulesCount, slotsSingular, slotsPlural);

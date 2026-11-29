@@ -129,7 +129,7 @@ def _find_channel(server:'ParallelServer', request_ctx:'stranydict') -> 'any_':
     """
     path_info = normalize_path_info(request_ctx['PATH_INFO'])
 
-    # A request may carry no Accept header at all
+    # A request may have no Accept header at all
     http_accept = to_internal_accept(request_ctx.get(_accept_key))
 
     _, channel_item = server.url_data.match(path_info, request_ctx['REQUEST_METHOD'], http_accept)
@@ -299,7 +299,7 @@ def handle_invoke(server:'ParallelServer', fields:'anydict') -> 'anydict':
     out['http_status'] = int(status_code)
     out['content_type'] = content_type
 
-    # The reply stream carries text, so the body travels in Base64, which keeps each of its bytes as it is
+    # The reply stream transmits text, so the body travels in Base64, which keeps each of its bytes as it is
     out['data'] = b64encode(body).decode('ascii')
     out['headers'] = _parse_response_head(head)
 

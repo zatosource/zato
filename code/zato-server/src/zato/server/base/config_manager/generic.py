@@ -95,7 +95,7 @@ _wrapper_locations = {
 }
 
 # The prefix GenericConnection.from_model gives to column-backed fields
-# that the incoming message did not carry at all.
+# that the incoming message did not include at all.
 _no_value_marker = '<no-value-given-'
 
 # The auth types a FHIR outgoing connection's security definition can resolve to
@@ -727,7 +727,7 @@ class Generic(ConfigManagerImpl):
         """
 
         # Apply a default for every field that is missing or None - column-backed fields
-        # the message did not carry arrive as no-value markers and count as missing too ..
+        # the message did not include arrive as no-value markers and count as missing too ..
         for key, default in config_defaults.items():
             value = config.get(key)
             is_marker = isinstance(value, str) and value.startswith(_no_value_marker)

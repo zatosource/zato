@@ -198,7 +198,7 @@ class TestResourceGrowth:
 
         # .. and paging through the gateway's whole event set newest-first stays exact
         # at every offset - the pages tile with no overlap and no gap, in strictly
-        # falling id order. The pages carry every event type, the way listings do,
+        # falling id order. The pages include every event type, the way listings do,
         # so the expected set is read without the tools-call filter.
         gateway_events = _audit.read_events(database_env, object_name=_constants.Gateway_Main, min_id=min_id)
 
@@ -407,7 +407,7 @@ class CatalogItem{item_index:04d}(Service):
 
                 _ = client.delete_session(session_id)
 
-            # .. and each gateway's audit log holds exactly its own one call, nothing else's.
+            # .. and each gateway's audit log contains exactly its own one call, nothing else's.
             for entry in fleet:
 
                 events = _audit.wait_for_events(

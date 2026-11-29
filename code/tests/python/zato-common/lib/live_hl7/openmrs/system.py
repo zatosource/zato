@@ -71,7 +71,7 @@ HL7_Query_Wanted = '1'
 # The scheduler task moving hl7_in_queue into encounters and patients
 Process_HL7_Task = 'Process HL7 Task'
 
-# What MSH-3 carries in everything the application renders
+# What MSH-3 contains in everything the application renders
 Implementation_ID = 'ZATOTEST'
 Implementation_Name = 'Zato test implementation'
 Implementation_Passphrase = 'zato-test'
@@ -406,7 +406,7 @@ def ensure_identifier_type(session:'Session', name:'str') -> 'None':
 
 def make_identifier_types_optional(session:'Session') -> 'None':
     """ Turns every required identifier type into an optional one - a patient filed from an HL7 message
-    carries the identifiers the message had, and saving one is refused while a required type is missing.
+    contains the identifiers the message had, and saving one is refused while a required type is missing.
     """
     types = session.get_json(REST_Path + '/patientidentifiertype?v=full')
 

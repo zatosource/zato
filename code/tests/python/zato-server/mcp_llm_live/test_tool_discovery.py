@@ -203,7 +203,7 @@ class TestToolSelectionByLLM:
             if call.tool_name == _constants.Service_Customer_Get:
                 assert call.arguments['customer_id'] == _constants.Customer_ID, call.arguments
 
-        # .. and the final answer carries the values the custom service returned.
+        # .. and the final answer contains the values the custom service returned.
         assert _helpers.text_contains(result.final_text, _constants.Customer_Name), result.final_text
         assert _helpers.text_contains(result.final_text, _constants.Customer_City), result.final_text
 

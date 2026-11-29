@@ -58,7 +58,7 @@ _type_channel_mllp = 'channel-hl7-mllp'
 _type_outconn_mllp = 'outconn-hl7-mllp'
 _type_outconn_fhir = 'outconn-hl7-fhir'
 
-# Every field each type carries, so a demo object holds what one made in the Dashboard holds
+# Every field each type has, so a demo object contains what one made in the Dashboard contains
 # rather than only the few fields named below - a reader of any other field finds it there
 _type_defaults = {
     _type_channel_mllp: MLLP_Channel_Defaults,
@@ -254,7 +254,7 @@ def _build_connection_request(connection_def:'stranydict') -> 'stranydict':
 def _connection_matches(connection_def:'stranydict', existing:'any_') -> 'bool':
     """ Whether a connection stored in the database still says what its demo definition says.
     Only the fields a definition pins down are compared - the address of an outgoing connection
-    and the destinations of a channel, the latter kept in the opaque attributes the row carries.
+    and the destinations of a channel, the latter kept in the opaque attributes of the row.
     """
     if 'address' in connection_def:
         if existing[2] != connection_def['address']:

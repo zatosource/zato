@@ -74,7 +74,7 @@ class ModuleCtx:
     # How often the collector writes what it has to the file
     Flush_Interval = '200ms'
 
-    # The attribute every record of the audit log carries
+    # The attribute every record of the audit log has
     Event_ID_Attribute = 'zato.audit.event_id'
 
 # ################################################################################################################################

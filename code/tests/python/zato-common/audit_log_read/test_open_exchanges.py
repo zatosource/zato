@@ -41,7 +41,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many events one batch written through the API holds
+# How many events one batch written through the API contains
 _api_batch_size = 100
 
 # How many days of events retention keeps, and how far past the start of the test events it runs,

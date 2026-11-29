@@ -469,7 +469,7 @@ class ConnectorAMQP(Connector):
 
         producer = self._producers[out_name]
 
-        # A service's input is published as the dict of the fields it holds
+        # A service's input is published as the dict of the fields it contains
         if isinstance(msg, ServiceInput):
             msg = msg.to_dict()
 

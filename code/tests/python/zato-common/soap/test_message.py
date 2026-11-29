@@ -357,7 +357,7 @@ class TestNodeProtocol:
     def test_list_content_decides_node_truth(self):
         request = SOAPMessage()
 
-        # A list of contentless nodes carries nothing.
+        # A list of contentless nodes contains nothing.
         request.classifications = [SOAPMessage(), SOAPMessage()]
         assert not request
 

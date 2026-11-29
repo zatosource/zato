@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The environment of the PostgreSQL suites. The session holds the lease of the referee,
+# The environment of the PostgreSQL suites. The session keeps the lease of the referee,
 # and every test receives a new PostgreSQL cluster, which both nodes share as the Zato database, the quickstart
 # environment of the first node in that database, a copy of it for the other node, both nodes started from those
 # environments and HAProxy in front of them.

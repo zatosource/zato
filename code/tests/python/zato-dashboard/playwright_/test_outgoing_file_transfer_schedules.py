@@ -78,7 +78,7 @@ _Submit_Timeout = 10000
 # ################################################################################################################################
 
 class ConnKind(NamedTuple):
-    """ One kind of connection that carries file transfer schedules, as the dashboard presents it.
+    """ One kind of connection that has file transfer schedules, as the dashboard presents it.
     """
     # What the test calls this kind of connection
     label: str
@@ -307,7 +307,7 @@ def _assert_no_errors(console_errors:'strlist', server_errors:'strlist', expecte
 class TestOutgoingFileTransferSchedules:
     """ Walks the file transfer schedule screens end-to-end - the list page, the three-step
     create wizard, the edit wizard and the delete action, all through a connection's Schedules link,
-    for each kind of connection that carries schedules.
+    for each kind of connection that has schedules.
     """
 
     def test_schedule_wizard_full_cycle(
@@ -346,7 +346,7 @@ class TestOutgoingFileTransferSchedules:
             no_schedules = page.query_selector('#data-table tbody tr td[colspan]')
             assert no_schedules is not None, 'A new connection should have no schedules'
 
-            # .. the schedules page carries the same audit log link, scoped to the connection ..
+            # .. the schedules page has the same audit log link, scoped to the connection ..
             schedules_audit_link = page.query_selector('a:has-text("Audit log")')
             assert schedules_audit_link is not None, 'The schedules page should link to the audit log'
 

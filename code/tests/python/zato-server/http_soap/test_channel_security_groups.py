@@ -160,7 +160,7 @@ class ChannelItemSecurityGroupsTestCase(TestCase):
 # ################################################################################################################################
 
 class PreprocessSecurityGroupsTestCase(TestCase):
-    """ What a channel's Create and Edit make of the security groups their input carries.
+    """ What a channel's Create and Edit make of the security groups their input contains.
 
     An optional field that the caller never sent arrives as None, while one sent as an empty list
     arrives as that list, and the two mean different things - the first says nothing about the

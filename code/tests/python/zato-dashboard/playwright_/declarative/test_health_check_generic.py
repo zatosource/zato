@@ -91,7 +91,7 @@ def find_closed_port() -> 'int':
 
 def wait_for_health_outcome(page:'Page', base_url:'str', source:'str', conn_name:'str', outcome:'str',
     timeout:'float'=Delivery_Timeout) -> 'None':
-    """ Waits until the audit log of a connection's health source holds a ping's response with the given
+    """ Waits until the audit log of a connection's health source contains a ping's response with the given
     outcome - a check that came back is recorded as ok, one that did not as an error naming what stopped it.
     The page is reloaded on each attempt, so the newest events are the ones read.
     """

@@ -189,7 +189,7 @@ class _Environment:
         return out
 
     def get_run_state_names(self) -> 'strlist':
-        """ Returns the names of all the jobs that the Zato database holds a run state for.
+        """ Returns the names of all the jobs that the Zato database has a run state for.
         """
         out = sorted(item.name for item in self.store.list(RunStateCtx.Object_Type))
         return out
@@ -272,7 +272,7 @@ def test_the_deletion_of_a_job_removes_its_run_state_after_the_commit(env:'_Envi
 
     Delete.handle(env.call({'id': job_id})) # type: ignore[arg-type]
 
-    # The run state goes once the ODB no longer holds the job, and before the scheduler receives the deletion ..
+    # The run state goes once the ODB no longer contains the job, and before the scheduler receives the deletion ..
     assert env.events == [
         (ModuleCtx.Event_Run_State_Deleted, ModuleCtx.Job_Name, 0),
         (ModuleCtx.Event_Command, 'delete_job', job_id),
@@ -344,7 +344,7 @@ def test_a_reload_draws_its_number_before_its_odb_read(env:'_Environment', redis
     command, reload_payload = reloading.payloads[0]
     _, create_payload = other.payloads[0]
 
-    # .. so the creation carries a number above that of the reload, which therefore never removes the job ..
+    # .. so the creation has a number above that of the reload, which therefore never removes the job ..
     assert command == 'reload'
     assert reload_payload['sequence'] < create_payload['sequence']
 

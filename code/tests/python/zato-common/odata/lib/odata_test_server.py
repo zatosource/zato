@@ -145,7 +145,7 @@ def _parse_filter_literal(text:'str') -> 'any_':
 # ################################################################################################################################
 
 class _Server(ClientDisconnectServer, ThreadingHTTPServer):
-    """ A threading HTTP server simulating one OData system - it holds an in-memory entity
+    """ A threading HTTP server simulating one OData system - it keeps an in-memory entity
     store, records every request, enforces the profile's authentication and headers,
     and answers with payloads shaped the way the simulated system shapes them.
     """
@@ -179,10 +179,10 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
         # Tokens the server has issued and still accepts.
         self.issued_tokens:'anylist' = []
 
-        # The CSRF token writes must carry - issued on demand.
+        # The CSRF token writes must include - issued on demand.
         self.csrf_token:'strnone' = None
 
-        # Query parameters every request must carry, e.g. sap-client or $format.
+        # Query parameters every request must include, e.g. sap-client or $format.
         self.required_query_params:'strdict' = {}
 
         # Server-driven paging - 0 means everything fits in one page.
@@ -319,7 +319,7 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
 # ################################################################################################################################
 
     def check_csrf(self, method:'str', headers:'anydict') -> 'None':
-        """ Enforces the SAP CSRF exchange - writes must carry the token a prior fetch obtained.
+        """ Enforces the SAP CSRF exchange - writes must include the token a prior fetch obtained.
         """
         if self.profile != Profile.S4HANA:
             return
@@ -537,7 +537,7 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
 
     def _check_etag(self, entity:'anydict', headers:'anydict') -> 'None':
         """ Enforces optimistic concurrency the way Business Central does - a modifying
-        request must carry an If-Match that is either the current ETag or the * wildcard.
+        request must include an If-Match that is either the current ETag or the * wildcard.
         """
         if self.profile != Profile.BUSINESS_CENTRAL:
             return

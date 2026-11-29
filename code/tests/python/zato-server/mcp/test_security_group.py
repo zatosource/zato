@@ -66,7 +66,7 @@ class _FakeConfigManager(_FakeURLData):
         super().__init__(oauth_defs)
 
         # The verifier is built with this cache on the first failed static comparison,
-        # it is never actually used because these tests carry no JWT definitions.
+        # it is never actually used because these tests have no JWT definitions.
         self.cache_api = None
 
 # ################################################################################################################################
@@ -384,7 +384,7 @@ class BearerTokenLifecycle(TestCase):
 
         ctx.on_group_assigned_to_channel(_group_id, [member], url_data)
 
-        # The definition is edited to carry a new static token ..
+        # The definition is edited to include a new static token ..
         sec_def = self._make_sec_def()
         sec_def['static_token'] = 'test-new-static-token'
         ctx.set_current_bearer_token(_bearer_security_id, sec_def)

@@ -91,7 +91,7 @@ _header_attempt = 'X-Zato-Delivery-Attempt'
 _marker_received = 'received'
 _marker_replied = 'replied'
 
-# The receiver, a process of its own, so that it answers while a stop of the engine holds the hub of this process.
+# The receiver, a process of its own, so that it answers while a stop of the engine blocks the hub of this process.
 # It waits for the number of seconds in the path of each request, answers with HTTP 200 and prints both events.
 _receiver_code = """
 import sys, time
@@ -161,7 +161,7 @@ class _Receiver:
 # ################################################################################################################################
 
 class _OutconnItem:
-    """ An outgoing REST connection as the config store holds it, with its address and its connection.
+    """ An outgoing REST connection as the config store stores it, with its address and its connection.
     """
     def __init__(self, base:'str', path:'str') -> 'None':
         self.config = {'host': base, 'url_path': path}
@@ -189,7 +189,7 @@ class _StubConfigStore:
 # ################################################################################################################################
 
 class _StubConfigManager:
-    """ Carries the push subscriptions and the config store the way the config manager of the server does.
+    """ Keeps the push subscriptions and the config store the way the config manager of the server does.
     """
     def __init__(self, config_store:'_StubConfigStore') -> 'None':
         self._push_subs:'anydict' = {}
@@ -346,7 +346,7 @@ def _run_killed(receiver:'_Receiver') -> 'None':
     try:
         delivery.start_sub_key(_sub_key)
 
-        # The greenlet is killed while the endpoint holds its request ..
+        # The greenlet is killed while the endpoint retains its request ..
         wait_until(lambda: len(receiver.get_events(_marker_received)) == 1, 'the first push is received')
         delivery.stop_sub_key(_sub_key)
 

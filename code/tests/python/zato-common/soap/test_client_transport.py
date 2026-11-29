@@ -309,7 +309,7 @@ class TestEbXML:
         assert reply.attachments[1].data == second_payload
 
     def test_a_bare_acknowledgment_has_no_attachments(self, soap_server:'any_'):
-        """ A reply that carries no payloads leaves the attachments empty rather than absent, so a
+        """ A reply that has no payloads leaves the attachments empty rather than absent, so a
         caller can loop over them without first asking whether there are any.
         """
         soap_server.configure('/ebxml-bare-ack', ebxml=True)
@@ -419,7 +419,7 @@ class TestTransport:
 class TestAuditMasking:
     """ What the audit log is allowed to keep. A record outlives the request and is read by more
     people than the request was made for, so a credential written into one is a credential stored
-    in plaintext for as long as the log is kept - while the wire still has to carry the real thing.
+    in plaintext for as long as the log is kept - while the wire still has to transmit the real thing.
     """
 
     def test_username_token_password_is_masked(self, soap_server:'any_'):

@@ -85,7 +85,7 @@ def _text_from_bytes(data:'bytes') -> 'str':
 # ################################################################################################################################
 
 def _text_from_xml(payload:'XMLMessage') -> 'str':
-    """ Returns the interchange text a SOAP operation element carries - either as its own text
+    """ Returns the interchange text a SOAP operation element contains - either as its own text
     or as the text of its single child element.
     """
 
@@ -139,11 +139,11 @@ def wire_text_from(raw:'any_', payload:'any_') -> 'str':
     if isinstance(payload, XMLMessage):
         out = _text_from_xml(payload)
 
-    # .. an e-mail carries the text in its first plain-text part ..
+    # .. an e-mail has the text in its first plain-text part ..
     elif isinstance(raw, IMAPMessage):
         out = _text_from_imap(raw)
 
-    # .. a received file carries it as bytes ..
+    # .. a received file has it as bytes ..
     elif isinstance(raw, FileTransferItem):
         out = _text_from_bytes(raw.data)
 
@@ -155,7 +155,7 @@ def wire_text_from(raw:'any_', payload:'any_') -> 'str':
     elif isinstance(raw, str):
         out = raw
 
-    # .. and anything else does not carry EDIFACT.
+    # .. and anything else does not contain EDIFACT.
     else:
         type_name = type(raw).__name__
         raise EDIEnvelopeError(f'Cannot read EDIFACT from a request of type `{type_name}`')

@@ -59,7 +59,7 @@ Wait_Timeout = 5.0
 # ################################################################################################################################
 
 def wait_until(condition:'callable_', what:'str', timeout:'float'=Wait_Timeout) -> 'None':
-    """ Waits until the condition holds, yielding to the handshake greenlet in the meantime.
+    """ Waits until the condition is met, yielding to the handshake greenlet in the meantime.
     """
     deadline = monotonic() + timeout
 

@@ -107,7 +107,7 @@ def prepare_channel_delivery_fields(channel_def:'anydict', connection_type:'str'
 
 def take_channel_delivery_attrs(channel_def:'anydict') -> 'anydict':
     """ Removes the delivery keys from a channel's YAML definition, returning them as the channel's opaque attributes -
-    every key is returned, a key the definition does not carry at its default, so the file is the source of truth
+    every key is returned, a key the definition does not include at its default, so the file is the source of truth
     for a channel that is being updated too.
     """
     out = {}

@@ -123,7 +123,7 @@ class OutgoingDLQs(ConfigManagerImpl):
         old_topic_name = get_dlq_topic_name(conn_type, old_name)
         new_topic_name = get_dlq_topic_name(conn_type, new_name)
 
-        # The caller holds the queue, so the delivery that moves messages to the DLQ is not running now
+        # The caller has locked the queue, so the delivery that moves messages to the DLQ is not running now
         self.server.pubsub_backend.rename_topic(old_topic_name, new_topic_name)
 
         logger.info('Moved outgoing connection DLQ `%s` from topic `%s` to `%s`', sub_key, old_topic_name, new_topic_name)

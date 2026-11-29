@@ -131,7 +131,7 @@ _http_channel_actions = {
     AuditEvent.Request_Received: {'label': Resubmit_Label, 'service': 'zato.audit-log.http-channel.reprocess'},
 }
 
-# The sources whose events carry resubmit actions at all, each with its own catalog
+# The sources whose events have resubmit actions at all, each with its own catalog
 source_resubmit_actions = {
     AuditSource.MLLP_Channel: _mllp_channel_actions,
     AuditSource.MLLP_Outgoing: _mllp_outgoing_actions,
@@ -576,7 +576,7 @@ def bulk_resubmit(
         row:'stranydict' = {'event_id': event_id, 'result': '', 'detail': ''}
         out.rows.append(row)
 
-        # A row whose event cannot be loaded, or carries nothing to send, is an error row of its own and
+        # A row whose event cannot be loaded, or has nothing to send, is an error row of its own and
         # the rest of the operation goes on - there is no key to release, as none was claimed for it yet
         try:
             event = load_event(event_id)

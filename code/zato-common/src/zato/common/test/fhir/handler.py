@@ -151,7 +151,7 @@ class FHIRRequestHandler(BaseHTTPRequestHandler):
 
         received = self.headers.get('Authorization')
 
-        # .. Basic Auth must carry the exact expected header ..
+        # .. Basic Auth must include the exact expected header ..
         if auth_type == auth_type_basic:
 
             if received == self.server.auth_header:
@@ -162,7 +162,7 @@ class FHIRRequestHandler(BaseHTTPRequestHandler):
 
             return out
 
-        # .. and OAuth must carry a bearer token this server has issued.
+        # .. and OAuth must include a bearer token this server has issued.
         else:
 
             # The issuer is always configured when the auth type is OAuth

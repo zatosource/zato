@@ -57,7 +57,7 @@ def test_a_query_of_the_config_process_returns_the_response_of_the_worker(tmp_pa
     region = SharedRegion(Region_Config)
     probe = Probe()
 
-    # The config process queries the worker once it is ready, and counts the response that carries its process ID.
+    # The config process queries the worker once it is ready, and counts the response that contains its process ID.
     arbiter = start_arbiter(region, probe, 'query', tmp_dir)
 
     assert wait_until(probe.reached, (Query_Metric, 1))

@@ -46,7 +46,7 @@ def _item(data:'bytes', encoding:'str' = Default_Encoding) -> 'FileTransferItem'
 # ################################################################################################################################
 
 class TestFileTransferItem:
-    """ What a file transfer item holds and how it turns into a dict.
+    """ What a file transfer item contains and how it turns into a dict.
     """
 
     def test_attributes_are_kept_as_given(self) -> 'None':
@@ -169,7 +169,7 @@ class TestFileTransferItem:
 
         item = _item(b'first')
 
-        # The item holds no copy of the bytes, so what the spool file holds is what is read
+        # The item keeps no copy of the bytes, so what the spool file contains is what is read
         with open(item.path, 'wb') as spool_file:
             _ = spool_file.write(b'second')
 

@@ -2,12 +2,12 @@
 //
 // The page is rendered by zato/outgoing/hl7/mllp-wizard.html. The generic
 // machinery - the step strip, the name badge, the footer and the save -
-// comes from the wizard kit, configured here. This file holds only what
+// comes from the wizard kit, configured here. This file contains only what
 // is MLLP's own: the required fields, the help texts, the wizard-wide
 // overview and the two mounts of the live check. The micro-forms live in
 // forms.js and the summaries plus the review step in review.js.
 //
-// One page serves both create and edit. On edit the Django form carries
+// One page serves both create and edit. On edit the Django form has
 // the edit- prefix its endpoint reads its input under, and the wizard
 // follows it through the kit's fieldPrefix, so nothing here knows which
 // of the two actions is under way.
@@ -70,7 +70,7 @@ wizard.config_own = {
     createAction: 'create',
     editAction: 'edit',
 
-    // The fields the live check carries with it - what it takes to open a
+    // The fields the live check sends with it - what it takes to open a
     // connection to an endpoint, with the TLS handshake when TLS is on
     probeFields: [
         'address',
@@ -299,7 +299,7 @@ wizard.helpDescriptions = function() {
         }
     }
 
-    // The page title carries the wizard-wide overview
+    // The page title shows the wizard-wide overview
     out['mllp-outconn-wizard-title'] = wizard.titleHelp();
 
     // The summary links of step 1, each standing for the popover behind it ..

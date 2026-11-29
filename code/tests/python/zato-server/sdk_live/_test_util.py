@@ -35,7 +35,7 @@ def get_client(zato_server:'stranydict') -> 'AdminClient':
 # ################################################################################################################################
 
 def is_connection_present(zato_server:'stranydict', connector_type:'str', connection_name:'str') -> 'bool':
-    """ Tells whether the server holds a definition of the connector type, e.g. `crm`, under the name.
+    """ Tells whether the server has a definition of the connector type, e.g. `crm`, under the name.
     """
     client = get_client(zato_server)
     response = client.invoke('demo.sdk.has-connection', {

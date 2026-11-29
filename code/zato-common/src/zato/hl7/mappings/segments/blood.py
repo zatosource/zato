@@ -24,10 +24,10 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions the mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions the mapper consumes - anything else that contains data is preserved as an extension.
 _BPO_Handled = frozenset({1, 2, 3, 4, 7, 13})
 
-# The category a blood product order's ServiceRequest carries
+# The category a blood product order's ServiceRequest has
 Blood_Product_Category = {'text': 'Blood product'}
 
 # ################################################################################################################################

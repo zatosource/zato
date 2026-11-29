@@ -53,7 +53,7 @@ engine_generator:TypeAlias = Generator[Engine, None, None]
 _ruleset_name = 'alerts_llm'
 _conn_name = 'support.assistant'
 
-# The nine rules the ruleset ships, with the defaults each one carries
+# The nine rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Connection_Down':        {'max_consecutive_failures': 3},
     'Slow_Completions':       {'warning_avg_duration_ms': 10000, 'error_avg_duration_ms': 15000, 'window_seconds': 300},
@@ -236,7 +236,7 @@ class TestLLMRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all
+        # A rule that ships active has no switch at all
         for full_name, rule_document in documents.items():
             assert 'is_active' not in rule_document, full_name
 

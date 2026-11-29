@@ -102,7 +102,7 @@ class ChannelIsActive(TestCase):
     """
 
     def test_inactive_gateway_saved_without_is_active(self) -> 'None':
-        """ A save that does not carry is_active keeps the channel of an inactive gateway inactive.
+        """ A save that does not include is_active keeps the channel of an inactive gateway inactive.
         """
         service = _StubService()
         data = _make_data()

@@ -62,7 +62,7 @@ def test_edit_during_delivery() -> 'None':
     original = new_payload(prefix, 'Order "12345" for John Smith\n', _payload_size)
     edited = new_payload(prefix, 'Order "12345" for Maria Johnson\n', _payload_size)
 
-    # One subscriber holds the first push and the other one rejects every attempt ..
+    # One subscriber keeps the first push waiting and the other one rejects every attempt ..
     held.behavior.set_gate()
     retried.behavior.set_reject_503()
 

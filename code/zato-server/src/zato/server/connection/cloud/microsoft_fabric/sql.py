@@ -419,7 +419,7 @@ class MicrosoftFabricSQL(MicrosoftFabricBase):
             _ = self.wait_for_operation(location)
             result = self.get(f'{location}/result')
 
-        # .. one that completed at once carries the result in the body.
+        # .. one that completed at once includes the result in the body.
         else:
             result = response.json()
 

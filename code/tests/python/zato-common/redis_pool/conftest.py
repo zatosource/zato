@@ -51,7 +51,7 @@ class RedisServer:
         self.probe = probe
 
     def get_client_count(self) -> 'int':
-        """ Returns how many connections other than the probe the server holds.
+        """ Returns how many connections other than the probe the server has.
         """
         clients = self.probe.info('clients')
         out = clients['connected_clients'] - 1

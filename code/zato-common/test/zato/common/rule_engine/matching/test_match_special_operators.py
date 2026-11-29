@@ -132,7 +132,7 @@ class TestMatchSpecialOperators(unittest.TestCase):
         result = self.helper.match_rule('parser_TELCO_002', data)
         self.assertTrue(result)
 
-        # The list holds one literal and one resolved reference.
+        # The list contains one literal and one resolved reference.
         self.assertListEqual(result.then['outbound_channel'], ['sms', 'push_notification'])
         self.assertListEqual(result.then['notification_channel'], ['email', 'app_alert'])
 

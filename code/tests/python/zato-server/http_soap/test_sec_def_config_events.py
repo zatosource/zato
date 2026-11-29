@@ -128,7 +128,7 @@ def _make_apikey_definition(name:'str') -> 'Bunch':
 
 class SecretCarryingEditTestCase(TestCase):
     """ An edit of a definition whose secret does not travel with the edit itself, so it comes from
-    what the server holds already - and an edit for a name the server holds nothing under is one
+    what the server has already - and an edit for a name the server has nothing under is one
     the handler has to answer for rather than stop half way through.
     """
 
@@ -190,7 +190,7 @@ class SecretCarryingEditTestCase(TestCase):
 
 class APIKeyEditTestCase(TestCase):
     """ An edit of an API key, which the edit service publishes with the header but without the key itself,
-    so the key comes from what the server holds already.
+    so the key comes from what the server has already.
     """
 
 # ################################################################################################################################

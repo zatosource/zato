@@ -248,7 +248,7 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    // The hidden cells a row carries so that an edit can read a connection's whole configuration
+    // The hidden cells a row has so that an edit can read a connection's whole configuration
     // back out of the table without going to the server for it.
     var hiddenTextFields = [
         'is_active', 'security_id', 'validate_tls', 'ping_method', 'timeout', 'content_type'
@@ -372,7 +372,7 @@
 
         row += hiddenCells(item, hiddenPathFields);
 
-        // After a submit the instance carries the callback widgets rather than the resolved name,
+        // After a submit the instance has the callback widgets rather than the resolved name,
         // so the name is derived from the widget matching the callback type selected.
         if(!item.callback_name && item.callback_type) {
             item.callback_name = item['callback_' + item.callback_type];

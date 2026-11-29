@@ -55,7 +55,7 @@ _retry_sleep = 0.1
 # What separates the msg_id at the start of a payload from the padding that follows it.
 _payload_separator = ':'
 
-# How many bits of randomness one hex digit of the padding holds.
+# How many bits of randomness one hex digit of the padding has.
 _bits_per_hex_digit = 4
 
 # How many messages one pull asks for, how long the partner waits after an empty pull, in seconds,

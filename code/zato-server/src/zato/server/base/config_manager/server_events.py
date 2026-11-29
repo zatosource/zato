@@ -29,7 +29,7 @@ if 0:
 
 class ModuleCtx:
 
-    # The entry of secrets.conf that holds the encrypted password of the Redis connection of the server
+    # The entry of secrets.conf that contains the encrypted password of the Redis connection of the server
     Redis_Password_Key = 'server_conf.redis.password'
 
 # ################################################################################################################################
@@ -61,7 +61,7 @@ class ServerEvents(ConfigManagerImpl):
         for key, value in msg.section.items():
             ram_section[key] = value
 
-        # The password is not in the event, only the fact that secrets.conf holds a new one
+        # The password is not in the event, only the fact that secrets.conf contains a new one
         if msg.has_password:
             secrets = get_config_object(self.server.repo_location, 'secrets.conf')
             encrypted = secrets['zato'][ModuleCtx.Redis_Password_Key] # type: ignore

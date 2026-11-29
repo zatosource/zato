@@ -348,7 +348,7 @@ class TestIdempotentSubscribeNoCorruption:
 # ################################################################################################################################
 
 class TestResubscribeAfterUnsubscribeNoStaleMessages:
-    """ Edge case 6: unsubscribe + resubscribe must not carry over stale messages.
+    """ Edge case 6: unsubscribe + resubscribe must not let stale messages remain.
     """
 
     def test_resubscribe_after_unsubscribe_no_stale_messages(self, zato_server:'any_') -> 'None':

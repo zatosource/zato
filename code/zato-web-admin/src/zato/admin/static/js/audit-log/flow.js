@@ -90,7 +90,7 @@ flow.buildRow = function(row) {
     out.headline = presenter.headline(row);
 
     // A headline that is only the message id says what the flow already says - most lines of
-    // a flow share it, and the panel's facts carry it - so what happened stands in its place
+    // a flow share it, and the panel's facts include it - so what happened stands in its place
     if (out.headline === '' || out.headline === row.msg_id) {
         out.headline = out.eventLabel;
     }

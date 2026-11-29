@@ -59,7 +59,7 @@ def _get_metric_children(connection_name:'str', status_code:'str') -> 'anytuple'
 def push_metrics(wrapper:'BaseHTTPSOAPWrapper', start_time:'any_', status_code:'str') -> 'None':
     """ Updates outgoing REST metrics with duration, status class, and error source. The status is a response's
     HTTP code or, for a call that failed before any response arrived, its transport status, which the error
-    source label then carries by name.
+    source label then contains by name.
     """
     duration = (utcnow() - start_time).total_seconds()
 

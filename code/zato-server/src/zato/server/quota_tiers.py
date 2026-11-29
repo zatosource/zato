@@ -50,13 +50,13 @@ class TierResolution:
     # Security definition id -> rule dicts coming from the tier that governs it
     rules_by_sec_def: 'intruledict'
 
-    # Security definitions that carry their own literal rules - tiers never override these
+    # Security definitions that have their own literal rules - tiers never override these
     own_rules_sec_def_ids: 'intset'
 
     # Channel id -> rule dicts coming from the tier that governs it
     rules_by_channel: 'intruledict'
 
-    # Channels that carry their own literal rules - tiers never override these
+    # Channels that have their own literal rules - tiers never override these
     own_rules_channel_ids: 'intset'
 
 # ################################################################################################################################
@@ -314,7 +314,7 @@ class QuotaTiersManager:
 
             for sec_row in sec_rows:
 
-                # .. definitions without opaque data carry neither rules nor tiers ..
+                # .. definitions without opaque data have neither rules nor tiers ..
                 if not sec_row.opaque1:
                     continue
 
@@ -337,7 +337,7 @@ class QuotaTiersManager:
 
             for channel_row in channel_rows:
 
-                # .. channels without opaque data carry neither rules nor tiers ..
+                # .. channels without opaque data have neither rules nor tiers ..
                 if not channel_row.opaque1:
                     continue
 
@@ -394,7 +394,7 @@ class QuotaTiersManager:
         resolved_ids = set(resolution.rules_by_sec_def)
         resolved_channel_ids = set(resolution.rules_by_channel)
 
-        # Definitions previously governed by a tier which no longer are, and which do not carry
+        # Definitions previously governed by a tier which no longer are, and which do not have
         # their own rules either, must have their limits cleared.
         to_clear = self._governed_sec_def_ids - resolved_ids - resolution.own_rules_sec_def_ids
 

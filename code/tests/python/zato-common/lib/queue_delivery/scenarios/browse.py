@@ -360,7 +360,7 @@ class BrowseScenarios(ScenarioBase):
         assert queue['depth'] == 1
         assert msg_ids_of(queue['messages']) == [second['msg_id']]
 
-        # A discard that names a message the queue no longer holds counts nothing and touches nothing
+        # A discard that names a message the queue no longer contains counts nothing and touches nothing
         response = invoke(client, Message_Action, {
             'conn_type': self.t.conn_type,
             'conn_id': queue['conn_id'],

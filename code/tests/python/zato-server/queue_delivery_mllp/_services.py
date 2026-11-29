@@ -60,7 +60,7 @@ Encoding_Characters = '^~\\&'
 # How MSH-7 is written
 _timestamp_format = '%Y%m%d%H%M%S'
 
-# The characters a field cannot carry as they are, and the escape sequence each becomes
+# The characters a field cannot contain as they are, and the escape sequence each becomes
 _escapes = (
     ('\\', '\\E\\'),
     ('|', '\\F\\'),
@@ -126,7 +126,7 @@ def build_message(document:'anydict', control_id:'str'='') -> 'str':
 # ################################################################################################################################
 
 def document_of_message(message_text:'str') -> 'anydict':
-    """ The document an ER7 message of the suite carries in its document segment.
+    """ The document an ER7 message of the suite contains in its document segment.
     """
     for segment in message_text.split(Segment_Separator):
 

@@ -40,7 +40,7 @@ _header_content_length = 'Content-Length'
 _header_content_type = 'Content-Type'
 _payload_key = 'data'
 
-# The keys of an envelope that identify the message and its attempt, which a push of several messages carries
+# The keys of an envelope that identify the message and its attempt, which a push of several messages includes
 # in each envelope rather than in the headers
 _envelope_msg_id = 'msg_id'
 _envelope_attempt = 'delivery_attempt'

@@ -10,7 +10,7 @@
  * is lucide's x, drawn as a mask, on a face of its own that fills under the
  * pointer.
  *
- * A chip of a page's own markup carries zato-chip, its words zato-chip-text
+ * A chip of a page's own markup has zato-chip, its words zato-chip-text
  * and its remove mark zato-chip-remove.
  *
  * Token                            Purpose

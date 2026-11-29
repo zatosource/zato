@@ -38,7 +38,7 @@ class PortPlan:
 # ################################################################################################################################
 
     def reserve(self) -> 'strintdict':
-        """ Reserves one port for each purpose. This process holds the reservations until it exits,
+        """ Reserves one port for each purpose. This process keeps the reservations until it exits,
         and the containers that publish the ports keep them taken afterwards.
         """
         out:'strintdict' = {}

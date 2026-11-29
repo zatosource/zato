@@ -67,7 +67,7 @@ _clear_sub_key = 'zpsk.test.concurrency.clear'
 
 Env_Commits_In_Flight = ModuleCtx.Env_Commits_In_Flight
 
-# How many pending messages the cleared queue holds before the clear starts.
+# How many pending messages the cleared queue contains before the clear starts.
 _clear_backlog = 200
 
 # How many commits may be in progress at once in the flow of disjoint acknowledgements.
@@ -83,7 +83,7 @@ _overlap_msg_id_prefix = 'zpsm.test.concurrency.overlap'
 # How many commits the two overlapping commits are written in when neither is rolled back and run again
 _overlap_commit_count = 2
 
-# How many messages the topic of the delete and rename flows holds before the change begins
+# How many messages the topic of the delete and rename flows contains before the change begins
 _change_published_count = 20
 
 # The name the rename flow gives the topic

@@ -52,11 +52,11 @@ Destination_Prefix = 'Kafka'
 # What a send's error opens with when Kafka turned the message down - the connection's name follows
 Refused_Error_Prefix = 'Kafka send through `test.queue-delivery.'
 
-# What a send's error carries when nothing answered within the send's timeout - whether the connection or the bridge
+# What a send's error contains when nothing answered within the send's timeout - whether the connection or the bridge
 # behind it is what gave up waiting
 Down_Error_Text = 'timed out'
 
-# The fields the request part of a queued envelope always holds
+# The fields the request part of a queued envelope always contains
 Envelope_Request_Keys = {Key_Data, Key_Key, Key_Headers, Key_Partition, Key_Is_Tombstone}
 
 # ################################################################################################################################

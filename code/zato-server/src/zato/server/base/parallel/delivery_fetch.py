@@ -22,7 +22,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many messages one batch of a delivery greenlet holds at most
+# How many messages one batch of a delivery greenlet contains at most
 Delivery_Batch_Size = 50
 
 # The most bytes of message data in one batch that a publication hands over to an idle delivery greenlet,

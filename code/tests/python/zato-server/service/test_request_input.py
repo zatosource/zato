@@ -60,7 +60,7 @@ class OrderEvent(Model):
 # ################################################################################################################################
 
 class TestRequestInputNoDeclaration(unittest.TestCase):
-    """ Without an I/O declaration, self.request.input carries the parsed payload -
+    """ Without an I/O declaration, self.request.input contains the parsed payload -
     a dict for JSON, the raw value for text and bytes, channel params otherwise.
     """
 
@@ -218,7 +218,7 @@ class TestRequestInputNoDeclaration(unittest.TestCase):
 # ################################################################################################################################
 
 class TestRequestInputDeclared(unittest.TestCase):
-    """ With an I/O declaration, self.request.input carries each declared element converted to its type,
+    """ With an I/O declaration, self.request.input contains each declared element converted to its type,
     whether the channel delivered a number or its text.
     """
 

@@ -13,7 +13,7 @@ struct BlockRun {
     /// Number of blocks of the run.
     blocks: usize,
 
-    /// Number of words the run holds, which its blocks must cover.
+    /// Number of words the run contains, which its blocks must cover.
     used_words: usize,
 }
 
@@ -56,7 +56,7 @@ fn layout_runs(layout: &Layout) -> Vec<BlockRun> {
 
 proptest! {
 
-    /// Every run starts at a block boundary and covers the words it holds, and the runs follow one another
+    /// Every run starts at a block boundary and covers the words it contains, and the runs follow one another
     /// without a gap or an overlap up to the end of the region, so no two of them share a block.
     #[test]
     fn every_entry_occupies_whole_blocks_of_its_own(lock_capacity in 0_usize..12) {

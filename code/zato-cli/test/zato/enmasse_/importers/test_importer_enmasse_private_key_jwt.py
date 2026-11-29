@@ -163,7 +163,7 @@ class TestEnmassePrivateKeyJWT(TestCase):
         self.assertEqual(opaque['scopes'], ModuleCtx.Scopes)
         self.assertEqual(opaque['auth_server_url'], ModuleCtx.Auth_Endpoint)
 
-        # The password column still carries an encrypted value even though the definition never sends it
+        # The password column still has an encrypted value even though the definition never sends it
         self.assertTrue(is_encrypted(row.password))
 
 # ################################################################################################################################
@@ -228,7 +228,7 @@ class TestEnmassePrivateKeyJWT(TestCase):
         created, _ = self._sync_with_variable_unset(self._definition(ModuleCtx.Env_Var_Reference))
         self.assertEqual(len(created['security']), 1)
 
-        # The placeholder carries a unique suffix after the variable's name
+        # The placeholder has a unique suffix after the variable's name
         stored = load_opaque(self._get_row().opaque1)['private_key']
         self.assertTrue(is_encrypted(stored), 'Private key is not encrypted')
         decrypted = decrypt_secret(self.session, stored)

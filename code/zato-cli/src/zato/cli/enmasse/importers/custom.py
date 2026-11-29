@@ -52,7 +52,7 @@ def connection_type_to_custom_key(type_:'str') -> 'str':
 class CustomConnectorImporter(GenericConnectionImporter):
     """ Imports definitions of one custom connector type built with the Connector SDK.
     An instance is built per top-level YAML key, e.g. custom_crm, and all the fields
-    a definition carries beyond the name are stored as the connection's opaque attributes.
+    a definition has beyond the name are stored as the connection's opaque attributes.
     """
 
     # Only the name is required - the other fields are whatever the connector class declares.

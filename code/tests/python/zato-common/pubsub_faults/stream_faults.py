@@ -103,7 +103,7 @@ class StreamFault(Fault):
     def apply(self, level:'int') -> 'None':
         toxicity = level / Total_Loss
 
-        # A total loss holds every byte without closing a connection, for as long as a connection of pub/sub
+        # A total loss retains every byte without closing a connection, for as long as a connection of pub/sub
         # would take to fail if the network stopped answering ..
         if level == Total_Loss:
             self.min_duration = Dead_Connection_Seconds

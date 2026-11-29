@@ -23,7 +23,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The deprecation attributes the deprecated test endpoint carries
+# The deprecation attributes the deprecated test endpoint has
 _deprecation_sunset    = '2030-06-30'
 _deprecation_successor = '/api/v2/orders'
 
@@ -64,8 +64,8 @@ def _make_service_entry(name:'str', url_path:'str', is_deprecated:'bool') -> 'an
 class TestDeprecatedOpenAPI(TestCase):
 
     def test_deprecated_flag_in_document(self):
-        """ A deprecated endpoint carries deprecated:true and its description names
-        the sunset date and the successor path, while a regular endpoint carries neither.
+        """ A deprecated endpoint has deprecated:true and its description names
+        the sunset date and the successor path, while a regular endpoint has neither.
         """
         deprecated_entry = _make_service_entry('api.orders.get-list', _url_path_deprecated, True)
         regular_entry = _make_service_entry('api.orders.get-details', _url_path_regular, False)
@@ -92,7 +92,7 @@ class TestDeprecatedOpenAPI(TestCase):
         self.assertIn(_deprecation_sunset, description)
         self.assertIn(_deprecation_successor, description)
 
-        # A regular endpoint carries no deprecation information at all.
+        # A regular endpoint has no deprecation information at all.
         regular_path = paths[_url_path_regular]
         regular_operation = regular_path['get']
         self.assertNotIn('deprecated', regular_operation)

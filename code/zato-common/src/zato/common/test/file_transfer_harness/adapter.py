@@ -170,7 +170,7 @@ class FileTransferAdapter:
 # ################################################################################################################################
 
     def list_names(self, directory:'str') -> 'strlist':
-        """ Returns the sorted names of everything one remote directory holds.
+        """ Returns the sorted names of everything one remote directory contains.
         """
         raise Exception('Adapters must implement list_names')
 
@@ -303,7 +303,7 @@ class LocalBackedRemote:
     def list_names(self, directory:'str') -> 'strlist':
         local_path = self.to_local(directory)
 
-        # A directory that was never created holds nothing, which is what the caller wants to know
+        # A directory that was never created contains nothing, which is what the caller wants to know
         if not os.path.exists(local_path):
             out:'strlist' = []
             return out

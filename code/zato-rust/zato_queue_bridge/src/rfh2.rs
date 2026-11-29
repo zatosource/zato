@@ -51,7 +51,7 @@ fn read_u32(data: &[u8], offset: usize, is_big_endian: bool) -> u32 {
         return 0;
     };
 
-    // .. and the slice is exactly four bytes wide here, so the conversion holds.
+    // .. and the slice is exactly four bytes wide here, so the conversion succeeds.
     let Ok(bytes) = <[u8; U32_LENGTH]>::try_from(field) else {
         return 0;
     };
@@ -66,7 +66,7 @@ fn read_u32(data: &[u8], offset: usize, is_big_endian: bool) -> u32 {
 /// Converts a header field read off the wire into an offset into the message.
 ///
 /// A value too large for the target's pointer width cannot address anything the
-/// caller holds, so it maps to `usize::MAX` and fails the caller's range check.
+/// caller has, so it maps to `usize::MAX` and fails the caller's range check.
 fn field_as_offset(value: u32) -> usize {
     usize::try_from(value).unwrap_or(usize::MAX)
 }
@@ -85,7 +85,7 @@ pub fn parse_rfh2(data: &[u8]) -> Result<Rfh2, String> {
         return Err(format!("Data too short for an MQRFH2 header: {} bytes", data.len()));
     }
 
-    // .. and it must carry the well-known structure identifier.
+    // .. and it must begin with the well-known structure identifier.
     if !data.starts_with(STRUC_ID) {
         return Err("Data does not start with the MQRFH2 StrucId".to_string());
     }
@@ -128,7 +128,7 @@ pub fn parse_rfh2(data: &[u8]) -> Result<Rfh2, String> {
         }
 
         // .. extract the folder string and flatten its properties.
-        // The bound above keeps the folder inside the header, so the range holds.
+        // The bound above keeps the folder inside the header, so the range is valid.
         let folder_bytes = data.get(offset..offset + folder_length).unwrap_or_default();
         let folder_string = String::from_utf8_lossy(folder_bytes);
         parse_folder(&folder_string, &mut headers);
@@ -164,7 +164,7 @@ fn parse_folder(folder: &str, out: &mut Vec<(String, String)>) {
     let folder_name_full = &after_open[..name_end];
     let folder_name = folder_name_full.split_whitespace().next().unwrap_or(folder_name_full);
 
-    // Everything between the opening tag and the matching closing tag holds the properties.
+    // Everything between the opening tag and the matching closing tag contains the properties.
     let body_start = name_start + 1 + name_end + 1;
     let closing_tag = format!("</{folder_name}>");
     let Some(body_end) = folder.rfind(&closing_tag) else {
@@ -196,7 +196,7 @@ fn parse_properties(folder_name: &str, body: &str, out: &mut Vec<(String, String
         };
         let tag_content = &after_open[..tag_end];
 
-        // Self-closing elements like `<key/>` carry an empty value.
+        // Self-closing elements like `<key/>` have an empty value.
         if let Some(stripped) = tag_content.strip_suffix('/') {
             let key = stripped.split_whitespace().next().unwrap_or(stripped);
             out.push((format!("{folder_name}.{key}"), String::new()));

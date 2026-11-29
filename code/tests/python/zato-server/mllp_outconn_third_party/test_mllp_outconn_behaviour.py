@@ -147,7 +147,7 @@ class TestOutconnConcurrency:
         wait_until_ready(client, name)
         delivered_before = len(receiver.deliveries)
 
-        # The message carries a marker where its control id goes, and the send service puts one
+        # The message contains a marker where its control id goes, and the send service puts one
         # of the ids above in its place for each of the messages it sends
         template = build_adt_a01(Control_Id_Marker)
         results = send(client, name, template, _Concurrent_Send_Count, control_ids)
@@ -163,7 +163,7 @@ class TestOutconnConcurrency:
 
             # The acknowledgment names this message rather than one of the seven beside it.
             # The client checks the same thing, an acknowledgment naming another message never
-            # being counted as an acceptance, so this holds twice over.
+            # being counted as an acceptance, so this is verified twice over.
             assert f'MSA|AA|{control_id}' in result['ack_text']
 
         # .. and the listener took delivery of all eight

@@ -289,7 +289,7 @@ class TestConsecutiveFailureFacts:
         now = utcnow()
 
         # A source that writes paired events - the request half always leaves with an OK
-        # outcome while the response half carries the real one
+        # outcome while the response half has the real one
         for index in range(3):
             _ = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, Channel_Name,
                 cid=f'paired-{index}', outcome=AuditOutcome.OK)
@@ -325,7 +325,7 @@ class TestHealthCheckStreamIsCountedApart:
         engine = get_database_engine()
         now = utcnow()
 
-        # One connection, failing on both what it carries and what watches it
+        # One connection, failing on both what it transmits and what watches it
         seed_exchange(audit_log, AuditSource.REST_Outgoing, 'apart-call-1', AuditOutcome.Error)
         seed_exchange(audit_log, AuditSource.REST_Outgoing, 'apart-call-2', AuditOutcome.Error)
         seed_exchange(audit_log, AuditSource.REST_Outgoing_Health, 'apart-check-1', AuditOutcome.Error)

@@ -98,7 +98,7 @@ class TestPowerAutomateFlows:
         assert 'flow-invoice-approval' in flow_names
         assert 'flow-customer-notifications' in flow_names
 
-        # Check that a flow carries its full details ..
+        # Check that a flow has its full details ..
         for flow in flows:
             if flow['name'] == 'flow-invoice-approval':
                 assert flow['properties']['displayName'] == 'Invoice approval'
@@ -419,14 +419,14 @@ class TestPowerAutomateSecurity:
 # ################################################################################################################################
 
     def test_token_refresh_after_invalidation(self, zato_server:'anydict') -> 'None':
-        """ When the token a client holds is invalidated server-side, the client transparently obtains
+        """ When the token a client has is invalidated server-side, the client transparently obtains
         a new one and retries, so the caller never notices.
         """
         from _power_automate_server import PowerAutomateTestHandler
 
         client = self._get_client(zato_server)
 
-        # First, make a call so the connection holds a token ..
+        # First, make a call so the connection has a token ..
         result = client.invoke('test.power.automate.list-flows', {
             'conn_name': _conn_name,
         })

@@ -36,7 +36,7 @@ $.fn.zato.form_highlight._is_field_row = function($row) {
     }
 
     // A field row pairs a label with a field widget - submit and button
-    // inputs mean an OK and Cancel row, hidden inputs carry no visible
+    // inputs mean an OK and Cancel row, hidden inputs have no visible
     // field. A nested table also counts, e.g. the parameter editors on
     // the Request tab whose rows are only added dynamically.
     if (!$row.find('label').length) {

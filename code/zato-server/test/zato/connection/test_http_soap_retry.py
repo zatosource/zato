@@ -55,7 +55,7 @@ _retry_logger_target = 'zato.common.util.http_retry.logger'
 # ################################################################################################################################
 
 class _FakeResponse:
-    """ Stands in for a requests response - carries only what invoke_http reads.
+    """ Stands in for a requests response - has only what invoke_http reads.
     """
     def __init__(self, status_code:'int', headers:'strstrdict | None'=None) -> 'None':
         self.status_code = status_code
@@ -526,7 +526,7 @@ class RESTAdapterRetryTestCase(TestCase):
 
     def test_class_attributes_defer_to_connection_config(self) -> 'None':
 
-        # The adapter does not carry any retry values of its own - with all of them being None,
+        # The adapter does not have any retry values of its own - with all of them being None,
         # the connection's own config applies and, failing that, the shared defaults do.
         self.assertIsNone(RESTAdapter.max_retries)
         self.assertIsNone(RESTAdapter.retry_sleep_time)

@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The fault of the database under traffic. Its pod is deleted, which takes the pub/sub database away from both pods
 # at once, until its StatefulSet creates the pod again with its volume. Neither pod renews or takes over the lease while
 # its probe of the database fails, and the standby measures the silence of the active pod again once its probe succeeds,
-# so the pod that held the lease before the fault holds it after, and its server acknowledges publications again
+# so the pod that held the lease before the fault has it after, and its server acknowledges publications again
 # within a bounded time.
 
 # stdlib
@@ -71,7 +71,7 @@ def _wait_for_new_pod(deleted_uid:'str') -> 'None':
 
 def test_postgresql_pod_deleted(kube_pair:'KubeEnvironment') -> 'None':
     """ The pod of the database is deleted under traffic. Once the database returns with its volume, the pod that held
-    the lease before the fault holds it at the generation of the record from before the fault, and nothing acknowledged
+    the lease before the fault has it at the generation of the record from before the fault, and nothing acknowledged
     is lost.
     """
     env = kube_pair

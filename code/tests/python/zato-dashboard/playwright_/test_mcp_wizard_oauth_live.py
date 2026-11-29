@@ -198,7 +198,7 @@ class TestMCPWizardOAuthLive:
 
         oauth_live.attempt_refused_save(page, '#mcp-wizard-save')
 
-        # .. the group still holds both definitions ..
+        # .. the group still contains both definitions ..
         member_names = get_group_member_names(zato_dashboard, gateway_name)
         assert member_names == expected_members, member_names
 

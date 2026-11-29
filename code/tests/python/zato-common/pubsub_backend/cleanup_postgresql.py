@@ -42,12 +42,12 @@ if 0:
 _topic_name = 'pubsub.backend.test.cleanup.postgresql'
 _sub_key = 'zpsk.test.cleanup.postgresql'
 
-# How many expired messages each flow publishes and how many of them another transaction holds locked.
+# How many expired messages each flow publishes and how many of them another transaction keeps locked.
 _expired_count = 20
 _locked_count = 5
 
 # How long a sweep is allowed to run while other rows are locked, in seconds - a sweep that waited for the locks
-# would wait for as long as the flow holds them, so only a sweep that skipped them returns within this time.
+# would wait for as long as the flow keeps them locked, so only a sweep that skipped them returns within this time.
 _skip_deadline_seconds = 60
 
 # How long the sweep may take to start waiting for the locked delivery row, and to complete once it is released.
@@ -88,7 +88,7 @@ def _publish_expired(backend:'SQLPubSubBackend') -> 'strlist':
 # ################################################################################################################################
 
 def _run_locked_rows_flow(backend:'SQLPubSubBackend') -> 'None':
-    """ The sweep skips the expired messages that another transaction holds locked instead of waiting for them,
+    """ The sweep skips the expired messages that another transaction keeps locked instead of waiting for them,
     deletes all the others, and deletes the skipped ones in a later sweep, once they are released.
     """
     delete_all_rows()

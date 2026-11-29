@@ -74,7 +74,7 @@ class _Publisher:
 # ################################################################################################################################
 
 class _TestService(Service):
-    """ The class-level boilerplate a deployed service carries, which ServiceStore would otherwise set up.
+    """ The class-level boilerplate a deployed service has, which ServiceStore would otherwise set up.
     """
     _config_manager = MagicMock()
     _config_store = MagicMock()

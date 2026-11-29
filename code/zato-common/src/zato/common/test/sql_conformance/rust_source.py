@@ -123,7 +123,7 @@ def remove_test_modules(text:'str') -> 'str':
 # ################################################################################################################################
 
 def get_test_module_paths(sources:'source_file_list') -> 'set[str]':
-    """ Returns the path of each file that holds a module only the tests compile.
+    """ Returns the path of each file that contains a module only the tests compile.
     """
     out:'set[str]' = set()
 

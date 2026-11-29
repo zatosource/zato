@@ -442,7 +442,7 @@ class RESTCallMixin:
 # ################################################################################################################################
 
     def send_from_queue(self, cid:'str', request:'stranydict') -> 'Response':
-        """ Makes one attempt to deliver a request the queue holds, raising when the endpoint turned it down.
+        """ Makes one attempt to deliver a request in the queue, raising when the endpoint turned it down.
         """
         kwargs:'stranydict' = {
             'headers': request[Key_Headers],

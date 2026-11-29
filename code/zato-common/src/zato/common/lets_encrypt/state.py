@@ -240,13 +240,13 @@ def clear_progress(paths:'SSLPaths') -> 'None':
 
 @contextmanager
 def acquire_lock(paths:'SSLPaths', operation:'str') -> 'Iterator[None]':
-    """ Holds the lock while the ACME client runs, raises LockBusy if it is already held.
+    """ Keeps the lock while the ACME client runs, raises LockBusy if it is already held.
     """
     os.makedirs(paths.data_dir, mode=_Dir_Mode, exist_ok=True)
 
     file_descriptor = os.open(paths.lock, os.O_RDWR | os.O_CREAT, _File_Mode)
 
-    # The lock is never waited for, because the process that holds it may keep it for minutes ..
+    # The lock is never waited for, because the process that has it may keep it for minutes ..
     try:
         fcntl.flock(file_descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -266,7 +266,7 @@ def acquire_lock(paths:'SSLPaths', operation:'str') -> 'Iterator[None]':
 # ################################################################################################################################
 
 def get_running_operation(paths:'SSLPaths') -> 'str':
-    """ Returns what the process holding the lock is doing, or an empty string if no process holds it.
+    """ Returns what the process holding the lock is doing, or an empty string if no process has it.
     """
     if not os.path.exists(paths.lock):
         return ''
@@ -275,7 +275,7 @@ def get_running_operation(paths:'SSLPaths') -> 'str':
 
     try:
 
-        # A shared lock can be taken only if no process holds the exclusive one ..
+        # A shared lock can be taken only if no process has the exclusive one ..
         try:
             fcntl.flock(file_descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:

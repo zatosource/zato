@@ -88,7 +88,7 @@ class HasTrustMaterialTestCase(TestCase):
 # ################################################################################################################################
 
     def test_username_token_needs_nothing(self) -> 'None':
-        # UsernameToken carries a password, not a signature, so trust material does not apply.
+        # UsernameToken contains a password, not a signature, so trust material does not apply.
         input = _make_input(mode=Mode.UsernameToken)
 
         self.assertTrue(has_trust_material(input))

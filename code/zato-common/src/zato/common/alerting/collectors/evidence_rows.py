@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# What every evidence reader shares - the columns an evidence row carries, how a query's rows become
+# What every evidence reader shares - the columns an evidence row has, how a query's rows become
 # evidence rows, where a fact's window starts and the cap on how many rows one measure contributes.
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ if 0:
 # trims further, this only keeps a very busy connection from being read in full.
 Max_Rows_Per_Measure = 200
 
-# The columns every evidence row carries.
+# The columns every evidence row has.
 row_columns = (
     event_table.c.id,
     event_table.c.event_time,
@@ -83,7 +83,7 @@ def rows_from(result:'anylist') -> 'dictlist':
     for event_id, event_time, event_type, endpoint, outcome, status, duration_ms, data, ext_client_id, \
         application_outcome in result:
 
-        # The evidence document carries its times in ISO 8601 form
+        # The evidence document stores its times in ISO 8601 form
         event_time_iso = event_time.isoformat()
 
         row:'stranydict' = {

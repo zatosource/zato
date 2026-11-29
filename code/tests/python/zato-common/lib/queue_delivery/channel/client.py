@@ -255,7 +255,7 @@ def restart_server_and_listener() -> 'None':
 # ################################################################################################################################
 
 def export_config() -> 'anydict':
-    """ Exports the server's configuration through enmasse, the way a user does it, and returns what the file holds.
+    """ Exports the server's configuration through enmasse, the way a user does it, and returns what the file contains.
     """
     output_path = os.path.join(TestConfig.server_directory, 'export.yaml')
 

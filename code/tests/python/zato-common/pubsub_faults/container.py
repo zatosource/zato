@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The controls that the fault suites apply to one test container - the files of its cgroup, its network namespace
 # and its processes. The cgroup files are owned by root, so a short-lived helper container that mounts the cgroup tree
 # gives the files that the faults write to the user of the tests once, before any fault, and the faults then write them
-# directly. A limit of io.max on the disk of the host holds back the writeback of that disk for the whole host,
+# directly. A limit of io.max on the disk of the host throttles the writeback of that disk for the whole host,
 # during which the Docker daemon cannot start a helper container, so the removal of a fault never depends on one.
 # The network namespace is changed by a helper container that joins it.
 
@@ -81,7 +81,7 @@ def run_helper(script:'str') -> 'str':
 # ################################################################################################################################
 
 def get_disk_device(path:'str') -> 'str':
-    """ Returns the major and minor numbers of the whole disk that holds a path, as io.max expects them.
+    """ Returns the major and minor numbers of the whole disk that contains a path, as io.max expects them.
     """
     device = os.stat(path).st_dev
     device_id = f'{os.major(device)}:{os.minor(device)}'

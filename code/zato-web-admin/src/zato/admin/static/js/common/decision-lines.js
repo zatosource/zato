@@ -359,7 +359,7 @@ decisionLines._makeDraggable = function(panel, header, key) {
 // ////////////////////////////////////////////////////////////////////////
 
 // The bottom corners resize the panel, through the same popup machinery.
-// Everything a panel holds is laid out in flex, so the lists take whatever
+// Everything a panel contains is laid out in flex, so the lists take whatever
 // height the panel is dragged to and nothing inside moves out of place.
 decisionLines._makeResizable = function(panel, spec, key) {
 

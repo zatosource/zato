@@ -116,7 +116,7 @@ class BaseCleanupLiveTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def _run_cleanup_while_locked(self, lock_seconds:'float') -> 'str':
-        """ Runs the cleanup subprocess in --once mode while another connection holds a share lock of the delivery table
+        """ Runs the cleanup subprocess in --once mode while another connection has a share lock of the delivery table
         for the given time, which the deletes of the cleanup process wait for while the reads of the server continue,
         terminates the connection of the cleanup process while it waits, which postpones its sweep until the lock
         is released, and returns what the subprocess logged.

@@ -268,7 +268,7 @@ class TestTrafficAnalyticsUI:
         assert f'query={encoded_consumer}' in page.url, f'Expected the credential in the URL, got: {page.url}'
 
         # The pre-filtered audit log shows the credential's response events - the search
-        # matches ext_client_id, which request events do not carry yet. The events are committed
+        # matches ext_client_id, which request events do not have yet. The events are committed
         # in batches, so the page is read again until all of them are there.
         deadline = time.monotonic() + _Audit_Commit_Timeout
 

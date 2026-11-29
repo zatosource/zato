@@ -65,7 +65,7 @@ rule
     Status_Codes
 docs
     A REST outgoing connection answered with one of the status codes it alerts on, three times within the window, raises an error email alert.
-    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may carry a list of its own.
+    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may have a list of its own.
     A call retried after a timeout counts once, by the status it finally received.
 defaults
     status_codes = '401, 403, 5xx'
@@ -149,7 +149,7 @@ rule
     Status_Codes
 docs
     A SOAP outgoing connection answered with one of the status codes it alerts on, three times within the window, raises an error email alert.
-    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may carry a list of its own.
+    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may have a list of its own.
     A SOAP fault is counted by its fault code under SOAP_Faults and never here, so the 5xx class stands for what is not a fault -
     a proxy's error page or an envelope that is not a fault on an error status. A call retried after a timeout counts once, by the status it finally received.
 defaults
@@ -167,9 +167,9 @@ rule
     SOAP_Faults
 docs
     A SOAP outgoing connection answered with a fault of one of the fault codes it alerts on, three times within the window, raises an error email alert.
-    The codes are a comma-separated list of fault code names as the envelope carries them - Receiver and Server are the endpoint's own faults,
+    The codes are a comma-separated list of fault code names as the envelope lists them - Receiver and Server are the endpoint's own faults,
     Sender and Client the caller's, VersionMismatch, MustUnderstand and DataEncodingUnknown the envelope's, and a code of the endpoint's own
-    keeps its prefix, e.g. x:Timeout. A connection may carry a list of its own, e.g. Receiver and Server alone when the caller's faults are its own to fix.
+    keeps its prefix, e.g. x:Timeout. A connection may have a list of its own, e.g. Receiver and Server alone when the caller's faults are its own to fix.
 defaults
     fault_codes = 'Receiver, Server, Sender, Client'
     fault_threshold = 3

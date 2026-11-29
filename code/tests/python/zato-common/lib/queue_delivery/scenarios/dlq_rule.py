@@ -56,7 +56,7 @@ def wait_past_interval() -> 'None':
 # ################################################################################################################################
 
 def wait_for_rounds(client:'AdminClient', conn_name:'str', rounds:'int') -> 'anydict':
-    """ Blocks until a connection's DLQ holds one message that the rule has put back that many times, then returns it.
+    """ Blocks until a connection's DLQ contains one message that the rule has put back that many times, then returns it.
     """
     deadline = time.monotonic() + _return_timeout_seconds
 
@@ -256,7 +256,7 @@ class DLQRuleScenarios(ScenarioBase):
 # ################################################################################################################################
 
     def test_an_edit_of_the_action_applies_to_the_next_run(self) -> 'None':
-        """ An action changed through the server's edit service is what the very next run of the rule carries out.
+        """ An action changed through the server's edit service is what the very next run of the rule performs.
         """
         client = get_client()
         receiver = self.receiver(Conn_DLQ_Keep)

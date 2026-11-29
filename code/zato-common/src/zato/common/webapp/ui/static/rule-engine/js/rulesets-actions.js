@@ -102,7 +102,7 @@ rulesetsView.runRuleAction = function(actionIndex, ruleKey, target) {
 // ////////////////////////////////////////////////////////////////////////
 
 // What each data-action attribute in the browser's markup runs when clicked - the markup
-// itself carries no inline handlers, so the browser works under a CSP that bans them
+// itself has no inline handlers, so the browser works under a CSP that bans them
 rulesetsView.dispatch = function(event, target) {
     var action = target.getAttribute('data-action');
     var id = parseInt(target.getAttribute('data-id'));
@@ -160,7 +160,7 @@ rulesetsView.init = function(container, config) {
     this.bindListeners();
     this.initFilter();
 
-    // A query the address bar carries comes back into the box before the first
+    // A query in the address bar comes back into the box before the first
     // paint, so a bookmarked filter opens already filtered
     if (this.config.queryURLKey !== null) {
         var urlParams = new URLSearchParams(window.location.search);

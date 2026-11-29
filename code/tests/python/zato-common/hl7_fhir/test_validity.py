@@ -107,7 +107,7 @@ def test_references_resolve_inside_bundle(file_path:'any_'):
 # ################################################################################################################################
 
 def _collect_references(node:'any_', out:'any_'):
-    """ Walks a resource dict and gathers every reference value it carries.
+    """ Walks a resource dict and gathers every reference value it contains.
     """
     if isinstance(node, dict):
         for key in node:

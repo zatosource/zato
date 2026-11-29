@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All API portal stream keys carry this per-environment prefix so that multiple Zato environments
+# All API portal stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The portal application reads the same variable.
 _stream_prefix = os.environ.get('Zato_OpenAPI_Stream_Prefix', 'zato:openapi')
 
@@ -152,7 +152,7 @@ def handle_message(server:'ParallelServer', redis_conn:'Redis', stream_name:'str
     else:
         logger.warning('Unknown API portal command `%s`', command)
 
-    # A handled command is removed from the stream, together with the credentials or the session token it carries
+    # A handled command is removed from the stream, together with the credentials or the session token it contains
     _ = redis_conn.xack(stream_name, ModuleCtx.Consumer_Group, msg_id)
     _ = redis_conn.xdel(stream_name, msg_id)
 

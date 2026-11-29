@@ -8,10 +8,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The publish lock and the name mark of the queue of each outgoing connection, shared by the worker and the config process
 # of one server. The arbiter binds each of them to the region of the server after the fork. The publish lock is the keyed
-# lock of the sub key of a queue, which one greenlet of one process holds at a time, the two processes taking turns
-# in the order in which they asked for it. The config process, which holds a queue still while the worker delivers it,
+# lock of the sub key of a queue, which one greenlet of one process has at a time, the two processes taking turns
+# in the order in which they asked for it. The config process, which keeps a queue still while the worker delivers it,
 # has the worker pause that delivery through a query of the control channel, and resume it once the hold ends.
-# The counter of the keyed lock of each sub key holds the mark of the current name of the connection, which the config
+# The counter of the keyed lock of each sub key stores the mark of the current name of the connection, which the config
 # process sets under the publish lock when it renames or deletes the connection, and against which the worker checks
 # the name in its own configuration before it publishes.
 
@@ -65,7 +65,7 @@ class ModuleCtx:
     Action_Resume = 'outgoing.resume'
 
     # How long the worker waits for the round in flight before it confirms a pause that the config process
-    # asked for, which stays below the deadline of the query that carries the request
+    # asked for, which stays below the deadline of the query that sends the request
     Relay_Join_Share = 0.6
     Relay_Join_Timeout = HubCtx.Query_Timeout * Relay_Join_Share
 
@@ -115,7 +115,7 @@ class LockWaker:
             wait_read(self.wake_fd)
             _ = self.region.lock_drain(self.place)
 
-            # Each wake-up sets the event that every current waiter holds, and later waiters take a new one
+            # Each wake-up sets the event that every current waiter has, and later waiters take a new one
             event = self.event
             self.event = Event()
             event.set()
@@ -230,7 +230,7 @@ class SharedNameMark:
 # ################################################################################################################################
 
 class SharedPublishLock:
-    """ The publish lock of the queue of one outgoing connection, which one greenlet of one process holds at a time.
+    """ The publish lock of the queue of one outgoing connection, which one greenlet of one process has at a time.
     The lock of this process orders its greenlets and lets the holder enter again, and the greenlet that enters first
     also takes the keyed lock of the region, which orders the worker and the config process.
     """

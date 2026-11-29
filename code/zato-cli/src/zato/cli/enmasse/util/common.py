@@ -54,7 +54,7 @@ SQL_TYPE_MAP = {
     'redshift': 'redshift+redshift_connector',
 }
 
-# How many connections an SQL pool holds unless its definition says otherwise.
+# How many connections an SQL pool keeps unless its definition says otherwise.
 SQL_Default_Pool_Size = 5
 
 # The key under which an item names its security definition, and the alternative spelling that is accepted on input.

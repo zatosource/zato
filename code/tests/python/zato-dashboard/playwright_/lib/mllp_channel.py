@@ -376,7 +376,7 @@ def wait_until_accepted(
     sending_facility:'str' = '',
     ) -> 'python_client.SendResult':
     """ Sends probes until the listener accepts one with an AA, which is when the route the
-    probes match has been registered - for channels whose reply carries no channel name.
+    probes match has been registered - for channels whose reply has no channel name.
     """
     deadline = time.monotonic() + _Routed_Timeout
     last_result = None
@@ -403,7 +403,7 @@ def wait_until_accepted(
 # ################################################################################################################################
 
 def wait_for_item(item_list:'anylist', predicate:'any_', what:'str') -> 'any_':
-    """ Waits until the given list, which a receiver appends to as deliveries arrive, holds
+    """ Waits until the given list, which a receiver appends to as deliveries arrive, contains
     an item the predicate accepts, and returns that item.
     """
     deadline = time.monotonic() + _Routed_Timeout

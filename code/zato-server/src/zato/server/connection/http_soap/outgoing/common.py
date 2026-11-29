@@ -109,7 +109,7 @@ def _needs_serialization(data:'any_') -> 'bool':
     """ Says whether a request body still has to be serialized on its way out.
 
     A string is sent exactly as it stands, and so is a multipart encoder, which is an already
-    encoded body that carries its own content type. Anything else - a dict, a list, a model -
+    encoded body that has its own content type. Anything else - a dict, a list, a model -
     is serialized according to the connection's data format.
     """
     if isinstance(data, (str, MultipartEncoder)):

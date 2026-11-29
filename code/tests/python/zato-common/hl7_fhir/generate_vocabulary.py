@@ -73,7 +73,7 @@ _footer = '''
 
 def extract_map(concept_map:'dict') -> 'dict':
     """ Pulls the code-to-code pairs out of one ConceptMap, keeping each target's system URI.
-    Only groups with a target system carry mapped codes, the target-less group holds the unmapped ones.
+    Only groups with a target system contain mapped codes, the target-less group contains the unmapped ones.
     """
     codes = {}
 

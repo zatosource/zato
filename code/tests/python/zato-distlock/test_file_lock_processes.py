@@ -38,7 +38,7 @@ class ModuleCtx:
     Namespace = 'test'
     Name = 'test.file-lock'
 
-    # How many holds each process begins, all of them starting together, so that they contend for the lock
+    # How many lock acquisitions each process begins, all of them starting together, so that they contend for the lock
     Holds_Per_Process = 250
 
     # How long the test waits for a process, in seconds

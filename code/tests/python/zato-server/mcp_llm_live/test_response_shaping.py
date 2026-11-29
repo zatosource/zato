@@ -113,7 +113,7 @@ class TestResponseShaping:
         data = _helpers.get_result_data(body)
         assert len(data['invoices']) == int(_oversized_count), len(data['invoices'])
 
-        # No shaping happened, so the audit event carries no shaping keys at all.
+        # No shaping happened, so the audit event has no shaping keys at all.
         events = _audit.wait_for_events(
             database_env, 1,
             object_name=_constants.Gateway_Shaping_Threshold,

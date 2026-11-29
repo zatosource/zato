@@ -235,7 +235,7 @@ class GetDeliveryCount(Service):
 # ################################################################################################################################
 
 class GetQueueDepths(Service):
-    """ Returns how many deliveries each of the given queues holds.
+    """ Returns how many deliveries each of the given queues contains.
     """
     name = 'test.pubsub-rest.get-queue-depths'
 
@@ -326,7 +326,7 @@ class GetServerState(Service):
 # ################################################################################################################################
 
 class HoldLocks(Service):
-    """ Holds, for the given time, the locks that a cleanup sweep meets - row locks on the oldest messages of a topic.
+    """ Retains, for the given time, the locks that a cleanup sweep meets - row locks on the oldest messages of a topic.
     The database driver waits in the hub of this thread.
     """
     name = 'test.pubsub-rest.hold-locks'

@@ -62,7 +62,7 @@ All_Letters = Ascii_Letters + Dutch_Letters + Dutch_Letters_Lower + Greek_Letter
 # ################################################################################################################################
 
 class _TestWrapperClient:
-    """ A context manager that hands out the one client that the test wrapper holds.
+    """ A context manager that hands out the one client that the test wrapper keeps.
     """
     def __init__(self, client:'SMBClient') -> 'None':
         self.client_object = client
@@ -336,7 +336,7 @@ class OutconnSMBTestCase(TestCase):
             upload_path = os.path.join(local_dir, 'large.dat')
             conn.upload(upload_path, remote_path)
 
-            # .. the share's disk holds the very bytes and the audit log kept them ..
+            # .. the share's disk contains the very bytes and the audit log kept them ..
             self.assertEqual(checksum_of_path(self.get_local_path(file_name)), expected)
             self.assertEqual(get_kept_content(remote_path), data)
 
@@ -539,7 +539,7 @@ class SMBClientDeleteTestCase(TestCase):
         server = cast_('any_', None)
         client = SMBClient(config, server)
 
-        # The connection is deleted, e.g. because it was edited, while a run still holds its client ..
+        # The connection is deleted, e.g. because it was edited, while a run still has its client ..
         with patch('smbclient.delete_session'):
             client.zato_delete_impl()
 

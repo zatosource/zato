@@ -24,7 +24,7 @@ if 0:
 
 _Audit_Source = 'mllp-channel'
 
-# The tab labels of the message overlay when the payload carries an HL7 message
+# The tab labels of the message overlay when the payload contains an HL7 message
 _Raw_Tab_Label    = 'Raw'
 _Parsed_Tab_Label = 'Parsed'
 
@@ -34,7 +34,7 @@ _Tab_Bar_Selector    = _Overlay_Selector + ' .zato-highlight-pane-overlay-tabs'
 _Tab_Selector        = _Overlay_Selector + ' .zato-highlight-pane-overlay-tab'
 _Active_Tab_Selector = _Overlay_Selector + ' .zato-highlight-pane-overlay-tab-active'
 
-# The raw HL7 v2 admission the seeded event carries as its payload.
+# The raw HL7 v2 admission the seeded event has as its payload.
 _admission_a01 = 'MSH|^~\\&|SENDAPP|SENDFAC|RECVAPP|RECVFAC|20260709120000||ADT^A01|MSG00001|P|2.5\r' + \
     'EVN|A01|20260709120000\r' + \
     'PID|1||MRN12345^^^HOSP^MR||Doe^Jane||19800101|F\r'
@@ -50,7 +50,7 @@ def _open_message_overlay(page:'Page') -> 'None':
     open_summary(page, rows[0])
     click_pane_cid(page)
 
-    # The overlay is only usable once its editor holds the payload.
+    # The overlay is only usable once its editor contains the payload.
     _ = page.wait_for_function(
         '''() => {
             let element = document.querySelector('#zato-highlight-pane-overlay .zato-highlight-pane-editor');
@@ -62,7 +62,7 @@ def _open_message_overlay(page:'Page') -> 'None':
 # ################################################################################################################################
 
 def _get_editor_text(page:'Page') -> 'str':
-    """ Returns the complete text the overlay's editor holds.
+    """ Returns the complete text the overlay's editor contains.
     """
     out = page.evaluate(
         '''() => {
@@ -76,7 +76,7 @@ def _get_editor_text(page:'Page') -> 'str':
 # ################################################################################################################################
 
 class TestAuditLogParsedView:
-    """ The message overlay of the audit log - a payload that carries an HL7 message
+    """ The message overlay of the audit log - a payload that contains an HL7 message
     shows the raw wire format and its parsed rendering side by side, as two tabs,
     while any other payload keeps the raw view only.
     """
@@ -162,7 +162,7 @@ class TestAuditLogParsedView:
         tab_bar = page.query_selector(_Tab_Bar_Selector)
         assert tab_bar is None, 'Expected no overlay tabs for a non-HL7 payload'
 
-        # .. and the editor holds the raw payload itself.
+        # .. and the editor contains the raw payload itself.
         editor_text = _get_editor_text(page)
         assert editor_text == json_data, f'Expected the raw JSON payload, got: "{editor_text}"'
 

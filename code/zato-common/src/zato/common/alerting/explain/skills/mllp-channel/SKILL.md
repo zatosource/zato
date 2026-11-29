@@ -39,11 +39,11 @@ alerts on, `AE, AR, CE, CR` being the default.
 
 Failures - the negative acknowledgments the channel sent, newest first, grouped by their code and their
 text together, with a count and the first and last time per group, the services that answered and the
-callers whose messages the group holds. A failure is an acknowledgment with a negative code - `AE` and `CE`
+callers whose messages the group contains. A failure is an acknowledgment with a negative code - `AE` and `CE`
 say the service failed to process the message, an exception in the code behind the channel or in something
 it depends on, `AR` and `CR` say the message was rejected, because it was not understood, did not match what
 the channel accepts or was refused by the service on purpose. The group's text is the ACK message itself -
-its MSH segment names the sending and receiving systems, its MSA segment carries the code in MSA-1, the
+its MSH segment names the sending and receiving systems, its MSA segment has the code in MSA-1, the
 control id of the message being acknowledged in MSA-2 and often a text in MSA-3 saying why, and an ERR
 segment, when there is one, says which field was wrong. A caller is the sending facility, MSH-4 of the
 message being acknowledged. This section is the only one that may have been shortened to fit - when it was,

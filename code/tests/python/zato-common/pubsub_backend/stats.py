@@ -157,7 +157,7 @@ def _run_browse_flow(backend:'SQLPubSubBackend') -> 'None':
     assert reverse_page[0]['msg_id'] == results[4].msg_id
     assert reverse_page[1]['msg_id'] == results[3].msg_id
 
-    # .. entries carry no payload unless it is asked for ..
+    # .. entries have no payload unless it is asked for ..
     assert 'data' not in page_1[0]
 
     with_data, _ignored = backend.browse_messages(_topic_1, _sub_key_1, state='pending', page_size=2, needs_data=True)

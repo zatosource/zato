@@ -415,7 +415,7 @@ class TestMLLPChannelWire:
             msh3_sending_app=_error_sender_application,
             pool_size=1,
 
-            # This test asserts the ERR segment carries the error details
+            # This test asserts the ERR segment contains the error details
             should_return_errors=True,
         )
 

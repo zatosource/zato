@@ -25,7 +25,7 @@ convert.config = {
     // The files this is offered for, and what the offer says
     suffix: '.csv',
 
-    // The one table everything a csv file holds goes under, there being nothing in such a file
+    // The one table everything a csv file contains goes under, there being nothing in such a file
     // that says which table any of it belongs to
     tableName: 'data',
 

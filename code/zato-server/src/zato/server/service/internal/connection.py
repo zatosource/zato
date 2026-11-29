@@ -32,7 +32,7 @@ class HealthCheckRun(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity in its extra data
+        # The scheduler job stores the connection's identity in its extra data
         context = self.request.payload
 
         conn_name = context[_health_check.Extra_Conn_Name]

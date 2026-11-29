@@ -49,7 +49,7 @@ class EnvelopeInfo:
     that is not EDI at all yields a result whose format is empty.
     """
 
-    # Which envelope format the payload carries - Format_EDIFACT or empty.
+    # Which envelope format the payload has - Format_EDIFACT or empty.
     format: str = ''
 
     # The interchange-level sender and receiver - UNB02 for the sender and UNB03 for the recipient,
@@ -70,7 +70,7 @@ class EnvelopeInfo:
 
     def to_dict(self) -> 'stranydict':
         """ Returns the envelope identifiers as a plain dictionary - the shape routed messages
-        and audit metadata carry them in.
+        and audit metadata store them in.
         """
         out = asdict(self)
         return out
@@ -109,7 +109,7 @@ def _read_edifact(text:'str') -> 'EnvelopeInfo':
     for segment_text in segments:
         raw_segment = parse_edifact_segment(segment_text, separators)
 
-        # The UNB carries the interchange-level sender, recipient and control reference ..
+        # The UNB contains the interchange-level sender, recipient and control reference ..
         if raw_segment.tag == EDIFACT_Interchange_Tag:
             elements = raw_segment.elements
             element_count = len(elements)

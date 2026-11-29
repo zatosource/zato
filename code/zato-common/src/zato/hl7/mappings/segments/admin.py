@@ -27,7 +27,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _STF_Handled = frozenset({1, 2, 3, 7, 10, 11})
 _PRA_Handled = frozenset({1, 5, 6})
 
@@ -40,7 +40,7 @@ _Staff_Inactive = 'I'
 
 def map_segment_to_basic(raw_segment:'any_', context:'ConversionContext') -> 'Basic | None':
     """ Converts a segment without a FHIR mapping of its own - a Z-segment or an
-    administrative one - to a Basic resource whose extensions carry every populated field.
+    administrative one - to a Basic resource whose extensions contain every populated field.
     """
 
     # Our response to produce

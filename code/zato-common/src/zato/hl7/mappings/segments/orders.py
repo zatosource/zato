@@ -32,7 +32,7 @@ if 0:
 # Type aliases
 dictnone = 'stranydict | None'
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 # ORC-10, 11 and 13 are consumed by the Provenance the order's ORC produces.
 _ORC_Handled = frozenset({1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 13, 14, 15})
 
@@ -64,7 +64,7 @@ def _has_occurrence(current:'stranydict') -> 'bool':
 # ################################################################################################################################
 
 def _repeats_slot(current:'stranydict', key:'str', value:'str') -> 'bool':
-    """ Tells whether a taken slot already holds this very value.
+    """ Tells whether a taken slot already contains this very value.
     """
     if key not in current:
         return False
@@ -201,7 +201,7 @@ def map_orc_obr_to_service_request(
     if context.patient_reference:
         out.subject = context.patient_reference
     else:
-        # FHIR requires a subject - order responses like ORL carry no PID,
+        # FHIR requires a subject - order responses like ORL have no PID,
         # so the absence of the patient is stated explicitly.
         out.subject = absent_subject_reference()
 
@@ -279,7 +279,7 @@ def map_orc_obr_to_service_request(
             serialized_authored = orc_accessor.serialize(9)
             preserve_value(out, context, 'ORC', 9, serialized_authored)
 
-        # .. the quantity/timing field carries the occurrence and the priority ..
+        # .. the quantity/timing field contains the occurrence and the priority ..
         apply_tq_timing(orc_accessor, 7, out, context)
 
         # .. and the ordering provider is the requester, reachable at the call back number.
@@ -309,7 +309,7 @@ def map_orc_obr_to_service_request(
 # ################################################################################################################################
 
 def obr_matches_orc(accessor:'SegmentAccessor', orc_accessor:'SegmentAccessor') -> 'bool':
-    """ Tells whether an OBR carries the same order numbers as an ORC, which means the OBR
+    """ Tells whether an OBR has the same order numbers as an ORC, which means the OBR
     belongs to the order group that ORC opened.
     """
     obr_placer = accessor.component(2, 1)
@@ -333,7 +333,7 @@ def obr_matches_orc(accessor:'SegmentAccessor', orc_accessor:'SegmentAccessor') 
 # ################################################################################################################################
 
 def orc_matches_service_request(accessor:'SegmentAccessor', service_request:'ServiceRequest') -> 'bool':
-    """ Tells whether an ORC carries the same order numbers as an existing ServiceRequest,
+    """ Tells whether an ORC has the same order numbers as an existing ServiceRequest,
     which means it belongs to the order group the request was already built from.
     """
     current = service_request.to_dict()
@@ -383,7 +383,7 @@ def enrich_service_request_with_orc(
         elif status := lookup('order_status', control_code, config):
             service_request.status = status['code']
 
-    # Order numbers the request does not carry yet join its identifiers.
+    # Order numbers the request does not have yet join its identifiers.
     identifiers = []
 
     if existing_identifiers := current.get('identifier'):

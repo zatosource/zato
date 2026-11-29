@@ -136,7 +136,7 @@ def _read_archive(archive:'any_', file_name:'str') -> 'doclist':
 # ################################################################################################################################
 
 def read_documents(data:'bytes', *, file_name:'str'='', mime_type:'str'='') -> 'doclist':
-    """ The documents the bytes carry - the bytes themselves as one document unless they are a zip archive,
+    """ The documents the bytes contain - the bytes themselves as one document unless they are a zip archive,
     in which case each file inside, or each document the metadata names if the archive is an IHE XDM package.
     """
     if not is_zip(data):
@@ -151,7 +151,7 @@ def read_documents(data:'bytes', *, file_name:'str'='', mime_type:'str'='') -> '
 # ################################################################################################################################
 
 def read_documents_from_path(path:'str', *, file_name:'str'='', mime_type:'str'='') -> 'doclist':
-    """ The documents a local file carries, read the same way read_documents reads bytes - an archive
+    """ The documents a local file contains, read the same way read_documents reads bytes - an archive
     is opened from the file itself rather than from a copy of it in memory.
     """
     magic_size = len(Documents.Zip_Magic)

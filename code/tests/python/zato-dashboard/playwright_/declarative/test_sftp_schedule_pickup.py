@@ -93,7 +93,7 @@ _Second_Invoice = _Invoice(
 # ################################################################################################################################
 
 def _wait_until(is_done:'callable_', description:'str') -> 'None':
-    """ Polls the condition until it holds, raising if it does not within the processing timeout.
+    """ Polls the condition until it is met, raising if it does not within the processing timeout.
     """
     deadline = time.monotonic() + _Processing_Timeout
 

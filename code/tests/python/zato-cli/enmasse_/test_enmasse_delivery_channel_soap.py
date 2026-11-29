@@ -53,7 +53,7 @@ _dlq = HTTP_SOAP.DLQ
 _service_name = 'enmasse.delivery.channel.soap.service'
 
 # The first channel moves every delivery setting away from its default and answers with a JSON document,
-# the second carries none of the settings, the third answers with XML and the fourth with plain text spanning two lines
+# the second has none of the settings, the third answers with XML and the fourth with plain text spanning two lines
 _channel_name_1 = 'enmasse.delivery.channel.soap.1'
 _channel_name_2 = 'enmasse.delivery.channel.soap.2'
 _channel_name_3 = 'enmasse.delivery.channel.soap.3'

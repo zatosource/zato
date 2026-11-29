@@ -441,7 +441,7 @@ class HL7MLLPServer:
             wire_attrs = get_wire_attrs(msh_line)
 
             # The message was never decoded for a channel that would not have it, so what the receipt
-            # holds is the bytes read as the channel's own encoding
+            # contains is the bytes read as the channel's own encoding
             message_text = message_bytes.decode(settings.default_character_encoding, errors='replace')
 
             _ = audit_message_received(

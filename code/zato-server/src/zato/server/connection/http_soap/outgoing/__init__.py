@@ -135,7 +135,7 @@ class BaseHTTPSOAPWrapper(AuthMixin, TransportMixin):
         """ Returns a copy of this connection's configuration that is safe to log.
 
         Whatever a connection keeps its secrets in is masked - the password column, the security
-        definition it carries whole, and the declarative request rows, which hold whatever was
+        definition it contains in full, and the declarative request rows, which hold whatever was
         typed into a header, a query parameter or a body.
         """
         out = deepcopy(self.config)
@@ -242,7 +242,7 @@ class BaseHTTPSOAPWrapper(AuthMixin, TransportMixin):
     ) -> '_RequestsResponse':
 
         # A connection whose password was never provided has nothing to authenticate with,
-        # so it says so here rather than sending a request that carries a placeholder.
+        # so it says so here rather than sending a request that contains a placeholder.
         if self.missing_password:
             msg = f'Connection `{self.config["name"]}` has no password -> `{self.missing_password}`'
             raise BackendInvocationError(cid, msg, needs_msg=True)
@@ -456,7 +456,7 @@ class BaseHTTPSOAPWrapper(AuthMixin, TransportMixin):
 
         transport = self.config['transport']
 
-        # A SOAP connection's content type is decided by its SOAP version, whatever data format it carries
+        # A SOAP connection's content type is decided by its SOAP version, whatever data format it uses
         if transport == URL_TYPE.SOAP:
             out = SOAP_Content_Type[self.config['soap_version']]
 

@@ -116,7 +116,7 @@ def _assert_no_partial_identifiers(serialized:'str') -> 'None':
 # ################################################################################################################################
 
 def _assert_all_matches_valid(matches:'anylist', context:'str') -> 'None':
-    """ Asserts that every watched detector match carries a valid checksum or shape - a match with
+    """ Asserts that every watched detector match has a valid checksum or shape - a match with
     a broken checksum would mean an identifier was damaged rather than removed.
     """
     for match in matches:
@@ -161,7 +161,7 @@ class TestIdentifierSafety:
             result = truncate_json(document, cap)
             serialized = serialize(result.value)
 
-            # Whatever survives parses back and carries only intact identifiers.
+            # Whatever survives parses back and contains only intact identifiers.
             text_matches = scan(serialized)
             _assert_all_matches_valid(text_matches, f'the serialized result at cap {cap}')
 

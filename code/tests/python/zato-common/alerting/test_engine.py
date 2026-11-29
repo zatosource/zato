@@ -400,7 +400,7 @@ class TestDefaultTargets:
 
         url, payload = recorder.posts[0]
 
-        # The webhook carries the whole structured payload, rendered by its template
+        # The webhook sends the whole structured payload, rendered by its template
         assert url == _webhook_url
         assert payload['rule'] == 'webhook-default'
         assert payload['kind'] == FindingKind.Feed_Silent

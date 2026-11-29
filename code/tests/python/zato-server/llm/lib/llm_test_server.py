@@ -160,7 +160,7 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
         self.last_request:'anydict | None' = None
         self.path_config:'anydict' = {}
 
-        # The connections accepted and not yet closed. A client that keeps its connection alive holds the thread
+        # The connections accepted and not yet closed. A client that keeps its connection alive occupies the thread
         # of that connection in a read of the next request until the connection is closed.
         self._open_requests:'set[socket.socket]' = set()
         self._open_requests_lock = threading.Lock()

@@ -110,7 +110,7 @@ class HubUnderTest:
         return out
 
     def has_nothing(self, slot:'int') -> 'bool':
-        """ Returns whether the end of a slot holds no datagram.
+        """ Returns whether the end of a slot contains no datagram.
         """
         end = self.ends[slot]
         end.setblocking(False)

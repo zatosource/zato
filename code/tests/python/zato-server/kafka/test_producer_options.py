@@ -217,7 +217,7 @@ def test_no_confirmation(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
 
 def test_exactly_once_sends_once(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
     """ With exactly once on, a connection set to one confirmation still delivers - the bridge raises the confirmations
-    to all Kafka instances, which exactly once needs - and the topic holds the message once.
+    to all Kafka instances, which exactly once needs - and the topic contains the message once.
     """
     payload = kafka_suite.new_name('payload.exactly.once')
     result = kafka_suite.send(names.outgoing_exactly_once, payload)

@@ -166,7 +166,7 @@ class TestEnmasseSecurityExporter(TestCase):
                 # Passwords are never exported
                 self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
 
-                # An mTLS definition carries no username either
+                # An mTLS definition has no username either
                 self.assertNotIn('username', exported_def, f'Username must not be exported for "{name}"')
 
             # Check Kerberos (SPNEGO) fields - the principal and keytab details
@@ -184,7 +184,7 @@ class TestEnmasseSecurityExporter(TestCase):
                 # Passwords are never exported
                 self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
 
-                # An SPNEGO definition carries no username either
+                # An SPNEGO definition has no username either
                 self.assertNotIn('username', exported_def, f'Username must not be exported for "{name}"')
 
             # Check rate_limiting if present in the YAML definition

@@ -601,7 +601,7 @@ class OutgoingPublisher:
             envelope = build_envelope(self.conn_type, self.conn_id, conn_name, cid, attempts, request,
                 dlq_rounds=dlq_rounds, dlq_rule_rounds=dlq_rule_rounds)
 
-            # The queue stores the message under the id and the time the envelope carries
+            # The queue stores the message under the id and the time the envelope contains
             msg_id = envelope[Key_Msg_ID]
             kwargs['msg_id'] = msg_id
             kwargs['pub_time'] = envelope[Key_Pub_Time]

@@ -141,7 +141,7 @@ class QueueBridgeClient:
         """ Returns a new Redis connection using the same config as this client.
 
         The connection is used for blocking stream reads (XREADGROUP with block=...), so it must not
-        carry any socket timeout - otherwise the socket aborts the read at the timeout boundary
+        have any socket timeout - otherwise the socket aborts the read at the timeout boundary
         instead of letting the server end the block, which surfaces as spurious TimeoutError warnings.
         """
         return Redis(
@@ -382,7 +382,7 @@ class QueueBridgeClient:
         send_timeout:'floatnone'=None,
         ) -> 'anydict':
         """ Sends a message through a named outgoing connection, returns reply dict. The reply of a send that went through
-        carries the partition and offset the message landed at.
+        contains the partition and offset the message landed at.
         """
         if headers is None:
             headers = {}

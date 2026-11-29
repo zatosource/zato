@@ -465,7 +465,7 @@ $.fn.zato.ide.load_current_source_code_from_local_storage = function(previous_ba
     let key = $.fn.zato.ide.get_current_source_code_key()
     let value = localStorage.getItem(key)
 
-    // A draft equal to the deployed version it was saved against holds no edits of its own,
+    // A draft equal to the deployed version it was saved against has no edits of its own,
     // e.g. the file has since changed on the server, so the draft goes away and what
     // the server rendered into the editor stays
     if(value && value == previous_baseline) {
@@ -844,7 +844,7 @@ $.fn.zato.ide.build_grid_view_node = function(node, parent_path) {
     // The name cell is shared by both kinds of node ..
     let name = $("<span>").addClass("grid-name").addClass(`grid-kind-${node.kind}`);
 
-    // .. attributes carry their marker in front of the name ..
+    // .. attributes have their marker in front of the name ..
     if(node.kind == "attribute") {
         name.append($("<span>").addClass("grid-attribute-marker").text("="));
     }
@@ -877,7 +877,7 @@ $.fn.zato.ide.build_grid_view_node = function(node, parent_path) {
 
         let children_block = $("<div>").addClass("grid-children");
 
-        // Blocks of nothing but leaf rows do not carry the left frame line
+        // Blocks of nothing but leaf rows do not have the left frame line
         let has_container_children = false;
 
         for(const child of node.children) {
@@ -1046,7 +1046,7 @@ $.fn.zato.ide.count_grid_containers = function(node) {
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
-// What kind of a value a leaf holds, going by its wire form alone.
+// What kind of a value a leaf contains, going by its wire form alone.
 $.fn.zato.ide.get_grid_value_type = function(value) {
 
     if(value === "") {
@@ -1375,7 +1375,7 @@ $.fn.zato.ide.show_grid_panel_menu = function(node, node_elem, x, y, full_path) 
         }
     }
 
-    // The chain of open submenus, outermost first - each entry holds
+    // The chain of open submenus, outermost first - each entry stores
     // the parent item and the flyout element built for it, so both
     // the mouse and the hotkeys know where they are
     let submenu_stack = [];
@@ -1407,7 +1407,7 @@ $.fn.zato.ide.show_grid_panel_menu = function(node, node_elem, x, y, full_path) 
         return entry;
     }
 
-    // Opens a flyout for an item's children, next to whatever holds
+    // Opens a flyout for an item's children, next to whatever contains
     // the parent entry - the main list or a deeper flyout. Submenus nest
     // to any depth, each new one starts at its parent's right edge
     // and flips to the left one when the screen ends.
@@ -2554,7 +2554,7 @@ $.fn.zato.ide.load_source_object = function(
             get_current_file_service_list_func
         );
 
-        // A service response carries its channel bindings directly, a file response does not,
+        // A service response includes its channel bindings directly, a file response does not,
         // so for files the bindings of whichever service became selected are fetched anew.
         if(object_type == "service") {
             $.fn.zato.ide.populate_invoke_mode_select(json.current_service_binding_list);

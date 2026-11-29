@@ -225,7 +225,7 @@ def _read_archived_events(archive_dir:'str') -> 'intstrdict':
 
         for line in lines:
 
-            # A line that the loss of power damaged holds no event ..
+            # A line that the loss of power damaged contains no event ..
             try:
                 entry = loads(line)
             except ValueError:

@@ -103,7 +103,7 @@ class TestApplyTypeConfig:
 # ################################################################################################################################
 
     def test_one_knob_moves_the_trip_point_of_both_streams(self, backend:'RuleSQLBackend') -> 'None':
-        """ A connection's health check and the traffic it carries are counted apart and read
+        """ A connection's health check and the traffic it transmits are counted apart and read
         the same threshold, so the config screen moves both at once.
         """
         _ = apply_type_config(backend, _rest_type, actor=_actor, values={'consecutive_failures': 7})
@@ -217,7 +217,7 @@ class TestApplyTypeConfig:
         document = deserialize_document(definition.document)
         documents = document[Documents_Key]
 
-        # .. every rule of the type carries the key off and none of them was deactivated ..
+        # .. every rule of the type has the key off and none of them was deactivated ..
         for rule_document in documents.values():
             assert rule_document[config_map.Explain_With_LLM_Key] is False
             assert config_map.is_rule_active(rule_document) is True

@@ -48,7 +48,7 @@ _facility = 'GENERAL_HOSPITAL'
 # The window the measures cover in these tests, in seconds
 _window_seconds = 3600
 
-# The message and the ack the rows carry as their bodies
+# The message and the ack the rows have as their bodies
 _message_text = 'MSH|^~\\&|ADT|GENERAL_HOSPITAL|ZATO|ZATO|20260914||ADT^A01|MSG-1|P|2.5\rPID|||123'
 _ack_text = 'MSH|^~\\&|ZATO|ZATO|ADT|GENERAL_HOSPITAL|20260914||ACK^A01|ACK-1|P|2.5\rMSA|{code}|MSG-1'
 
@@ -309,7 +309,7 @@ class TestCollectFacts:
         facts = collect_facts(engine, {}, AuditSource.MLLP_Channel, now, window_seconds=_window_seconds)
         fact = _fact_of(facts, _channel_name)
 
-        # The ack row carries the negative outcome, the message-received row before it is always OK
+        # The ack row has the negative outcome, the message-received row before it is always OK
         assert fact['last_error_event_id'] == ack_id
         assert fact['error_count'] == 1
 

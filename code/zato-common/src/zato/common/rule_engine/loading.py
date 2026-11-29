@@ -53,7 +53,7 @@ def load_documents(documents:'anydict') -> 'LoadedRules':
 # ################################################################################################################################
 
 def documents_from_version(record:'RuleVersionRecord') -> 'anydict':
-    """ Returns the canonical rule documents one stored version snapshot carries.
+    """ Returns the canonical rule documents one stored version snapshot contains.
     """
     payload = deserialize_document(record.document)
 

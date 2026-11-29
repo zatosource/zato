@@ -50,11 +50,11 @@ Default_TLS_Port = 443
 # How long one handshake may take before it is abandoned, in seconds.
 Default_Handshake_Timeout = 10
 
-# How many seconds one day holds - the certificate measure is expressed in days.
+# How many seconds one day contains - the certificate measure is expressed in days.
 Seconds_Per_Day = 24 * 3600
 
 # What the provider-specific health states normalize into - the two the rules speak,
-# next to the empty state a service in good health carries.
+# next to the empty state a service in good health has.
 Health_State_Degraded     = 'degraded'
 Health_State_Interruption = 'interruption'
 Health_State_Healthy      = ''
@@ -217,7 +217,7 @@ def run_health_probe(
 
         error = str(e)
 
-        # The event carries no status at all - the health collector reads that column
+        # The event has no status at all - the health collector reads that column
         # and skips what has nothing in it, so no service is reported either way.
         _ = audit_log.insert(
             AuditSource.Microsoft_Health,
@@ -272,7 +272,7 @@ def run_test_transfer_probe(
         error = str(e)
 
         # The error goes to the data of the event because the status column is bounded and an error,
-        # e.g. the output of an SFTP command, may be longer than it holds.
+        # e.g. the output of an SFTP command, may be longer than it can store.
         _ = audit_log.insert(
             AuditSource.Test_Transfer,
             AuditEvent.Test_Transfer_Executed,

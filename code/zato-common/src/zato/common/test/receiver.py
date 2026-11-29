@@ -192,7 +192,7 @@ class ReceiverBehavior:
 # ################################################################################################################################
 
 class _WebhookHTTPServer(ClientDisconnectServer, HTTPServer):
-    """ HTTPServer subclass that carries the behavior, output directory, and delivery event.
+    """ HTTPServer subclass that stores the behavior, output directory, and delivery event.
     """
 
     def __init__(self, address:'tuple[str, int]', handler:'type', behavior:'ReceiverBehavior',
@@ -221,7 +221,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def _record_request(self, status_code:'int') -> 'None':
         """ Appends the identifier, the attempt number and the time of one request to the request records.
-        Requests that are not pub/sub deliveries carry neither header.
+        Requests that are not pub/sub deliveries have neither header.
         """
         msg_id = self.headers.get(_Header_Msg_ID)
         if msg_id is None:

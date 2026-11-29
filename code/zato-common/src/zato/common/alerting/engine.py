@@ -211,7 +211,7 @@ def build_alert_payload(
     explanation:'stranydict | None' = None,
     ) -> 'stranydict':
     """ Builds the structured payload the invoke-service and publish-to-topic actions
-    carry - everything an automated remediation needs to act on the alert, the rule's
+    send - everything an automated remediation needs to act on the alert, the rule's
     own action configuration included, and the LLM's explanation when there is one.
     """
     if explanation is None:

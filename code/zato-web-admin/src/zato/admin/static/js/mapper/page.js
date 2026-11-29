@@ -187,7 +187,7 @@
 // ////////////////////////////////////////////////////////////////////////
 
     // The page always starts with the hardcoded demo trees on both sides.
-    // Whatever the autosave holds, a side without a schema gets the demo
+    // Whatever the autosave contains, a side without a schema gets the demo
     // one, so the columns are never blank. The seeded artifact is written
     // straight into browser storage before the store starts, so it
     // restores like any other autosave and leaves the undo stack empty.

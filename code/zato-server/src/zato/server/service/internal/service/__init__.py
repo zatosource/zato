@@ -324,7 +324,7 @@ class GetChannelList(AdminService):
         """ Returns the id and name of every HL7 MLLP channel routing to the service.
         """
 
-        # The input carries the service's id, the channel configs carry its name
+        # The input has the service's id, the channel configs have its name
         with closing(self.odb.session()) as session:
             service_name = session.query(ODBService.name).\
                 filter(ODBService.id == self.request.input.id).\

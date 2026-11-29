@@ -200,7 +200,7 @@ def build_instance(
     accession:'str',
     study_uid:'strnone' = None,
     ) -> 'Instance':
-    """ Writes one CT instance into the directory and returns where it is and what it carries.
+    """ Writes one CT instance into the directory and returns where it is and what it contains.
     """
     if study_uid is None:
         study_uid = new_uid()

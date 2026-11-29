@@ -104,7 +104,7 @@ screen.saveRow = function() {
     var savedCard = screen.openCard;
     var typeName = screen.setNameOf(savedCard);
 
-    // What the popover holds, in the shape the endpoint reads - numbers
+    // What the popover contains, in the shape the endpoint reads - numbers
     // as numbers, checkboxes as booleans, notification targets as text
     var values = {};
 
@@ -184,7 +184,7 @@ screen.saveRow = function() {
     }
 
     // A refused save changes nothing on screen - the cells still show
-    // what the backend actually holds
+    // what the backend actually stores
     screen.postChange(typeName, url, payload, applyToCells, function() {});
 };
 

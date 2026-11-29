@@ -213,7 +213,7 @@ $.fn.zato.security.oauth.edit = function(id) {
         $('#id_edit-scopes').val(instance.scopes);
         $('#id_edit-data_format').val(instance.data_format);
 
-        // Definitions created before private key JWT existed carry no method of their own
+        // Definitions created before private key JWT existed have no method of their own
         var client_auth_method = instance.client_auth_method;
         if(!client_auth_method) {
             client_auth_method = $.fn.zato.security.oauth.config.client_auth_method_default;
@@ -355,7 +355,7 @@ $.fn.zato.security.oauth._get_token_parse = function(jqXHR) {
         };
     }
 
-    // A body that was not JSON at all carries no details of its own
+    // A body that was not JSON at all has no details of its own
     var details_body = '';
     var status_code = jqXHR.status;
 

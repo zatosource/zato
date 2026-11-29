@@ -65,7 +65,7 @@ def _get_wrapper(config:'stranydict') -> 'Mock':
 # ################################################################################################################################
 
 def _get_service(rest:'anydict', soap:'anydict') -> 'Create':
-    """ Builds the hot-deploy service with a config store that holds the given REST and SOAP wrappers.
+    """ Builds the hot-deploy service with a config store that contains the given REST and SOAP wrappers.
     """
     rest_items = {}
     soap_items = {}
@@ -125,7 +125,7 @@ class TLSMaterialReloadTestCase(TestCase):
 
     def test_soap_per_connection_combined_pem(self) -> 'None':
 
-        # A single file holds both the certificate and its key, so the key field is empty
+        # A single file contains both the certificate and its key, so the key field is empty
         wrapper = _get_wrapper({'tls_client_cert': ModuleCtx.Cert_Path, 'tls_client_key': ''})
         service = _get_service({}, {'my.soap': wrapper})
 

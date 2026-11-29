@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The shipped parser is what the channels run, so what its source promises about a required segment the wire
-# leaves out is asserted against the binary the tree carries - a sender that skips EVN, as the HAPI quickstart
+# leaves out is asserted against the binary the tree contains - a sender that skips EVN, as the HAPI quickstart
 # does, is still understood as long as the message goes on with a segment the structure knows.
 
 # Zato

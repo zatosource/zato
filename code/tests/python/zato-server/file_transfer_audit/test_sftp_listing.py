@@ -33,7 +33,7 @@ _empty_directory = '/documents/empty'
 _directory = '/documents/incoming'
 _parent_directory = '/documents'
 
-# A file to read and what it holds
+# A file to read and what it contains
 _file_path = '/documents/results.csv'
 _file_content = b'order_id,amount\n1001,250.00\n'
 

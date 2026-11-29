@@ -39,7 +39,7 @@ logger = logging.getLogger('zato_admin')
 success_code = 0
 success = '<error_code>{}</error_code>'.format(success_code)
 
-# The keys a listing never carries - the raw opaque column is among them because its JSON may hold a token of its own.
+# The keys a listing never includes - the raw opaque column is among them because its JSON may hold a token of its own.
 Listing_Secret_Keys = ('password', 'secret', 'static_token', 'private_key', GENERIC.ATTR_NAME)
 
 # A value starting with either of these is encrypted already and is stored as it is.
@@ -174,7 +174,7 @@ class AdminService(Service):
 
     def strip_listing_secrets(self, items:'anylist') -> 'anylist':
         """ Removes every secret from the items of a listing and returns them as a list of dicts.
-        A listing never carries a secret, encrypted or not, because the browser must never receive it.
+        A listing never includes a secret, encrypted or not, because the browser must never receive it.
         """
         out:'anylist' = []
 

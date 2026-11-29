@@ -216,7 +216,7 @@ class TestEnmasseOutgoingSOAPFromYAML(TestCase):
         outgoing = self.session.query(HTTPSOAP).filter_by(id=outgoing.id).one()
         opaque = loads(outgoing.opaque1)
 
-        # The updated fields carry their new values ..
+        # The updated fields have their new values ..
         self.assertFalse(opaque['use_mtom'])
         self.assertEqual(opaque['tls_client_cert'], '/opt/zato/certs/rotated-cert.pem')
 

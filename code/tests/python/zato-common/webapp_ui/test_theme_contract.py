@@ -7,8 +7,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The contract smoke for the theming scheme: every generated theme file
-# carries the identical token set, each one draws the logo its kind calls
-# for, no css outside css/themes/ holds a raw color, and the converter
+# has the identical token set, each one draws the logo its kind calls
+# for, no css outside css/themes/ contains a raw color, and the converter
 # fails readably on broken input - so a new token can never ship
 # half-themed and a stray hardcoded color can never sneak back in.
 

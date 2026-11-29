@@ -69,7 +69,7 @@ _addresses = ['ops@example.com']
 # The connection the settings route the explanations through
 _llm_name = 'ops.llm'
 
-# The message the sent rows carry as their body and what a remote system says when it rejects one
+# The message the sent rows have as their body and what a remote system says when it rejects one
 _message_text = 'MSH|^~\\&|ZATO|ZATO|LAB|LAB_SYSTEM|20260914||ORU^R01|MSG-1|P|2.5\rPID|||123'
 _reject_text = 'Unknown patient'
 

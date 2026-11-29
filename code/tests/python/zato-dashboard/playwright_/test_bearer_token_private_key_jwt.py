@@ -199,7 +199,7 @@ class TestBearerTokenPrivateKeyJWT:
         zato_dashboard:'anydict',
         token_server:'FHIRTestServer',
         ) -> 'None':
-        """ Creates a private key JWT definition and verifies the row carries the method, the algorithm,
+        """ Creates a private key JWT definition and verifies the row includes the method, the algorithm,
         the key ID and the fact that a key is stored, both right away and after a reload.
         """
         page = logged_in_page

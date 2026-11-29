@@ -42,7 +42,7 @@ _slow_response_seconds = 2
 # Every that many requests the flaky partner responds with HTTP 500, which is 20 percent of them.
 _flaky_failure_every = 5
 
-# How long the unresponsive partner holds a request without responding, in seconds,
+# How long the unresponsive partner keeps a request open without responding, in seconds,
 # which is longer than the server waits for a response.
 _unresponsive_hold_seconds = 3600
 

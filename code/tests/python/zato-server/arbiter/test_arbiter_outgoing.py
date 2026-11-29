@@ -35,7 +35,7 @@ def test_the_publish_lock_of_a_terminated_worker_passes_on(tmp_path:'Path') -> '
 
     entry = region.lock_entry(Lock_Sub_Key)
 
-    # The worker holds the publish lock of the queue while the config process waits for it ..
+    # The worker has the publish lock of the queue while the config process waits for it ..
     assert wait_until(probe.reached, (Lock_Metric, 1))
     assert wait_until(region.lock_has_place, (entry, region.config_place))
     assert not probe.reached(Writes_Metric, 1)

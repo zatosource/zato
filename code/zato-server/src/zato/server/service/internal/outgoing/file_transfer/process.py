@@ -87,7 +87,7 @@ class FileResult:
     is_ack_failed: bool = False
 
     # The file stays under a claim name that a run interrupted from now on must not release,
-    # because another consumer holds the claim or because the file was delivered without an ack
+    # because another consumer has the claim or because the file was delivered without an ack
     is_claim_held: bool = False
 
 # ################################################################################################################################
@@ -385,7 +385,7 @@ def _process_one_file(
         delivered['seen_before_iso'] = seen_before['event_time'].isoformat()
         delivered['seen_before_file_name'] = seen_before['file_name']
 
-    # The delivery carries today's count against the schedule's expectation.
+    # The delivery includes today's count against the schedule's expectation.
     delivered_today = add_delivered_today(conn_name, schedule_name)
     run.data['delivered_today'] = delivered_today
 
@@ -403,7 +403,7 @@ def _process_one_file(
 
     out.status = _status_processed
 
-    # A failed ack is recorded for this file alone, the next run of the schedule acks the file, and this run carries on.
+    # A failed ack is recorded for this file alone, the next run of the schedule acks the file, and this run continues.
     run.set_phase(Phase_Acking, file_name)
     ack_start = monotonic()
 

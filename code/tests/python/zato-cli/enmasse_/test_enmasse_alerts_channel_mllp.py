@@ -386,7 +386,7 @@ class TestChannelMLLPAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A channel that moved nothing carries no alerts key
+        # A channel that moved nothing has no alerts key
         item = _by_name(exported)[_channel_name_2]
         assert Alerts_Key not in item
         assert item['is_audit_log_active'] is False

@@ -112,7 +112,7 @@ _content_type_soap = Content_Type[Request_SOAP_Version]
 # A SOAP channel answers every static response in XML
 _content_type_xml = 'text/xml'
 
-# The element only a hooked service's response carries
+# The element only a hooked service's response contains
 _hook_text_key = 'text'
 
 # How the text of an element reads back as the value that was serialized into it
@@ -206,7 +206,7 @@ class SOAPChannelType(ChannelTypeUnderTest):
 
     def path_params_of(self, order_id:'str') -> 'anydict':
 
-        # The paths of SOAP channels carry no parameters
+        # The paths of SOAP channels have no parameters
         out = {}
         return out
 

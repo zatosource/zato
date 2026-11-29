@@ -229,7 +229,7 @@ class _LateBatches:
 
     def try_hold(self, msg_ids:'strlist') -> 'bool':
         """ Returns whether the client may hold the batch of the given messages, which it may only if no other client
-        holds one.
+        has one.
         """
         out = self._holder.acquire(blocking=False)
 
@@ -265,7 +265,7 @@ class _LateBatches:
 # ################################################################################################################################
 
     def wait_if_held(self, msg_ids:'strlist', stop:'Event') -> 'None':
-        """ Waits, if a pull received messages of the held batch, until the client that holds it was refused,
+        """ Waits, if a pull received messages of the held batch, until the client that has it was refused,
         or until the test stops the clients.
         """
         with self._condition:
@@ -273,7 +273,7 @@ class _LateBatches:
             if self._held_msg_ids.isdisjoint(msg_ids):
                 return
 
-            # The client that holds the batch learns that it was received again ..
+            # The client that has the batch learns that it was received again ..
             self._is_received_again = True
             self._condition.notify_all()
 

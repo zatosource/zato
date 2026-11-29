@@ -162,7 +162,7 @@ def validate_int_fields(connection_def:'anydict', field_names:'strtuple', label:
 # ################################################################################################################################
 
 def validate_choice(connection_def:'anydict', field:'str', choices:'any_', label:'str') -> 'None':
-    """ A field with a fixed set of values has to carry one of them.
+    """ A field with a fixed set of values must have one of them.
     """
     value = connection_def.get(field)
 
@@ -295,7 +295,7 @@ class ChannelKafkaImporter(_KafkaImporter):
 # ################################################################################################################################
 
     def validate_definition(self, connection_def:'anydict') -> 'None':
-        """ A channel needs at least one topic and a service, and what it carries of the consumer's settings
+        """ A channel needs at least one topic and a service, and what it includes of the consumer's settings
         and the delivery fields has to be what each field takes.
         """
         name = connection_def['name']
@@ -336,7 +336,7 @@ class OutgoingKafkaImporter(_KafkaImporter):
 # ################################################################################################################################
 
     def validate_definition(self, connection_def:'anydict') -> 'None':
-        """ What a connection carries of the producer's settings and the delivery fields has to be what each field takes.
+        """ What a connection includes of the producer's settings and the delivery fields has to be what each field takes.
         """
         # The field is stored as text.
         if _producer.Field_Acks in connection_def:

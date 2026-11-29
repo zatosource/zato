@@ -21,7 +21,7 @@ var fileOutgoing = {
         // The column read in the pane, where it links to the run's own page.
         runKey: 'current_run',
 
-        // How many chips a row of this source carries.
+        // How many chips a row of this source has.
         rowChipLimit: 4,
 
         // The part every event of this source plays - a file moving is neither a request nor a reply.
@@ -66,11 +66,11 @@ var fileOutgoing = {
         moveOperation: 'move',
         deleteOperation: 'delete',
 
-        // The statuses a store row carries once it has been checked.
+        // The statuses a store row has once it has been checked.
         verifiedStatus: 'verified',
         verifyFailedStatus: 'verify-failed',
 
-        // The outcomes as the rows carry them.
+        // The outcomes as the rows store them.
         okOutcome: 'ok',
         errorOutcome: 'error',
         runningOutcome: 'running',
@@ -129,7 +129,7 @@ var fileOutgoing = {
         // Where the rows of one cid are read from.
         journeyURL: '/zato/message-flow/journey/',
 
-        // Whether the page holds a drawing a step can be selected on, set by the flow page.
+        // Whether the page contains a drawing a step can be selected on, set by the flow page.
         selectOnDrawing: false,
 
         // The body kinds a run's ledger and a run's traceback are kept under.

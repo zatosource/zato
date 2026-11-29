@@ -38,7 +38,7 @@ _Messages_Per_Connection = 9
 _Single_Connection = 1
 
 # How many messages one run of the concurrent test sends and how many connections they are spread
-# over. The two are set apart so that each connection carries several messages and each channel
+# over. The two are set apart so that each connection transmits several messages and each channel
 # takes messages from several connections, which is the crossing the test is here for. Neither is
 # large - what is being looked at is that nothing is mixed up, not how much can be put through.
 _Concurrent_Message_Count    = 24

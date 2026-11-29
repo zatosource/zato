@@ -66,7 +66,7 @@ def native_to_utc(dt):
 
 def parse_utc(value:'str') -> 'datetime':
     """ Parses an ISO 8601 timestamp received from outside the process into an aware datetime,
-    with a timestamp that carries no offset taken to be in UTC.
+    with a timestamp that has no offset taken to be in UTC.
     """
     out = datetime.fromisoformat(value)
 

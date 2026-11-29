@@ -53,7 +53,7 @@ zatoApp.keyValue.split = function(text) {
     for(var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
         var line = lines[lineIndex].trim();
 
-        // Empty lines and comments carry no value ..
+        // Empty lines and comments have no value ..
         if(line === '') {
             continue;
         }

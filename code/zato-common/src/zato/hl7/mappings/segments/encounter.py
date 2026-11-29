@@ -32,7 +32,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _PV1_Handled = frozenset({
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 36, 37, 38, 40, 42, 43, 44, 45, 50,
 })
@@ -443,7 +443,7 @@ def enrich_pv2(accessor:'SegmentAccessor', context:'ConversionContext', encounte
             participant_type = {'coding': [{'system': Participation_Type_System, 'code': _Referrer_Participation}]}
             append_to_list_field(encounter, 'participant', {'type': [participant_type], 'individual': referrer})
 
-    # .. the visit priority carries over with its coding ..
+    # .. the visit priority is kept with its coding ..
     priority_repetition = accessor.first(25)
 
     if priority := cwe_to_codeable_concept(priority_repetition, config):
@@ -468,7 +468,7 @@ def apply_evn(
     ) -> 'None':
     """ Backs the Encounter period up with EVN's times - the event occurred time first,
     the recorded time second - when PV1-44 provided no start. Everything else EVN
-    carries beyond the standard fields is preserved on the default target resource.
+    contains beyond the standard fields is preserved on the default target resource.
     """
     if encounter:
 
@@ -492,7 +492,7 @@ def apply_evn(
                 period['start'] = start
                 encounter.period = period
 
-    # Whatever EVN carries beyond the standard fields survives as extensions.
+    # Whatever EVN contains beyond the standard fields survives as extensions.
     if encounter:
         target = encounter
     else:

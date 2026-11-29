@@ -50,7 +50,7 @@ _Default_Host = '127.0.0.1'
 _Default_Response_Status = OK
 _Default_Response_Body   = '{"result": "ok"}'
 
-# All responses carry this content type
+# All responses have this content type
 _Default_Content_Type = 'application/json'
 
 # The key of the ID of a message in each envelope of a push of several messages
@@ -97,7 +97,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 
     def _handle(self) -> 'None':
 
-        # The server object carries the recorded requests and the response configuration
+        # The server object stores the recorded requests and the response configuration
         server:'any_' = self.server
 
         # Split the raw path into its path and query string parts ..
@@ -158,7 +158,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(body_length))
         self.end_headers()
 
-        # HEAD responses must not carry a body
+        # HEAD responses must not include a body
         if self.command != 'HEAD':
             _ = self.wfile.write(response_body)
 
@@ -188,7 +188,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 
 class _RecordingServer(ClientDisconnectServer, ThreadingHTTPServer):
-    """ A threading HTTP server that carries the recorded requests and the per-path response configuration.
+    """ A threading HTTP server that stores the recorded requests and the per-path response configuration.
     """
 
     # The thread of each request is joined when the server closes, after its connection was shut down
@@ -519,7 +519,7 @@ class _SPNEGOHandler(_RecordingHandler):
 
         server:'any_' = self.server
 
-        # A client that has completed the negotiation carries its token in this header ..
+        # A client that has completed the negotiation sends its token in this header ..
         auth_header = self.headers.get('Authorization')
 
         if auth_header and auth_header.startswith('Negotiate '):

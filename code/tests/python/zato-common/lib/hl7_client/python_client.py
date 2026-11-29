@@ -31,7 +31,7 @@ _Timestamp = '20260731120000'
 _Processing_Id = 'P'
 _Version_Id    = '2.5'
 
-# The extra segments each message type carries below its MSH line
+# The extra segments each message type has below its MSH line
 _ADT_Body = (
     'EVN|A01|20260731120000\r'
     'PID|||12345^^^MRN||Doe^John||19800101|M\r'
@@ -73,7 +73,7 @@ def build_message(
     so one builder covers every combination the routing tests send.
     """
 
-    # The MSH line carries every field the router matches on ..
+    # The MSH line contains every field the router matches on ..
     msh_line = (
         f'MSH|^~\\&|{sending_app}|{sending_facility}|{_Receiving_App}|{_Receiving_Facility}'
         f'|{_Timestamp}||{message_type}^{trigger_event}|{control_id}|{_Processing_Id}|{_Version_Id}'

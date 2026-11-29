@@ -41,7 +41,7 @@ split.config = {
     translateCollapsedClass: 'config-files-translate-collapsed',
 
     // How narrow the listing has to be before it gives up each part of itself, in pixels,
-    // and the class it wears once it has - what a file holds goes first and the badge
+    // and the class it wears once it has - what a file contains goes first and the badge
     // saying what kind of file it is goes last, so the name is on screen the longest
     hideCountAtPx: 230,
     hideButtonsAtPx: 210,

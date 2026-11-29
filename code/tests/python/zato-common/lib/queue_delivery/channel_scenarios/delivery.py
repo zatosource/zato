@@ -174,7 +174,7 @@ class DeliveryScenarios(ChannelScenarioBase):
         assert document[Key_DLQ_Rounds] == 0
         assert self.t.body_of_envelope_data(document[Key_Request][Key_Data]) == order(1)
 
-        # The document carries the full cid of the first request, the ack quoted its public form
+        # The document contains the full cid of the first request, the ack quoted its public form
         cid = document[Key_CID]
         assert cid.startswith(first['cid']), (cid, first)
 

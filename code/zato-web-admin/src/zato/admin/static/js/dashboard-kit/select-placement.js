@@ -1,6 +1,6 @@
 
 // Dashboard kit - where the select's menu is placed and how the document drives it.
-// Loaded after dashboard-kit/select.js, which holds the menu and the select.
+// Loaded after dashboard-kit/select.js, which contains the menu and the select.
 
 (function() {
     var ns = $.fn.zato.dashboard_kit;

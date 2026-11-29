@@ -72,7 +72,7 @@ engine = create_engine(_service_url)
 dialect = cast_('any_', engine.dialect)
 assert dialect.dbapi is oracledb
 
-# .. and its DSN carries the service name.
+# .. and its DSN contains the service name.
 _, connect_kwargs = engine.dialect.create_connect_args(engine.url)
 service_dsn = connect_kwargs['dsn']
 assert 'SERVICE_NAME=service1' in service_dsn, service_dsn

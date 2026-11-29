@@ -313,7 +313,7 @@ def test_no_takeover_writes_in_tests() -> 'None':
 # ################################################################################################################################
 
 def test_direct_sql_purposes() -> 'None':
-    """ Each public function of the package of direct writes carries one registered purpose, and each registered
+    """ Each public function of the package of direct writes has one registered purpose, and each registered
     function still exists.
     """
     entries = list(Direct_SQL_Purposes)

@@ -889,7 +889,7 @@ class DispatchLoggingContextTestCase(unittest.TestCase):
 
     def setUp(self) -> 'None':
 
-        # Simulate a pooled greenlet that still carries the previous request's context ..
+        # Simulate a pooled greenlet that still has the previous request's context ..
         previous_cid_token = current_cid.set('zcid-previous-9999')
         previous_service_name_token = current_service_name.set('previous.service')
 
@@ -901,7 +901,7 @@ class DispatchLoggingContextTestCase(unittest.TestCase):
 
     @patch('zato.server.connection.http_soap.channel._logger_is_enabled_for', return_value=True)
     def test_context_is_bound_before_inbound_log_line(self, mock_enabled:'MagicMock') -> 'None':
-        """ At the time the inbound REST log line is emitted, the logging context already holds
+        """ At the time the inbound REST log line is emitted, the logging context already contains
         the new request's cid and service name, not the previous request's.
         """
         ctx = _make_dispatcher(rest_log_ignore=set())

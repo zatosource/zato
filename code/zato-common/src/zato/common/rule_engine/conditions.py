@@ -230,7 +230,7 @@ def _parse_membership_values(
     """ Parses the values of a membership condition - one or more scalars, comma-separated, optionally bracketed.
     """
 
-    # Outer brackets are optional and carry no meaning of their own ..
+    # Outer brackets are optional and have no meaning of their own ..
     if values_text.startswith('[') and values_text.endswith(']'):
         values_text = values_text[1:-1].strip()
 

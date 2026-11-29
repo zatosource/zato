@@ -45,7 +45,7 @@ def _import_settings(monkeypatch:'any_', env:'strstrdict') -> 'any_':
     """ Imports the settings module afresh with only the given environment variables set.
     """
 
-    # Clear whatever the environment already holds ..
+    # Clear whatever the environment already contains ..
     for key in _env_keys:
         monkeypatch.delenv(key, raising=False)
 

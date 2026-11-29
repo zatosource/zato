@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 
 def test_config(endpoint:'TestEndpoint', server:'ServerStub', path:'str') -> 'None':
-    """ The configuration of a connection holds its address and its credentials.
+    """ The configuration of a connection includes its address and its credentials.
     """
     connection = new_basic_auth_connection(server, endpoint.http_base, path)
 

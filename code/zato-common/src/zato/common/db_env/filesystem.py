@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The file system that holds a database file, read from the mount table of the process. A file system held in memory
+# The file system that contains a database file, read from the mount table of the process. A file system held in memory
 # never reaches a disk, so the commits of a database on it survive no loss of power, whatever its durability settings.
 
 # stdlib
@@ -55,7 +55,7 @@ def _unescape(value:'str') -> 'str':
 # ################################################################################################################################
 
 def get_mount(path:'str') -> 'Mount':
-    """ Returns the mount that holds a path, which is the one with the longest mount point that contains it.
+    """ Returns the mount that contains a path, which is the one with the longest mount point that contains it.
     """
     real_path = os.path.realpath(path)
     out = Mount()
@@ -82,7 +82,7 @@ def get_mount(path:'str') -> 'Mount':
 # ################################################################################################################################
 
 def get_filesystem_type(path:'str') -> 'str':
-    """ Returns the type of the file system that holds a path.
+    """ Returns the type of the file system that contains a path.
     """
     mount = get_mount(path)
 

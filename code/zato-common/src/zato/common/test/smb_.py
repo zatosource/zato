@@ -133,7 +133,7 @@ class SMBTestServer:
         wkst_server = simple_server._SimpleSMBServer__wkstServer
         self.rpc_servers = [srvs_server, wkst_server]
 
-        # .. which carry the same names after each restart, so that a server restarted by a test
+        # .. which keep the same names after each restart, so that a server restarted by a test
         # .. is not reported as a thread that the test left behind ..
         srvs_server.name = f'zato-test-smb-srvsvc-{self.port}'
         wkst_server.name = f'zato-test-smb-wkssvc-{self.port}'

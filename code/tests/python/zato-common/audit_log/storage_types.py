@@ -153,7 +153,7 @@ def run_timestamp_scenario() -> 'None':
     opens_at_value = event_table.c.event_time >= _india_time
     assert _cids_in_time_order(engine, opens_at_value) == ['india', 'utc', 'pacific']
 
-    # .. a window closing one microsecond later holds that value alone ..
+    # .. a window closing one microsecond later contains that value alone ..
     closes_after_value = event_table.c.event_time < _utc_time
     assert _cids_in_time_order(engine, closes_after_value) == ['india']
 

@@ -142,10 +142,10 @@ def get_trace_lines(data:'stranydict') -> 'anylist':
 
 def attach_trace_lines(row:'stranydict', data:'str') -> 'None':
     """ Parses one MCP row's full data document and attaches the trace lines to the row -
-    a row whose document holds no trace keys gets no lines and the pane says nothing extra.
+    a row whose document contains no trace keys gets no lines and the pane says nothing extra.
     """
 
-    # The data column always holds a JSON document for MCP events.
+    # The data column always contains a JSON document for MCP events.
     document = json.loads(data)
 
     if trace_lines := get_trace_lines(document):

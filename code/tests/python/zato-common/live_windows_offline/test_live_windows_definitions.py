@@ -166,7 +166,7 @@ def test_landing_job() -> 'None':
 # ################################################################################################################################
 
 def test_yaml_round_trip() -> 'None':
-    """ The YAML text holds the same definitions as the dictionary it is made of.
+    """ The YAML text contains the same definitions as the dictionary it is made of.
     """
     guest = _guest(Versions.Server_2025, ModuleCtx.Port_2025)
 

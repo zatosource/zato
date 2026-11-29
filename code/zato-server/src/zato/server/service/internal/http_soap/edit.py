@@ -176,7 +176,7 @@ class Edit(_CreateEdit):
                 else:
                     input.deprecation_since = ''
 
-                # The response caching config is edited on its own subpage, so the main form carries it over -
+                # The response caching config is edited on its own subpage, so the main form retains it -
                 # otherwise the config event broadcast below would erase it from the runtime channel data.
                 if response_cache := opaque.get('response_cache'):
                     input.response_cache = response_cache
@@ -238,7 +238,7 @@ class Edit(_CreateEdit):
                 session.add(item)
                 session.commit()
 
-                # The audit export's payload flag has no Dashboard field, so an edit that does not carry it
+                # The audit export's payload flag has no Dashboard field, so an edit that does not include it
                 # tells the servers what is stored rather than turning the flag off until a restart.
                 if input.get(Export_Payload_Flag) is None:
                     stored_opaque = parse_instance_opaque_attr(item)

@@ -49,7 +49,7 @@ _ccda = HL7.CCDA
 _Input_Suffix  = '-zato-ccda.xml'
 _Output_Suffix = '-zato-ccda.json'
 
-# The converter's verb that converts one document, the key of its output document that holds the bundle
+# The converter's verb that converts one document, the key of its output document that contains the bundle
 # and the keys of each of the bundle's entries
 _Convert_Verb       = 'convert'
 _Output_Bundle_Key  = 'FhirResource'
@@ -57,7 +57,7 @@ _Entry_Resource_Key = 'resource'
 _Entry_Full_URL_Key = 'fullUrl'
 _Resource_Type_Key  = 'resourceType'
 
-# The resource that carries the original document, and where in it the document sits
+# The resource that contains the original document, and where in it the document sits
 _Document_Resource_Type = 'DocumentReference'
 _Content_Key    = 'content'
 _Attachment_Key = 'attachment'
@@ -86,7 +86,7 @@ class ConvertResult:
 
 def to_document_bytes(document:'strbytes', cid:'str') -> 'bytes':
     """ Returns a document as bytes - text is encoded, bytes are kept, and anything that does not
-    begin like XML is taken for base64, which is how a FHIR Binary carries its data.
+    begin like XML is taken for base64, which is how a FHIR Binary stores its data.
     """
     if isinstance(document, str):
         out = document.encode(_Encoding)
@@ -230,7 +230,7 @@ def convert(document:'strbytes', *, commands:'CommandsFacade', cid:'str') -> 'Co
             raise CCDAError(cid, _ccda.Reason.Converter_Failed, f'FHIR converter exited with {result.exit_code}',
                 exit_code=result.exit_code, stderr=result.stderr)
 
-        # .. otherwise the output file holds the bundle.
+        # .. otherwise the output file contains the bundle.
         bundle = _load_bundle(output_path, document)
         entries = cast_('anylist', bundle.entry)
 

@@ -82,7 +82,7 @@ _container_log_copy_name = 'pubsub-faults-{}-{}.txt'
 # ################################################################################################################################
 
 class FaultDatabase:
-    """ The PostgreSQL container that the faults of one module apply to, with the disk that holds its data.
+    """ The PostgreSQL container that the faults of one module apply to, with the disk that stores its data.
     """
 
     def __init__(self, database:'PubSubDatabase') -> 'None':

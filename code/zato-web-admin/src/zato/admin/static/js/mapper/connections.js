@@ -3,7 +3,7 @@
 // Every mapping expressed as source paths and one target path - the one
 // shared model behind the canvas badges and lines, the search filters,
 // the per-field usage lists and the auto-map suggestions. A connection
-// carries the selection of the row behind it, or null for the line an
+// has the selection of the row behind it, or null for the line an
 // iteration scope itself draws between two repeating nodes.
 
 (function($) {

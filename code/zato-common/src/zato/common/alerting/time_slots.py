@@ -58,7 +58,7 @@ class SilenceResult(NamedTuple):
 # ################################################################################################################################
 
 def validate_silence_slots(text:'str') -> 'anylist':
-    """ The slots a JSON list holds, each checked. Raises TimeSlotsError.
+    """ The slots a JSON list contains, each checked. Raises TimeSlotsError.
     """
     try:
         out = loads(text)

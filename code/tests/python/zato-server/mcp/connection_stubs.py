@@ -61,7 +61,7 @@ class StubSQLPoolStore:
 # ################################################################################################################################
 
 class StubConfigManager:
-    """ Stands in for ConfigManager in registry and tools-call tests - it carries
+    """ Stands in for ConfigManager in registry and tools-call tests - it has
     every config dict the connection tool groups resolve their names in.
     """
 
@@ -83,7 +83,7 @@ class StubConfigManager:
 # ################################################################################################################################
 
 def make_rest_item(host:'str', url_path:'str', conn:'any_'=None) -> 'Bunch':
-    """ One outgoing REST connection the way the config store holds it -
+    """ One outgoing REST connection the way the config store stores it -
     the config underneath and the wrapper on the item itself.
     """
 
@@ -99,7 +99,7 @@ def make_rest_item(host:'str', url_path:'str', conn:'any_'=None) -> 'Bunch':
 # ################################################################################################################################
 
 def make_soap_item(host:'str', url_path:'str', soap_action:'str', conn:'any_'=None) -> 'Bunch':
-    """ One outgoing SOAP connection the way the config store holds it.
+    """ One outgoing SOAP connection the way the config store stores it.
     """
 
     out = Bunch()
@@ -115,7 +115,7 @@ def make_soap_item(host:'str', url_path:'str', soap_action:'str', conn:'any_'=No
 # ################################################################################################################################
 
 class StubSQLPoolItem:
-    """ One SQL connection pool the way the pool store holds it -
+    """ One SQL connection pool the way the pool store stores it -
     a config attribute and an execute method.
     """
 
@@ -140,7 +140,7 @@ class StubSQLPoolItem:
 # ################################################################################################################################
 
 def make_odoo_item(host:'str', database:'str', protocol:'str', conn:'any_'=None) -> 'Bunch':
-    """ One outgoing Odoo connection the way the config store holds it.
+    """ One outgoing Odoo connection the way the config store stores it.
     """
 
     out = Bunch()
@@ -319,7 +319,7 @@ class StubServiceStore:
 
 class StubServer:
     """ Stands in for ParallelServer when a GatewayMCPWrapper is built in tests -
-    it carries the stub config manager the connection tools resolve their names in.
+    it has the stub config manager the connection tools resolve their names in.
     """
 
     def __init__(self, config_manager:'StubConfigManager') -> 'None':
@@ -354,7 +354,7 @@ def make_gateway_wrapper(config_manager:'StubConfigManager', **config_keys:'any_
 # ################################################################################################################################
 
 def get_tool_registry(wrapper:'GatewayMCPWrapper') -> 'ToolRegistry':
-    """ The registry a built gateway wrapper carries.
+    """ The registry a built gateway wrapper has.
     """
     out = cast_('ToolRegistry', wrapper.tool_registry)
     return out

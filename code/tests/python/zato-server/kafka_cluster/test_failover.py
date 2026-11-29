@@ -134,7 +134,7 @@ def names_by_transport(kafka_suite:'ClusterSuite') -> 'dict[str, Names]':
 # ################################################################################################################################
 
 def _read_all(kafka_suite:'ClusterSuite', names:'Names') -> 'bytesnonelist':
-    """ Every payload the topic holds, read through the instances that are up right now.
+    """ Every payload the topic contains, read through the instances that are up right now.
     """
     address = kafka_suite.cluster.ssl_bootstrap if names.tls else kafka_suite.bootstrap
 
@@ -163,7 +163,7 @@ def _produce(kafka_suite:'ClusterSuite', names:'Names', payload:'str') -> 'None'
 # ################################################################################################################################
 
 def _assert_each_once(kafka_suite:'ClusterSuite', names:'Names', payloads:'anylist') -> 'None':
-    """ The topic holds each of the payloads exactly once.
+    """ The topic contains each of the payloads exactly once.
     """
     on_topic = _read_all(kafka_suite, names)
 

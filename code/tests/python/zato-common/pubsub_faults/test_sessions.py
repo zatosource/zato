@@ -42,7 +42,7 @@ def test_backends_ended(fault_database:'FaultDatabase', server:'PubSubServer', k
 @pytest.mark.parametrize('kind', Single_Session_Kinds)
 def test_session(fault_database:'FaultDatabase', server:'PubSubServer', kind:'str') -> 'None':
     """ Items 15.10 and 15.11 - a session of the test locks each pub/sub table in turn, keeps a transaction open,
-    stays idle in a transaction, forces a checkpoint every few seconds or holds every free connection slot.
+    stays idle in a transaction, forces a checkpoint every few seconds or keeps every free connection slot occupied.
     """
     fault = SessionFault(fault_database.database, kind)
 

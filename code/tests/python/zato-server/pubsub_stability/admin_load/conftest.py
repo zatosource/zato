@@ -50,7 +50,7 @@ if 0:
 
 _server = PubSubServer('pubsub-admin-load')
 
-# How many messages each of the topics that the administration works on holds,
+# How many messages each of the topics that the administration works on contains,
 # unless Zato_Test_Admin_Messages says otherwise.
 _messages_per_topic = 1000
 

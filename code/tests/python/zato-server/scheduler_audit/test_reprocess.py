@@ -153,7 +153,7 @@ class SessionStub:
 # ################################################################################################################################
 
 class ODBStub:
-    """ Stands in for the ODB - it holds the jobs by name, each with its extra data.
+    """ Stands in for the ODB - it stores the jobs by name, each with its extra data.
     """
 
     def __init__(self, jobs:'stranydict') -> 'None':
@@ -365,7 +365,7 @@ def test_a_failed_reprocess_is_recorded_as_an_error_run() -> 'None':
 # ################################################################################################################################
 
 def test_a_job_without_extra_hands_its_service_nothing() -> 'None':
-    """ A job with no extra data invokes its service with what the ODB holds.
+    """ A job with no extra data invokes its service with what the ODB contains.
     """
     with audit_db_env():
 

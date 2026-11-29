@@ -51,7 +51,7 @@ _queue = HTTP_SOAP.Queue
 _dlq = HTTP_SOAP.DLQ
 
 
-# One connection moves every delivery setting away from its default, the other carries none of them
+# One connection moves every delivery setting away from its default, the other has none of them
 _conn_name_1 = 'enmasse.delivery.mllp.conn.1'
 _conn_name_2 = 'enmasse.delivery.mllp.conn.2'
 

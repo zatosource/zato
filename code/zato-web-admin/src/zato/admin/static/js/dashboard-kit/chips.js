@@ -1,7 +1,7 @@
 
 
 /* Dashboard kit - chips.
-   A chip is one small labelled value a record carries - a message type, a patient number,
+   A chip is one small labelled value a record has - a message type, a patient number,
    an acknowledgment code. Its tone says what it means and its colours live in the stylesheet,
    so nothing here writes a colour of its own. */
 

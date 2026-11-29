@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # Reservations of TCP ports and of names of resources for the tests of all processes of the machine. A reservation
 # is a lock file in one directory, locked with flock for as long as the reservation is held. The kernel releases
-# the lock when its process exits, also on SIGKILL, so a reservation never outlives the process that holds it,
+# the lock when its process exits, also on SIGKILL, so a reservation never outlives the process that has it,
 # and a lock file whose lock is free belongs to a process that no longer runs.
 
 # stdlib
@@ -122,10 +122,10 @@ _docker_remove_commands = {
     ModuleCtx.Docker_Network:   ['docker', 'network', 'rm'],
 }
 
-# The descriptors of the run names that this process holds, which remain open until it exits
+# The descriptors of the run names that this process has, which remain open until it exits
 _run_name_descriptors:'intlist' = []
 
-# The purpose that find_free_port records with each port that it reserves, and the reservations that it holds
+# The purpose that find_free_port records with each port that it reserves, and the reservations that it has
 # until the process exits, because a server or a container binds its port long after the port is chosen
 _free_port_purpose = 'test-server'
 _free_port_reservations:'list[PortReservation]' = []
@@ -162,14 +162,14 @@ def get_port_range() -> 'port_range_tuple':
 # ################################################################################################################################
 
 def _open_locked(path:'str') -> 'intnone':
-    """ Opens and locks a lock file and returns its descriptor, or None if another process holds its lock.
+    """ Opens and locks a lock file and returns its descriptor, or None if another process has its lock.
     A file that was removed or replaced between the open and the lock is held by nobody, so it is opened again.
     """
     while True:
 
         descriptor = os.open(path, os.O_RDWR | os.O_CREAT, ModuleCtx.File_Mode)
 
-        # Another process holds the lock ..
+        # Another process has the lock ..
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -207,7 +207,7 @@ def _write_details(descriptor:'int', details:'stranydict') -> 'None':
 # ################################################################################################################################
 
 def _new_details(purpose:'str') -> 'stranydict':
-    """ Returns the details that every lock file holds.
+    """ Returns the details that every lock file contains.
     """
     now = datetime.now(timezone.utc)
 
@@ -263,7 +263,7 @@ class Reservation:
 # ################################################################################################################################
 
 class PortReservation(Reservation):
-    """ A TCP port that no other process reserves while this one holds it.
+    """ A TCP port that no other process reserves while this one has it.
     """
 
     def __init__(self, path:'str', descriptor:'int', details:'stranydict', port:'int') -> 'None':
@@ -274,7 +274,7 @@ class PortReservation(Reservation):
 # ################################################################################################################################
 
 class NameReservation(Reservation):
-    """ A name of a resource that no other process reserves while this one holds it.
+    """ A name of a resource that no other process reserves while this one has it.
     """
 
     def __init__(self, path:'str', descriptor:'int', details:'stranydict', name:'str') -> 'None':
@@ -358,7 +358,7 @@ def reserve_port(purpose:'str') -> 'PortReservation':
         port = _random.randint(first, last)
         path = get_port_path(port)
 
-        # Another process holds the port ..
+        # Another process has the port ..
         if (descriptor := _open_locked(path)) is None:
             continue
 
@@ -395,7 +395,7 @@ def reserve_name(prefix:'str') -> 'NameReservation':
         name = f'{prefix}{ModuleCtx.Name_Separator}{suffix}'
         path = get_name_path(name)
 
-        # A name that another process holds is drawn again.
+        # A name that another process has is drawn again.
         if (descriptor := _open_locked(path)) is not None:
             break
 
@@ -411,7 +411,7 @@ def reserve_name(prefix:'str') -> 'NameReservation':
 # ################################################################################################################################
 
 def _is_locked(path:'str') -> 'bool':
-    """ Returns whether a process holds the lock of a lock file.
+    """ Returns whether a process has the lock of a lock file.
     """
     try:
         descriptor = os.open(path, os.O_RDONLY)
@@ -432,7 +432,7 @@ def _is_locked(path:'str') -> 'bool':
 # ################################################################################################################################
 
 def is_name_live(name:'str') -> 'bool':
-    """ Returns whether a process that runs holds the name.
+    """ Returns whether a process that runs has the name.
     """
     path = get_name_path(name)
 
@@ -442,7 +442,7 @@ def is_name_live(name:'str') -> 'bool':
 # ################################################################################################################################
 
 def is_port_reserved(port:'int') -> 'bool':
-    """ Returns whether a process that runs holds the port.
+    """ Returns whether a process that runs has the port.
     """
     path = get_port_path(port)
 
@@ -476,7 +476,7 @@ def is_reserved_name(name:'str', prefix:'str') -> 'bool':
 # ################################################################################################################################
 
 def forget_name(name:'str') -> 'None':
-    """ Removes the lock file of a name that no process holds, after the resources of the name were removed.
+    """ Removes the lock file of a name that no process has, after the resources of the name were removed.
     """
     path = get_name_path(name)
 
@@ -488,7 +488,7 @@ def forget_name(name:'str') -> 'None':
 # ################################################################################################################################
 
 def get_live_reservations(purpose:'str') -> 'dictlist':
-    """ Returns the details of every reservation of the purpose that a process that runs holds.
+    """ Returns the details of every reservation of the purpose that a process that runs has.
     """
     reservation_dir = get_reservation_dir()
 
@@ -579,7 +579,7 @@ def get_run_name_path(name:'str') -> 'str':
 # ################################################################################################################################
 
 def is_run_name_live(name:'str') -> 'bool':
-    """ Returns whether a process that runs holds a name that the processes of one run of make share.
+    """ Returns whether a process that runs has a name that the processes of one run of make share.
     """
     path = get_run_name_path(name)
 
@@ -588,7 +588,7 @@ def is_run_name_live(name:'str') -> 'bool':
     except FileNotFoundError:
         return False
 
-    # The holders take shared locks, so an exclusive lock is free only when no process holds the name.
+    # The holders take shared locks, so an exclusive lock is free only when no process has the name.
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -621,7 +621,7 @@ def _is_run_name(name:'str', prefix:'str') -> 'bool':
 # ################################################################################################################################
 
 def _remove_stale_docker_objects(object_type:'str', prefix:'str') -> 'None':
-    """ Removes the Docker objects of a type whose names begin with the prefix and which no process that runs holds,
+    """ Removes the Docker objects of a type whose names begin with the prefix and which no process that runs has,
     either as a reserved name or as a name of a run.
     """
     name_filter = f'name=^{prefix}{ModuleCtx.Name_Separator}'
@@ -636,7 +636,7 @@ def _remove_stale_docker_objects(object_type:'str', prefix:'str') -> 'None':
             if not _is_run_name(name, prefix):
                 continue
 
-        # .. a name that a process holds is in use ..
+        # .. a name that a process has is in use ..
         if is_name_live(name):
             continue
 
@@ -652,7 +652,7 @@ def _remove_stale_docker_objects(object_type:'str', prefix:'str') -> 'None':
 # ################################################################################################################################
 
 def reserve_container_name(prefix:'str') -> 'NameReservation':
-    """ Removes the containers of the prefix that no process holds and reserves the name of a new one.
+    """ Removes the containers of the prefix that no process has and reserves the name of a new one.
     """
     _remove_stale_docker_objects(ModuleCtx.Docker_Container, prefix)
 
@@ -662,7 +662,7 @@ def reserve_container_name(prefix:'str') -> 'NameReservation':
 # ################################################################################################################################
 
 def reserve_network_name(prefix:'str') -> 'NameReservation':
-    """ Removes the networks of the prefix that no process holds and reserves the name of a new one.
+    """ Removes the networks of the prefix that no process has and reserves the name of a new one.
     """
     _remove_stale_docker_objects(ModuleCtx.Docker_Network, prefix)
 
@@ -673,8 +673,8 @@ def reserve_network_name(prefix:'str') -> 'NameReservation':
 
 def hold_run_name(prefix:'str') -> 'str':
     """ Returns the name of a container that every process of one run of make shares, e.g. one that a function
-    of the ensure_* kind starts once and reuses afterwards. This process holds the name until it exits,
-    and the containers of the prefix of the runs that no process holds any longer are removed.
+    of the ensure_* kind starts once and reuses afterwards. This process keeps the name until it exits,
+    and the containers of the prefix of the runs that no process has any longer are removed.
     """
     out = get_run_name(prefix)
     path = get_run_name_path(out)

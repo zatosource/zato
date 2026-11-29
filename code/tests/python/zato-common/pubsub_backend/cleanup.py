@@ -162,7 +162,7 @@ def run_cleanup_scenario() -> 'None':
     trace_msg_ids = _get_trace_msg_ids(_topic_expiry)
     assert trace_msg_ids == [trace_msg_id], trace_msg_ids
 
-    # .. now a topic whose messages are all delivered, so it holds traces only -
+    # .. now a topic whose messages are all delivered, so it has traces only -
     # .. with its own subscriber so draining it cannot touch the expiry topic ..
     backend.subscribe(_sub_key_3, _topic_traces)
 

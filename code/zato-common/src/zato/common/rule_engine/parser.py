@@ -52,7 +52,7 @@ def _parse_when(lines:'anylist', rule_name:'str', errors:'dictlist') -> 'anytupl
 
     for index, (line, text) in enumerate(lines):
 
-        # Each line except the last carries a trailing joiner ..
+        # Each line except the last has a trailing joiner ..
         joiner = ''
         for candidate in _joiner_names:
             if text.endswith(' ' + candidate):
@@ -84,7 +84,7 @@ def _parse_when(lines:'anylist', rule_name:'str', errors:'dictlist') -> 'anytupl
 # ################################################################################################################################
 
 def _reject_references(node:'anydict', text:'str', line:'int', rule_name:'str', errors:'dictlist') -> 'bool':
-    """ Returns True if the node holds no references, reporting an error otherwise - defaults must be concrete.
+    """ Returns True if the node contains no references, reporting an error otherwise - defaults must be concrete.
     """
     if node['kind'] == NodeKind.Reference:
         message = f'Defaults must be concrete values, not references -> {text}'

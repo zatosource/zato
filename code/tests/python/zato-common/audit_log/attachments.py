@@ -106,7 +106,7 @@ def run_attachment_scenario() -> 'None':
         cid='cid-attachment-1', outcome=AuditOutcome.OK, data='{"subject": "Attachment test"}',
         bodies={AuditBody.Request: 'the message body'}, attachments=envelopes)
 
-    # .. the metadata list carries each file's name, type, size and kept-flag, and never the bytes ..
+    # .. the metadata list contains each file's name, type, size and kept-flag, and never the bytes ..
     items = list_attachments(engine, event_id)
 
     assert len(items) == 2
@@ -203,7 +203,7 @@ def _five_megabytes() -> 'bytes':
 
 def run_raw_content_scenario() -> 'None':
     """ Attachments of 0 bytes, 1 byte and 5 MB, with file names in Japanese, Greek and Polish,
-    come back byte for byte, and the stored column holds the raw bytes rather than an encoding of them.
+    come back byte for byte, and the stored column contains the raw bytes rather than an encoding of them.
     """
     engine = get_database_engine()
     audit_log = AuditLog(_server_name)
@@ -241,7 +241,7 @@ def run_raw_content_scenario() -> 'None':
         attachment = get_attachment(engine, item['id'])
         assert attachment['content'] == content
 
-        # .. and the column itself holds them as they are.
+        # .. and the column itself stores them as they are.
         content_query = select(event_body_table.c.content)
         content_query = content_query.where(event_body_table.c.id == item['id'])
 

@@ -70,7 +70,7 @@ $.fn.zato.alerting.post = function(data, onDone) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The browser's cached rules carry each rule's name and docs - the confirmation
+// The browser's cached rules contain each rule's name and docs - the confirmation
 // and the edit popup both read from there.
 $.fn.zato.alerting.rule = function(ruleKey) {
 
@@ -185,7 +185,7 @@ $.fn.zato.alerting.openEdit = function(ruleKey) {
     nameField.val(rule.name);
 
     // The name as it is now - the uniqueness machinery skips the check while
-    // the field still holds it, so a rule can keep its own name.
+    // the field still contains it, so a rule can keep its own name.
     nameField.data('zato-original-value', rule.name);
 
     $('#id_edit-is_active').prop('checked', rule.isActive);
@@ -223,7 +223,7 @@ $.fn.zato.alerting.submitEdit = function() {
         return;
     }
 
-    // .. a name another rule already holds does not either - the check skips
+    // .. a name another rule already has does not either - the check skips
     // a name this rule keeps unchanged ..
     if(!$.fn.zato.validate_unique_on_submit(form)) {
         return;

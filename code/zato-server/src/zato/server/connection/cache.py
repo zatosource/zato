@@ -43,7 +43,7 @@ class ModuleCtx:
     # The generation counter of the cached responses of a channel, outside the key space that a purge deletes
     Response_Generation_Key = 'cache:generation:{}'
 
-    # Stores a value only while a counter holds the value read earlier, an absent counter reading as 0,
+    # Stores a value only while a counter has the value read earlier, an absent counter reading as 0,
     # with ARGV[3] as the expiry in seconds and 0 meaning no expiry.
     Set_If_Counter_Script = """
 local current = redis.call('get', KEYS[2])
@@ -189,7 +189,7 @@ class CacheAPI:
 # ################################################################################################################################
 
     def set_if_counter(self, key:'str', value:'any_', expiry:'int', counter_key:'str', counter:'int') -> 'bool':
-        """ Stores a value under the key only while the counter holds the value given, in one atomic step.
+        """ Stores a value under the key only while the counter has the value given, in one atomic step.
         Returns True when the value was stored. Expiry is in seconds, 0 means no expiry.
         """
         redis_key = self._make_key(key)
@@ -224,7 +224,7 @@ class CacheAPI:
     def invalidate_response(self, channel_name:'str', pattern:'str'='') -> 'None':
         """ Invalidates cached responses of a REST or SOAP channel. Without a pattern, the channel's whole
         key space is purged. With a pattern, only the entries whose path and query match it are deleted,
-        e.g. '/api/customers*' - admission markers are left alone because they carry no path to match.
+        e.g. '/api/customers*' - admission markers are left alone because they have no path to match.
         """
 
         # Resolve the channel's name to its ID through the in-memory config store ..
@@ -257,7 +257,7 @@ class CacheAPI:
 
             value = loads(cast_('str', raw))
 
-            # Only full entries carry a path - markers are one-byte strings
+            # Only full entries have a path - markers are one-byte strings
             if isinstance(value, dict):
                 if fnmatch(value['path'], pattern):
                     _ = self.redis.delete(redis_key)

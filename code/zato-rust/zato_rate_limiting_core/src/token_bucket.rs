@@ -1,6 +1,6 @@
 //! Token bucket rate limiter with lazy refill and O(1) per-check cost.
 //!
-//! Each bucket holds two plain `u64` fields: token balance and last refill
+//! Each bucket has two plain `u64` fields: token balance and last refill
 //! timestamp. The refill rate is constant for the lifetime of a config and
 //! is precomputed at construction time. All access is single-threaded
 //! by design. A `parking_lot::Mutex` wraps the `HashMap` only to satisfy

@@ -100,15 +100,15 @@ def hydrate_rows(connection:'any_', rows:'anylist') -> 'None':
         # .. a payload kept outside the event row is previewed the same way ..
         _attach_body_previews(connection, source, source_rows)
 
-        # .. a file transfer row carries how many deliveries share its checksum ..
+        # .. a file transfer row includes how many deliveries share its checksum ..
         if source == AuditSource.File_Outgoing:
             _attach_checksum_counts(connection, source_rows)
 
-        # .. a service row carries the fields of its notes ..
+        # .. a service row includes the fields of its notes ..
         if source == AuditSource.Service:
             _attach_note_fields(connection, source_rows)
 
-        # .. and a row can only carry the resubmitted marker, or offer the action, on a source
+        # .. and a row can only have the resubmitted marker, or offer the action, on a source
         # that has resubmits at all.
         if source in _source_resubmit:
             _mark_resubmitted(connection, source, source_rows)
@@ -191,7 +191,7 @@ def _attach_body_kinds(connection:'any_', rows:'anylist') -> 'None':
         row = row_by_event_id[event_id]
 
         # One event stores one body of each kind, yet a retried delivery may have stored
-        # its own, so the kind is named once no matter how many rows carry it.
+        # its own, so the kind is named once no matter how many rows have it.
         if kind not in row['body_kinds']:
             row['body_kinds'].append(kind)
 
@@ -246,7 +246,7 @@ def _mark_resubmitted(connection:'any_', source:'str', rows:'anylist') -> 'None'
 # ################################################################################################################################
 
 def _carries_a_repeatable_call(data:'str') -> 'bool':
-    """ Whether one row's stored document holds the call a per-hop resend would repeat. A row with
+    """ Whether one row's stored document contains the call a per-hop resend would repeat. A row with
     no body at all is no such call, and neither is one whose body was recorded by description nor
     one recorded without its credentials, which the resend refuses the same way.
     """

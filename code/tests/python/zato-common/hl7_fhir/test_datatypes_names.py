@@ -143,7 +143,7 @@ class TestCX:
     def test_holder_specific_authority(self, default_config:'any_') -> 'None':
 
         # Vektis runs both the UZOVI insurer register and the AGB care provider register,
-        # so the same authority resolves by who holds the identifier.
+        # so the same authority resolves by who has the identifier.
         insurer = cx_to_identifier(rep('3311^^^VEKTIS'), default_config, Insurer_Authority_Systems)
         practitioner = xcn_to_name_and_identifier(rep('01004567^Smith^A^^^^^^VEKTIS'), default_config)
 
@@ -222,7 +222,7 @@ class TestXPN:
 
     def test_own_surname_subcomponents(self, default_config:'any_') -> 'None':
         # The full surname can be empty while the FN own-surname prefix
-        # and own-surname subcomponents carry the name.
+        # and own-surname subcomponents contain the name.
         out = xpn_to_human_name(rep('&van&Cleef^Lee'), default_config)
 
         assert out['family'] == 'van Cleef'

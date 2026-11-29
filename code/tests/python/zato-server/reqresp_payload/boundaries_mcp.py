@@ -95,7 +95,7 @@ class MCPBoundary(Boundary):
         # Every method other than initialize needs a session.
         session_id = session_manager.create(_mcp_protocol_version, _test_identity)
 
-        # The tool arguments are always a JSON object - string-family requests carry none.
+        # The tool arguments are always a JSON object - string-family requests have none.
         if isinstance(case.request, dict):
             arguments = case.request
         else:

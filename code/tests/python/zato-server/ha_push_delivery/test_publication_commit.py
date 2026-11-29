@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How long the test waits for an invocation that the test holds, in seconds
+# How long the test waits for an invocation that the test blocks, in seconds
 _hold_timeout = 120.0
 
 # What the subscriber records when a publication is refused its message ID

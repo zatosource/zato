@@ -187,7 +187,7 @@ class TestBearerRejections:
 
         zato_server['expected_server_records'].append(_invalid_bearer_record)
 
-        # This token has the right audience but carries no department claim,
+        # This token has the right audience but has no department claim,
         # so neither claim-filtered definition matches it
         token = keycloak_.get_token(keycloak_.Client_No_Department, keycloak_.Secret_No_Department)
         client = BearerMCPClient(zato_server['mcp_url'], token)
@@ -235,7 +235,7 @@ class TestBearerSessionIdentity:
         sales_client:'BearerMCPClient',
         ) -> 'None':
 
-        # Both tokens come from the same IdP and carry the same audience, yet the claim
+        # Both tokens come from the same IdP and have the same audience, yet the claim
         # filters resolve them to two different definitions - so the Sales identity
         # cannot use a session created by the Accounting one
         response = sales_client.jsonrpc_bearer('ping', session_id=accounting_session)

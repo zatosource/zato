@@ -40,7 +40,7 @@ if 0:
 _server_name = 'test-dashboard-attachments-server'
 _conn_name = 'test.dashboard.attachments'
 
-# The two files the test event carries
+# The two files the test event includes
 _pdf_name = 'discharge.pdf'
 _pdf_type = 'application/pdf'
 _pdf_content = b'%PDF-1.4 discharge'

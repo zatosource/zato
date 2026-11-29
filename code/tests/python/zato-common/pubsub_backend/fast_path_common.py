@@ -105,7 +105,7 @@ def install_hooked_fast_path(backend:'SQLPubSubBackend') -> 'HookedFastPath':
 # ################################################################################################################################
 
 def wait_until(condition:'callable_', description:'str') -> 'None':
-    """ Polls until the condition holds, failing if it does not in time.
+    """ Polls until the condition is met, failing if it does not in time.
     """
     deadline = monotonic() + Wait_Timeout_Seconds
 

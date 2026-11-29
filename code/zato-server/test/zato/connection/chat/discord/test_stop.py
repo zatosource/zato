@@ -42,7 +42,7 @@ Observation_Period = Handshake_Pause * 3
 class StopTestCase(DiscordTestCase):
 
     def _assert_stopped(self, client:'DiscordClient') -> 'None':
-        """ The client holds neither a greenlet nor a websocket and reports the stop reason to callers.
+        """ The client has neither a greenlet nor a websocket and reports the stop reason to callers.
         """
         self.assertIsNone(client.handshake_greenlet)
         self.assertIsNone(client.gateway_socket)

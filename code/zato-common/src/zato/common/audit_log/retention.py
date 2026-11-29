@@ -249,7 +249,7 @@ class Archiver:
 
         while True:
 
-            # The first name carries the timestamp alone, and each name after it a sequence number too ..
+            # The first name contains the timestamp alone, and each name after it a sequence number too ..
             if sequence == Archive_First_Sequence:
                 file_name = f'audit-archive-{self.timestamp}.jsonl'
             else:
@@ -557,7 +557,7 @@ def _run_row_retention(engine:'Engine', run:'RetentionRun', source:'str', cutoff
 
 def _get_content_candidates(engine:'Engine', source:'str', cutoff:'datetime', last_id:'int') -> 'anylist':
     """ Returns up to one chunk of one source's events older than the content cutoff that still
-    carry content - a payload or rows in the body table.
+    have content - a payload or rows in the body table.
     """
     has_body = select(event_body_table.c.id)
     has_body = has_body.where(event_body_table.c.event_id == event_table.c.id)

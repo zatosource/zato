@@ -48,7 +48,7 @@ class ModuleCtx:
         'retry_backoff_multiplier': 1,
     }
 
-    # How long the tests wait for the session of the server that the lock holds and for an outcome, in seconds,
+    # How long the tests wait for the session of the server that the lock blocks and for an outcome, in seconds,
     # and how often they check it
     Lock_Wait_Timeout = 20.0
     Outcome_Timeout   = 20.0
@@ -135,7 +135,7 @@ def wait_until_concluded(msg_ids:'strlist') -> 'None':
 # ################################################################################################################################
 
 class CommitHold:
-    """ A transaction of the test that locks the delivery rows of the topic, which holds the commit of a push cycle
+    """ A transaction of the test that locks the delivery rows of the topic, which blocks the commit of a push cycle
     of the server until the transaction ends.
     """
     def __init__(self, env:'RESTPushEnvironment') -> 'None':

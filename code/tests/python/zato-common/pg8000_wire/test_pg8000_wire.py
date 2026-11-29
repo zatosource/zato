@@ -209,7 +209,7 @@ class TestStatementCache:
 
     def test_eviction(self, engine:'Engine') -> 'None':
 
-        # Two statements more than the cache holds
+        # Two statements more than the cache can store
         statement_count = pg8000_wire.Max_Statements + 2
 
         connection = engine.raw_connection()

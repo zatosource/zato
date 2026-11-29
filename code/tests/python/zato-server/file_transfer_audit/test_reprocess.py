@@ -251,7 +251,7 @@ def test_a_failed_reprocess_is_recorded_too(tmp_path:'any_') -> 'None':
 
 def test_an_event_without_stored_content_refuses(tmp_path:'any_') -> 'None':
     """ When the read event stored no bytes, there is nothing to hand to the service again
-    and the report carries the error saying so.
+    and the report contains the error saying so.
     """
     with audit_db_env():
 

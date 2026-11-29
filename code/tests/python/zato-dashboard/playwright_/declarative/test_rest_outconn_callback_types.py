@@ -148,7 +148,7 @@ class TestRESTOutconnCallbackTypes:
         url_path = '/test/declarative/callback-rest/' + rand_string()
         callback_url_path = '/test/declarative/callback-sink/' + rand_string()
 
-        # The raw response carries a nested payload that the response map extracts for the callback
+        # The raw response contains a nested payload that the response map extracts for the callback
         server_response = {'payload': {'marker': marker}, 'noise': 'not for the callback'}
         http_test_server.set_response(url_path, body=json.dumps(server_response))
 

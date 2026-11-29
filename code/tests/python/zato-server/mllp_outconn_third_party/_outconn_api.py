@@ -123,7 +123,7 @@ def _build_definition(name:'str', address:'str', config:'anydict') -> 'str':
 
 def create_outconn(environment:'any_', label:'str', address:'str', **config:'any_') -> 'str':
     """ Creates one MLLP outgoing connection and returns its name. Anything not named here, except for
-    the receive timeout, is left at the default the connection type carries, which is what a connection created
+    the receive timeout, is left at the default the connection type has, which is what a connection created
     any other way gets. The connection stays for the rest of the run, the whole environment being a throwaway one.
     """
     if 'recv_timeout' not in config:

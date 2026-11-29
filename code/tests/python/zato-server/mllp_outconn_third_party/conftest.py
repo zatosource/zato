@@ -195,7 +195,7 @@ def _create_quickstart(directory:'str') -> 'str':
     _ = use_process_database()
 
     # The environment has to be laid down into a directory of its own, because quickstart refuses
-    # to write into one that already holds anything
+    # to write into one that already contains anything
     os.makedirs(directory)
 
     command = [

@@ -23,7 +23,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The keys the stored document carries.
+# The keys the stored document has.
 Key_Payload      = 'payload'
 Key_Method       = 'method'
 Key_Address      = 'address'
@@ -38,7 +38,7 @@ Payload_Kind_Described = 'described'
 # What a value kept out of the audit log reads as, spelled the same way a masked SOAP credential is.
 Redacted_Value = '***'
 
-# Header names that always carry a credential.
+# Header names that always contain a credential.
 _redacted_header_names = frozenset({'authorization', 'proxy-authorization', 'cookie'})
 
 # Fragments that mark a header name as carrying a credential.
@@ -48,7 +48,7 @@ _redacted_header_fragments = ('auth', 'key', 'token', 'secret', 'signature', 'pa
 # ################################################################################################################################
 
 def is_redacted_header(name:'str') -> 'bool':
-    """ Whether one header carries a credential and is therefore never stored. A header name is
+    """ Whether one header contains a credential and is therefore never stored. A header name is
     case-insensitive on the wire, so the comparison ignores letter case too.
     """
     lower_name = name.lower()

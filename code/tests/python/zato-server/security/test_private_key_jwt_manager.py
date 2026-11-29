@@ -227,7 +227,7 @@ class TokenRequestBody(TestCase):
 # ################################################################################################################################
 
     def test_definition_without_method_is_client_secret(self) -> 'None':
-        """ Definitions created before the method existed carry none of its fields and keep sending their secret.
+        """ Definitions created before the method existed have none of its fields and keep sending their secret.
         """
         sec_def = make_sec_def(self.endpoint)
         for name in ('client_auth_method', 'private_key', 'jwt_algorithm', 'key_id', 'assertion_audience', 'certificate'):

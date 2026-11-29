@@ -121,7 +121,7 @@ def _run_tools_card_scenario(
     ) -> 'None':
     """ The one flow every connection source goes through - the connections come in
     through enmasse, a gateway is created with them picked through the Tools card's
-    tree, the ODB holds them under the source's key and the edit wizard reopens
+    tree, the ODB stores them under the source's key and the edit wizard reopens
     with them assigned.
     """
 
@@ -158,7 +158,7 @@ def _run_tools_card_scenario(
     # .. save from the review step ..
     wizard_page.save_create(page)
 
-    # .. the ODB holds the allow list under the source's key ..
+    # .. the ODB stores the allow list under the source's key ..
     gateway_data = _get_gateway_from_odb(zato_dashboard, gateway_name)
 
     stored_names = set(gateway_data[config_key])
@@ -488,7 +488,7 @@ class TestToolsCardElasticsearch:
 # ################################################################################################################################
 
 class TestToolsCardMixedSources:
-    """ One gateway holds picks from more than one source at once.
+    """ One gateway has picks from more than one source at once.
     """
 
     def test_rest_and_sql_together(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
@@ -543,7 +543,7 @@ class TestToolsCardMixedSources:
         # .. save from the review step ..
         wizard_page.save_create(page)
 
-        # .. and the ODB holds each allow list under its own key.
+        # .. and the ODB stores each allow list under its own key.
         gateway_data = _get_gateway_from_odb(zato_dashboard, gateway_name)
 
         assert gateway_data['rest_connections'] == [rest_name], gateway_data

@@ -37,7 +37,7 @@ _backoff_multiplier = 3
 # ################################################################################################################################
 
 def _assert_carries_settings(message:'anydict') -> 'None':
-    """ A message read back carries exactly the settings its publisher gave.
+    """ A message read back has exactly the settings its publisher gave.
     """
     assert message[_retry.Field_Max_Retries] == _max_retries, message
     assert message[_retry.Field_Sleep_Time] == _sleep_time, message
@@ -75,7 +75,7 @@ def run_retry_settings_scenario() -> 'None':
 
     without_settings = backend.publish(_topic, 'retry-settings-absent')
 
-    # .. the row of the first carries the settings and the row of the second carries nulls ..
+    # .. the row of the first has the settings and the row of the second has nulls ..
     rows = get_message_rows(_topic)
 
     assert len(rows) == 2, rows

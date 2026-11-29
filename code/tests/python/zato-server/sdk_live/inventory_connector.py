@@ -61,7 +61,7 @@ class InventoryConnector(Connector):
 
     def create_client(self) -> 'InventoryClient':
 
-        # Run the jar as a supervised helper process - the '{port}' placeholder carries
+        # Run the jar as a supervised helper process - the '{port}' placeholder is replaced with
         # the local port allocated for it (6.9).
         process = self.start_process(['java', '-jar', self.config.jar_path, '{port}'])
 

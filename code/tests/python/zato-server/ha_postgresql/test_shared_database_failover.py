@@ -11,7 +11,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # the lease, so no failover of the database changes it. A promotion of the synchronous standby loses nothing
 # acknowledged and keeps the pair as it was. A promotion of a standby that lacks the publications of the last seconds
 # keeps one server writing, as the server continues under its generation and owner. A promotion of a standby that
-# lacks the last takeover holds the generation and the owner of the former server, so the database accepts
+# lacks the last takeover has the generation and the owner of the former server, so the database accepts
 # the writes of no server and no two nodes are active.
 
 # stdlib
@@ -158,7 +158,7 @@ def test_failover_to_standby_without_the_last_publications(ha_pair:'HAEnvironmen
     assert record['active_node'] == active.node_name, record
     assert record['generation'] == generation_before, record
 
-    # .. and the database holds what its server acknowledged since the promotion.
+    # .. and the database contains what its server acknowledged since the promotion.
     after_promotion = publisher.get_acknowledged_between(promoted_at, time.time())
     assert after_promotion, 'No publication acknowledged after the promotion'
 

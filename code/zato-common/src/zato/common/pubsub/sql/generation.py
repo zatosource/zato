@@ -62,7 +62,7 @@ _takeover_wait_seconds = 5
 _takeover_check_seconds = 1
 
 # The same two for a server of an active-standby node, whose node starts it only after the lease of the previous
-# active node went unrenewed for the takeover time, so every session that still holds the row belongs to a server
+# active node went unrenewed for the takeover time, so every session that still has the row belongs to a server
 # that was already replaced.
 _node_takeover_wait_seconds = 0
 _node_takeover_check_seconds = 0.05

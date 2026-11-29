@@ -200,7 +200,7 @@ _actor = 'test.alerting'
 _channels_ruleset_name = 'alerts_channels'
 _common_ruleset_name = 'alerts_common'
 
-# What the common ruleset holds while the test runs - a version with no rules at all is refused when it is loaded,
+# What the common ruleset contains while the test runs - a version with no rules at all is refused when it is loaded,
 # so the ruleset keeps one rule, about an object that never exists, which is as quiet as no rule.
 _quiet_rule_text = """
 rule
@@ -563,7 +563,7 @@ from zato.server.service import Service
 # ################################################################################################################################
 
 class TestHL7AuditCounts(Service):
-    """ Returns how many events the audit log holds - in total, received messages, acknowledgments and negative
+    """ Returns how many events the audit log contains - in total, received messages, acknowledgments and negative
     acknowledgments - and the size of the Zato database in bytes. Invoked via REST by the volume tests.
     """
     name = 'test.hl7.audit-counts'

@@ -80,7 +80,7 @@ def reset_lakehouse_state() -> 'None':
 # ################################################################################################################################
 
 def _build_statement_output(statement_id:'int') -> 'anydict':
-    """ Returns the output every completed statement carries - a schema and the rows that match it.
+    """ Returns the output every completed statement has - a schema and the rows that match it.
     """
     return {
         'status': 'ok',

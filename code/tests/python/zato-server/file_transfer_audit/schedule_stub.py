@@ -51,7 +51,7 @@ Connection_Name = 'test.smb.schedule'
 Schedule_Name = 'Daily results'
 Target_Service = 'my.results.handler'
 
-# The run's own cid, what the dispatch service would carry
+# The run's own cid, what the dispatch service would have
 Run_Cid = 'cid-schedule-run-1'
 
 # The logger of the dispatch service stub, which the schedule logs each failed delivery to
@@ -223,7 +223,7 @@ class AckRefusingClient(LocalDirectoryClient):
 
 class WrapperStub:
     """ Stands in for the connection wrapper - it hands over the local-directory client
-    and carries the audit writer and the content storage flag the real one carries.
+    and has the audit writer and the content storage flag the real one has.
     """
 
     def __init__(self, client:'LocalDirectoryClient', *, should_store_content:'bool') -> 'None':
@@ -356,7 +356,7 @@ def new_environment(
 # ################################################################################################################################
 
 def new_schedule(**overrides:'any_') -> 'stranydict':
-    """ A schedule of the shape the dispatch context carries, with sensible test defaults.
+    """ A schedule of the shape the dispatch context has, with sensible test defaults.
     """
     out:'stranydict' = {
         'name': Schedule_Name,
@@ -376,7 +376,7 @@ def new_schedule(**overrides:'any_') -> 'stranydict':
 # ################################################################################################################################
 
 def get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 

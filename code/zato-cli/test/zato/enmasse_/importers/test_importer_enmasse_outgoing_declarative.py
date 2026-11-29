@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 _invocation = HTTP_SOAP.Invocation
 _health_check = HTTP_SOAP.HealthCheck
 
-# An outgoing REST definition the way a YAML file carries it - row fields as lists of mappings
+# An outgoing REST definition the way a YAML file contains it - row fields as lists of mappings
 _rest_def = {
     'name': 'enmasse.outgoing.rest.roundtrip',
     'host': 'https://inventory.example.com',
@@ -197,7 +197,7 @@ class TestEnmasseOutgoingDeclarativeImport(TestCase):
         self.assertEqual(opaque['callback_type'], 'topic')
         self.assertEqual(opaque['callback_name'], 'orders.responses')
 
-        # .. and the linked job carries the soap. prefix and the generic link attributes.
+        # .. and the linked job has the soap. prefix and the generic link attributes.
         scheduler_job = self._get_job('soap.' + _soap_def['name'])
         self.assertEqual(opaque[_invocation.Field_Job_ID], scheduler_job.id)
 

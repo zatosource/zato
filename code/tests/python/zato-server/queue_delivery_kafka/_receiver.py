@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The endpoint of an outgoing Kafka connection - a listener standing in for the Kafka instance, which every request
-# of the connection goes through. It records every message a produce request carries and either hands the request
+# of the connection goes through. It records every message a produce request contains and either hands the request
 # on to the instance or answers it with an error itself, which is how an endpoint refuses a message here. The
 # instance is made to look like it lives at the endpoint's own port, so a client never goes around it, and a
 # request for the metadata of every topic, which is what a ping is, is recorded as a read.
@@ -251,7 +251,7 @@ class _Connection:
 # ################################################################################################################################
 
     def _take_request(self, correlation_id:'int') -> 'RequestHeader':
-        """ The request an answer of the instance is for - the oldest one owed, which has to carry the same id.
+        """ The request an answer of the instance is for - the oldest one owed, which must have the same id.
         """
         owed = self._pending.popleft()
 

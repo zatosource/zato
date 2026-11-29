@@ -268,7 +268,7 @@ def _new_dlq_audit_events(
     if not is_audit_log_enabled():
         return out
 
-    # The envelope carries the publication time as an ISO 8601 string
+    # The envelope contains the publication time as an ISO 8601 string
     pub_time = parse_utc(envelope[Key_Pub_Time])
     sub_key = get_dlq_sub_key(envelope[Key_Conn_Type], envelope[Key_Conn_ID])
     size = len(data)

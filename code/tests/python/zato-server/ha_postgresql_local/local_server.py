@@ -169,7 +169,7 @@ def new_stages() -> 'stage_list':
 # ################################################################################################################################
 
 def read_generation(database:'PubSubDatabase') -> 'int':
-    """ Returns the generation of the active server as the database holds it.
+    """ Returns the generation of the active server as the database stores it.
     """
     connection = connect(database)
 
@@ -186,7 +186,7 @@ def read_generation(database:'PubSubDatabase') -> 'int':
 # ################################################################################################################################
 
 def next_generation(database:'PubSubDatabase') -> 'int':
-    """ Returns a generation of a node above the one that the database holds.
+    """ Returns a generation of a node above the one that the database stores.
     """
     stored_generation = read_generation(database)
 
@@ -306,7 +306,7 @@ def _new_server_env(server:'LocalServer') -> 'strstrdict':
 
 def spawn_local_server(server:'LocalServer', port:'int') -> 'None':
     """ Spawns the server on the port of its configuration with the generation of a node above the one that the database
-    holds, by the command of the node, through the command of a recorder if one is given.
+    stores, by the command of the node, through the command of a recorder if one is given.
     """
     generation = next_generation(server.database)
 

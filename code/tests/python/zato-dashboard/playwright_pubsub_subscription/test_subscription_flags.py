@@ -100,7 +100,7 @@ class Setup:
         return marker
 
     def pull_until(self, marker:'str', pulled:'strlist') -> 'None':
-        """ Pulls the messages of the client into a list until it holds the marker.
+        """ Pulls the messages of the client into a list until it contains the marker.
         """
         def _has_marker() -> 'bool':
             messages = client_pull(self.server_url, self.client)

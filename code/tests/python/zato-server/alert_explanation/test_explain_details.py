@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The details of one explanation - which LLM connection it goes through, which skill explains
 # a probe's or a health check's alerts, what the Object section says of a file transfer
 # connection and of one of its schedules, how the reply is read against the skill's
-# remediations and what the stored explanation carries.
+# remediations and what the stored explanation contains.
 
 # stdlib
 import json

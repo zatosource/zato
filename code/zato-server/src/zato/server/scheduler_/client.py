@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 # The scheduler's HTTP query API binds on this port unless the environment overrides it
 _scheduler_http_port = os.environ.get('Zato_Scheduler_HTTP_Port', '35100')
 
-# All scheduler stream keys carry this per-environment prefix so that multiple Zato environments
+# All scheduler stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The Rust scheduler binary reads the same variable.
 _stream_prefix = os.environ.get('Zato_Scheduler_Stream_Prefix', 'zato:scheduler')
 
@@ -99,7 +99,7 @@ class SchedulerClient:
         """ Returns a new Redis connection using the same config as this client.
 
         The connection is used for blocking stream reads (XREADGROUP with block=...), so it must not
-        carry any socket timeout - otherwise the socket aborts the read at the timeout boundary
+        have any socket timeout - otherwise the socket aborts the read at the timeout boundary
         instead of letting the server end the block, which surfaces as spurious TimeoutError warnings.
         """
         return Redis(
@@ -263,7 +263,7 @@ class SchedulerClient:
 
     def reload(self, odb_adapter:'any_', run_state:'SchedulerRunState', *, needs_reply:'bool') -> 'None':
         """ Loads all jobs from ODB via the adapter and sends them to the scheduler, each with the run state
-        that the Zato database holds for it, so the scheduler continues the runs of any server before this one.
+        that the Zato database stores for it, so the scheduler continues the runs of any server before this one.
         With needs_reply, returns once the scheduler acknowledges the reload or the reply timeout elapses.
         """
         # The number is drawn before the ODB read, so a job command drawn later reflects a change this read may not see

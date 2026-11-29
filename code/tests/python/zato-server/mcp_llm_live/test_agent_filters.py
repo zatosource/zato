@@ -454,7 +454,7 @@ class TestFilterLanguage:
         text = _helpers.get_result_text(body)
         assert text == 'Bad request', body
 
-        # .. and the audit event carries no filter trace.
+        # .. and the audit event has no filter trace.
         events = _audit.wait_for_events(
             database_env, 1,
             object_name=_constants.Gateway_Filters,

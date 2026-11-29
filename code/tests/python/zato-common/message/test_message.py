@@ -59,7 +59,7 @@ class TestVivification:
 # ################################################################################################################################
 
 class TestContent:
-    """ Content checks - nodes vivified by reads alone carry nothing.
+    """ Content checks - nodes vivified by reads alone contain nothing.
     """
 
     def test_empty_message_has_no_content(self):

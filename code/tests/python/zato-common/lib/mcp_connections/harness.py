@@ -460,7 +460,7 @@ def build_basic_auth_entry(name:'str', username:'str', password:'str') -> 'stran
 
 def build_group_entry(name:'str', members:'strlist') -> 'stranydict':
     """ One security group YAML entry - the members are the names
-    of the definitions the group holds.
+    of the definitions the group contains.
     """
 
     out:'stranydict' = {

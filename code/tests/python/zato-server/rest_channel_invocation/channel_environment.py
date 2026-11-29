@@ -161,7 +161,7 @@ class ChannelEnvironment:
         self.temp_directory = ''
         self.server_directory = ''
 
-        # The Zato_Database_* variables of the database of this environment, which holds its configuration and its audit log
+        # The Zato_Database_* variables of the database of this environment, which stores its configuration and its audit log
         self.database_env:'strstrdict' = {}
 
         self.port = 0
@@ -210,7 +210,7 @@ class ChannelEnvironment:
 # ################################################################################################################################
 
     def _start_redis(self) -> 'None':
-        """ Starts a Redis instance that holds no data on disk and listens on a free port.
+        """ Starts a Redis instance that stores no data on disk and listens on a free port.
         """
         self.redis_port = find_free_port()
 

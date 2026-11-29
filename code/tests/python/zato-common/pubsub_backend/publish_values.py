@@ -110,7 +110,7 @@ _payload_large_crc32 = 1984673339
 _payload_large_size = 1_025_000
 _payload_large_preview = _payload_large_line + _payload_large_line + 'Invoice line for M'
 
-# A payload with a NUL character, which is stored as the Base64 of its UTF-8 bytes, and whose preview holds
+# A payload with a NUL character, which is stored as the Base64 of its UTF-8 bytes, and whose preview contains
 # the replacement character in place of the NUL character
 _payload_nul = 'Order ORD-0042\x00for Maria Johnson'
 _payload_nul_base64 = 'T3JkZXIgT1JELTAwNDIAZm9yIE1hcmlhIEpvaG5zb24='
@@ -500,13 +500,13 @@ def _run_encrypted_payload() -> 'None':
 
 def _run_nul_payload(backend:'SQLPubSubBackend') -> 'None':
     """ A payload with a NUL character is stored as the Base64 of its UTF-8 bytes, with the checksum and size of its text
-    and a preview that holds the replacement character, and it is read back as it was published.
+    and a preview that contains the replacement character, and it is read back as it was published.
     """
     backend.subscribe(_sub_key_first, _topic_forms)
 
     values, publish_start_ms, publish_end_ms = _publish_plain(backend, _topic_forms, _payload_nul)
 
-    # The row holds the Base64 of the payload ..
+    # The row contains the Base64 of the payload ..
     expected = get_base_values(_topic_forms, _payload_nul_base64, _payload_nul_crc32, _payload_nul_size,
         _payload_nul_preview)
     expected['msg_id'] = values['msg_id']
@@ -663,7 +663,7 @@ def _run_repeat_of_removed_message(backend:'SQLPubSubBackend') -> 'None':
     _ = backend.ack_messages(_sub_key_first, [_msg_id_repeat])
     assert len(get_trace_rows(_topic_repeat)) == 1
 
-    # .. the payload that the acknowledgement released is processed before the repeat, which holds a lock
+    # .. the payload that the acknowledgement released is processed before the repeat, which has a lock
     # on the same payload that the processing of a release waits for, and the trace remains ..
     counts = PubSubCleanup().sweep_once()
     assert counts['released'] == 1, counts

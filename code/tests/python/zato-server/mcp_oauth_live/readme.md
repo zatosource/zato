@@ -18,13 +18,13 @@ make test-mcp-oauth
 ```
 
 One module per product - `test_vscode.py`, `test_cursor.py`, `test_claude_code.py`, `test_claude_ai.py` and
-`test_chatgpt.py` - each a `ClientProfile` and a subclass of `ClientSuite` from `_steps.py`, which holds every step
+`test_chatgpt.py` - each a `ClientProfile` and a subclass of `ClientSuite` from `_steps.py`, which has every step
 the products share. `test_isolation.py` covers what is not about one product - a gateway with OAuth off next to one
 with it on, two people on one definition, and the alert about rejected callers.
 
 ## What a manual run consists of
 
-The gateway is any gateway with OAuth on whose group holds a bearer definition with the issuer and the audience of
+The gateway is any gateway with OAuth on whose group contains a bearer definition with the issuer and the audience of
 the identity provider below, `identity_claim: preferred_username` and `claims: [groups=billing-agents]`, with its
 audit log on. Two accounts exist at the provider - Maria Johnson in the `billing-agents` group and John Smith in no
 group. A run of one row is these steps, in order, and the row is checked when every step held:

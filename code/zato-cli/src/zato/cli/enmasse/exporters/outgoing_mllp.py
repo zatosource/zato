@@ -33,7 +33,7 @@ if 0:
 
 logger = logging.getLogger(__name__)
 
-# The alert type whose settings an outgoing MLLP connection carries
+# The alert type whose settings an outgoing MLLP connection has
 _alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP]
 
 # ################################################################################################################################

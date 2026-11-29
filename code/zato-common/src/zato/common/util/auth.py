@@ -102,7 +102,7 @@ class AuthResult:
 
 class SecurityException(Exception):
     """ Indicates problems with validating incoming requests. The 'description'
-    attribute holds textual information suitable for showing to human users.
+    attribute contains textual information suitable for showing to human users.
     """
     def __init__(self, description):
         self.description = description

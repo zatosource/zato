@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many events the batch of each test holds
+# How many events the batch of each test contains
 _event_count = 50
 
 # The columns that differ between two writes of the same events by design

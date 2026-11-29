@@ -199,7 +199,7 @@ zatoApp.fields.collectProperties = function(schema, rows, depth, skippedNames, v
 
         rows.push({name: name, type: propertyType, isRequired: isRequired, depth: depth});
 
-        // A nested model is listed under the property that holds it, once per branch and to a limited depth
+        // A nested model is listed under the property that contains it, once per branch and to a limited depth
         var modelName = zatoApp.fields.getModelName(propertySchema);
 
         if(modelName === '') {
@@ -314,7 +314,7 @@ zatoApp.fields.buildTable = function(title, rows) {
 
         var nameCell = zatoApp.render.createElement('td', 'app-fields-name');
 
-        // Properties of nested models are indented under the property that holds them
+        // Properties of nested models are indented under the property that contains them
         var name = zatoApp.render.createElement('span', 'app-fields-name-text', row.name);
         var indent = row.depth * config.indentStepRem;
         name.style.marginLeft = indent + config.indentUnit;
@@ -395,7 +395,7 @@ zatoApp.fields.buildTextBlock = function(title, rows) {
     var names = [];
     var width = 0;
 
-    // Nested properties are indented under the property that holds them, and every type starts in the same column
+    // Nested properties are indented under the property they belong to, and every type starts in the same column
     for(var nameIndex = 0; nameIndex < rows.length; nameIndex++) {
         var row = rows[nameIndex];
         var name = config.textIndent.repeat(row.depth + 1) + row.name;
@@ -444,7 +444,7 @@ zatoApp.fields.nest = function(rows) {
     // Our response to produce
     var out = [];
 
-    // The rows of nested properties follow the row of the property that holds them, one level deeper
+    // The rows of nested properties follow the row of the property that contains them, one level deeper
     var parents = [];
 
     for(var rowIndex = 0; rowIndex < rows.length; rowIndex++) {

@@ -137,7 +137,7 @@ class PendingPushClaim:
     """ The claim of the next batch of one push subscriber, with the rows of the messages it claimed once it is written.
     """
 
-    # Whose batch is claimed and how much it holds at most
+    # Whose batch is claimed and how much it contains at most
     sub_key: 'str'
     max_messages: 'int'
     max_len: 'int'

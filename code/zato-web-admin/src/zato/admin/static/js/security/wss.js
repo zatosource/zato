@@ -37,7 +37,7 @@ $(document).ready(function() {
 
 $.fn.zato.security.wss.config = {
 
-    // Which tab holds the signing and encryption toggles, and what the form says
+    // Which tab contains the signing and encryption toggles, and what the form says
     // when an X.509 definition turns both of them off.
     'cryptoTab': 'crypto',
     'x509Mode': 'x509',

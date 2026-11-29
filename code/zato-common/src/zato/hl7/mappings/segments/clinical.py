@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _AL1_Handled = frozenset({1, 2, 3, 4, 5, 6})
 _DG1_Handled = frozenset({1, 3, 4, 5, 6, 15, 16, 19})
 _PR1_Handled = frozenset({1, 3, 4, 5, 6, 11})
@@ -133,7 +133,7 @@ def map_al1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Allergy
 # ################################################################################################################################
 
 def map_iam(accessor:'SegmentAccessor', context:'ConversionContext') -> 'AllergyIntolerance':
-    """ Converts IAM - the successor of AL1 that carries action codes - to an AllergyIntolerance.
+    """ Converts IAM - the successor of AL1 that has action codes - to an AllergyIntolerance.
     """
     config = context.config
 
@@ -208,7 +208,7 @@ def map_iam(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Allergy
             if action_code not in _Allergy_Asserted_Actions:
                 preserve_value(out, context, 'IAM', 6, action_code)
 
-    # .. the unique identifier carries over ..
+    # .. the unique identifier is kept ..
     identifier_repetition = accessor.first(7)
 
     if identifier := ei_to_identifier(identifier_repetition, config):

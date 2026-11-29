@@ -2,7 +2,7 @@
 // HL7 MLLP outgoing connections - the list page.
 //
 // Creating and editing a connection happen in the wizard, on a page of its
-// own, so this file only holds what the table itself needs. The per-field
+// own, so this file contains only what the table itself needs. The per-field
 // help texts the wizard also uses live in mllp-descriptions.js.
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

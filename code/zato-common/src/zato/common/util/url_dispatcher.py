@@ -44,7 +44,7 @@ Match_Slash_Default = True
 
 def resolve_match_slash(value:'any_') -> 'bool':
     """ Returns whether path parameters match across slashes for a channel whose configuration
-    carries the given value, which a channel configured before the option existed does not carry.
+    has the given value, which a channel configured before the option existed does not have.
     """
     if value is None:
         return Match_Slash_Default
@@ -179,13 +179,13 @@ def get_match_target(
     http_accept = to_internal_accept(config.get('http_accept'))
 
     # The Accept header and the URL path are matched literally, so whatever either of them
-    # carries that a regular expression would read as syntax is escaped here. The internal
+    # contains that a regular expression would read as syntax is escaped here. The internal
     # any/any marker is letters only, so it survives this and the matcher still recognises it.
     http_accept = re_escape(http_accept)
 
     url_path = _escape_url_path(config['url_path'])
 
-    # Build the pattern - its first slot used to carry a SOAP action but channels
+    # Build the pattern - its first slot used to contain a SOAP action but channels
     # match by URL path alone now, the same way incoming requests do, and a channel's
     # SOAPAction is metadata that never participates in matching.
     pattern = f'{sep}{http_method}{sep}{http_accept}{sep}{url_path}'

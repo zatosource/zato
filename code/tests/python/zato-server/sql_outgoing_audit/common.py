@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The complete SQL audit scenario every backend must pass - every statement leaves
 # a completion event with its outcome and duration, statement content travels only
-# where the connection opted in, each capture level carries exactly what it promised
+# where the connection opted in, each capture level contains exactly what it promised
 # and nothing more, a failed statement is recorded before the caller learns about it,
 # and a level nobody defined refuses to build a connection at all.
 
@@ -61,7 +61,7 @@ Engine_MySQL      = 'mysql+pymysql'
 Engine_Oracle     = 'oracle'
 Engine_PostgreSQL = 'postgresql+pg8000'
 
-# The table the statements under test run against and what it holds
+# The table the statements under test run against and what it contains
 _table_name = 'lab_results'
 
 _seed_rows = [
@@ -270,8 +270,8 @@ def _new_connection(details:'stranydict', engine_name:'str', audit_log:'str') ->
     if engine_name == Engine_MSSQL:
         config['port'] = int(details['port'])
 
-    # A connection that says nothing about auditing carries no such key at all,
-    # the same way one created before the setting existed carries none.
+    # A connection that says nothing about auditing has no such key at all,
+    # the same way one created before the setting existed has none.
     if audit_log:
         config['audit_log'] = audit_log
 
@@ -355,7 +355,7 @@ def _seed_sqlite_table(db_path:'str') -> 'None':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -482,7 +482,7 @@ def _check_level_statement_params(details:'stranydict', engine_name:'str') -> 'N
 # ################################################################################################################################
 
 def _check_level_full(details:'stranydict', engine_name:'str') -> 'None':
-    """ The full level carries everything - the statement, its parameters
+    """ The full level includes everything - the statement, its parameters
     and the rows that came back.
     """
     with _audit_db_env():
@@ -984,7 +984,7 @@ def run_sql_audit_scenario(details:'stranydict', engine_name:'str') -> 'None':
     _check_no_opt_in_records_only_the_completion(details, engine_name)
     _check_level_off_records_only_the_completion(details, engine_name)
 
-    # Each level carries exactly what it promised and nothing more
+    # Each level contains exactly what it promised and nothing more
     _check_level_statement(details, engine_name)
     _check_level_statement_params(details, engine_name)
     _check_level_full(details, engine_name)
@@ -1012,7 +1012,7 @@ def run_mssql_callproc_audit_scenario(details:'stranydict') -> 'None':
     # Off leaves the completion event alone
     _check_callproc_level_off_records_only_the_completion(details)
 
-    # Each level carries exactly what it promised and nothing more
+    # Each level contains exactly what it promised and nothing more
     _check_callproc_level_statement(details)
     _check_callproc_level_statement_params(details)
     _check_callproc_level_full(details)
@@ -1037,7 +1037,7 @@ def run_oracle_callproc_audit_scenario(details:'stranydict') -> 'None':
     # The procedures under test always run against known rows
     _seed_table(details, Engine_Oracle)
 
-    # Each level carries exactly what it promised and nothing more
+    # Each level contains exactly what it promised and nothing more
     _check_oracle_callproc_level_statement(details)
     _check_oracle_callproc_level_statement_params(details)
     _check_oracle_callproc_level_full(details)

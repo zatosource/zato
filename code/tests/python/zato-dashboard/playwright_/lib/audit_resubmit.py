@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 # The endpoint of the Dashboard view the resubmit action talks to
 _Resubmit_Url_Path = '/zato/audit-log/resubmit/'
 
-# The resubmit action of the event the pane holds - the list offers the action only on a row
+# The resubmit action of the event the pane contains - the list offers the action only on a row
 # whose outcome is not ok, while the pane offers it on every event its source can resubmit.
 _Pane_Resubmit_Link_Selector = '.audit-log-pane-head .audit-log-pane-actions a.audit-log-resubmit-link'
 
@@ -54,7 +54,7 @@ _Selector_Timeout_Ms = 10000
 
 def row_selector_of_event(event_label:'str') -> 'str':
     """ Returns the selector of the audit log row showing one kind of event, by the event's
-    on-screen label, which the row's role tag carries in its title - the pages these helpers
+    on-screen label, which the row's role tag has in its title - the pages these helpers
     drive are pre-filtered to a single exchange, so one kind names one row.
     """
     out = f'#audit-log-table-body tr.audit-log-row:has(.audit-log-cell-role .dashboard-tag[title="{event_label}"])'
@@ -63,7 +63,7 @@ def row_selector_of_event(event_label:'str') -> 'str':
 # ################################################################################################################################
 
 def _select_event(page:'Page', row_selector:'str') -> 'None':
-    """ Selects the row of one event and waits until the pane holds that event, which is where
+    """ Selects the row of one event and waits until the pane contains that event, which is where
     the resubmit action of every resubmittable event is offered.
     """
     row = page.query_selector(row_selector)
@@ -149,7 +149,7 @@ def resubmit_until(page:'Page', row_selector:'str', is_done_func:'any_') -> 'any
 # ################################################################################################################################
 
 def wait_for_marker(page:'Page', row_selector:'str') -> 'None':
-    """ Waits until the row of the original event carries the resubmitted marker - the table
+    """ Waits until the row of the original event has the resubmitted marker - the table
     refreshes itself once the report arrives. The wait is for the marker being there rather
     than for it showing, because a list drawn narrow hides the row's badges with CSS.
     """

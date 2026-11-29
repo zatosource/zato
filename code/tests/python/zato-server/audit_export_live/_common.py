@@ -71,7 +71,7 @@ class ModuleCtx:
     # The service every gateway and channel exposes
     Echo_Service = 'demo.echo'
 
-    # The quota tier created through the API, which writes a config event, and the rules it carries
+    # The quota tier created through the API, which writes a config event, and the rules it contains
     Tier_Name  = 'test.audit.export.tier'
     Tier_Rules = [{
         'cidr_list': ['10.0.0.0/8'],
@@ -310,7 +310,7 @@ def build_export_environment(collector:'OTelCollector', *, protocol:'str', sourc
 
 def wait_for_tools(gateway_url:'str', api_key:'str') -> 'None':
     """ Waits until the gateway secured with the key lists the demo service, which is the moment every
-    gateway's tool registry holds the services the start deployed.
+    gateway's tool registry contains the services the start deployed.
     """
     deadline = time.monotonic() + ModuleCtx.Tools_Timeout
     caller = api_key_caller(gateway_url, api_key)
@@ -460,7 +460,7 @@ def count_lines(log_path:'str', text:'str') -> 'int':
 # ################################################################################################################################
 
 def wait_for_line(log_path:'str', text:'str', timeout:'float') -> 'None':
-    """ Waits until the server's log holds a line with the text.
+    """ Waits until the server's log contains a line with the text.
     """
     deadline = time.monotonic() + timeout
 

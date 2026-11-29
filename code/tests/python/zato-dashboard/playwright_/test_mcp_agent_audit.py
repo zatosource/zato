@@ -86,7 +86,7 @@ _Row_Event_Selector = '.audit-log-row-event'
 _Summary_Tab_Selector = '.audit-log-pane-tab[data-tab="summary"]'
 _Summary_Panel_Selector = '#audit-log-pane-panel-summary .audit-log-pane-summary'
 
-# How a tool call reads on its row - the one event kind whose pane carries a duration
+# How a tool call reads on its row - the one event kind whose pane has a duration
 _Event_Tools_Call_Label = 'MCP tools call'
 
 # The fields that identify one gateway rather than describe its options -
@@ -265,7 +265,7 @@ class TestMCPAgentAudit:
             assert summary_text.strip() != '', f'Expected a summary for row {row_index}'
             assert 'size\n' in summary_text, f'Expected a Size line for row {row_index}, got: "{summary_text}"'
 
-            # A tool call is the one event kind whose pane carries a duration
+            # A tool call is the one event kind whose pane has a duration
             if event_label == _Event_Tools_Call_Label:
                 assert 'duration' in summary_text, f'Expected a Duration line for row {row_index}, got: "{summary_text}"'
 
@@ -385,7 +385,7 @@ mcp_gateway:
         _wait_until_authenticated(mcp_url, auth)
 
         # .. one real conversation stores the markup-laden values - an unknown method,
-        # an unknown tool and a successful call whose filter expression carries the markup ..
+        # an unknown tool and a successful call whose filter expression contains the markup ..
         client = MCPClient(mcp_url, auth=auth)
         session_id = client.initialize().session_id
 

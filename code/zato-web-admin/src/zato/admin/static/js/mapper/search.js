@@ -1,6 +1,6 @@
 
 // Mapper kit - per-column search, filters and tree operations.
-// Each column carries its own search box narrowing just its tree,
+// Each column has its own search box narrowing just its tree,
 // and its own filter (picked from the column's menu) for mapped,
 // unmapped, required or invalid fields. The per-side tree operations
 // (collapse all, expand mapped) live in the same menu.

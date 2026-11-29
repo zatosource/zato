@@ -33,7 +33,7 @@ if 0:
 
 # The fault code local names of each SOAP version, keyed by the version-independent names. Only
 # Sender and Receiver are spelled differently between the two - the other three required codes
-# carry the same local name in both, which is why they repeat here rather than being special-cased.
+# have the same local name in both, which is why they repeat here rather than being special-cased.
 _fault_code_names = {
     SOAPVersion.V11: {
         FaultCode.Sender:              'Client',
@@ -189,7 +189,7 @@ def _is_targeted_at_this_node(header_block:'any_', version:'str') -> 'bool':
 # ################################################################################################################################
 
 def check_must_understand(envelope:'any_', understood_namespaces:'anyset') -> 'None':
-    """ Raises SOAPMustUnderstandException when the message carries a mandatory header block this
+    """ Raises SOAPMustUnderstandException when the message contains a mandatory header block this
     node does not understand.
 
     A SOAP node that emits mustUnderstand but never honours it inbound is not a conforming node:
@@ -203,7 +203,7 @@ def check_must_understand(envelope:'any_', understood_namespaces:'anyset') -> 'N
     version = get_version(envelope)
     header = find_header(envelope)
 
-    # A message without a header carries no mandatory blocks to begin with.
+    # A message without a header has no mandatory blocks to begin with.
     if header is None:
         return
 
@@ -211,7 +211,7 @@ def check_must_understand(envelope:'any_', understood_namespaces:'anyset') -> 'N
 
     for header_block in header:
 
-        # Comments and processing instructions carry a callable tag rather than a string one.
+        # Comments and processing instructions have a callable tag rather than a string one.
         if not isinstance(header_block.tag, str):
             continue
 
@@ -534,7 +534,7 @@ def _parse_fault_12(fault:'any_', namespace:'str') -> 'SOAPFault':
 # ################################################################################################################################
 
 def parse_fault(envelope:'any_') -> 'SOAPFault | None':
-    """ Returns the fault an envelope carries as a SOAPFault, or None when there is no fault.
+    """ Returns the fault an envelope contains as a SOAPFault, or None when there is no fault.
     """
     version = get_version(envelope)
     namespace = Envelope_NS[version]
@@ -555,7 +555,7 @@ def parse_fault(envelope:'any_') -> 'SOAPFault | None':
 # ################################################################################################################################
 
 def raise_for_fault(envelope:'any_') -> 'None':
-    """ Raises SOAPFault if the envelope carries a fault, otherwise does nothing.
+    """ Raises SOAPFault if the envelope contains a fault, otherwise does nothing.
     """
     if fault := parse_fault(envelope):
         raise fault

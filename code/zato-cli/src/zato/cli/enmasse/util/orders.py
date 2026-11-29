@@ -139,7 +139,7 @@ _object_order['sql'] = 'name', 'is_active', 'type', 'host', 'port', 'db_name', '
     'timeout', 'audit_log', 'is_audit_export_payload_active', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', \
     'ssl_verify',
 
-# The scopes field carries no :list marker because it is a string when the definition
+# The scopes field has no :list marker because it is a string when the definition
 # has one line of scopes and a list when it has more, so the writer picks the shape itself.
 _object_order['microsoft_cloud']          = 'name', 'is_active', 'client_id', 'tenant_id', 'scopes',
 _object_order['microsoft_fabric']         = 'name', 'is_active', 'address', 'client_id', 'tenant_id',
@@ -207,7 +207,7 @@ _object_order['email_smtp'] = 'name', 'is_active', 'host', 'port', 'username', '
     'is_audit_export_payload_active',
 
 _object_order['odoo']           = 'name', 'is_active', 'host', 'port', 'database', 'user'
-# The address_list field carries no :list marker because it is a string when the definition
+# The address_list field has no :list marker because it is a string when the definition
 # has one address and a list when it has more, so the writer picks the shape itself.
 _object_order['elastic_search'] = 'name', 'is_active', 'address_list', 'username', 'timeout', \
     'is_tls_validation_enabled', 'tls_ca_certs_file', 'tls_cert_key_file'

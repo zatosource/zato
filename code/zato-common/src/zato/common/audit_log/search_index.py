@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The native text indexes behind the free-text search of the audit log. The searched event columns are indexed
-# per event, and each payload is indexed once in the payload table through its search_text column, which holds
+# per event, and each payload is indexed once in the payload table through its search_text column, which stores
 # the words, integers and decimal numbers of the payload. Each word of a query matches the indexed words it is
 # a prefix of, in the event columns or in the payload of the event.
 #
@@ -41,7 +41,7 @@ if 0:
 PostgreSQL_Event_Index   = 'idx_event_search'
 PostgreSQL_Payload_Index = 'idx_event_payload_search'
 
-# How many kilobytes the pending list of a GIN index holds before an insert merges it into the index
+# How many kilobytes the pending list of a GIN index contains before an insert merges it into the index
 # within its own statement. The search index merger merges the pending lists every ten seconds, well before they reach it.
 PostgreSQL_Pending_List_Limit_KB = 65536
 

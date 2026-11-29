@@ -112,7 +112,7 @@ def complete(client:'MicrosoftFabricClient', method:'str', path:'str', data:'any
         out = client.get(f'{location}/result')
         return out
 
-    # .. one that completed at once carries its result in the body.
+    # .. one that completed at once has its result in the body.
     if response.content:
         out = response.json()
         return out

@@ -283,7 +283,7 @@ def test_a_stopped_waiter_withdraws_its_ticket(region:'SharedRegion', bindings:'
         with worker_lock:
             pass
 
-    # The waiter of the worker is stopped while the config process holds the lock ..
+    # The waiter of the worker is stopped while the config process has the lock ..
     with config_lock:
         waiter = gevent.spawn(wait)
         gevent.sleep(0)
@@ -371,7 +371,7 @@ def test_a_hold_in_the_config_process_pauses_the_worker_under_the_lock(
 
     with config_manager.hold_outgoing_queue(ModuleCtx.Conn_Type, ModuleCtx.Conn_ID):
 
-        # The config process holds the lock of the region, which no publication in the worker can take meanwhile,
+        # The config process has the lock of the region, which no publication in the worker can take meanwhile,
         # and the worker paused its delivery ..
         assert region.lock_has_place(entry, config.place)
         assert delivery.calls == [('pause', _sub_key, RegionCtx.Relay_Join_Timeout)]

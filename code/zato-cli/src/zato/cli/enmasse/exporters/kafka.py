@@ -44,7 +44,7 @@ _producer = KAFKA.Producer
 _security_name_field = 'security_name'
 _security_export_key = 'security'
 
-# The fields both kinds of connection carry, each with the default it is not exported at
+# The fields both kinds of connection have, each with the default it is not exported at
 _common_field_defaults:'anydict' = {
     'sasl_mechanism': '',
     'ssl': False,

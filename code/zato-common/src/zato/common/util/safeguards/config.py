@@ -30,7 +30,7 @@ def _get(config:'stranydict', key:'str', default:'any_') -> 'any_':
 
 def build_safeguard_config(config:'stranydict') -> 'SafeguardConfig':
     """ Builds a safeguard config out of a flat config dict, e.g. an MCP gateway's opaque configuration,
-    whose keys carry the safeguards_ prefix. Absent keys fall back to the dataclass defaults,
+    whose keys have the safeguards_ prefix. Absent keys fall back to the dataclass defaults,
     which keep every stage off.
     """
 
@@ -51,7 +51,7 @@ def build_safeguard_config(config:'stranydict') -> 'SafeguardConfig':
     )
     out.masking_enabled = bool(out.masked_fields)
 
-    # PII removal - the list fields carry no dataclass defaults, so they are always assigned here.
+    # PII removal - the list fields have no dataclass defaults, so they are always assigned here.
     out.pii_enabled             = _get(config, 'safeguards_pii_enabled', SafeguardConfig.pii_enabled)
     out.pii_lands               = _get(config, 'safeguards_pii_lands', [])
     out.pii_detectors           = _get(config, 'safeguards_pii_detectors', [])

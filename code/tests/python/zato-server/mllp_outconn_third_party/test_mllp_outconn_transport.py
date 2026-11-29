@@ -251,7 +251,7 @@ class TestOutconnRoughEndings:
 
     def test_a_listener_that_closes_half_way_through(self, outconn_environment:'OutconnEnvironment') -> 'None':
         """ A connection is accepted, something is read off it and then it is dropped. The send is
-        reported as the connection having ended rather than as a timeout, and the pool holds up.
+        reported as the connection having ended rather than as a timeout, and the pool remains usable.
         """
         client = outconn_environment.client
 

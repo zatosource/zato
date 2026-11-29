@@ -161,7 +161,7 @@ class TestDocumentShape(unittest.TestCase):
 # ################################################################################################################################
 
 class TestRulesetDocuments(unittest.TestCase):
-    """ Tests the checks over the whole set of documents one stored ruleset carries.
+    """ Tests the checks over the whole set of documents one stored ruleset contains.
     """
 
     def setUp(self) -> 'None':
@@ -199,7 +199,7 @@ class TestRulesetDocuments(unittest.TestCase):
 # ################################################################################################################################
 
     def test_rules_of_two_rulesets_in_one_snapshot_are_refused(self) -> 'None':
-        """ One stored snapshot holds the rules of one ruleset, because that is the name it loads under.
+        """ One stored snapshot contains the rules of one ruleset, because that is the name it loads under.
         """
         other = deepcopy(self.document)
         other['ruleset_name'] = 'mortgages'
@@ -216,7 +216,7 @@ class TestRulesetDocuments(unittest.TestCase):
 # ################################################################################################################################
 
 class TestDefinitionDocuments(unittest.TestCase):
-    """ Tests that every definition type carries checks of its own.
+    """ Tests that every definition type has checks of its own.
     """
 
     def test_every_type_is_validated(self) -> 'None':

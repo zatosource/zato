@@ -265,7 +265,7 @@ class TestResend:
         # The edited payload went out, not the stored one ..
         assert send.sent == [_adt_a01_edited]
 
-        # .. and the new event carries what the edit says now, not what the original said.
+        # .. and the new event contains what the edit says now, not what the original said.
         assert result.control_id == 'MSG000099'
 
         row = _get_event_row(result.event_id)

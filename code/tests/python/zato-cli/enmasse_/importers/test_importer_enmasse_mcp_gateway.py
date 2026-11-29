@@ -124,7 +124,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that names its allow lists holds them intact ..
+        # .. the gateway that names its allow lists keeps them intact ..
         gateway = gateways_by_name['enmasse.mcp.import.1']
         opaque = json.loads(gateway.opaque1)
 
@@ -146,7 +146,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that names no allow lists holds an empty one under every key.
+        # .. the gateway that names no allow lists has an empty one under every key.
         gateway = gateways_by_name['enmasse.mcp.import.2']
         opaque = json.loads(gateway.opaque1)
 
@@ -165,7 +165,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that states neither data masking nor hook services holds their defaults.
+        # .. the gateway that states neither data masking nor hook services keeps their defaults.
         gateway = gateways_by_name['enmasse.mcp.import.2']
         opaque = json.loads(gateway.opaque1)
 
@@ -200,7 +200,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         _ = self.gateway_importer.sync_definitions(gateway_definitions, self.session)
 
-        # The REST channel of the gateway carries the group's ID.
+        # The REST channel of the gateway has the group's ID.
         channel = self.session.query(HTTPSOAP).filter(
             HTTPSOAP.name == gateway_name,
             HTTPSOAP.connection == CONNECTION.CHANNEL,

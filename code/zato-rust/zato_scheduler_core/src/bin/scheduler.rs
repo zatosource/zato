@@ -173,7 +173,7 @@ async fn main() -> std::io::Result<()> {
         )
     })?;
 
-    // All stream keys carry the per-environment prefix so that multiple
+    // All stream keys have the per-environment prefix so that multiple
     // environments sharing one Redis never steal each other's messages.
     let stream_keys = redis_streams::StreamKeys::from_env();
 

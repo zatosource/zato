@@ -1,6 +1,6 @@
 // HL7 MLLP channel wizard - live summaries, the option cards and the review step.
 //
-// Every card on steps 1 and 2 carries a one-line summary of what is currently
+// Every card on steps 1 and 2 has a one-line summary of what is currently
 // configured, recomputed from the form each time a micro-form closes. The
 // review step renders the same data as grouped rows through the wizard kit's
 // renderer, each group with an Edit link that jumps back to the step the
@@ -28,7 +28,7 @@ review.config = {
     allStandardFixupsLabel: 'All standard fixups enabled',
     unchangedFixupsLabel: 'Unchanged',
 
-    // How many fixups a row of the tolerance grid holds - which column a
+    // How many fixups a row of the tolerance grid contains - which column a
     // fixup is in is what decides the side its help opens on
     toleranceColumnCount: 2,
 

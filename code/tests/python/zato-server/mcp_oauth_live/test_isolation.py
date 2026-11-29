@@ -207,7 +207,7 @@ class TestRejectedCallersAlert:
         engine = audit_engine(oauth_live)
         now = utcnow()
 
-        # .. the rule's measure holds every refusal of the gateway in the window ..
+        # .. the rule's measure includes every refusal of the gateway in the window ..
         facts = collect_auth_failure_facts(
             engine, _alert_window_seconds, now, source=AuditSource.MCP, object_name=ModuleCtx.Gateway_Name)
 

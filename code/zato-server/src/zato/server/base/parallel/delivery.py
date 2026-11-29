@@ -88,8 +88,8 @@ class PushDelivery(GroupDelivery):
         self._paused:'strset' = set()
         self._lock = RLock()
 
-        # Each read of a queue and each recorded attempt holds one of these slots while it uses a connection,
-        # and no delivery holds one while it waits for a publication or sends a message to its endpoint.
+        # Each read of a queue and each recorded attempt occupies one of these slots while it uses a connection,
+        # and no delivery occupies one while it waits for a publication or sends a message to its endpoint.
         pool_size = get_database_values()['pool_size']
         slot_count = pool_size * _delivery_pool_share_numerator // _delivery_pool_share_denominator
         self._database_slots = BoundedSemaphore(slot_count)
@@ -349,7 +349,7 @@ class PushDelivery(GroupDelivery):
         """
         messages, read_epoch = batch
 
-        # A REST endpoint may take several messages in one request, and a batch holds at least that many ..
+        # A REST endpoint may take several messages in one request, and a batch contains at least that many ..
         push_batch_size = self._get_push_batch_size(sub_key)
         max_messages = max(Delivery_Batch_Size, push_batch_size)
 
@@ -388,7 +388,7 @@ class PushDelivery(GroupDelivery):
 # ################################################################################################################################
 
     def _get_push_batch_size(self, sub_key:'str') -> 'int':
-        """ Returns how many messages one push request of a subscriber key holds, which is one for a push to a service.
+        """ Returns how many messages one push request of a subscriber key contains, which is one for a push to a service.
         """
         sub_config = self.server.config_manager._push_subs[sub_key][0]
 

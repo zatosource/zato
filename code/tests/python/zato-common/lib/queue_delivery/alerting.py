@@ -32,7 +32,7 @@ if 0:
 # ################################################################################################################################
 
 def get_newest_audit_event_id() -> 'int':
-    """ The id of the newest event the audit log holds, zero when it holds none - what a scenario remembers before
+    """ The id of the newest event in the audit log, zero when it contains none - what a scenario remembers before
     a sweep so it reads the alerts of that sweep alone.
     """
     engine = get_database_engine()

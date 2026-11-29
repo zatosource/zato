@@ -302,7 +302,7 @@ class TestEmailIMAPAuditToggle:
 
         page.evaluate('$("#create-div").dialog("close")')
 
-        # .. and a connection created with the default carries it into the edit dialog.
+        # .. and a connection created with the default keeps it in the edit dialog.
         conn_name = _Test_Name_Prefix + 'defaults'
         _create_imap_connection(page, base_url, conn_name, imap_test_server.host, imap_test_server.port)
 

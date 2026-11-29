@@ -32,7 +32,7 @@ if 0:
 # The topic of the workload, which has a pull subscriber and a push subscriber.
 Topic_Name = 'iam.user.created'
 
-# How many messages one push batch holds, which is how many copies one fault may repeat at most.
+# How many messages one push batch contains, which is how many copies one fault may repeat at most.
 Push_Batch_Size = 50
 
 # How many clients publish at the same time.

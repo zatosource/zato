@@ -1,6 +1,6 @@
 // Wizard kit - card summaries and the review step renderer.
 //
-// Every card on a wizard step may carry a one-line summary of what is
+// Every card on a wizard step may have a one-line summary of what is
 // currently configured, recomputed from the form each time a micro-form
 // closes. The review step renders the same data as grouped rows, each
 // group with an Edit link that jumps back to the step the answers came
@@ -211,7 +211,7 @@ kit.review.setup = function(wizard) {
 // ////////////////////////////////////////////////////////////////////////
 
     // Renders the review step from a list of groups. A group is
-    // {label, step, rows}, each row a [key, value] pair, and may also carry:
+    // {label, step, rows}, each row a [key, value] pair, and may also have:
     //
     //   listRows - rows of one repeating kind, e.g. one per destination,
     //              shown before the rest of the group and scrolling once

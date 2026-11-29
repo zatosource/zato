@@ -64,7 +64,7 @@ def _build_backend() -> 'RuleSQLBackend':
     out = RuleSQLBackend.from_engine(engine)
 
     # .. and a new environment gains the alerting vocabulary and the default
-    # alert rules - a store that already holds them keeps what it has.
+    # alert rules - a store that already contains them keeps what it has.
     ensure_alerting_definitions(out)
 
     return out

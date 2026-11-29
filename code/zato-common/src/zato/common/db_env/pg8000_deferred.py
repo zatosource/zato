@@ -139,7 +139,7 @@ def _run_check(context:'any_') -> 'None':
 def read_deferred(self:'any_', last:'any_') -> 'Exception | None':
     """ Reads the reply to a pending begin, if there is one, and then the replies to the deferred statements in the order
     they were sent, up to and including the one of the context given, or all of them for None. Returns the first error
-    among them, once every reply up to there was read, so that the socket holds no reply of a statement read already.
+    among them, once every reply up to there was read, so that the socket has no reply of a statement read already.
     """
     first_error:'Exception | None' = None
 

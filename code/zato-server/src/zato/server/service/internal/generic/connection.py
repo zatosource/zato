@@ -78,7 +78,7 @@ extra_delete_attrs = ['type_']
 
 _health_check = HTTP_SOAP.HealthCheck
 
-# The generic connection types that carry a health check job, each with the connection type its job links back to
+# The generic connection types that have a health check job, each with the connection type its job links back to
 _health_check_link_types = {
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_FHIR: SchedulerLink.ConnType.FHIR_Outgoing,
 }
@@ -132,7 +132,7 @@ def on_mllp_outgoing_create_edit(service:'Service', data:'Bunch', model:'any_', 
 
 # ################################################################################################################################
 
-# The generic connection types that carry the queue switch and the DLQ settings
+# The generic connection types that have the queue switch and the DLQ settings
 _delivery_settings_types = (
     COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA,
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP,
@@ -264,7 +264,7 @@ skip_simple_type = {
     # arrive as an integer and encryption works only with text.
     'secret',
 
-    # Discord IDs are snowflakes, all-digit text with more digits than a JavaScript number holds exactly
+    # Discord IDs are snowflakes, all-digit text with more digits than a JavaScript number represents exactly
     'default_channel_id',
 
     # Kafka fields that are text even when they look like a number, a boolean or JSON - acks of `1` or `0`
@@ -501,7 +501,7 @@ class _CreateEdit(_BaseService):
                 before_snapshot = get_model_snapshot(model)
 
                 # File transfer schedules are managed on their own screen so an edit of the connection
-                # itself must not lose them - the connection's edit form does not carry them.
+                # itself must not lose them - the connection's edit form does not include them.
                 if data.get('type_') in FileTransfer.ConnTypeList:
                     model_opaque = parse_instance_opaque_attr(model)
                     if stored_schedules := model_opaque.get(FileTransfer.Scheduler.Schedules_Field):
@@ -509,7 +509,7 @@ class _CreateEdit(_BaseService):
                         conn.opaque[FileTransfer.Scheduler.Schedules_Field] = stored_schedules
 
                 # A connection that alerts keeps the alert settings the edit did not send, and its health check
-                # job ID must not be lost to an edit that does not carry it, e.g. one that enmasse runs.
+                # job ID must not be lost to an edit that does not include it, e.g. one that enmasse runs.
                 if data.type_ in conn_type_to_alert_type:
                     model_opaque = parse_instance_opaque_attr(model)
                     self._apply_alert_settings(data, conn, model_opaque)
@@ -522,7 +522,7 @@ class _CreateEdit(_BaseService):
                             conn.opaque[_health_check.Field_Job_ID] = previous_job_id
 
                 # The audit export's payload flag is set through enmasse only and has no field in the Dashboard,
-                # so an edit that does not carry it keeps what was stored.
+                # so an edit that does not include it keeps what was stored.
                 if _audit_export_payload_field not in data:
                     model_opaque = parse_instance_opaque_attr(model)
                     if stored_payload_flag := model_opaque.get(_audit_export_payload_field):
@@ -562,7 +562,7 @@ class _CreateEdit(_BaseService):
                     secret = cast_('str', secret)
                 conn.secret = secret
 
-                # The config event published below carries the secret the same way an edit's event does,
+                # The config event published below contains the secret the same way an edit's event does,
                 # otherwise the connection wrapper would be built without one until the first edit.
                 data['secret'] = secret
 

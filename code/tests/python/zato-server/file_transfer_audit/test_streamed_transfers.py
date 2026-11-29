@@ -118,7 +118,7 @@ _protocols = [
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
     engine = get_database_engine()
 
@@ -372,7 +372,7 @@ def test_a_download_writes_the_local_file_and_one_event(download_path:'str', pro
         conn = protocol.new_connection(client, should_store_content=True)
         conn.download_file(protocol.remote_path, download_path)
 
-        # The local file holds the bytes as they were on the server ..
+        # The local file contains the bytes as they were on the server ..
         with open(download_path, 'rb') as downloaded:
             assert downloaded.read() == _file_content
 

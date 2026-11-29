@@ -409,7 +409,7 @@ class HandleConcurrentDispatch(TestCase):
     """
 
     def test_tools_call_response_carries_no_session_id(self) -> 'None':
-        """ A tools/call response carries no session ID even when another
+        """ A tools/call response has no session ID even when another
         request runs on the same handler during its service invocation.
         """
 
@@ -456,7 +456,7 @@ class HandleConcurrentDispatch(TestCase):
         body = mcp_response.body
         self.assertIn('result', body)
 
-        # .. and per the spec only initialize responses carry a session ID.
+        # .. and per the spec only initialize responses have a session ID.
         self.assertIsNone(mcp_response.session_id)
 
     def test_interleaved_initialize_responses_carry_their_own_session_ids(self) -> 'None':
@@ -499,7 +499,7 @@ class HandleConcurrentDispatch(TestCase):
         raw = dumps(initialize_request)
         initialize_response = handler.handle_raw_request(raw, _test_identity)
 
-        # .. both initialize responses must carry session IDs ..
+        # .. both initialize responses must include session IDs ..
         interleaved_response = interleaved_responses[0]
         self.assertIsNotNone(interleaved_response.session_id)
         self.assertIsNotNone(initialize_response.session_id)

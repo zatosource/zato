@@ -128,7 +128,7 @@ def resend(event:'StoredEvent', send:'callable_', audit_log:'AuditLog', cid:'str
     """
     require_event_type(event, AuditEvent.Message_Sent, 'resent')
 
-    # A row written before the resend existed carries neither the recipients as they were given
+    # A row written before the resend existed has neither the recipients as they were given
     # nor what framed the body.
     for key in (Key_Recipients, Key_Headers, Key_Is_HTML, Key_Charset, Key_Is_RFC2231):
         if key not in event.details:

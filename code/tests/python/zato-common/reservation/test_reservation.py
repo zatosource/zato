@@ -38,7 +38,7 @@ class ModuleCtx:
     Process_Count = 32
     Ports_Per_Process = 20
 
-    # How long a process that holds a reservation may take to report it or to exit, in seconds
+    # How long a process that has a reservation may take to report it or to exit, in seconds
     Process_Timeout = 60
 
     # The purpose and the prefix of the reservations of the tests
@@ -64,7 +64,7 @@ def reservation_dir(tmp_path:'any_', monkeypatch:'any_') -> 'str':
 # ################################################################################################################################
 
 def _start_holder(*arguments:'str') -> 'Popen[str]':
-    """ Starts a process that holds reservations until its standard input is closed.
+    """ Starts a process that keeps reservations until its standard input is closed.
     """
     command = [sys.executable, ModuleCtx.Holder_Path, *arguments]
 
@@ -112,7 +112,7 @@ def test_concurrent_processes_receive_distinct_ports() -> 'None':
         process = _start_holder('ports', port_count, ModuleCtx.Purpose)
         processes.append(process)
 
-    # .. and holds them while the others report theirs ..
+    # .. and keeps them while the others report theirs ..
     ports:'intlist' = []
 
     for process in processes:
@@ -153,7 +153,7 @@ def test_port_of_killed_process_is_released() -> 'None':
 # ################################################################################################################################
 
 def test_name_of_live_process_is_live() -> 'None':
-    """ A name that a process that runs holds is live, and it ceases to be once the process exits.
+    """ A name reserved by a process that runs is live, and it ceases to be once the process exits.
     """
     process = _start_holder('name', ModuleCtx.Name_Prefix)
 

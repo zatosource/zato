@@ -90,7 +90,7 @@ class TypedOrder(Service):
         shipping_weight = request.weight * request.quantity
         tags = ' '.join(request.tags)
 
-        # .. and the result is text throughout, which every channel carries the same way.
+        # .. and the result is text throughout, which every channel transmits the same way.
         result = {
             'order_id': request.order_id,
             'customer_name': request.customer_name,

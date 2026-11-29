@@ -49,7 +49,7 @@ _client = keycloak_oauth.Client_VSCode
 # The arguments the echo tool is called with
 _echo_arguments = {'invoice_id': 'INV-2026-0042'}
 
-# The columns of a row every record carries when they are set
+# The columns of a row every record includes when they are set
 _compared_columns = ('cid', 'cid_sequence', 'source', 'event_type', 'object_name', 'msg_id', 'correl_id', 'ext_client_id',
     'endpoint', 'sub_key', 'size', 'priority', 'outcome', 'application_outcome', 'classification', 'status',
     'duration_ms')
@@ -124,7 +124,7 @@ def _flatten(prefix:'str', value:'any_', out:'anydict') -> 'None':
 # ################################################################################################################################
 
 def _assert_record_matches_row(record:'anydict', row:'anydict') -> 'None':
-    """ One record carries its row's columns, attrs and time, and names its event.
+    """ One record contains its row's columns, attrs and time, and names its event.
     """
     attributes = record['attributes']
 

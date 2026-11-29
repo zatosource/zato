@@ -7,10 +7,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The negative acknowledgment codes an MLLP channel alerts on - the text a person types, `AR, CR`, parsed
-# into HL7 acknowledgment codes, and the count of a channel's acks that carry one of them. The codes are the
-# ones an MSA segment carries in MSA-1 - `AE` and `CE` say the service failed to process the message, `AR`
+# into HL7 acknowledgment codes, and the count of a channel's acks that have one of them. The codes are the
+# ones an MSA segment has in MSA-1 - `AE` and `CE` say the service failed to process the message, `AR`
 # and `CR` that the message was rejected - and nothing else is a code here, since a positive ack never
-# carries an application outcome. The collector does not know the codes, it counts a channel's acks per
+# contains an application outcome. The collector does not know the codes, it counts a channel's acks per
 # code under the same key the SOAP faults use, and the sweep turns those counts into the one number the
 # Negative_Acks rule reads, with the codes in force for that channel - its own or the rule's default - right
 # before the rule matches.
@@ -46,7 +46,7 @@ Ack_Code_Commit_Reject      = 'CR'
 
 negative_ack_codes = (Ack_Code_Application_Error, Ack_Code_Application_Reject, Ack_Code_Commit_Error, Ack_Code_Commit_Reject)
 
-# The key a fact carries the matching counts under - by code, e.g. {'AE': 2, 'AR': 1}
+# The key a fact stores the matching counts under - by code, e.g. {'AE': 2, 'AR': 1}
 Ack_Code_Counts_Key = 'ack_code_counts'
 
 # The key of a fact the sweep derives from the counts
@@ -82,7 +82,7 @@ def parse_ack_codes(text:'str') -> 'strlist':
 # ################################################################################################################################
 
 def count_matching_acks(ack_counts:'strintdict', codes:'strlist') -> 'strintdict':
-    """ The counts of the acks that carry one of the codes, by code - an ack is matched by the code its MSA
+    """ The counts of the acks that have one of the codes, by code - an ack is matched by the code its MSA
     segment carried, so a channel naming `AR` counts `AR` acks and no others.
     """
 

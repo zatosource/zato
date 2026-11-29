@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# MCP tool names carry dots but the chat completions API only accepts word characters in function
+# MCP tool names contain dots but the chat completions API only accepts word characters in function
 # names, so tools travel to the model with this separator in place of each dot and back again.
 _dot_replacement = '__'
 

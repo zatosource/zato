@@ -1809,7 +1809,7 @@ class MCPTestAllowListB(Service):
     def test_mcp_concurrent_edit_via_ui_and_api(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Creates a gateway via UI, edits its url_path via the API, refreshes the UI page,
         asserts the new url_path is displayed in the table, then edits via UI again
-        to confirm the edit form carries the values the API saved.
+        to confirm the edit form has the values the API saved.
         """
 
         page = logged_in_page

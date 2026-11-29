@@ -61,7 +61,7 @@ class ModuleCtx:
     Ready_Condition = 'Ready'
     Condition_True = 'True'
 
-    # The subdirectory of the logs of a test that holds the output of each followed container
+    # The subdirectory of the logs of a test that contains the output of each followed container
     Followed_Dir = 'followed'
 
 # ################################################################################################################################
@@ -189,7 +189,7 @@ def _get_moment(line:'FollowedLine') -> 'float':
 # ################################################################################################################################
 
 def _is_ready(pod:'anydict') -> 'bool':
-    """ Returns whether the Ready condition of a pod holds.
+    """ Returns whether the Ready condition of a pod is true.
     """
     status = pod['status']
     conditions = status.get('conditions', [])

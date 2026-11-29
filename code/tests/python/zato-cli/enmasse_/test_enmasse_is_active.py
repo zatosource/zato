@@ -108,7 +108,7 @@ def session() -> 'any_':
         session_factory = sessionmaker(bind=engine)
         session = session_factory()
 
-        # The LLM definition carries an API key the importer encrypts through the session's crypto manager
+        # The LLM definition has an API key the importer encrypts through the session's crypto manager
         session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
 
         seed_config_objects(session, [Service(None, _service_name, True, 'enmasse.is_active.Service', False)])

@@ -258,7 +258,7 @@ class ConfigLoader:
             if channel.get('http_accept') is None:
                 channel['http_accept'] = ''
 
-            # REST and SOAP channels carry the queue switch, the retry and DLQ settings and the static queue response,
+            # REST and SOAP channels have the queue switch, the retry and DLQ settings and the static queue response,
             # at their defaults for a channel written before the settings existed, such as the ones a new environment is created with.
             if channel['transport'] in http_soap_inbound_types:
                 apply_delivery_defaults(channel)

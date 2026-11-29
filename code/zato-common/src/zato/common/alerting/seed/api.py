@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The default alerting definitions a new environment starts with - the `alerting`
 # vocabulary the builder's completion menus speak and one ruleset per connection
 # type the sweep matches facts through. Everything is seeded idempotently, each
-# definition by its own name: a store that already holds one of them, published
+# definition by its own name: a store that already has one of them, published
 # or not, keeps what it has, so nothing a person edited or archived ever comes
 # back on its own, and an environment created before a type existed gains
 # only the missing rulesets.
@@ -58,14 +58,14 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The comment the first version of each seeded definition carries.
+# The comment the first version of each seeded definition has.
 _seed_comment = 'The alerting definitions a new environment starts with'
 
-# The comment an upgrade version carries when a newer release ships definitions
+# The comment an upgrade version has when a newer release ships definitions
 # an existing environment does not hold yet.
 _upgrade_comment = 'New default alerting definitions gained on upgrade'
 
-# A term that is neither deprecated nor otherwise marked carries no status.
+# A term that is neither deprecated nor otherwise marked has no status.
 _no_status = ''
 
 # The audit sources a rule may narrow itself to - the value list behind `alert.source`.
@@ -108,7 +108,7 @@ _outcome_actions = [
     'publish-to-topic',
 ]
 
-# The severities an outcome may carry - the value list behind `outcome.severity`.
+# The severities an outcome may have - the value list behind `outcome.severity`.
 _outcome_severities = [
     'info',
     'warning',
@@ -182,7 +182,7 @@ default_rulesets = [
 
 def _term(name:'str', type_:'str', phrase:'str', *, values:'list[str] | None'=None) -> 'anydict':
     """ One vocabulary attribute - the name rules use, the type that decides which comparators fit
-    and the phrase every screen speaks it with. A choice term also carries its legal values.
+    and the phrase every screen speaks it with. A choice term also has its legal values.
     """
     out:'anydict' = {'name': name, 'type': type_, 'phrase': phrase, 'status': _no_status}
 
@@ -301,7 +301,7 @@ def build_ruleset_document(ruleset_name:'str', zrules_contents:'str') -> 'anydic
         if full_name in documents:
             documents[full_name]['is_active'] = False
 
-    # Every rule carries the type's Use LLM answer, on out of the box - the LLM explains
+    # Every rule has the type's Use LLM answer, on out of the box - the LLM explains
     # the alerts as soon as the default LLM connection is pointed at a real model
     for rule_document in documents.values():
         rule_document[Explain_With_LLM_Key] = True
@@ -313,7 +313,7 @@ def build_ruleset_document(ruleset_name:'str', zrules_contents:'str') -> 'anydic
 # ################################################################################################################################
 
 def _exists(backend:'RuleSQLBackend', name:'str', object_type:'str') -> 'bool':
-    """ Whether the store already holds one seeded definition, under the name and the kind
+    """ Whether the store already has one seeded definition, under the name and the kind
     it is created with. Archived ones count too - what was put aside on purpose stays that way.
     """
     candidates = backend.definitions.list(object_type=object_type, include_inactive=True, search_text=name)
@@ -567,7 +567,7 @@ def _upgrade_ruleset(backend:'RuleSQLBackend', ruleset_name:'str', zrules_conten
     # What the current document is missing, by each rule's full name ..
     missing = []
 
-    # .. and what it holds in a form other than the one shipping now.
+    # .. and what it stores in a form other than the one shipping now.
     differing = []
 
     for full_name, shipped_document in shipped_documents.items():
@@ -576,7 +576,7 @@ def _upgrade_ruleset(backend:'RuleSQLBackend', ruleset_name:'str', zrules_conten
         elif documents[full_name] != shipped_document:
             differing.append(full_name)
 
-    # .. and what it still holds of the rules this release retired.
+    # .. and what it still stores of the rules this release retired.
     retired = [full_name for full_name in _retired_rule_full_names if full_name in documents]
 
     # Nothing missing, nothing differing and nothing retired means nothing to store, and the history stays unread
@@ -637,7 +637,7 @@ def _upgrade_ruleset(backend:'RuleSQLBackend', ruleset_name:'str', zrules_conten
 def ensure_alerting_definitions(backend:'RuleSQLBackend') -> 'None':
     """ Gives an environment the alerting vocabulary and the default alert rulesets.
 
-    Each one is looked up by its own name and kind, so a store that already holds
+    Each one is looked up by its own name and kind, so a store that already has
     some of them gains only what is missing, and anything a person edited themselves
     is never touched.
     """

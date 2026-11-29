@@ -62,7 +62,7 @@ class TestAPIPortalAdminView:
         # .. sign in to the portal with the environment's admin credentials ..
         portal_login(page, portal_url, Admin_Username, password)
 
-        # .. the admin document carries every active endpoint - the secured typed one
+        # .. the admin document contains every active endpoint - the secured typed one
         # and the open prestarted one alike ..
         def has_all_active_paths(spec:'anydict') -> 'bool':
             out = {Path_Typed, Path_Prestarted} <= spec_paths(spec)

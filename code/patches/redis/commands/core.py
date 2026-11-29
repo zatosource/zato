@@ -3733,7 +3733,7 @@ class BasicKeyCommands(CommandsProtocol):
         is reached; a ``timeout`` of ``0`` blocks indefinitely. With ``COUNT``
         the command unblocks once at least one element is available and moves
         ``min(count, available)``; with ``EXACTLY`` it blocks until the source
-        holds at least ``count`` elements, then moves exactly ``count``
+        contains at least ``count`` elements, then moves exactly ``count``
         atomically. On timeout ``None`` is returned and nothing is moved.
 
         As with ``lmovem``, ``ordering`` (OBO or BULK) is required whenever

@@ -114,7 +114,7 @@ where r.event_count is distinct from s.event_count
 
 def _insert_events(audit_log:'AuditLog', count:'int', age_days:'int') -> 'intlist':
     """ Writes events with a body and an attribute each, which are the given number of days old - recent events through
-    the audit log and older ones as a seed that carries their past time.
+    the audit log and older ones as a seed that retains their past time.
     """
     out:'intlist' = []
 

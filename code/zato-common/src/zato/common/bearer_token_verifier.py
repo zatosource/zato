@@ -46,7 +46,7 @@ JWT_Algorithm = 'RS256'
 JWKS_Cache_TTL = 3600
 
 # How often one JWKS URL may be fetched, in seconds. This applies to the first fetch and to a
-# refetch for a key ID the cached document does not carry alike, since the key ID is whatever the
+# refetch for a key ID the cached document does not contain alike, since the key ID is whatever the
 # token being verified says it is. A key the issuer has rotated to is therefore picked up within
 # this many seconds, which is why it is far shorter than JWKS_Cache_TTL.
 JWKS_Fetch_Interval = 60
@@ -108,7 +108,7 @@ def build_verify_config(sec_def:'stranydict') -> 'BearerTokenVerifyConfig':
     out.security_id = sec_def['id']
     out.sec_def_name = sec_def['name']
 
-    # Static definitions carry the exact expected token - it lives in the password column,
+    # Static definitions have the exact expected token - it lives in the password column,
     # while definitions created before it moved there keep it in the opaque attributes.
     static_token = sec_def.get('static_token') or ''
     if (not static_token) and sec_def.get('is_static_token'):
@@ -196,7 +196,7 @@ class BearerTokenVerifier:
         ) -> 'BearerTokenVerifyResult':
         """ Verifies a token against one definition and says why it was refused if it was.
         """
-        # Static definitions carry the exact expected token ..
+        # Static definitions have the exact expected token ..
         if config.static_token:
             out = self._verify_static(cid, channel_name, token, config)
             return out
@@ -394,7 +394,7 @@ class BearerTokenVerifier:
         document = self._get_jwks_document(jwks_url, force_refetch=False)
         key = self._find_key(document, key_id)
 
-        # .. a key ID the document does not carry may mean the issuer has rotated its keys, so the
+        # .. a key ID the document does not contain may mean the issuer has rotated its keys, so the
         # .. document is fetched again - within the limit that _get_jwks_document keeps.
         if key is None:
             document = self._get_jwks_document(jwks_url, force_refetch=True)
@@ -432,7 +432,7 @@ class BearerTokenVerifier:
                 return cached_document
 
         # .. the document has to come over the network, which is what the interval limits - it is
-        # .. what a caller can drive, both through a key ID that no cached document carries and
+        # .. what a caller can drive, both through a key ID that no cached document contains and
         # .. through a URL that never answers, since neither of those two ever fills the cache ..
         fetch_key = _jwks_fetch_key_prefix + jwks_url
 

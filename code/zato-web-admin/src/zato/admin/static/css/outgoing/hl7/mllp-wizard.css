@@ -3,7 +3,7 @@
  *
  * Everything the wizard shares with other wizards - the card, the step
  * strip, the toggle rows, the live check, the review, the footer and the
- * popover micro-forms - comes from shared/wizard-kit.css. This file holds
+ * popover micro-forms - comes from shared/wizard-kit.css. This file contains
  * only what is MLLP's own.
  */
 
@@ -42,7 +42,7 @@
     flex: 0 0 var(--mllp-outconn-wizard-row-input-width);
 }
 
-/* The name field holds only its label and input rather than stretching
+/* The name field contains only its label and input rather than stretching
    across the row, so the Active switch sits right after the input instead
    of at the row's far edge. Its width is said outright - sized to content,
    the field would not count the input's fixed flex basis and would come

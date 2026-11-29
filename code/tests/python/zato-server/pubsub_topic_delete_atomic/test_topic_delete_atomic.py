@@ -210,7 +210,7 @@ class TestNoRowsRemainAfterConcurrentPublishAndDelete:
 
 class TestNoDanglingSubReferenceAfterConcurrentSubscribeAndDelete:
     """ Gap B: concurrent subscribe during delete must not leave dangling references
-    where a subscriber still holds a subscription row for the deleted topic.
+    where a subscriber still has a subscription row for the deleted topic.
     """
 
     def test_02_no_dangling_sub_reference_after_concurrent_subscribe_and_delete(self, zato_server:'any_') -> 'None':
@@ -245,7 +245,7 @@ class TestNoDanglingSubReferenceAfterConcurrentSubscribeAndDelete:
         time.sleep(_settle_time)
 
         # .. verify: no subscription rows remain for the deleted topic - the same table
-        # .. holds both directions, so an empty subscriber list means no dangling references ..
+        # .. stores both directions, so an empty subscriber list means no dangling references ..
         subscribers = pubsub_db.get_topic_subscribers(_topic_target)
         assert subscribers == [], f'Dangling references to {_topic_target}: {subscribers}'
 

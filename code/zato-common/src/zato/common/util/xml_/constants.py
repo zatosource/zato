@@ -70,7 +70,7 @@ class TokenType:
     Base64Binary = 'http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary'
 
     # SAML Token Profile 1.1 - SAML20 names the token type of a SAML 2.0 assertion
-    # and SAML_ID says a KeyIdentifier carries the assertion's ID.
+    # and SAML_ID says a KeyIdentifier contains the assertion's ID.
     SAML20  = 'http://docs.oasis-open.org/wss/oasis-wss-saml-token-profile-1.1#SAMLV2.0'
     SAML_ID = 'http://docs.oasis-open.org/wss/oasis-wss-saml-token-profile-1.1#SAMLID'
 

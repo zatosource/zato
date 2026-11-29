@@ -571,7 +571,7 @@ class MicrosoftFabricBase:
         The contents can be bytes, text or a list of dicts, which is written out as CSV.
         """
 
-        # Whatever we were given, the wire carries bytes ..
+        # Whatever we were given, the wire transmits bytes ..
         data = to_file_data(data)
 
         # .. first, create the file itself ..

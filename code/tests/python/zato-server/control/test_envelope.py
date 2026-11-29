@@ -37,7 +37,7 @@ def test_a_small_body_is_part_of_the_datagram(tmp_path:'Path') -> 'None':
     datagram = encode(message, body_dir)
     header, _ = split(datagram)
 
-    # No file holds the body ..
+    # No file contains the body ..
     assert 'path' not in header
     assert os.listdir(body_dir) == []
 

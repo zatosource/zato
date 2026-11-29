@@ -39,7 +39,7 @@ Receiver_Two = 'test.kafka.receiver.two'
 # The topic has this many partitions for the two channels to share
 Partition_Count = 6
 
-# How many messages each burst of the stream carries
+# How many messages each burst of the stream contains
 Burst_Size = 30
 
 # The receivers take this long over each message, so there are always messages in flight

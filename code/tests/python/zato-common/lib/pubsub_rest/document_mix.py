@@ -25,7 +25,7 @@ Lab_Result_Size     = 10_000
 Purchase_Order_Size = 100_000
 X12_Batch_Size      = 1_000_000
 
-# How many documents of each kind one cycle of the mix holds - receipts make up 40 percent of the traffic,
+# How many documents of each kind one cycle of the mix contains - receipts make up 40 percent of the traffic,
 # lab results 30 percent, purchase orders 20 percent and X12 batches 10 percent.
 _receipt_count        = 4
 _lab_result_count     = 3
@@ -280,7 +280,7 @@ def _new_x12_batch(index:'int') -> 'str':
 
 def get_document_mix() -> 'strlist':
     """ One cycle of the document mix - delivery receipts, lab results, purchase orders and X12 batches,
-    in the proportions of the traffic, interleaved so that every part of the cycle carries documents of each size.
+    in the proportions of the traffic, interleaved so that every part of the cycle contains documents of each size.
     """
     receipts:'strlist' = []
     lab_results:'strlist' = []

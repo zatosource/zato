@@ -473,7 +473,7 @@ class URLData(PyURLData):
 
                             # Bearer token definitions keep their inbound verification fields
                             # in opaque attributes, so an edit may introduce keys that the
-                            # definition did not carry before, e.g. an audience added later on.
+                            # definition did not have before, e.g. an audience added later on.
                             elif sec_def_type == SEC_DEF_TYPE.OAUTH:
                                 if key in _oauth_inbound_keys:
                                     sec_def[key] = msg[key]
@@ -686,7 +686,7 @@ class URLData(PyURLData):
         """
         with self.url_sec_lock:
 
-            # As with API keys, the edit carries the definition itself
+            # As with API keys, the edit contains the definition itself
             _ = self._pop_old_sec_def(self.mtls_config, SEC_DEF_TYPE.MTLS, msg.old_name)
 
             self._update_mtls(msg.name, msg)
@@ -784,7 +784,7 @@ class URLData(PyURLData):
         """
         with self.url_sec_lock:
 
-            # A Kerberos definition keeps no secret of its own, so the edit carries all of it
+            # A Kerberos definition keeps no secret of its own, so the edit contains all of it
             _ = self._pop_old_sec_def(self.spnego_config, SEC_DEF_TYPE.SPNEGO, msg.old_name)
 
             self._update_spnego(msg.name, msg)
@@ -999,7 +999,7 @@ class URLData(PyURLData):
 
             channel_item[name] = msg.get(name)
 
-        # REST and SOAP channels carry the queue switch, the retry and DLQ settings and the static queue response,
+        # REST and SOAP channels have the queue switch, the retry and DLQ settings and the static queue response,
         # at their defaults for a channel written before the settings existed
         if channel_item['transport'] in http_soap_inbound_types:
             for name in Delivery_Fields + HTTP_SOAP.Retry.FieldList:
@@ -1029,7 +1029,7 @@ class URLData(PyURLData):
             channel_item['security_name'] = msg['security_name']
 
         # A message that does not mention security groups at all leaves the channel with the ones it
-        # already had - only an explicitly empty list clears them. The message never carries a context
+        # already had - only an explicitly empty list clears them. The message never has a context
         # of its own, so whatever groups apply are turned into one here.
         security_groups = msg.get('security_groups')
 

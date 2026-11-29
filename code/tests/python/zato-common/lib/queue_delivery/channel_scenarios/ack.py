@@ -101,7 +101,7 @@ class AckScenarios(ChannelScenarioBase):
         assert make_cid_public(invocation['cid']) == ack['cid'], invocation
         assert invocation['method'] == self.t.request_method, invocation
         assert invocation['path'] == self.t.url_paths[Channel_Orders], invocation
-        # The channel lets query parameters override path ones, so the service's params carry both, as on a direct run
+        # The channel lets query parameters override path ones, so the service's params contain both, as on a direct run
         expected_params = dict(self.t.path_params_of(Order_ID))
         expected_params.update(_caller_params)
 
@@ -166,7 +166,7 @@ class AckScenarios(ChannelScenarioBase):
         assert answer['is_ok'] is True
         assert answer['echo'] == Order_ID
 
-        # The response carries the full cid, the one the service ran under
+        # The response has the full cid, the one the service ran under
         received = get_received(client)
         assert len(received) == 1
 

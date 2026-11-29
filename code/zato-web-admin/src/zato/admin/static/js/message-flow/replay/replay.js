@@ -32,7 +32,7 @@ replay.config = {
     // span was
     autoPlayDurationMs: 6000,
 
-    // Each event holds the auto-play clock for at least this long, so two
+    // Each event occupies the auto-play clock for at least this long, so two
     // events of the same millisecond still read one after another, and the
     // clock runs this much past the last event before the pass is over
     eventBeat: 0.6,
@@ -277,7 +277,7 @@ replay.onJourney = function() {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The canvas holds no drawing - a hint, a spinner - so there is nothing to play
+// The canvas contains no drawing - a hint, a spinner - so there is nothing to play
 // and no bar to hold it
 replay.onCleared = function() {
     replay.disarm();

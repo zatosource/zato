@@ -64,7 +64,7 @@ message_table = Table('pubsub_message', metadata,
     Column('payload_dropped', Boolean, nullable=False, server_default=false()),
     Column('payload_encrypted', Boolean, nullable=False),
 
-    # Whether the payload is stored as the Base64 of its UTF-8 bytes, because it holds a NUL character, which text cannot hold
+    # Whether the payload is stored as the Base64 of its UTF-8 bytes, because it contains a NUL character, which text cannot hold
     Column('payload_base64', Boolean, nullable=False, server_default=false()),
 
     # The CRC-32 of the payload as published, before any encryption, by which a publication repeated

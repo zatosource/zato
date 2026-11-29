@@ -25,7 +25,7 @@ Unmapped = 'urn:zato:hl7v2:extension/unmapped'
 # ################################################################################################################################
 
 def _unmapped_urls(resource:'dict') -> 'list':
-    """ The unmapped-field extension URLs a resource carries.
+    """ The unmapped-field extension URLs a resource contains.
     """
     out = []
 
@@ -114,7 +114,7 @@ class TestORCRequester:
 # ################################################################################################################################
 
 class TestOBXAttachment:
-    """ An encapsulated OBX in a result carries its creation time and who produced it.
+    """ An encapsulated OBX in a result has its creation time and who produced it.
     """
 
     def test_attachment_creation_and_performers(self) -> 'None':

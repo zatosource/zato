@@ -48,7 +48,7 @@ ODataGrammar.from_file(os.path.join(ABNF_Dir, 'odata-aggregation-abnf.txt'))
 
 class _CapturingResponse:
     """ The canned response the capturing session hands back - just enough of the
-    requests response surface for the client to carry on.
+    requests response surface for the client to continue.
     """
     def __init__(self):
         self.status_code = OK

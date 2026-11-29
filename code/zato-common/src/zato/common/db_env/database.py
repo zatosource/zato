@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The Zato database, which holds the tables of publish/subscribe, of the audit log, of the shared objects,
+# The Zato database, which contains the tables of publish/subscribe, of the audit log, of the shared objects,
 # of the rule engine and of analytics. The Zato_Database_* variables select it.
 
 # Zato

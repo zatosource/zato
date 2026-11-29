@@ -61,7 +61,7 @@ Reprocess_Error = 'The target service is still down'
 # ################################################################################################################################
 
 class ServerStub:
-    """ Stands in for the server the reprocess service runs on - it holds the channels
+    """ Stands in for the server the reprocess service runs on - it has the channels
     live requests are dispatched through and remembers what their services were invoked with.
     """
 

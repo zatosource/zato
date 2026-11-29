@@ -200,7 +200,7 @@ def _run_message_details_flow(backend:'SQLPubSubBackend') -> 'None':
 # ################################################################################################################################
 
 def _run_topic_operations_flow(backend:'SQLPubSubBackend') -> 'None':
-    """ Renaming a topic carries its messages, deliveries and subscriptions over,
+    """ Renaming a topic keeps its messages, deliveries and subscriptions,
     and deleting a topic removes all three.
     """
     delete_all_rows()

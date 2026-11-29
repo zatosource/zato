@@ -42,7 +42,7 @@ _actor = 'enmasse'
 # The keys of an alert_rules entry that are not screen values
 _entry_meta_keys = ('type', 'is_active')
 
-# The YAML's notification keys mapped to the extra keys the sweep job carries -
+# The YAML's notification keys mapped to the extra keys the sweep job has -
 # the YAML speaks the screen's vocabulary, so email addressing says email
 # rather than the extra's own default_to and from.
 yaml_to_extra = {
@@ -102,7 +102,7 @@ class AlertConfigImporter:
     def sync_alert_rules(self, rule_list:'anylist', backend:'RuleSQLBackend | None'=None) -> 'listtuple':
         """ Synchronizes alert rule configuration from YAML with the rule store.
 
-        Each entry names its type and carries screen-shaped values - the shared
+        Each entry names its type and has screen-shaped values - the shared
         config_map helpers turn them into rule document updates, and only a document
         that actually changed is stored and published, so imports stay idempotent.
         """

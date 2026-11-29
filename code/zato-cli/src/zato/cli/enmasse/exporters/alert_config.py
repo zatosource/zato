@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The extra keys the sweep job carries mapped to the YAML's own notification keys -
+# The extra keys the sweep job has mapped to the YAML's own notification keys -
 # the reverse of what the importer applies, so an export re-imports without changes.
 extra_to_yaml = {
     Alerting.Extra_Slack_Webhook:    'slack_webhook',
@@ -96,7 +96,7 @@ class AlertConfigExporter:
 # ################################################################################################################################
 
     def export_notifications(self, session:'SASession') -> 'anydict':
-        """ Exports the notification targets the sweep job's extra holds, keyed
+        """ Exports the notification targets the sweep job's extra contains, keyed
         by the YAML's own names - a target never filled in is left out entirely.
         """
         logger.info('Exporting alert notification targets')

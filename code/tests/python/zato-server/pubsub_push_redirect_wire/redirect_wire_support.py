@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # What the tests of the follow loop deliver with - a message of a subscription, the outgoing REST connection
-# of its endpoint as the config store holds it, and the responses that redirect a push.
+# of its endpoint as the config store stores it, and the responses that redirect a push.
 
 # stdlib
 from http.client import TEMPORARY_REDIRECT
@@ -116,7 +116,7 @@ def redirect_to(location:'str', status:'int'=TEMPORARY_REDIRECT, **kwargs:'any_'
 # ################################################################################################################################
 
 class _OutconnItem:
-    """ An outgoing REST connection as the config store holds it, with its address and its connection.
+    """ An outgoing REST connection as the config store stores it, with its address and its connection.
     """
 
     def __init__(self, base:'str', path:'str', conn:'HTTPSOAPWrapper') -> 'None':

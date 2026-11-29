@@ -248,7 +248,7 @@ def set_custom_fields(page:'Page', field_names:'strlist') -> 'None':
 # ################################################################################################################################
 
 def get_custom_fields_text(page:'Page') -> 'str':
-    """ What the editor of the custom fields holds.
+    """ What the editor of the custom fields contains.
     """
     focus_card(page, Custom_Key)
 

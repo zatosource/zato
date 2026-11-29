@@ -56,7 +56,7 @@ _kind_codes = 'codes'
 _kind_mappings = 'mappings'
 
 # A yaml file is edited here as text and read by whatever component named it,
-# not through self.config, so what it holds is not counted the way an ini file is
+# not through self.config, so what it contains is not counted the way an ini file is
 _kind_yaml = 'yaml'
 _yaml_suffixes = ('.yaml', '.yml')
 
@@ -127,7 +127,7 @@ def _get_project_directory_list(project_root:'str') -> 'strlist':
 # ################################################################################################################################
 
 def _read_content_info(content:'str') -> 'ContentInfo':
-    """ What a file holds, that is, the kind of file it is, how many sections it has and how many
+    """ What a file contains, that is, the kind of file it is, how many sections it has and how many
     entries there are under them. Counting stops at the first line that reads as neither, just as
     the reader of the file stops at it, and such a file is of no kind at all until that line is
     seen to. A section written in double brackets belongs to the one above it. A file with a codes
@@ -148,7 +148,7 @@ def _read_content_info(content:'str') -> 'ContentInfo':
 
         line = line.strip()
 
-        # Empty lines and comments say nothing about what the file holds ..
+        # Empty lines and comments say nothing about what the file contains ..
         if not line:
             continue
 

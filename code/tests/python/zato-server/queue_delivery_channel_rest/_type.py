@@ -102,7 +102,7 @@ Request_Method = 'POST'
 
 _content_type_json = CONTENT_TYPE['JSON']
 
-# The element only a hooked service's response carries
+# The element only a hooked service's response contains
 _hook_text_key = 'text'
 
 # ################################################################################################################################

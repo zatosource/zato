@@ -30,7 +30,7 @@ if 0:
 
 logger = logging.getLogger(__name__)
 
-# Fields exported only when they carry a value
+# Fields exported only when they have a value
 OUTGOING_OPTIONAL_FIELDS = [
     'tls_ca_certs_file',
     'proto_path',

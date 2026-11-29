@@ -251,7 +251,7 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
 # ################################################################################################################################
 
     def _check_credentials(self, record:'stranydict', expected:'stranydict', version:'str') -> 'None':
-        """ Checks that the operation carries the expected credential elements, faulting otherwise.
+        """ Checks that the operation contains the expected credential elements, faulting otherwise.
         """
         operation = get_body(record['envelope'])[0]
 
@@ -280,7 +280,7 @@ class _Server(ClientDisconnectServer, ThreadingHTTPServer):
             response.namespace = namespace
         response.status = 'ok'
 
-        # An MTOM response carries a binary field the client resolves back into bytes.
+        # An MTOM response contains a binary field the client resolves back into bytes.
         attachment = config.get('respond_attachment')
         if attachment is not None:
             response.document = attachment

@@ -22,7 +22,7 @@ var rulesetsView = {
         // {label, onRun(ruleKey, target)} with an optional isShown(rule)
         ruleActions: [],
 
-        // The class the action links carry - the host's own link face, so they look
+        // The class the action links have - the host's own link face, so they look
         // like every other link on its screens
         ruleActionClass: 'link',
 
@@ -66,7 +66,7 @@ var rulesetsView = {
 
 // ////////////////////////////////////////////////////////////////////////
 
-    // The name a ruleset goes by on the screen, from the labels the model holds
+    // The name a ruleset goes by on the screen, from the labels the model contains
     displayName: function(name) {
         return rulesetsModel.displayName(name);
     },

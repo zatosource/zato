@@ -419,7 +419,7 @@ def _run_attempts(backend:'SQLPubSubBackend') -> 'None':
     finally:
         del os.environ[Env_Pull_Lease_Seconds]
 
-    # .. so the second copy carries the second attempt and the same values otherwise.
+    # .. so the second copy has the second attempt and the same values otherwise.
     assert first['msg_id'] == result.msg_id
     assert first['delivery_attempt'] == 1
     assert second['delivery_attempt'] == 2

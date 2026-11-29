@@ -105,7 +105,7 @@ class SMBClient:
         # Added for API completeness
         self.is_connected = True
 
-        # A client of a connection that was deleted or edited never logs on again. A run that still holds it
+        # A client of a connection that was deleted or edited never logs on again. A run that still has it
         # then fails at once, instead of logging on with credentials that the connection no longer has.
         self.is_deleted = False
 

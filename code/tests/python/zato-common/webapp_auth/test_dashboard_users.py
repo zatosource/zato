@@ -47,7 +47,7 @@ _external_username = 'external.user@example.com'
 # A stored value that is not in the pbkdf2 format.
 _unusable_password_marker = '!' + CryptoManager.generate_hex_string(32)
 
-# The iteration count the test hashes carry.
+# The iteration count the test hashes have.
 _test_iterations = 1000
 
 # The one algorithm the Dashboard stores its passwords with.
@@ -93,7 +93,7 @@ def engine() -> 'iterator_[Engine]':
     """ An engine over a new PostgreSQL database holding the Dashboard's users - one able to sign in, one disabled.
     """
 
-    # Build the hashes the rows carry ..
+    # Build the hashes the rows contain ..
     admin_hash    = _django_hash(_admin_password)
     disabled_hash = _django_hash(_admin_password)
 

@@ -154,7 +154,7 @@
         var last_inside = new Date(end.getTime() - 1000);
         var end_date = kit.time_scrub._format_date(last_inside);
 
-        // Whole days carry no time of day worth writing out
+        // Whole days have no time of day worth writing out
         if (kit.time_scrub._is_day_start(start) && kit.time_scrub._is_day_start(end)) {
 
             // One day is its date

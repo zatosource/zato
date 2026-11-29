@@ -64,7 +64,7 @@ _target_table = Table('copy_target', _metadata,
 _value_columns = ('event_id', 'attempt', 'priority', 'kind', 'data', 'content', 'is_final', 'score', 'created_at',
     'local_time', 'event_time', 'amount')
 
-# Numbers a NUMERIC(20, 6) column holds - integers, fractions, values on and off the boundaries of
+# Numbers a NUMERIC(20, 6) column stores - integers, fractions, values on and off the boundaries of
 # its base 10000 digits, and values with more decimal places than the column keeps.
 _amounts = [0, 1, -1, 10_000, 100_000_000, 0.0001, 0.000001, 1.5, -0.5, 0.1, 123456789.123456, -98765.4321,
     99999999999999.99, 0.1234567, 7.0000005, 2_147_483_648]

@@ -7,8 +7,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The OperationOutcome issue codes an outgoing FHIR connection alerts on - the text a person types,
-# `exception, timeout`, parsed into FHIR IssueType codes, and the count of a connection's outcomes that carry
-# one of them. The codes are the ones the OperationOutcome resource carries in `issue.code` - lowercase names
+# `exception, timeout`, parsed into FHIR IssueType codes, and the count of a connection's outcomes that have
+# one of them. The codes are the ones the OperationOutcome resource has in `issue.code` - lowercase names
 # with dashes, `exception`, `not-found`, `too-costly`. The collector does not know the codes, it counts a
 # connection's outcomes per code under the same key the SOAP faults use, and the sweep turns those counts into
 # the one number the Operation_Outcomes rule reads, with the codes in force for that connection - its own or
@@ -40,7 +40,7 @@ Separator = ','
 # What an issue code is made of after its first letter - lowercase letters and dashes, `not-found`
 Code_Extra_Chars = '-'
 
-# The key a fact carries the matching counts under - by code, e.g. {'exception': 2, 'timeout': 1}
+# The key a fact stores the matching counts under - by code, e.g. {'exception': 2, 'timeout': 1}
 Outcome_Code_Counts_Key = 'outcome_code_counts'
 
 # The key of a fact the sweep derives from the counts
@@ -95,7 +95,7 @@ def parse_outcome_codes(text:'str') -> 'strlist':
 # ################################################################################################################################
 
 def count_matching_outcomes(outcome_counts:'strintdict', codes:'strlist') -> 'strintdict':
-    """ The counts of the outcomes that carry one of the codes, by code - an outcome is matched by its issue
+    """ The counts of the outcomes that have one of the codes, by code - an outcome is matched by its issue
     code as the resource carried it, so a connection naming `exception` counts `exception` outcomes and no others.
     """
 

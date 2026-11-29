@@ -172,7 +172,7 @@ class TestServiceConduct:
         assert result['content'][0]['text'] == '', body
 
         # .. the outcome is OK and the shaping pipeline left it alone - the audit data
-        # carries the request's own facts and not one shaping key.
+        # contains the request's own facts and not one shaping key.
         events = _audit.wait_for_events(
             database_env, 1,
             object_name=_constants.Gateway_Ops,

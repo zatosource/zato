@@ -89,7 +89,7 @@ def main() -> 'None':
         logger.error('Another Dashboard is running in `%s`', base_dir_abs)
         sys.exit(ModuleCtx.Exit_Code_Already_Running)
 
-    # .. the process holds its log and its lock, by which zato start recognizes a Dashboard that is running ..
+    # .. the process keeps its log and its lock, by which zato start recognizes a Dashboard that is running ..
     _add_process_log(logs_dir)
 
     # .. the pid file names this process to zato stop ..

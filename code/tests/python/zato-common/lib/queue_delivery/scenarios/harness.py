@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The harness itself holds - the server runs on the backend of the session, the connections carry what the template
+# The harness itself is correct - the server runs on the backend of the session, the connections have what the template
 # gave them, the endpoints record and answer as told and an edit goes through the server.
 
 # SQLAlchemy

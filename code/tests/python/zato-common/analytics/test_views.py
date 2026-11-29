@@ -170,7 +170,7 @@ def test_analytics_views() -> 'None':
         assert top_consumers[2]['name'] == Caller_Anonymous
         assert top_consumers[2]['request_count'] == 5
 
-        # .. each ranked row carries a sparkline spanning every hour of the window,
+        # .. each ranked row has a sparkline spanning every hour of the window,
         # with zeros for the hours the channel saw no traffic - the day window
         # of _now covers 25 hourly points, 2026-07-15T12 through 2026-07-16T12 ..
         expected_spark_a = [0] * 22 + [110, 25, 0]
@@ -227,13 +227,13 @@ def test_analytics_views() -> 'None':
         assert consumer_rows[1]['name'] == _channel_a
         assert consumer_rows[1]['request_count'] == 20
 
-        # .. each consumer carries its own error-source split ..
+        # .. each consumer has its own error-source split ..
         assert consumer_data['error_sources'] == {'auth': 0, 'rate_limit': 0, 'upstream': 0, 'gateway': 0}
 
         alice_data = get_consumer(_now, Range_Day, _caller_alice)
         assert alice_data['error_sources'] == {'auth': 10, 'rate_limit': 0, 'upstream': 0, 'gateway': 0}
 
-        # .. and the anonymous page holds only the requests that never authenticated.
+        # .. and the anonymous page contains only the requests that never authenticated.
         anonymous_data = get_consumer(_now, Range_Day, Caller_Anonymous)
 
         assert anonymous_data['totals']['request_count'] == 5

@@ -47,7 +47,7 @@ if 0:
 # The first page of results
 Default_Page = 1
 
-# How many events one page of results holds
+# How many events one page of results contains
 Default_Page_Size = 50
 
 # The columns a search returns for each event.
@@ -230,7 +230,7 @@ def build_search_conditions(
         one_source = sources[0]
 
         # A source whose events are single rows updated in place has no exchange
-        # to pair - open there means the row still carries its in-progress outcome ..
+        # to pair - open there means the row still has its in-progress outcome ..
         if outstanding.open_outcome:
             out.append(event_table.c.outcome == outstanding.open_outcome)
 
@@ -299,7 +299,7 @@ def search_events(
         event_types=event_types,
     )
 
-    # .. read as the columns every result row carries ..
+    # .. read as the columns every result row has ..
     columns:'anylist' = []
 
     for column_name in result_columns:

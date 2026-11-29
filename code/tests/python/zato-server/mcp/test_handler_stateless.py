@@ -239,7 +239,7 @@ class ServerDiscover(TestCase):
         self.assertEqual(server_info['version'], _server_version)
 
     def test_discover_routes_without_a_version_header(self) -> 'None':
-        """ A discover probe carries no version of its own and still routes to the stateless dispatch.
+        """ A discover probe has no version of its own and still routes to the stateless dispatch.
         """
 
         handler = _make_handler()

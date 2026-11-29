@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing REST connection carries alert settings of its own kind - the status codes it alerts on among them -
+# An outgoing REST connection has alert settings of its own kind - the status codes it alerts on among them -
 # stored, defaulted, validated and listed the way a channel's are, while its health check asks for how often
 # to ping and nothing else, its outcome reaching people through those very alerts.
 

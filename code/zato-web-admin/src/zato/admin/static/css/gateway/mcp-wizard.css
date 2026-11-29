@@ -4,7 +4,7 @@
  * Everything the wizard shares with other wizards - the card, the step
  * strip, the decision lines, the review, the footer and the popover
  * micro-forms - comes from shared/wizard-kit.css and
- * shared/decision-lines.css. This file holds only what is MCP's own:
+ * shared/decision-lines.css. This file contains only what is MCP's own:
  * the badge picker sections of step 1 and the field grids of the
  * popovers. The data masking popover is styled
  * in gateway/mcp-wizard-masking.css and the PII fields in
@@ -91,7 +91,7 @@
     flex: 0 0 var(--mcp-wizard-row-input-width);
 }
 
-/* The name field holds only its label and input rather than stretching
+/* The name field contains only its label and input rather than stretching
    across the row, so the Active switch sits right after the input instead
    of at the row's far edge. Its width is said outright - sized to content,
    the field would not count the input's fixed flex basis and would come
@@ -119,7 +119,7 @@
 /* MCP wizard - badge picker sections                           */
 /* ------------------------------------------------------------ */
 
-/* The URL path row is the last thing above the pickers, so it carries
+/* The URL path row is the last thing above the pickers, so it includes
    the room down to the first of them */
 #mcp-wizard-row-url-path {
     margin-bottom: 18px;
@@ -323,7 +323,7 @@
     grid-template-columns: max-content 1fr;
 }
 
-/* The allow list holds a list of hosts - the label sits above and the
+/* The allow list contains a list of hosts - the label sits above and the
    input takes the card's whole width, the same label-above-input shape
    the popover micro-forms use for their text fields */
 .mcp-wizard-field-grid > .mcp-wizard-wide-field {

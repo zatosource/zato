@@ -119,7 +119,7 @@ _provoked_records = (
 
 class _ProvokedRecordFilter(logging.Filter):
     """ Puts the marker of expected records in front of each line of the output of a server
-    that holds a record which the suites provoke.
+    that contains a record which the suites provoke.
     """
     def filter(self, record:'logging.LogRecord') -> 'bool':
         text = record.getMessage()

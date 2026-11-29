@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The per-minute event counts of the audit log. Each row holds a signed count of the events of one minute
+# The per-minute event counts of the audit log. Each row stores a signed count of the events of one minute
 # with one combination of the key columns the listing filters by. Statement triggers add the rows
 # in the transaction that inserts, updates or deletes the events, whichever code issues the statement,
 # and compaction replaces the rows of one minute and key with a single row holding their sum.
@@ -291,7 +291,7 @@ def _compact_returning(connection:'Connection', count_table:'Table', compacted_u
 # ################################################################################################################################
 
 def compact_event_counts(engine:'Engine', count_table:'Table', compacted_up_to:'int') -> 'int':
-    """ Replaces the rows of every minute that holds more than one row of one key, or a row whose count is zero,
+    """ Replaces the rows of every minute that has more than one row of one key, or a row whose count is zero,
     with one row per key holding their sum, looking only at the minutes that received rows above the given id.
     Returns the highest id of the table afterwards, from which the next compaction starts.
     """

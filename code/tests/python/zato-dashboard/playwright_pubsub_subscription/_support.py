@@ -69,7 +69,7 @@ class ModuleCtx:
     # How long a publication from the topic page may take, in milliseconds, which covers a wait behind a lock
     Publish_Timeout = 60000
 
-    # How long a publication is given to reach the lock that holds it, in seconds
+    # How long a publication is given to reach the lock that blocks it, in seconds
     Publish_Hold_Seconds = 1.0
 
     # The beginning of the status line of the publish overlay after an accepted publication
@@ -107,7 +107,7 @@ class ModuleCtx:
     Log_Path = os.path.join('logs', 'server.log')
     Pickup_Path = os.path.join('pickup', 'incoming', 'services')
 
-    # The table of PostgreSQL that holds the rows of the pairs, locked against writes by the write lock of the suite
+    # The table of PostgreSQL that stores the rows of the pairs, locked against writes by the write lock of the suite
     Table_Lock_Statement = 'lock table pubsub_topic_sub in exclusive mode'
 
 # ################################################################################################################################
@@ -198,7 +198,7 @@ def new_prefix(label:'str') -> 'str':
 # ################################################################################################################################
 
 def new_marker(label:'str') -> 'str':
-    """ Returns a message payload that no other message of the suite carries.
+    """ Returns a message payload that no other message of the suite has.
     """
     suffix = CryptoManager.generate_hex_string(ModuleCtx.Name_Hex_Length)
 
@@ -209,7 +209,7 @@ def new_marker(label:'str') -> 'str':
 # ################################################################################################################################
 
 class TableWriteLock:
-    """ Holds a lock of the table of pairs on PostgreSQL that lets no other session write to it or lock its rows.
+    """ Keeps a lock of the table of pairs on PostgreSQL that lets no other session write to it or lock its rows.
     """
 
     def __init__(self, database:'PubSubDatabase') -> 'None':
@@ -232,7 +232,7 @@ class TableWriteLock:
 # ################################################################################################################################
 
 class RowLock:
-    """ Holds a lock on the rows that one statement selects for update, from a session of the test.
+    """ Keeps a lock on the rows that one statement selects for update, from a session of the test.
     """
 
     def __init__(self, database:'PubSubDatabase', statement:'str', params:'anylist') -> 'None':

@@ -388,15 +388,15 @@ impl InFlight {
     }
 }
 
-/// Whether a resolved message's partition is still among the ones this consumer holds.
+/// Whether a resolved message's partition is still among the ones this consumer has.
 ///
-/// After a rebalance it may not be, and then the consumer that holds the partition now is
+/// After a rebalance it may not be, and then the consumer that has the partition now is
 /// the one to commit for it - storing the offset here would be storing it for nobody.
 fn is_still_assigned(assignment: &TopicPartitionList, request: &crate::bridge::CommitRequest) -> bool {
     assignment.find_partition(&request.topic, request.partition).is_some()
 }
 
-/// Stores the offset after a resolved message so the next auto-commit carries it.
+/// Stores the offset after a resolved message so the next auto-commit includes it.
 ///
 /// An offset for a partition no longer assigned after a rebalance is dropped, because the
 /// consumer that owns the partition now is the one that commits for it.

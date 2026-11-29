@@ -26,7 +26,7 @@ if 0:
 
 class PaymentsClient:
     """ A client for a payment switch that multiplexes many in-flight requests over one persistent
-    socket - each request carries a correlation ID, replies can arrive in any order and a reader
+    socket - each request includes a correlation ID, replies can arrive in any order and a reader
     loop matches them back to the calls that wait for them (ISO 8583, FIX style).
     """
     def __init__(self, host:'str', port:'int') -> 'None':
@@ -87,7 +87,7 @@ class PaymentsClient:
 
     def request(self, payload:'str') -> 'str':
 
-        # A dead socket cannot carry anything - the framework will reconnect.
+        # A dead socket cannot transmit anything - the framework will reconnect.
         if not self.is_connected:
             raise ConnectionLost('The payment switch connection is down')
 

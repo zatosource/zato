@@ -46,7 +46,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The eb:version attribute every ebMS 2.0 element carries.
+# The eb:version attribute every ebMS 2.0 element has.
 _ebxml_version = '2.0'
 
 _eb_nsmap = {
@@ -123,7 +123,7 @@ class EbXMLInfo:
     service_type: 'strnone' = None
 
     # The MIME payload parts of an incoming message, in the order they arrived, empty when the
-    # message carries none. An ebXML message keeps its business document in a payload part rather
+    # message has none. An ebXML message keeps its business document in a payload part rather
     # than in the body, so for anything other than a bare acknowledgement this is the message -
     # the Manifest in the body only points at what is here.
     #
@@ -181,7 +181,7 @@ def build_message(info:'EbXMLInfo', parts:'part_list') -> 'any_':
     envelope = build_envelope(SOAPVersion.V11)
     header = get_header(envelope)
 
-    # The message header carries who talks to whom about what ..
+    # The message header states who talks to whom about what ..
     message_header = etree.SubElement(header, qname(NS.EBXML2, 'MessageHeader'), nsmap=_eb_nsmap)
     message_header.set(qname(NS.EBXML2, 'version'), _ebxml_version)
     set_must_understand(message_header, SOAPVersion.V11)

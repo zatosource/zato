@@ -400,7 +400,7 @@ def get_bound_violations(reports:'list[MinuteReport]') -> 'strlist':
     """ Returns each minute whose result is an error, and each resource of a node container that grew beyond
     its bound from the first settled report after the warm-up in the role of the last settled report to that report.
     A report is settled if neither its minute nor the minute before it had a fault, since a node that stops
-    or starts its server holds memory that it releases once the transition completes.
+    or starts its server retains memory that it releases once the transition completes.
     """
     out:'strlist' = []
     series:'dict[str, _NodeSeries]' = {}

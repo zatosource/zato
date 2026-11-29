@@ -49,7 +49,7 @@ _field_defaults = {
     'should_store_content': False,
 }
 
-# The alert type whose settings SFTP connections carry
+# The alert type whose settings SFTP connections have
 _alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_SFTP]
 
 # ################################################################################################################################

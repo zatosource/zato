@@ -104,7 +104,7 @@ class SalesforceClient:
     ) -> 'any_':
 
         # Build a full URL now for the incoming request - the login path and paths
-        # that already carry the API prefix, such as nextRecordsUrl values
+        # that already include the API prefix, such as nextRecordsUrl values
         # from query responses, are used as they are.
         if path == ModuleCtx.PathLogin:
             path_prefix = ''
@@ -120,7 +120,7 @@ class SalesforceClient:
 
         response = func(url, data=data, headers=headers, params=params)
 
-        # .. a 204 No Content answer to PATCH or DELETE carries no JSON to parse ..
+        # .. a 204 No Content answer to PATCH or DELETE has no JSON to parse ..
         if not response.text:
             out = {}
 

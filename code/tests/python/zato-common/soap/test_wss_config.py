@@ -218,7 +218,7 @@ class TestUsernameTokenMode:
         envelope = _sample_envelope()
         apply_wss(envelope, config)
 
-        # The digest form never carries the password itself.
+        # The digest form never includes the password itself.
         wire = to_bytes(envelope)
         assert b'MYPASS' not in wire
 
@@ -283,7 +283,7 @@ class TestX509Mode:
         envelope = _sample_envelope()
         apply_wss(envelope, _sender_x509_config(parties, sign=True, encrypt=True))
 
-        # The wire carries no plaintext.
+        # The wire contains no plaintext.
         wire = to_bytes(envelope)
         assert b'FL0001' not in wire
 

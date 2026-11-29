@@ -24,7 +24,7 @@ var editorModel = {
         // the list stays quiet
         potentialDelayMilliseconds: 200,
 
-        // The class the active view button carries - the host's markup decides the look
+        // The class the active view button has - the host's markup decides the look
         viewButtonActiveClass: 'toggled',
 
         // Turns the document view's canonical text into highlighted HTML - a host passes
@@ -62,7 +62,7 @@ var editorModel = {
         newRuleName: '',
 
         // The description and the active state a fresh rule starts with - the create
-        // popup asks for both before the editor ever opens, so the editor carries
+        // popup asks for both before the editor ever opens, so the editor copies
         // them into the document
         newRuleDocs: '',
         newRuleActive: true,
@@ -179,7 +179,7 @@ var editorModel = {
         return entry.rule;
     },
 
-    // Whether a rule carries unsaved work - what the host's select marks with
+    // Whether a rule has unsaved work - what the host's select marks with
     // a star next to the name, a stale copy dropping out through readDraft
     hasDraft: function(ruleKey) {
         var out = this.readDraft(ruleKey) !== null;

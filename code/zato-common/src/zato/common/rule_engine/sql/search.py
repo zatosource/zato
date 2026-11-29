@@ -107,7 +107,7 @@ class ContentSearch:
         for candidate in candidates:
             payload = deserialize_document(candidate.document)
 
-            # Only canonical rulesets carry rule documents to render.
+            # Only canonical rulesets have rule documents to render.
             if Documents_Key not in payload:
                 continue
 

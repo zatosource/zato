@@ -522,7 +522,7 @@ def zato_server() -> 'any_':
     server_env['Zato_Test_LLM_Marker_Dir'] = marker_directory
     server_env['Zato_MCP_Session_Reaper_Interval'] = str(_constants.Reaper_Interval_Seconds)
 
-    # Origin validation is on, so requests that carry an Origin header outside
+    # Origin validation is on, so requests that have an Origin header outside
     # a gateway's allowed list are refused - no test client sends one otherwise.
     server_env['Zato_MCP_Check_Origin'] = 'true'
 
@@ -584,7 +584,7 @@ def zato_server() -> 'any_':
     def _restart_server() -> 'None':
         """ Stops the server process and starts it again with the same configuration,
         returning once the gateways answer. The kill matches every process whose
-        command line carries the temp directory, which includes the listener,
+        command line contains the temp directory, which includes the listener,
         so the listener stops first and starts anew once the server is back.
         """
 

@@ -336,7 +336,7 @@ class SQLBackendCore:
         """ Returns the form in which a payload is written to the database, whether it is encrypted at rest
         and whether it is stored as Base64.
         """
-        # A payload encrypted at rest is stored as its token, which holds no NUL character ..
+        # A payload encrypted at rest is stored as its token, which contains no NUL character ..
         if self.encrypt_at_rest:
             out = self._encrypt_payload(data), True, False
 

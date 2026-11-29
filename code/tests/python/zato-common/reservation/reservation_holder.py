@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # A process that reserves ports or a name, writes them to its standard output as one line of JSON,
-# and holds them until its standard input is closed or the process is killed.
+# and keeps them until its standard input is closed or the process is killed.
 #
 # Usage: reservation_holder.py ports <count> <purpose>
 #        reservation_holder.py name <prefix>
@@ -71,7 +71,7 @@ if __name__ == '__main__':
         count = int(sys.argv[2])
         _hold_ports(count, sys.argv[3])
 
-    # .. anything else holds a name.
+    # .. anything else reserves a name.
     else:
         _hold_name(sys.argv[2])
 

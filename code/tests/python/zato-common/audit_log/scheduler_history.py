@@ -132,7 +132,7 @@ def _run_log_entry_checks(event_id:'int') -> 'None':
 # ################################################################################################################################
 
 def _run_completion_checks(event_id:'int') -> 'None':
-    """ Completes the first run and confirms the very same record now carries the final
+    """ Completes the first run and confirms the very same record now has the final
     outcome, its duration and the closing system log line.
     """
     record_job_complete(event_id, outcome=SCHEDULER.OUTCOME.OK, duration_ms=1250, error='')

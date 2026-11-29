@@ -64,7 +64,7 @@ def _get_filter_options() -> 'anylist':
 
         for source, object_name in result:
 
-            # A source the log holds that the catalog does not know is still shown,
+            # A source in the log that the catalog does not know is still shown,
             # under its raw name - the log may be ahead of this application.
             if source not in by_source:
                 entry = {'source': source, 'label': source, 'objects': []}

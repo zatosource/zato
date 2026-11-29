@@ -176,7 +176,7 @@ class _ServerStub:
 def new_fhir_client(address:'str', *, is_audit_log_active:'bool'=True) -> '_HL7FHIRConnection':
     """ The FHIR connection under test, pointing at the given address - real in every respect.
     """
-    # The retry, queue and DLQ settings a connection created through the config manager carries ..
+    # The retry, queue and DLQ settings a connection created through the config manager has ..
     config:'stranydict' = dict(Outgoing_Opaque_Defaults)
 
     # .. and what this connection is given of its own.
