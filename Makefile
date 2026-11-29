@@ -1466,29 +1466,13 @@ test-cli: ## CLI tests.
 	$(Zato_Log_Reset)
 	$(MAKE) -C $(CURDIR)/code/zato-cli test $(Zato_Log)
 
-# The Dashboard tests of each topic below are run by the target of that topic and left out of test-ui
-Zato_Test_UI_MCP := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_gateway_create.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_wizard.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_wizard_masking.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_wizard_hooks.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_wizard_oauth.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_wizard_oauth_live.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_gateway_groups_live.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_gateway_oauth_guard_live.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_gateway_channels_live.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_gateway_integrity.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_response_controls.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_mcp_audit_log.py
-
-test-mcp: ## Every MCP test - the offline suites, the browser lifecycle, a real LLM and the local container.
+test-mcp: ## Every MCP test outside the Dashboard - the offline suites, a real LLM and the local container. The Dashboard tests of MCP are run by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/mcp/ \
 		$(CURDIR)/code/tests/python/zato-server/mcp_live/ \
 		$(CURDIR)/code/tests/python/zato-common/safeguards/test_masking_config.py \
 		$(CURDIR)/code/tests/python/zato-common/safeguards/test_masking.py \
-		$(CURDIR)/code/tests/python/zato-dashboard/js_/test_mcp_wizard_masking_js.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_mcp -o log_cli_level=WARNING -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
@@ -1499,11 +1483,6 @@ test-mcp: ## Every MCP test - the offline suites, the browser lifecycle, a real 
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/importers/test_importer_enmasse_mcp_gateway.py \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/exporters/test_exporter_enmasse_mcp_gateway.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_mcp_enmasse -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_MCP) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
@@ -1522,14 +1501,7 @@ test-mcp: ## Every MCP test - the offline suites, the browser lifecycle, a real 
 llm-console: ## Browser console for the local LLM - starts Ollama, the model and Open WebUI.
 	$(ZATO_PY) -u $(CURDIR)/code/tests/python/zato-server/mcp_llm_live/console.py
 
-Zato_Test_UI_Bearer := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_bearer_token_crud.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_bearer_token_private_key_jwt.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_bearer_token_groups.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_bearer_token_rest_channel.py \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_bearer_token_mcp_gateway.py
-
-test-bearer: ## Inbound and outgoing bearer token live tests, including private key JWT.
+test-bearer: ## Inbound and outgoing bearer token live tests, including private key JWT. The Dashboard tests of bearer tokens are run by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/security/ \
@@ -1538,17 +1510,9 @@ test-bearer: ## Inbound and outgoing bearer token live tests, including private 
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_bearer -o log_cli_level=WARNING -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_Bearer) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
 	$(Zato_Target_Status)
 
-Zato_Test_UI_CCDA := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_hl7_rest_channel_ccda.py
-
-test-ccda: ## C-CDA to FHIR - the converter, the service facade, enmasse, a live server with C-CDA channels and the Dashboard form.
+test-ccda: ## C-CDA to FHIR - the converter, the service facade, enmasse and a live server with C-CDA channels. The Dashboard form is tested by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/hl7/ccda/ \
@@ -1560,11 +1524,6 @@ test-ccda: ## C-CDA to FHIR - the converter, the service facade, enmasse, a live
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/ccda_live/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ccda_live -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_CCDA) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
 	$(Zato_Target_Status)
@@ -1657,19 +1616,11 @@ test-soap: ## SOAP messaging and channel tests - fully offline, no external serv
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_soap \
 		$(PYTEST_ARGS) $(Zato_Log)
 
-Zato_Test_UI_LLM := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_llm_outconn_end_to_end.py
-
-test-llm: ## Every outgoing LLM test - the offline simulator, browser lifecycle, real Ollama and local container.
+test-llm: ## Every outgoing LLM test outside the Dashboard - the offline simulator, real Ollama and local container. The Dashboard lifecycle is tested by test-ui.
 	$(Zato_Log_Reset)
 	-$(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/llm/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_llm -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_LLM) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
 	-$(ZATO_PY) -m pytest \
@@ -1824,10 +1775,7 @@ test-mssql-db: ## Outgoing MS SQL connection tests against a live MS SQL Develop
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_mssql_db_live -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 
-Zato_Test_UI_Discord := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_chat_discord_lifecycle.py
-
-test-discord: ## Discord connection tests - the client against a simulated Discord, a live Zato server, the enmasse importer and exporter, and the Dashboard lifecycle.
+test-discord: ## Discord connection tests - the client against a simulated Discord, a live Zato server and the enmasse importer and exporter. The Dashboard lifecycle is tested by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(Zato_Test_Failure_Reports_Env) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/zato-server/test/zato/connection/chat/discord/ \
@@ -1845,11 +1793,6 @@ test-discord: ## Discord connection tests - the client against a simulated Disco
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_discord_enmasse -W ignore::DeprecationWarning \
 		$(Zato_Test_Failure_Reports) $(PYTEST_ARGS) \
 		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_Discord) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
 	$(Zato_Target_Status)
 
 test-microsoft-cloud: ## Microsoft 365 connection tests through a live Zato server against a simulated Microsoft cloud.
@@ -1864,24 +1807,16 @@ test-microsoft-cloud: ## Microsoft 365 connection tests through a live Zato serv
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
-Zato_Test_UI_Salesforce := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_cloud_salesforce_lifecycle.py
-
-test-salesforce: ## Salesforce connection tests - a live Zato server against a simulated instance, and the Dashboard lifecycle.
+test-salesforce: ## Salesforce connection tests - a live Zato server against a simulated instance. The Dashboard lifecycle is tested by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/salesforce_live/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_salesforce_live -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) \
 		$(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_Salesforce) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) \
-		$(Zato_Log)
 	$(Zato_Target_Status)
 
-test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections, the enmasse import and export of MLLP and FHIR connections, the Dashboard views of MLLP channels, other languages and volume.
+test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections, the enmasse import and export of MLLP and FHIR connections, other languages and volume. The Dashboard views of MLLP channels are tested by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/mllp/ \
@@ -1901,11 +1836,6 @@ test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/test_enmasse_outgoing_mllp.py \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/test_enmasse_tls_outgoing_mllp.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_enmasse -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) $(Zato_Log)
-# The wizard's views configure Django in their conftest and run in a pytest process of their own
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(CURDIR)/code/tests/python/zato-dashboard/mllp_wizard_views/ \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_mllp_wizard_views -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/mllp_channels/ \
@@ -1937,11 +1867,7 @@ test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
-Zato_Test_UI_Owned_Elsewhere = \
-	$(Zato_Test_UI_MCP) $(Zato_Test_UI_Bearer) $(Zato_Test_UI_CCDA) $(Zato_Test_UI_LLM) \
-	$(Zato_Test_UI_Discord) $(Zato_Test_UI_Salesforce) $(Zato_Test_UI_File_Transfer) $(Zato_Test_SMB_UI_Tests)
-
-test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard and the Playwright suite, including the service entry points invoked from the IDE, the Invoke overlays of REST, SOAP and MLLP channels and the Publish overlay of topics, and the audit log screens against PostgreSQL with TLS required. The Dashboard tests of MCP, bearer tokens, C-CDA, LLM, Discord, Salesforce, file transfer and SMB are run by the targets of these topics.
+test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/webapp_ui/ \
@@ -1969,10 +1895,34 @@ test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, t
 		$(CURDIR)/code/tests/python/zato-dashboard/http_server/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_dashboard_http_server -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/mllp_wizard_views/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_mllp_wizard_views -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/destination_views/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_destination_views -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/ping_views/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ping_views -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/skills_views/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_skills_views -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/settings_config/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_settings_config -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/js_/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_dashboard_js -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
 	-$(ZATO_PY) $(CURDIR)/code/tests/python/zato-common/audit_log/run_matrix.py $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-dashboard/playwright_/ \
-		$(addprefix --ignore=,$(Zato_Test_UI_Owned_Elsewhere)) \
+		--ignore=$(Zato_Test_SMB_UI_Tests) \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright \
 		$(PYTEST_ARGS) $(Zato_Log); \
 	status=$$?; \
@@ -2188,10 +2138,7 @@ test-smb: ## Live SMB tests against Windows Server 2025, 2022 and 2019 guests an
 	exit $$status
 	$(Zato_Target_Status)
 
-Zato_Test_UI_File_Transfer := \
-	$(CURDIR)/code/tests/python/zato-dashboard/playwright_/test_demo_config.py
-
-test-file-transfer: ## File transfer tests - the demo config set, the local SFTP, FTP, FTPS and SMB servers, a live server polling all of them and the Dashboard card first, then test-sftp, then test-smb against the live Windows guests.
+test-file-transfer: ## File transfer tests - the demo config set, the local SFTP, FTP, FTPS and SMB servers, a live server polling all of them first, then test-sftp, then test-smb against the live Windows guests.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/demo_config/test_demo_config.py \
@@ -2199,24 +2146,16 @@ test-file-transfer: ## File transfer tests - the demo config set, the local SFTP
 		$(CURDIR)/code/tests/python/zato-server/demo_file_transfer/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_demo_file_transfer -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(Zato_Test_UI_File_Transfer) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright -o log_cli_level=WARNING -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) $(Zato_Log)
 	-$(MAKE) test-sftp
 	-$(MAKE) test-smb
 	$(Zato_Target_Status)
 
-test-destinations: ## Channel destination tests - the destination list, payload overrides, delivery order, retries, the dispatchers, the per-hop trail and the Dashboard views, fully offline.
+test-destinations: ## Channel destination tests - the destination list, payload overrides, delivery order, retries, the dispatchers and the per-hop trail, fully offline. The Dashboard views are tested by test-ui.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/destination/ \
 		$(CURDIR)/code/tests/python/zato-server/destinations/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_destinations -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) $(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(CURDIR)/code/tests/python/zato-dashboard/destination_views/ \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_destination_views -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
