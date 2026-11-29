@@ -55,6 +55,12 @@ _postgresql_column_separator = "' '"
 # What marks a word of a query as a prefix
 _postgresql_prefix_marker = ':*'
 
+# The characters with which the parser of PostgreSQL joins words into a single host, path, URL or email token,
+# e.g. a dotted security definition or service name, each replaced by a space in the searched event columns,
+# so that each of their words is indexed, as the words of a query and of a payload are
+_postgresql_word_joiners = "'./:@'"
+_postgresql_word_joiner_spaces = "'    '"
+
 # The event columns the word index covers
 search_columns = ('event_type', 'endpoint', 'ext_client_id', 'status', 'classification', 'sub_key')
 
@@ -71,10 +77,10 @@ _attr_search_columns = ('value',)
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _postgresql_search_words(prefix:'str', columns:'strtuple') -> 'str':
-    """ The words of the given columns joined into one text, with each column name preceded by the given prefix.
-    The index is created over this expression and a search matches the same expression, so that PostgreSQL
-    finds the index for it.
+def _postgresql_search_words(prefix:'str', columns:'strtuple', needs_word_split:'bool') -> 'str':
+    """ The words of the given columns joined into one text, with each column name preceded by the given prefix,
+    and split at the word joiners if requested. The index is created over this expression and a search matches
+    the same expression, so that PostgreSQL finds the index for it.
     """
     parts:'strlist' = []
 
@@ -84,16 +90,19 @@ def _postgresql_search_words(prefix:'str', columns:'strtuple') -> 'str':
     separator = f' || {_postgresql_column_separator} || '
     joined = separator.join(parts)
 
+    if needs_word_split:
+        joined = f'translate(({joined}), {_postgresql_word_joiners}, {_postgresql_word_joiner_spaces})'
+
     out = f'to_tsvector({_postgresql_text_config}, ({joined}))'
     return out
 
 # ################################################################################################################################
 
-def _postgresql_word_statements(table_name:'str', index_name:'str', columns:'strtuple') -> 'strlist':
+def _postgresql_word_statements(table_name:'str', index_name:'str', columns:'strtuple', needs_word_split:'bool') -> 'strlist':
     """ One GIN index over the words of the given columns of a table. One index instead of one per column,
     because each GIN index adds its entries and its pending list to the log of every insert.
     """
-    search_words = _postgresql_search_words('', columns)
+    search_words = _postgresql_search_words('', columns, needs_word_split)
     storage = f'WITH (gin_pending_list_limit = {PostgreSQL_Pending_List_Limit_KB})'
     create_index = f'CREATE INDEX {index_name} ON {table_name} USING gin ({search_words}) {storage}'
 
@@ -159,8 +168,9 @@ def register_search_indexes(event_table:'Table', event_payload_table:'Table', ev
     extension = ['CREATE EXTENSION IF NOT EXISTS pg_trgm']
 
     # .. and each table receives its own indexes.
-    event_postgresql = _postgresql_word_statements(event_table_name, PostgreSQL_Event_Index, search_columns)
-    payload_postgresql = _postgresql_word_statements(payload_table_name, PostgreSQL_Payload_Index, payload_search_columns)
+    # .. the payloads hold the words of search_text, which were already split, keeping their decimal numbers whole ..
+    event_postgresql = _postgresql_word_statements(event_table_name, PostgreSQL_Event_Index, search_columns, True)
+    payload_postgresql = _postgresql_word_statements(payload_table_name, PostgreSQL_Payload_Index, payload_search_columns, False)
     attr_postgresql = _postgresql_attr_statements(attr_table_name)
 
     _listen(event_table, 'before_create', extension)
@@ -179,11 +189,11 @@ def _postgresql_word_match(event_table:'Table', event_payload_table:'Table', wor
     text_query = func.to_tsquery(literal_column(_postgresql_text_config), f'{word}{_postgresql_prefix_marker}')
 
     # The events matching through their own columns ..
-    event_words = _postgresql_search_words(f'{event_table.name}.', search_columns)
+    event_words = _postgresql_search_words(f'{event_table.name}.', search_columns, True)
     is_event_match = literal_column(event_words).op('@@')(text_query)
 
     # .. and the ones matching through their payload.
-    payload_words = _postgresql_search_words(f'{event_payload_table.name}.', payload_search_columns)
+    payload_words = _postgresql_search_words(f'{event_payload_table.name}.', payload_search_columns, False)
     is_matching_payload = literal_column(payload_words).op('@@')(text_query)
 
     matching_payload_ids = select(event_payload_table.c.id)
