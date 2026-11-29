@@ -18,6 +18,7 @@ from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditSo
 from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import loads
+from zato.common.test.expected_records import expected_records
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -602,8 +603,9 @@ class TestAuditTrail:
         second_rule = new_rule('slack-support', FindingKind.Feed_Silent,
             action=AlertAction.Slack, action_config={'slack_channel': _slack_channel})
 
-        result = process_findings([first_rule, second_rule], [_new_finding()], recorder.make(),
-            audit_log, 'cid-transport-error', utcnow())
+        with expected_records('zato', ('could not dispatch',)):
+            result = process_findings([first_rule, second_rule], [_new_finding()], recorder.make(),
+                audit_log, 'cid-transport-error', utcnow())
 
         # Only the delivery that succeeded counts as dispatched ..
         assert result.dispatched == [('slack-support', AlertAction.Slack)]

@@ -30,8 +30,10 @@ from zato.common.typing_ import cast_
 # ################################################################################################################################
 
 if 0:
+    from typing import IO
     from zato.common.test.reservation import PortReservation
     from zato.common.typing_ import strlist, strstrdict
+    bytesio = IO[bytes]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,6 +64,12 @@ class ModuleCtx:
     Redis_Port_Purpose       = 'kafka-bridge-redis'
     Bridge_HTTP_Port_Purpose = 'kafka-bridge-http'
 
+    # A Kafka instance that has started allocates producer ids only after it obtains a block of them from the controller,
+    # and until then it answers each idempotent producer with a retriable error, which librdkafka logs as a warning.
+    Expected_Records = (
+        'Broker: Coordinator load in progress: retrying',
+    )
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -89,6 +97,7 @@ class BridgeParts:
         redis:'ProcessPart',
         bridge:'ProcessPart',
         is_expected:'threading.Event',
+        expected_records:'strlist',
         ) -> 'None':
         self.redis_reservation = redis_reservation
         self.http_reservation = http_reservation
@@ -97,6 +106,7 @@ class BridgeParts:
         self.redis = redis
         self.bridge = bridge
         self.is_expected = is_expected
+        self.expected_records = expected_records
 
     @property
     def server_environment(self) -> 'strstrdict':
@@ -110,7 +120,13 @@ class BridgeParts:
         """ Ends the bridge and starts it again on the same Redis - what a bridge restart in production is.
         """
         self.bridge.stop()
-        self.bridge = ProcessPart(start_bridge(self.redis_port, self.http_port, self.is_expected))
+        self.bridge = ProcessPart(start_bridge(self.redis_port, self.http_port, self.is_expected, self.expected_records))
+
+    def expect_records(self, *fragments:'str') -> 'None':
+        """ Marks each line of the output of the bridge that contains any of the fragments as provoked deliberately,
+        from now until the bridge stops, including the lines of a bridge restarted in the meantime.
+        """
+        self.expected_records.extend(fragments)
 
     @contextmanager
     def expected_errors(self) -> 'nonegen':
@@ -172,11 +188,25 @@ def start_redis(port:'int') -> 'popen_':
 
 # ################################################################################################################################
 
-def _relay_output(process:'popen_', is_expected:'threading.Event') -> 'None':
-    """ Writes each line of the output of the bridge to the output of the tests, with the expected record marker
-    while a test makes the bridge report errors deliberately.
+def _is_expected_record(text:'str', expected_records:'strlist') -> 'bool':
+    """ Whether a line of the output of the bridge contains any of the fragments of the records provoked deliberately.
     """
-    stdout = cast_('IO[bytes]', process.stdout)
+    for record in expected_records:
+        if record in text:
+            out = True
+            break
+    else:
+        out = False
+
+    return out
+
+# ################################################################################################################################
+
+def _relay_output(process:'popen_', is_expected:'threading.Event', expected_records:'strlist') -> 'None':
+    """ Writes each line of the output of the bridge to the output of the tests, with the expected record marker
+    while a test makes the bridge report errors deliberately, or when the line is one of the expected records.
+    """
+    stdout = cast_('bytesio', process.stdout)
 
     for line in iter(stdout.readline, b''):
         text = line.decode('utf-8', errors='replace').rstrip()
@@ -184,11 +214,14 @@ def _relay_output(process:'popen_', is_expected:'threading.Event') -> 'None':
         if is_expected.is_set():
             text = f'{Expected_Record_Marker} {text}'
 
+        elif _is_expected_record(text, expected_records):
+            text = f'{Expected_Record_Marker} {text}'
+
         print(text, flush=True)
 
 # ################################################################################################################################
 
-def start_bridge(redis_port:'int', http_port:'int', is_expected:'threading.Event') -> 'popen_':
+def start_bridge(redis_port:'int', http_port:'int', is_expected:'threading.Event', expected_records:'strlist') -> 'popen_':
     """ Starts the queue bridge binary pointed at the test Redis, with its HTTP query API on the given port,
     and relays its output to the output of the tests.
     """
@@ -204,7 +237,7 @@ def start_bridge(redis_port:'int', http_port:'int', is_expected:'threading.Event
         start_new_session=True,
     )
 
-    relay = threading.Thread(target=_relay_output, args=(out, is_expected), daemon=True)
+    relay = threading.Thread(target=_relay_output, args=(out, is_expected, expected_records), daemon=True)
     relay.start()
 
     return out
@@ -236,9 +269,10 @@ def start_bridge_parts() -> 'BridgeParts':
     # .. while the bridge binds its HTTP query API only after the server's first reload, so its port is reserved up front.
     http_reservation = reserve_port(ModuleCtx.Bridge_HTTP_Port_Purpose)
     is_expected = threading.Event()
-    bridge = ProcessPart(start_bridge(redis_started.reservation.port, http_reservation.port, is_expected))
+    expected_records:'strlist' = list(ModuleCtx.Expected_Records)
+    bridge = ProcessPart(start_bridge(redis_started.reservation.port, http_reservation.port, is_expected, expected_records))
 
-    out = BridgeParts(redis_started.reservation, http_reservation, redis, bridge, is_expected)
+    out = BridgeParts(redis_started.reservation, http_reservation, redis, bridge, is_expected, expected_records)
     return out
 
 # ################################################################################################################################

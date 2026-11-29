@@ -7,6 +7,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import fcntl
+import json
 import os
 import re
 import signal
@@ -104,6 +106,234 @@ class ModuleCtx:
     Proc_Dir   = '/proc'
     Stdin_Path = '/proc/self/fd/0'
 
+    # The git-ignored directory that keeps, for each set of goals, the history of the times at which the previous runs
+    # reached their milestones, the journal of the milestones of each run until the next run folds it into the history,
+    # and the lock that the folding is done under. The test runner mounts it read-write outside of the copy-on-write view
+    # of the repository and names its path in Env_Progress_Dir, so the runs in the runner and the runs on the host share it.
+    Progress_Dir            = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.progress')
+    Env_Progress_Dir        = 'Zato_Test_Progress_Dir'
+    Progress_History_Suffix = '.json'
+    Progress_Journal_Infix  = '.journal.'
+    Progress_Lock_Suffix    = '.lock'
+
+    # The kinds of the entries of a journal - the start of a log counter, a milestone in the output,
+    # the end of the output and an interrupt
+    Kind_Start       = 's'
+    Kind_Milestone   = 'm'
+    Kind_End         = 'e'
+    Kind_Interrupted = 'i'
+
+    # The key of the milestone of the start of a log counter, followed by the number of log counters
+    # that the run started before it
+    Start_Key_Prefix = 'start#'
+
+    # The milestones in the output - a test that pytest begins in verbose mode and a test that cargo reports
+    Pytest_Test_Pattern = re.compile(r'^(\S+\.py::\S+)')
+    Cargo_Test_Pattern  = re.compile(r'^test (\S+) \.\.\. ')
+
+    # The percentage stays below 100 until the run ends, so that it keeps its width of two digits,
+    # and it is unknown when the goals were never run before
+    Progress_Max     = 99
+    Progress_Width   = 2
+    Progress_Unknown = ' ?%'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class Progress:
+    """ Estimates how much of a run of the goals of an invocation of make is complete, from the times at which
+    the previous runs of the same goals reached the same milestones, and records the milestones of this run
+    for the runs that follow. The estimate is anchored at the last milestone reached, and between two milestones
+    it advances with the time.
+    """
+    def __init__(self, invocation_goals:'str', invocation_id:'str', elapsed:'float') -> 'None':
+
+        if ModuleCtx.Env_Progress_Dir in os.environ:
+            progress_dir = os.environ[ModuleCtx.Env_Progress_Dir]
+        else:
+            progress_dir = ModuleCtx.Progress_Dir
+
+        self.progress_dir = progress_dir
+        os.makedirs(progress_dir, exist_ok=True)
+
+        self.history_path = os.path.join(progress_dir, invocation_goals + ModuleCtx.Progress_History_Suffix)
+        self.journal_prefix = invocation_goals + ModuleCtx.Progress_Journal_Infix
+        self.journal_path = os.path.join(progress_dir, self.journal_prefix + invocation_id)
+        lock_path = os.path.join(progress_dir, invocation_goals + ModuleCtx.Progress_Lock_Suffix)
+
+        self.has_history = False
+        self.total = 0.0
+        self.milestones:'dict[str, float]' = {}
+        self.seen:'set[str]' = set()
+
+        # Where the history and this run were at the last milestone reached, and the highest percentage given so far,
+        # below which the estimate does not go back
+        self.anchor_history = 0.0
+        self.anchor_elapsed = 0.0
+        self.percent = 0
+
+        # The log counters of one run start one after another or in parallel, so the journals of the previous runs
+        # are folded, and the start of this log counter is numbered, under the lock ..
+        with open(lock_path, 'a') as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+
+            self.fold_previous_runs()
+            self.load_history()
+            start_index = self.count_starts()
+
+            # .. and the start is the first milestone of this log counter.
+            self.journal = open(self.journal_path, 'a', encoding='utf8')
+            self.reach(ModuleCtx.Kind_Start, f'{ModuleCtx.Start_Key_Prefix}{start_index}', elapsed)
+
+# ################################################################################################################################
+
+    def fold_previous_runs(self) -> 'None':
+        """ Folds into the history the journal of each previous run of the same goals and removes the journal.
+        """
+        for name in sorted(os.listdir(self.progress_dir)):
+
+            path = os.path.join(self.progress_dir, name)
+
+            if name.startswith(self.journal_prefix) and path != self.journal_path:
+                self.fold(path)
+                os.remove(path)
+
+# ################################################################################################################################
+
+    def fold(self, journal_path:'str') -> 'None':
+        """ A run that ended on its own replaces the history, so that the tests added or removed since are accounted for.
+        A run that was interrupted or killed updates only the milestones that it reached.
+        """
+        milestones:'dict[str, float]' = {}
+        end = 0.0
+        has_end = False
+        is_interrupted = False
+
+        with open(journal_path, encoding='utf8') as journal_file:
+            for line in journal_file:
+                fields = line.rstrip('\n').split('\t', 2)
+                kind = fields[0]
+                elapsed = float(fields[1])
+
+                if kind == ModuleCtx.Kind_End:
+                    has_end = True
+                    end = max(end, elapsed)
+
+                elif kind == ModuleCtx.Kind_Interrupted:
+                    is_interrupted = True
+
+                # A milestone that the log counters of a nested make and of the make around it both reached
+                # counts from the first of them
+                else:
+                    key = fields[2]
+                    if key not in milestones or elapsed < milestones[key]:
+                        milestones[key] = elapsed
+
+        if has_end and not is_interrupted:
+            history = {'total': end, 'milestones': milestones}
+
+        elif os.path.exists(self.history_path):
+            with open(self.history_path, encoding='utf8') as history_file:
+                history = json.load(history_file)
+
+            history['milestones'].update(milestones)
+
+            if milestones:
+                history['total'] = max(history['total'], max(milestones.values()))
+
+        else:
+            return
+
+        temporary_path = self.history_path + '.' + str(os.getpid())
+
+        with open(temporary_path, 'w', encoding='utf8') as history_file:
+            json.dump(history, history_file)
+
+        os.replace(temporary_path, self.history_path)
+
+# ################################################################################################################################
+
+    def load_history(self) -> 'None':
+        if os.path.exists(self.history_path):
+            with open(self.history_path, encoding='utf8') as history_file:
+                history = json.load(history_file)
+
+            self.has_history = True
+            self.total = history['total']
+            self.milestones = history['milestones']
+
+# ################################################################################################################################
+
+    def count_starts(self) -> 'int':
+        """ Returns how many log counters this run started before this one.
+        """
+        out = 0
+        start_entry = ModuleCtx.Kind_Start + '\t'
+
+        if os.path.exists(self.journal_path):
+            with open(self.journal_path, encoding='utf8') as journal_file:
+                for line in journal_file:
+                    if line.startswith(start_entry):
+                        out += 1
+
+        return out
+
+# ################################################################################################################################
+
+    def reach(self, kind:'str', key:'str', elapsed:'float') -> 'None':
+        """ Records a milestone in the journal and anchors the estimate at it, if the history knows it.
+        """
+        _ = self.journal.write(f'{kind}\t{elapsed:.3f}\t{key}\n')
+        self.journal.flush()
+
+        if key in self.milestones:
+            self.anchor_history = self.milestones[key]
+            self.anchor_elapsed = elapsed
+
+# ################################################################################################################################
+
+    def observe(self, line:'str', elapsed:'float') -> 'None':
+        """ Records the milestone that a line of output marks, the first time this log counter sees it.
+        """
+        match = ModuleCtx.Pytest_Test_Pattern.match(line) or ModuleCtx.Cargo_Test_Pattern.match(line)
+
+        if match:
+            key = match.group(1)
+
+            if key not in self.seen:
+                self.seen.add(key)
+                self.reach(ModuleCtx.Kind_Milestone, key, elapsed)
+
+# ################################################################################################################################
+
+    def get_text(self, elapsed:'float') -> 'str':
+        """ Returns the percentage of the run that is complete, padded to the same width whatever its value.
+        """
+        if not self.has_history:
+            return ModuleCtx.Progress_Unknown
+
+        estimate = self.anchor_history + elapsed - self.anchor_elapsed
+        percent = int(estimate * 100 / self.total)
+        percent = min(percent, ModuleCtx.Progress_Max)
+        percent = max(percent, self.percent)
+        self.percent = percent
+
+        out = f'{percent:>{ModuleCtx.Progress_Width}}%'
+        return out
+
+# ################################################################################################################################
+
+    def close(self, is_interrupted:'bool', elapsed:'float') -> 'None':
+        """ Records how the output of this log counter ended.
+        """
+        if is_interrupted:
+            kind = ModuleCtx.Kind_Interrupted
+        else:
+            kind = ModuleCtx.Kind_End
+
+        _ = self.journal.write(f'{kind}\t{elapsed:.3f}\n')
+        self.journal.close()
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -123,8 +353,11 @@ class LogCounter:
         self.in_warnings_summary = False
         self.is_chained          = False
 
-        self.invocation_start = float(os.environ[ModuleCtx.Env_Invocation_Start])
+        invocation_id = os.environ[ModuleCtx.Env_Invocation_Start]
+        self.invocation_start = float(invocation_id)
         self.invocation_goals = os.environ[ModuleCtx.Env_Invocation_Goals]
+
+        self.progress = Progress(self.invocation_goals, invocation_id, self.get_elapsed())
 
         # The prefix that the log counter of a nested make, whose output this one reads, wrote in front of a line,
         # in color or not, which this one replaces with its own
@@ -132,8 +365,9 @@ class LogCounter:
         goals = re.escape(self.invocation_goals)
         counts = rf'{colors}\d{{3}}{colors}-{colors}\d{{3}}{colors}'
         elapsed = r'\d{2}:\d{2}:\d{2}\.\d{4}'
+        progress = r'[ \d][\d?]%'
         timestamp = r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'
-        self.nested_prefix_pattern = re.compile(rf'^{counts} {elapsed} {colors}{goals}{colors} {timestamp} ')
+        self.nested_prefix_pattern = re.compile(rf'^{counts} {elapsed} {colors}{goals}{colors} {progress}{colors} {timestamp} ')
 
         self.is_console_open = True
         self.use_color       = sys.stdout.isatty()
@@ -170,6 +404,7 @@ class LogCounter:
 
         if self.interrupt_count >= ModuleCtx.Interrupt_Limit:
             self.save_counts()
+            self.progress.close(True, self.get_elapsed())
             self.kill_writers()
             os._exit(ModuleCtx.Exit_Code_Interrupted)
 
@@ -201,14 +436,26 @@ class LogCounter:
                 if os.getpgid(pid) != process_group:
                     continue
 
-                targets = {os.readlink(os.path.join(fd_dir, fd)) for fd in os.listdir(fd_dir)}
-
-                # .. and each one that writes to the output is killed.
-                if pipe in targets:
-                    os.kill(pid, signal.SIGKILL)
+                fds = os.listdir(fd_dir)
 
             except (ProcessLookupError, FileNotFoundError, PermissionError):
                 continue
+
+            # .. a process that runs tests opens and closes its sockets all the time, so a descriptor closed
+            # between the listing and the reading of its link does not end the check of the others ..
+            for fd in fds:
+                try:
+                    target = os.readlink(os.path.join(fd_dir, fd))
+                except (FileNotFoundError, PermissionError):
+                    continue
+
+                # .. and each process that writes to the output is killed.
+                if target == pipe:
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    break
 
 # ################################################################################################################################
 
@@ -276,14 +523,21 @@ class LogCounter:
 
 # ################################################################################################################################
 
-    def get_prefix(self, use_color:'bool') -> 'str':
+    def get_elapsed(self) -> 'float':
+        """ Returns the time since the user invoked make, in seconds.
+        """
+        out = time.time() - self.invocation_start
+        return out
+
+# ################################################################################################################################
+
+    def get_prefix(self, use_color:'bool', elapsed_seconds:'float', progress:'str') -> 'str':
         errors   = str(self.error_count).zfill(ModuleCtx.Count_Width)
         warnings = str(self.warning_count).zfill(ModuleCtx.Count_Width)
         goals    = self.invocation_goals
 
         # The time since the user invoked make, in hours, minutes and seconds with their fractions, follows the counts,
-        # and the goals of that invocation follow the time ..
-        elapsed_seconds = time.time() - self.invocation_start
+        # the goals of that invocation follow the time, and the percentage of the run that is complete follows the goals ..
         hours, remainder = divmod(int(elapsed_seconds), 3600)
         minutes = remainder // 60
         seconds = elapsed_seconds - hours * 3600 - minutes * 60
@@ -304,10 +558,10 @@ class LogCounter:
                 goals_color = ModuleCtx.Color_Error
 
             reset = ModuleCtx.Color_Reset
-            out = f'{neutral}{errors}-{warnings} {elapsed} {goals_color}{goals}{reset}'
+            out = f'{neutral}{errors}-{warnings} {elapsed} {goals_color}{goals}{neutral} {progress}{reset}'
 
         else:
-            out = f'{errors}-{warnings} {elapsed} {goals}'
+            out = f'{errors}-{warnings} {elapsed} {goals} {progress}'
 
         return out
 
@@ -341,18 +595,22 @@ class LogCounter:
                 # .. without the prefix of a nested log counter ..
                 text = self.nested_prefix_pattern.sub('', text, count=1)
 
-                # .. count what it holds ..
+                # .. count what it holds and note the milestone it marks ..
                 self.classify(text)
+                elapsed = self.get_elapsed()
+                self.progress.observe(text, elapsed)
+                progress = self.progress.get_text(elapsed)
                 timestamp = datetime.now().strftime(ModuleCtx.Timestamp_Format)
 
                 # .. write it to the log file without colors ..
-                _ = log_file.write(f'{self.get_prefix(False)} {timestamp} {text}\n')
+                _ = log_file.write(f'{self.get_prefix(False, elapsed, progress)} {timestamp} {text}\n')
                 log_file.flush()
 
                 # .. and to the console, in color if the console is a terminal.
-                self.write_console(f'{self.get_prefix(self.use_color)} {timestamp} {text}\n')
+                self.write_console(f'{self.get_prefix(self.use_color, elapsed, progress)} {timestamp} {text}\n')
 
         self.save_counts()
+        self.progress.close(self.interrupt_count > 0, self.get_elapsed())
         return 0
 
 # ################################################################################################################################

@@ -166,7 +166,8 @@ hook = {
 # ################################################################################################################################
 
 def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-    """ Called before delete commit. Cleans up the HTTPSOAP channel for MCP and Rule engine API connections.
+    """ Called before delete commit. Cleans up the HTTPSOAP channel for MCP and Rule engine API connections
+    and deletes the scheduler jobs linked to the connection.
     """
     if instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP:
         on_mcp_gateway_delete(service, attrs._meta_session, instance.name)
@@ -174,15 +175,9 @@ def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_
     elif instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_RULE_ENGINE:
         on_rule_engine_api_delete(service, instance.name)
 
-# ################################################################################################################################
-
-def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-    """ Called after delete commit. The deletion lands in the audit trail
-    with what the connection looked like when it was removed.
-    """
-
-    # File transfer schedules go away with their connection - each one has a linked scheduler job
-    # that would otherwise keep firing against a connection that no longer exists ..
+    # The linked scheduler jobs are deleted before the deletion of the connection is published to the servers,
+    # because a job that fires after the servers removed the connection fails with no such connection.
+    # The file transfer schedules go away with their connection ..
     if instance.type_ in FileTransfer.ConnTypeList:
         delete_connection_jobs(service, instance)
 
@@ -191,7 +186,14 @@ def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_')
         opaque = parse_instance_opaque_attr(instance)
         delete_health_check_job(service, opaque.get(_health_check.Field_Job_ID))
 
-    # .. and the REST channel backing an HL7 MLLP one, which is deleted here, once, rather than by the
+# ################################################################################################################################
+
+def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
+    """ Called after delete commit. The deletion lands in the audit trail
+    with what the connection looked like when it was removed.
+    """
+
+    # The REST channel backing an HL7 MLLP one is deleted here, once, rather than by the
     # teardown of the channel's wrapper - the same teardown an edit runs, which keeps that channel.
     if instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_HL7_MLLP:
         opaque = parse_instance_opaque_attr(instance)

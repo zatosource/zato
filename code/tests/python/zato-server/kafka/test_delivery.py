@@ -166,6 +166,8 @@ def test_a_failing_message_is_retried_with_backoff_and_redelivered_in_the_next_r
     the sleeps between attempts growing with the multiplier, and the offset is committed once it goes through.
     """
     attempts_per_round = Max_Retries + 1
+
+    kafka_suite.expect_failed_rounds(names.channel_retry)
     kafka_suite.set_behaviour(Receiver, fail_times=attempts_per_round)
 
     payload = kafka_suite.new_name('payload')

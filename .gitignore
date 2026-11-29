@@ -101,6 +101,9 @@ vscode
 # Where each make goal records the stages and the tests that its next run resumes from
 .resume-state/
 
+# Where each set of make goals records the times at which its runs reached their milestones
+code/tests/.progress/
+
 # Where the standalone HL7 systems of the live tests record their state and keep their fetched artifacts
 .hl7-live/
 

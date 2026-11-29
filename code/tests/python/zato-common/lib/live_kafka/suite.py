@@ -72,6 +72,9 @@ class ModuleCtx:
     # The consumer group the server reads a recv stream as
     Recv_Group = 'server-recv'
 
+    # What the server logs for each round in which a message of a channel with the DLQ off failed
+    Record_Round_Failed = 'of channel `{channel_name}` failed, cid `'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -242,6 +245,15 @@ class KafkaSuite:
         """
         for service in ('test.kafka.receiver', 'test.kafka.receiver.two', 'test.kafka.receiver.three'):
             self.set_behaviour(service)
+
+# ################################################################################################################################
+
+    def expect_failed_rounds(self, channel_name:'str') -> 'None':
+        """ Marks what the server logs for each failed round of a message of a channel with the DLQ off
+        as provoked deliberately, for a test whose receiver fails on purpose.
+        """
+        record = ModuleCtx.Record_Round_Failed.format(channel_name=channel_name)
+        self.zato.expect_records(record)
 
 # ################################################################################################################################
 

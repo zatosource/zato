@@ -60,6 +60,15 @@ def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_
         instance.username = input.username or '' # So it's not stored as None/NULL
         instance.host = input.host or Zato_None
 
+    # The linked job is deleted before the deletion of the connection is published to the servers,
+    # because a job that fires after the servers removed the connection fails with no such connection.
+    elif attrs.is_delete:
+        opaque = parse_instance_opaque_attr(instance)
+
+        if job_id := opaque.get('scheduler_job_id'):
+            if job := _get_linked_job(service, job_id):
+                _ = service.invoke('zato.scheduler.job.delete', {'id': job.id})
+
 # ################################################################################################################################
 
 def _has_scheduler_config(service:'Service', input:'Bunch') -> 'bool':
@@ -237,16 +246,6 @@ def _sync_scheduler_job(service:'Service', input:'Bunch', instance:'any_', attrs
 
 # ################################################################################################################################
 
-def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-
-    # The connection is gone now so its linked job, if any, goes away too
-    opaque = parse_instance_opaque_attr(instance)
-
-    if job_id := opaque.get('scheduler_job_id'):
-        _ = service.invoke('zato.scheduler.job.delete', {'id': job_id})
-
-# ################################################################################################################################
-
 def response_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_', hook_type:'str'):
 
     if hook_type == 'get_list':
@@ -314,7 +313,7 @@ class ChangePassword(ChangePasswordBase):
     password_required = False
 
     def handle(self):
-        def _auth(instance, password):
+        def _auth(instance:'any_', password:'str') -> 'None':
             instance.password = password
 
         return self._handle(IMAP, _auth, EMAIL.IMAP_CHANGE_PASSWORD.value)
@@ -389,8 +388,8 @@ class ProcessMessages(AdminService):
 
         # The email component may be disabled in server.conf
         if not self.email:
-            self.logger.warning('Could not process IMAP messages for `%s`; ' \
-                'is component_enabled.email set to True in server.conf?', conn_name)
+            msg = 'Could not process IMAP messages for `%s`; is component_enabled.email set to True in server.conf?'
+            self.logger.warning(msg, conn_name)
             return
 
         # Get a client for the mailbox that this connection points to ..

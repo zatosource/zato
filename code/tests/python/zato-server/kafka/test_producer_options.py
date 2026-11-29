@@ -32,6 +32,9 @@ Receiver = 'test.kafka.receiver'
 
 Compression_Types = tuple(elem.id for elem in KAFKA.COMPRESSION())
 
+# What the bridge logs on each reload for the connection whose key password is wrong on purpose
+Record_Producer_Not_Created = 'Kafka producer `{conn_name}` not created'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -156,6 +159,10 @@ def names(kafka_suite:'KafkaSuite') -> 'Names':
         key_password=tls.key_password,
         **fields,
     )
+
+    record_not_created = Record_Producer_Not_Created.format(conn_name=out.outgoing_tls_wrong_password)
+    kafka_suite.bridge.expect_records(record_not_created)
+
     kafka_suite.import_yaml(yaml)
 
     return out

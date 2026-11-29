@@ -440,6 +440,8 @@ def test_with_the_dlq_off_a_failing_message_blocks_its_partition_only(kafka_suit
     on the same partition waits, one on another partition does not, and the consumer stays in its group all along.
     """
     committed_before = committed_offset(kafka_suite.address, names.group_off, names.topic_off, 0)
+
+    kafka_suite.expect_failed_rounds(names.channel_off)
     kafka_suite.set_behaviour(Receiver_Two, fail_always=True)
 
     blocked = kafka_suite.new_name('payload.blocked')
