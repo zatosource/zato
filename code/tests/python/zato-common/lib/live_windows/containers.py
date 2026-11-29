@@ -140,10 +140,10 @@ def _run_container(name:'str', version:'str', mounts:'strlist', arguments:'str')
     command:'strlist' = [
         'docker', 'run', '-d', '--rm',
         '--name', name,
-        '--device', '/dev/kvm',
-        '--device', '/dev/net/tun',
-        '--cap-add', 'NET_ADMIN',
-        '--security-opt', Image.System_Paths,
+
+        # The image configures the network only if the interfaces in /sys/class/net resolve, and it requires
+        # /dev/kvm, /dev/net/tun and NET_ADMIN, all of which a privileged container has
+        '--privileged',
         '--stop-timeout', '10',
         '-e', f'VERSION={release}',
         '-e', f'LANGUAGE={language}',

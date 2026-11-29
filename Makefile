@@ -387,8 +387,8 @@ install:
 		$(CURDIR)/code/support-linux/bin/uv pip install --upgrade --python $(CURDIR)/code/bin/python $(MAKEOVERRIDES); \
 	fi
 
-install-deps: ## Install the test dependencies - the Sysbox runtime of the test runner.
-	$(Zato_Test_Runner_Root)/install-sysbox.sh
+install-deps: ## Install the dependencies of the test runner.
+	$(Zato_Test_Runner_Root)/install-deps.sh
 
 install-fhir-converter: ## Build the C-CDA to FHIR converter from source and install it next to the Python binary.
 	$(CURDIR)/../../zato-docker/build-scripts/08d-install-fhir-converter.sh $(CURDIR)/code/bin/fhir-converter
@@ -1937,18 +1937,18 @@ test-hl7-volume: ## MLLP volume against a live server.
 
 # The Playwright suite of test-ui runs in this many pytest processes at once, each with a Zato environment of its own
 # and a share of the test files that shard.py assigns to it by their number of tests
-Zato_Test_UI_Playwright_Shards ?= 4
+Zato_Test_UI_Playwright_Shards ?= 1
 Zato_Test_UI_Playwright_Dir    := $(CURDIR)/code/tests/python/zato-dashboard/playwright_
 Zato_Test_UI_Playwright_Targets := $(addprefix test-ui-playwright-,$(shell seq $(Zato_Test_UI_Playwright_Shards)))
 
-# The suites of test-ui, each in a target of its own, which test-ui runs all at once
+# The suites of test-ui, each in a target of its own, which test-ui runs one after another
 Zato_Test_UI_Targets := test-ui-views test-ui-audit-log-tls $(Zato_Test_UI_Playwright_Targets)
 
 .PHONY: $(Zato_Test_UI_Targets)
 
-test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite, with the suites running in parallel. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
+test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite, with the suites running one after another. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
 	$(Zato_Log_Reset)
-	+$(call Zato_Test_Parallel,$(Zato_Test_UI_Targets))
+	+$(call Zato_Test_Serial,$(Zato_Test_UI_Targets))
 
 test-ui-views: ## The Dashboard tests without a browser - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings and the JavaScript of the MCP wizard.
 	$(Zato_Log_Reset)

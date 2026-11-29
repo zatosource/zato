@@ -25,11 +25,6 @@ class Image:
 
     # How long a guest has to shut down after a stop request
     Stop_Timeout = 120
-
-    # In a Sysbox container, the masked system paths of a container leave /sys/devices/virtual/net empty,
-    # so the network interfaces in /sys/class/net do not resolve and the image refuses to configure the network
-    System_Paths = 'systempaths=unconfined'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
