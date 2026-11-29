@@ -126,6 +126,14 @@ class LogCounter:
         self.invocation_start = float(os.environ[ModuleCtx.Env_Invocation_Start])
         self.invocation_goals = os.environ[ModuleCtx.Env_Invocation_Goals]
 
+        # The prefix that the log counter of a nested make, whose output this one reads, wrote in front of a line,
+        # in color or not, which this one replaces with its own
+        colors = r'(?:\x1b\[[\d;]*m)*'
+        goals = re.escape(self.invocation_goals)
+        self.nested_prefix_pattern = re.compile(
+            rf'^{colors}\d{{3}}{colors}-{colors}\d{{3}}{colors} \d{{2}}:\d{{2}}:\d{{2}}\.\d{{4}} '
+            rf'{colors}{goals}{colors} \d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d ')
+
         self.is_console_open = True
         self.use_color       = sys.stdout.isatty()
 
@@ -328,6 +336,9 @@ class LogCounter:
             # Read each line as soon as it is complete ..
             while line := sys.stdin.buffer.readline():
                 text = line.decode('utf8', errors='replace').rstrip('\n')
+
+                # .. without the prefix of a nested log counter ..
+                text = self.nested_prefix_pattern.sub('', text, count=1)
 
                 # .. count what it holds ..
                 self.classify(text)
