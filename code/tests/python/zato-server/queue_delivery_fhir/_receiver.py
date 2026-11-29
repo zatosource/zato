@@ -18,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from json import dumps, loads
 from urllib.parse import urlsplit
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # Test support
 from queue_delivery.receiver import RecordedRequest, RecordingReceiver
 
@@ -72,7 +75,7 @@ class FHIRRecordedRequest(RecordedRequest):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 

@@ -29,6 +29,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -184,7 +187,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _RecordingServer(ThreadingHTTPServer):
+class _RecordingServer(ClientDisconnectServer, ThreadingHTTPServer):
     """ A threading HTTP server that carries the recorded requests and the per-path response configuration.
     """
 

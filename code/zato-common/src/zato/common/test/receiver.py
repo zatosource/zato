@@ -18,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event
 from typing import NamedTuple
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -188,7 +191,7 @@ class ReceiverBehavior:
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _WebhookHTTPServer(HTTPServer):
+class _WebhookHTTPServer(ClientDisconnectServer, HTTPServer):
     """ HTTPServer subclass that carries the behavior, output directory, and delivery event.
     """
 

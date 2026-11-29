@@ -16,7 +16,7 @@ from json import loads
 # Zato
 from zato.admin.web.views.destinations import get_connection_list
 from zato.common.api import GENERIC
-from zato.common.test.conftest_base_pubsub import expect_records
+from zato.common.test.expected_records import expected_records
 
 # Test support
 from request_stub import new_request
@@ -117,7 +117,7 @@ def test_a_type_with_no_connections_is_reported_as_empty() -> 'None':
     request = new_request()
     request.zato.client.set_response(_rest_service, [{'name': 'test.rest.billing'}])
 
-    with expect_records(_destinations_logger):
+    with expected_records(_destinations_logger):
         response = get_connection_list(request)
 
     data = loads(response.content)
@@ -140,7 +140,7 @@ def test_a_service_that_cannot_be_reached_leaves_its_group_empty() -> 'None':
     request.zato.client.set_response(_rest_service, None, is_ok=False, details='Server is down')
     request.zato.client.set_response(_smtp_service, [{'name': 'test.smtp.alerts'}])
 
-    with expect_records(_destinations_logger):
+    with expected_records(_destinations_logger):
         response = get_connection_list(request)
 
     data = loads(response.content)

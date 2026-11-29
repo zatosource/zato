@@ -17,6 +17,7 @@ import jwt as pyjwt
 
 # Zato
 from zato.common.api import HL7, OAuth
+from zato.common.test.http_server import ClientDisconnectServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -182,7 +183,7 @@ class OAuthTokenIssuer:
 # ################################################################################################################################
 # ################################################################################################################################
 
-class FHIRHTTPServer(ThreadingHTTPServer):
+class FHIRHTTPServer(ClientDisconnectServer, ThreadingHTTPServer):
     """ ThreadingHTTPServer subclass that carries the store and the optional authentication configuration.
     """
 

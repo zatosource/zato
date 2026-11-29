@@ -18,7 +18,7 @@ import pytest
 from zato.admin.web.views.ai.skills import _ensure_skills_directory, SkillsDefinition
 from zato.admin.web.views.config_files import handle_persist
 from zato.common.skills.api import example_skill_name, skill_file_name
-from zato.common.test.conftest_base_pubsub import expect_records
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -194,7 +194,7 @@ class TestSkillsPersist:
         definition = SkillsDefinition()
         directory = definition.get_directory_list()[0]
 
-        with expect_records(_config_files_logger):
+        with expected_records(_config_files_logger):
             result = _persist('add', {'directory': directory, 'file_name': '../outside', 'data': 'x'})
 
         assert result['success'] is False

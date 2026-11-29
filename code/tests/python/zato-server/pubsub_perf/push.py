@@ -16,6 +16,7 @@ from socket import SHUT_RDWR, socket
 from threading import Lock, Thread
 
 # Zato
+from zato.common.test.http_server import ClientDisconnectServer
 from zato.common.test.reservation import PortInUse, start_on_reserved_port
 
 # ################################################################################################################################
@@ -195,7 +196,7 @@ class PushRecords:
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _PushServer(ThreadingHTTPServer):
+class _PushServer(ClientDisconnectServer, ThreadingHTTPServer):
     """ The HTTP server of the receiver, with the records of each path and the connections it serves.
     """
     daemon_threads = True

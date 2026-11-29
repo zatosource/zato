@@ -15,6 +15,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -74,7 +77,7 @@ _refusal_answer = ReceiverAnswer(SERVICE_UNAVAILABLE, _default_content_type, _de
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 

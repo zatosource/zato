@@ -15,6 +15,9 @@ import time
 from http.client import OK
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -142,7 +145,7 @@ class _Handler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _Server(ThreadingHTTPServer):
+class _Server(ClientDisconnectServer, ThreadingHTTPServer):
     """ A threading HTTP server holding the recorded requests and per-path response configuration,
     plus the response-building logic every scenario shares.
     """

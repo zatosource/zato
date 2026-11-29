@@ -22,6 +22,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.http_server import ClientDisconnectServer
 
 # ################################################################################################################################
 
@@ -143,7 +144,7 @@ def _parse_filter_literal(text:'str') -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _Server(ThreadingHTTPServer):
+class _Server(ClientDisconnectServer, ThreadingHTTPServer):
     """ A threading HTTP server simulating one OData system - it holds an in-memory entity
     store, records every request, enforces the profile's authentication and headers,
     and answers with payloads shaped the way the simulated system shapes them.

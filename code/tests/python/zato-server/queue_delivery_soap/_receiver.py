@@ -23,6 +23,7 @@ from lxml.etree import QName, SubElement, tostring as etree_tostring
 # Zato
 from zato.common.soap.common import Content_Type, FaultCode, SOAPVersion
 from zato.common.soap.envelope import build_envelope, build_fault, get_body, get_version, parse_envelope, to_bytes
+from zato.common.test.http_server import ClientDisconnectServer
 
 # Test support
 from queue_delivery.receiver import RecordedRequest, RecordingReceiver
@@ -77,7 +78,7 @@ class SOAPRecordedRequest(RecordedRequest):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 
