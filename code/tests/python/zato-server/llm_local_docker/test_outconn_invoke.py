@@ -104,7 +104,8 @@ class TestOutconnInvoke:
 
         # The container reaches the host's Ollama through the bridge gateway ..
         gateway = get_bridge_gateway()
-        address = f'http://{gateway}:{containers.Ollama_Port}/v1'
+        ollama = containers.get_ollama()
+        address = f'http://{gateway}:{ollama.port}/v1'
 
         # .. the connection and the service go in ..
         _import_outconn(address)

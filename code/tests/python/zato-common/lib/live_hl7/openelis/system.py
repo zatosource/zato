@@ -140,7 +140,6 @@ class OpenELIS(LiveSystem):
     """
 
     name = 'openelis'
-    block_number = 2
     purposes = ('web', 'postgres', 'bridge_api', 'mllp')
     password_rules = PasswordRules(8, True, True, True, True)
     images = {

@@ -23,7 +23,8 @@ from yaml import safe_load as yaml_load
 # Zato
 from live_environment.audit import new_database_engine
 from live_environment.quickstart import Host
-from live_kafka.containers import create_topic, KafkaCluster
+from live_kafka.cluster import KafkaCluster
+from live_kafka.containers import create_topic
 from zato.common.audit_log.api import event_table
 from zato.common.crypto.api import CryptoManager
 from zato.common.queue_bridge import QueueBridgeStreams
@@ -169,7 +170,7 @@ class KafkaSuite:
         if isinstance(self.kafka, KafkaCluster):
             self.kafka.create_topic(topic, partitions, **kwargs)
         else:
-            create_topic(self.kafka.container_name, topic, partitions)
+            create_topic(self.kafka.container_name, self.kafka.port, topic, partitions)
 
 # ################################################################################################################################
 

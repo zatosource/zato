@@ -37,7 +37,7 @@ def local_container() -> 'None':
     if not is_container_running():
         pytest.skip(f'Container `{Container_Name}` is not running')
 
-    containers.ensure_ollama()
+    _ = containers.ensure_ollama()
     containers.ensure_model()
 
 # ################################################################################################################################

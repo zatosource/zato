@@ -48,7 +48,6 @@ class SFTP(LiveSystem):
     """
 
     name = 'sftp'
-    block_number = 7
     purposes = ('ssh',)
     images = {'sftp': 'atmoz/sftp:alpine'}
     directory = os.path.dirname(__file__)

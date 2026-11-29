@@ -80,7 +80,7 @@ from zato.common.odb.api import ODBManager, PoolStore
 from zato.common.repo import RepoManager
 from zato.common.typing_ import cast_
 from zato.common.ext.bunch import Bunch
-from zato.common.defaults import default_env_base_dir, secret_fields_exact, secret_fields_prefix, secret_fields_suffix
+from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
 from zato.common.ha.common import ActivationError, ModuleCtx as HACtx, wait_for_activation
 from zato.common.util.api import asbool, get_config, is_encrypted, new_cid_server, parse_cmd_line_options, \
      register_diag_handlers, store_pidfile
@@ -424,12 +424,6 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
 
     # Store a pidfile before doing anything else
     store_pidfile(base_dir)
-
-    # Ensure the file exists
-    _blocked_paths_file = os.path.join(default_env_base_dir, 'blocked-paths.txt')
-    if not os.path.exists(_blocked_paths_file):
-        with open(_blocked_paths_file, 'w') as _f:
-            _ = _f.write('/.env\n')
 
     # Now, import environment variables and store the variable for later use.
     # Without an explicit env file, an env file previously saved under the config repo,

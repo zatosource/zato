@@ -8,7 +8,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+from functools import cache
 from pathlib import Path
+
+# Zato
+from zato.common.test.reservation import hold_run_name
+from zato.common.test.resources import ModuleCtx as ResourcesCtx
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -79,7 +84,7 @@ class Guest:
     # The port the SMB server of a guest listens on
     SMB_Port = 445
 
-    # The prefix of the container name of each guest
+    # The prefix of the container name of each guest, which the name of the version and the name of the instance follow
     Name_Prefix = 'zato-test-win'
 
     # The prefix of the Windows computer name of each guest, which Windows limits to 15 characters
@@ -163,12 +168,11 @@ class Suite:
 
 class Instance:
 
-    # The variable that names the guests of one test process, so that processes that run at the same time
-    # each run guests of their own. The guests of a process without it have the names of their versions only.
-    Variable = 'Zato_Test_SMB_Instance'
+    # The prefix of the index of a shard in the name of the instance of its guests
+    Shard_Prefix = 's'
 
-    # The name of the guests of a process without the variable
-    Unnamed = ''
+    # The separator between the parts of the name of an instance and between the name of a guest and its instance
+    Separator = '-'
 
 class Shards:
 
@@ -205,24 +209,36 @@ def container_name(version:'str') -> 'str':
 
 # ################################################################################################################################
 
-def current_instance() -> 'str':
-    """ Returns the name of the guests of this process.
+def shard_instance(instance:'str', index:'int') -> 'str':
+    """ Returns the name of the guests of one shard of the instance.
     """
-    if name := os.environ.get(Instance.Variable):
-        out = name
-    else:
-        out = Instance.Unnamed
+    out = f'{instance}{Instance.Separator}{Instance.Shard_Prefix}{index}'
+    return out
+
+# ################################################################################################################################
+
+@cache
+def current_instance() -> 'str':
+    """ Returns the name of the guests of this process - the suffix of the name of its run of make, which every
+    process of that run holds and shares, followed by the index of its shard if the process runs one.
+    """
+    run_name = hold_run_name(Guest.Name_Prefix)
+    run_name_prefix = f'{Guest.Name_Prefix}{ResourcesCtx.Name_Separator}'
+
+    out = run_name.removeprefix(run_name_prefix)
+
+    # Each shard runs guests of its own.
+    if shard := os.environ.get(Shards.Variable):
+        index, _ = shard.split(Shards.Separator)
+        index = int(index)
+        out = shard_instance(out, index)
 
     return out
 
 # ################################################################################################################################
 
 def _instance_suffix(instance:'str') -> 'str':
-    if instance:
-        out = f'-{instance}'
-    else:
-        out = Instance.Unnamed
-
+    out = f'{Instance.Separator}{instance}'
     return out
 
 # ################################################################################################################################

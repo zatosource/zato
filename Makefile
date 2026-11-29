@@ -815,7 +815,7 @@ Zato_Test_HA_Pytest = \
 # after every other HA target, resuming from the test that failed or was interrupted.
 define Zato_Test_HA_Suite
 	$(Zato_Log_Reset)
-	@for module in $(Zato_Test_HA_Dir_$(1))/test_*.py; do \
+	@$(Zato_Test_Stop_On_Interrupt) for module in $(Zato_Test_HA_Dir_$(1))/test_*.py; do \
 		case " $(Zato_Test_HA_Modules_$(1)) " in \
 			*" $$(basename $$module) "*) ;; \
 			*) echo ">>> $$module is not in Zato_Test_HA_Modules_$(1)" $(Zato_Log); exit 1;; \
@@ -873,7 +873,7 @@ test-ha-pubsub-subscription-in-process: ## Governed subscription rows of the con
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/exporters/test_exporter_enmasse_pubsub_subscription_flags.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ha_pubsub_subscription_enmasse_flags \
 		-W ignore::DeprecationWarning $(PYTEST_ARGS) $(Zato_Log)
-	-status=0; for mode in postgresql; do \
+	-$(Zato_Test_Stop_On_Interrupt) status=0; for mode in postgresql; do \
 		$(Zato_Test_FSFault_Env) Zato_Test_PubSub_DB_Mode=$$mode ZATO_TEST_BASE_DIR=$(CURDIR) \
 		$(ZATO_PY) -m gevent.monkey --module pytest \
 			$(Zato_Test_HA_Dir_pubsub-subscription-in-process)/ \
@@ -885,7 +885,7 @@ test-ha-pubsub-subscription-in-process: ## Governed subscription rows of the con
 test-ha-pubsub-subscription: ## Governed subscription rows of the configuration database on a live server, on PostgreSQL, with lock, process and network faults, resuming from the test that last failed or was interrupted. RESTART=1 to start from scratch.
 	$(Zato_Log_Reset)
 	$(Zato_Test_FSFault_Build)
-	@for module in $(Zato_Test_HA_Dir_pubsub-subscription)/test_*.py; do \
+	@$(Zato_Test_Stop_On_Interrupt) for module in $(Zato_Test_HA_Dir_pubsub-subscription)/test_*.py; do \
 		case " $(Zato_Test_HA_Modules_pubsub-subscription) " in \
 			*" $$(basename $$module) "*) ;; \
 			*) echo ">>> $$module is not in Zato_Test_HA_Modules_pubsub-subscription" $(Zato_Log); exit 1;; \
@@ -894,7 +894,7 @@ test-ha-pubsub-subscription: ## Governed subscription rows of the configuration 
 	$(MAKE) common-core-build $(Zato_Log)
 	$(MAKE) ha-node-build $(Zato_Log)
 	$(MAKE) scheduler-build $(Zato_Log)
-	status=0; for mode in postgresql; do \
+	$(Zato_Test_Stop_On_Interrupt) status=0; for mode in postgresql; do \
 		$(Zato_Test_FSFault_Env) Zato_Test_PubSub_DB_Mode=$$mode $(call Zato_Test_HA_Pytest,pubsub-subscription-$(subst -,_,$$mode),$(addprefix $(Zato_Test_HA_Dir_pubsub-subscription)/,$(Zato_Test_HA_Modules_pubsub-subscription)) $(Zato_Test_Without_Soak)) || status=1; \
 	done; exit $$status
 
@@ -902,7 +902,7 @@ test-ha-pubsub-subscription-ui: ## Governed subscription rows of the configurati
 	$(Zato_Log_Reset)
 	$(Zato_Test_FSFault_Build)
 	$(MAKE) common-core-build $(Zato_Log)
-	status=0; for mode in postgresql; do \
+	$(Zato_Test_Stop_On_Interrupt) status=0; for mode in postgresql; do \
 		$(Zato_Test_FSFault_Env) Zato_Test_PubSub_DB_Mode=$$mode ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 			$(Zato_Test_HA_Dir_pubsub-subscription-ui)/ \
 			-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ha_pubsub_subscription_ui_$$mode \
@@ -1149,7 +1149,7 @@ Zato_Test_Soak_Resume_File := $(CURDIR)/code/tests/.test-soak-resume
 
 test-soak-pubsub: ## The pub/sub soak tests - the stability suite on every database mode.
 	$(Zato_Log_Reset)
-	status=0; for mode in $(Zato_Test_PubSub_Stability_Modes); do \
+	$(Zato_Test_Stop_On_Interrupt) status=0; for mode in $(Zato_Test_PubSub_Stability_Modes); do \
 		Zato_Test_PubSub_DB_Mode=$$mode ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m gevent.monkey --module pytest \
 			$(CURDIR)/code/tests/python/zato-server/pubsub_stability/ $(Zato_Test_Soak_Only) \
 			-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pubsub_stability_soak_$$mode -W ignore::DeprecationWarning \
@@ -1252,7 +1252,7 @@ Zato_Test_PubSub_Perf_Round_Trips := 0.5 1.0 2.0
 
 test-pubsub-perf-latency: ## Pub/sub capacity through a live server on PostgreSQL, with each round-trip time of a managed database added to the network of the database container.
 	$(Zato_Log_Reset)
-	status=0; for round_trip in $(Zato_Test_PubSub_Perf_Round_Trips); do \
+	$(Zato_Test_Stop_On_Interrupt) status=0; for round_trip in $(Zato_Test_PubSub_Perf_Round_Trips); do \
 		Zato_Test_PubSub_DB_Mode=postgresql Zato_Test_PubSub_DB_Round_Trip_Ms=$$round_trip Zato_Test_PubSub_DB_Prepare_WAL=on \
 		ZATO_TEST_BASE_DIR=$(CURDIR) \
 		$(ZATO_PY) -m pytest -W ignore::DeprecationWarning \
@@ -1348,8 +1348,13 @@ Zato_Test_Walk_End = \
 	fi; \
 	rm -f $(1)
 
+# Ends the shell of a walk by the interrupt it received, once the step that was running at that time ended,
+# so that the walk starts no further step and make, which waits for that shell, stops as well.
+Zato_Test_Stop_On_Interrupt = trap 'trap - INT; kill -INT $$$$' INT;
+
 # Runs the step $(1) without resuming, for the targets that run a step before their own suites.
 Zato_Test_Step_Run_Once = \
+	$(Zato_Test_Stop_On_Interrupt) \
 	ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Runner_$(1)) $(Zato_Test_Step_Tests_$(1)) \
 		-v -s --tb=short -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_$(subst -,_,$(1)) \
 		$(PYTEST_ARGS) $(Zato_Log) || status=1;
@@ -1357,6 +1362,7 @@ Zato_Test_Step_Run_Once = \
 # Runs the step $(1) of the walk with the resume file $(2), unless the walk is still looking for the step it resumes from,
 # with the environment variables of the step, if it defines any.
 Zato_Test_Step = \
+	$(Zato_Test_Stop_On_Interrupt) \
 	if [ -z "$$resume" ] || [ "$$resume" = "$(1)" ]; then \
 		resume=''; \
 		[ -n "$$first_failed" ] || echo "$(1)" > $(2); \
@@ -2358,7 +2364,7 @@ define Zato_Test_Walk
 		resume=$$(cat $(2)); \
 		echo ">>> Resuming from $$resume" | tee -a /tmp/logs-$@.txt; \
 	fi; \
-	for target in $(1); do \
+	$(Zato_Test_Stop_On_Interrupt) for target in $(1); do \
 		if [ -n "$$resume" ]; then \
 			if [ "$$target" != "$$resume" ]; then continue; fi; \
 			resume=''; \
@@ -2391,6 +2397,7 @@ test-clear: ## Forget where every test target stopped, so that each next run sta
 	rm -f $(CURDIR)/code/tests/.test-*-resume
 	rm -rf $(CURDIR)/code/tests/.pytest_cache_*
 	find $(CURDIR)/code/tests/.resume-state -type f -not -path '$(Zato_Resume_State_Path)*' -delete
+	rm -rf $(Zato_Runner_Logs_Root) $(Zato_Runner_State_Root)
 
 test-perf: ## Every performance suite - not part of test-all.
 	-$(MAKE) -k $(Zato_Test_Perf)

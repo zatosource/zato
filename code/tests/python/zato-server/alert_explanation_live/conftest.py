@@ -236,10 +236,13 @@ def _build_live_server_config(
         LiveServer.process_env = get_process_environment()
         LiveServer.expected_server_records = state.expected_server_records
 
+    # The tests request the ollama fixture ahead of the server, so the container of this run already runs.
+    ollama_instance = containers.get_ollama()
+
     out:'anydict' = {
         'placeholders': {
             'llm_conn_name': LiveServer.llm_conn_name,
-            'llm_address': containers.Ollama_OpenAI_URL,
+            'llm_address': ollama_instance.openai_url,
             'llm_model': containers.Model_Name,
             'email_from': LiveServer.email_from,
             'email_to': LiveServer.email_to,
@@ -384,11 +387,11 @@ def ollama() -> 'any_':
     if not containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
     containers.ensure_model()
 
     out = {
-        'openai_url': containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': containers.Model_Name,
     }
 

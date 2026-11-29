@@ -6,8 +6,8 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import os
+# Zato
+from zato.common.test.reservation import reserve_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -18,80 +18,53 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The environment variable moving every standalone block, and its default
-Port_Base_Env     = 'Zato_HL7_Live_Port_Base'
-Default_Port_Base = 31500
+# The prefix of the purpose of each reserved port, which the name of the system and the purpose of the port follow
+Reservation_Prefix = 'hl7'
 
-# How many ports one system's standalone block spans
-Block_Size = 20
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _override_env_name(system:'str', purpose:'str') -> 'str':
-    """ The environment variable overriding one standalone port, e.g. Zato_HL7_Live_Openhim_Api_Port.
-    """
-    system_part  = system.title().replace('_', '')
-    purpose_part = purpose.title().replace('_', '')
-
-    out = f'Zato_HL7_Live_{system_part}_{purpose_part}_Port'
-    return out
-
-# ################################################################################################################################
-
-def _read_port_base() -> 'int':
-    """ Returns the base of the standalone blocks, from the environment when it is set.
-    """
-    if value := os.environ.get(Port_Base_Env):
-        out = int(value)
-    else:
-        out = Default_Port_Base
-
-    return out
+# What describe shows in place of the port of a system that does not run
+No_Port = '---'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class PortPlan:
-    """ Assigns a host port to each purpose a system publishes - a fixed block per system, so a person can find it.
+    """ Assigns a reserved host port to each purpose a system publishes.
     """
 
-    def __init__(self, system:'str', block_number:'int', purposes:'strtuple') -> 'None':
+    def __init__(self, system:'str', purposes:'strtuple') -> 'None':
         self.system = system
-        self.block_number = block_number
         self.purposes = purposes
 
 # ################################################################################################################################
 
-    def standalone(self) -> 'strintdict':
-        """ The system's fixed block above the base, each port replaceable through its own environment variable.
+    def reserve(self) -> 'strintdict':
+        """ Reserves one port for each purpose. This process holds the reservations until it exits,
+        and the containers that publish the ports keep them taken afterwards.
         """
-        base = _read_port_base()
-        block_start = base + self.block_number * Block_Size
-
         out:'strintdict' = {}
 
-        for purpose_index, purpose in enumerate(self.purposes):
-            env_name = _override_env_name(self.system, purpose)
-
-            if value := os.environ.get(env_name):
-                out[purpose] = int(value)
-            else:
-                out[purpose] = block_start + purpose_index
+        for purpose in self.purposes:
+            reservation_purpose = f'{Reservation_Prefix}-{self.system}-{purpose}'
+            reservation = reserve_port(reservation_purpose)
+            out[purpose] = reservation.port
 
         return out
 
 # ################################################################################################################################
 
     def describe(self, ports:'strintdict') -> 'str':
-        """ One line per purpose, naming the port and the variable that moves it.
+        """ One line per purpose, naming its port when the system runs.
         """
         lines:'strlist' = []
 
         for purpose in self.purposes:
-            env_name = _override_env_name(self.system, purpose)
-            port = ports[purpose]
-            lines.append(f'  {purpose:<14} {port:<6} ({env_name})')
+
+            if purpose in ports:
+                port = ports[purpose]
+            else:
+                port = No_Port
+
+            lines.append(f'  {purpose:<14} {port}')
 
         out = '\n'.join(lines)
         return out

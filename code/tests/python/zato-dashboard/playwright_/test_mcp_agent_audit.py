@@ -139,7 +139,7 @@ def _run_agent_conversation(mcp_url:'str', auth:'any_') -> 'any_':
     with the model deciding the echo tool call itself.
     """
 
-    ollama_containers.ensure_ollama()
+    _ = ollama_containers.ensure_ollama()
     ollama_containers.ensure_model()
 
     client = MCPClient(mcp_url, auth=auth)

@@ -69,7 +69,6 @@ class OpenHIM(LiveSystem):
     """
 
     name = 'openhim'
-    block_number = 4
     purposes = ('api', 'router_https', 'router_http') + Channel_Purposes
     password_rules = PasswordRules(8, False, False, False, False)
     images = {

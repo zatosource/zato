@@ -419,11 +419,11 @@ def ollama() -> 'any_':
     if not containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
     containers.ensure_model()
 
     out = {
-        'openai_url': containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': containers.Model_Name,
     }
 

@@ -28,6 +28,7 @@ from sqlalchemy import create_engine
 from gevent_monitor import pytest_pyfunc_call as pytest_pyfunc_call
 from live_sql.containers import start_postgresql, stop_container
 from logging_teardown import silence_logging_teardown
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 _ = atexit.register(silence_logging_teardown)
 
@@ -47,9 +48,10 @@ if 0:
 
 class ModuleCtx:
 
-    # The host port the container listens on and the name of the container, so a stale one can be removed
-    PostgreSQL_Port      = 25576
-    PostgreSQL_Container = 'zato-pg8000-wire-postgresql'
+    # The purpose of the host port the container listens on and the prefix of the name of the container,
+    # so a stale one can be removed.
+    PostgreSQL_Port_Purpose     = 'pg8000-wire-postgresql'
+    PostgreSQL_Container_Prefix = 'zato-pg8000-wire-postgresql'
 
     # The container uses at most this many CPUs
     CPUs = '2'
@@ -71,18 +73,28 @@ def postgresql_server() -> 'servergen':
     """
     _ = import_module(ModuleCtx.PG8000_Install_Module)
 
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_Container,
-        port=ModuleCtx.PostgreSQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-        cpus=ModuleCtx.CPUs,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+            cpus=ModuleCtx.CPUs,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 

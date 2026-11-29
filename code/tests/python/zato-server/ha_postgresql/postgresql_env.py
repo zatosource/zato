@@ -73,7 +73,7 @@ def build_environment(
     lease.clear()
 
     # .. and with a database without data.
-    cluster = PostgreSQLCluster(session.run_dir)
+    cluster = PostgreSQLCluster(session.run_dir, session.network.name)
 
     # A cluster that does not start, or in which the environments of the nodes are not created, is removed at once,
     # because no environment owns it yet.

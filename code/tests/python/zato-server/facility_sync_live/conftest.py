@@ -22,6 +22,7 @@ import pytest
 # Zato
 from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 # Live environment
 from live_containers.ready import wait_until
@@ -60,10 +61,14 @@ variant_gen   = Generator[str, None, None]
 
 class ModuleCtx:
 
-    # The container and the port enmasse.yaml points both connections at.
-    Database_Container = 'zato-test-facility-sync'
-    Database_Port      = 21522
-    Database_Host      = 'localhost'
+    # The prefix of the name of the container, the purpose of its host port
+    # and the host enmasse.yaml points both connections at.
+    Database_Container_Prefix = 'zato-test-facility-sync'
+    Database_Port_Purpose     = 'facility-sync-oracle'
+    Database_Host             = 'localhost'
+
+    # The placeholder in enmasse.yaml that the host port of the container replaces.
+    Database_Port_Placeholder = '{{database_port}}'
 
     # The application user the image creates.
     Database_Username = 'zato_facility_sync'
@@ -98,10 +103,13 @@ _scheduler = SchedulerProcess()
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _read_enmasse() -> 'str':
+def _read_enmasse(port:'int') -> 'str':
+    """ Returns enmasse.yaml with the host port of the database container in place of its placeholder.
+    """
     with open(ModuleCtx.Enmasse_File) as enmasse_file:
-        out = enmasse_file.read()
+        contents = enmasse_file.read()
 
+    out = contents.replace(ModuleCtx.Database_Port_Placeholder, f'{port}')
     return out
 
 # ################################################################################################################################
@@ -144,16 +152,37 @@ def database_server() -> 'server_gen':
     """
     password = 'test.database.' + CryptoManager.generate_hex_string()
 
-    server = start_oracle(
-        container_name=ModuleCtx.Database_Container,
-        port=ModuleCtx.Database_Port,
-        username=ModuleCtx.Database_Username,
-        password=password,
-    )
+    container = reserve_container_name(ModuleCtx.Database_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_oracle(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Database_Username,
+            password=password,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.Database_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
 
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
+
+# ################################################################################################################################
+
+@pytest.fixture(scope='session')
+def enmasse_contents(database_server:'DatabaseServer') -> 'str':
+    """ The contents of enmasse.yaml that the session imports, pointing at the database container.
+    """
+    details = database_server.details
+
+    out = _read_enmasse(details['port'])
+    return out
 
 # ################################################################################################################################
 
@@ -165,7 +194,7 @@ def schema(database_server:'DatabaseServer') -> 'schema_gen':
 
     out = Schema(
         host=ModuleCtx.Database_Host,
-        port=ModuleCtx.Database_Port,
+        port=details['port'],
         service_name=details['name'],
         system_password=details['password'],
     )
@@ -177,7 +206,7 @@ def schema(database_server:'DatabaseServer') -> 'schema_gen':
 # ################################################################################################################################
 
 @pytest.fixture(scope='session')
-def zato(schema:'Schema') -> 'zato_gen':
+def zato(schema:'Schema', enmasse_contents:'str') -> 'zato_gen':
     """ The server with the project deployed and the connections and jobs from enmasse.yaml.
     """
     directory = tempfile.mkdtemp(prefix='zato_facility_sync_')
@@ -197,7 +226,6 @@ def zato(schema:'Schema') -> 'zato_gen':
         os.environ[ModuleCtx.Standby_Password_Variable] = schema.password
         os.environ[ModuleCtx.Writer_Password_Variable]  = schema.password
 
-        enmasse_contents = _read_enmasse()
         _ = environment.import_yaml('enmasse.yaml', enmasse_contents)
 
         client = environment.client()

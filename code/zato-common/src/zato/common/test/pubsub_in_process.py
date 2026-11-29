@@ -95,9 +95,6 @@ class ModuleCtx:
     # The variable that coverage reads in each process it measures, which quickstart does not run under
     Env_Coverage = 'COVERAGE_PROCESS_START'
 
-    # The file that the server's startup creates in the default environment if it is missing
-    Blocked_Paths_File = os.path.join(default_env_base_dir, 'blocked-paths.txt')
-
     # The label of the PostgreSQL containers of the in-process servers
     Database_Label = 'in-process'
 
@@ -134,7 +131,6 @@ class _ProcessState:
         self.cwd = os.getcwd()
         self.sys_path:'strlist' = list(sys.path)
         self.has_env_base_dir = os.path.exists(default_env_base_dir)
-        self.has_blocked_paths_file = os.path.exists(ModuleCtx.Blocked_Paths_File)
         self.root = self._get_logger_state(logging.root)
         self.loggers:'strdict' = {}
 
@@ -198,10 +194,6 @@ class _ProcessState:
             if isinstance(logger, logging.Logger):
                 state = self.loggers.get(name)
                 self._restore_logger(logger, state)
-
-        if not self.has_blocked_paths_file:
-            if os.path.exists(ModuleCtx.Blocked_Paths_File):
-                os.remove(ModuleCtx.Blocked_Paths_File)
 
         if not self.has_env_base_dir:
             if os.path.exists(default_env_base_dir):

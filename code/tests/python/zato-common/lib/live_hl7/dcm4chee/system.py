@@ -182,7 +182,6 @@ class DCM4CHEE(LiveSystem):
     """
 
     name = 'dcm4chee'
-    block_number = 3
     purposes = ('web', 'dicom', 'hl7', 'hl7_tls', 'ldap', 'postgres')
     password_rules = PasswordRules(8, False, False, False, False)
     images = {

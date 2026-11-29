@@ -27,12 +27,14 @@ from zato.common.test.conftest_base_pubsub import find_free_port, patch_server_c
     run_quickstart_and_enmasse, SessionState
 from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, start_pubsub_database, stop_pubsub_database
 from zato.common.test.receiver import WebhookReceiver
+from zato.common.test.reservation import reserve_container_name
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from zato.common.test.pubsub_database import PubSubDatabase
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import any_, strstrdict
 
 # ################################################################################################################################
@@ -58,6 +60,9 @@ _topic_names = [
 ]
 
 _zato_bin = os.path.join(os.environ['ZATO_TEST_BASE_DIR'], 'code', 'bin', 'zato')
+
+# The prefix of the names of the containers of the servers, each followed by the name of its server
+_container_prefix = 'zato-pubsub-test-failover'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -85,12 +90,22 @@ def _topic_to_key(topic_name:'str') -> 'str':
 
 # ################################################################################################################################
 
-def _new_server(name:'str', server_directory:'str', database:'PubSubDatabase') -> 'ContainerServer':
+def _reserve_container_name(name:'str') -> 'NameReservation':
+    """ Reserves the name of the container of one server of the pair.
+    """
+    prefix = f'{_container_prefix}-{name}'
+
+    out = reserve_container_name(prefix)
+    return out
+
+# ################################################################################################################################
+
+def _new_server(name:'str', container_name:'str', server_directory:'str', database:'PubSubDatabase') -> 'ContainerServer':
     """ Returns one server of the pair in its quickstart environment, on the shared database.
     """
     out = ContainerServer(
         name=name,
-        container_name=f'zato-pubsub-test-failover-{name}',
+        container_name=container_name,
         server_directory=server_directory,
         port=find_free_port(),
         broker_port=find_free_port(),
@@ -175,8 +190,12 @@ def _environment() -> 'any_':
     # .. server B has a copy of that environment, because both servers share the configuration of that database ..
     server_directory_b = copy_server_environment(state_a, state_b, 'zato_pubsub_failover_b_', get_runtime_dir())
 
-    server_a = _new_server('a', server_directory_a, database)
-    server_b = _new_server('b', server_directory_b, database)
+    # .. each server runs in a container of its own ..
+    container_a = _reserve_container_name('a')
+    container_b = _reserve_container_name('b')
+
+    server_a = _new_server('a', container_a.name, server_directory_a, database)
+    server_b = _new_server('b', container_b.name, server_directory_b, database)
 
     environment = FailoverEnvironment(
         database=database,
@@ -199,6 +218,9 @@ def _environment() -> 'any_':
         for server in (server_a, server_b):
             save_container_logs(server, environment.work_dir)
             remove_container(server)
+
+        container_a.release()
+        container_b.release()
 
         state_a.cleanup()
         state_b.cleanup()

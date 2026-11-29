@@ -24,6 +24,7 @@ from urllib.request import Request, urlopen
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 from zato.common.test.zato_database import use_process_database
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -70,9 +71,9 @@ _ping_poll_interval   = 0.5
 
 class ModuleCtx:
 
-    # The host port and the name of the MS SQL container
-    MSSQL_Port      = 21433
-    MSSQL_Container = 'zato-test-mssql-db'
+    # The purpose of the host port and the prefix of the name of the MS SQL container
+    MSSQL_Port_Purpose     = 'mssql-db-live'
+    MSSQL_Container_Prefix = 'zato-test-mssql-db'
 
     # The database the HR data lives in
     DB_Name = 'zato_hr'
@@ -277,18 +278,28 @@ def mssql_server() -> 'servergen':
     # The password has to satisfy the server's complexity policy - upper and lower case letters, digits and a symbol
     password = 'Test.mssql.' + CryptoManager.generate_hex_string()
 
-    server = start_mssql(
-        container_name=ModuleCtx.MSSQL_Container,
-        port=ModuleCtx.MSSQL_Port,
-        password=password,
-        db_name=ModuleCtx.DB_Name,
-    )
+    container = reserve_container_name(ModuleCtx.MSSQL_Container_Prefix)
 
-    _seed_hr_schema(ModuleCtx.MSSQL_Port, password, ModuleCtx.DB_Name)
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_mssql(
+            container_name=container.name,
+            port=port,
+            password=password,
+            db_name=ModuleCtx.DB_Name,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.MSSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
+
+    _seed_hr_schema(reserved.reservation.port, password, ModuleCtx.DB_Name)
 
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 

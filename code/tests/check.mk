@@ -40,8 +40,13 @@ zato-check:
 
 .DEFAULT_GOAL := $(Zato_Saved_Default_Goal)
 
+# The directories of the test runner containers on the host - the /tmp of each run and the upper directories
+# of its overlays, one subdirectory per run
+Zato_Runner_Logs_Root  := /tmp/zato-runs
+Zato_Runner_State_Root := /var/tmp/zato-runs
+
 # The goals that only manage the state of test runs and run no tests, for which the checks below are not performed
-Zato_Test_State_Goals := test-clear
+Zato_Test_State_Goals := test-clear% test-runner-prune
 
 ifneq ($(filter-out $(Zato_Test_State_Goals),$(filter test%,$(MAKECMDGOALS))),)
 ifndef Zato_Check_Done

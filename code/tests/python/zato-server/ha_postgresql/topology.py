@@ -23,10 +23,14 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+# Zato
+from zato.common.test.reservation import forget_name, is_name_live, is_reserved_name, reserve_name, reserve_network_name
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import any_, anydict, anylist, strlist, strstrdict
 
 # ################################################################################################################################
@@ -42,8 +46,8 @@ class ModuleCtx:
     # Where every run keeps its data, removed at the beginning and at the end of each run
     Runtime_Dir = '/tmp/zato-ha-test'
 
-    # The network of the run and the addresses on it
-    Network_Name   = 'zato-ha-test'
+    # The prefix of the reserved name of the network of the run, and the addresses on that network
+    Network_Prefix = 'zato-ha-test'
     Subnet         = '10.231.77.0/24'
     Gateway        = '10.231.77.1'
     API_Server_IP  = '10.231.77.10'
@@ -56,13 +60,16 @@ class ModuleCtx:
     Net_Image      = 'zato-pubsub-test-net:1'
     Net_Dockerfile = 'FROM alpine:latest\nRUN apk add --no-cache iptables iproute2-tc iproute2-minimal\n'
 
-    # The name of the container of the load balancer
-    HAProxy_Container = 'zato-ha-test-haproxy'
+    # The prefix of the reserved name of the container of the load balancer
+    HAProxy_Container_Prefix = 'zato-ha-test-haproxy'
 
-    # The kind cluster of the referee, the container of its control-plane node and the port of its API server
-    Cluster_Name            = 'zato-ha-test'
-    Control_Plane_Container = 'zato-ha-test-control-plane'
-    API_Server_Port         = 6443
+    # The prefix of the reserved name of the kind cluster of the referee, the prefix of the kubectl context
+    # that kind creates for it, the suffix that kind appends to its name to name its control-plane node,
+    # and the port of its API server
+    Cluster_Prefix       = 'zato-ha-test-referee'
+    Context_Prefix       = 'kind-'
+    Control_Plane_Suffix = '-control-plane'
+    API_Server_Port      = 6443
 
     # The namespace of the leases and of the pods of the nodes, and the name of the lease of the record
     Namespace  = 'zato-ha'
@@ -186,25 +193,62 @@ def prepare_runtime_dir() -> 'str':
 
 # ################################################################################################################################
 
-def create_network() -> 'None':
-    """ Creates the bridge network of the run, removing one that an earlier run left behind.
+def _remove_attached_containers(network_name:'str') -> 'None':
+    """ Removes each container attached to a network.
     """
-    remove_network()
-    _ = docker('network', 'create', '--driver', 'bridge', '--subnet', ModuleCtx.Subnet, '--gateway', ModuleCtx.Gateway,
-        ModuleCtx.Network_Name)
-
-# ################################################################################################################################
-
-def remove_network() -> 'None':
-    """ Removes the bridge network of the run together with each container that an interrupted run left attached to it.
-    """
-    result = docker('network', 'inspect', '--format', '{{range .Containers}}{{.Name}} {{end}}', ModuleCtx.Network_Name,
+    result = docker('network', 'inspect', '--format', '{{range .Containers}}{{.Name}} {{end}}', network_name,
         check=False)
 
     for name in result.stdout.split():
         remove_container(name)
 
-    _ = docker('network', 'rm', ModuleCtx.Network_Name, check=False)
+# ################################################################################################################################
+
+def _remove_stale_network_containers() -> 'None':
+    """ Removes each container attached to a network of the prefix whose run no longer runs,
+    so that the network can be removed and its subnet becomes free.
+    """
+    name_filter = f'name=^{ModuleCtx.Network_Prefix}-'
+    result = docker('network', 'ls', '--format', '{{.Name}}', '--filter', name_filter)
+
+    for network_name in result.stdout.split():
+
+        # A network of another name is never touched ..
+        if not is_reserved_name(network_name, ModuleCtx.Network_Prefix):
+            continue
+
+        # .. as is one whose run is in progress ..
+        if is_name_live(network_name):
+            continue
+
+        # .. while every other one is left behind by a run that exited without removing it.
+        _remove_attached_containers(network_name)
+
+# ################################################################################################################################
+
+def create_network() -> 'NameReservation':
+    """ Creates the bridge network of the run under a reserved name, removing the networks that earlier runs
+    left behind together with each container attached to them, and returns the reservation of the name.
+    """
+    _remove_stale_network_containers()
+
+    out = reserve_network_name(ModuleCtx.Network_Prefix)
+
+    _ = docker('network', 'create', '--driver', 'bridge', '--subnet', ModuleCtx.Subnet, '--gateway', ModuleCtx.Gateway,
+        out.name)
+
+    return out
+
+# ################################################################################################################################
+
+def remove_network(network:'NameReservation') -> 'None':
+    """ Removes the bridge network of the run together with each container left attached to it,
+    and releases the reservation of its name.
+    """
+    _remove_attached_containers(network.name)
+    _ = docker('network', 'rm', network.name, check=False)
+
+    network.release()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -265,10 +309,10 @@ class Referee:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def kubectl(*args:'str', input_text:'str'='') -> 'subprocess.CompletedProcess[str]':
-    """ Runs one kubectl command against the cluster of the referee and returns its result.
+def kubectl(context:'str', *args:'str', input_text:'str'='') -> 'subprocess.CompletedProcess[str]':
+    """ Runs one kubectl command against the cluster of the referee under its context and returns its result.
     """
-    command = ['kubectl', '--context', f'kind-{ModuleCtx.Cluster_Name}', *args]
+    command = ['kubectl', '--context', context, *args]
 
     out = subprocess.run(command, input=input_text, capture_output=True, text=True, check=False)
 
@@ -276,6 +320,27 @@ def kubectl(*args:'str', input_text:'str'='') -> 'subprocess.CompletedProcess[st
         raise Exception(f'Command {command} failed with {out.returncode}: {out.stderr.strip()}')
 
     return out
+
+# ################################################################################################################################
+
+def remove_stale_clusters() -> 'None':
+    """ Deletes the clusters of the referee of earlier runs whose processes no longer run.
+    A cluster of another name, or of a run in progress, is never touched.
+    """
+    result = subprocess.run(['kind', 'get', 'clusters'], capture_output=True, text=True, check=True)
+
+    for name in result.stdout.split():
+
+        if not is_reserved_name(name, ModuleCtx.Cluster_Prefix):
+            continue
+
+        if is_name_live(name):
+            continue
+
+        _ = subprocess.run(['kind', 'delete', 'cluster', '--name', name], capture_output=True, check=False)
+        forget_name(name)
+
+        logger.info('Stale cluster deleted -> %s', name)
 
 # ################################################################################################################################
 
@@ -393,9 +458,15 @@ class Lease(Referee):
     to the network of the run, so that the faults of the suites cut the nodes off from the API server.
     """
 
-    def __init__(self, run_dir:'str') -> 'None':
+    def __init__(self, run_dir:'str', network_name:'str') -> 'None':
         self.ip = ModuleCtx.API_Server_IP
-        self.api_container = ModuleCtx.Control_Plane_Container
+        self.network_name = network_name
+
+        # The names of the cluster, of its kubectl context and of its control-plane node derive from the reserved name.
+        self.cluster = reserve_name(ModuleCtx.Cluster_Prefix)
+        self.context = ModuleCtx.Context_Prefix + self.cluster.name
+        self.api_container = self.cluster.name + ModuleCtx.Control_Plane_Suffix
+
         self.directory = os.path.join(run_dir, 'kubernetes')
         self.service_account_dir = os.path.join(self.directory, 'serviceaccount')
         self.address = f'https://{ModuleCtx.API_Server_IP}:{ModuleCtx.API_Server_Port}'
@@ -405,10 +476,10 @@ class Lease(Referee):
 # ################################################################################################################################
 
     def create_cluster(self, node_names:'strlist') -> 'None':
-        """ Creates the cluster, removing one that an earlier run left behind, attaches it to the network of the run
+        """ Creates the cluster, removing the ones that earlier runs left behind, attaches it to the network of the run
         and creates the namespace, the permissions and the pods of the nodes.
         """
-        self.delete_cluster()
+        remove_stale_clusters()
         os.makedirs(self.service_account_dir, exist_ok=True)
 
         config_path = os.path.join(self.directory, 'kind-cluster.yaml')
@@ -418,13 +489,13 @@ class Lease(Referee):
             _ = config_file.write(config)
 
         # The cluster is created on the network of kind and attached to the network of the run afterwards ..
-        _ = subprocess.run(['kind', 'create', 'cluster', '--name', ModuleCtx.Cluster_Name, '--config', config_path],
+        _ = subprocess.run(['kind', 'create', 'cluster', '--name', self.cluster.name, '--config', config_path],
             capture_output=True, check=True)
 
-        _ = docker('network', 'connect', '--ip', ModuleCtx.API_Server_IP, ModuleCtx.Network_Name, self.api_container)
+        _ = docker('network', 'connect', '--ip', ModuleCtx.API_Server_IP, self.network_name, self.api_container)
 
         # .. the nodes and the test process verify the API server against the CA of the cluster ..
-        ca_data = kubectl('config', 'view', '--raw', '--minify', '--flatten',
+        ca_data = kubectl(self.context, 'config', 'view', '--raw', '--minify', '--flatten',
             '-o', 'jsonpath={.clusters[0].cluster.certificate-authority-data}').stdout
         ca_pem = base64.b64decode(ca_data)
         ca_path = os.path.join(self.service_account_dir, 'ca.crt')
@@ -458,7 +529,7 @@ class Lease(Referee):
 
         while True:
             try:
-                _ = kubectl('apply', '-f', '-', input_text=manifest)
+                _ = kubectl(self.context, 'apply', '-f', '-', input_text=manifest)
                 break
             except Exception:
                 if time.monotonic() > deadline:
@@ -473,8 +544,8 @@ class Lease(Referee):
         deadline = time.monotonic() + ModuleCtx.API_Server_Ready_Timeout
 
         while True:
-            token = kubectl('--namespace', ModuleCtx.Namespace, 'get', 'secret', f'{service_account}-token',
-                '-o', 'jsonpath={.data.token}').stdout
+            token = kubectl(self.context, '--namespace', ModuleCtx.Namespace, 'get', 'secret',
+                f'{service_account}-token', '-o', 'jsonpath={.data.token}').stdout
 
             if token:
                 break
@@ -490,7 +561,11 @@ class Lease(Referee):
 # ################################################################################################################################
 
     def delete_cluster(self) -> 'None':
-        _ = subprocess.run(['kind', 'delete', 'cluster', '--name', ModuleCtx.Cluster_Name], capture_output=True, check=False)
+        """ Deletes the cluster and releases the reservation of its name.
+        """
+        _ = subprocess.run(['kind', 'delete', 'cluster', '--name', self.cluster.name], capture_output=True, check=False)
+
+        self.cluster.release()
 
 # ################################################################################################################################
 

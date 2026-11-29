@@ -27,6 +27,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 # Zato - test helpers
 from live_sql.containers import start_postgresql, stop_container  # noqa: E402
 from mcp_connections import harness  # noqa: E402
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port  # noqa: E402
 
 # The LLM agent harness modules import flat.
 harness.add_llm_harness_to_path()
@@ -38,6 +39,7 @@ import ollama_containers  # noqa: E402
 # ################################################################################################################################
 
 if 0:
+    from live_sql.containers import DatabaseServer
     from zato.common.typing_ import any_, tupnone
 
 # ################################################################################################################################
@@ -65,9 +67,9 @@ Password = 'test.mcp.connections.sql.password'
 # What the connection's tool is called - the group prefix plus the fs-safe connection name
 Tool_Name = 'sql.reporting_db'
 
-# The container the database runs in - the port is distinct from the other suites'.
-DB_Container = 'zato-mcp-connections-test-postgresql'
-DB_Port = 25467
+# The prefix of the name of the container the database runs in and the purpose of its host port
+DB_Container_Prefix = 'zato-mcp-connections-test-postgresql'
+DB_Port_Purpose = 'mcp-connections-postgresql'
 DB_Username = 'zato_mcp_connections'
 DB_Password = 'test-mcp-connections-password'
 DB_Name = 'zato_mcp_connections'
@@ -80,11 +82,11 @@ Seeded_Balance = 357
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _seed_database() -> 'None':
+def _seed_database(port:'int') -> 'None':
     """ Creates the balances table and puts the one row the tests ask about in it.
     """
 
-    engine_url = f'postgresql+pg8000://{DB_Username}:{DB_Password}@127.0.0.1:{DB_Port}/{DB_Name}'
+    engine_url = f'postgresql+pg8000://{DB_Username}:{DB_Password}@127.0.0.1:{port}/{DB_Name}'
     engine = create_engine(engine_url, poolclass=NullPool)
 
     with engine.connect() as connection:
@@ -95,7 +97,7 @@ def _seed_database() -> 'None':
 
 # ################################################################################################################################
 
-def _build_enmasse_config() -> 'any_':
+def _build_enmasse_config(port:'int') -> 'any_':
     """ The import document of the suite - the security definition, its group,
     the SQL connection against the container and the gateway exposing it.
     """
@@ -116,7 +118,7 @@ def _build_enmasse_config() -> 'any_':
                 'name': Connection_Name,
                 'type': 'postgresql',
                 'host': '127.0.0.1',
-                'port': DB_Port,
+                'port': port,
                 'db_name': DB_Name,
                 'username': DB_Username,
                 'password': DB_Password,
@@ -140,23 +142,33 @@ def zato_server() -> 'any_':
         pytest.skip('Docker is not available')
 
     # The database comes up first and gets its data ..
-    database_server = start_postgresql(
-        container_name=DB_Container,
-        port=DB_Port,
-        username=DB_Username,
-        password=DB_Password,
-        db_name=DB_Name,
-        needs_ssl=False,
-    )
+    container = reserve_container_name(DB_Container_Prefix)
 
-    _seed_database()
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=DB_Username,
+            password=DB_Password,
+            db_name=DB_Name,
+            needs_ssl=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(DB_Port_Purpose, start)
+
+    database_server:'DatabaseServer' = reserved.result
+    database_port = reserved.reservation.port
+
+    _seed_database(database_port)
 
     # .. the quickstart environment follows ..
     environment = harness.start_environment('mcp_connections_sql')
 
     try:
         # .. one import creates everything ..
-        harness.run_enmasse_import(environment.server_directory, _build_enmasse_config())
+        enmasse_config = _build_enmasse_config(database_port)
+        harness.run_enmasse_import(environment.server_directory, enmasse_config)
 
         # .. and the suite starts once the gateway lists the connection tool.
         mcp_url = environment.mcp_url(Gateway_Path)
@@ -173,6 +185,8 @@ def zato_server() -> 'any_':
     finally:
         harness.stop_environment(environment)
         stop_container(database_server.container_name)
+        reserved.reservation.release()
+        container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -186,11 +200,11 @@ def ollama() -> 'any_':
     if not ollama_containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    ollama_containers.ensure_ollama()
+    ollama_instance = ollama_containers.ensure_ollama()
     ollama_containers.ensure_model()
 
     out = {
-        'openai_url': ollama_containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': ollama_containers.Model_Name,
     }
 

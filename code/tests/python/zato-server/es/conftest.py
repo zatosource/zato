@@ -21,6 +21,7 @@ import pytest
 # Zato
 from certificates import generate_certificates
 from es_server import start_es, stop_es
+from zato.common.test.reservation import start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,9 +39,9 @@ if 0:
 
 class ModuleCtx:
 
-    # HTTP ports the instances listen on
-    ES_Port     = 9261
-    ES_TLS_Port = 9262
+    # The purposes under which the HTTP ports of the instances are reserved
+    ES_Port_Purpose     = 'es-plain'
+    ES_TLS_Port_Purpose = 'es-tls'
 
     # The password of the built-in superuser in the TLS instance
     Password = 'test-es-password'
@@ -77,31 +78,45 @@ def certificate_paths() -> 'certificatesgen':
 
 @pytest.fixture(scope='session')
 def es_server() -> 'servergen':
-    """ A plain Elasticsearch instance with security disabled, started on demand.
+    """ A plain Elasticsearch instance with security disabled, started on demand on a reserved port.
     """
-    server = start_es(
-        port=ModuleCtx.ES_Port,
-        needs_tls=False,
-    )
+    def start(port:'int') -> 'ESServer':
+        out = start_es(
+            port=port,
+            needs_tls=False,
+        )
+        return out
+
+    started = start_on_reserved_port(ModuleCtx.ES_Port_Purpose, start)
+    server = started.result
+
     yield server
 
     stop_es(server)
+    started.reservation.release()
 
 # ################################################################################################################################
 
 @pytest.fixture(scope='session')
 def es_tls_server(certificate_paths:'CertificatePaths') -> 'servergen':
-    """ An Elasticsearch instance that requires TLS and authentication for all connections.
+    """ An Elasticsearch instance on a reserved port that requires TLS and authentication for all connections.
     """
-    server = start_es(
-        port=ModuleCtx.ES_TLS_Port,
-        needs_tls=True,
-        certificates=certificate_paths,
-        password=ModuleCtx.Password,
-    )
+    def start(port:'int') -> 'ESServer':
+        out = start_es(
+            port=port,
+            needs_tls=True,
+            certificates=certificate_paths,
+            password=ModuleCtx.Password,
+        )
+        return out
+
+    started = start_on_reserved_port(ModuleCtx.ES_TLS_Port_Purpose, start)
+    server = started.result
+
     yield server
 
     stop_es(server)
+    started.reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

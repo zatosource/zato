@@ -12,6 +12,9 @@ import subprocess
 import tempfile
 from json import dumps
 
+# local
+from ollama_containers import get_ollama_container_name
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -27,9 +30,6 @@ _wire_directory = os.path.join(tempfile.gettempdir(), 'zato_mcp_llm_live_wire')
 
 # How many trailing lines of the Ollama container log go into the failure dump
 _ollama_log_tail = '200'
-
-# The container whose log is dumped on failure
-_ollama_container = 'zato-test-ollama'
 
 # The extensions of the wire log file and of the Ollama log dump next to it
 _wire_suffix   = '.txt'
@@ -148,7 +148,8 @@ def dump_ollama_logs() -> 'strnone':
         out = None
         return out
 
-    command = ['docker', 'logs', '--tail', _ollama_log_tail, _ollama_container]
+    container_name = get_ollama_container_name()
+    command = ['docker', 'logs', '--tail', _ollama_log_tail, container_name]
     result = subprocess.run(command, capture_output=True, text=True)
 
     wire_suffix_length = len(_wire_suffix)

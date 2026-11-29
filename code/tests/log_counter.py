@@ -93,6 +93,10 @@ class ModuleCtx:
     Interrupt_Limit       = 2
     Exit_Code_Interrupted = 130
 
+    # Where the processes and the pipe of the output are found
+    Proc_Dir   = '/proc'
+    Stdin_Path = '/proc/self/fd/0'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -141,13 +145,50 @@ class LogCounter:
 
     def on_interrupt(self, signum:'int', frame:'FrameType | None') -> 'None':
         """ Keeps reading after the first interrupt, so the output of the teardown of the tests is not lost,
-        and stops at once after the second one.
+        and stops at once after the second one, together with the processes that write to the output.
         """
         self.interrupt_count += 1
 
         if self.interrupt_count >= ModuleCtx.Interrupt_Limit:
             self.save_counts()
+            self.kill_writers()
             os._exit(ModuleCtx.Exit_Code_Interrupted)
+
+# ################################################################################################################################
+
+    def kill_writers(self) -> 'None':
+        """ Kills each process of this process group that holds the pipe of the output, because a process whose output
+        has no reader can no longer report the interrupts it receives, and the tests that it runs would continue unseen.
+        """
+        pipe = os.readlink(ModuleCtx.Stdin_Path)
+        process_group = os.getpgid(0)
+        own_pid = os.getpid()
+
+        for name in os.listdir(ModuleCtx.Proc_Dir):
+
+            if not name.isdigit():
+                continue
+
+            pid = int(name)
+
+            if pid == own_pid:
+                continue
+
+            fd_dir = os.path.join(ModuleCtx.Proc_Dir, name, 'fd')
+
+            # A process may exit at any point between the listing of the processes and the signal ..
+            try:
+                if os.getpgid(pid) != process_group:
+                    continue
+
+                targets = {os.readlink(os.path.join(fd_dir, fd)) for fd in os.listdir(fd_dir)}
+
+                # .. and each one that writes to the output is killed.
+                if pipe in targets:
+                    os.kill(pid, signal.SIGKILL)
+
+            except (ProcessLookupError, FileNotFoundError):
+                continue
 
 # ################################################################################################################################
 

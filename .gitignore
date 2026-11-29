@@ -101,6 +101,9 @@ vscode
 # Where each make goal records the stages and the tests that its next run resumes from
 .resume-state/
 
+# Where the standalone HL7 systems of the live tests record their state and keep their fetched artifacts
+.hl7-live/
+
 # Cosmic-ray mutation testing
 *.py.meta
 

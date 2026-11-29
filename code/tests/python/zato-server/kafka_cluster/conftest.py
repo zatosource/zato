@@ -25,7 +25,7 @@ import pytest
 from live_environment.parts import missing_requirements, Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
 from live_kafka.bridge import local_requirements, start_bridge_parts
-from live_kafka.containers import start_kafka_cluster
+from live_kafka.cluster import start_kafka_cluster
 from live_kafka.suite import KafkaSuite, ModuleCtx
 from zato.common.test.pubsub_database import pubsub_db_env
 
@@ -33,7 +33,7 @@ from zato.common.test.pubsub_database import pubsub_db_env
 # ################################################################################################################################
 
 if 0:
-    from live_kafka.containers import KafkaCluster
+    from live_kafka.cluster import KafkaCluster
     from zato.common.typing_ import any_, anylist, iterator_
 
 # ################################################################################################################################

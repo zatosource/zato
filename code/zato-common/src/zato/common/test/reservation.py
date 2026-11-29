@@ -17,12 +17,14 @@ import fcntl
 import json
 import os
 import socket
+import subprocess
 from datetime import datetime, timezone
 from random import SystemRandom
 from typing import NamedTuple
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.resources import get_run_name, ModuleCtx as ResourcesCtx, record_resource
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -30,7 +32,7 @@ from zato.common.crypto.api import CryptoManager
 if 0:
     from collections.abc import Callable
     from typing import Self
-    from zato.common.typing_ import any_, dictlist, intnone, stranydict, strlist, tuple_
+    from zato.common.typing_ import any_, dictlist, intlist, intnone, stranydict, strlist, tuple_
 
     port_range_tuple = tuple_[int, int]
     start_callable   = Callable[[int], any_]
@@ -75,6 +77,16 @@ class ModuleCtx:
     File_Mode = 0o600
     Dir_Mode  = 0o700
 
+    # The prefix of the lock files of the names that every process of one run of make shares
+    Run_Name_File_Prefix = 'run-'
+
+    # The kinds of Docker objects whose names are reserved
+    Docker_Container = 'container'
+    Docker_Network   = 'network'
+
+    # What docker run reports when a host port that the container publishes is taken
+    Docker_Port_Taken_Errors = ('port is already allocated', 'address already in use')
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -92,6 +104,21 @@ class PortInUse(Exception):
 # ################################################################################################################################
 
 _random = SystemRandom()
+
+# The commands that list the names of the Docker objects of each kind, each followed by a name filter
+_docker_list_commands = {
+    ModuleCtx.Docker_Container: ['docker', 'container', 'ls', '--all', '--format', '{{.Names}}', '--filter'],
+    ModuleCtx.Docker_Network:   ['docker', 'network', 'ls', '--format', '{{.Name}}', '--filter'],
+}
+
+# The commands that remove a Docker object of each kind, each followed by its name
+_docker_remove_commands = {
+    ModuleCtx.Docker_Container: ['docker', 'container', 'rm', '--force', '--volumes'],
+    ModuleCtx.Docker_Network:   ['docker', 'network', 'rm'],
+}
+
+# The descriptors of the run names that this process holds, which remain open until it exits
+_run_name_descriptors:'intlist' = []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -337,6 +364,7 @@ def reserve_port(purpose:'str') -> 'PortReservation':
         _write_details(descriptor, details)
 
         out = PortReservation(path, descriptor, details, port)
+        record_resource(ResourcesCtx.Kind_Port, purpose, port)
         break
 
     # .. no port of the range was available.
@@ -366,6 +394,8 @@ def reserve_name(prefix:'str') -> 'NameReservation':
     _write_details(descriptor, details)
 
     out = NameReservation(path, descriptor, details, name)
+    record_resource(ResourcesCtx.Kind_Name, prefix, name)
+
     return out
 
 # ################################################################################################################################
@@ -505,6 +535,145 @@ def start_on_reserved_port(purpose:'str', start:'start_callable') -> 'ReservedSt
     else:
         port_list = ', '.join(ports)
         raise ReservationError(f'Could not start `{purpose}` on any of the reserved ports {port_list}')
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def run_container(command:'strlist') -> 'None':
+    """ Runs a docker run command and raises PortInUse when a host port that the container publishes is taken,
+    so that start_on_reserved_port retries the start on another port.
+    """
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+
+    if result.returncode == 0:
+        return
+
+    for marker in ModuleCtx.Docker_Port_Taken_Errors:
+        if marker in result.stderr:
+            raise PortInUse(result.stderr)
+
+    raise Exception(f'Command `{command}` exited with code {result.returncode}, stderr: `{result.stderr}`')
+
+# ################################################################################################################################
+
+def get_run_name_path(name:'str') -> 'str':
+    """ Returns the path of the lock file of a name that the processes of one run of make share.
+    """
+    reservation_dir = get_reservation_dir()
+
+    out = os.path.join(reservation_dir, f'{ModuleCtx.Run_Name_File_Prefix}{name}')
+    return out
+
+# ################################################################################################################################
+
+def is_run_name_live(name:'str') -> 'bool':
+    """ Returns whether a process that runs holds a name that the processes of one run of make share.
+    """
+    path = get_run_name_path(name)
+
+    try:
+        descriptor = os.open(path, os.O_RDONLY)
+    except FileNotFoundError:
+        return False
+
+    # The holders take shared locks, so an exclusive lock is free only when no process holds the name.
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        out = True
+    else:
+        out = False
+    finally:
+        os.close(descriptor)
+
+    return out
+
+# ################################################################################################################################
+
+def _is_run_name(name:'str', prefix:'str') -> 'bool':
+    """ Returns whether a name follows the scheme of the names that hold_run_name returns for the prefix.
+    """
+    name_prefix = f'{prefix}{ModuleCtx.Name_Separator}'
+
+    if not name.startswith(name_prefix):
+        return False
+
+    run_id = name[len(name_prefix):]
+
+    if run_id == ResourcesCtx.Default_Run_Id:
+        return True
+
+    out = run_id.isdigit()
+    return out
+
+# ################################################################################################################################
+
+def _remove_stale_docker_objects(object_type:'str', prefix:'str') -> 'None':
+    """ Removes the Docker objects of a type whose names begin with the prefix and which no process that runs holds,
+    either as a reserved name or as a name of a run.
+    """
+    name_filter = f'name=^{prefix}{ModuleCtx.Name_Separator}'
+
+    list_command = _docker_list_commands[object_type] + [name_filter]
+    output = subprocess.check_output(list_command, text=True)
+
+    for name in output.split():
+
+        # A name of another prefix that begins with this one is not ours ..
+        if not is_reserved_name(name, prefix):
+            if not _is_run_name(name, prefix):
+                continue
+
+        # .. a name that a process holds is in use ..
+        if is_name_live(name):
+            continue
+
+        if is_run_name_live(name):
+            continue
+
+        # .. while every other one is left behind by a process that exited without removing it.
+        remove_command = _docker_remove_commands[object_type] + [name]
+        _ = subprocess.run(remove_command, capture_output=True, check=False)
+
+        forget_name(name)
+
+# ################################################################################################################################
+
+def reserve_container_name(prefix:'str') -> 'NameReservation':
+    """ Removes the containers of the prefix that no process holds and reserves the name of a new one.
+    """
+    _remove_stale_docker_objects(ModuleCtx.Docker_Container, prefix)
+
+    out = reserve_name(prefix)
+    return out
+
+# ################################################################################################################################
+
+def reserve_network_name(prefix:'str') -> 'NameReservation':
+    """ Removes the networks of the prefix that no process holds and reserves the name of a new one.
+    """
+    _remove_stale_docker_objects(ModuleCtx.Docker_Network, prefix)
+
+    out = reserve_name(prefix)
+    return out
+
+# ################################################################################################################################
+
+def hold_run_name(prefix:'str') -> 'str':
+    """ Returns the name of a container that every process of one run of make shares, e.g. one that a function
+    of the ensure_* kind starts once and reuses afterwards. This process holds the name until it exits,
+    and the containers of the prefix of the runs that no process holds any longer are removed.
+    """
+    out = get_run_name(prefix)
+    path = get_run_name_path(out)
+
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, ModuleCtx.File_Mode)
+    fcntl.flock(descriptor, fcntl.LOCK_SH)
+    _run_name_descriptors.append(descriptor)
+
+    _remove_stale_docker_objects(ModuleCtx.Docker_Container, prefix)
 
     return out
 

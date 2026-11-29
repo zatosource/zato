@@ -24,6 +24,7 @@ from zato.common.test.conftest_base_pubsub import find_free_port, patch_server_c
     SessionState
 from zato.common.test.exactly_once.control import create_control_dir, Env_Dir
 from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, start_pubsub_database, stop_pubsub_database
+from zato.common.test.reservation import reserve_container_name
 from zato_container import build_image
 
 # ################################################################################################################################
@@ -31,9 +32,11 @@ from zato_container import build_image
 
 if 0:
     from zato.common.test.pubsub_database import PubSubDatabase
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import strlist
 
     strlist = strlist
+    name_reservation_list = list[NameReservation]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,6 +50,9 @@ class ModuleCtx:
 
     # The label of the Zato database container
     Database_Label = 'exactly-once-takeover'
+
+    # The prefix of the names of the containers of the servers, each followed by the name of its server
+    Container_Prefix = 'zato-exactly-once-takeover'
 
     # The zato command of the current tree
     Zato_Binary = os.path.join(os.environ['ZATO_TEST_BASE_DIR'], 'code', 'bin', 'zato')
@@ -70,6 +76,9 @@ class ServerPair:
 
     # The sessions of the quickstart environments of both servers
     states: 'list[SessionState]'
+
+    # The reserved names of the containers of both servers
+    container_names: 'name_reservation_list'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -117,9 +126,14 @@ def _create_environments(pair:'ServerPair', rendered_yaml:'str', invoke_password
 def _new_server(pair:'ServerPair', name:'str', server_directory:'str') -> 'ContainerServer':
     """ Returns one server of the pair in its quickstart environment.
     """
+    container_prefix = f'{ModuleCtx.Container_Prefix}-{name}'
+
+    container = reserve_container_name(container_prefix)
+    pair.container_names.append(container)
+
     out = ContainerServer(
         name=name,
-        container_name=f'zato-exactly-once-takeover-{name}',
+        container_name=container.name,
         server_directory=server_directory,
         port=find_free_port(),
         broker_port=find_free_port(),
@@ -139,6 +153,7 @@ def create_server_pair(rendered_yaml:'str', services_source:'str') -> 'ServerPai
     """
     out = ServerPair()
     out.states = []
+    out.container_names = []
 
     # The image of the containers takes only as long to build as the layers that changed since the previous build ..
     build_image()
@@ -175,6 +190,9 @@ def remove_server_pair(pair:'ServerPair') -> 'None':
     for server in (pair.active, pair.standby):
         save_container_logs(server, pair.work_dir)
         remove_container(server)
+
+    for container in pair.container_names:
+        container.release()
 
     for state in pair.states:
         state.cleanup()

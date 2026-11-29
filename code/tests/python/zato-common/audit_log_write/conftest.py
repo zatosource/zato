@@ -28,6 +28,7 @@ from live_sql.env import database_env
 from logging_teardown import silence_logging_teardown
 from support import Backend_PostgreSQL, delete_all_rows
 from zato.common.db_env.database import dispose_database_engine
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 _ = atexit.register(silence_logging_teardown)
 
@@ -46,9 +47,10 @@ if 0:
 
 class ModuleCtx:
 
-    # The host port the container listens on and the name of the container, so a stale one can be removed
-    PostgreSQL_Port      = 25586
-    PostgreSQL_Container = 'zato-audit-log-write-postgresql'
+    # The purpose of the host port the container listens on and the prefix of the name of the container,
+    # so a stale one can be removed.
+    PostgreSQL_Port_Purpose     = 'audit-log-write-postgresql'
+    PostgreSQL_Container_Prefix = 'zato-audit-log-write-postgresql'
 
     # The container uses at most this many CPUs
     CPUs = '2'
@@ -65,18 +67,28 @@ class ModuleCtx:
 def postgresql_server() -> 'servergen':
     """ A PostgreSQL server, started for the session and removed after it.
     """
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_Container,
-        port=ModuleCtx.PostgreSQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-        cpus=ModuleCtx.CPUs,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+            cpus=ModuleCtx.CPUs,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 

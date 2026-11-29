@@ -18,6 +18,7 @@ import pytest
 
 # Zato
 from zato.common.test.reliability.lazyfs import LazyFSMount
+from zato.common.test.reservation import reserve_container_name
 from zato.common.test.sql_conformance.disk import get_disk_dir
 
 # ################################################################################################################################
@@ -31,9 +32,9 @@ if 0:
 
 class ModuleCtx:
 
-    # The directory of the test and the tool container of its mount
+    # The directory of the test and the prefix of the name of the tool container of its mount
     Dir_Name = 'power-loss-harness'
-    Container_Name = 'zato-test-lazyfs-power-loss-harness'
+    Container_Prefix = 'zato-test-lazyfs-power-loss-harness'
 
     # How large each file is, in bytes
     File_Size = 65536
@@ -51,13 +52,16 @@ def mount() -> 'any_':
     mount_dir = os.path.join(base_dir, 'files')
     os.makedirs(mount_dir)
 
-    out = LazyFSMount(ModuleCtx.Container_Name, base_dir, os.path.join(base_dir, 'lazyfs'), mount_dir)
+    container = reserve_container_name(ModuleCtx.Container_Prefix)
+
+    out = LazyFSMount(container.name, base_dir, os.path.join(base_dir, 'lazyfs'), mount_dir)
     out.mount()
 
     try:
         yield out
     finally:
         out.unmount()
+        container.release()
         shutil.rmtree(base_dir)
 
 # ################################################################################################################################

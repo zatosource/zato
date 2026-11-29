@@ -22,6 +22,7 @@ from scenario import new_server, PowerLoss, run_power_loss
 from zato.common.test.pubsub_database import connect, kill_container, PubSubDBMode, start_container, \
     start_pubsub_database, stop_container, stop_pubsub_database
 from zato.common.test.reliability.lazyfs import LazyFSMount
+from zato.common.test.reservation import reserve_container_name
 from zato.common.test.sql_conformance.disk import get_disk_dir
 
 # ################################################################################################################################
@@ -37,9 +38,10 @@ if 0:
 
 class ModuleCtx:
 
-    # The label of the database container, the tool container of its mount and the directory of the server
+    # The label of the database container, the prefix of the name of the tool container of its mount
+    # and the directory of the server
     Database_Label = 'power-loss'
-    Container_Name = 'zato-test-lazyfs-power-loss-postgresql'
+    Container_Prefix = 'zato-test-lazyfs-power-loss-postgresql'
     Dir_Name = 'power-loss-postgresql'
 
     # The name of the server
@@ -80,7 +82,9 @@ def database() -> 'any_':
         stop_container(out)
 
         data_dir = os.path.join(out.work_dir, ModuleCtx.Data_Dir_Name)
-        mount = LazyFSMount(ModuleCtx.Container_Name, out.work_dir, os.path.join(out.work_dir, 'lazyfs'), data_dir)
+        container = reserve_container_name(ModuleCtx.Container_Prefix)
+
+        mount = LazyFSMount(container.name, out.work_dir, os.path.join(out.work_dir, 'lazyfs'), data_dir)
         mount.mount()
 
         # .. and the container works on LazyFS from now on.
@@ -90,6 +94,7 @@ def database() -> 'any_':
         finally:
             stop_container(out)
             mount.unmount()
+            container.release()
 
     finally:
         stop_pubsub_database(out)

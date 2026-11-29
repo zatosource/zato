@@ -86,10 +86,7 @@ class LiveSystem:
     # The system's short name, also its directory, its state file and its part of the make targets
     name = ''
 
-    # Which block above the port base the system takes when it runs standalone - unique across every system
-    block_number = 0
-
-    # The purposes of the ports it publishes, in the order of its standalone block
+    # The purposes of the ports it publishes
     purposes:'strtuple' = ()
 
     # What the system requires of a password set through it
@@ -150,7 +147,7 @@ class LiveSystem:
 # ################################################################################################################################
 
     def port_plan(self) -> 'PortPlan':
-        out = PortPlan(self.name, self.block_number, self.purposes)
+        out = PortPlan(self.name, self.purposes)
         return out
 
 # ################################################################################################################################

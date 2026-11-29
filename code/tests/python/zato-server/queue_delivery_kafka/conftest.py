@@ -19,7 +19,7 @@ import pytest
 # Test support
 from live_environment.parts import missing_requirements, skip_or_fail
 from live_kafka.bridge import local_requirements, start_bridge_parts
-from live_kafka.containers import create_topic, start_kafka, stop_container
+from live_kafka.containers import create_topic, start_kafka, stop_kafka
 from live_kafka.suite import ModuleCtx as KafkaCtx
 from queue_delivery.session import reset_after_test, reset_before_test, Session
 from _receiver import KafkaRecordingReceiver
@@ -57,16 +57,15 @@ def kafka_instance() -> 'kafkagen':
     kafka = start_kafka()
 
     try:
-        _, port = kafka.address.rsplit(':', 1)
-        KafkaRecordingReceiver.instance_port = int(port)
+        KafkaRecordingReceiver.instance_port = kafka.port
 
         for topic in Topics.values():
-            create_topic(kafka.container_name, topic)
+            create_topic(kafka.container_name, kafka.port, topic)
 
         yield kafka
 
     finally:
-        stop_container(kafka.container_name)
+        stop_kafka(kafka)
 
 # ################################################################################################################################
 # ################################################################################################################################

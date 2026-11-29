@@ -471,7 +471,7 @@ def build_suite_config(
         'llm': [
             {
                 'name': _constants.LLM_Outconn_Name,
-                'address': containers.Ollama_OpenAI_URL,
+                'address': containers.Ollama_Default_OpenAI_URL,
                 'model': containers.Model_Name,
                 'api_key': 'not-needed-for-ollama',
             },

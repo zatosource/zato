@@ -23,6 +23,7 @@ from urllib.request import Request, urlopen
 # Zato
 from topology import docker, ModuleCtx as TopologyCtx, remove_container, save_container_logs
 from zato.common.test.container_output import follow_container_output
+from zato.common.test.reservation import reserve_container_name
 from zato_links.finder import get_link_directories
 
 # ################################################################################################################################
@@ -31,6 +32,7 @@ from zato_links.finder import get_link_directories
 if 0:
     import subprocess
     from topology import Lease
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import anydict, strlist, strstrdict
 
     # Dummy assignments to satisfy type checkers
@@ -48,6 +50,9 @@ class ModuleCtx:
 
     # The published image that every node runs
     Zato_Image = 'zatosource/zato-4.1:latest'
+
+    # The prefix of the reserved name of the container of each node, followed by the short name of the node
+    Container_Prefix = 'zato-ha-test'
 
     # The repository with the current tree, mounted at its own path
     Repository_Dir = os.environ['ZATO_TEST_BASE_DIR']
@@ -143,6 +148,7 @@ class Node:
     """
     short_name: 'str'
     run_dir: 'str'
+    network_name: 'str'
     env: 'strstrdict' = field(default_factory=dict)
 
     # The variables that a fault adds to the environment of the next start, e.g. a preloaded library
@@ -161,16 +167,16 @@ class Node:
     # The service account credentials through which the node reaches the API server of the referee
     service_account_dir: 'str' = ''
 
+    # The reservation of the name of the container, held from the first start of the node until its removal,
+    # and that name
+    container: 'NameReservation | None' = None
+    container_name: 'str' = ''
+
 # ################################################################################################################################
 
     @property
     def node_name(self) -> 'str':
         out = f'zato-ha-{self.short_name}'
-        return out
-
-    @property
-    def container_name(self) -> 'str':
-        out = f'zato-ha-test-{self.short_name}'
         return out
 
     @property
@@ -265,7 +271,7 @@ class Node:
             'run', '-d',
             '--name', self.container_name,
             '--hostname', self.node_name,
-            '--network', TopologyCtx.Network_Name,
+            '--network', self.network_name,
             '--ip', self.ip,
             '--user', f'{os.getuid()}:{os.getgid()}',
             '-v', f'{ModuleCtx.Repository_Dir}:{ModuleCtx.Repository_Dir}',
@@ -299,6 +305,12 @@ class Node:
     def start(self) -> 'None':
         """ Starts the node in a new container, with the data that its home directory holds.
         """
+        # The name of the container is reserved at the first start and each later start reuses it.
+        if not self.container:
+            prefix = f'{ModuleCtx.Container_Prefix}-{self.short_name}'
+            self.container = reserve_container_name(prefix)
+            self.container_name = self.container.name
+
         remove_container(self.container_name)
         command = self._run_command()
         _ = docker(*command)
@@ -339,6 +351,10 @@ class Node:
 
     def remove(self) -> 'None':
         remove_container(self.container_name)
+
+        if self.container:
+            self.container.release()
+            self.container = None
 
 # ################################################################################################################################
 

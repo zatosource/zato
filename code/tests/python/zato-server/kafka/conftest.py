@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import sys
 import tempfile
+from functools import partial
 
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'zato-common', 'lib')))
@@ -21,7 +22,7 @@ import pytest
 from live_environment.parts import missing_requirements, Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
 from live_kafka.bridge import local_requirements, start_bridge_parts
-from live_kafka.containers import start_kafka, stop_container
+from live_kafka.containers import start_kafka, stop_kafka
 from live_kafka.suite import KafkaSuite, ModuleCtx
 
 # ################################################################################################################################
@@ -53,7 +54,8 @@ def kafka_suite() -> 'iterator_':
     try:
         # .. the broker ..
         kafka = start_kafka()
-        parts.add('kafka', lambda: stop_container(kafka.container_name))
+        stop = partial(stop_kafka, kafka)
+        parts.add('kafka', stop)
 
         # .. Redis and the bridge ..
         bridge = start_bridge_parts()

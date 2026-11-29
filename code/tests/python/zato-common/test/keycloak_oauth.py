@@ -20,8 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 
 # Zato - test helpers
-from keycloak_ import _admin_headers, _get_client_internal_id, _http_timeout, Audience_Main, get_issuer, get_token_url, \
-    Keycloak_Base_URL, Realm_Main
+from keycloak_ import _admin_headers, _get_client_internal_id, _http_timeout, Audience_Main, get_base_url, get_issuer, \
+    get_token_url, Realm_Main
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -124,7 +124,9 @@ def get_authorization_server_metadata_url(realm:'str'=Realm_Main) -> 'str':
 # ################################################################################################################################
 
 def _admin_url(realm:'str', path:'str') -> 'str':
-    out = f'{Keycloak_Base_URL}/admin/realms/{realm}/{path}'
+    base_url = get_base_url()
+
+    out = f'{base_url}/admin/realms/{realm}/{path}'
     return out
 
 # ################################################################################################################################

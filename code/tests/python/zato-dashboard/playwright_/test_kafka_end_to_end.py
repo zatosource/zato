@@ -18,7 +18,7 @@ import pytest
 # Zato
 from zato.common.api import KAFKA
 from zato.common.crypto.api import CryptoManager
-from live_kafka.containers import create_topic, start_kafka, stop_container
+from live_kafka.containers import create_topic, start_kafka, stop_kafka
 from kafka_channel import create_kafka_channel, delete_kafka_channel
 from kafka_outconn import create_kafka_outconn, delete_kafka_outconn
 from process_output import ModuleCtx as ProcessOutputCtx, start_streaming
@@ -61,7 +61,7 @@ def kafka_server() -> 'any_':
 
     yield server
 
-    stop_container(server.container_name)
+    stop_kafka(server)
 
 # ################################################################################################################################
 
@@ -215,7 +215,7 @@ class TestKafkaEndToEnd:
 
         # The topic exists before the channel subscribes to it - consumers only discover
         # topics created after subscription on their next metadata refresh, minutes later.
-        create_topic(kafka_server.container_name, topic_name)
+        create_topic(kafka_server.container_name, kafka_server.port, topic_name)
 
         # The channel - it consumes from the topic and routes to the receiver service. It starts from the earliest
         # offset because the send below may well land before the consumer has its partition assigned.

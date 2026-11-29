@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import json
-import os
 
 # pytest
 import pytest
@@ -29,9 +28,6 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The file the session imported.
-Enmasse_File = os.path.join(os.path.dirname(__file__), 'enmasse.yaml')
-
 SQL_List_Service = 'zato.outgoing.sql.get-list'
 Job_Service      = 'zato.scheduler.job.get-by-name'
 
@@ -40,14 +36,6 @@ Connection_Type   = 'oracle'
 Connection_Engine = 'oracle'
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def _read_definitions() -> 'anydict':
-    with open(Enmasse_File) as enmasse_file:
-        out = yaml.safe_load(enmasse_file)
-
-    return out
-
 # ################################################################################################################################
 
 def _find_by_name(items:'dictlist', name:'str') -> 'anydict':
@@ -65,8 +53,10 @@ def _find_by_name(items:'dictlist', name:'str') -> 'anydict':
 # ################################################################################################################################
 
 @pytest.fixture(scope='module')
-def definitions() -> 'anydict':
-    out = _read_definitions()
+def definitions(enmasse_contents:'str') -> 'anydict':
+    """ The definitions the session imported.
+    """
+    out = yaml.safe_load(enmasse_contents)
     return out
 
 # ################################################################################################################################

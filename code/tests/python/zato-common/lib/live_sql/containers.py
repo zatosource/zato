@@ -23,6 +23,7 @@ from sqlalchemy.pool import NullPool
 # Zato
 from live_containers.ready import wait_until
 from zato.common.odb import oracle as oracle
+from zato.common.test.reservation import run_container
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -300,7 +301,7 @@ def start_mysql(
         command.append('--local-infile=1')
         command.append(ModuleCtx.MySQL_Max_Allowed_Packet)
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     engine_url = f'mysql+pymysql://{username}:{password}@localhost:{port}/{db_name}'
@@ -380,7 +381,7 @@ def start_postgresql(
         for setting in server_settings:
             command.extend(['-c', setting])
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     engine_url = f'postgresql+pg8000://{username}:{password}@localhost:{port}/{db_name}'
@@ -431,7 +432,7 @@ def start_oracle(
         ModuleCtx.Oracle_Image,
     ]
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     service_name = ModuleCtx.Oracle_Service_Name
@@ -475,7 +476,7 @@ def start_mssql(
         ModuleCtx.MSSQL_Image,
     ]
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts logins from the host ..
     print(f'Waiting for MS SQL container {container_name} to accept connections', flush=True)

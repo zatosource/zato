@@ -24,6 +24,7 @@ from urllib.request import Request, urlopen
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 from zato.common.test.zato_database import use_process_database
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -76,9 +77,9 @@ License_Key_Value = 'test.license.key'
 
 class ModuleCtx:
 
-    # The host port and the name of the Oracle container
-    Oracle_Port      = 21521
-    Oracle_Container = 'zato-test-oracle-db'
+    # The purpose of the host port and the prefix of the name of the Oracle container
+    Oracle_Port_Purpose     = 'oracle-db-live'
+    Oracle_Container_Prefix = 'zato-test-oracle-db'
 
     # The application user inside the pluggable database
     Oracle_Username = 'zato_oracle_db'
@@ -271,15 +272,25 @@ def oracle_server() -> 'servergen':
     """
     password = 'test.oracle.' + CryptoManager.generate_hex_string()
 
-    server = start_oracle(
-        container_name=ModuleCtx.Oracle_Container,
-        port=ModuleCtx.Oracle_Port,
-        username=ModuleCtx.Oracle_Username,
-        password=password,
-    )
+    container = reserve_container_name(ModuleCtx.Oracle_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_oracle(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Oracle_Username,
+            password=password,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.Oracle_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 

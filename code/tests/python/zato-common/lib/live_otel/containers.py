@@ -47,8 +47,8 @@ class ModuleCtx:
     # The image the collector runs from, the version the zato-docker Dockerfile names
     Image = 'otel/opentelemetry-collector-contrib:0.143.1'
 
-    # The name of the container so a stale one can be removed
-    Container = 'zato-audit-export-test-otel'
+    # The prefix of the name of the container so a stale one can be removed
+    Container_Prefix = 'zato-audit-export-test-otel'
 
     # Where the configuration and the certificates are mounted inside the container, and where the output goes
     Config_Dir = '/etc/otelcol'
@@ -122,21 +122,21 @@ def _run_or_raise(arguments:'strlist', what:'str') -> 'None':
 
 # ################################################################################################################################
 
-def remove_container(name:'str'=ModuleCtx.Container) -> 'None':
+def remove_container(name:'str') -> 'None':
     """ Removes the container, running or not, along with whatever a previous run left behind under the name.
     """
     _ = _run(['rm', '-f', '-v', name])
 
 # ################################################################################################################################
 
-def stop_container(name:'str'=ModuleCtx.Container) -> 'None':
+def stop_container(name:'str') -> 'None':
     """ Stops the container without removing it, so it can be started again on the same ports.
     """
     _run_or_raise(['stop', name], f'stop `{name}`')
 
 # ################################################################################################################################
 
-def start_container(name:'str'=ModuleCtx.Container) -> 'None':
+def start_container(name:'str') -> 'None':
     """ Starts a stopped container again.
     """
     _run_or_raise(['start', name], f'start `{name}`')
@@ -217,7 +217,7 @@ def wait_until_ready(collector:'OTelCollector') -> 'None':
 
 # ################################################################################################################################
 
-def start_collector(container_name:'str'=ModuleCtx.Container) -> 'OTelCollector':
+def start_collector(container_name:'str') -> 'OTelCollector':
     """ Starts the collector with TLS and a bearer token on both receivers, on host ports nothing else uses,
     and waits until it is healthy.
     """

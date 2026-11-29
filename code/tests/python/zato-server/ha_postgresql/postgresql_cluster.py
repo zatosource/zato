@@ -18,20 +18,27 @@ import shutil
 import time
 
 # Zato
-from topology import Backend, docker, ModuleCtx as TopologyCtx, remove_container
+from topology import Backend, docker, remove_container
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.pubsub_certs import generate_certificates
 from zato.common.test.pubsub_database import _directory_mode, _shm_size, connect, get_container_settings, \
     ModuleCtx as DatabaseCtx, PubSubDatabase, PubSubDBMode, write_tls_setup_script
 from zato.common.test.pubsub_replication import _primary_settings, _write_replication_script
 from zato.common.test.reliability.lazyfs import LazyFSMount
+from zato.common.test.reservation import reserve_container_name
 from zato.common.test.sql_conformance.disk import get_disk_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import any_, strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+name_reservation_list = list['NameReservation']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -68,8 +75,8 @@ class ModuleCtx:
     # The port of every instance
     Port = 5432
 
-    # The prefix of the containers of the instances
-    Container_Prefix = 'zato-ha-test-postgresql-'
+    # The prefix of the reserved name of the container of each instance, followed by the name of the instance
+    Container_Prefix = 'zato-ha-test-postgresql'
 
     # Where each container keeps its data. The images of PostgreSQL 18 and later refuse a mount at this path
     # unless PGDATA names it.
@@ -78,8 +85,9 @@ class ModuleCtx:
     # The name of the directory on a disk of the host in which the instances keep their data
     Host_Data_Dir_Name = 'ha-postgresql'
 
-    # The prefix of the containers of LazyFS over the data of an instance, and the suffix of the directory of its files
-    LazyFS_Container_Prefix = 'zato-ha-test-lazyfs-postgresql-'
+    # The prefix of the reserved name of the container of LazyFS over the data of an instance, followed by the name
+    # of the instance, and the suffix of the directory of its files
+    LazyFS_Container_Prefix = 'zato-ha-test-lazyfs-postgresql'
     LazyFS_Dir_Suffix = '-lazyfs'
 
     # How long an instance may take to accept connections or to stream, and how long a promotion may take, in seconds
@@ -102,8 +110,11 @@ class Instance:
     def __init__(self, name:'str', directory:'str') -> 'None':
         self.name = name
         self.ip = ModuleCtx.Instance_IPs[name]
-        self.container_name = f'{ModuleCtx.Container_Prefix}{name}'
         self.data_dir = os.path.join(directory, name)
+
+        prefix = f'{ModuleCtx.Container_Prefix}-{name}'
+        self.container = reserve_container_name(prefix)
+        self.container_name = self.container.name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -112,7 +123,8 @@ class PostgreSQLCluster(Backend):
     """ The primary and the two standbys of the Zato database of a pair.
     """
 
-    def __init__(self, run_dir:'str') -> 'None':
+    def __init__(self, run_dir:'str', network_name:'str') -> 'None':
+        self.network_name = network_name
         self.directory = os.path.join(run_dir, 'postgresql')
         self.certs_dir = os.path.join(self.directory, 'certs')
         self.ca_path = os.path.join(self.certs_dir, 'ca.crt')
@@ -125,6 +137,7 @@ class PostgreSQLCluster(Backend):
         # LazyFS over the data of each instance that a test cuts the power of, by the name of the instance
         self.lazyfs_names:'strlist' = []
         self.mounts:'dict[str, LazyFSMount]' = {}
+        self.lazyfs_containers:'name_reservation_list' = []
 
         # The instances sync their commits to a disk, as instances of a production system do
         self.host_data_dir = get_disk_dir(ModuleCtx.Host_Data_Dir_Name)
@@ -208,7 +221,7 @@ class PostgreSQLCluster(Backend):
         out = [
             '--name', instance.container_name,
             '--hostname', instance.name,
-            '--network', TopologyCtx.Network_Name,
+            '--network', self.network_name,
             '--ip', instance.ip,
             '--user', f'{os.getuid()}:{os.getgid()}',
             '--shm-size', _shm_size,
@@ -239,10 +252,13 @@ class PostgreSQLCluster(Backend):
         """
         _ = docker('stop', instance.container_name)
 
-        container_name = ModuleCtx.LazyFS_Container_Prefix + instance.name
+        prefix = f'{ModuleCtx.LazyFS_Container_Prefix}-{instance.name}'
+        container = reserve_container_name(prefix)
+        self.lazyfs_containers.append(container)
+
         work_dir = instance.data_dir + ModuleCtx.LazyFS_Dir_Suffix
 
-        mount = LazyFSMount(container_name, self.host_data_dir, work_dir, instance.data_dir)
+        mount = LazyFSMount(container.name, self.host_data_dir, work_dir, instance.data_dir)
         mount.mount()
 
         self.mounts[instance.name] = mount
@@ -487,7 +503,7 @@ class PostgreSQLCluster(Backend):
     def disconnect(self, name:'str') -> 'None':
         """ Removes an instance from the network, after which it reaches neither the primary nor the nodes.
         """
-        _ = docker('network', 'disconnect', '--force', TopologyCtx.Network_Name, self.instances[name].container_name)
+        _ = docker('network', 'disconnect', '--force', self.network_name, self.instances[name].container_name)
 
 # ################################################################################################################################
 
@@ -495,8 +511,8 @@ class PostgreSQLCluster(Backend):
         """ Connects an instance to the network again at its own address, with the given options of the connection,
         replacing the connection it has, if any.
         """
-        _ = docker('network', 'disconnect', '--force', TopologyCtx.Network_Name, instance.container_name, check=False)
-        network = TopologyCtx.Network_Name
+        _ = docker('network', 'disconnect', '--force', self.network_name, instance.container_name, check=False)
+        network = self.network_name
         _ = docker('network', 'connect', '--ip', instance.ip, *options, network, instance.container_name)
 
 # ################################################################################################################################
@@ -543,13 +559,19 @@ class PostgreSQLCluster(Backend):
 # ################################################################################################################################
 
     def remove(self) -> 'None':
-        for container_name in self.container_names:
-            remove_container(container_name)
+        for instance in self.instances.values():
+            remove_container(instance.container_name)
+            instance.container.release()
 
         for mount in self.mounts.values():
             mount.unmount()
 
         self.mounts.clear()
+
+        for container in self.lazyfs_containers:
+            container.release()
+
+        self.lazyfs_containers.clear()
 
         shutil.rmtree(self.host_data_dir, ignore_errors=True)
 

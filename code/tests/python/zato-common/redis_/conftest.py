@@ -13,6 +13,7 @@ from shutil import rmtree
 from subprocess import DEVNULL, Popen
 from tempfile import mkdtemp
 from time import sleep, time
+from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'lib')))
@@ -26,6 +27,7 @@ from redis.exceptions import RedisError
 
 # Zato
 from certificates import generate_certificates
+from zato.common.test.reservation import is_port_free, PortInUse, start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,9 +45,9 @@ if 0:
 
 class ModuleCtx:
 
-    # The port the TLS-only server listens on - a non-default one so neither the plain
-    # localhost server the plain tests use nor a Sentinel on its default port is ever affected
-    TLS_Port = 26479
+    # The purpose under which the port of the TLS-only server is reserved, which is never the port
+    # of the plain localhost server that the plain tests use nor the default port of a Sentinel
+    TLS_Port_Purpose = 'redis-tls'
 
     # How long to wait for the TLS server to become ready, in seconds
     Ready_Timeout = 30
@@ -56,6 +58,15 @@ class ModuleCtx:
     # How long each readiness check may take before it is abandoned, in seconds -
     # without it, a handshake against a port held by an unrelated process would hang forever
     Ready_Socket_Timeout = 2
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class TLSServer(NamedTuple):
+    """ A running TLS-only server and the connection details that the tests point the environment at.
+    """
+    process: 'Popen[bytes]'
+    details: 'stranydict'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -109,38 +120,57 @@ def _wait_until_ready(details:'stranydict', process:'Popen') -> 'None':
 
 @pytest.fixture(scope='session')
 def redis_tls_server(certificate_paths:'CertificatePaths') -> 'servergen':
-    """ A local redis-server process that accepts TLS connections only -
+    """ A local redis-server process on a reserved port that accepts TLS connections only -
     started directly as the current user, not in a container.
     """
-    command = [
-        'redis-server',
-        '--port', '0',
-        '--tls-port', str(ModuleCtx.TLS_Port),
-        '--tls-cert-file', certificate_paths.server_cert,
-        '--tls-key-file', certificate_paths.server_key,
-        '--tls-ca-cert-file', certificate_paths.ca_cert,
-        '--tls-auth-clients', 'no',
-        '--save', '',
-        '--appendonly', 'no',
-    ]
+    def start(port:'int') -> 'TLSServer':
 
-    process = Popen(command, stdout=DEVNULL, stderr=DEVNULL)
+        command = [
+            'redis-server',
+            '--port', '0',
+            '--tls-port', str(port),
+            '--tls-cert-file', certificate_paths.server_cert,
+            '--tls-key-file', certificate_paths.server_key,
+            '--tls-ca-cert-file', certificate_paths.ca_cert,
+            '--tls-auth-clients', 'no',
+            '--save', '',
+            '--appendonly', 'no',
+        ]
 
-    # The connection details the tests point the environment at
-    details:'stranydict' = {
-        'host': 'localhost',
-        'port': ModuleCtx.TLS_Port,
-        'db': 0,
-        'ssl': True,
-        'ssl_ca_file': certificate_paths.ca_cert,
-        'ssl_verify': True,
-    }
+        process = Popen(command, stdout=DEVNULL, stderr=DEVNULL)
 
-    _wait_until_ready(details, process)
-    yield details
+        # The connection details the tests point the environment at ..
+        details:'stranydict' = {
+            'host': 'localhost',
+            'port': port,
+            'db': 0,
+            'ssl': True,
+            'ssl_ca_file': certificate_paths.ca_cert,
+            'ssl_verify': True,
+        }
 
-    process.terminate()
-    _ = process.wait()
+        try:
+            _wait_until_ready(details, process)
+
+        # .. a server that exited while another process holds its port is started again on another port.
+        except Exception:
+            if process.poll() is not None:
+                if not is_port_free(port):
+                    raise PortInUse(f'Redis TLS server could not bind port {port}') from None
+            raise
+
+        out = TLSServer(process, details)
+        return out
+
+    started = start_on_reserved_port(ModuleCtx.TLS_Port_Purpose, start)
+    server = started.result
+
+    yield server.details
+
+    server.process.terminate()
+    _ = server.process.wait()
+
+    started.reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

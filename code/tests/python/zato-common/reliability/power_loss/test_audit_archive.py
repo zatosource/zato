@@ -33,6 +33,7 @@ from zato.common.test.direct_sql.seed import seed_audit_events
 from zato.common.test.pubsub_database import connect, kill_container, pubsub_db_env, PubSubDBMode, start_container, \
     start_pubsub_database, stop_container, stop_pubsub_database
 from zato.common.test.reliability.lazyfs import LazyFSMount
+from zato.common.test.reservation import reserve_container_name
 from zato.common.test.sql_conformance.disk import get_disk_dir
 from zato.common.test.zato_database import zato_database_engine
 from zato.common.util.api import utcnow
@@ -55,15 +56,15 @@ if 0:
 
 class ModuleCtx:
 
-    # The label of the database container, the tool container of the mount of its data directory
-    # and the directory of its data
+    # The label of the database container, the prefix of the name of the tool container of the mount
+    # of its data directory and the directory of its data
     Database_Label = 'power-loss-audit-archive'
-    Database_Container_Name = 'zato-test-lazyfs-power-loss-audit-archive-postgresql'
+    Database_Container_Prefix = 'zato-test-lazyfs-power-loss-audit-archive-postgresql'
     Data_Dir_Name = 'data'
 
-    # The directory of the archive and the tool container of its mount
+    # The directory of the archive and the prefix of the name of the tool container of its mount
     Archive_Dir_Name = 'power-loss-audit-archive'
-    Archive_Container_Name = 'zato-test-lazyfs-power-loss-audit-archive'
+    Archive_Container_Prefix = 'zato-test-lazyfs-power-loss-audit-archive'
 
     # The server and the channel the events are written under
     Server_Name = 'test-audit-archive-server'
@@ -98,8 +99,9 @@ def database() -> 'any_':
 
         data_dir = os.path.join(out.work_dir, ModuleCtx.Data_Dir_Name)
         lazyfs_dir = os.path.join(out.work_dir, 'lazyfs')
+        container = reserve_container_name(ModuleCtx.Database_Container_Prefix)
 
-        mount = LazyFSMount(ModuleCtx.Database_Container_Name, out.work_dir, lazyfs_dir, data_dir)
+        mount = LazyFSMount(container.name, out.work_dir, lazyfs_dir, data_dir)
         mount.mount()
 
         # .. and the container works on LazyFS from now on.
@@ -109,6 +111,7 @@ def database() -> 'any_':
         finally:
             stop_container(out)
             mount.unmount()
+            container.release()
 
     finally:
         stop_pubsub_database(out)
@@ -126,13 +129,16 @@ def archive_mount() -> 'any_':
     lazyfs_dir = os.path.join(base_dir, 'lazyfs')
     os.makedirs(mount_dir)
 
-    out = LazyFSMount(ModuleCtx.Archive_Container_Name, base_dir, lazyfs_dir, mount_dir)
+    container = reserve_container_name(ModuleCtx.Archive_Container_Prefix)
+
+    out = LazyFSMount(container.name, base_dir, lazyfs_dir, mount_dir)
     out.mount()
 
     try:
         yield out
     finally:
         out.unmount()
+        container.release()
         shutil.rmtree(base_dir)
 
 # ################################################################################################################################

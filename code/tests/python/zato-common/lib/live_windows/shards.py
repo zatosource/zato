@@ -23,7 +23,7 @@ import pytest
 # Zato
 from live_windows.containers import discard_instance, prepare_guests
 from live_windows.session import missing_guest_requirements
-from live_windows.settings import Instance, Shards, Versions
+from live_windows.settings import current_instance, Instance, shard_instance, Shards, Versions
 from resume_first_failure import ModuleCtx as Resume_Ctx
 
 # ################################################################################################################################
@@ -36,9 +36,6 @@ if 0:
 # ################################################################################################################################
 
 class ModuleCtx:
-
-    # The prefix of the name of the instance of the guests of each shard, followed by the index of the shard
-    Instance_Prefix = 's'
 
     # How long an interrupted shard may take to remove its guests and end, in seconds
     Interrupt_Timeout = 30
@@ -68,8 +65,10 @@ class _Shard:
     """ One pytest process, which runs the tests of its shard against guests of its own.
     """
     def __init__(self, index:'int', count:'int', pytest_arguments:'strlist') -> 'None':
-        self.instance = f'{ModuleCtx.Instance_Prefix}{index}'
-        self.prefix = f'[{self.instance}]'
+        instance = current_instance()
+
+        self.instance = shard_instance(instance, index)
+        self.prefix = f'[{Instance.Shard_Prefix}{index}]'
 
         shard = f'{index}{Shards.Separator}{count}'
 
@@ -77,7 +76,6 @@ class _Shard:
         environment = dict(os.environ)
         environment[Shards.Variable] = shard
         environment[Resume_Ctx.Env_Identity] = shard
-        environment[Instance.Variable] = self.instance
         environment['PYTHONUNBUFFERED'] = '1'
 
         command = [sys.executable, '-m', 'pytest', *pytest_arguments]

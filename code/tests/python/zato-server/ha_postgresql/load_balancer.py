@@ -17,6 +17,7 @@ from urllib.request import urlopen
 
 # Zato
 from topology import docker, ModuleCtx as TopologyCtx, remove_container
+from zato.common.test.reservation import reserve_container_name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,11 +43,21 @@ class HAProxy:
     """ HAProxy in front of the HTTP port of both nodes, routing to the node whose role endpoint answers 200.
     """
 
-    def __init__(self, run_dir:'str', backends:'strlist', server_port:'int', role_port:'int') -> 'None':
+    def __init__(
+        self,
+        run_dir:'str',
+        backends:'strlist',
+        server_port:'int',
+        role_port:'int',
+        network_name:'str',
+        ) -> 'None':
         self.directory = os.path.join(run_dir, 'haproxy')
         self.backends = backends
         self.server_port = server_port
         self.role_port = role_port
+        self.network_name = network_name
+        self.container = reserve_container_name(TopologyCtx.HAProxy_Container_Prefix)
+        self.container_name = self.container.name
         self.base_url = f'http://{TopologyCtx.HAProxy_IP}:{TopologyCtx.HAProxy_Port}'
 
 # ################################################################################################################################
@@ -90,13 +101,13 @@ class HAProxy:
 # ################################################################################################################################
 
     def start(self) -> 'None':
-        remove_container(TopologyCtx.HAProxy_Container)
+        remove_container(self.container_name)
         config_path = self._write_config()
 
         _ = docker(
             'run', '-d',
-            '--name', TopologyCtx.HAProxy_Container,
-            '--network', TopologyCtx.Network_Name,
+            '--name', self.container_name,
+            '--network', self.network_name,
             '--ip', TopologyCtx.HAProxy_IP,
             '-v', f'{config_path}:/usr/local/etc/haproxy/haproxy.cfg:ro',
             TopologyCtx.HAProxy_Image,
@@ -131,12 +142,13 @@ class HAProxy:
 # ################################################################################################################################
 
     def restart(self) -> 'None':
-        _ = docker('restart', '-t', '1', TopologyCtx.HAProxy_Container)
+        _ = docker('restart', '-t', '1', self.container_name)
 
 # ################################################################################################################################
 
     def remove(self) -> 'None':
-        remove_container(TopologyCtx.HAProxy_Container)
+        remove_container(self.container_name)
+        self.container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

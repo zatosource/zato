@@ -16,6 +16,7 @@ import odoolib
 
 # Zato
 from live_containers.ready import wait_until
+from zato.common.test.reservation import run_container
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -132,7 +133,7 @@ def start_odoo(
         ModuleCtx.PostgreSQL_Image,
     ]
 
-    _ = subprocess.run(db_command, check=True, capture_output=True)
+    run_container(db_command)
 
     # Odoo itself - the arguments after the image name go to the odoo process,
     # creating the database with the base module and no demo data on first start
@@ -150,7 +151,7 @@ def start_odoo(
         '--without-demo=all',
     ]
 
-    _ = subprocess.run(odoo_command, check=True, capture_output=True)
+    run_container(odoo_command)
 
     # Wait until the database is initialized and logins are accepted
     print(f'Waiting for Odoo container {container_name} to accept logins', flush=True)

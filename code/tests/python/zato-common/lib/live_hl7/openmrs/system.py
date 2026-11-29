@@ -85,7 +85,6 @@ class OpenMRS(LiveSystem):
     """
 
     name = 'openmrs'
-    block_number = 1
     purposes = ('web', 'mysql')
     password_rules = PasswordRules(8, True, True, True, False)
     images = {

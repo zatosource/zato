@@ -3,7 +3,7 @@ sql:
   - name: Facility Standby
     type: oracle
     host: localhost
-    port: 21522
+    port: {{database_port}}
     db_name: FREEPDB1
     username: FACILITY_READER
     password: ${Facility_Standby_Password}
@@ -12,7 +12,7 @@ sql:
   - name: Records Writer
     type: oracle
     host: localhost
-    port: 21522
+    port: {{database_port}}
     db_name: FREEPDB1
     username: SYNC_WRITER
     password: ${Records_Writer_Password}

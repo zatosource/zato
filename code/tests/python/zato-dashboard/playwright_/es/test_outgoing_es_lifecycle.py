@@ -18,14 +18,17 @@ sys.path.insert(0, _es_tests_dir)
 # Zato
 from es_server import start_es, stop_es
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.test.reservation import start_on_reserved_port
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from es_server import ESServer
     from playwright.sync_api import Page, Response
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
+    any_ = any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,8 +50,8 @@ _Console_Noise_Patterns = [
     'Content-Security-Policy',
 ]
 
-# The port of the instance the ping test starts
-_Ping_Server_Port = 9266
+# The purpose under which the port of the instance that the ping test starts is reserved
+_Ping_Server_Port_Purpose = 'es-dashboard-ping'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -333,11 +336,16 @@ class TestOutgoingESLifecycle:
         page = logged_in_page
         base_url = zato_dashboard['dashboard_url']
 
-        # Start a live Elasticsearch server for the connection to ping
-        es_server = start_es(
-            port=_Ping_Server_Port,
-            needs_tls=False,
-        )
+        # Start a live Elasticsearch server on a reserved port for the connection to ping
+        def start(port:'int') -> 'ESServer':
+            out = start_es(
+                port=port,
+                needs_tls=False,
+            )
+            return out
+
+        started = start_on_reserved_port(_Ping_Server_Port_Purpose, start)
+        es_server = started.result
 
         try:
 
@@ -382,6 +390,7 @@ class TestOutgoingESLifecycle:
 
         finally:
             stop_es(es_server)
+            started.reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

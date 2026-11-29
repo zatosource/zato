@@ -21,6 +21,7 @@ import pytest
 # Zato
 from certificates import generate_certificates
 from containers import start_mongodb, stop_container
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,13 +39,13 @@ if 0:
 
 class ModuleCtx:
 
-    # Host ports the containers listen on
-    MongoDB_Port     = 27117
-    MongoDB_TLS_Port = 27118
+    # Purposes of the host ports the containers listen on
+    MongoDB_Port_Purpose     = 'mongodb'
+    MongoDB_TLS_Port_Purpose = 'mongodb-tls'
 
-    # Names of the containers so stale ones can be removed
-    MongoDB_Container     = 'zato-test-mongodb'
-    MongoDB_TLS_Container = 'zato-test-mongodb-tls'
+    # Prefixes of the names of the containers so stale ones can be removed
+    MongoDB_Container_Prefix     = 'zato-test-mongodb'
+    MongoDB_TLS_Container_Prefix = 'zato-test-mongodb-tls'
 
     # Credentials shared by all the containers
     Username = 'zato_mongodb'
@@ -107,16 +108,26 @@ def certificate_paths() -> 'certificatesgen':
 def mongodb_server() -> 'servergen':
     """ A plain MongoDB server started on demand in a container.
     """
-    server = start_mongodb(
-        container_name=ModuleCtx.MongoDB_Container,
-        port=ModuleCtx.MongoDB_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        needs_tls=False,
-    )
+    container = reserve_container_name(ModuleCtx.MongoDB_Container_Prefix)
+
+    def start(port:'int') -> 'MongoDBServer':
+        out = start_mongodb(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            needs_tls=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.MongoDB_Port_Purpose, start)
+
+    server:'MongoDBServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 
@@ -124,17 +135,27 @@ def mongodb_server() -> 'servergen':
 def mongodb_tls_server(certificate_paths:'CertificatePaths') -> 'servergen':
     """ A MongoDB server that requires TLS for all connections.
     """
-    server = start_mongodb(
-        container_name=ModuleCtx.MongoDB_TLS_Container,
-        port=ModuleCtx.MongoDB_TLS_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        needs_tls=True,
-        certificates=certificate_paths,
-    )
+    container = reserve_container_name(ModuleCtx.MongoDB_TLS_Container_Prefix)
+
+    def start(port:'int') -> 'MongoDBServer':
+        out = start_mongodb(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            needs_tls=True,
+            certificates=certificate_paths,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.MongoDB_TLS_Port_Purpose, start)
+
+    server:'MongoDBServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

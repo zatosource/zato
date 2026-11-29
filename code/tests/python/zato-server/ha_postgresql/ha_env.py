@@ -38,7 +38,7 @@ from zato.common.test.reservation import PortInUse, start_on_reserved_port
 
 if 0:
     from zato.common.test.pubsub_database import PubSubDatabase
-    from zato.common.test.reservation import PortReservation
+    from zato.common.test.reservation import NameReservation, PortReservation
     from zato.common.typing_ import any_, anydict, callable_, strstrdict
     callable_ = callable_
     PubSubDatabase = PubSubDatabase
@@ -116,6 +116,7 @@ class HASession:
     of the first node of each test, each with the node, its server directory and the settings of the Zato database.
     """
     run_dir: 'str'
+    network: 'NameReservation'
     lease: 'Lease'
     publisher_password: 'str'
     puller_password: 'str'
@@ -375,20 +376,21 @@ def create_session() -> 'HASession':
     """ Creates the network, the referee and the receivers, which every test shares.
     """
     run_dir = prepare_runtime_dir()
-    create_network()
+    network = create_network()
 
     session = HASession()
     session.run_dir = run_dir
+    session.network = network
     session.environment_hooks = []
 
     # The API server of the referee serves every test of the session, each of which begins without leases ..
     node_names:'list[str]' = []
 
     for short_name in ModuleCtx.Node_Names:
-        node = Node(short_name=short_name, run_dir=run_dir)
+        node = Node(short_name=short_name, run_dir=run_dir, network_name=network.name)
         node_names.append(node.node_name)
 
-    session.lease = Lease(run_dir)
+    session.lease = Lease(run_dir, network.name)
     session.lease.create_cluster(node_names)
 
     # .. and the receivers listen on the gateway of the network, which is the address of the host on it.
@@ -404,7 +406,7 @@ def remove_session(session:'HASession') -> 'None':
     stop_receivers(session)
 
     session.lease.delete_cluster()
-    remove_network()
+    remove_network(session.network)
 
 # ################################################################################################################################
 
@@ -439,7 +441,7 @@ def new_nodes(session:'HASession', database_env:'strstrdict') -> 'list[Node]':
     out:'list[Node]' = []
 
     for short_name in ModuleCtx.Node_Names:
-        node = Node(short_name=short_name, run_dir=session.run_dir)
+        node = Node(short_name=short_name, run_dir=session.run_dir, network_name=session.network.name)
         shutil.rmtree(node.directory, ignore_errors=True)
         out.append(node)
 
@@ -486,7 +488,7 @@ def start_pair(
         nodes[node.short_name] = node
         node_ips.append(node.ip)
 
-    haproxy = HAProxy(session.run_dir, node_ips, NodesCtx.Server_Port, NodesCtx.Role_Port)
+    haproxy = HAProxy(session.run_dir, node_ips, NodesCtx.Server_Port, NodesCtx.Role_Port, session.network.name)
 
     out = HAEnvironment(
         run_dir=session.run_dir,
@@ -523,7 +525,7 @@ def remove_environment(env:'HAEnvironment') -> 'None':
         for container_name in backend.container_names:
             save_container_logs(container_name, env.logs_dir)
 
-    save_container_logs(TopologyCtx.HAProxy_Container, env.logs_dir)
+    save_container_logs(env.haproxy.container_name, env.logs_dir)
 
     for node in env.node_list:
         node.remove()

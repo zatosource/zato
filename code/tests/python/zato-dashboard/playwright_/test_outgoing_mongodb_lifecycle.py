@@ -12,6 +12,7 @@ import time
 from importlib import util as importlib_util
 
 # Zato
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 from zato.common.typing_ import any_, cast_
 
 # The shared MongoDB container helpers live in the server test suite - the module is loaded
@@ -58,8 +59,8 @@ _Console_Noise_Patterns = [
 ]
 
 # Details of the container the ping test starts
-_Container_Name = 'zato-playwright-test-mongodb'
-_Container_Port = 27121
+_Container_Name_Prefix = 'zato-playwright-test-mongodb'
+_Container_Port_Purpose = 'playwright-mongodb'
 _Container_Username = 'zato_playwright_mongodb'
 _Container_Password = 'test-playwright-mongodb-password'
 
@@ -347,13 +348,20 @@ class TestOutgoingMongoDBLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Start a live MongoDB server for the connection to ping
-        mongodb_server = start_mongodb(
-            container_name=_Container_Name,
-            port=_Container_Port,
-            username=_Container_Username,
-            password=_Container_Password,
-            needs_tls=False,
-        )
+        container = reserve_container_name(_Container_Name_Prefix)
+
+        def start(port:'int') -> 'any_':
+            out = start_mongodb(
+                container_name=container.name,
+                port=port,
+                username=_Container_Username,
+                password=_Container_Password,
+                needs_tls=False,
+            )
+            return out
+
+        reserved = start_on_reserved_port(_Container_Port_Purpose, start)
+        mongodb_server = reserved.result
 
         try:
 
@@ -397,7 +405,9 @@ class TestOutgoingMongoDBLifecycle:
             _delete_connection(page, item_id)
 
         finally:
-            stop_container(_Container_Name)
+            stop_container(container.name)
+            reserved.reservation.release()
+            container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################
