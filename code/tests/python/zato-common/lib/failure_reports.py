@@ -46,6 +46,9 @@ class ModuleCtx:
     # The number of failures of the session so far
     failure_count = 0
 
+# Present on a test whose current attempt is to be run again if it fails, which is then not reported as a failure
+Rerun_Pending_Key = pytest.StashKey[bool]()
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -82,7 +85,7 @@ def pytest_runtest_makereport(item:'pytest.Item', call:'pytest.CallInfo[None]') 
     """
     report = yield
 
-    if report.failed:
+    if report.failed and Rerun_Pending_Key not in item.stash:
         _report_failure(item.config, f'{report.nodeid} ({report.when})', report.longreprtext)
 
     return report

@@ -42,6 +42,7 @@ if _common_lib_dir not in sys.path:
 
 # pytest
 import pytest
+from _pytest.runner import runtestprotocol
 from playwright._impl._errors import TargetClosedError
 from playwright.sync_api import sync_playwright
 
@@ -60,6 +61,7 @@ if 0:
 
 from cleanup_refs import cleanup_refs as _cleanup_refs
 from client import ZatoClient
+from failure_reports import Rerun_Pending_Key
 from live_kerberos.containers import ModuleCtx as _KerberosCtx
 from login import login as login_to_dashboard
 from process_output import ModuleCtx as _ProcessOutputCtx, stream_output
@@ -90,6 +92,15 @@ _Listener_Ready_Timeout = 30
 
 # The other streamed processes have no readiness line to look for
 _No_Ready_Marker = _ProcessOutputCtx.No_Ready_Marker
+
+# The failure of a request that the browser aborted because a network interface of the host was added or removed,
+# which happens whenever a container of the host joins or leaves a network, and how many times a test that failed
+# after such a change is run again
+_Network_Changed = 'net::ERR_NETWORK_CHANGED'
+_Network_Changed_Reruns = 2
+
+# How many times the current test has been run again so far
+_rerun_count_key = pytest.StashKey[int]()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -128,8 +139,45 @@ def pytest_runtest_makereport(item:'any_', call:'any_') -> 'any_':
     # Stash the per-phase report on the item so fixtures can check during teardown whether the test failed.
     setattr(item, 'report_' + report.when, report)
 
-    if report.failed:
+    if report.failed and Rerun_Pending_Key not in item.stash:
         _cleanup_refs['has_failures'] = True
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_protocol(item:'pytest.Item', nextitem:'pytest.Item | None') -> 'bool':
+    """ Runs a test, and runs it again when it failed after the browser aborted its requests because the network
+    of the host changed, which a test cannot prevent. Only the reports of the last attempt are logged.
+    """
+    item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+    item.stash[_rerun_count_key] = 0
+
+    while True:
+
+        reports = runtestprotocol(item, log=False, nextitem=nextitem)
+        is_failed = any(report.failed for report in reports)
+
+        # A test that passed, or that failed without the network having changed, is done ..
+        if Rerun_Pending_Key not in item.stash:
+            break
+
+        del item.stash[Rerun_Pending_Key]
+
+        if not is_failed:
+            break
+
+        # .. while one that failed after the change runs again.
+        item.stash[_rerun_count_key] += 1
+        logger.info('[NETWORK-CHANGED] %s: running the test again (%d/%d)',
+            item.nodeid, item.stash[_rerun_count_key], _Network_Changed_Reruns)
+
+    for report in reports:
+        item.ihook.pytest_runtest_logreport(report=report)
+
+    item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+
+    return True
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -637,6 +685,18 @@ def logged_in_page(
             logger.error(f'[PAGE-ERROR] {test_name}: {error.name}: {error.message}\n{error.stack}')
 
     page.on('pageerror', _on_page_error)
+
+    # .. and mark the test to be run again if it fails after the browser aborted a request because the network
+    # of the host changed, as long as it has not been run again too many times already ..
+    item = request.node
+
+    def _on_request_failed(failed_request:'any_') -> 'None':
+        if failed_request.failure == _Network_Changed:
+            logger.info(f'[NETWORK-CHANGED] {test_name}: {failed_request.method} {failed_request.url}')
+            if item.stash[_rerun_count_key] < _Network_Changed_Reruns:
+                item.stash[Rerun_Pending_Key] = True
+
+    page.on('requestfailed', _on_request_failed)
 
     # .. log into the dashboard ..
     password = zato_dashboard['password']
