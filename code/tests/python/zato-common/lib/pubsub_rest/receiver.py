@@ -10,8 +10,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import json
 from typing import NamedTuple
 
-# gevent
-from gevent.pywsgi import WSGIServer
+# Zato
+from zato.common.test.http_server import NoDelayWSGIServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -127,7 +127,7 @@ class PushReceiver:
 # ################################################################################################################################
 
     def start(self) -> 'None':
-        self._server = WSGIServer((_host, _any_port), self._handle, log=None, error_log=None)
+        self._server = NoDelayWSGIServer((_host, _any_port), self._handle, log=None, error_log=None)
         self._server.start()
         self.port = self._server.server_port
 

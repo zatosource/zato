@@ -93,6 +93,8 @@ def test_mcp_gateway(
     assert url_status(environment, url_path) != NOT_FOUND
 
     # .. it is deleted ..
+    pickup.expect_url_not_found(url_path)
+
     log = pickup.place('mcp-delete', deletion_file('mcp_gateway', names['gateway']))
     assert SupportCtx.Import_OK in log, log
 
@@ -114,11 +116,12 @@ def test_combined_file(client:'AdminClient', pickup:'Pickup', runtime:'Runtime')
     """ One file deletes a security definition, the channels that use it and a group, dependents first.
     """
     names = _names('combined', 'security', 'rest', 'soap', 'group')
+    rest_url_path = _url_path('combined', 'rest')
 
     config = {
         'security': [basic_auth(names['security'], 'enmasse.delete.live.combined')],
         'groups': [group(names['group'], [names['security']])],
-        'channel_rest': [rest_channel(names['rest'], _url_path('combined', 'rest'), security=names['security'])],
+        'channel_rest': [rest_channel(names['rest'], rest_url_path, security=names['security'])],
         'channel_soap': [{
             'name': names['soap'],
             'service': Ping_Service,
@@ -140,6 +143,8 @@ def test_combined_file(client:'AdminClient', pickup:'Pickup', runtime:'Runtime')
         'channel_soap': [marked('channel_soap', names['soap'])],
     }
 
+    pickup.expect_endpoint_removed(rest_url_path)
+
     log = pickup.place('combined-delete', config)
     assert SupportCtx.Import_OK in log, log
 
@@ -159,12 +164,15 @@ def test_idempotency(client:'AdminClient', pickup:'Pickup', runtime:'Runtime') -
     """ A deletion file placed a second time is imported without error and reports zero deletions.
     """
     names = _names('idempotency', 'channel')
-    config = {'channel_rest': [rest_channel(names['channel'], _url_path('idempotency', 'channel'))]}
+    url_path = _url_path('idempotency', 'channel')
+    config = {'channel_rest': [rest_channel(names['channel'], url_path)]}
 
     log = pickup.place('idempotency-create', config)
     assert SupportCtx.Import_OK in log, log
 
     # The first deletion removes the channel ..
+    pickup.expect_endpoint_removed(url_path)
+
     log = pickup.place('idempotency-delete', deletion_file('channel_rest', names['channel']))
     assert SupportCtx.Import_OK in log, log
     assert not is_listed(client, runtime, 'channel_rest', names['channel'])
@@ -241,13 +249,15 @@ def test_replacement_under_a_new_name(
     assert SupportCtx.Import_OK in log, log
     assert is_served(environment, url_path)
 
-    # The old channel goes and the new one takes its URL path ..
+    # The old channel goes and the new one takes its URL path, the deletion running before the creation ..
     config = {
         'channel_rest': [
             marked('channel_rest', names['old']),
             rest_channel(names['new'], url_path),
         ],
     }
+
+    pickup.expect_endpoint_removed(url_path)
 
     log = pickup.place('replacement-delete-and-create', config)
     assert SupportCtx.Import_OK in log, log

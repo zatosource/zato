@@ -13,6 +13,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # Zato
 from zato.common.hl7.mllp.settings import RouteSettings
+from zato.common.test.expected_records import expected_records
 
 from service_stub import REST_Response_Text
 from mllp_test_channel import handle_one_message, new_parallel_server, new_route, new_stored_list, new_wrapper, \
@@ -32,6 +33,13 @@ _downstream_ack = 'MSH|^~\\&|RECEIVER|FACILITY|SENDER|FACILITY|20260101120001||A
 
 # What a service that is not in the business of answering anything returns
 _service_response = {'status': 'handled'}
+
+# The logger that reports a channel callback that raised an exception
+_reply_logger_name = 'zato.common.hl7.mllp.reply'
+
+# What the callbacks of the channels that could not deliver raise
+_delivery_error_text = 'Channel `hl7.channel.adt` could not deliver to `hl7.outconn.adt`'
+_connection_refused_text = 'Connection refused by the destination'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -59,11 +67,12 @@ class TestWhatTheSenderIsAnswered:
         """
 
         def callback(data:'any_', cid:'str') -> 'None':
-            raise Exception('Channel `x` could not deliver to `y`')
+            raise Exception(_delivery_error_text)
 
         route = new_route(callback)
 
-        replies = handle_one_message(route)
+        with expected_records(_reply_logger_name, (_delivery_error_text,)):
+            replies = handle_one_message(route)
 
         assert len(replies) == 1
         assert 'MSA|AR|' in replies[0]
@@ -141,12 +150,13 @@ class TestWhatTheSenderIsAnswered:
         """
 
         def callback(data:'any_', cid:'str') -> 'None':
-            raise Exception('Connection refused by the destination')
+            raise Exception(_connection_refused_text)
 
         route = new_route(callback)
         route.settings = RouteSettings(should_parse_on_input=False, should_return_errors=False)
 
-        replies = handle_one_message(route)
+        with expected_records(_reply_logger_name, (_connection_refused_text,)):
+            replies = handle_one_message(route)
 
         assert 'MSA|AR|' in replies[0]
         assert 'Connection refused' not in replies[0]

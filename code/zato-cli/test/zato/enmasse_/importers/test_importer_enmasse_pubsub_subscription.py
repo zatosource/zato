@@ -205,6 +205,7 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
             'topic_entries': topic_entries,
             'is_active': subscription_def.get('is_active', True),
             'max_retry_time': subscription_def.get('max_retry_time', '365d'),
+            'push_batch_size': get_push_batch_size(subscription_def),
             'name': subscription_def['security']
         }
 
@@ -221,6 +222,7 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
             'delivery_type': 'push',  # Changed delivery type
             'push_type': 'service',
             'push_service_name': 'demo.updated-service',
+            'push_batch_size': _push_batch_size_template,  # Changed push_batch_size
             'topic_id_list': topic_id_list,
             'topic_entries': topic_entries,
             'is_delivery_active': False  # Changed is_delivery_active
@@ -234,6 +236,7 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
         self.assertEqual(updated_instance.delivery_type, 'push')
         self.assertEqual(updated_instance.push_type, 'service')
         self.assertEqual(updated_instance.push_service_name, 'demo.updated-service')
+        self.assertEqual(updated_instance.push_batch_size, _push_batch_size_template)
         self.assertFalse(updated_instance.is_delivery_active)
 
         # Make sure sub_key was preserved

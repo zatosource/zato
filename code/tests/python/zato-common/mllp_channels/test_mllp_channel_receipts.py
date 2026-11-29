@@ -24,6 +24,7 @@ from zato.common.hl7.mllp.reply import Unmatched_Object_Name
 from zato.common.hl7.mllp.router import HL7MessageRouter
 from zato.common.hl7.mllp.server import ConnectionContext, HL7MLLPServer
 from zato.common.hl7.mllp.settings import ListenerConfig, RouteSettings
+from zato.common.test.expected_records import expected_records
 from zato.common.test.zato_database import isolated_database_env
 from zato.common.typing_ import cast_
 
@@ -60,6 +61,14 @@ _batch_with_one_message = (
 
 # What the sender is told when its batch holds no message
 _no_message_error_text = 'Batch contains no MSH segment'
+
+# The loggers that report a batch with no message, a batch that matched no channel and a refused sender,
+# and what they report
+_batch_logger_name      = 'zato.common.hl7.mllp.batch'
+_server_logger_name     = 'zato.common.hl7.mllp.server'
+_no_message_record      = 'contains no MSH segment'
+_unmatched_batch_record = 'No matching MLLP channel for batch'
+_refused_record         = f'Channel `{_channel_name}` refused a message'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -169,7 +178,8 @@ class TestWhatABatchLeavesBehind:
         """
         server, router, callback = _new_server(RouteSettings(should_parse_on_input=False, should_return_errors=True))
 
-        fake_socket = _deliver(server, router, _batch_with_no_message)
+        with expected_records(_batch_logger_name, (_no_message_record,)):
+            fake_socket = _deliver(server, router, _batch_with_no_message)
 
         assert len(fake_socket.sent) == 1
 
@@ -202,7 +212,8 @@ class TestWhatABatchLeavesBehind:
         """
         server, router, callback = _new_server(RouteSettings(should_parse_on_input=False))
 
-        fake_socket = _deliver(server, router, _batch_with_one_message, is_routed=False)
+        with expected_records(_batch_logger_name, (_unmatched_batch_record,)):
+            fake_socket = _deliver(server, router, _batch_with_one_message, is_routed=False)
 
         reply = fake_socket.sent[0].decode('utf-8')
 
@@ -300,7 +311,9 @@ class TestWhatARefusedSenderLeavesBehind:
         assert matched_route is not None
 
         active_socket = cast_('any_', fake_socket)
-        server._on_sender_refused(active_socket, msh_line, message, matched_route, connection_context)
+
+        with expected_records(_server_logger_name, (_refused_record,)):
+            server._on_sender_refused(active_socket, msh_line, message, matched_route, connection_context)
 
         return fake_socket
 

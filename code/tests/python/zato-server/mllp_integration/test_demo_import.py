@@ -30,9 +30,10 @@ from live_environment.audit import new_database_engine
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, strstrdict
+    from zato.common.typing_ import any_, anydict, strlist, strstrdict
     any_ = any_
     anydict = anydict
+    strlist = strlist
     strstrdict = strstrdict
 
 # ################################################################################################################################
@@ -62,6 +63,9 @@ _rule_count = 3
 # The archive's REST pieces - the outgoing connection the channels deliver
 # through and the intake channel that receives what they deliver
 _rest_object_count = 2
+
+# The removal of the intake channel takes its endpoint out of the OpenAPI document, which the server reports
+_archive_removed_record = 'OpenAPI breaking change: endpoint removed: POST /demo/hl7/archive'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -167,11 +171,18 @@ class TestDemoImport:
 
 # ################################################################################################################################
 
-    def test_04_removal_undoes_the_import(self, zato_client:'any_', zato_server:'anydict') -> 'None':
+    def test_04_removal_undoes_the_import(
+        self,
+        zato_client:'any_',
+        zato_server:'anydict',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ The removal path deletes the connections - the archive's REST pieces
         among them - and every demo audit row, so the other test modules start
         from a clean slate.
         """
+        expected_server_records.append(_archive_removed_record)
+
         result = zato_client.invoke('test.demo.purge', {})
 
         assert len(result['deleted_connections']) == _connection_count + _rest_object_count, result

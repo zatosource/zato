@@ -28,6 +28,7 @@ import pytest
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.test.process_util import kill_process_tree, print_relayed_line
 from zato.common.test.zato_database import isolated_database_env
 from zato.common.typing_ import cast_
@@ -44,7 +45,7 @@ from _services import Messages_File_Variable, Service_File_Name, service_source
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, strlist
 
     any_ = any_
 
@@ -86,6 +87,11 @@ _database_scope:'ExitStack | None' = None
 _listener_deployed_paths:'set[str]' = set()
 _listener_deployed_condition = threading.Condition()
 
+# The fragments of the output lines that a test provokes deliberately, which the output is marked with
+# so that the log counter of the run does not count them as errors or warnings. A line can be read after
+# the test that provoked it has completed, so a fragment remains registered for the rest of the session.
+_expected_records:'strlist' = []
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -101,6 +107,9 @@ class MLLPEnvironment(NamedTuple):
 
     # Where the services record what reached them
     messages_file: 'str'
+
+    # The fragments of the output lines that the tests provoke deliberately
+    expected_records: 'strlist'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -227,7 +236,11 @@ def _stream_output(process:'any_', label:'str') -> 'None':
     """
     for line in iter(process.stdout.readline, b''):
         text = line.decode('utf8', errors='replace').rstrip()
-        print_relayed_line(f'[{label}] {text}')
+
+        if any(record in text for record in _expected_records):
+            print_relayed_line(f'[{label}] {Expected_Record_Marker} {text}')
+        else:
+            print_relayed_line(f'[{label}] {text}')
 
         # The listener prints this once the server confirmed a file, which is what the deploy waits on
         if 'Deployed -> ' in text:
@@ -387,6 +400,7 @@ def mllp_environment() -> 'environment_gen':
         ports=_haproxy_handle.ports,
         certificates=certificates,
         messages_file=messages_file,
+        expected_records=_expected_records,
     )
 
     _cleanup()

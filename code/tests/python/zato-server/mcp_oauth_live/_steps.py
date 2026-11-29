@@ -196,6 +196,9 @@ class ClientSuite:
         the auth-failed event with the reason, and returns the event. A refused token that could be read leaves the
         person and the client in the record, one that could not leaves neither.
         """
+        # The server logs the refusal of the token
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_Bearer)
+
         min_id = last_event_id(oauth_live.database_env, ModuleCtx.Gateway_Name)
 
         caller = bearer_caller(oauth_live.gateway_url, token)
@@ -235,6 +238,9 @@ class ClientSuite:
 # ################################################################################################################################
 
     def test_a_probe_without_a_token_is_told_where_the_metadata_is(self, oauth_live:'OAuthLiveEnvironment') -> 'None':
+
+        # The server logs the probe as a request with no credentials
+        oauth_live.zato.expect_records(ModuleCtx.Record_No_Credentials)
 
         caller = MCPCaller(oauth_live.gateway_url)
         response = caller.initialize().response
@@ -418,6 +424,9 @@ class ClientSuite:
         member_token = self._member_token(oauth_live)
         response = bearer_caller(oauth_live.gateway_url, member_token).tools_call_stateless(ModuleCtx.Echo_Service, {})
         assert response.status_code == OK, response.text
+
+        # The server logs the refusal of the outsider's token
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_Bearer)
 
         outsider_token = self._token(oauth_live, keycloak_oauth.User_Outsider, keycloak_oauth.Password_Outsider)
         response = bearer_caller(oauth_live.gateway_url, outsider_token).tools_list_stateless()

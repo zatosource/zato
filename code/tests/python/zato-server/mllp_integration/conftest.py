@@ -42,7 +42,7 @@ if 0:
     import logging
     from zato.common.test.conftest_base_pubsub import SessionState
     from zato.common.test.pubsub_database import PubSubDatabase
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import anydict, strlist
 
     PubSubDatabase = PubSubDatabase
 
@@ -190,6 +190,9 @@ def _build_config(
         _server_info['database_env'] = dict(pubsub_database.env)
         _server_info['database'] = pubsub_database
 
+        # The fragments of the server output records that the tests provoke deliberately
+        _server_info['expected_server_records'] = state.expected_server_records
+
     out:'anydict' = {
         'placeholders': {},
         'populate_callback': _populate,
@@ -232,6 +235,17 @@ def zato_client(zato_server:'strobj_dict') -> 'ZatoClient':
     base_url = f'http://{zato_server["host"]}:{zato_server["port"]}'
 
     out = ZatoClient(base_url, str(zato_server['password']))
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.fixture(scope='session')
+def expected_server_records(zato_server:'strobj_dict') -> 'strlist':
+    """ Returns the fragments of the server output records that the tests provoke deliberately. A fragment
+    added to the list marks each matching record as expected for the rest of the session.
+    """
+    out = cast_('strlist', zato_server['expected_server_records'])
     return out
 
 # ################################################################################################################################

@@ -489,8 +489,11 @@ class Lease(Referee):
             _ = config_file.write(config)
 
         # The cluster is created on the network of kind and attached to the network of the run afterwards ..
-        _ = subprocess.run(['kind', 'create', 'cluster', '--name', self.cluster.name, '--config', config_path],
-            capture_output=True, check=True)
+        command = ['kind', 'create', 'cluster', '--name', self.cluster.name, '--config', config_path]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+
+        if result.returncode != 0:
+            raise Exception(f'Command {command} failed with {result.returncode}: {result.stderr.strip()}')
 
         _ = docker('network', 'connect', '--ip', ModuleCtx.API_Server_IP, self.network_name, self.api_container)
 

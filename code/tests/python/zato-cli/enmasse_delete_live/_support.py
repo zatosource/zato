@@ -53,6 +53,11 @@ class ModuleCtx:
     # The relative location of the server's log
     Log_Path = os.path.join('logs', 'server.log')
 
+    # What the server logs when a deletion removes the endpoint of a REST channel from its OpenAPI document,
+    # and when a GET request names a URL path that no channel serves
+    Record_Endpoint_Removed = 'OpenAPI breaking change: endpoint removed: POST {}'
+    Record_URL_Not_Found    = 'URL not found `{}`'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -158,6 +163,24 @@ class Pickup:
 
         out = self._read_log()[offset:]
         return out
+
+# ################################################################################################################################
+
+    def expect_endpoint_removed(self, url_path:'str') -> 'None':
+        """ Marks the breaking change that the server reports when a deletion removes the endpoint of a REST channel
+        from its OpenAPI document as provoked deliberately.
+        """
+        record = ModuleCtx.Record_Endpoint_Removed.format(url_path)
+        self.environment.expect_records(record)
+
+# ################################################################################################################################
+
+    def expect_url_not_found(self, url_path:'str') -> 'None':
+        """ Marks the record that the server writes for a GET request to a URL path no channel serves
+        as provoked deliberately.
+        """
+        record = ModuleCtx.Record_URL_Not_Found.format(url_path)
+        self.environment.expect_records(record)
 
 # ################################################################################################################################
 # ################################################################################################################################

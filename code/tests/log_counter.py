@@ -130,9 +130,10 @@ class LogCounter:
         # in color or not, which this one replaces with its own
         colors = r'(?:\x1b\[[\d;]*m)*'
         goals = re.escape(self.invocation_goals)
-        self.nested_prefix_pattern = re.compile(
-            rf'^{colors}\d{{3}}{colors}-{colors}\d{{3}}{colors} \d{{2}}:\d{{2}}:\d{{2}}\.\d{{4}} '
-            rf'{colors}{goals}{colors} \d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d ')
+        counts = rf'{colors}\d{{3}}{colors}-{colors}\d{{3}}{colors}'
+        elapsed = r'\d{2}:\d{2}:\d{2}\.\d{4}'
+        timestamp = r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'
+        self.nested_prefix_pattern = re.compile(rf'^{counts} {elapsed} {colors}{goals}{colors} {timestamp} ')
 
         self.is_console_open = True
         self.use_color       = sys.stdout.isatty()

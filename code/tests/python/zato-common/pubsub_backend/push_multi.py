@@ -13,9 +13,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import json
 
-# gevent
-from gevent.pywsgi import WSGIServer
-
 # Zato
 from common import delete_all_rows, delete_audit_rows, get_delivery_rows, get_event_rows
 from fast_path_common import wait_until
@@ -25,6 +22,7 @@ from zato.common.pubsub.sql.backend import SQLPubSubBackend
 from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import cast_
+from zato.common.test.http_server import NoDelayWSGIServer
 from zato.server.base.parallel.delivery import PushDelivery
 from zato.server.base.parallel.delivery_message import logger as delivery_message_logger
 from zato.server.base.parallel.delivery_rest import logger as delivery_rest_logger
@@ -117,7 +115,7 @@ class _Receiver:
         return [body]
 
     def start(self) -> 'None':
-        self._server = WSGIServer((_host, _any_port), self._handle, log=None, error_log=None)
+        self._server = NoDelayWSGIServer((_host, _any_port), self._handle, log=None, error_log=None)
         self._server.start()
         self.port = self._server.server_port
 

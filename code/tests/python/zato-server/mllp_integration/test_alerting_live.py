@@ -47,6 +47,9 @@ _channel_name      = 'test-alerting-accept'
 _error_channel_name = 'test-alerting-error'
 _rule_name         = 'test_alerting_error_rate'
 
+# What the server logs for each message whose service on the error channel raised
+_error_channel_record = f'Service callback error for message on channel `{_error_channel_name}`'
+
 # The MSH-3 value routing messages to the error channel
 _error_sender_application = 'ALERTING_ERROR_SYSTEM'
 
@@ -254,12 +257,15 @@ class TestAlertingLive:
         zato_client:'any_',
         zato_server:'dict',
         mllp_port:'int',
+        expected_server_records:'strlist',
         ) -> 'None':
         """ Creates an audited accept route and an audited error route, then sends
         real MLLP traffic through both - the error channel accumulates the error
         outcomes the error-rate collector will notice.
         """
         database_env = zato_server['database_env']
+
+        expected_server_records.append(_error_channel_record)
 
         # The audited default route - healthy traffic
         response = zato_client.create(

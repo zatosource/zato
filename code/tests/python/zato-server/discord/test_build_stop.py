@@ -34,6 +34,9 @@ Conn_Name = 'test.discord.build-stop'
 # How long a test observes the simulator after a stop, longer than the pause between handshake attempts
 Observation_Period = Discord.Default.Handshake_Pause + 2
 
+# The server record of a call that the delete releases from the readiness gate
+Record_Stopped = f'Discord connection ({Conn_Name}) was edited or deleted'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -87,6 +90,7 @@ class TestBuildStop:
 
         # Every attempt fails until the connection is deleted
         discord.simulator.identify_close_codes.extend([4004] * 100)
+        discord.zato.expect_records(ModuleCtx.Record_Gateway_Closed.format(conn_name=Conn_Name, close_code=4004))
 
         _ = discord.create_connection(Conn_Name)
         _ = discord.wait_for_identifies(1)
@@ -102,6 +106,7 @@ class TestBuildStop:
     def test_a_delete_releases_callers_waiting_for_ready(self, discord:'DiscordSuite') -> 'None':
 
         discord.simulator.never_send_ready = True
+        discord.zato.expect_records(Record_Stopped)
 
         _ = discord.create_connection(Conn_Name)
         _ = discord.wait_for_identifies(1)

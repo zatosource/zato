@@ -23,6 +23,12 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+# What the server logs when the secured channel turns away a sender that presented no verified certificate
+_refused_record = f'Channel `{TLS_Channel.service_name}` refused a message'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 def test_java_client_over_a_plain_connection(mllp_environment:'MLLPEnvironment') -> 'None':
     """ A Java client sending over the plaintext bind reaches the channel that takes it and reads
     back an acknowledgment that echoes the header of what it sent.
@@ -67,6 +73,8 @@ def test_the_secured_channel_turns_away_an_unverified_sender(mllp_environment:'M
     """ The same message sent over the plaintext bind carries no verified certificate, so the
     channel that requires one turns it away and its service never runs.
     """
+    mllp_environment.expected_records.append(_refused_record)
+
     control_id = new_control_id()
     message = build_message(TLS_Channel.sending_application, control_id)
 

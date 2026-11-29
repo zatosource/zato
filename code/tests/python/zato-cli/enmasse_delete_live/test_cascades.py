@@ -33,6 +33,13 @@ class ModuleCtx:
     # What the quota tier delete service answers while anything references the tier
     Tier_Referenced = 'still referenced by'
 
+    # What the server logs for a request without credentials to a channel guarded by a security definition
+    Record_No_Credentials = 'Basic Auth -> No_Auth_Provided'
+    Record_Unauthorized   = 'Unauthorized; path_info:`{}`'
+
+    # What the server logs for a request without credentials to a channel guarded by a group
+    Record_No_Group_Credentials = 'Received neither Basic Auth, bearer token nor API key (groups)'
+
     # When the jobs of the dependent jobs test first run
     Scheduler_Start_Date = '2030-01-01T00:00:00'
 
@@ -94,12 +101,19 @@ def test_security_cascade(
     log = pickup.place('cascade-create', config)
     assert SupportCtx.Import_OK in log, log
 
+    # .. the channel requires credentials that the request does not send, which the server logs as unauthorized ..
+    unauthorized = ModuleCtx.Record_Unauthorized.format(url_path)
+    environment.expect_records(ModuleCtx.Record_No_Credentials, unauthorized)
+
     assert url_status(environment, url_path) != NOT_FOUND
     assert runtime.is_present('outgoing_rest', names['outgoing'])
     assert runtime.is_present('pubsub_permission', username, names['topic'])
     assert runtime.is_present('pubsub_subscription', username, names['topic'])
 
-    # .. the security definition alone is deleted ..
+    # .. the security definition alone is deleted, which removes the channel's endpoint and its URL path ..
+    pickup.expect_endpoint_removed(url_path)
+    pickup.expect_url_not_found(url_path)
+
     log = pickup.place('cascade-delete', deletion_file('security', names['security']))
     assert SupportCtx.Import_OK in log, log
 
@@ -138,6 +152,9 @@ def test_group_deletion(
     # The channel is guarded by the group ..
     log = pickup.place('group-create', config)
     assert SupportCtx.Import_OK in log, log
+
+    # .. which refuses the request that sends no credentials ..
+    environment.expect_records(ModuleCtx.Record_No_Group_Credentials)
 
     assert _security_group_count(client, names['channel']) == 1
     assert not is_served(environment, url_path)

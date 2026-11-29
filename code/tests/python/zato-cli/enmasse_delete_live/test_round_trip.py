@@ -13,7 +13,8 @@ import pytest
 from zato.cli.enmasse.importer.delete_targets import security_keyed_sections
 
 # Zato - the suite's own parts
-from _definitions import creation_file, deletion_file, name_of, round_trip_key, round_trip_sections, topic_of, username_of
+from _definitions import creation_file, deletion_file, name_of, round_trip_key, round_trip_sections, topic_of, \
+    url_path_of, username_of
 from _support import is_listed, ModuleCtx as SupportCtx, Pickup, Runtime
 from conftest import reload_free_server_environment, wait_for_runtime_service
 
@@ -33,6 +34,9 @@ _reload_free_sections = ('channel_rest', 'llm', 'security')
 
 # What enmasse logs when the reload is off
 _Reload_Skipped = 'Skipping config reload'
+
+# The sections whose objects are endpoints of the server's OpenAPI document
+_documented_sections = ('channel_rest',)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -78,6 +82,10 @@ def _round_trip(section:'str', client:'AdminClient', pickup:'Pickup', runtime:'R
     assert runtime.is_present(section, runtime_key, topic), f'{section} `{runtime_key}` is not at runtime after its creation'
 
     # .. and the object is deleted.
+    if section in _documented_sections:
+        url_path = url_path_of(section)
+        pickup.expect_endpoint_removed(url_path)
+
     log = pickup.place(f'delete-{section}', deletion_file(section, key))
     assert SupportCtx.Import_OK in log, log
 
@@ -122,6 +130,10 @@ def test_runtime_removal_without_reload(reload_free_environment:'ZatoEnvironment
     for section in _reload_free_sections:
         key = round_trip_key(section)
         assert runtime.is_present(section, key), f'{section} `{key}` is not at runtime after the restart'
+
+        if section in _documented_sections:
+            url_path = url_path_of(section)
+            pickup.expect_endpoint_removed(url_path)
 
         log = pickup.place(f'delete-{section}', deletion_file(section, key))
         assert SupportCtx.Import_OK in log, log

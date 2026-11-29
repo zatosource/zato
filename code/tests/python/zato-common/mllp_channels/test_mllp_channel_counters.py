@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 from zato.common.hl7.mllp.router import HL7MessageRouter
 from zato.common.hl7.mllp.server import ConnectionContext, HL7MLLPServer
 from zato.common.hl7.mllp.settings import ListenerConfig, RouteSettings
+from zato.common.test.expected_records import expected_records
 
 from mllp_live_util import sample_adt_a01
 
@@ -40,6 +41,12 @@ _unknown_structure_message = (
     'MSH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20230101120000||ZZZ^Z99|CTRL_PARSE_1|P|2.5\r'
     'PID|||12345^^^MRN||Doe^John||19800101|M'
 ).encode('utf-8')
+
+# The loggers that report the rejection of that message and the split of a frame into messages, and what they report
+_message_logger_name    = 'zato.common.hl7.mllp.message'
+_preprocess_logger_name = 'zato.common.hl7.mllp.preprocess'
+_parse_error_record     = f'Parse/validation error for channel `{_channel_name}`'
+_split_record           = 'concatenated messages from a single MLLP frame'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -137,8 +144,9 @@ class TestChannelCounters(TestCase):
         connection_context = ConnectionContext(_sender_ip, _sender_port, '')
         mock_socket = MagicMock()
 
-        server._handle_message(
-            mock_socket, _unknown_structure_message, connection_context, matched_route, matched_route.settings)
+        with expected_records(_message_logger_name, (_parse_error_record,)):
+            server._handle_message(
+                mock_socket, _unknown_structure_message, connection_context, matched_route, matched_route.settings)
 
         channel_state = server.get_channel_state(_channel_name)
 
@@ -174,7 +182,8 @@ class TestChannelCounters(TestCase):
         assert matched_route is not None
 
         connection_context = ConnectionContext(_sender_ip, _sender_port, '')
-        server._handle_message(MagicMock(), frame, connection_context, matched_route, matched_route.settings)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            server._handle_message(MagicMock(), frame, connection_context, matched_route, matched_route.settings)
 
         channel_state = server.get_channel_state(_channel_name)
 

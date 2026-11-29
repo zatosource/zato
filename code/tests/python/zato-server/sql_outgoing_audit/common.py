@@ -32,6 +32,7 @@ from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.odb.api import PoolStore
 from zato.common.oracledb import RowsOut, StringIn, StringOut
+from zato.common.test.expected_records import expected_records
 from zato.common.test.zato_database import zato_database_engine
 
 # ################################################################################################################################
@@ -90,6 +91,10 @@ _proc_params = ['LAB-002']
 
 # A procedure no backend has
 _proc_missing = 'get_lab_results_missing'
+
+# The logger of direct MS SQL connections, which logs the error of the call to that procedure before it propagates
+_mssql_direct_logger_name = 'zato.common.mssql_direct'
+_proc_missing_fragments = (f"Could not find stored procedure '{_proc_missing}'",)
 
 # The Oracle procedures - one hands the label of a code back through an OUT parameter,
 # the other hands all the rows back through a REF CURSOR.
@@ -680,7 +685,8 @@ def _check_callproc_failure_is_recorded(details:'stranydict') -> 'None':
         with _new_connection(details, Engine_MSSQL, 'statement') as conn:
 
             try:
-                _ = conn.callproc(_proc_missing, [])
+                with expected_records(_mssql_direct_logger_name, _proc_missing_fragments):
+                    _ = conn.callproc(_proc_missing, [])
             except Exception:
                 pass
             else:

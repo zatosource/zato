@@ -22,6 +22,12 @@ from conftest import is_port_open, wait_for_port_closed, wait_for_port_open
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 _start_sequence   = b'\x0b'
 _end_sequence     = b'\x1c\x0d'
 _socket_timeout   = 5.0
@@ -34,6 +40,9 @@ _http_soap_service_name  = 'zato.http-soap'
 
 _listener_bind_wait_seconds = 3
 _rest_channel_settle_seconds = 2
+
+# What the server logs for an endpoint that a deletion takes out of the OpenAPI document
+_endpoint_removed_record = 'OpenAPI breaking change: endpoint removed: POST '
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -263,10 +272,16 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_07_delete_mllp_channel_cleans_up_rest(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_07_delete_mllp_channel_cleans_up_rest(
+        self,
+        zato_client:'object',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ Deletes the MLLP channel. Since it has rest_channel_id set,
         the wrapper's _delete should also delete the backing REST channel.
         """
+        expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
 
         zato_client.delete( # type: ignore[union-attr]
             f'{_generic_service_name}.delete',
@@ -394,9 +409,10 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_06_cleanup(self, zato_client:'object') -> 'None':
+    def test_06_cleanup(self, zato_client:'object', expected_server_records:'strlist') -> 'None':
         """ Deletes the MLLP channel and verifies the backing REST channel is cleaned up.
         """
+        expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
 
         zato_client.delete( # type: ignore[union-attr]
             f'{_generic_service_name}.delete',

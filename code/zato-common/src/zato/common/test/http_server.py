@@ -11,6 +11,10 @@ import logging
 import sys
 from socketserver import BaseServer
 
+# gevent
+from gevent import socket
+from gevent.pywsgi import WSGIServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -38,6 +42,19 @@ class ClientDisconnectServer(BaseServer):
             logger.info('Client %s disconnected before its response was written -> %s', client_address, exception)
         else:
             super().handle_error(request, client_address)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class NoDelayWSGIServer(WSGIServer):
+    """ A gevent WSGI server of the tests that sends each write of a response at once. The handler of gevent writes
+    the headers and the body of a response in two calls, and with the Nagle algorithm enabled the body waits for
+    the acknowledgement of the headers, which the client delays by up to 40 ms, so each request on a connection
+    takes at least that long.
+    """
+    def handle(self, sock:'socket.socket', address:'any_') -> 'None':
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        super().handle(sock, address)
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -236,8 +236,8 @@ def _build_live_server_config(
         LiveServer.process_env = get_process_environment()
         LiveServer.expected_server_records = state.expected_server_records
 
-    # The tests request the ollama fixture ahead of the server, so the container of this run already runs.
-    ollama_instance = containers.get_ollama()
+    # The server may be set up before the ollama fixture, so the container of this run is started here if it does not run yet
+    ollama_instance = containers.ensure_ollama()
 
     out:'anydict' = {
         'placeholders': {

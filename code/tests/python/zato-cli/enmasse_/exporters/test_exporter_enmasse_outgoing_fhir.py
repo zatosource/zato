@@ -19,6 +19,7 @@ from zato.cli.enmasse.exporters.outgoing_fhir import OutgoingFHIRExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.outgoing_fhir import OutgoingFHIRImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
+from zato.common.crypto.api import CryptoManager
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -61,6 +62,9 @@ outgoing_fhir:
 
 """
 
+# The environment variable that the template takes the password of its security definition from
+_Password_Env_Var = 'FHIRExportBasicAuth1'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -90,6 +94,10 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
         self.yaml_config = cast_('stranydict', None)
         self.session = cast_('SASession', None)
 
+        # Each test sets the password variable of the template, and the value that the suite set is restored afterwards.
+        self.suite_env_value = os.environ.pop(_Password_Env_Var, None)
+        os.environ[_Password_Env_Var] = 'password.' + CryptoManager.generate_hex_string()
+
 # ################################################################################################################################
 
     def tearDown(self) -> 'None':
@@ -97,6 +105,11 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
             self.session.close()
         os.unlink(self.temp_file.name)
         cleanup_enmasse(self.server_path)
+
+        _ = os.environ.pop(_Password_Env_Var, None)
+
+        if self.suite_env_value is not None:
+            os.environ[_Password_Env_Var] = self.suite_env_value
 
 # ################################################################################################################################
 

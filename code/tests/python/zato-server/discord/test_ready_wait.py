@@ -26,6 +26,10 @@ if 0:
 
 Conn_Name = 'test.discord.ready-wait'
 
+# The server records of a handshake whose READY the simulator withholds and of the call that waits for it
+Record_Handshake_Timed_Out = f'Discord gateway handshake failed ({Conn_Name}) -> Connection timed out'
+Record_Not_Ready           = f'Discord connection ({Conn_Name}) not ready after {ModuleCtx.Timeout}s'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -35,6 +39,7 @@ class TestReadyWait:
         """ A connection whose gateway never sends READY is not usable - a call blocks for the timeout and reports it.
         """
         discord.simulator.never_send_ready = True
+        discord.zato.expect_records(Record_Handshake_Timed_Out, Record_Not_Ready)
 
         _ = discord.create_connection(Conn_Name)
         _ = discord.wait_for_identifies(1)
@@ -58,6 +63,10 @@ class TestReadyWait:
         after which calls go through.
         """
         discord.simulator.identify_close_codes.extend([4004, 4014])
+        discord.zato.expect_records(
+            ModuleCtx.Record_Gateway_Closed.format(conn_name=Conn_Name, close_code=4004),
+            ModuleCtx.Record_Gateway_Closed.format(conn_name=Conn_Name, close_code=4014),
+        )
 
         _ = discord.create_connection(Conn_Name)
 

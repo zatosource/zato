@@ -103,6 +103,9 @@ class TestGatewayWithOAuthOff:
         assert response.status_code == OK, response.text
         assert ModuleCtx.Echo_Service in tool_names(response)
 
+        # The server logs the refusal of the wrong key
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_API_Key)
+
         response = api_key_caller(oauth_live.key_gateway_url, _wrong_api_key).tools_list_stateless()
         assert response.status_code == FORBIDDEN, f'Expected 403, got {response.status_code} -> {response.text}'
         assert ModuleCtx.Challenge_Header not in response.headers, dict(response.headers)
@@ -175,6 +178,9 @@ class TestRejectedCallersAlert:
 
         url = oauth_live.gateway_url
         min_id = last_event_id(oauth_live.database_env, ModuleCtx.Gateway_Name)
+
+        # The server logs each of the three refusals below
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_Bearer)
 
         # John, outside the group, is refused twice ..
         john = bearer_caller(url, _outsider_token())

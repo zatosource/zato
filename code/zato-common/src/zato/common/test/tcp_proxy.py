@@ -24,8 +24,10 @@ from logging import basicConfig, getLogger, INFO
 # gevent
 from gevent import sleep, spawn
 from gevent.event import Event
-from gevent.pywsgi import WSGIServer
 from gevent.server import StreamServer
+
+# Zato
+from zato.common.test.http_server import NoDelayWSGIServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -216,7 +218,7 @@ def main() -> 'None':
 
     proxy = Proxy(args.upstream_host, args.upstream_port)
 
-    control_server = WSGIServer((_host, args.control_port), proxy.control, log=None)
+    control_server = NoDelayWSGIServer((_host, args.control_port), proxy.control, log=None)
     control_server.start()
 
     logger.info('Proxy on port %s to %s:%s, control on port %s', args.listen_port, args.upstream_host, args.upstream_port,

@@ -30,7 +30,7 @@ from mllp_live_util import sample_adt_a01
 
 if 0:
     from zato.common.test.client import AdminClient
-    from zato.common.typing_ import anydict, stranydict
+    from zato.common.typing_ import anydict, stranydict, strlist
 
     AdminClient = AdminClient
 
@@ -54,6 +54,10 @@ _feed_seed = 12345
 # which the error channel routes to a service that raises
 _sending_application       = b'|SendApp|'
 _error_sending_application = 'ERROR_FEED_SYSTEM'
+
+# The channel of the injected failures, and what the server logs for each failure of its service
+_error_channel_name   = 'test-hl7-volume-error'
+_error_channel_record = f'Service callback error for message on channel `{_error_channel_name}`'
 
 _start_sequence   = b'\x0b'
 _end_sequence     = b'\x1c\x0d'
@@ -290,10 +294,17 @@ class TestHL7Volume:
 
 # ################################################################################################################################
 
-    def test_01_create_channels(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
+    def test_01_create_channels(
+        self,
+        zato_client:'AdminClient',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ Creates the audited channels that the measurements send to - the default route accepts,
         and the injected failures route to a service that raises.
         """
+        expected_server_records.append(_error_channel_record)
+
         response = zato_client.create(
             f'{_generic_service_name}.create',
             name='test-hl7-volume-accept',
@@ -313,7 +324,7 @@ class TestHL7Volume:
 
         response = zato_client.create(
             f'{_generic_service_name}.create',
-            name='test-hl7-volume-error',
+            name=_error_channel_name,
             type_=_connection_type_channel,
             is_active=True,
             is_internal=False,

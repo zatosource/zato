@@ -22,6 +22,9 @@ _conn_name = 'My Feed'
 _conn_type = 'outconn-feed'
 _get_messages_service = 'demo.feed.get-messages'
 
+# The server record that the loss of the connection to the target provokes
+_connection_down_record = f'Connection of `{_conn_name}` is down, reconnecting'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -88,7 +91,10 @@ def test_push_reconnect_resubscribes(zato_server:'stranydict') -> 'None':
     push_state = zato_server['push_state']
     subscribe_count_before = push_state.subscribe_count
 
-    # Kill the target, dropping the feed's connection, and bring it back on the same port.
+    # The loss of the connection is logged as a warning ..
+    zato_server['expected_server_records'].append(_connection_down_record)
+
+    # .. kill the target, dropping the feed's connection, and bring it back on the same port.
     port = zato_server['kill_target_server']('push')
     zato_server['restart_target_server']('push', port)
 

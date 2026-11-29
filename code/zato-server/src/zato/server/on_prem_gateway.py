@@ -74,13 +74,29 @@ class HubRefused(Exception):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _report_hub_outage(e:'Exception', has_gateways:'bool') -> 'None':
-    """ Logs a hub outage once, at its onset. Without any gateways defined, an outage does not affect the server.
+def _has_active_gateways(gateways:'strdictlist') -> 'bool':
+    """ Whether any of the gateways given is active. Only an active gateway carries traffic through the hub.
+    """
+    for gateway in gateways:
+        if gateway['is_active']:
+            out = True
+            break
+    else:
+        out = False
+
+    return out
+
+# ################################################################################################################################
+
+def _report_hub_outage(e:'Exception', gateways:'strdictlist') -> 'None':
+    """ Logs a hub outage once, at its onset. Without any active gateways, an outage does not affect the server.
     """
     global _hub_was_reachable
 
-    if not has_gateways:
-        logger.info('The on-prem gateway hub is not available and no on-prem gateways are defined: %s', e)
+    has_active_gateways = _has_active_gateways(gateways)
+
+    if not has_active_gateways:
+        logger.info('The on-prem gateway hub is not available and no active on-prem gateways are defined: %s', e)
 
     elif _hub_was_reachable:
         logger.warning('Could not reach the on-prem gateway hub: %s', e)
@@ -481,7 +497,7 @@ class OnPremGatewayManager:
         try:
             self.hub.put_gateways(gateways)
         except HubUnavailable as e:
-            _report_hub_outage(e, bool(gateways))
+            _report_hub_outage(e, gateways)
             return
 
         _report_hub_available()
@@ -511,7 +527,7 @@ class OnPremGatewayManager:
                 by_name[item['name']] = item
         except Exception as e:
             hub_error = str(e)
-            _report_hub_outage(e, bool(items))
+            _report_hub_outage(e, items)
         else:
             _report_hub_available()
 

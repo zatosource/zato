@@ -27,6 +27,7 @@ from urllib.request import Request, urlopen
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.test.pickup_listener import PickupListener
 from zato.common.test.zato_database import create_test_database, drop_test_database
 
@@ -42,7 +43,7 @@ from _glpi_target import GLPIHandler, glpi_state
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strstrdict
+    from zato.common.typing_ import any_, strlist, strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -427,6 +428,10 @@ class _SessionState:
         # All the target servers the suite owns, one per mode, keyed by mode name.
         self.target_servers:'dict[str, _EchoServer]' = {}
 
+        # Fragments of the server output records that the tests provoke deliberately. A record arrives after the call
+        # that provoked it returns, so a fragment remains registered for the rest of the session.
+        self.expected_server_records:'strlist' = []
+
 # ################################################################################################################################
 
     def kill_server(self) -> 'None':
@@ -615,7 +620,11 @@ def _start_server(server_directory:'str', server_port:'int', broker_port:'int') 
         for line in iter(readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time
-            logger.debug('[SERVER %6.1fs] %s', elapsed, text)
+
+            if any(record in text for record in _state.expected_server_records):
+                logger.debug('[SERVER %6.1fs] %s %s', elapsed, Expected_Record_Marker, text)
+            else:
+                logger.debug('[SERVER %6.1fs] %s', elapsed, text)
 
     # The name stays the same when the server restarts, which is what tells the thread apart from one that a test leaves behind.
     stdout_thread = threading.Thread(target=_stream_output, name='zato-sdk-live-server-output', daemon=True)
@@ -763,6 +772,7 @@ def zato_server() -> 'any_':
         'kill_target_server': kill_target_server,
         'restart_target_server': restart_target_server,
         'restart_zato_server': restart_zato_server,
+        'expected_server_records': _state.expected_server_records,
     }
 
     _state.cleanup()

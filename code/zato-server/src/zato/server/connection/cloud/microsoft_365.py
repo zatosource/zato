@@ -18,6 +18,7 @@ from zato.common.api import Microsoft365
 from zato.common.audit_log.calls import record_remote_call
 from zato.common.audit_log.common import AuditSource
 from zato.common.const import SECRETS
+from zato.common.util.tls_verify import patch_requests_session_verify
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -116,6 +117,10 @@ class Microsoft365Client:
         # The base address of the Graph API - it is the public cloud unless configured otherwise.
         api_address = config.get('address') or _default.Address
         api_address = api_address.rstrip('/')
+
+        # The sessions of the account and of its MSAL client verify TLS as verify_tls says,
+        # whatever CA bundle the environment names ..
+        patch_requests_session_verify()
 
         libraries = import_module(_libraries_module)
 

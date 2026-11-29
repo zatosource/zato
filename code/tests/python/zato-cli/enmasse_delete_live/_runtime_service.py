@@ -138,14 +138,11 @@ class RuntimePresence(Service):
 # ################################################################################################################################
 
     def _is_in_email_api(self, api:'any_', name:'str') -> 'bool':
-        """ Whether an email API has a connection of the name given, inactive ones included.
+        """ Whether an email API has a connection of the name given, inactive ones included. The connection store
+        is read directly because the API logs a warning for each name it does not have.
         """
-        try:
-            _ = api.get(name, skip_inactive=True)
-        except KeyError:
-            out = False
-        else:
-            out = True
+        connection = api._conn_store.get(name)
+        out = connection is not None
 
         return out
 

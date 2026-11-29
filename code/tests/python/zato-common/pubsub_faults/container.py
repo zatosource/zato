@@ -29,9 +29,13 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Where the cgroups of the containers are, on the host and inside the helper container that writes to them.
-_host_cgroup_root   = '/sys/fs/cgroup/system.slice'
-_helper_cgroup_root = '/host-cgroup/system.slice'
+# The root of the cgroup hierarchy, on the host and inside the helper container that writes to it.
+_host_cgroup_root   = '/sys/fs/cgroup'
+_helper_cgroup_root = '/host-cgroup'
+
+# The line of the cgroup file of a process that names its cgroup in the unified hierarchy, relative to the root
+# of the cgroup namespace of the reader, which is the namespace of the host that the helper container shares
+_cgroup_unified_prefix = '0::/'
 
 # The image of the helper that gives the cgroup files to the user of the tests.
 _helper_image = 'alpine:latest'
@@ -120,12 +124,29 @@ class Container:
         self.container_id = run_command(['docker', 'inspect', '-f', '{{.Id}}', name]).strip()
         self.host_pid = int(run_command(['docker', 'inspect', '-f', '{{.State.Pid}}', name]).strip())
 
-        scope_name = f'docker-{self.container_id}.scope'
+        # The cgroup driver of Docker decides where the cgroup of a container is, e.g. under system.slice with systemd,
+        # so it is read from the cgroup of the main process of the container ..
+        cgroup_path = self._get_cgroup_path()
 
-        self.cgroup_dir = os.path.join(_host_cgroup_root, scope_name)
-        self.helper_cgroup_dir = os.path.join(_helper_cgroup_root, scope_name)
+        self.cgroup_dir = os.path.join(_host_cgroup_root, cgroup_path)
+        self.helper_cgroup_dir = os.path.join(_helper_cgroup_root, cgroup_path)
 
         self._take_fault_cgroup_files()
+
+# ################################################################################################################################
+
+    def _get_cgroup_path(self) -> 'str':
+        """ Returns the path of the cgroup of the main process of the container, relative to the root of the hierarchy.
+        """
+        with open(f'/proc/{self.host_pid}/cgroup') as cgroup_file:
+            for line in cgroup_file:
+                if line.startswith(_cgroup_unified_prefix):
+                    out = line[len(_cgroup_unified_prefix):].strip()
+                    break
+            else:
+                raise Exception(f'No cgroup of the unified hierarchy for the process {self.host_pid} of {self.name}')
+
+        return out
 
 # ################################################################################################################################
 

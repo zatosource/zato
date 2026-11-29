@@ -42,10 +42,11 @@ from rest_echo_server import HTTPEchoHandler
 
 if 0:
     from collections.abc import Generator
-    from zato.common.typing_ import any_, anydict, anylist, strstrdict
+    from zato.common.typing_ import any_, anydict, anylist, strlist, strstrdict
     any_ = any_
     anydict = anydict
     anylist = anylist
+    strlist = strlist
     strstrdict = strstrdict
 
     echo_server_gen = Generator['_TrackingTCPServer', None, None]
@@ -75,6 +76,9 @@ _dead_channel   = 'test-destinations-dead'
 _plain_channel  = 'test-destinations-plain'
 _order_channel  = 'test-destinations-order'
 _parsed_channel = 'test-destinations-parsed'
+
+# What the server logs for the message whose destination on the dead channel could not be reached
+_dead_channel_record = f'Service callback error for message on channel `{_dead_channel}`'
 
 # The MSH-3 values routing a message to each of them
 _fanout_sender = 'DESTINATIONS_FANOUT'
@@ -872,11 +876,14 @@ class TestChannelDestinations:
         self,
         zato_server:'dict',
         mllp_port:'int',
+        expected_server_records:'strlist',
         ) -> 'None':
         """ A destination the channel replies from failing is the channel's own failure - the
         sender is told so, and every attempt at that destination is a row of its own.
         """
         database_env = zato_server['database_env']
+
+        expected_server_records.append(_dead_channel_record)
 
         control_id = 'DEST-DEAD-001'
         acknowledgment = _send_and_receive(mllp_port, _build_adt_a01(control_id, _dead_sender))

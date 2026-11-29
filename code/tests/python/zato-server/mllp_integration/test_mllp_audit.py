@@ -32,10 +32,11 @@ from live_environment.audit import new_database_engine
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist, strstrdict
+    from zato.common.typing_ import any_, anydict, anylist, strlist, strstrdict
     any_ = any_
     anydict = anydict
     anylist = anylist
+    strlist = strlist
     strstrdict = strstrdict
 
 # ################################################################################################################################
@@ -66,6 +67,11 @@ _fhir_outconn_name = 'test-fhir-audit-outconn'
 
 # How long to wait for the server to write its audit rows after an ACK arrived
 _audit_wait_seconds = 3.0
+
+# What the server logs for a message whose service on the error channel raised,
+# and for an endpoint that a deletion takes out of the OpenAPI document
+_error_channel_record    = 'Service callback error for message on channel `test-mllp-audit-error`'
+_endpoint_removed_record = 'OpenAPI breaking change: endpoint removed: POST '
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -424,10 +430,17 @@ class TestMLLPAudit:
 
 # ################################################################################################################################
 
-    def test_03_service_error_writes_negative_ack(self, zato_server:'dict', mllp_port:'int') -> 'None':
+    def test_03_service_error_writes_negative_ack(
+        self,
+        zato_server:'dict',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ A message whose service raises writes an ACK event that is an error of its own.
         """
         database_env = zato_server['database_env']
+
+        expected_server_records.append(_error_channel_record)
 
         message_bytes = _build_adt_a01('AUDIT-ERR-001', sender_application=_error_sender_application)
         ack_bytes = _send_and_receive('127.0.0.1', mllp_port, message_bytes)
@@ -723,10 +736,11 @@ class TestMLLPAudit:
 
 # ################################################################################################################################
 
-    def test_09_cleanup(self, zato_client:'object') -> 'None':
+    def test_09_cleanup(self, zato_client:'object', expected_server_records:'strlist') -> 'None':
         """ Deletes everything this module created, so the other test modules
         start from the same clean slate as before.
         """
+        expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
 
         for channel_id in (
             self.__class__.forward_channel_id,

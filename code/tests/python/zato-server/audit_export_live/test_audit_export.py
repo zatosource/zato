@@ -60,6 +60,9 @@ _paused_marker = ' paused - '
 _resumed_marker = ' resumed'
 _full_text = 'Audit export queue full at '
 
+# The warning of the gateway that each refused bearer token produces
+_invalid_bearer_record = 'Invalid bearer token (groups)'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -300,6 +303,8 @@ class TestRefusals:
         live = audit_export_live
         min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
 
+        live.zato.expect_records(_invalid_bearer_record)
+
         response = bearer_caller(live.gateway_url, _outsider_token()).tools_list_stateless()
         assert response.status_code == UNAUTHORIZED, response.text
 
@@ -328,6 +333,8 @@ class TestRefusals:
 
         live = audit_export_live
         min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
+
+        live.zato.expect_records(_invalid_bearer_record)
 
         response = bearer_caller(live.gateway_url, 'not-a-token').tools_list_stateless()
         assert response.status_code == UNAUTHORIZED, response.text
@@ -532,6 +539,10 @@ class TestOutage:
 
         min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
         maria = bearer_caller(live.gateway_url, _member_token())
+
+        # The export pauses and resumes deliberately, and it logs a warning each time
+        export_address = _paused_text + live.collector.http_endpoint
+        live.zato.expect_records(export_address + _paused_marker, export_address + _resumed_marker)
 
         stop_container(live.collector.container_name)
 

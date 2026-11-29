@@ -20,6 +20,13 @@ from gevent import socket
 from gevent.server import StreamServer
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
 
 logger = getLogger('zato')
 
@@ -150,7 +157,13 @@ def _wait_for_port(port, timeout, interval, needs_taken):
 
 # ################################################################################################################################
 
-def wait_for_zato(address, url_path, timeout=60, interval=0.1, needs_log=True):
+def wait_for_zato(
+    address:'str',
+    url_path:'str',
+    timeout:'int'=60,
+    interval:'float'=0.1,
+    needs_log:'bool'=True,
+    ) -> 'bool':
     """ Waits until a Zato server responds.
     """
 
@@ -163,16 +176,23 @@ def wait_for_zato(address, url_path, timeout=60, interval=0.1, needs_log=True):
     # Full URL to check a Zato server under
     url = address + url_path
 
-    def _predicate_zato_ping(*ignored_args, **ignored_kwargs):
+    def _predicate_zato_ping(*ignored_args:'any_', **ignored_kwargs:'any_') -> 'bool':
         try:
-            requests_get(url, timeout=interval)
+            _ = requests_get(url, timeout=interval)
         except Exception as e:
-            if needs_log:
-                logger.warning('Waiting for `%s` (%s)', url, e)
-        else:
-            return True
 
-    return wait_for_predicate(_predicate_zato_ping, timeout, interval, address, needs_log=needs_log)
+            # Each attempt that fails is retried until the timeout, which wait_for_predicate reports if it is exceeded
+            if needs_log:
+                logger.info('Waiting for `%s` (%s)', url, e)
+
+            out = False
+        else:
+            out = True
+
+        return out
+
+    out = wait_for_predicate(_predicate_zato_ping, timeout, interval, address, needs_log=needs_log)
+    return out
 
 # ################################################################################################################################
 

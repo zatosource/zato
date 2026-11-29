@@ -23,6 +23,10 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 # Zato
 from zato.common.audit_log.export.config import is_compression_on, ModuleCtx as ConfigCtx
+from zato.common.util.tls_verify import patch_requests_session_verify
+
+# The session of the sender verifies TLS against the CA file of the export, whatever CA bundle the environment names
+patch_requests_session_verify()
 
 # ################################################################################################################################
 # ################################################################################################################################

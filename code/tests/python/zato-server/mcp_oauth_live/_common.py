@@ -93,6 +93,11 @@ class ModuleCtx:
     # Where every request of the tests comes from, as the server sees it
     Remote_Address = '127.0.0.1'
 
+    # The warnings the server logs for a request refused for its credentials, which the refusal tests provoke
+    Record_Invalid_Bearer  = 'Invalid bearer token (groups)'
+    Record_Invalid_API_Key = 'Invalid API key (groups)'
+    Record_No_Credentials  = 'Received neither Basic Auth, bearer token nor API key (groups)'
+
 # ################################################################################################################################
 # ################################################################################################################################
 

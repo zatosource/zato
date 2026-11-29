@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from zato.common.hl7.exception import HL7Exception
 from zato.common.hl7.mllp.codec import FrameDecoder, frame_encode
 from zato.common.hl7.mllp.preprocess import preprocess_message, split_concatenated_messages
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -17,6 +18,10 @@ from zato.common.hl7.mllp.preprocess import preprocess_message, split_concatenat
 _start_sequence = b'\x0b'
 _end_sequence = b'\x1c\x0d'
 _max_message_size = 1_000_000
+
+# The logger that reports each frame split into several messages, and what it reports
+_preprocess_logger_name = 'zato.common.hl7.mllp.preprocess'
+_split_record = 'concatenated messages from a single MLLP frame'
 
 _message = b'MSH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20230101120000||ADT^A01|CTRL001|P|2.5\rPID|||123'
 
@@ -172,7 +177,8 @@ class TestSplittingOneFrameIntoMessages:
         first = 'MSH|^~\\&|A|A|A|A|20230101120000||ADT^A01|FIRST|P|2.5\rPID|||123\r'
         second = 'MSH|^~\\&|B|B|B|B|20230101120000||ORU^R01|SECOND|P|2.5\rPID|||456'
 
-        out = split_concatenated_messages(first + second)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            out = split_concatenated_messages(first + second)
 
         assert out == [first, second]
 
@@ -198,7 +204,8 @@ class TestSplittingOneFrameIntoMessages:
         second = 'MSH|^~\\&|B|B|B|B|20230101120000||ORU^R01|SECOND|P|2.5\r'
         third = 'MSH|^~\\&|C|C|C|C|20230101120000||ORU^R01|THIRD|P|2.5'
 
-        out = split_concatenated_messages(first + second + third)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            out = split_concatenated_messages(first + second + third)
 
         assert out == [first, second, third]
 
@@ -209,7 +216,8 @@ class TestSplittingOneFrameIntoMessages:
         first = 'MSH|^~\\&|A|A|A|A|20230101120000||ADT^A01|FIRST|P|2.5\nPID|||123\n'
         second = 'MSH|^~\\&|B|B|B|B|20230101120000||ORU^R01|SECOND|P|2.5\nPID|||456'
 
-        out = split_concatenated_messages(first + second)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            out = split_concatenated_messages(first + second)
 
         assert out == [first, second]
 
@@ -218,7 +226,8 @@ class TestSplittingOneFrameIntoMessages:
         second = 'MSH|^~\\&|B|B|B|B|20230101120000||ORU^R01|SECOND|P|2.5\r\nPID|||456\r\n'
         third = 'MSH|^~\\&|C|C|C|C|20230101120000||ORU^R01|THIRD|P|2.5'
 
-        out = split_concatenated_messages(first + second + third)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            out = split_concatenated_messages(first + second + third)
 
         assert out == [first, second, third]
 
@@ -226,7 +235,8 @@ class TestSplittingOneFrameIntoMessages:
         first = 'MSH|^~\\&|A|A|A|A|20230101120000||ADT^A01|FIRST|P|2.5\nPID|||123\n'
         second = 'MSH|^~\\&|B|B|B|B|20230101120000||ORU^R01|SECOND|P|2.5\nPID|||456'
 
-        out = preprocess_message((first + second).encode('utf-8'), should_normalize_line_endings=False)
+        with expected_records(_preprocess_logger_name, (_split_record,)):
+            out = preprocess_message((first + second).encode('utf-8'), should_normalize_line_endings=False)
 
         assert out == [first, second]
 

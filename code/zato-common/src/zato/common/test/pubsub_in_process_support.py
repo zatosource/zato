@@ -14,13 +14,13 @@ from http.client import OK
 
 # gevent
 from gevent.event import Event
-from gevent.pywsgi import WSGIServer
 
 # greenlet
 import greenlet
 
 # Zato
 from zato.common.test.reservation import PortInUse, start_on_reserved_port
+from zato.common.test.http_server import NoDelayWSGIServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -83,7 +83,7 @@ class RESTPushEndpoint:
     def __init__(self) -> 'None':
         self.messages:'strlist' = []
         self.port = 0
-        self._server:'WSGIServer | None' = None
+        self._server:'NoDelayWSGIServer | None' = None
         self._reservation:'PortReservation | None' = None
         self._message_received = Event()
 
@@ -100,10 +100,10 @@ class RESTPushEndpoint:
 
 # ################################################################################################################################
 
-    def _start_on_port(self, port:'int') -> 'WSGIServer':
+    def _start_on_port(self, port:'int') -> 'NoDelayWSGIServer':
         """ Binds the port, raising PortInUse when a process that does not reserve ports took it already.
         """
-        out = WSGIServer((ModuleCtx.Push_Host, port), self._handle, log=None)
+        out = NoDelayWSGIServer((ModuleCtx.Push_Host, port), self._handle, log=None)
 
         try:
             out.start()

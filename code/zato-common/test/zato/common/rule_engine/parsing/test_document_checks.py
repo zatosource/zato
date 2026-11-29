@@ -14,6 +14,7 @@ from copy import deepcopy
 from zato.common.rule_engine.document_checks import validate_definition_document, validate_document_shape, \
     validate_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -23,6 +24,12 @@ if 0:
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+# The logger that reports a rule whose when expression does not compile
+_models_logger_name = 'zato.common.rule_engine.models'
+
+# The record that the compilation of the rule with a when expression the grammar rejects produces
+_not_compiled_fragments = ('Rule loading error -> loans_Preferential_rate ->',)
 
 _rules_text = """
 rule
@@ -143,7 +150,10 @@ class TestDocumentShape(unittest.TestCase):
         self.document['conditions'][0]['subject'] = 'true'
         self.document['conditions'][0]['comparator'] = 'matches'
 
-        errors = validate_document_shape(self.document)
+        with expected_records(_models_logger_name, _not_compiled_fragments):
+            errors = validate_document_shape(self.document)
+
+
         self.assertEqual(len(errors), 1)
         self.assertIn('does not compile', errors[0]['message'])
 

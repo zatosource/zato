@@ -30,6 +30,10 @@ _conn_name = 'My GLPI'
 _conn_name_wrong_token = 'My GLPI With a Wrong App Token'
 _conn_type = 'outconn-glpi'
 
+# The server records that the definition with a wrong app token provokes when it is built and when it is pinged
+_init_failed_record = f'Could not initialize SDK connector `{_conn_name_wrong_token}`'
+_ping_failed_record = f'Could not ping generic connection `{_conn_name_wrong_token}` ({_conn_type})'
+
 _get_ticket_service = 'demo.glpi.get-ticket'
 _get_ticket_error_service = 'demo.glpi.get-ticket-error'
 _create_ticket_service = 'demo.glpi.create-ticket'
@@ -140,6 +144,11 @@ def test_glpi_wrong_app_token_fails_ping(zato_server:'stranydict') -> 'None':
     glpi_state = zato_server['glpi_state']
     wrong_app_token = 'glpi.app.wrong.' + CryptoManager.generate_hex_string()
 
+    # The rejected token is logged as warnings when the definition is built and when it is pinged ..
+    zato_server['expected_server_records'].append(_init_failed_record)
+    zato_server['expected_server_records'].append(_ping_failed_record)
+
+    # .. and the definition is imported.
     _import_enmasse(zato_server, f"""
 custom_glpi:
   - name: {_conn_name_wrong_token}

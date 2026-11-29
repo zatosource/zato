@@ -12,6 +12,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 # ################################################################################################################################
@@ -44,7 +45,8 @@ class ModuleCtx:
 # ################################################################################################################################
 
 def record_resource(kind:'str', purpose:'str', value:'str | int') -> 'None':
-    """ Prints a resource and appends it, with the time and the test goal, to the file of the resources.
+    """ Prints a resource to stderr, which leaves stdout to a process that reports its results on it,
+    and appends it, with the time and the test goal, to the file of the resources.
     """
     if not (goal := os.environ.get(ModuleCtx.Env_Goal)):
         goal = ModuleCtx.Default_Goal
@@ -53,7 +55,7 @@ def record_resource(kind:'str', purpose:'str', value:'str | int') -> 'None':
     now = now.isoformat()
 
     line = f'{ModuleCtx.Line_Prefix} {kind} {purpose} {value}'
-    print(line, flush=True)
+    print(line, file=sys.stderr, flush=True)
 
     with open(ModuleCtx.Resources_Path, 'a', encoding='utf8') as resources_file:
         _ = resources_file.write(f'{now} {goal} {line}\n')

@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -31,12 +32,15 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The Ollama instance the LLM tests run against - the container is created once per run
-# and the model volume is reused across runs.
+# The Ollama instance the LLM tests run against - the container is created once per run.
 Ollama_Image            = 'ollama/ollama'
 Ollama_Container_Prefix = 'zato-test-ollama'
-Ollama_Volume_Name      = 'zato-test-ollama-models'
 Ollama_Port_Purpose     = 'Ollama API'
+
+# The directory of the model weights, a bind mount of the cache directory of the files of the user rather than a volume,
+# so that the runs on the host and the runs of every test runner share one copy, which no clearing of a runner removes.
+# It is given by its real path, because the Docker daemon of a test runner does not see the link that ~/files may be.
+Ollama_Models_Dir = os.path.realpath(os.path.join(os.path.expanduser('~'), 'files', 'cache', 'ollama'))
 
 # The address of the LLM connections of enmasse definitions that are imported without a running Ollama instance
 Ollama_Default_OpenAI_URL = 'http://localhost:11434/v1'
@@ -291,10 +295,13 @@ def _get_running_port(container_name:'str', internal_port:'int', expected_variab
 
 def _create_ollama_container(container_name:'str') -> 'PortReservation':
     """ Creates the Ollama container on a reserved host port, with GPU access when the host has a usable card,
-    and returns the reservation of the port. The model weights live on a named volume,
+    and returns the reservation of the port. The model weights are in the models directory,
     so recreating the container never repeats the pull.
     """
     _pull_image(Ollama_Image)
+
+    # The directory is created as the current user, otherwise the Docker daemon creates it as root
+    os.makedirs(Ollama_Models_Dir, exist_ok=True)
     has_usable_gpu = _has_usable_gpu()
 
     def start(port:'int') -> 'None':
@@ -304,7 +311,7 @@ def _create_ollama_container(container_name:'str') -> 'PortReservation':
             'docker', 'run', '-d',
             '--name', container_name,
             '-p', f'{port}:{_ollama_internal_port}',
-            '-v', f'{Ollama_Volume_Name}:/root/.ollama',
+            '-v', f'{Ollama_Models_Dir}:/root/.ollama',
             '-e', f'OLLAMA_CONTEXT_LENGTH={Context_Length}',
         ]
 
