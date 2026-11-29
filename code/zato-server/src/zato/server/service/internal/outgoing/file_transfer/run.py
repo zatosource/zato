@@ -330,6 +330,7 @@ def _release_interrupted_claim(conn:'any_', data:'stranydict', current_file:'str
 
         # The run may have been interrupted before its claim or after its ack, so there may be no claim at all
         if not conn.exists(claim_path):
+            logger.info('No claim `%s` to release after an interrupted run', claim_path)
             return
 
         _ = conn.move(claim_path, full_path)
@@ -341,6 +342,7 @@ def _release_interrupted_claim(conn:'any_', data:'stranydict', current_file:'str
         data['release_error'] = error_summary(release_error)
 
     else:
+        logger.info('Released the claim `%s` -> `%s` after an interrupted run', claim_path, full_path)
         data['claim_released'] = True
 
 # ################################################################################################################################

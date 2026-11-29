@@ -117,8 +117,15 @@ def _release_pending_claims(service:'Service', conn:'any_', conn_name:'str', sch
 
         # A file that is not under its claim name was not claimed, and a file under its original name is never replaced ..
         try:
-            if conn.exists(claim_path) and not conn.exists(full_path):
+            is_claimed = conn.exists(claim_path)
+            is_original_taken = conn.exists(full_path)
+
+            if is_claimed and not is_original_taken:
                 _ = conn.move(claim_path, full_path)
+                service.logger.info('Released the pending claim `%s` -> `%s`', claim_path, full_path)
+            else:
+                service.logger.info('Dropped the pending claim `%s` -> `%s`, claim exists:%s, original exists:%s',
+                    claim_path, full_path, is_claimed, is_original_taken)
 
         # .. and a remote end that is still unreachable leaves the claim to the next run.
         except Exception:
@@ -153,6 +160,7 @@ def _release_claim(
         failure['claim_released'] = False
         failure['release_error'] = error_summary(release_error)
     else:
+        service.logger.info('Released the claim `%s` -> `%s`', current_path, full_path)
         failure['claim_released'] = True
 
 # ################################################################################################################################
@@ -265,6 +273,7 @@ def _process_one_file(
             out.is_claim_held = True
             return out
         current_path = claim_path
+        service.logger.info('Claimed `%s` as `%s`, attempt %s', full_path, claim_path, attempt)
 
     read_ms = 0
     service_ms = 0
@@ -293,6 +302,9 @@ def _process_one_file(
             service_start = monotonic()
             _ = service.invoke(service_name, item, cid=file_cid)
             service_ms = elapsed_ms(service_start)
+
+            service.logger.info('Delivered `%s` to `%s`, %s bytes, checksum %s, read %s ms, service %s ms, cid %s',
+                full_path, service_name, spooled.size, checksum, read_ms, service_ms, file_cid)
 
         finally:
             item.close()
@@ -397,6 +409,7 @@ def _process_one_file(
         return out
 
     ack_ms = elapsed_ms(ack_start)
+    service.logger.info('Acked `%s` from `%s`, moved to `%s` in %s ms', full_path, current_path, destination, ack_ms)
     record_acked(audit_log, conn_name, schedule, full_path, file_name, file_cid, run, destination, ack_ms)
 
     out.is_acked = True
@@ -404,11 +417,13 @@ def _process_one_file(
 
 # ################################################################################################################################
 
-def _note_skips(run:'RunContext', selection:'Selection') -> 'None':
+def _note_skips(service:'Service', run:'RunContext', selection:'Selection') -> 'None':
     """ Adds the skipped entries of a selection to the ledger and the skip counts.
     """
     for entry, reason, next_attempt_iso in selection.skipped:
         name = get_file_name(entry)
+        service.logger.info('Skipped `%s` in `%s` -> %s, size %s, modified %s, next attempt %s',
+            name, run.directory, reason, entry.size, entry.last_modified_iso, next_attempt_iso)
         record = build_ledger_record(name, entry.size, entry.last_modified_iso, Decision_Skipped,
             reason=reason, next_attempt_iso=next_attempt_iso)
         run.ledger.append(record)
@@ -470,6 +485,7 @@ def _note_file_result(run:'RunContext', entry:'any_', result:'FileResult', durat
 # ################################################################################################################################
 
 def _select_files(
+    service,   # type: Service
     conn,      # type: any_
     schedule,  # type: stranydict
     directory, # type: str
@@ -481,7 +497,7 @@ def _select_files(
 
     # Keep only what the schedule may pick up ..
     selection = get_candidates(schedule, entries)
-    _note_skips(run, selection)
+    _note_skips(service, run, selection)
     candidates = selection.kept
     candidate_count = len(candidates)
 
@@ -492,7 +508,7 @@ def _select_files(
             wait_start = monotonic()
             selection = keep_stable_entries(conn, directory, candidates, schedule['stability_delay'])
             run.data['stability_wait_ms'] = elapsed_ms(wait_start)
-            _note_skips(run, selection)
+            _note_skips(service, run, selection)
             candidates = selection.kept
 
     # .. and keep the files past their retry backoff.
@@ -501,13 +517,16 @@ def _select_files(
         memory = load_attempt_memory(run.conn_name, run.schedule_name, since)
         now = utcnow()
         selection = keep_entries_past_backoff(candidates, memory, schedule['retry_backoff'], now)
-        _note_skips(run, selection)
+        _note_skips(service, run, selection)
         out = selection.kept
     else:
         out = []
 
     picked_up_count = len(out)
     run.note_progress(candidates=candidate_count, picked_up=picked_up_count)
+
+    service.logger.info('Listed %s entries in `%s`, %s candidates, picked up %s', len(entries), directory,
+        candidate_count, picked_up_count)
 
     return out
 
@@ -604,7 +623,7 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
         return
 
     # .. otherwise each file is handled on its own, a failed file does not end the run.
-    picked_up = _select_files(conn, schedule, directory, entries, run)
+    picked_up = _select_files(service, conn, schedule, directory, entries, run)
 
     for index, (entry, attempt, first_failed_iso) in enumerate(picked_up, 1):
 

@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from datetime import datetime, timezone
+from logging import getLogger
 from time import monotonic
 from traceback import format_exc
 
@@ -15,6 +16,7 @@ from traceback import format_exc
 from zato.common.api import FileTransfer
 from zato.common.audit_log.common import AuditEvent, AuditOutcome
 from zato.common.audit_log.file_transfer import record_schedule_event
+from zato.common.util.logging_ import file_transfer_logger_name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -27,6 +29,8 @@ if 0:
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+logger = getLogger(file_transfer_logger_name)
 
 _scheduler = FileTransfer.Scheduler
 
@@ -61,6 +65,8 @@ def _get_move_destination(conn:'any_', move_directory:'str', file_name:'str') ->
     stamp = now.strftime(_scheduler.Collision_Suffix_Format)
 
     out = f'{move_directory}/{file_name}.{stamp}'
+    logger.info('Name `%s` already taken in `%s`, moving the file as `%s`', file_name, move_directory, out)
+
     return out
 
 # ################################################################################################################################
@@ -201,8 +207,12 @@ def retry_failed_acks(
             if conn.exists(current_path):
                 destination = ack_one_file(conn, run, schedule, directory, file_name, full_path, current_path)
                 ack_ms = elapsed_ms(ack_start)
+                service.logger.info('Acked `%s` again from `%s`, moved to `%s` in %s ms', full_path, current_path,
+                    destination, ack_ms)
                 record_acked(audit_log, conn_name, schedule, full_path, file_name, failed['file_cid'], run,
                     destination, ack_ms)
+            else:
+                service.logger.info('Dropped the failed ack of `%s`, `%s` no longer exists', full_path, current_path)
 
         # .. and a remote end that is still unreachable leaves the ack to the next run.
         except Exception:

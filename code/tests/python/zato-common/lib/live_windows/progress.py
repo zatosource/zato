@@ -67,6 +67,21 @@ class ModuleCtx:
     # The kinds of agent events whose number is reported
     Counted_Kinds = 'produced', 'consumed', 'appeared', 'disappeared', 'marked-failed'
 
+    # The kinds of agent events that the monitor reports on its own terms rather than as one line each
+    Unlisted_Kinds = 'error', 'windows-event'
+
+    # The kinds of agent events that belong to no run
+    Runless_Kinds = 'windows-event', 'agent-started'
+
+    # The fields of an agent event that its line does not repeat
+    Unlisted_Fields = 'kind', 'run', 'time'
+
+    # The log of the server that the file transfer schedules write to, next to its main log
+    File_Transfer_Log_Name = 'file-transfer.log'
+
+    # What separates the directories of a path, on the guest and on the share
+    Path_Separators = re.compile(r'[\\/]')
+
     # The server log lines that every environment without these components produces
     Server_Log_Noise = (
         'check_latest_version',
@@ -83,6 +98,51 @@ class TestFailure(Exception):
     """ Raised when anything goes wrong in a guest, in its agent, in its container or in the server,
     and when a test does not reach what it waits for within its time.
     """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def describe_event(event:'anydict') -> 'str':
+    """ Returns one line with the kind of an agent event and each of its fields.
+    """
+    parts:'strlist' = [event['kind']]
+
+    for name, value in event.items():
+        if name not in ModuleCtx.Unlisted_Fields:
+            parts.append(f'{name}={value}')
+
+    out = ' '.join(parts)
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _LogTail:
+    """ Reads the lines that a log file received since the previous read.
+    """
+    def __init__(self, path:'str') -> 'None':
+        self.path = path
+        self.offset = 0
+        self.partial = ''
+
+    def skip_existing(self) -> 'None':
+        """ Leaves out what the file holds already, e.g. the lines of earlier tests.
+        """
+        self.offset = os.path.getsize(self.path)
+
+    def read_lines(self) -> 'strlist':
+        with open(self.path, 'r', encoding='utf8', errors='replace') as log_file:
+            _ = log_file.seek(self.offset)
+            text = log_file.read()
+            self.offset = log_file.tell()
+
+        text = self.partial + text
+        out = text.split('\n')
+
+        # The last element is either empty or a line without its end yet
+        self.partial = out.pop()
+
+        return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -127,11 +187,14 @@ class Monitor:
         expect_records:'callable_',
         ) -> 'None':
         self.name = name
-        self.server_log_path = server_log_path
         self.barrier = barrier
         self.expect_records = expect_records
-        self.server_log_offset = 0
-        self.server_log_partial = ''
+
+        log_directory = os.path.dirname(server_log_path)
+        file_transfer_log_path = os.path.join(log_directory, ModuleCtx.File_Transfer_Log_Name)
+
+        self.server_log = _LogTail(server_log_path)
+        self.file_transfer_log = _LogTail(file_transfer_log_path)
 
         self.watches:'dict[str, _GuestWatch]' = {}
         for handle in handles:
@@ -154,7 +217,8 @@ class Monitor:
         self.start_time = monotonic()
 
         # The server log lines of earlier tests are not this test's concern
-        self.server_log_offset = os.path.getsize(self.server_log_path)
+        self.server_log.skip_existing()
+        self.file_transfer_log.skip_existing()
 
         for watch in self.watches.values():
             thread = Thread(target=self._watch_guest, args=(watch,), daemon=True, name=f'monitor-win{watch.handle.version}')
@@ -363,6 +427,66 @@ class Monitor:
 
 # ################################################################################################################################
 
+    def wait_for_all(self, version:'str', run:'str', find_missing:'callable_', what:'str') -> 'None':
+        """ Waits until no file that the test expects is missing, raising at once on a failure, and when the time
+        of the test is up, raising with each file still missing and every event of the run that names it.
+        """
+        while True:
+
+            self.raise_if_failed()
+
+            missing:'strlist' = find_missing()
+
+            if not missing:
+                print(f'[SMB {self.name} {self.elapsed():5.1f}s] Reached -> {what}', flush=True)
+                return
+
+            elapsed = self.elapsed()
+
+            if elapsed > ModuleCtx.Test_Timeout:
+                details = self.describe_missing(version, run, missing)
+                raise TestFailure(f'Not reached within the limit of {ModuleCtx.Test_Timeout}s -> {what}\n{details}')
+
+            sleep(ModuleCtx.Poll_Interval)
+
+# ################################################################################################################################
+
+    def describe_missing(self, version:'str', run:'str', missing:'strlist') -> 'str':
+        """ Returns each missing file, given as its path, followed by every event of the run that names the file.
+        """
+        watch = self.watches[version]
+
+        with self.lock:
+            descriptions:'strlist' = []
+            for event in watch.events:
+                if event['kind'] in ModuleCtx.Runless_Kinds:
+                    continue
+                if event['run'] == run:
+                    description = describe_event(event)
+                    descriptions.append(description)
+
+        lines:'strlist' = [f'{len(missing)} missing:']
+
+        for path in missing:
+
+            name = ModuleCtx.Path_Separators.split(path)[-1]
+            lines.append(f'  {path}')
+
+            matched:'strlist' = []
+            for description in descriptions:
+                if name in description:
+                    matched.append(f'    {description}')
+
+            if matched:
+                lines.extend(matched)
+            else:
+                lines.append('    no event of the run names this file')
+
+        out = '\n'.join(lines)
+        return out
+
+# ################################################################################################################################
+
     def pause(self, seconds:'float') -> 'None':
         """ Lets the given time pass, raising at once on a failure.
         """
@@ -477,6 +601,10 @@ class Monitor:
             if kind in watch.counts:
                 watch.counts[kind] += 1
 
+        if kind not in ModuleCtx.Unlisted_Kinds:
+            description = describe_event(event)
+            print(f'[SMB {self.name} {self.elapsed():5.1f}s] {watch.handle.prefix} {description}', flush=True)
+
         if kind == 'error':
             self._fail(f'{watch.handle.prefix} Agent error -> {event}')
 
@@ -529,18 +657,13 @@ class Monitor:
 # ################################################################################################################################
 
     def _poll_server(self) -> 'None':
-        """ Fails on each error line that the server logged since the previous call, unless the test declared it.
+        """ Reports each line that the file transfer schedules logged since the previous call, and fails on each error line
+        that the server logged since then, unless the test declared it.
         """
-        with open(self.server_log_path, 'r', encoding='utf8', errors='replace') as log_file:
-            _ = log_file.seek(self.server_log_offset)
-            text = log_file.read()
-            self.server_log_offset = log_file.tell()
+        for line in self.file_transfer_log.read_lines():
+            print(f'[SMB {self.name}] [FILE-TRANSFER] {line}', flush=True)
 
-        text = self.server_log_partial + text
-        lines = text.split('\n')
-
-        # The last element is either empty or a line without its end yet
-        self.server_log_partial = lines.pop()
+        lines = self.server_log.read_lines()
 
         # A line that does not begin with a timestamp continues the entry before it, e.g. as a line of a traceback
         entries:'list[strlist]' = []

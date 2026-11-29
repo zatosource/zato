@@ -73,14 +73,28 @@ class ModuleCtx:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _write_then_rename(conn:'SMBConnection', directory:'str', name:'str', data:'bytes', temp_suffix:'str') -> 'None':
+def _write_then_rename(
+    service:'Service',
+    conn:'SMBConnection',
+    directory:'str',
+    name:'str',
+    data:'bytes',
+    temp_suffix:'str',
+    ) -> 'None':
     """ Writes a file under a temporary name and renames it, so that its reader never sees it partially written.
     """
     temp_path = f'{directory}/{name}{temp_suffix}'
     final_path = f'{directory}/{name}'
 
+    # The file is written under its temporary name ..
+    service.logger.info('Writing %s bytes to `%s`, cid %s', len(data), temp_path, service.cid)
     conn.write(data, temp_path)
+
+    # .. and given its final name.
+    service.logger.info('Renaming `%s` to `%s`, cid %s', temp_path, final_path, service.cid)
     conn.move(temp_path, final_path)
+
+    service.logger.info('Wrote `%s`, cid %s', final_path, service.cid)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -108,7 +122,7 @@ class Route(Service):
 
         for destination in ModuleCtx.Routes[source_app]:
             directory = f'exchange/{ModuleCtx.Hub_Environment}/apps/{destination}/inbox'
-            _write_then_rename(conn, directory, name, data, ModuleCtx.Lock_Suffix)
+            _write_then_rename(self, conn, directory, name, data, ModuleCtx.Lock_Suffix)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -136,12 +150,13 @@ class Documents(Service):
 
         conn.create_directory(archive_directory, exist_ok=True)
         conn.write(data, archive_path)
+        self.logger.info('Archived `%s` as `%s`, %s bytes, cid %s', item.full_path, archive_path, len(data), self.cid)
 
         # .. and the partner receives its copy in its own drop.
         partner_name = item.conn_name.replace(ModuleCtx.Exchange_Prefix, ModuleCtx.Partner_Prefix)
         partner = self.smb[partner_name]
 
-        _write_then_rename(partner, 'partner-drop', item.file_name, data, ModuleCtx.Temp_Suffix)
+        _write_then_rename(self, partner, 'partner-drop', item.file_name, data, ModuleCtx.Temp_Suffix)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -169,7 +184,7 @@ class Labels(Service):
         data = item.data
         conn = self.smb[item.conn_name]
 
-        _write_then_rename(conn, directory, name, data, ModuleCtx.Temp_Suffix)
+        _write_then_rename(self, conn, directory, name, data, ModuleCtx.Temp_Suffix)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -207,7 +222,7 @@ class LandingExtract(Service):
         text = f'date,source\n{extract_date},{conn_name}\n'
         data = text.encode('utf8')
 
-        _write_then_rename(conn, 'landing/daily', name, data, ModuleCtx.Temp_Suffix)
+        _write_then_rename(self, conn, 'landing/daily', name, data, ModuleCtx.Temp_Suffix)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -228,7 +243,7 @@ class Relay(Service):
         data = item.data
         conn = self.smb[item.conn_name]
 
-        _write_then_rename(conn, directory, item.file_name, data, ModuleCtx.Temp_Suffix)
+        _write_then_rename(self, conn, directory, item.file_name, data, ModuleCtx.Temp_Suffix)
 
 # ################################################################################################################################
 # ################################################################################################################################

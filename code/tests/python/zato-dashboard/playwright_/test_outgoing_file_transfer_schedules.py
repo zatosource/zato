@@ -14,6 +14,9 @@ from typing import NamedTuple
 # pytest
 import pytest
 
+# Playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.file_transfer.api import Default_Encoding, Encoding, Encoding_Human
@@ -416,13 +419,16 @@ class TestOutgoingFileTransferSchedules:
             assert kind.edited_directory in row_text, f'Expected the edited directory in the row, got: "{row_text}"'
 
             # .. and delete - the row goes away.
-            page.click(f'#data-table tbody tr:has(td:text-is("{schedule_name}")) a:has-text("Delete")')
+            row_selector = f'#data-table tbody tr:has(td:text-is("{schedule_name}"))'
+
+            page.click(f'{row_selector} a:has-text("Delete")')
             _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Dialog_Timeout)
             page.click('#popup_ok')
-            time.sleep(_Delete_Sleep_Time)
 
-            row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{schedule_name}"))')
-            assert row is None, f'Schedule "{schedule_name}" should be gone after delete'
+            try:
+                _ = page.wait_for_selector(row_selector, state='detached', timeout=_Submit_Timeout)
+            except PlaywrightTimeoutError as e:
+                raise AssertionError(f'Schedule "{schedule_name}" should be gone after delete') from e
 
         finally:
 

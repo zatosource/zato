@@ -317,10 +317,26 @@ function Step-Producer($Task) {
 function Start-Consumer($Command) {
     $Tasks[$Command.task] = @{
         kind          = 'consume'
-        command       = $Command
-        seen          = @{}
-        reported_temp = @{}
+        command        = $Command
+        seen           = @{}
+        reported_temp  = @{}
+        reported_skips = @{}
     }
+}
+
+# Reports once per file and reason why the consumer left a file in place.
+function Write-ConsumerSkip($Task, [string]$Name, [string]$Reason) {
+    $key = "$Reason|$Name"
+    if ($Task.reported_skips.ContainsKey($key)) {
+        return
+    }
+    $Task.reported_skips[$key] = $true
+
+    $command = $Task.command
+    Write-AgentEvent ([ordered]@{
+        kind = 'consumer-skipped'; run = $command.run; task = $command.task
+        directory = $command.directory; name = $Name; reason = $Reason
+    })
 }
 
 function Test-IgnoredName([string]$Name, $Suffixes) {
@@ -343,6 +359,7 @@ function Step-Consumer($Task) {
 
         # A temporary file that stays in place for too long means that its writer never renamed it ..
         if (Test-IgnoredName $name $command.ignore_suffixes) {
+            Write-ConsumerSkip $Task $name 'temporary name'
             $age = ($now - $file.LastWriteTime).TotalMilliseconds
             if ($age -gt $command.stale_temp_ms) {
                 if (-not $Task.reported_temp.ContainsKey($name)) {
@@ -357,6 +374,7 @@ function Step-Consumer($Task) {
         }
 
         if (-not ($name -like $command.pattern)) {
+            Write-ConsumerSkip $Task $name "does not match $($command.pattern)"
             continue
         }
 
@@ -369,6 +387,7 @@ function Step-Consumer($Task) {
             $stream = New-Object IO.FileStream($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
         }
         catch [IO.IOException] {
+            Write-ConsumerSkip $Task $name "locked: $($_.Exception.Message)"
             continue
         }
 

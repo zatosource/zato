@@ -96,7 +96,7 @@ def wait_produced(monitor:'Monitor', version:'str', run:'str', count:'int') -> '
 def wait_consumed(monitor:'Monitor', version:'str', run:'str', expected:'strstrdict', what:'str') -> 'None':
     """ Waits until the consumers of a guest read each expected file, given as its digest by its consumed_key.
     """
-    def _is_done() -> 'bool':
+    def _find_missing() -> 'strlist':
 
         keys:'strlist' = []
 
@@ -104,14 +104,16 @@ def wait_consumed(monitor:'Monitor', version:'str', run:'str', expected:'strstrd
             key = consumed_key(event)
             keys.append(key)
 
+        out:'strlist' = []
+
         for key in expected:
             if key not in keys:
-                return False
+                out.append(key)
 
-        return True
+        return out
 
     count = len(expected)
-    monitor.wait_until(_is_done, f'win{version} {what}, {count} files')
+    monitor.wait_for_all(version, run, _find_missing, f'win{version} {what}, {count} files')
 
 # ################################################################################################################################
 
@@ -138,17 +140,19 @@ def assert_consumed_once(monitor:'Monitor', version:'str', run:'str', expected:'
 def wait_appeared(monitor:'Monitor', version:'str', run:'str', paths:'strlist', what:'str') -> 'None':
     """ Waits until an observer of a guest saw each of the given paths appear.
     """
-    def _is_done() -> 'bool':
+    def _find_missing() -> 'strlist':
         appeared = monitor.paths(version, 'appeared', run)
+
+        out:'strlist' = []
 
         for path in paths:
             if path not in appeared:
-                return False
+                out.append(path)
 
-        return True
+        return out
 
     count = len(paths)
-    monitor.wait_until(_is_done, f'win{version} {what}, {count} files')
+    monitor.wait_for_all(version, run, _find_missing, f'win{version} {what}, {count} files')
 
 # ################################################################################################################################
 

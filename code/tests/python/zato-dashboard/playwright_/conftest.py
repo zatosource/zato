@@ -102,6 +102,40 @@ _Network_Changed_Reruns = 2
 # How many times the current test has been run again so far
 _rerun_count_key = pytest.StashKey[int]()
 
+# The static assets that the browser receives through the HTTP client of Playwright, which a change of the network
+# does not abort, and that are fetched once per session, because they do not change while the session runs.
+_Static_Asset_URL_Pattern = re.compile(r'^https?://[^/]+/static/')
+
+# The response headers that are not passed back to the browser, because the HTTP client of Playwright
+# returns the body decoded and in full.
+_Static_Asset_Skipped_Headers = {'content-encoding', 'content-length', 'transfer-encoding'}
+
+# The responses to the static assets, by their URL.
+_static_assets:'anydict' = {}
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _route_static_asset(route:'any_') -> 'None':
+    """ Gives the browser a static asset from the responses already fetched, fetching it first if it is not among them.
+    """
+    url = route.request.url
+
+    # An asset that was not requested yet is fetched by Playwright rather than by the browser ..
+    if url not in _static_assets:
+        response = route.fetch()
+
+        headers:'anydict' = {}
+        for name, value in response.headers.items():
+            if name not in _Static_Asset_Skipped_Headers:
+                headers[name] = value
+
+        _static_assets[url] = (response.status, headers, response.body())
+
+    # .. and the browser receives it as though it had fetched it itself.
+    status, headers, body = _static_assets[url]
+    route.fulfill(status=status, headers=headers, body=body)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -586,6 +620,7 @@ def playwright_context(playwright_browser:'any_') -> 'any_':
     """
 
     context = playwright_browser.new_context()
+    context.route(_Static_Asset_URL_Pattern, _route_static_asset)
 
     yield context
 
