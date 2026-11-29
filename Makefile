@@ -85,8 +85,21 @@ PYRIGHT := $(CURDIR)/code/bin/pyright
 # Written as a line suffix rather than a wrapper target so that a target stays one target.
 # Zato_Log_Reset also records the start of the target in /tmp/zato-test-failures.txt, so that the failures
 # recorded after it are known to come from that run.
+Zato_Log_Started = echo ">>> ZATO TEST TARGET STARTED $$(date '+%Y-%m-%d %H:%M:%S') $@" >> /tmp/zato-test-failures.txt
+
+# A target that runs its suites as targets of their own in parallel, through Zato_Test_Parallel, sets Zato_Test_Log_Group
+# in the nested make, whose targets then write their output as it is, so that the one log counter of the target
+# that runs them counts, prefixes and logs all of it as a single run.
+ifdef Zato_Test_Log_Group
+Zato_Log       = 2>&1
+Zato_Log_Reset = $(Zato_Log_Started)
+else
 Zato_Log       = 2>&1 | $(ZATO_PY) $(CURDIR)/code/tests/log_counter.py /tmp/logs-$@.txt
-Zato_Log_Reset = rm -f /tmp/logs-$@.txt /tmp/logs-$@.txt.counts; echo ">>> ZATO TEST TARGET STARTED $$(date '+%Y-%m-%d %H:%M:%S') $@" >> /tmp/zato-test-failures.txt
+Zato_Log_Reset = rm -f /tmp/logs-$@.txt /tmp/logs-$@.txt.counts; $(Zato_Log_Started)
+endif
+
+# Runs the targets $(1) at once, with their output in the log of the target that runs them.
+Zato_Test_Parallel = $(MAKE) --no-print-directory -j $(words $(1)) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
 
 # The last recipe line of a target whose test lines, each marked with -, run even after an earlier one failed,
 # which exits with an error when a line of the target failed during this run of make.
@@ -1833,7 +1846,7 @@ Zato_Test_HL7_Targets := test-hl7-parsing test-hl7-fhir test-hl7-enmasse test-hl
 
 test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections, the enmasse import and export of MLLP and FHIR connections, other languages and volume, with the suites running in parallel. The Dashboard views of MLLP channels are tested by test-ui.
 	$(Zato_Log_Reset)
-	$(MAKE) --no-print-directory -j $(words $(Zato_Test_HL7_Targets)) $(Zato_Test_HL7_Targets) 2>&1 | tee -a /tmp/logs-$@.txt
+	+$(call Zato_Test_Parallel,$(Zato_Test_HL7_Targets))
 
 test-hl7-parsing: ## HL7 parsing, serialization, audit, feeds and the state of channels.
 	$(Zato_Log_Reset)

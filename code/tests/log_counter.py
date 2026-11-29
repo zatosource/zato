@@ -89,13 +89,9 @@ class ModuleCtx:
     Env_Console_Is_Terminal = 'Zato_Test_Console_Is_Terminal'
 
     # Set by the GNUmakefile in the run of make that the user invoked - when that run started, in seconds
-    # since the epoch, which the time written in front of each line is counted from
+    # since the epoch, and its goals, both written in front of each line
     Env_Invocation_Start = 'Zato_Test_Invocation_Start'
-
-    # The name of each log file is the name of its target between these two, which is written in front of each line,
-    # so that the lines of the targets that a run of make runs in parallel can be told apart
-    Log_Name_Prefix = 'logs-'
-    Log_Name_Suffix = '.txt'
+    Env_Invocation_Goals = 'Zato_Test_Invocation_Goals'
 
     # The file, next to the log file, that holds the counts across the recipe lines of one target
     Counts_Suffix = '.counts'
@@ -128,18 +124,16 @@ class LogCounter:
         self.is_chained          = False
 
         self.invocation_start = float(os.environ[ModuleCtx.Env_Invocation_Start])
-
-        log_name = os.path.basename(log_path)
-        self.target = log_name.removeprefix(ModuleCtx.Log_Name_Prefix).removesuffix(ModuleCtx.Log_Name_Suffix)
+        self.invocation_goals = os.environ[ModuleCtx.Env_Invocation_Goals]
 
         # The prefix that the log counter of a nested make, whose output this one reads, wrote in front of a line,
         # in color or not, which this one replaces with its own
         colors = r'(?:\x1b\[[\d;]*m)*'
-        target = r'[\w.+-]+'
+        goals = re.escape(self.invocation_goals)
         counts = rf'{colors}\d{{3}}{colors}-{colors}\d{{3}}{colors}'
         elapsed = r'\d{2}:\d{2}:\d{2}\.\d{4}'
         timestamp = r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'
-        self.nested_prefix_pattern = re.compile(rf'^{counts} {elapsed} {colors}{target}{colors} {timestamp} ')
+        self.nested_prefix_pattern = re.compile(rf'^{counts} {elapsed} {colors}{goals}{colors} {timestamp} ')
 
         self.is_console_open = True
         self.use_color       = sys.stdout.isatty()
@@ -285,35 +279,35 @@ class LogCounter:
     def get_prefix(self, use_color:'bool') -> 'str':
         errors   = str(self.error_count).zfill(ModuleCtx.Count_Width)
         warnings = str(self.warning_count).zfill(ModuleCtx.Count_Width)
-        target   = self.target
+        goals    = self.invocation_goals
 
         # The time since the user invoked make, in hours, minutes and seconds with their fractions, follows the counts,
-        # and the target of the line follows the time ..
+        # and the goals of that invocation follow the time ..
         elapsed_seconds = time.time() - self.invocation_start
         hours, remainder = divmod(int(elapsed_seconds), 3600)
         minutes = remainder // 60
         seconds = elapsed_seconds - hours * 3600 - minutes * 60
         elapsed = f'{hours:02}:{minutes:02}:{seconds:07.4f}'
 
-        # .. each in the neutral color, except that the counts above zero and the target take the color
+        # .. each in the neutral color, except that the counts above zero and the goals take the color
         # of the most severe count above zero.
         if use_color:
             neutral = ModuleCtx.Color_Neutral
-            target_color = ModuleCtx.Color_Neutral
+            goals_color = ModuleCtx.Color_Neutral
 
             if self.warning_count:
                 warnings = f'{ModuleCtx.Color_Warning}{warnings}{ModuleCtx.Color_Neutral}'
-                target_color = ModuleCtx.Color_Warning
+                goals_color = ModuleCtx.Color_Warning
 
             if self.error_count:
                 errors = f'{ModuleCtx.Color_Error}{errors}{ModuleCtx.Color_Neutral}'
-                target_color = ModuleCtx.Color_Error
+                goals_color = ModuleCtx.Color_Error
 
             reset = ModuleCtx.Color_Reset
-            out = f'{neutral}{errors}-{warnings} {elapsed} {target_color}{target}{reset}'
+            out = f'{neutral}{errors}-{warnings} {elapsed} {goals_color}{goals}{reset}'
 
         else:
-            out = f'{errors}-{warnings} {elapsed} {target}'
+            out = f'{errors}-{warnings} {elapsed} {goals}'
 
         return out
 
