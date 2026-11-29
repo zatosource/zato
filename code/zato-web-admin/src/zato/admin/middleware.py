@@ -85,6 +85,7 @@ version = get_version()
 
 class HeadersEnrichedException(Exception):
     headers: 'any_'
+    status_code: 'int'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -132,6 +133,7 @@ class Client(ZatoClient):
 
                 exc = HeadersEnrichedException(msg)
                 exc.headers = response.inner.headers
+                exc.status_code = response.inner.status_code
                 raise exc
 
             else:

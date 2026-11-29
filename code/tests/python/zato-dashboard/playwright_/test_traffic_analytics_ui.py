@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 import os
 import subprocess
+import time
 from http.client import OK, UNAUTHORIZED
 from urllib.parse import quote
 
@@ -61,6 +62,10 @@ _Auth_Error_Count = 3
 
 # How long the rollup subprocess may take at most, in seconds
 _Rollup_Timeout = 60
+
+# How long the audit log may take to commit the events of the requests, and how often it is read again until then
+_Audit_Commit_Timeout       = 30
+_Audit_Commit_Poll_Interval = 1
 
 # Log lines that failing authentication legitimately produces
 _Auth_Log_Patterns = ('401 Unauthorized path_info', 'Unauthorized; path_info')
@@ -263,20 +268,31 @@ class TestTrafficAnalyticsUI:
         assert f'query={encoded_consumer}' in page.url, f'Expected the credential in the URL, got: {page.url}'
 
         # The pre-filtered audit log shows the credential's response events - the search
-        # matches ext_client_id, which request events do not carry yet.
-        _ = page.wait_for_function(
-            '''() => {
-                let body = document.querySelector('#audit-log-table-body');
-                if (!body) return false;
-                let rows = body.querySelectorAll('tr');
-                if (!rows.length) return false;
-                return !body.querySelector('tr.detail-loading-row');
-            }''',
-            timeout=10000)
+        # matches ext_client_id, which request events do not carry yet. The events are committed
+        # in batches, so the page is read again until all of them are there.
+        deadline = time.monotonic() + _Audit_Commit_Timeout
 
-        audit_rows = page.query_selector_all('#audit-log-table-body tr')
-        audit_row_count = len(audit_rows)
-        assert audit_row_count == _OK_Count, f'Expected {_OK_Count} audit log rows, got {audit_row_count}'
+        while True:
+            _ = page.wait_for_function(
+                '''() => {
+                    let body = document.querySelector('#audit-log-table-body');
+                    if (!body) return false;
+                    let rows = body.querySelectorAll('tr');
+                    if (!rows.length) return false;
+                    return !body.querySelector('tr.detail-loading-row');
+                }''',
+                timeout=10000)
+
+            audit_rows = page.query_selector_all('#audit-log-table-body tr')
+            audit_row_count = len(audit_rows)
+
+            if audit_row_count == _OK_Count:
+                break
+
+            assert time.monotonic() < deadline, f'Expected {_OK_Count} audit log rows, got {audit_row_count}'
+
+            time.sleep(_Audit_Commit_Poll_Interval)
+            _ = page.reload()
 
 # ################################################################################################################################
 # ################################################################################################################################

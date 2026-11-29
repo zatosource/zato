@@ -84,11 +84,9 @@ class RedisTest(AdminService):
 
     def handle(self):
 
-        values = self.request.raw['values']
-
-        # The port and the database number arrive as strings from the form
-        values['port'] = int(values['port'])
-        values['db']   = int(values['db'])
+        # The form sends the port and the database number as strings and leaves out the keys it does not show,
+        # e.g. the size of the connection pool, so the values are normalized the same way as a section of server.conf
+        values = get_redis_values_from_section(self.request.raw['values'])
 
         try:
             # Build a throwaway client out of the submitted values ..

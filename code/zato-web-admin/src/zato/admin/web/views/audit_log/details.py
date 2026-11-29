@@ -104,7 +104,9 @@ def details(req:'any_') -> 'HttpResponse':
     Either way the full length is reported, so the reader is told how much of it is on the screen.
     """
     body = json.loads(req.body)
-    event_id = body['id']
+
+    # The pages send the ID as a string when they read it from an attribute of an element
+    event_id = int(body['id'])
 
     # Which of the event's message bodies is wanted - what was sent, what came back
     # or what the other side said when it failed. With none named, the newest one answers,
@@ -190,7 +192,9 @@ def attachments(req:'any_') -> 'HttpResponse':
     never the bytes, which is what the detail pane's attachment strip is drawn out of.
     """
     body = json.loads(req.body)
-    event_id = body['id']
+
+    # The pages send the ID as a string when they read it from an attribute of an element
+    event_id = int(body['id'])
 
     engine = get_database_engine()
     items = list_attachments(engine, event_id)

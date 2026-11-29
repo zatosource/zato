@@ -639,10 +639,6 @@ class RequestDispatcher:
 
         if isinstance(response.payload, IOPayload):
             out = response.payload.getvalue()
-            if isinstance(out, dict):
-                if 'response' in out:
-                    out = out['response']
-                    out = dumps(out, indent=_response_indent)
         else:
             out = response.payload
 

@@ -13,6 +13,7 @@ import os
 import threading
 import time
 import uuid
+from http.client import OK
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event
 from typing import NamedTuple
@@ -53,6 +54,9 @@ Default_Host = '127.0.0.1'
 # The headers that identify each copy of a pushed message, and the file in which each request is recorded.
 _Header_Msg_ID           = 'X-Zato-Msg-ID'
 _Header_Delivery_Attempt = 'X-Zato-Delivery-Attempt'
+
+# The key of the ID of a message in each envelope of a push of several messages
+_Envelope_Msg_ID = 'msg_id'
 _Request_Records_File    = 'requests.jsonl'
 
 # The number of digits of the arrival time that opens the name of each delivered message file,
@@ -286,10 +290,24 @@ class _RequestHandler(BaseHTTPRequestHandler):
             delivery_event = self.server.delivery_event
             _ = delivery_event.set()
 
+        # .. an accepted push of several messages, a JSON list of their envelopes, is answered with the IDs of all of them ..
+        if result.status_code == OK and body.startswith(b'['):
+            envelopes = json.loads(body)
+            accepted = [envelope[_Envelope_Msg_ID] for envelope in envelopes]
+            response_body = json.dumps(accepted).encode('utf8')
+            content_type = 'application/json'
+
+        # .. while any other request is answered with no body ..
+        else:
+            response_body = b''
+            content_type = 'text/plain'
+
         # .. send the response ..
         self.send_response(result.status_code)
-        self.send_header('Content-Type', 'text/plain')
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(response_body)))
         self.end_headers()
+        _ = self.wfile.write(response_body)
 
         # .. and signal that it was written to the connection.
         behavior.response_sent.set()

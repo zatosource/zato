@@ -52,8 +52,8 @@ _Delivery_Enabled_Class  = 'ps-badge-deliv-enabled'
 def rest_receivers() -> 'any_':
     """ Two live HTTP servers that record what the REST push subscriptions deliver to them.
     """
-    first = HTTPTestServer()
-    second = HTTPTestServer()
+    first = HTTPTestServer(accepts_push_groups=True)
+    second = HTTPTestServer(accepts_push_groups=True)
 
     first.start()
     second.start()

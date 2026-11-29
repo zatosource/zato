@@ -68,6 +68,30 @@ def ibm_mq_server() -> 'any_':
     """
     server = start_ibm_mq(needs_ssl=False)
 
+    # The queue manager reports it is ready before the authority records of the application user are in place,
+    # so the fixture waits until that user can connect, which is what every connection of the tests needs.
+    client = MQTestClient(
+        library_path=_MQ_Client_Lib,
+        address=server.address,
+        mq_channel_name=ContainerCtx.MQ_Channel_Name,
+        queue_manager=ContainerCtx.Queue_Manager,
+        username=ContainerCtx.Username,
+        password=ContainerCtx.Password,
+    )
+
+    deadline = time.monotonic() + ContainerCtx.Ready_Timeout
+
+    while True:
+        try:
+            client.connect()
+        except Exception:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(ContainerCtx.Ready_Sleep)
+        else:
+            client.disconnect()
+            break
+
     yield server
 
     stop_ibm_mq(server)

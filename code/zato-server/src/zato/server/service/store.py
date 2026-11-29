@@ -462,8 +462,6 @@ class ServiceStore:
 
         if _direct_io_input or _direct_io_output:
 
-            class_._zato_needs_response_wrapper = False # type: ignore
-
             if not hasattr(class_, 'IO') or not getattr(class_.IO, 'input', None):  # type: ignore[attr-defined]
 
                 class _Class_IO:

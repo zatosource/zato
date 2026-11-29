@@ -12,7 +12,7 @@ from binascii import hexlify
 from logging import getLogger
 from shutil import rmtree
 from tempfile import mkdtemp
-from threading import Thread
+from threading import current_thread, Lock, Thread
 from time import sleep
 
 # impacket
@@ -21,6 +21,12 @@ from impacket.smbserver import SimpleSMBServer
 
 # Zato
 from zato.common.util.tcp import get_free_port
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,6 +71,10 @@ class SMBTestServer:
         self.server = None # type: SimpleSMBServer | None
         self.server_thread = None # type: Thread | None
 
+        # The thread and the socket of each client connection, closed when the server stops
+        self.connections = [] # type: list[tuple[Thread, socket.socket]]
+        self.connections_lock = Lock()
+
 # ################################################################################################################################
 
     def _wait_until_accepting_connections(self) -> 'None':
@@ -99,6 +109,17 @@ class SMBTestServer:
         # .. still has a session open when the test suite finishes ..
         self.server.getServer().daemon_threads = True
 
+        # .. each connection is recorded, so that stopping the server ends the sessions of clients as well ..
+        smb_server:'any_' = self.server.getServer()
+        process_request_thread = smb_server.process_request_thread
+
+        def _process_request_thread(request:'socket.socket', client_address:'tuple[str, int]') -> 'None':
+            with self.connections_lock:
+                self.connections.append((current_thread(), request))
+            process_request_thread(request, client_address)
+
+        smb_server.process_request_thread = _process_request_thread
+
         # .. the server authenticates users against LM and NT hashes rather than plain-text passwords ..
         lmhash = hexlify(compute_lmhash(self.password)).decode('ascii')
         nthash = hexlify(compute_nthash(self.password)).decode('ascii')
@@ -121,10 +142,23 @@ class SMBTestServer:
             self.server.stop()
             self.server = None
 
-        # .. and then its thread has nothing left to do.
+        # .. then its thread has nothing left to do ..
         if self.server_thread:
             self.server_thread.join(timeout=_start_timeout)
             self.server_thread = None
+
+        # .. and closing the socket of each connection ends the thread that serves it.
+        with self.connections_lock:
+            connections = self.connections
+            self.connections = []
+
+        for thread, request in connections:
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            request.close()
+            thread.join(timeout=_start_timeout)
 
 # ################################################################################################################################
 

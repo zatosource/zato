@@ -25,7 +25,7 @@ from zato.common.audit_log.classification import derive_classification
 from zato.common.audit_log.common import AuditBody, AuditClassification, AuditEvent, AuditLink, AuditOutcome, AuditSource, \
     Env_Commit_Max_Events, Env_Retention_Days, Env_Retention_Days_Prefix, event_attr_table, event_body_table, \
     event_link_table, event_table, get_commit_max_events, get_retention_days, get_source_env_suffix, metadata, \
-    Status_Outstanding
+    Status_Max_Len, Status_Outstanding
 from zato.common.audit_log.export.state import get_audit_export
 from zato.common.audit_log.payload import prepare_payloads
 from zato.common.audit_log.pending import PendingEvent
@@ -329,6 +329,7 @@ class AuditLog:
 
         event_type = _replace_nul(event_type)
         status = _replace_nul(status)
+        status = status[:Status_Max_Len]
         data = _replace_nul(data)
         internal_data = _replace_nul(internal_data)
 

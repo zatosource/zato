@@ -193,9 +193,17 @@ class MCPTestMixedCase(Service):
 
         assert sorted(stored['services']) == sorted([Echo_Service, service_name]), stored
 
-        # .. and lists it as a tool.
-        tool_names = list_tool_names(server_port, url_path, auth_headers)
-        assert service_name in tool_names, tool_names
+        # .. and lists it as a tool once every server process received the edit.
+        deadline = time.monotonic() + Propagation_Timeout
+
+        while True:
+            tool_names = list_tool_names(server_port, url_path, auth_headers)
+
+            if service_name in tool_names:
+                break
+
+            assert time.monotonic() < deadline, tool_names
+            time.sleep(Propagation_Poll_Interval)
 
 # ################################################################################################################################
 

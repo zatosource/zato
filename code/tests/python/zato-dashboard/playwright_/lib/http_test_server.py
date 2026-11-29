@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import json
 import logging
 import os
 import shutil
@@ -48,6 +49,9 @@ _Default_Response_Body   = '{"result": "ok"}'
 
 # All responses carry this content type
 _Default_Content_Type = 'application/json'
+
+# The key of the ID of a message in each envelope of a push of several messages
+_Push_Envelope_Msg_ID = 'msg_id'
 
 # How long to wait for expected requests to arrive
 _Request_Wait_Timeout = 10
@@ -134,8 +138,16 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         if response_config['delay']:
             time.sleep(response_config['delay'])
 
-        # .. and send the response back.
-        response_body = response_config['body'].encode('utf-8')
+        # .. a push of several messages is answered with the IDs of all of them, which accepts each one ..
+        if server.accepts_push_groups and body.startswith('['):
+            envelopes = json.loads(body)
+            accepted = [envelope[_Push_Envelope_Msg_ID] for envelope in envelopes]
+            response_body = json.dumps(accepted).encode('utf-8')
+
+        # .. and any other request gets the configured response.
+        else:
+            response_body = response_config['body'].encode('utf-8')
+
         body_length = len(response_body)
 
         self.send_response(response_config['status'])
@@ -185,6 +197,9 @@ class _RecordingServer(ThreadingHTTPServer):
         self.recorded_requests:'anylist' = []
         self.path_config:'anydict' = {}
 
+        # Whether a push of several messages from a pub/sub subscription is answered with the IDs of its messages
+        self.accepts_push_groups = False
+
         # The connections that a request thread serves, which a client may keep open after its last request
         self.open_connections:'set[any_]' = set()
         self.connections_lock = threading.Lock()
@@ -230,9 +245,10 @@ class HTTPTestServer:
     and responds according to per-path configuration, which lets tests assert exactly what Zato sent.
     """
 
-    def __init__(self, port:'int'=0) -> 'None':
+    def __init__(self, port:'int'=0, accepts_push_groups:'bool'=False) -> 'None':
         self.host = _Default_Host
         self.port = port
+        self.accepts_push_groups = accepts_push_groups
         self.scheme = 'http'
         self._httpd:'any_' = None
         self._thread:'any_' = None
@@ -245,6 +261,7 @@ class HTTPTestServer:
 
         # Bind to the port ..
         self._httpd = _RecordingServer((self.host, self.port), _RecordingHandler)
+        self._httpd.accepts_push_groups = self.accepts_push_groups
 
         # .. remember which port was assigned ..
         address = self._httpd.server_address

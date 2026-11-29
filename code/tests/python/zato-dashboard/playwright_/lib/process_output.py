@@ -55,13 +55,17 @@ def stream_output(
     the given event once the process prints the line that says it is ready. A record that contains
     any of the expected records, on its first line or in its traceback, is marked as provoked deliberately
     by a test, together with each line that continues it. An error or warning record is therefore printed
-    only once the next record begins or the output ends.
+    only once the next record begins or the output ends, and it is matched against the expected records
+    of the test that was running when it began, which the next test may have replaced by then.
     """
     is_expected = False
     stdout:'any_' = process.stdout
 
     # The lines of an error or warning record not printed yet, each with the time it was read at
     pending:'list[tuple[float, str]]' = []
+
+    # The expected records in effect when the held record began
+    pending_expected:'list[str]' = []
 
     for line in iter(stdout.readline, b''):
         text = line.decode('utf-8', errors='replace').rstrip()
@@ -74,11 +78,12 @@ def stream_output(
         if ModuleCtx.Record_Start_Pattern.match(text):
 
             # A new record ends the one held so far ..
-            _print_pending(label, pending, expected_records)
+            _print_pending(label, pending, pending_expected)
 
             # .. an error or warning record is held until it ends, because its traceback may hold the expected text ..
             if ModuleCtx.Problem_Level_Pattern.search(text):
                 pending.append((elapsed, text))
+                pending_expected = list(expected_records)
                 continue
 
             is_expected = any(record in text for record in expected_records)
@@ -90,7 +95,7 @@ def stream_output(
 
         _print_line(label, elapsed, text, is_expected)
 
-    _print_pending(label, pending, expected_records)
+    _print_pending(label, pending, pending_expected)
 
 # ################################################################################################################################
 

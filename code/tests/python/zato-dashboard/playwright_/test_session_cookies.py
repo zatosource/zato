@@ -93,7 +93,10 @@ def test_sign_in_sets_cookies_and_form_is_accepted(zato_dashboard:'anydict', pla
         with page.expect_response(_is_sign_in_response) as sign_in_info:
             page.click('text=Log in')
 
+        # The headers of a response are read while its page is still open
         sign_in_response = sign_in_info.value
+        cookie_names = _get_set_cookie_names(sign_in_response)
+
         page.wait_for_url(f'{dashboard_url}{ModuleCtx.Landing_Path}')
 
         # .. and a form with a CSRF token is submitted after sign-in.
@@ -107,8 +110,6 @@ def test_sign_in_sets_cookies_and_form_is_accepted(zato_dashboard:'anydict', pla
 
     finally:
         page.close()
-
-    cookie_names = _get_set_cookie_names(sign_in_response)
 
     assert ModuleCtx.Session_Cookie in cookie_names, f'No session cookie in the sign-in response: {cookie_names}'
     assert ModuleCtx.CSRF_Cookie in cookie_names, f'No CSRF cookie in the sign-in response: {cookie_names}'

@@ -32,9 +32,8 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The channel an IDE plugin deploys through - a direct one to zato.hot-deploy.create, which is why its reply
-# keeps the zato_ide_deploy_create_response wrapper that the plugin reads. Through /zato/api/invoke the wrapper
-# would be stripped, as it is for any service with a direct I/O declaration invoked that way.
+# The channel an IDE plugin deploys through - a direct one to zato.hot-deploy.create,
+# whose reply carries the zato_ide_deploy_create_response wrapper that the plugin reads.
 _ide_deploy_path = '/ide-deploy'
 
 # The channel's security definition is created with a random password, so the tests set one they know first

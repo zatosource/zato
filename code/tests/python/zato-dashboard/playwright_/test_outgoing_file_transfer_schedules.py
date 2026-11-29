@@ -533,7 +533,7 @@ class TestOutgoingFileTransferSchedules:
 
 # ################################################################################################################################
 
-    @pytest.mark.xfail(reason='A schedule the server refuses comes back as a server error')
+    @pytest.mark.expect_log_errors(*_Refused_Log_Patterns)
     def test_a_schedule_the_server_refuses_is_not_a_server_error(
         self,
         logged_in_page:'Page',
