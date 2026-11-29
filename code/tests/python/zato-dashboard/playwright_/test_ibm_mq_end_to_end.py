@@ -27,6 +27,7 @@ from containers import ModuleCtx as ContainerCtx, start_ibm_mq, stop_ibm_mq
 from ibm_mq_channel import change_ibm_mq_channel_password, create_ibm_mq_channel, delete_ibm_mq_channel
 from ibm_mq_outconn import change_ibm_mq_outconn_password, create_ibm_mq_outconn, delete_ibm_mq_outconn
 from mq_client import MQTestClient, ModuleCtx as MQClientCtx
+from process_output import ModuleCtx as ProcessOutputCtx, start_streaming
 from soap_outconn import invoke_service_in_ide
 
 # ################################################################################################################################
@@ -58,6 +59,10 @@ _Propagation_Poll_Interval = 1.0
 
 # How long to wait for the reply put on the reply-to queue
 _Reply_Wait_Ms = 30000
+
+# The Dashboard creates a connection without a password, which is set in a separate step, so the queue bridge
+# connects with no password and retries until the password arrives
+_No_Password_Yet_Log = 'MQRC_NOT_AUTHORIZED'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -111,12 +116,15 @@ def queue_bridge(ibm_mq_server:'any_', zato_dashboard:'anydict') -> 'any_':
     env['Zato_Queue_Bridge_Redis_Port'] = str(zato_dashboard['queue_bridge_redis_port'])
     env['Zato_Queue_Bridge_Port'] = str(zato_dashboard['queue_bridge_http_port'])
 
-    process = subprocess.Popen([_Bridge_Binary], env=env)
+    process = subprocess.Popen([_Bridge_Binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    output_thread = start_streaming(
+        process, ProcessOutputCtx.Queue_Bridge_Label, zato_dashboard['expected_records'], ProcessOutputCtx.Queue_Bridge_Thread_Name)
 
     yield process
 
     process.terminate()
     _ = process.wait(timeout=10)
+    output_thread.join()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -223,6 +231,7 @@ class TestIBMMQEndToEnd:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors(_No_Password_Yet_Log)
     def test_end_to_end_send_consume_and_reply(
         self,
         logged_in_page:'Page',

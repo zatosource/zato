@@ -27,8 +27,10 @@ if 0:
 
 class ModuleCtx:
 
-    # The first line of a log record of a streamed process - each other line continues the record before it, e.g. a traceback
-    Record_Start_Pattern = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} - ')
+    # The first line of a log record of a streamed process, as the Python logging module or the tracing crate
+    # of the Rust components formats it, with or without ANSI colors - each other line continues the record before it,
+    # e.g. a traceback
+    Record_Start_Pattern = re.compile(r'^(?:\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} - |(?:\x1b\[[\d;]*m)?\d{4}-\d{2}-\d{2}T[\d:.]+Z)')
 
     # The levels of a record whose traceback is searched for the expected records as well
     Problem_Level_Pattern = re.compile(r' - (?:ERROR|CRITICAL|WARNING) - ')
@@ -39,6 +41,12 @@ class ModuleCtx:
     # The name of the thread that streams the server's output, the same for a restarted server,
     # so that the check for threads left behind by a test sees a replacement rather than a new thread
     Server_Thread_Name = 'stream_output SERVER'
+
+    # The label of the output of the queue bridge that a test module starts
+    Queue_Bridge_Label = 'BRIDGE'
+
+    # The name of the thread that streams the output of the queue bridge
+    Queue_Bridge_Thread_Name = 'stream_output BRIDGE'
 
 # ################################################################################################################################
 # ################################################################################################################################

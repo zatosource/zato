@@ -21,6 +21,7 @@ from zato.common.crypto.api import CryptoManager
 from live_kafka.containers import create_topic, start_kafka, stop_container
 from kafka_channel import create_kafka_channel, delete_kafka_channel
 from kafka_outconn import create_kafka_outconn, delete_kafka_outconn
+from process_output import ModuleCtx as ProcessOutputCtx, start_streaming
 from soap_outconn import invoke_service_in_ide
 
 # ################################################################################################################################
@@ -76,12 +77,15 @@ def queue_bridge(kafka_server:'any_', zato_dashboard:'anydict') -> 'any_':
     env['Zato_Queue_Bridge_Redis_Port'] = str(zato_dashboard['queue_bridge_redis_port'])
     env['Zato_Queue_Bridge_Port'] = str(zato_dashboard['queue_bridge_http_port'])
 
-    process = subprocess.Popen([_Bridge_Binary], env=env)
+    process = subprocess.Popen([_Bridge_Binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    output_thread = start_streaming(
+        process, ProcessOutputCtx.Queue_Bridge_Label, zato_dashboard['expected_records'], ProcessOutputCtx.Queue_Bridge_Thread_Name)
 
     yield process
 
     process.terminate()
     _ = process.wait(timeout=10)
+    output_thread.join()
 
 # ################################################################################################################################
 # ################################################################################################################################

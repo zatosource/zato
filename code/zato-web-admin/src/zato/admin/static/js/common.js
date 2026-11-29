@@ -4542,24 +4542,27 @@ $.fn.zato.validate_unique = function(field_id, entity_type, attr_name, filter, o
         url = $.fn.zato.data_table.default_unique_check_url;
     }
 
-    var timer = null;
     var is_edit = field_id.indexOf('edit-') !== -1;
 
-    // Remember this field so the submit handler can re-check it synchronously on OK.
-    $.fn.zato.data_table._unique_checks[field_id] = {
+    // Remember this field so the submit handler can re-check it synchronously on OK
+    // and cancel the live check still waiting for its delay.
+    var check = {
         'entity_type': entity_type,
         'attr_name': attr_name,
         'filter': filter,
         'is_edit': is_edit,
-        'url': url
+        'url': url,
+        'timer': null
     };
+    $.fn.zato.data_table._unique_checks[field_id] = check;
 
     field.on('input', function() {
         field.siblings('.zato-unique-indicator').css('opacity', '0');
         setTimeout(function() { field.siblings('.zato-unique-indicator').remove(); }, 200);
 
-        if(timer) {
-            clearTimeout(timer);
+        if(check.timer) {
+            clearTimeout(check.timer);
+            check.timer = null;
         }
 
         var value = $.fn.zato.get_unique_check_value(field, is_edit);
@@ -4567,7 +4570,8 @@ $.fn.zato.validate_unique = function(field_id, entity_type, attr_name, filter, o
             return;
         }
 
-        timer = setTimeout(function() {
+        check.timer = setTimeout(function() {
+            check.timer = null;
 
             var data = $.fn.zato.build_unique_check_data(entity_type, attr_name, value, filter);
 
@@ -4617,6 +4621,13 @@ $.fn.zato.validate_unique_on_submit = function(form) {
 
         var check = $.fn.zato.data_table._unique_checks[field_id];
 
+        // The check below supersedes the live one still waiting for its delay ..
+        if(check.timer) {
+            clearTimeout(check.timer);
+            check.timer = null;
+        }
+
+        // .. and is the only one made for the value submitted.
         var value = $.fn.zato.get_unique_check_value(field, check.is_edit);
         if(!value) {
             continue;
