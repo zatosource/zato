@@ -14,6 +14,7 @@ from threading import Event, Thread
 from zato.common.api import FileTransfer
 from zato.common.test.expected_records import expected_records
 from zato.common.test.file_transfer_harness.base import FileTransferScheduleTestBase
+from zato.common.test.smb_ import Server_Logger_Name as SMB_Server_Logger_Name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -29,9 +30,8 @@ _scheduler = FileTransfer.Scheduler
 _move_directory = _scheduler.Default_Move_Directory
 _marker_suffix = _scheduler.Default_Marker_Suffix
 
-# The logger of the local SMB server and the part of its record about a rename onto a directory
-_smb_server_logger_name = 'impacket.smbserver'
-_refused_claim_record   = 'Is a directory'
+# The part of the record of the local SMB server about a rename onto a directory
+_refused_claim_record = 'Is a directory'
 
 # Names and payloads carrying Dutch, Greek and Korean letters, which is what a real feed brings
 _unicode_file_name = 'ijsselmeer-Λογαριασμός-송장.txt'
@@ -230,7 +230,7 @@ class DispatchModeTests(FileTransferScheduleTestBase):
         schedule = harness.create_schedule(conn, schedule_name, directory, should_claim=True)
 
         # The local SMB server logs the refused rename as an error of its own
-        with expected_records(_smb_server_logger_name, (_refused_claim_record,)):
+        with expected_records(SMB_Server_Logger_Name, (_refused_claim_record,)):
             harness.run(conn, schedule)
 
         # A claim that does not go through means the file belongs to somebody else, which is not an error -

@@ -58,6 +58,7 @@ from live_environment.scheduler import delete_scheduler_keys
 from live_trace import is_on as is_trace_on
 
 containers = cast_('any_', import_module('ollama_containers'))
+ollama_relay = cast_('any_', import_module('ollama_relay'))
 imap_test_server = cast_('any_', import_module('_imap_test_server'))
 IMAPTestServer = imap_test_server.IMAPTestServer
 
@@ -239,10 +240,11 @@ def _build_live_server_config(
     # The server may be set up before the ollama fixture, so the container of this run is started here if it does not run yet
     ollama_instance = containers.ensure_ollama()
 
+    # The server reaches Ollama through the relay, which prints the tokens of each explanation as they arrive
     out:'anydict' = {
         'placeholders': {
             'llm_conn_name': LiveServer.llm_conn_name,
-            'llm_address': ollama_instance.openai_url,
+            'llm_address': ollama_relay.ensure_relay(ollama_instance.base_url),
             'llm_model': containers.Model_Name,
             'email_from': LiveServer.email_from,
             'email_to': LiveServer.email_to,
@@ -391,7 +393,7 @@ def ollama() -> 'any_':
     containers.ensure_model()
 
     out = {
-        'openai_url': ollama_instance.openai_url,
+        'openai_url': ollama_relay.ensure_relay(ollama_instance.base_url),
         'model': containers.Model_Name,
     }
 

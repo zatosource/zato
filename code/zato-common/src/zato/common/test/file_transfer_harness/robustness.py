@@ -11,8 +11,10 @@ import time
 
 # Zato
 from zato.common.api import FileTransfer
+from zato.common.test.expected_records import expected_records
 from zato.common.test.file_transfer_harness.base import FileTransferScheduleTestBase
 from zato.common.test.file_transfer_harness.deliveries import Failing_File_Token, Service_Fail_Selected, Service_Store_File
+from zato.common.test.smb_ import Server_Logger_Name as SMB_Server_Logger_Name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,6 +46,9 @@ _blocked_file_count = 5
 # What the blocked-destination test's schedule picks up - the file standing where the destination
 # should be is left out of it, so the only thing failing is the move itself.
 _blocked_file_pattern = 'blocked-*.txt'
+
+# The part of the record of the local SMB server about a move into the file that stands where the destination should be
+_blocked_move_record = 'Not a directory'
 
 # The shortest retry backoff a schedule may carry, in seconds - a test that wants to watch a file
 # fail and then go through uses it so that the run after the failure is not the one still waiting.
@@ -105,10 +110,12 @@ class RobustnessTests(FileTransferScheduleTestBase):
         schedule = harness.create_schedule(conn, schedule_name, directory,
             pattern=_blocked_file_pattern)
 
-        try:
-            harness.run_once(conn, schedule)
-        except Exception:
-            pass
+        # The local SMB server logs each refused move as an error of its own
+        with expected_records(SMB_Server_Logger_Name, (_blocked_move_record,)):
+            try:
+                harness.run_once(conn, schedule)
+            except Exception:
+                pass
 
         # One run offered every file its turn rather than ending at the first one it could not move ..
         assert sorted(harness.delivered_names(schedule_name)) == expected

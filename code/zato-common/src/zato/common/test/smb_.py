@@ -49,6 +49,9 @@ Default_Password = 'Test.SMB.Password.1'
 # The name of the only share the server exposes
 Default_Share_Name = 'zato_test_share'
 
+# The logger of the server, which reports as errors of its own the operations that tests make fail deliberately
+Server_Logger_Name = 'impacket.smbserver'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -126,7 +129,14 @@ class SMBTestServer:
         # .. the threads of the srvsvc and wkssvc named pipes, which SimpleSMBServer starts but never stops,
         # .. end when _stop_server shuts down their listening sockets ..
         simple_server:'any_' = self.server
-        self.rpc_servers = [simple_server._SimpleSMBServer__srvsServer, simple_server._SimpleSMBServer__wkstServer]
+        srvs_server = simple_server._SimpleSMBServer__srvsServer
+        wkst_server = simple_server._SimpleSMBServer__wkstServer
+        self.rpc_servers = [srvs_server, wkst_server]
+
+        # .. which carry the same names after each restart, so that a server restarted by a test
+        # .. is not reported as a thread that the test left behind ..
+        srvs_server.name = f'zato-test-smb-srvsvc-{self.port}'
+        wkst_server.name = f'zato-test-smb-wkssvc-{self.port}'
 
         for rpc_server in self.rpc_servers:
             self._run_until_closed(rpc_server)
