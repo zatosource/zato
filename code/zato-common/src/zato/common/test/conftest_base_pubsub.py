@@ -13,7 +13,6 @@ import os
 import re
 import shutil
 import signal
-import socket
 import subprocess
 import tempfile
 import threading
@@ -39,7 +38,7 @@ from zato.common.test.process_util import get_process_tree_pids, kill_process_tr
 from zato.common.typing_ import cast_
 from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_database import get_db_mode, start_pubsub_database, stop_pubsub_database
-from zato.common.test.reservation import PortInUse
+from zato.common.test.reservation import PortInUse, reserve_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,6 +46,7 @@ from zato.common.test.reservation import PortInUse
 if 0:
     from typing import Literal
     from zato.common.test.pubsub_database import PubSubDatabase
+    from zato.common.test.reservation import PortReservation
     from zato.common.typing_ import any_, anydict, callable_, intlist, strlist, strnone, strstrdict, strtuple
 
     fixture_scope = Literal['session', 'package', 'module', 'class', 'function']
@@ -56,6 +56,11 @@ if 0:
 
 _process_kill_timeout = 5
 _server_wait_timeout  = 120
+
+# The purpose that find_free_port records with each port that it reserves, and the reservations that it holds
+# until the process exits, because a server or a container binds its port long after the port is chosen
+_free_port_purpose = 'pubsub-test'
+_free_port_reservations:'list[PortReservation]' = []
 
 # Large enough for the system perf suite, whose enmasse import creates over
 # two thousand objects - ordinary suites finish well within the old 180 seconds.
@@ -262,14 +267,14 @@ class SessionState:
 # ################################################################################################################################
 
 def find_free_port() -> 'int':
-    """ Returns a free TCP port on localhost.
+    """ Returns a TCP port that no socket uses and that no other test process reserved. The port stays reserved
+    until this process exits, so a test process running at the same time does not draw it before it is bound.
     """
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        socket_name = tcp_socket.getsockname()
+    reservation = reserve_port(_free_port_purpose)
+    _free_port_reservations.append(reservation)
 
-        out = socket_name[1]
-        return out
+    out = reservation.port
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

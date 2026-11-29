@@ -143,7 +143,7 @@ def _build_config(
 
 zato_server = create_zato_server_fixture(
     logger_name='zato.test.pubsub_push.conftest',
-    server_log_copy_name='server-logs.txt',
+    server_log_copy_name='server-logs-pubsub-push.txt',
     template_path=_template_path,
     quickstart_prefix='zato_pubsub_push_qs_',
     extra_server_env={},

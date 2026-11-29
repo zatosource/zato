@@ -164,6 +164,9 @@ class RabbitMQProcess:
     def start(self) -> 'None':
         """ Starts the node in background and waits until it accepts AMQP connections.
         """
+        if not shutil.which('rabbitmq-server'):
+            raise RuntimeError('Executable `rabbitmq-server` not found on PATH - the package `rabbitmq-server` is required')
+
         start_time = time.monotonic()
 
         logger.info('Starting RabbitMQ node `%s` on port %d in %s', self.nodename, self.amqp_port, self.base_directory)

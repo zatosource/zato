@@ -74,8 +74,9 @@ _database_control_name = 'postgresql'
 # as the supervisor of a deployment does, until a start succeeds once the fault is removed.
 _database_restart_policy = ['--restart', 'on-failure']
 
-# The name of the copy of the log of each database container, which outlives the container.
-_container_log_copy_name = 'pubsub-faults-{}.txt'
+# The name of the copy of the log of each database container, which outlives the container, after its role
+# and the name of the container, which is unique to the test process that started it.
+_container_log_copy_name = 'pubsub-faults-{}-{}.txt'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -189,7 +190,7 @@ def _copy_container_log(container_name:'str', role:'str') -> 'None':
     """ Copies the log of a database container, with its slow statements, checkpoints and autovacuum runs,
     to the temporary directory, where it remains after the container is removed.
     """
-    path = os.path.join(tempfile.gettempdir(), _container_log_copy_name.format(role))
+    path = os.path.join(tempfile.gettempdir(), _container_log_copy_name.format(role, container_name))
 
     with open(path, 'wb') as log_file:
         _ = subprocess.run(['docker', 'logs', container_name], stdout=log_file, stderr=subprocess.STDOUT, check=True)

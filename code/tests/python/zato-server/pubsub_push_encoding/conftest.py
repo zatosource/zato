@@ -156,7 +156,7 @@ def _build_config(
 
 zato_server = create_zato_server_fixture(
     logger_name='zato.test.pubsub_push_encoding.conftest',
-    server_log_copy_name='server-logs.txt',
+    server_log_copy_name='server-logs-pubsub-push-encoding.txt',
     template_path='',
     quickstart_prefix='zato_pubsub_push_encoding_qs_',
     extra_server_env=_server_env,

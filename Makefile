@@ -98,8 +98,9 @@ Zato_Log       = 2>&1 | $(ZATO_PY) $(CURDIR)/code/tests/log_counter.py /tmp/logs
 Zato_Log_Reset = rm -f /tmp/logs-$@.txt /tmp/logs-$@.txt.counts; $(Zato_Log_Started)
 endif
 
-# Runs the targets $(1) at once, with their output in the log of the target that runs them.
-Zato_Test_Parallel = $(MAKE) --no-print-directory -j $(words $(1)) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
+# Runs the targets $(1) at once, with their output in the log of the target that runs them. A target that fails
+# does not stop the others, and the line fails once all of them completed.
+Zato_Test_Parallel = $(MAKE) --no-print-directory --keep-going -j $(words $(1)) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
 
 # The last recipe line of a target whose test lines, each marked with -, run even after an earlier one failed,
 # which exits with an error when a line of the target failed during this run of make.
@@ -1930,7 +1931,22 @@ test-hl7-volume: ## MLLP volume against a live server.
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
-test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
+# The Playwright suite of test-ui runs in this many pytest processes at once, each with a Zato environment of its own
+# and a share of the test files that shard.py assigns to it by their number of tests
+Zato_Test_UI_Playwright_Shards ?= 4
+Zato_Test_UI_Playwright_Dir    := $(CURDIR)/code/tests/python/zato-dashboard/playwright_
+Zato_Test_UI_Playwright_Targets := $(addprefix test-ui-playwright-,$(shell seq $(Zato_Test_UI_Playwright_Shards)))
+
+# The suites of test-ui, each in a target of its own, which test-ui runs all at once
+Zato_Test_UI_Targets := test-ui-views test-ui-audit-log-tls $(Zato_Test_UI_Playwright_Targets)
+
+.PHONY: $(Zato_Test_UI_Targets)
+
+test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite, with the suites running in parallel. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
+	$(Zato_Log_Reset)
+	+$(call Zato_Test_Parallel,$(Zato_Test_UI_Targets))
+
+test-ui-views: ## The Dashboard tests without a browser - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings and the JavaScript of the MCP wizard.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/webapp_ui/ \
@@ -1982,11 +1998,19 @@ test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, t
 		$(CURDIR)/code/tests/python/zato-dashboard/js_/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_dashboard_js -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-ui-audit-log-tls: ## The audit log screens of the Dashboard against PostgreSQL with TLS required.
+	$(Zato_Log_Reset)
 	-$(ZATO_PY) $(CURDIR)/code/tests/python/zato-common/audit_log/run_matrix.py $(Zato_Log)
+	$(Zato_Target_Status)
+
+$(Zato_Test_UI_Playwright_Targets): test-ui-playwright-%:
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
-		$(CURDIR)/code/tests/python/zato-dashboard/playwright_/ \
-		--ignore=$(Zato_Test_SMB_UI_Tests) \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright \
+		$(shell $(ZATO_PY) $(CURDIR)/code/tests/shard.py $* $(Zato_Test_UI_Playwright_Shards) \
+			$(Zato_Test_UI_Playwright_Dir) $(Zato_Test_SMB_UI_Tests)) \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_playwright_$* \
 		$(PYTEST_ARGS) $(Zato_Log); \
 	status=$$?; \
 	if [ $$status -eq 3 ]; then \
