@@ -15,7 +15,7 @@ from threading import Thread
 from zato.admin.web.views.outgoing.hl7.mllp import _Probe_Action_Tcp, _Probe_Action_Tls, _Probe_Details_Lexer, \
     wizard_test_action
 from zato.common.ext.bunch import Bunch
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,7 +43,7 @@ class _Listener:
     """
 
     def __init__(self) -> 'None':
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.received = b''
 
         self._server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -129,7 +129,7 @@ class TestWizardTestAction:
 
     def test_nothing_listening_is_reported_without_a_traceback(self) -> 'None':
 
-        address = f'{_Host}:{get_free_port()}'
+        address = f'{_Host}:{find_free_port()}'
         response = wizard_test_action(_build_request(address))
         body = _body(response)
 
@@ -149,7 +149,7 @@ class TestWizardTestAction:
 
     def test_a_ca_bundle_makes_it_a_tls_check(self) -> 'None':
 
-        address = f'{_Host}:{get_free_port()}'
+        address = f'{_Host}:{find_free_port()}'
         response = wizard_test_action(_build_request(address, _Missing_CA_Path))
         body = _body(response)
 

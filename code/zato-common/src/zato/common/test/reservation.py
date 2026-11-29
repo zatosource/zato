@@ -18,6 +18,7 @@ import json
 import os
 import socket
 import subprocess
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from random import SystemRandom
 from typing import NamedTuple
@@ -30,12 +31,13 @@ from zato.common.test.resources import get_run_name, ModuleCtx as ResourcesCtx, 
 # ################################################################################################################################
 
 if 0:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
     from typing import Self
     from zato.common.typing_ import any_, dictlist, intlist, intnone, stranydict, strlist, tuple_
 
     port_range_tuple = tuple_[int, int]
     start_callable   = Callable[[int], any_]
+    nonegen          = Iterator[None]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -80,6 +82,9 @@ class ModuleCtx:
     # The prefix of the lock files of the names that every process of one run of make shares
     Run_Name_File_Prefix = 'run-'
 
+    # The prefix of the lock files that serialize the setup of a resource that processes share
+    Setup_File_Prefix = 'setup-'
+
     # The kinds of Docker objects whose names are reserved
     Docker_Container = 'container'
     Docker_Network   = 'network'
@@ -119,6 +124,11 @@ _docker_remove_commands = {
 
 # The descriptors of the run names that this process holds, which remain open until it exits
 _run_name_descriptors:'intlist' = []
+
+# The purpose that find_free_port records with each port that it reserves, and the reservations that it holds
+# until the process exits, because a server or a container binds its port long after the port is chosen
+_free_port_purpose = 'test-server'
+_free_port_reservations:'list[PortReservation]' = []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -676,6 +686,35 @@ def hold_run_name(prefix:'str') -> 'str':
     _remove_stale_docker_objects(ModuleCtx.Docker_Container, prefix)
 
     return out
+
+# ################################################################################################################################
+
+def find_free_port() -> 'int':
+    """ Returns a TCP port that no socket uses and that no other test process reserved. The port stays reserved
+    until this process exits, so a test process running at the same time does not draw it before it is bound.
+    """
+    reservation = reserve_port(_free_port_purpose)
+    _free_port_reservations.append(reservation)
+
+    out = reservation.port
+    return out
+
+# ################################################################################################################################
+
+@contextmanager
+def setup_lock(name:'str') -> 'nonegen':
+    """ Makes the processes of the host that set up the shared resource of the name do it one at a time,
+    e.g. the creation of a container of a run of make that more than one process finds missing at the same time.
+    The lock file stays empty, so get_live_reservations does not report it.
+    """
+    path = os.path.join(get_reservation_dir(), f'{ModuleCtx.Setup_File_Prefix}{name}')
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, ModuleCtx.File_Mode)
+
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
 
 # ################################################################################################################################
 # ################################################################################################################################

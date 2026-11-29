@@ -19,6 +19,18 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+def run_docker(command:'list[str]') -> 'subprocess.CompletedProcess[str]':
+    """ Runs a Docker command and returns its result, raising an exception with the error output of Docker when it fails.
+    """
+    out = subprocess.run(command, capture_output=True, text=True, check=False)
+
+    if out.returncode != 0:
+        raise Exception(f'Command `{" ".join(command)}` exited with code {out.returncode} -> {out.stderr.strip()}')
+
+    return out
+
+# ################################################################################################################################
+
 def remove_directory(path:'Path', image:'str') -> 'None':
     """ Removes a directory that holds files a container created as root, through a short-lived container of the same image.
     """
@@ -30,7 +42,7 @@ def remove_directory(path:'Path', image:'str') -> 'None':
         '-rf', f'/parent/{path.name}',
     ]
 
-    _ = subprocess.run(command, capture_output=True, check=True)
+    _ = run_docker(command)
 
 # ################################################################################################################################
 
@@ -55,20 +67,19 @@ def container_is_running(name:'str') -> 'bool':
 def pause_container(name:'str') -> 'None':
     """ Freezes every process of a container, the guest included, until it is unpaused.
     """
-    _ = subprocess.run(['docker', 'pause', name], capture_output=True, check=True)
+    _ = run_docker(['docker', 'pause', name])
 
 # ################################################################################################################################
 
 def unpause_container(name:'str') -> 'None':
-    _ = subprocess.run(['docker', 'unpause', name], capture_output=True, check=True)
+    _ = run_docker(['docker', 'unpause', name])
 
 # ################################################################################################################################
 
 def published_port(name:'str', container_port:'int') -> 'int':
     """ Returns the host port that Docker published for a TCP port of a container.
     """
-    result = subprocess.run(
-        ['docker', 'port', name, f'{container_port}/tcp'], capture_output=True, text=True, check=True)
+    result = run_docker(['docker', 'port', name, f'{container_port}/tcp'])
 
     # The first line is the IPv4 binding, in the form 127.0.0.1:49153
     lines = result.stdout.splitlines()

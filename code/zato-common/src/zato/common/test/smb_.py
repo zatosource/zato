@@ -20,7 +20,7 @@ from impacket.ntlm import compute_lmhash, compute_nthash
 from impacket.smbserver import SimpleSMBServer
 
 # Zato
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,7 +62,7 @@ class SMBTestServer:
 
         # Connection details for clients
         self.host = '127.0.0.1'
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.username = Default_Username
         self.password = Default_Password
         self.share_name = Default_Share_Name

@@ -65,7 +65,7 @@ from login import login as login_to_dashboard
 from process_output import ModuleCtx as _ProcessOutputCtx, stream_output
 
 # Zato
-from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker, find_free_port as _find_free_port
 from zato.common.test.process_util import kill_process_tree
 from zato.common.test.reservation import reserve_port
 from zato.common.test.zato_database import isolated_database_env
@@ -90,23 +90,6 @@ _Listener_Ready_Timeout = 30
 
 # The other streamed processes have no readiness line to look for
 _No_Ready_Marker = _ProcessOutputCtx.No_Ready_Marker
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port() -> 'int':
-    """ Binds to an ephemeral port and returns its number.
-    """
-
-    # Open a TCP socket ..
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-
-        # .. extract the assigned port ..
-        address = tcp_socket.getsockname()
-        out = address[1]
-
-    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

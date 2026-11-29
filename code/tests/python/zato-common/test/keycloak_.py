@@ -18,7 +18,7 @@ from json import dumps
 import requests
 
 # Zato
-from zato.common.test.reservation import hold_run_name, PortInUse, run_container, start_on_reserved_port
+from zato.common.test.reservation import hold_run_name, PortInUse, run_container, setup_lock, start_on_reserved_port
 from zato.common.test.resources import get_published_port
 
 # ################################################################################################################################
@@ -250,18 +250,22 @@ def _ensure_container_running() -> 'str':
     """
     container_name = _get_container_name()
 
-    # A container that runs and is reachable is reused ..
-    if port := _get_running_port(container_name):
-        out = f'http://localhost:{port}'
-        _wait_until_ready(out)
+    # The processes of the run that find the container missing at the same time create it one at a time,
+    # so that the first one creates it and the others reuse it.
+    with setup_lock(container_name):
 
-    # .. otherwise a new one is created, and once it answers, Docker holds its port,
-    # which the container keeps after this process exits.
-    else:
-        reservation = _create_container(container_name)
-        out = f'http://localhost:{reservation.port}'
-        _wait_until_ready(out)
-        reservation.release()
+        # A container that runs and is reachable is reused ..
+        if port := _get_running_port(container_name):
+            out = f'http://localhost:{port}'
+            _wait_until_ready(out)
+
+        # .. otherwise a new one is created, and once it answers, Docker holds its port,
+        # which the container keeps after this process exits.
+        else:
+            reservation = _create_container(container_name)
+            out = f'http://localhost:{reservation.port}'
+            _wait_until_ready(out)
+            reservation.release()
 
     return out
 
@@ -429,7 +433,8 @@ def _ensure_client(
             'attributes': attributes,
         }, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client_id)
@@ -517,7 +522,8 @@ def _ensure_jwt_client(
     else:
         response = requests.post(clients_url, json=representation, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client_id)

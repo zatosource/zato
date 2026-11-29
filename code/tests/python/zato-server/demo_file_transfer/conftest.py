@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import threading
 import time
-from random import randint
 from urllib.request import urlopen
 
 # pytest
@@ -35,7 +34,6 @@ from zato.common.test.conftest_base_pubsub import find_free_port, run_quickstart
 from zato.common.test.process_util import kill_process_tree
 from zato.common.test.zato_database import create_test_database, drop_test_database
 from zato.common.util.local_server import read_pid_file, stop_pid
-from zato.common.util.tcp import get_free_port
 from zato.server.demo_file_transfer.common import get_paths, Root_Env_Name
 
 # Zato - tests
@@ -55,10 +53,10 @@ logger = logging.getLogger('zato.test.demo_file_transfer.conftest')
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The private scheduler's Redis streams and HTTP port belong to this run only. The port search starts
-# at a random offset in a high range, away from the range that test servers allocate from.
+# The private scheduler's Redis streams and HTTP port belong to this run only. The port stays reserved
+# until this process exits, because it is bound only once the scheduler starts.
 _scheduler_stream_prefix = 'zato-test:scheduler:demo-file-transfer-' + CryptoManager.generate_hex_string(32)
-_scheduler_http_port = get_free_port(randint(41000, 51000))
+_scheduler_http_port = find_free_port()
 
 # How long to wait for the scheduler's HTTP API to come up, in seconds
 _scheduler_start_timeout = 30

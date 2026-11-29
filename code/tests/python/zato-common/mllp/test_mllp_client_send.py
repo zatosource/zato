@@ -19,7 +19,7 @@ import pytest
 from zato.common.ext.bunch import Bunch
 from zato.common.hl7.exception import HL7Exception
 from zato.common.hl7.mllp.client import HL7MLLPClient
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 from zato.server.generic.api.outconn_hl7_mllp import _HL7MLLPConnection
 
 # ################################################################################################################################
@@ -97,7 +97,7 @@ class _ReceivingSystem:
     """
 
     def __init__(self, answer:'callable_') -> 'None':
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.frame = b''
         self._answer = answer
 

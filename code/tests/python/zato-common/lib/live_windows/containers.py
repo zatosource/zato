@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import json
 import logging
-import subprocess
 from dataclasses import dataclass
 from threading import Thread
 from time import monotonic, sleep, time_ns
@@ -18,7 +17,7 @@ from time import monotonic, sleep, time_ns
 from live_containers.ready import ContainerExited
 from live_windows.agent_client import AgentClient
 from live_windows.build import build_missing
-from live_windows.docker_ import container_is_running, follow_logs, published_port, remove_container
+from live_windows.docker_ import container_is_running, follow_logs, published_port, remove_container, run_docker
 from live_windows.layout import layout_command
 from live_windows.ready_state import confirm_boot, discard, instance_mounts, is_ready, remove_instance_storage, restore_arguments, \
     save_arguments, save_state, write_stamp, ModuleCtx as ReadyCtx
@@ -144,6 +143,7 @@ def _run_container(name:'str', version:'str', mounts:'strlist', arguments:'str')
         '--device', '/dev/kvm',
         '--device', '/dev/net/tun',
         '--cap-add', 'NET_ADMIN',
+        '--security-opt', Image.System_Paths,
         '--stop-timeout', '10',
         '-e', f'VERSION={release}',
         '-e', f'LANGUAGE={language}',
@@ -159,7 +159,7 @@ def _run_container(name:'str', version:'str', mounts:'strlist', arguments:'str')
         Image.Name,
     ]
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    _ = run_docker(command)
 
 # ################################################################################################################################
 

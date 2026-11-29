@@ -19,7 +19,8 @@ from time import monotonic, sleep
 
 # Zato
 from live_windows.build_progress import describe
-from live_windows.docker_ import container_is_running, follow_logs, published_port, remove_container, remove_directory
+from live_windows.docker_ import container_is_running, follow_logs, published_port, remove_container, remove_directory, \
+     run_docker
 from live_windows.settings import Accounts, computer_name, Control, container_name, Guest, Image, iso_name, Media, \
     Paths, storage_dir
 from live_windows.share_client import ShareClient
@@ -172,6 +173,7 @@ def _run_container(version:'str', oem_dir:'Path') -> 'None':
         '--device', '/dev/kvm',
         '--device', '/dev/net/tun',
         '--cap-add', 'NET_ADMIN',
+        '--security-opt', Image.System_Paths,
         '--stop-timeout', str(Image.Stop_Timeout),
         '-e', f'VERSION={release}',
         '-e', f'LANGUAGE={language}',
@@ -197,7 +199,7 @@ def _run_container(version:'str', oem_dir:'Path') -> 'None':
     # .. and the image name closes the command.
     command.append(Image.Name)
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    _ = run_docker(command)
 
 # ################################################################################################################################
 
@@ -350,7 +352,7 @@ def build(version:'str') -> 'None':
         # .. Windows is shut down cleanly, so that the disk is consistent ..
         print(f'{prefix} Shutting down', flush=True)
         stop_timeout = str(Image.Stop_Timeout)
-        _ = subprocess.run(['docker', 'stop', '--time', stop_timeout, name], check=True, capture_output=True)
+        _ = run_docker(['docker', 'stop', '--time', stop_timeout, name])
 
         # .. and the stamp says that the disk is ready for use.
         _write_stamp(version, marker)

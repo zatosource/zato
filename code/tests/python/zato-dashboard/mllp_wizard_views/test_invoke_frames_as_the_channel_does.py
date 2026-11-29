@@ -15,7 +15,7 @@ from threading import Thread
 from zato.admin.web.views.channel.hl7.mllp.invoke import invoke_channel
 from zato.common.ext.bunch import Bunch
 from zato.common.util.api import hex_sequence_to_bytes
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -48,7 +48,7 @@ class _Listener:
     """
 
     def __init__(self) -> 'None':
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.start_bytes = hex_sequence_to_bytes(_channel_start_seq)
         self.end_bytes = hex_sequence_to_bytes(_channel_end_seq)
         self.received = b''

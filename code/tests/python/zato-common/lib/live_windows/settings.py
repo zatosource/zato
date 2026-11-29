@@ -26,6 +26,10 @@ class Image:
     # How long a guest has to shut down after a stop request
     Stop_Timeout = 120
 
+    # In a Sysbox container, the masked system paths of a container leave /sys/devices/virtual/net empty,
+    # so the network interfaces in /sys/class/net do not resolve and the image refuses to configure the network
+    System_Paths = 'systempaths=unconfined'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -181,9 +185,10 @@ class Shards:
     Separator = '/'
 
     # The variable with the number of shards that the driver runs, a multiple of the number of versions,
-    # and the number it runs without the variable
+    # and the number it runs without the variable. One shard for each version runs a guest of its version each,
+    # and the two partner guests besides, six guests of 4 GiB, which keeps the guests of the shards within 24 GiB.
     Count_Variable = 'Zato_Test_SMB_Shards'
-    Default_Count  = 8
+    Default_Count  = 4
 
 class Step:
 

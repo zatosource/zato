@@ -308,7 +308,8 @@ def _ensure_public_client(admin_token:'str', realm:'str', client:'PublicClient',
             'attributes': attributes,
         }, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client.client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client.client_id)

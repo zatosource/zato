@@ -102,6 +102,10 @@ endif
 # does not stop the others, and the line fails once all of them completed.
 Zato_Test_Parallel = $(MAKE) --no-print-directory --keep-going -j $(words $(1)) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
 
+# Runs the targets $(1) one after another, with their output in the log of the target that runs them. A target that fails
+# does not stop the others, and the line fails once all of them completed.
+Zato_Test_Serial = $(MAKE) --no-print-directory --keep-going -j 1 Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
+
 # The last recipe line of a target whose test lines, each marked with -, run even after an earlier one failed,
 # which exits with an error when a line of the target failed during this run of make.
 Zato_Target_Status = @$(CURDIR)/code/tests/target_status.sh $@ $(Zato_Log)
@@ -2191,7 +2195,16 @@ test-smb-ui: ## Live SMB tests through the Dashboard against Windows Server 2025
 		-v -s -p no:cacheprovider -o log_cli_level=WARNING -o faulthandler_timeout=120 -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 
-test-smb: ## Live SMB tests against Windows Server 2025, 2022 and 2019 guests and a Japanese Windows Server 2025 guest - the offline checks, the audit, store and reprocess suites against stubs, the file exchange flows, reliability, the Dashboard and failover, in that order.
+# The suites of test-smb, each in a target of its own, which test-smb runs at the same time
+Zato_Test_SMB_Targets := test-smb-local test-smb-windows
+
+.PHONY: $(Zato_Test_SMB_Targets)
+
+test-smb: ## Every SMB test - test-smb-local and test-smb-windows, running in parallel.
+	$(Zato_Log_Reset)
+	+$(call Zato_Test_Parallel,$(Zato_Test_SMB_Targets))
+
+test-smb-local: ## SMB tests without Windows guests - the offline checks, the audit, store and reprocess suites against stubs, and the outgoing connection and scheduler suites against a local SMB server.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/live_windows_offline/ \
@@ -2204,6 +2217,22 @@ test-smb: ## Live SMB tests against Windows Server 2025, 2022 and 2019 guests an
 		$(CURDIR)/code/tests/python/zato-server/file_transfer_audit/test_reprocess.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_smb_audit -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	-Zato_Test_SMB=1 ZATO_TEST_BASE_DIR=$(CURDIR) $(Zato_Test_Failure_Reports_Env) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/zato-server/test/zato/connection/test_outconn_smb.py \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_smb -W ignore::DeprecationWarning \
+		$(Zato_Test_Failure_Reports) $(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-server/file_transfer_scheduler/ \
+		-k "SMB" \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_smb_scheduler -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+# The guests that the live suites share are stopped before test-smb-ui resumes the guests of its shards,
+# so that the memory of the host holds the guests of one of them at a time.
+test-smb-windows: ## Live SMB tests against Windows Server 2025, 2022 and 2019 guests and a Japanese Windows Server 2025 guest, built when missing or out of date - the file exchange flows, reliability, failover and the Dashboard, in that order.
+	$(Zato_Log_Reset)
+	-$(Zato_SMB_Windows_CLI) build $(Zato_Log)
 	-trap '$(Zato_SMB_Windows_CLI) stop' EXIT; \
 	$(Zato_SMB_Windows_CLI) start $(Zato_Log) || exit $$?; \
 	status=0; \
@@ -2218,15 +2247,24 @@ test-smb: ## Live SMB tests against Windows Server 2025, 2022 and 2019 guests an
 		$(Zato_SMB_Windows_Tests)/test_reliability.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_smb_windows -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log) || status=1; \
-	$(MAKE) test-smb-ui $(Zato_Log) || status=1; \
 	Zato_Test_SMB_Windows=1 ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(Zato_SMB_Windows_Tests)/test_failover.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_smb_windows_failover -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log) || status=1; \
 	exit $$status
+	-+$(call Zato_Test_Serial,test-smb-ui)
 	$(Zato_Target_Status)
 
-test-file-transfer: ## File transfer tests - the demo config set, the local SFTP, FTP, FTPS and SMB servers, a live server polling all of them first, then test-sftp, then test-smb against the live Windows guests.
+# The suites of test-file-transfer, each in a target of its own, which test-file-transfer runs at the same time
+Zato_Test_File_Transfer_Targets := test-file-transfer-demo test-ftp test-sftp $(Zato_Test_SMB_Targets)
+
+.PHONY: test-file-transfer-demo
+
+test-file-transfer: ## Every file transfer test - test-file-transfer-demo, test-ftp, test-sftp, test-smb-local and test-smb-windows, which builds and starts the Windows guests, running in parallel. The Dashboard views of outgoing FTP, SFTP and SMB connections are tested by test-ui.
+	$(Zato_Log_Reset)
+	+$(call Zato_Test_Parallel,$(Zato_Test_File_Transfer_Targets))
+
+test-file-transfer-demo: ## The demo config set, the local SFTP, FTP, FTPS and SMB servers, and a live server polling all of them.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/demo_config/test_demo_config.py \
@@ -2234,8 +2272,6 @@ test-file-transfer: ## File transfer tests - the demo config set, the local SFTP
 		$(CURDIR)/code/tests/python/zato-server/demo_file_transfer/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_demo_file_transfer -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
-	-$(MAKE) test-sftp
-	-$(MAKE) test-smb
 	$(Zato_Target_Status)
 
 test-destinations: ## Channel destination tests - the destination list, payload overrides, delivery order, retries, the dispatchers and the per-hop trail, fully offline. The Dashboard views are tested by test-ui.
@@ -2480,7 +2516,7 @@ test-clear: ## Forget where every test target stopped, so that each next run sta
 	rm -f $(CURDIR)/code/tests/.test-*-resume
 	rm -rf $(CURDIR)/code/tests/.pytest_cache_*
 	find $(CURDIR)/code/tests/.resume-state -type f -not -path '$(Zato_Resume_State_Path)*' -delete
-	rm -rf $(Zato_Runner_Logs_Root) $(Zato_Runner_State_Root)
+	$(Zato_Test_Runner_Root)/remove.sh $(Zato_Runner_Logs_Root) $(Zato_Runner_State_Root)
 
 test-perf: ## Every performance suite - not part of test-all.
 	-$(MAKE) -k $(Zato_Test_Perf)

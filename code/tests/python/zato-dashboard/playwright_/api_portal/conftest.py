@@ -31,6 +31,7 @@ import yaml
 from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.crypto.api import CryptoManager
 from zato.common.json_internal import dumps, loads
+from zato.common.test.conftest_base_pubsub import find_free_port as _find_free_port
 from zato.common.test.process_util import kill_process_tree
 from zato.common.test.zato_database import isolated_database_env
 
@@ -102,18 +103,6 @@ def _load_channel_baseline() -> 'anylist':
     return out
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port() -> 'int':
-    """ Binds to an ephemeral port and returns its number.
-    """
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        address = tcp_socket.getsockname()
-        out = address[1]
-
-    return out
-
 # ################################################################################################################################
 
 def _wait_for_tcp(port:'int') -> 'None':

@@ -158,9 +158,11 @@ def pytest_configure(config:'pytest.Config') -> 'None':
     if ModuleCtx.Env_State_Path not in environ:
         return
 
+    # The state path alone hides the plugin from a nested pytest run, while the run ID stays in the environment,
+    # because zato.common.test.resources names the resources that the processes of one run of make share after it.
     _run_state.is_active = True
     _run_state.state_path = environ.pop(ModuleCtx.Env_State_Path)
-    _run_state.run_id = environ.pop(ModuleCtx.Env_Run_Id)
+    _run_state.run_id = environ[ModuleCtx.Env_Run_Id]
     line = environ.pop(ModuleCtx.Env_Line)
 
     # .. so the options of pytest go back to what they were before recipe_shell.sh added the plugin to them ..

@@ -29,6 +29,7 @@ from zato.common.json_internal import dumps, loads
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 
 # Zato
+from zato.common.test.conftest_base_pubsub import find_free_port as _find_free_port
 from zato.common.test.process_util import kill_process_tree
 from zato.common.test.zato_database import isolated_database_env
 
@@ -70,19 +71,6 @@ def _cleanup_at_exit() -> 'None':
 _ = atexit.register(_cleanup_at_exit)
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port() -> 'int':
-    """ Binds to an ephemeral port and returns its number.
-    """
-    import socket
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        out = tcp_socket.getsockname()[1]
-
-    return out
-
 # ################################################################################################################################
 
 def _kill_process(process:'any_') -> 'None':
