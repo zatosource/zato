@@ -366,9 +366,8 @@ install:
 		$(CURDIR)/code/support-linux/bin/uv pip install --upgrade --python $(CURDIR)/code/bin/python $(MAKEOVERRIDES); \
 	fi
 
-install-deps: ## Create local venv and install test dependencies.
-	cd $(CURDIR)/code/tests && uv venv .venv --clear
-	cd $(CURDIR)/code/tests && uv pip install -r requirements.txt
+install-deps: ## Install the test dependencies - the Sysbox runtime of the test runner.
+	$(CURDIR)/code/tests/runner/install-sysbox.sh
 
 install-fhir-converter: ## Build the C-CDA to FHIR converter from source and install it next to the Python binary.
 	$(CURDIR)/../../zato-docker/build-scripts/08d-install-fhir-converter.sh $(CURDIR)/code/bin/fhir-converter

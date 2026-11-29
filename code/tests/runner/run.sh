@@ -102,6 +102,10 @@ for pattern in "${Kept_Test_Paths[@]}"; do
     # shellcheck disable=SC2206
     matches=("$tests_upper_dir"/$pattern)
     for path in "${matches[@]}"; do
+        # A pattern without wildcards, such as .resume-state, expands to itself even when nullglob is set
+        if [ ! -e "$path" ]; then
+            continue
+        fi
         mv "$path" "$kept_dir/"
     done
 done
