@@ -40,7 +40,7 @@ from zato.common.broker_message import HOT_DEPLOY, PUBSUB, SCHEDULER as SCHEDULE
 from zato.common.common_db.store import SharedObjectStore
 from zato.common.const import SECRETS
 from zato.common.db_env.outage import call_until_available
-from zato.common.exception import Reportable
+from zato.common.exception import JobRunFailed, Reportable
 from zato.common.facade import SecurityFacade
 from zato.common.json_internal import loads
 from zato.common.log_streaming import LogStreamingManager
@@ -1559,6 +1559,14 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         try:
             self.config_manager.on_message_invoke_service(msg, 'scheduler', 'SCHEDULER_JOB_EXECUTED')
+
+        # A service that logged and recorded its failure itself needs no traceback from the scheduler ..
+        except JobRunFailed as e:
+            outcome = SCHEDULER.OUTCOME.ERROR
+            error_traceback = str(e)
+            logger.info('Fire event: run failed job_id=%s name=%s error=%s', job_id, job_name, error_traceback)
+
+        # .. unlike any other exception.
         except Exception:
             outcome = SCHEDULER.OUTCOME.ERROR
             error_traceback = format_exc()

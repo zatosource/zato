@@ -4,6 +4,8 @@
 Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
+
+PYTEST_DONT_REWRITE - the plugin has no assertions and a conftest may import it before pytest registers it as a plugin.
 """
 
 # A pytest plugin, loaded by the root conftest of the Zato tests and with -p failure_reports by the suites

@@ -37,6 +37,7 @@ def delete_streams(prefix:'str') -> 'None':
     """
     # The client is imported only at exit, because importing it when this module loads would precede the patch of gevent
     from redis import Redis
+    from redis.exceptions import ConnectionError as RedisConnectionError
 
     host = ModuleCtx.Default_Redis_Host
     if host_from_env := os.environ.get(ModuleCtx.Redis_Host_Variable):
@@ -48,12 +49,15 @@ def delete_streams(prefix:'str') -> 'None':
 
     redis_connection = Redis(host=host, port=int(port), decode_responses=True)
 
-    keys = list(redis_connection.scan_iter(match=prefix + ':*'))
-
-    if keys:
-        _ = redis_connection.delete(*keys)
-
-    redis_connection.close()
+    # A Redis of the run that stopped with its environment, as the Redis of each shard does, took the streams with it
+    try:
+        keys = list(redis_connection.scan_iter(match=prefix + ':*'))
+        if keys:
+            _ = redis_connection.delete(*keys)
+    except RedisConnectionError:
+        pass
+    finally:
+        redis_connection.close()
 
 # ################################################################################################################################
 

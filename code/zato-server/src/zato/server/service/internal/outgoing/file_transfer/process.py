@@ -19,6 +19,7 @@ from zato.common.audit_log.file_transfer_run import build_ledger_record, days_ag
     Decision_Quarantined, Decision_Skipped, find_seen_before, load_attempt_memory, Phase_Acking, \
     Phase_Checking_Directory, Phase_Delivering, Phase_Listing, Phase_Reading, Phase_Waiting, \
     Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claim_Unconfirmed, Skip_Claimed_Elsewhere, Skip_Not_A_File
+from zato.common.exception import JobRunFailed
 from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
@@ -63,10 +64,10 @@ _decision_for_status = {
 # The error of a claim lost to another consumer.
 _claim_lost_error = 'Already claimed by another consumer'
 
-# The error of a claim that the remote end may have carried out without confirming it.
+# The error of a claim that the remote end may have performed without confirming it.
 _claim_unconfirmed_error = 'Claim not confirmed by the remote end'
 
-# The claims that the remote end may have carried out without confirming them, and the claims that could not be released,
+# The claims that the remote end may have performed without confirming them, and the claims that could not be released,
 # keyed by connection and schedule, each one mapping the claim path of a file to its original path.
 # The next run of the schedule renames each such file back.
 _claims_to_release:'stranydict' = {}
@@ -129,7 +130,8 @@ def _release_pending_claims(service:'Service', conn:'any_', conn_name:'str', sch
 
         # .. and a remote end that is still unreachable leaves the claim to the next run.
         except Exception:
-            service.logger.info('Could not release the pending claim on `%s` -> `%s`', claim_path, format_exc())
+            service.logger.info('Could not release the pending claim on `%s` in `%s`, it is released in the next run -> %s',
+                claim_path, conn_name, error_summary(format_exc()))
             continue
 
         del claims[claim_path]
@@ -154,11 +156,12 @@ def _release_claim(
     try:
         _ = conn.move(current_path, full_path)
     except Exception:
-        release_error = format_exc()
-        service.logger.info('Could not release the claim on `%s` -> `%s`', current_path, release_error)
+        release_error = error_summary(format_exc())
+        service.logger.info('Could not release the claim on `%s` in `%s`, it is released in the next run -> %s',
+            current_path, conn_name, release_error)
         _note_claim_to_release(conn_name, schedule_name, current_path, full_path)
         failure['claim_released'] = False
-        failure['release_error'] = error_summary(release_error)
+        failure['release_error'] = release_error
     else:
         service.logger.info('Released the claim `%s` -> `%s`', current_path, full_path)
         failure['claim_released'] = True
@@ -183,8 +186,8 @@ def _quarantine_one_file(
         out = move_out_of_the_way(conn, run, quarantine_directory, file_name, current_path)
     except Exception:
         quarantine_error = format_exc()
-        service.logger.warning('Could not quarantine `%s` in `%s` -> `%s`', current_path, quarantine_directory,
-            quarantine_error)
+        service.logger.warning('Could not quarantine `%s` in `%s` of `%s` -> `%s`', current_path, quarantine_directory,
+            run.conn_name, quarantine_error)
         failure['quarantine_error'] = error_summary(quarantine_error)
         out = ''
     else:
@@ -277,16 +280,28 @@ def _process_one_file(
         current_path = claim_path
         service.logger.info('Claimed `%s` as `%s`, attempt %s', full_path, claim_path, attempt)
 
-    read_ms = 0
     service_ms = 0
 
-    try:
-        # Download the file to a local spool file, computing its checksum on the way ..
-        run.set_phase(Phase_Reading, file_name)
-        read_start = monotonic()
-        spooled = conn.read_to_spool(current_path)
-        read_ms = elapsed_ms(read_start)
+    # Download the file to a local spool file, computing its checksum on the way. A file that could not be read
+    # never reached the service, so the failure does not count as an attempt and the file stays for the next run.
+    run.set_phase(Phase_Reading, file_name)
+    read_start = monotonic()
 
+    try:
+        spooled = conn.read_to_spool(current_path)
+    except Exception:
+        error = error_summary(format_exc())
+        out.error = error
+        out.status = _status_failed
+        service.logger.warning('Could not read `%s` from `%s`, it is read again in the next run -> %s', full_path,
+            conn_name, error)
+        failure = dict(event_extra)
+        _release_claim(service, conn, conn_name, schedule_name, full_path, current_path, failure)
+        return out
+
+    read_ms = elapsed_ms(read_start)
+
+    try:
         item = FileTransferItem(conn_type, conn_name, schedule_name, directory, file_name, full_path,
             spooled.size, entry.last_modified_iso, spooled.path, schedule['encoding'])
 
@@ -619,10 +634,11 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
 
     except Exception:
         error = format_exc()
-        service.logger.warning('Could not list `%s` in `%s` -> `%s`', directory, conn_name, error)
+        summary = error_summary(error)
+        service.logger.warning('Could not list `%s` in `%s` -> %s', directory, conn_name, summary)
         note_exchanges(run, conn)
         close_run_list_failed(run, phase, error)
-        raise
+        raise JobRunFailed(f'Could not list `{directory}` in `{conn_name}` -> {summary}') from None
 
     # What was said to the server and what it said back is the run's own request and response.
     note_exchanges(run, conn)
