@@ -23,7 +23,7 @@ import pytest
 from live_environment.parts import Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
 from live_environment.scheduler import find_binary, SchedulerProcess
-from live_windows.containers import stop_guests
+from live_windows.containers import release_guests
 from live_windows.session import missing_guest_requirements, open_guests
 from live_windows.settings import Suite, Versions
 
@@ -89,7 +89,8 @@ class _GuestStart:
             raise self.error
 
     def stop(self) -> 'None':
-        """ Closes the connections to the guests and removes every guest, so that none is left running once the session ends.
+        """ Closes the connections to the guests and releases them. Each guest is removed once no other suite
+        of the session uses it, so that none is left running once the session ends.
         """
         self.thread.join()
 
@@ -97,7 +98,7 @@ class _GuestStart:
             handle.close()
 
         guest_versions = list(self.handles)
-        stop_guests(guest_versions)
+        release_guests(guest_versions)
 
 # ################################################################################################################################
 # ################################################################################################################################

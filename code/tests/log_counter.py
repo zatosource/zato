@@ -117,11 +117,22 @@ class ModuleCtx:
     Progress_Lock_Suffix    = '.lock'
 
     # The kinds of the entries of a journal - the start of a log counter, a milestone in the output,
-    # the end of the output and an interrupt
+    # the end of the output, an interrupt and the resumption of a previous run
     Kind_Start       = 's'
     Kind_Milestone   = 'm'
     Kind_End         = 'e'
     Kind_Interrupted = 'i'
+    Kind_Resumed     = 'r'
+
+    # The state file of the resumption of the goals and the identifier of this run of make, which recipe_shell.sh
+    # keeps. A run resumes the previous one when the file names stages that an earlier run completed, and its times
+    # skip those stages, so they do not enter the history.
+    Env_Resume_State_Path = 'Zato_Resume_State_Path'
+    Env_Resume_Run_Id     = 'Zato_Resume_Run_Id'
+    Resume_Done_Entry     = 'done'
+
+    # The weight of the newest run when its times are blended into the history, which the earlier runs share the rest of
+    Progress_Weight = 0.5
 
     # The key of the milestone of the start of a log counter, followed by the number of log counters
     # that the run started before it
@@ -136,6 +147,30 @@ class ModuleCtx:
     Progress_Max     = 99
     Progress_Width   = 2
     Progress_Unknown = ' ?%'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def is_resumed_run() -> 'bool':
+    """ Returns whether this run of make resumes the previous run of its goals, in which case the state file
+    of the resumption names stages that an earlier run completed.
+    """
+    if ModuleCtx.Env_Resume_State_Path not in os.environ:
+        return False
+
+    state_path = os.environ[ModuleCtx.Env_Resume_State_Path]
+    run_id = os.environ[ModuleCtx.Env_Resume_Run_Id]
+
+    if not os.path.exists(state_path):
+        return False
+
+    with open(state_path, encoding='utf8') as state_file:
+        for line in state_file:
+            fields = line.split()
+            if fields[0] == ModuleCtx.Resume_Done_Entry and fields[1] != run_id:
+                return True
+
+    return False
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -181,9 +216,14 @@ class Progress:
             self.load_history()
             start_index = self.count_starts()
 
-            # .. and the start is the first milestone of this log counter.
+            # .. the start is the first milestone of this log counter ..
             self.journal = open(self.journal_path, 'a', encoding='utf8')
             self.reach(ModuleCtx.Kind_Start, f'{ModuleCtx.Start_Key_Prefix}{start_index}', elapsed)
+
+            # .. and a run that resumes the previous one is marked so that its times are not folded.
+            if is_resumed_run():
+                _ = self.journal.write(f'{ModuleCtx.Kind_Resumed}\t{elapsed:.3f}\n')
+                self.journal.flush()
 
 # ################################################################################################################################
 
@@ -201,8 +241,9 @@ class Progress:
 # ################################################################################################################################
 
     def fold(self, journal_path:'str') -> 'None':
-        """ A run that ended on its own replaces the history, so that the tests added or removed since are accounted for.
-        A run that was interrupted or killed updates only the milestones that it reached.
+        """ Blends the times of a previous run into the history. A run that ended on its own keeps only its milestones,
+        so that the tests added or removed since are accounted for. A run that was interrupted or killed updates only
+        the milestones that it reached, and a run that resumed an earlier one is not folded.
         """
         milestones:'dict[str, float]' = {}
         end = 0.0
@@ -222,6 +263,9 @@ class Progress:
                 elif kind == ModuleCtx.Kind_Interrupted:
                     is_interrupted = True
 
+                elif kind == ModuleCtx.Kind_Resumed:
+                    return
+
                 # A milestone that the log counters of a nested make and of the make around it both reached
                 # counts from the first of them
                 else:
@@ -229,20 +273,32 @@ class Progress:
                     if key not in milestones or elapsed < milestones[key]:
                         milestones[key] = elapsed
 
-        if has_end and not is_interrupted:
+        # The first run of the goals is the history as it is ..
+        if not os.path.exists(self.history_path):
+            if not (has_end and not is_interrupted):
+                return
             history = {'total': end, 'milestones': milestones}
 
-        elif os.path.exists(self.history_path):
+        # .. while the runs that follow are blended into it.
+        else:
             with open(self.history_path, encoding='utf8') as history_file:
                 history = json.load(history_file)
 
-            history['milestones'].update(milestones)
+            known = history['milestones']
+            blended = {}
 
-            if milestones:
-                history['total'] = max(history['total'], max(milestones.values()))
+            for key, elapsed in milestones.items():
+                if key in known:
+                    elapsed = self.blend(known[key], elapsed)
+                blended[key] = elapsed
 
-        else:
-            return
+            if has_end and not is_interrupted:
+                history['milestones'] = blended
+                history['total'] = self.blend(history['total'], end)
+            else:
+                known.update(blended)
+                if blended:
+                    history['total'] = max(history['total'], max(blended.values()))
 
         temporary_path = self.history_path + '.' + str(os.getpid())
 
@@ -250,6 +306,14 @@ class Progress:
             json.dump(history, history_file)
 
         os.replace(temporary_path, self.history_path)
+
+# ################################################################################################################################
+
+    def blend(self, previous:'float', current:'float') -> 'float':
+        """ Returns the time of the history with the time of the newest run blended in.
+        """
+        out = previous * (1 - ModuleCtx.Progress_Weight) + current * ModuleCtx.Progress_Weight
+        return out
 
 # ################################################################################################################################
 

@@ -29,7 +29,7 @@ from live_windows.share_client import ShareClient
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict, callable_, strlist
+    from zato.common.typing_ import anydict, callable_, strintdict, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,6 +62,12 @@ class ModuleCtx:
     Transport_Logger = 'smbprotocol.transport'
     Receive_Thread_Prefix = 'msg_worker-'
     Peer_Reset_Message = 'socket aborted by peer'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# How many suites of this process use each guest, by the version of the guest
+_guest_users:'strintdict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -475,7 +481,32 @@ def acquire_guests(versions:'strlist') -> 'tuple[guestlist, strlist]':
 
     write_state(out)
 
+    # Each guest is now used by one more suite of this process
+    for guest in out:
+        if guest.version not in _guest_users:
+            _guest_users[guest.version] = 0
+        _guest_users[guest.version] += 1
+
     return out, started_versions
+
+# ################################################################################################################################
+
+def release_guests(versions:'strlist') -> 'None':
+    """ Releases the guests that a suite of this process acquired and removes those that no other suite of the process
+    uses any longer. The suites of one pytest session share the guests, and a guest is removed only after the server
+    of each suite that polls it stopped.
+    """
+    unused:'strlist' = []
+
+    for version in versions:
+        _guest_users[version] -= 1
+
+        if not _guest_users[version]:
+            del _guest_users[version]
+            unused.append(version)
+
+    if unused:
+        stop_guests(unused)
 
 # ################################################################################################################################
 

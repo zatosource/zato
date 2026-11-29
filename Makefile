@@ -1,6 +1,6 @@
 .PHONY: build install clean default \
 	server-build ipc-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build mq-client \
-	server-clean ipc-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune \
+	server-clean ipc-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune runner-lower-guard \
 	server-install ipc-install scheduler-install ha-node-install io-install common-core-install pg-wire-install queue-bridge-install \
 	health-install health-build health-clean \
 	ruff pyright pyright-all test-lint test-static test-static-python test-static-rust test-static-js \
@@ -150,45 +150,60 @@ default: dev
 build: common-core-build pg-wire-build server-build ipc-build scheduler-build ha-node-build io-build queue-bridge-build
 # build: ... fhir-rust-build  # FHIR commented out for now
 
-server-build: rust-target-prune
+# A test runner mounts the home directory with an overlay whose lower directory is the directory of the host.
+# The kernel does not support changes to the lower directory of a mounted overlay, and a runner that has one
+# replaced under it no longer finds the files of the new artifacts, so on the host the targets that replace
+# the installed Rust artifacts stop while a runner is running. A runner sets Zato_Runner_Overlay_Dirs,
+# and the artifacts that it builds are written to the upper directory of its overlay.
+# A host without Docker, such as the build of the Zato image, has no runners.
+runner-lower-guard:
+ifndef Zato_Runner_Overlay_Dirs
+	@runners=$$(docker ps --filter name=^zato-runner- --format '{{.Names}}' 2>/dev/null | tr '\n' ' '); \
+	if [ -n "$$runners" ]; then \
+		echo ">>> The installed Rust artifacts cannot be replaced while these test runners are running: $$runners" >&2; \
+		exit 1; \
+	fi
+endif
+
+server-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building server"
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
 	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml
 
-ipc-build: rust-target-prune
+ipc-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building the shared memory region of the server"
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
 	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_ipc_core/Cargo.toml
 
-scheduler-build: rust-target-prune
+scheduler-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building scheduler"
 	$(LOAD_CARGO_ENV) && \
 	cargo build --release --manifest-path $(ZATO_RUST)/zato_scheduler_core/Cargo.toml --bin _zato_scheduler && \
 	rm -f $(CURDIR)/code/bin/_zato_scheduler && \
 	cp $(ZATO_RUST_TARGET)/release/_zato_scheduler $(CURDIR)/code/bin/_zato_scheduler
 
-ha-node-build: rust-target-prune
+ha-node-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building the active-standby node"
 	$(LOAD_CARGO_ENV) && \
 	cargo build --release --manifest-path $(ZATO_RUST)/zato_ha_core/Cargo.toml --bin _zato_ha_node && \
 	rm -f $(CURDIR)/code/bin/_zato_ha_node && \
 	cp $(ZATO_RUST_TARGET)/release/_zato_ha_node $(CURDIR)/code/bin/_zato_ha_node
 
-io-build: rust-target-prune
+io-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building I/O"
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
 	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_input_output/Cargo.toml
 
-common-core-build: rust-target-prune
+common-core-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building common-core"
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
 	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml
 
-pg-wire-build: rust-target-prune
+pg-wire-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building pg-wire"
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
@@ -209,7 +224,7 @@ mq-client:
 		fi; \
 	fi
 
-queue-bridge-build: rust-target-prune mq-client
+queue-bridge-build: runner-lower-guard rust-target-prune mq-client
 	@echo ">>> Building queue-bridge"
 	$(LOAD_CARGO_ENV) && \
 	MQ_HOME=$(MQ_CLIENT_DIR) \
