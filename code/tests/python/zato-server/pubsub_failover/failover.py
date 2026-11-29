@@ -30,6 +30,7 @@ from zato.common.test.container_output import follow_container_output, has_exite
 from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_database import connect, get_runtime_dir
 from zato.common.typing_ import cast_
+from zato_container import Image_Name
 from zato_links.finder import get_link_directories
 
 # ################################################################################################################################
@@ -50,7 +51,7 @@ logger = logging.getLogger('zato.test.pubsub_failover')
 # ################################################################################################################################
 
 # The image the servers run in and the tree that is mounted into it under its own path.
-_runtime_image = 'zato-test-runtime:latest'
+_runtime_image = Image_Name
 _repository_dir = os.environ['ZATO_TEST_BASE_DIR']
 
 # The name of the server of a quickstart environment.

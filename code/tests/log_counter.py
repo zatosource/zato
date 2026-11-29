@@ -12,7 +12,7 @@ import re
 import signal
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -81,6 +81,7 @@ class ModuleCtx:
 
     Color_Error   = '\033[31m'
     Color_Warning = '\033[33m'
+    Color_Neutral = '\033[97m'
     Color_Reset   = '\033[0m'
 
     # Set by recipe_shell.sh when the console of the outermost recipe line is a terminal, so that a line whose output
@@ -185,7 +186,8 @@ class LogCounter:
 
             fd_dir = os.path.join(ModuleCtx.Proc_Dir, name, 'fd')
 
-            # A process may exit at any point between the listing of the processes and the signal ..
+            # A process may exit at any point between the listing of the processes and the signal,
+            # and one of another user, such as the init process of a container, cannot be inspected or signaled ..
             try:
                 if os.getpgid(pid) != process_group:
                     continue
@@ -196,7 +198,7 @@ class LogCounter:
                 if pipe in targets:
                     os.kill(pid, signal.SIGKILL)
 
-            except (ProcessLookupError, FileNotFoundError):
+            except (ProcessLookupError, FileNotFoundError, PermissionError):
                 continue
 
 # ################################################################################################################################
@@ -268,17 +270,36 @@ class LogCounter:
     def get_prefix(self, use_color:'bool') -> 'str':
         errors   = str(self.error_count).zfill(ModuleCtx.Count_Width)
         warnings = str(self.warning_count).zfill(ModuleCtx.Count_Width)
+        goals    = self.invocation_goals
 
+        # The time since the user invoked make, in hours, minutes and seconds with their fractions, follows the counts,
+        # and the goals of that invocation follow the time ..
+        elapsed_seconds = time.time() - self.invocation_start
+        hours, remainder = divmod(int(elapsed_seconds), 3600)
+        minutes = remainder // 60
+        seconds = elapsed_seconds - hours * 3600 - minutes * 60
+        elapsed = f'{hours:02}:{minutes:02}:{seconds:07.4f}'
+
+        # .. each in the neutral color, except that the counts above zero and the goals take the color
+        # of the most severe count above zero.
         if use_color:
-            if self.error_count:
-                errors = f'{ModuleCtx.Color_Error}{errors}{ModuleCtx.Color_Reset}'
+            neutral = ModuleCtx.Color_Neutral
+            goals_color = ModuleCtx.Color_Neutral
+
             if self.warning_count:
-                warnings = f'{ModuleCtx.Color_Warning}{warnings}{ModuleCtx.Color_Reset}'
+                warnings = f'{ModuleCtx.Color_Warning}{warnings}{ModuleCtx.Color_Neutral}'
+                goals_color = ModuleCtx.Color_Warning
 
-        # The time since the user invoked make, in whole seconds, and the goals of that invocation follow the counts
-        elapsed = timedelta(seconds=int(time.time() - self.invocation_start))
+            if self.error_count:
+                errors = f'{ModuleCtx.Color_Error}{errors}{ModuleCtx.Color_Neutral}'
+                goals_color = ModuleCtx.Color_Error
 
-        out = f'{errors}-{warnings} {elapsed} {self.invocation_goals}'
+            reset = ModuleCtx.Color_Reset
+            out = f'{neutral}{errors}-{warnings} {elapsed} {goals_color}{goals}{reset}'
+
+        else:
+            out = f'{errors}-{warnings} {elapsed} {goals}'
+
         return out
 
 # ################################################################################################################################

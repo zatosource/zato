@@ -20,6 +20,7 @@ from redis import Redis
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.test.process_util import kill_process_tree
 from zato.common.typing_ import cast_
 from zato.common.test.reservation import reserve_port
@@ -124,6 +125,9 @@ class SchedulerProcess:
         # Every line the binary printed, for a failing run to read back.
         self.output_lines:'strlist' = []
 
+        # The fragments of the lines that the tests expect the binary to print, such as the warnings of a job that times out
+        self.expected_records:'strlist' = []
+
 # ################################################################################################################################
 
     def server_environment(self) -> 'strstrdict':
@@ -144,7 +148,11 @@ class SchedulerProcess:
         for line in iter(process.stdout.readline, b''):
             text = line.decode('utf8', errors='replace').rstrip()
             self.output_lines.append(text)
-            print(f'[SCHEDULER] {text}')
+
+            if any(record in text for record in self.expected_records):
+                print(f'[SCHEDULER] {Expected_Record_Marker} {text}')
+            else:
+                print(f'[SCHEDULER] {text}')
 
 # ################################################################################################################################
 

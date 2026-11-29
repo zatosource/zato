@@ -59,6 +59,7 @@ class TestAPIPortalSecurityInactiveInvisible:
 
         _ = edit_channel_by_name(page, base_url, Service_Untyped, {
             'security': f'Basic Auth/{definition["name"]}',
+            'is_active': True,
         })
 
         # .. the user sees the endpoint while the channel is active ..

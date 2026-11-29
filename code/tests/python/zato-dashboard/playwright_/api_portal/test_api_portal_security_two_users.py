@@ -58,10 +58,12 @@ class TestAPIPortalSecurityTwoUsers:
 
         _ = edit_channel_by_name(page, base_url, Service_Typed, {
             'security': f'Basic Auth/{definition_a["name"]}',
+            'is_active': True,
         })
 
         _ = edit_channel_by_name(page, base_url, Service_Untyped, {
             'security': f'Basic Auth/{definition_b["name"]}',
+            'is_active': True,
         })
 
         # .. user A's document has only A's path and only A's schemas ..
@@ -80,8 +82,8 @@ class TestAPIPortalSecurityTwoUsers:
         json_text = dumps(spec)
         yaml_text = page.request.get(portal_url + Spec_YAML_Path).text()
 
-        assert Path_Untyped not in json_text, f'User B\'s path appeared in user A\'s JSON document'
-        assert Path_Untyped not in yaml_text, f'User B\'s path appeared in user A\'s YAML document'
+        assert Path_Untyped not in json_text, 'User B\'s path appeared in user A\'s JSON document'
+        assert Path_Untyped not in yaml_text, 'User B\'s path appeared in user A\'s YAML document'
 
         # Now the same the other way around - user B's document has only B's path
         # and no schemas at all, because the untyped endpoint references no models ..

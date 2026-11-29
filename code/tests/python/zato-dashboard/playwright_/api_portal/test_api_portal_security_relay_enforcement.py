@@ -18,7 +18,7 @@ from zato.common.crypto.api import CryptoManager
 from zato.common.test.playwright_pubsub import create_basic_auth
 
 from api_portal_lib import portal_login, edit_channel_by_name, relay_invoke, spec_paths, wait_for_spec, \
-    Path_Methods, Path_Typed, Path_Untyped, Service_Typed
+    Path_Methods, Path_Typed, Path_Untyped, Service_Methods, Service_Typed
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,6 +64,16 @@ class TestAPIPortalSecurityRelayEnforcement:
 
         _ = edit_channel_by_name(page, base_url, Service_Typed, {
             'security': f'Basic Auth/{definition["name"]}',
+            'is_active': True,
+        })
+
+        # .. the multi-method endpoint is active and granted to another caller,
+        # while the untyped one stays inactive, as the channels file defines it ..
+        definition_other = create_basic_auth(page, base_url, _Test_Name_Prefix, 'relay-other')
+
+        _ = edit_channel_by_name(page, base_url, Service_Methods, {
+            'security': f'Basic Auth/{definition_other["name"]}',
+            'is_active': True,
         })
 
         portal_login(page, portal_url, definition['username'], definition['password'])

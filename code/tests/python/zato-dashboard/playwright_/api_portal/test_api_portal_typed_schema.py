@@ -81,11 +81,11 @@ class TestAPIPortalTypedSchema:
         base_url = zato_dashboard['dashboard_url']
         portal_url = zato_dashboard['portal_url']
 
-        # Create a Basic Auth definition and grant it the typed endpoint,
-        # which is already active from the earlier activation ..
+        # Create a Basic Auth definition, activate the typed channel and grant the definition its endpoint ..
         definition = create_basic_auth(page, base_url, _Test_Name_Prefix, 'schema')
 
         _ = edit_channel_by_name(page, base_url, Service_Typed, {
+            'is_active': True,
             'security': f'Basic Auth/{definition["name"]}',
         })
 

@@ -28,6 +28,7 @@ from zato.common.test.conftest_base_pubsub import find_free_port, patch_server_c
 from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, start_pubsub_database, stop_pubsub_database
 from zato.common.test.receiver import WebhookReceiver
 from zato.common.test.reservation import reserve_container_name
+from zato_container import build_image
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -141,6 +142,9 @@ def crash_env() -> 'any_':
 def _environment() -> 'any_':
     """ Builds the pair of servers on a database of the mode of the session and removes everything afterwards.
     """
+    # The image of the containers takes only as long to build as the layers that changed since the previous build ..
+    build_image()
+
     database = start_pubsub_database('failover', get_db_mode())
 
     state_a = SessionState('zato.test.pubsub_failover.a', 'server-logs-failover-a.txt')

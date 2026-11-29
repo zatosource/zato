@@ -24,7 +24,11 @@ from urllib.request import Request, urlopen
 # pytest
 import pytest
 
+# PyYAML
+import yaml
+
 # Zato
+from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.crypto.api import CryptoManager
 from zato.common.json_internal import dumps, loads
 from zato.common.test.process_util import kill_process_tree
@@ -40,7 +44,8 @@ from process_output import ModuleCtx as Process_Output_Ctx, stream_output
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist, strlist
+    from client import ZatoClient
+    from zato.common.typing_ import any_, anydict, anylist, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,31 +70,11 @@ _Missing_Wait_Time = '15'
 # The channels the suite's tests operate on, inactive except for the prestarted one
 _Channels_File = os.path.join(os.path.dirname(__file__), 'fixtures', 'channels.yaml')
 
-# The tests build on one another's environment state - the channels are activated and secured one by one,
-# and finally mutated by hot-deployments, which is why the modules must run in this exact order,
-# never the alphabetical one.
-_Module_Order = [
-    'test_api_portal_activation_access',
-    'test_api_portal_admin_view',
-    'test_api_portal_untyped_schema',
-    'test_api_portal_methods',
-    'test_api_portal_typed_schema',
-    'test_api_portal_signin_types',
-    'test_api_portal_contract_diffing',
-    'test_api_portal_security_no_session',
-    'test_api_portal_security_bad_credentials',
-    'test_api_portal_security_two_users',
-    'test_api_portal_security_no_grants',
-    'test_api_portal_security_inactive_invisible',
-    'test_api_portal_security_relay_enforcement',
-    'test_api_portal_security_logout',
-    'test_api_portal_security_spec_optout',
-    'test_api_portal_security_default_posture',
-    'test_api_portal_deprecated',
-    'test_api_portal_apikey_edit',
-    'test_api_portal_typed_values',
-    'test_api_portal_concurrent_invoke',
-]
+# A channel without is_active in the channels file is created active, the same as enmasse creates it
+_Default_Is_Active = True
+
+# The server reports each endpoint that the reset of the channels removes from its document as a breaking change
+_Reset_Expected_Record = 'OpenAPI breaking change:'
 
 # Every process spawned by the fixture registers here so the atexit hook below can kill
 # them all even if Ctrl-C arrives in the middle of setup, before the fixture's own teardown runs.
@@ -107,54 +92,14 @@ _ = atexit.register(_cleanup_at_exit)
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _module_rank(item:'any_') -> 'int':
-    """ Returns the position of a test item's module in the declared module order,
-    with modules outside the list sorting after all the declared ones.
+def _load_channel_baseline() -> 'anylist':
+    """ Returns the channels of the suite as the channels file defines them.
     """
-    module_path = str(item.fspath)
-    file_name = os.path.basename(module_path)
-    module_name = os.path.splitext(file_name)[0]
+    with open(_Channels_File, encoding='utf-8') as channels_file:
+        config = yaml.safe_load(channels_file)
 
-    if module_name in _Module_Order:
-        out = _Module_Order.index(module_name)
-    else:
-        out = len(_Module_Order)
-
+    out = config['channel_rest']
     return out
-
-# ################################################################################################################################
-
-def pytest_collection_modifyitems(config:'any_', items:'anylist') -> 'None':
-    """ Reorders this directory's tests to follow the suite's state buildup instead of the file name
-    order, leaving the tests from all the other directories exactly where they were collected.
-    """
-    suite_dir = os.path.dirname(__file__)
-
-    # Find this suite's items and remember where the first one was collected ..
-    suite_items = []
-    insert_at = 0
-
-    for index, item in enumerate(items):
-        item_dir = os.path.dirname(str(item.fspath))
-        if item_dir == suite_dir:
-            if not suite_items:
-                insert_at = index
-            suite_items.append(item)
-
-    if not suite_items:
-        return
-
-    # .. sort them by the declared module order, keeping the in-module order stable ..
-    suite_items.sort(key=_module_rank)
-
-    # .. and put them back, as one block, where the first of them originally sat.
-    remaining = []
-
-    for item in items:
-        if item not in suite_items:
-            remaining.append(item)
-
-    items[:] = remaining[:insert_at] + suite_items + remaining[insert_at:]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -500,6 +445,56 @@ def _run_zato_dashboard() -> 'any_':
         logger.info('[TEARDOWN] Keeping temporary directory for debugging: %s', temporary_dir)
     elif os.path.isdir(temporary_dir):
         shutil.rmtree(temporary_dir, ignore_errors=True)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.fixture(autouse=True)
+def channel_baseline(api_client:'ZatoClient', zato_dashboard:'anydict') -> 'any_':
+    """ Returns each channel of the suite to its definition in the channels file before each test, without security,
+    so that no test depends on the state of the channels that another test left behind.
+    """
+    expected_records:'strlist' = zato_dashboard['expected_records']
+
+    # The output of the processes is read in the background, so the breaking changes of the reset
+    # remain expected for the duration of the test, whose own ones the check of the log files still reports ..
+    expected_records.append(_Reset_Expected_Record)
+
+    for channel in _load_channel_baseline():
+
+        if 'is_active' in channel:
+            is_active = channel['is_active']
+        else:
+            is_active = _Default_Is_Active
+
+        current = api_client.invoke('zato.http-soap.get', {'name': channel['name']})
+
+        # .. an edit without a security_id leaves the channel without security ..
+        _ = api_client.invoke('zato.http-soap.edit', {
+            'id': current['id'],
+            'name': channel['name'],
+            'url_path': channel['url_path'],
+            'connection': CONNECTION.CHANNEL,
+            'transport': URL_TYPE.PLAIN_HTTP,
+            'service': channel['service'],
+            'data_format': channel['data_format'],
+            'is_active': is_active,
+            'should_include_in_openapi': channel['should_include_in_openapi'],
+        })
+
+    yield
+
+    expected_records.remove(_Reset_Expected_Record)
+
+# ################################################################################################################################
+
+@pytest.fixture
+def checked_log_dirs(checked_log_dirs:'anylist', channel_baseline:'None') -> 'anylist':
+    """ The log directories of the parent, provided only after the reset of the channels, so that the check
+    of the log files after a test begins where the reset ended, and its breaking changes are not attributed to the test.
+    """
+    out = checked_log_dirs
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

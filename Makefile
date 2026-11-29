@@ -70,6 +70,9 @@ SITE_PACKAGES := $(shell $(CURDIR)/code/bin/python -c "import sysconfig; print(s
 
 ZATO_PY := $(CURDIR)/code/bin/python
 
+# Tests and their subprocesses resolve the zato command of this repository from PATH
+export PATH := $(CURDIR)/code/bin:$(PATH)
+
 # The venv linters qa-reqs-install provides, pinned in code/qa-requirements.txt
 RUFF := $(CURDIR)/code/bin/ruff
 PYRIGHT := $(CURDIR)/code/bin/pyright

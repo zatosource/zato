@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 _Removed_Field_Line      = '    total_value:   int\n'
 _Removed_Assignment_Line = '        out.total_value = 10_000\n'
 
+# The output field that the new version removes and the schema of the output that carries it
+_Removed_Field   = 'total_value'
+_Contract_Schema = 'ContractResponse'
+
 # The exact warning the rebuild after the deployment must produce
 _Expected_Change = 'OpenAPI breaking change: response field removed: total_value in POST ' + Path_Diffing
 
@@ -85,11 +89,23 @@ class TestAPIPortalContractDiffing:
         logs_dir = os.path.join(server_dir, 'logs')
         offsets = snapshot_log_offsets(logs_dir)
 
-        redeploy_fixture_services(server_dir, source)
+        try:
+            redeploy_fixture_services(server_dir, source)
 
-        # .. and the rebuild after the deployment reports the removed field as a warning.
-        line = wait_for_log_line(logs_dir, offsets, _Expected_Change)
-        assert ' - WARNING - ' in line, f'Expected a WARNING line, got: {line}'
+            # .. the rebuild after the deployment reports the removed field as a warning ..
+            line = wait_for_log_line(logs_dir, offsets, _Expected_Change)
+            assert ' - WARNING - ' in line, f'Expected a WARNING line, got: {line}'
+
+        # .. and the original module is deployed again, so that the services match their fixture for the other tests.
+        finally:
+
+            def has_removed_field(spec:'anydict') -> 'bool':
+                properties = spec['components']['schemas'][_Contract_Schema]['properties']
+                out = _Removed_Field in properties
+                return out
+
+            redeploy_fixture_services(server_dir, read_fixture_services_source())
+            _ = wait_for_spec(page, portal_url, has_removed_field)
 
 # ################################################################################################################################
 # ################################################################################################################################
