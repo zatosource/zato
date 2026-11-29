@@ -184,9 +184,15 @@ def collect_channel_silence_facts(engine:'Engine', now:'datetime', expected_name
     for row_source, row_object_name, newest in rows:
 
         silent = now - newest
+        silent_seconds = int(silent.total_seconds())
+
+        # A request that arrived after the moment of this evaluation, or one that a server with a clock ahead
+        # of this one recorded, means that the channel is not silent
+        if silent_seconds < 0:
+            silent_seconds = 0
 
         fact = new_fact(row_source, row_object_name)
-        fact['silent_seconds'] = int(silent.total_seconds())
+        fact['silent_seconds'] = silent_seconds
 
         out.append(fact)
 

@@ -3,10 +3,16 @@
 # The directory of this file, which every Makefile that includes it runs its tests through
 Zato_Tests_Dir := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 
+# The goals that only manage the state of test runs and run no tests, for which the checks below are not performed
+# and whose lines neither resume a previous run nor record failures
+Zato_Test_State_Goals := test-clear% test-runner-prune
+
 # Each recipe line runs under bash with pipefail through recipe_shell.sh, which records a line that fails
 # in /tmp/zato-test-failures.txt with its target. Make expands .SHELLFLAGS for each line, with the target in $@.
+ifneq ($(filter-out $(Zato_Test_State_Goals),$(or $(MAKECMDGOALS),default)),)
 SHELL := $(Zato_Tests_Dir)/recipe_shell.sh
 .SHELLFLAGS = --target=$@ -o pipefail -c
+endif
 
 # The test targets that make was asked for, which tells recipe_shell.sh that the lines it runs belong to a test run
 export Zato_Test_Goal := $(strip $(filter test%,$(MAKECMDGOALS)) $(Zato_Test_Goal))
@@ -44,9 +50,6 @@ zato-check:
 # of its overlays, one subdirectory per run
 Zato_Runner_Logs_Root  := /tmp/zato-runs
 Zato_Runner_State_Root := /var/tmp/zato-runs
-
-# The goals that only manage the state of test runs and run no tests, for which the checks below are not performed
-Zato_Test_State_Goals := test-clear% test-runner-prune
 
 ifneq ($(filter-out $(Zato_Test_State_Goals),$(filter test%,$(MAKECMDGOALS))),)
 ifndef Zato_Check_Done
