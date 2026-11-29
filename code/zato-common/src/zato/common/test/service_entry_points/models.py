@@ -16,7 +16,7 @@ from datetime import date, datetime
 
 # Zato
 from zato.common.marshal_.api import Model
-from zato.common.typing_ import list_, strnone
+from zato.common.typing_ import cast_, list_, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -113,8 +113,9 @@ def snapshot(value:'any_') -> 'any_':
     """
     if isinstance(value, Model):
         model_fields = {}
+        dataclass_value = cast_('any_', value)
 
-        for field in fields(value):
+        for field in fields(dataclass_value):
             field_value = getattr(value, field.name)
             model_fields[field.name] = snapshot(field_value)
 

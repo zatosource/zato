@@ -31,7 +31,6 @@ from zato.server.connection.http_soap.channel import logger as channel_logger, R
     SOAP_Max_Body_Size
 from zato.server.connection.http_soap.channel_soap import build_soap_fault_response, build_soap_response, \
     logger as soap_logger, parse_soap_request, resolve_soap_payload
-from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -799,7 +798,7 @@ class BodySizeTestCase(unittest.TestCase):
         with self.assertRaises(BadRequest) as ctx:
             self._check(payload, _make_channel_item())
 
-        self.assertNotIn(str(SOAP_Max_Body_Size), cast_('any_', ctx.exception.msg))
+        self.assertNotIn(str(SOAP_Max_Body_Size), ctx.exception.msg)
 
 # ################################################################################################################################
 
