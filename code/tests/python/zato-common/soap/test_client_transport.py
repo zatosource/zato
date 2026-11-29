@@ -36,6 +36,7 @@ from zato.common.soap.ebxml import EbXMLInfo
 from zato.common.soap.envelope import attach_body, build_envelope
 from zato.common.soap.message import SOAPMessage
 from zato.common.soap.security.wss import Mode
+from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import cast_
 from zato.common.util.xml_.mime_ import new_content_id, Part
 from zato.common.util.xml_.xmlsec import canonicalize_inclusive, decode_base64, digest_bytes
@@ -611,7 +612,10 @@ class TestResponseCharset:
 
         config = {'address': soap_server.url('/bad-charset'), 'soap_version': SOAPVersion.V12}
         client = SOAPClient(config)
-        response = client.invoke('op', _cdc_message())
+
+        with expected_records('zato', ('Ignoring unknown response charset',)):
+            response = client.invoke('op', _cdc_message())
+
         client.close()
 
         assert response.opResponse.status == 'ok'

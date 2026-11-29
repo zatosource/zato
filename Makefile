@@ -296,7 +296,7 @@ Zato_Server_Dir ?= $(HOME)/env/qs-1/server1
 Zato_File_Listener_Observer ?= inotify
 
 listener:
-	py $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_Server_Dir)/pickup/incoming/services/ --observer $(Zato_File_Listener_Observer)
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_Server_Dir)/pickup/incoming/services/ --observer $(Zato_File_Listener_Observer)
 
 # The name the Docker image's entrypoint invokes
 file-pickup-listener: listener
@@ -306,7 +306,7 @@ Zato_TLS_Material_Dir ?= /opt/hot-deploy/ssl
 
 # Reports changed TLS material to the server, which refreshes the outgoing connections that read it
 tls-material-listener:
-	py $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_TLS_Material_Dir) --tls-material --observer $(Zato_File_Listener_Observer)
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_TLS_Material_Dir) --tls-material --observer $(Zato_File_Listener_Observer)
 
 haproxy:
 	@mkdir -p $(HAPROXY_DEV_DIR)
@@ -367,7 +367,7 @@ install:
 	fi
 
 install-deps: ## Install the test dependencies - the Sysbox runtime of the test runner.
-	$(CURDIR)/code/tests/runner/install-sysbox.sh
+	$(Zato_Test_Runner_Root)/install-sysbox.sh
 
 install-fhir-converter: ## Build the C-CDA to FHIR converter from source and install it next to the Python binary.
 	$(CURDIR)/../../zato-docker/build-scripts/08d-install-fhir-converter.sh $(CURDIR)/code/bin/fhir-converter
@@ -580,7 +580,7 @@ help:
 # ############################################################################
 
 update:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/updates_cli.py
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/updates_cli.py
 
 cron-update:
 	/opt/zato/current/bin/py $(CURDIR)/code/zato-common/src/zato/common/util/updates_cron.py
@@ -592,19 +592,19 @@ analytics: ## Aggregate new audit log events into the analytics store.
 	$(CURDIR)/code/bin/zato analytics rollup --verbose
 
 stop-server:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py stop-server
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py stop-server
 
 restart-server-with-scheduler:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-server
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-server
 
 restart-server:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-server
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-server
 
 stop-dashboard:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py stop-dashboard
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py stop-dashboard
 
 restart-dashboard:
-	py $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-dashboard
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-dashboard
 
 # ############################################################################
 # Test targets
@@ -620,7 +620,7 @@ COSMIC_RAY_EXEC := $(CURDIR)/code/tests/rust/cosmic-ray/exec_with_progress.py
 
 test-server: ## Server unit and integration tests.
 	$(Zato_Log_Reset)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) \
 		$(CURDIR)/code/zato-common/test/zato/common/marshall_/ \
 		$(CURDIR)/code/tests/python/zato-server/marshall/ \
 		$(CURDIR)/code/tests/python/zato-server/config_store/ \
@@ -1982,12 +1982,13 @@ test-audit-log: ## Audit log tests against live PostgreSQL, plain and TLS, plus 
 		$(CURDIR)/code/tests/python/zato-common/audit_log/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_audit_log \
 		$(PYTEST_ARGS) $(Zato_Log)
-# Each of these suites patches gevent in its conftest and runs in a pytest process of its own
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+# Each of these suites patches gevent in its conftest and runs in a pytest process of its own, patched before
+# the first import, so that no module holds the unpatched threading classes, whose threads gevent never ends
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) \
 		$(CURDIR)/code/tests/python/zato-common/audit_log_read/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_audit_log_read -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) \
 		$(CURDIR)/code/tests/python/zato-common/audit_log_write/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_audit_log_write -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
@@ -2235,7 +2236,7 @@ test-common: ## Common library tests.
 	$(Zato_Log_Reset)
 	-$(MAKE) test-pg-wire-rust
 	-$(MAKE) -C $(CURDIR)/code/zato-common test $(Zato_Log)
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest $(CURDIR)/code/tests/python/zato-common/common_db/ \
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) $(CURDIR)/code/tests/python/zato-common/common_db/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_common_db -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest $(CURDIR)/code/tests/python/zato-common/reservation/ \
@@ -2247,8 +2248,9 @@ test-common: ## Common library tests.
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest $(CURDIR)/code/tests/python/zato-common/local_postgresql/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_local_postgresql \
 		$(PYTEST_ARGS) $(Zato_Log)
-# The suite of the PostgreSQL driver patches gevent in its conftest and runs in a pytest process of its own
-	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+# The suite of the PostgreSQL driver patches gevent in its conftest and runs in a pytest process of its own,
+# patched before the first import
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) \
 		$(CURDIR)/code/tests/python/zato-common/pg8000_wire/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pg8000_wire -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)

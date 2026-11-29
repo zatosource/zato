@@ -11,7 +11,8 @@ import os
 import re
 import signal
 import sys
-from datetime import datetime
+import time
+from datetime import datetime, timedelta
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -86,6 +87,11 @@ class ModuleCtx:
     # it captures through a pipe, such as a nested make, still writes to the console in color
     Env_Console_Is_Terminal = 'Zato_Test_Console_Is_Terminal'
 
+    # Set by the GNUmakefile in the run of make that the user invoked - when that run started, in seconds
+    # since the epoch, and its goals, both written in front of each line
+    Env_Invocation_Start = 'Zato_Test_Invocation_Start'
+    Env_Invocation_Goals = 'Zato_Test_Invocation_Goals'
+
     # The file, next to the log file, that holds the counts across the recipe lines of one target
     Counts_Suffix = '.counts'
 
@@ -115,6 +121,9 @@ class LogCounter:
         self.previous_is_record  = False
         self.in_warnings_summary = False
         self.is_chained          = False
+
+        self.invocation_start = float(os.environ[ModuleCtx.Env_Invocation_Start])
+        self.invocation_goals = os.environ[ModuleCtx.Env_Invocation_Goals]
 
         self.is_console_open = True
         self.use_color       = sys.stdout.isatty()
@@ -266,7 +275,10 @@ class LogCounter:
             if self.warning_count:
                 warnings = f'{ModuleCtx.Color_Warning}{warnings}{ModuleCtx.Color_Reset}'
 
-        out = f'{errors}-{warnings}'
+        # The time since the user invoked make, in whole seconds, and the goals of that invocation follow the counts
+        elapsed = timedelta(seconds=int(time.time() - self.invocation_start))
+
+        out = f'{errors}-{warnings} {elapsed} {self.invocation_goals}'
         return out
 
 # ################################################################################################################################
