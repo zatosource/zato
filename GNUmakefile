@@ -2,14 +2,10 @@
 # a run of make whose goals include a test goal runs in a test runner container of its own, and every other run of make,
 # including each run inside a runner, reads the Makefile.
 
-# The start of the run of make that the user invoked and its goals joined with a plus sign, which the nested runs of make
-# and the runner container inherit, and which code/tests/log_counter.py writes in front of each line of output
-Zato_Empty :=
-Zato_Space := $(Zato_Empty) $(Zato_Empty)
-
+# The start of the run of make that the user invoked, which the nested runs of make and the runner container inherit,
+# and from which code/tests/log_counter.py counts the time that it writes in front of each line of output
 ifndef Zato_Test_Invocation_Start
 export Zato_Test_Invocation_Start := $(shell date +%s.%N)
-export Zato_Test_Invocation_Goals = $(subst $(Zato_Space),+,$(or $(strip $(MAKECMDGOALS)),$(.DEFAULT_GOAL)))
 endif
 
 ifdef Zato_Test_Runner_Root

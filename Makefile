@@ -1824,7 +1824,18 @@ test-salesforce: ## Salesforce connection tests - a live Zato server against a s
 		$(Zato_Log)
 	$(Zato_Target_Status)
 
-test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections, the enmasse import and export of MLLP and FHIR connections, other languages and volume. The Dashboard views of MLLP channels are tested by test-ui.
+# The suites of test-hl7, each in a target of its own. They share no state - each pytest process has a database,
+# temporary directories, Redis stream prefixes and ports of its own - so test-hl7 runs all of them at once.
+Zato_Test_HL7_Targets := test-hl7-parsing test-hl7-fhir test-hl7-enmasse test-hl7-mllp-channels test-hl7-mllp-integration \
+	test-hl7-outconns test-hl7-languages test-hl7-volume
+
+.PHONY: $(Zato_Test_HL7_Targets)
+
+test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections, the enmasse import and export of MLLP and FHIR connections, other languages and volume, with the suites running in parallel. The Dashboard views of MLLP channels are tested by test-ui.
+	$(Zato_Log_Reset)
+	$(MAKE) --no-print-directory -j $(words $(Zato_Test_HL7_Targets)) $(Zato_Test_HL7_Targets) 2>&1 | tee -a /tmp/logs-$@.txt
+
+test-hl7-parsing: ## HL7 parsing, serialization, audit, feeds and the state of channels.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/mllp/ \
@@ -1834,6 +1845,19 @@ test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections
 		--ignore=$(CURDIR)/code/tests/python/zato-common/mllp/fuzz \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7 -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-fhir: ## HL7 FHIR resources and their display.
+	$(Zato_Log_Reset)
+	-$(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-common/hl7_fhir/ \
+		$(CURDIR)/code/tests/python/zato-common/fhir_display/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_fhir -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-enmasse: ## The enmasse import and export of MLLP channels and of outgoing FHIR and MLLP connections.
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/importers/test_importer_enmasse_channel_mllp.py \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/importers/test_importer_enmasse_outgoing_fhir.py \
@@ -1845,33 +1869,51 @@ test-hl7: ## Every HL7 test - parsing, FHIR, MLLP channels, outgoing connections
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/test_enmasse_tls_outgoing_mllp.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_enmasse -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-mllp-channels: ## MLLP channels in the test process.
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/mllp_channels/ \
-		$(CURDIR)/code/tests/python/zato-server/mllp_integration/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_mllp_channels -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-mllp-integration: ## MLLP channels and connections of a live server.
+	$(Zato_Log_Reset)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-server/mllp_integration/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_mllp_integration -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-outconns: ## Outgoing MLLP connections to third-party HL7 systems.
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) \
 	Zato_Test_HL7_Outconn_Third_Party=1 \
 	$(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/mllp_outconn_third_party/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_mllp_outconns -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-languages: ## MLLP clients in other programming languages.
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) \
 	Zato_Test_HL7_Languages=1 \
 	$(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/mllp_languages/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_languages -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-hl7-volume: ## MLLP volume against a live server.
+	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) \
 	Zato_Test_HL7_Volume=1 \
 	$(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/mllp_integration/test_volume.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_volume -W ignore::DeprecationWarning \
-		$(PYTEST_ARGS) $(Zato_Log)
-	-$(ZATO_PY) -m pytest \
-		$(CURDIR)/code/tests/python/zato-common/hl7_fhir/ \
-		$(CURDIR)/code/tests/python/zato-common/fhir_display/ \
-		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_hl7_fhir -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 

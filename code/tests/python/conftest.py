@@ -116,10 +116,6 @@ def _stop_process_wide_threads() -> 'None':
         if hub := hub_local.get_hub_if_exists():
             hub.threadpool.size = 0
 
-    # gevent lists a greenlet that asked for its thread as a thread of its own until the greenlet is collected,
-    # and a finished greenlet held in a reference cycle is collected only by a full collection
-    _ = gc.collect()
-
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -216,7 +212,16 @@ def no_thread_outlives_its_test() -> 'nonegen':
     threads_after = Counter(thread.name for thread in _get_started_threads())
     remaining = threads_after - threads_before
 
-    # A thread that ends shortly after the test is not left behind
+    # A test that left nothing behind is done without the full collection below, which takes most of the time
+    # of a short test
+    if not remaining:
+        return
+
+    # gevent lists a greenlet that asked for its thread as a thread of its own until the greenlet is collected,
+    # and a finished greenlet held in a reference cycle is collected only by a full collection ..
+    _ = gc.collect()
+
+    # .. while a thread that ends shortly after the test is not left behind either.
     for thread in _get_started_threads():
         if thread.name in remaining:
             thread.join(ModuleCtx.Thread_End_Timeout)
