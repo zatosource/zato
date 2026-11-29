@@ -116,6 +116,7 @@ class KubeNode(Node):
     """ One pod of the pair, reached through its node ports on the control plane node, with its local volume
     on the host under the zone of the worker node it runs on.
     """
+    network_name: 'str' = ''
     pod_name: 'str' = ''
     control_plane_ip: 'str' = ''
     server_node_port: 'int' = 0
