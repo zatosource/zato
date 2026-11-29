@@ -16,6 +16,7 @@ from uuid import uuid4
 
 # Zato
 from live_windows.docker_ import container_is_running
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -112,6 +113,22 @@ def describe_event(event:'anydict') -> 'str':
             parts.append(f'{name}={value}')
 
     out = ' '.join(parts)
+    return out
+
+# ################################################################################################################################
+
+def _group_entries(lines:'strlist') -> 'list[strlist]':
+    """ Groups the lines of a log into its entries. A line that does not begin with a timestamp continues the entry
+    before it, e.g. as a line of a traceback.
+    """
+    out:'list[strlist]' = []
+
+    for line in lines:
+        if out and not ModuleCtx.Entry_Start.match(line):
+            out[-1].append(line)
+        else:
+            out.append([line])
+
     return out
 
 # ################################################################################################################################
@@ -660,39 +677,41 @@ class Monitor:
         """ Reports each line that the file transfer schedules logged since the previous call, and fails on each error line
         that the server logged since then, unless the test declared it.
         """
-        for line in self.file_transfer_log.read_lines():
-            print(f'[SMB {self.name}] [FILE-TRANSFER] {line}', flush=True)
+        # Each line of an entry of the file transfer log that the test declared, the lines of its traceback included,
+        # is marked as provoked deliberately, which keeps it out of the warnings and errors of the run.
+        for entry in _group_entries(self.file_transfer_log.read_lines()):
 
-        lines = self.server_log.read_lines()
-
-        # A line that does not begin with a timestamp continues the entry before it, e.g. as a line of a traceback
-        entries:'list[strlist]' = []
-
-        for line in lines:
-            if entries and not ModuleCtx.Entry_Start.match(line):
-                entries[-1].append(line)
+            if self._is_expected_server_error(entry[0]):
+                prefix = f'[SMB {self.name}] [FILE-TRANSFER] {Expected_Record_Marker}'
             else:
-                entries.append([line])
+                prefix = f'[SMB {self.name}] [FILE-TRANSFER]'
 
-        for entry in entries:
+            for line in entry:
+                print(f'{prefix} {line}', flush=True)
+
+        for entry in _group_entries(self.server_log.read_lines()):
 
             first_line = entry[0]
 
             if ModuleCtx.Error_Marker not in first_line:
                 continue
 
-            is_expected = False
-
-            for pattern in self.expected_server_errors:
-                if pattern in first_line:
-                    is_expected = True
-                    break
-
-            if is_expected:
+            if self._is_expected_server_error(first_line):
                 print(f'[SMB {self.name}] Expected server error -> {first_line}', flush=True)
             else:
                 text = '\n'.join(entry)
                 self._fail(f'Server error -> {text}')
+
+# ################################################################################################################################
+
+    def _is_expected_server_error(self, first_line:'str') -> 'bool':
+        """ Whether the first line of a log entry contains a pattern of a server error that the test declared.
+        """
+        for pattern in self.expected_server_errors:
+            if pattern in first_line:
+                return True
+
+        return False
 
 # ################################################################################################################################
 

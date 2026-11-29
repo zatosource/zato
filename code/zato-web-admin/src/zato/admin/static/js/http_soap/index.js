@@ -211,9 +211,9 @@ $.fn.zato.http_soap.field_descriptions = {
         'which would make them bigger and slower to transfer.',
 
     'id_url_params_pri': 'Whether parameters from the query string or from the URL path win ' +
-        'when both carry the same name.',
+        'when both have the same name.',
     'id_params_pri': 'Whether parameters from the URL or from the message body win ' +
-        'when both carry the same name.',
+        'when both have the same name.',
     'id_method': 'HTTP method required for incoming requests. Leave empty to accept any method.',
     'id_http_accept': 'Accept header required for incoming requests. Leave the default to accept any content.',
     'id_data_format': 'Format of the messages exchanged, e.g. JSON. With a format selected, payloads are parsed ' +

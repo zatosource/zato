@@ -547,9 +547,12 @@ class PostgreSQLCluster(Backend):
         # .. and the nodes reach it under the name of the endpoint only once it accepts writes.
         self._connect_to_network(instance, ['--alias', ModuleCtx.Endpoint_Name])
 
+        # The test process reads the promoted instance from now on, through each of the settings that name the primary.
         self.primary_name = name
         self.ip = instance.ip
         self.database.host = instance.ip
+        self.database.container_name = instance.container_name
+        self.database.env['Zato_Database_Host'] = instance.ip
 
         out = time.monotonic() - start
         logger.info('PostgreSQL standby %s promoted in %.2fs', name, out)

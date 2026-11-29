@@ -335,7 +335,7 @@ def _check_audience(conditions:'any_', expected_audience:'strnone') -> 'None':
     restrictions = conditions.findall(qname(NS.SAML2, 'AudienceRestriction'))
 
     if not restrictions:
-        raise SOAPSecurityException('Assertion carries no AudienceRestriction')
+        raise SOAPSecurityException('Assertion has no AudienceRestriction')
 
     # SAML Core reads several restrictions as an intersection, so the expected audience has to
     # appear in every one of them for the assertion to be addressed to us.
@@ -372,7 +372,7 @@ def _check_confirmation_method(assertion:'any_') -> 'None':
         if confirmation.get('Method') == Confirmation_Sender_Vouches:
             return
 
-    raise SOAPSecurityException(f'Assertion carries no `{Confirmation_Sender_Vouches}` SubjectConfirmation')
+    raise SOAPSecurityException(f'Assertion has no `{Confirmation_Sender_Vouches}` SubjectConfirmation')
 
 # ################################################################################################################################
 

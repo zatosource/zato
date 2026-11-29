@@ -34,7 +34,7 @@ from zato.common.ext.bunch import Bunch
 from zato.common.api import BROKER, CHANNEL, DATA_FORMAT, HTTP_SOAP, NotGiven, PARAMS_PRIORITY, PubSub, \
      RESTAdapterResponse, zato_no_op_marker
 from zato.common.audit_log.facade import AuditFacade
-from zato.common.audit_log.scheduler import append_job_log_entry
+from zato.common.audit_log.scheduler import note_job_log_entry
 from zato.common.audit_log.service import Invoking_Service_Key, Push_Delivery_Key, record_service_request, \
     record_service_response, resolve_caller
 from zato.common.exception import Inactive, Reportable, ZatoException
@@ -199,7 +199,7 @@ class SchedulerLogCapture(logging.Handler):
             created = datetime.fromtimestamp(record.created, timezone.utc)
             message = self.format(record)
 
-            append_job_log_entry(self._audit_event_id, created, record.levelname, message)
+            note_job_log_entry(self._audit_event_id, created, record.levelname, message)
         except Exception:
             self.handleError(record)
 
@@ -415,8 +415,8 @@ class Service:
     odb:'ODBManager'
     static_config:'Bunch'
 
-    email:'EMailAPI' = None
-    patterns: 'PatternsFacade' = None
+    email:'EMailAPI' = cast_('EMailAPI', None)
+    patterns: 'PatternsFacade' = cast_('PatternsFacade', None)
 
     amqp = AMQPFacade()
     commands = CommandsFacade()
@@ -650,7 +650,8 @@ class Service:
         # The identity checks below cover config reloads (e.g. after an enmasse import) - config_manager.init()
         # builds new API objects then, so the class-level facades have to be re-pinned to the new ones.
         if self.component_enabled_email:
-            if Service.email is None or Service.email.imap is not self._config_manager.email_imap_api:
+            current_email = cast_('EMailAPI | None', Service.email)
+            if current_email is None or current_email.imap is not self._config_manager.email_imap_api:
                 Service.email = EMailAPI(self._config_manager.email_smtp_api, self._config_manager.email_imap_api)
 
         if may_have_request_ctx:
@@ -999,7 +1000,7 @@ class Service:
         if is_accepted:
 
             # Assumes it goes fine by default
-            e, exc_formatted = None, None
+            e, exc_formatted = None, ''
 
             try:
 

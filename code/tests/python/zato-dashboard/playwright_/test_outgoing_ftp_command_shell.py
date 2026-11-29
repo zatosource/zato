@@ -128,7 +128,7 @@ def _run_command(page:'Page', command:'str') -> 'anydict':
 
     # .. the outcome is read off the status line ..
     status_class = page.get_attribute('#file-shell-status', 'class')
-    assert status_class is not None, 'The status line must always carry a class'
+    assert status_class is not None, 'The status line must always have a class'
 
     out:'anydict' = {
         'status_code': response.status,
@@ -340,7 +340,7 @@ class TestOutgoingFTPCommandShell:
         assert not result['is_ok'], f'Expected the command to fail, status was: "{result["status"]}"'
 
         # .. stderr says what went wrong ..
-        assert result['stderr'] != _Empty_Output, 'Expected stderr to carry the failure'
+        assert result['stderr'] != _Empty_Output, 'Expected stderr to contain the failure'
         assert _FTP_Reply_File_Unavailable in result['stderr'], f'Expected the 550 reply in stderr, got: "{result["stderr"]}"'
 
         # .. and the page says so too, with the failing pane in front.
@@ -468,7 +468,7 @@ class TestOutgoingFTPCommandShell:
             assert not result['is_ok'], f'Expected the command to fail, stdout was: "{result["stdout"]}"'
 
             # .. stderr carries the error message itself ..
-            assert result['stderr'] != _Empty_Output, 'Expected stderr to carry the failure'
+            assert result['stderr'] != _Empty_Output, 'Expected stderr to contain the failure'
             assert 'refused' in result['stderr'].lower(), f'Expected a connection error in stderr, got: "{result["stderr"]}"'
 
             # .. and no traceback comes with it.

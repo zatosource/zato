@@ -230,7 +230,7 @@ def _get_first_field(fields:'strlist | strtuple', item:'anydict') -> 'str':
             if field in item:
                 return field
 
-    raise Exception(f'Item carries none of the fields {fields} -> {item}')
+    raise Exception(f'Item has none of the fields {fields} -> {item}')
 
 # ################################################################################################################################
 # ################################################################################################################################

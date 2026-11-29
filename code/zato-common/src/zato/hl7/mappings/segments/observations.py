@@ -383,7 +383,7 @@ def _set_observation_value(
         if has_extra_repetitions:
             extra_repetitions = repetitions[1:]
             serialized_extra = serialize_field(extra_repetitions)
-            text = f'`{value_type}` values carry one repetition, dropped `{serialized_extra}`'
+            text = f'`{value_type}` values have one repetition, dropped `{serialized_extra}`'
             context.warn('OBX', 5, text)
 
     # A numeric value becomes a Quantity with the units from OBX-6,

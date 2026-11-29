@@ -88,7 +88,7 @@ from zato.server.connection.outgoing_delivery import register_delivery_handlers
 from zato.server.generic.connection import GenericConnection
 from zato.server.groups.base import GroupsManager
 from zato.server.groups.ctx import SecurityGroupsCtxBuilder
-from zato.server.queue_bridge.client import ModuleCtx as QueueBridgeStreamCtx, QueueBridgeClient
+from zato.server.queue_bridge.client import ModuleCtx as QueueBridgeStreamCtx, QueueBridgeClient, QueueBridgeNotConfigured
 from zato.server.queue_bridge.recv import ChannelListeners
 from zato.server.quota_tiers import QuotaTiersManager
 from zato.server.rule_engine_api import start_rule_engine_change_listener
@@ -1837,6 +1837,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             self._start_queue_bridge_request_listener()
 
             logger.info('Queue bridge client connected, channel listeners started')
+
+        # A server without the configuration of the queue bridge says what is missing, without a traceback ..
+        except QueueBridgeNotConfigured as e:
+            logger.warning('Queue bridge could not be started -> %s', e)
+
+        # .. whereas any other exception is a failure of the start.
         except Exception:
             logger.warning('Queue bridge could not be started: %s', format_exc())
 

@@ -133,7 +133,7 @@ _extra_customers = {
         'city': 'Salzburg',
         'api_note': f'The integration was provisioned with {_secret_api_token} last spring',
         'aws_note': f'Backups sign with {_secret_aws_key}, the standby job reuses {_secret_aws_key} as well',
-        'session_note': f'The portal session cookie carries {_secret_jwt}',
+        'session_note': f'The portal session cookie is {_secret_jwt}',
         'auth_note': f'Each call sends Authorization: {_secret_bearer}',
         'db_note': f'Reports read from {_secret_conn_string} nightly',
         'deploy_key': _secret_private_key,

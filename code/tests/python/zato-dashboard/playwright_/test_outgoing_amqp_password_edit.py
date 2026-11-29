@@ -134,7 +134,7 @@ def _edit(
     _open_edit_dialog(page, namespace, item_id)
 
     field_password = page.input_value('#id_edit-password')
-    assert field_password == '', f'Edit form carries a password -> `{field_password}`'
+    assert field_password == '', f'Edit form has a password -> `{field_password}`'
 
     page.fill('#id_edit-username', username)
 

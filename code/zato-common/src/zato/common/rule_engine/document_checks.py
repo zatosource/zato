@@ -380,7 +380,7 @@ def _check_document_keys(object_type:'str', document:'anydict', errors:'dictlist
         value = document[key]
 
         if not isinstance(value, expected_type):
-            message = f'{key} of a {object_type} document holds a {expected_type.__name__}, not a {type(value).__name__}'
+            message = f'{key} of a {object_type} document is a {expected_type.__name__}, not a {type(value).__name__}'
             errors.append(_bad('', 'rule', key, message))
 
 # ################################################################################################################################

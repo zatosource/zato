@@ -150,7 +150,7 @@ class TestTheAcknowledgmentTimestamp(TestCase):
         ack = build_ack(_sample_msh, 'AA')
 
         timestamp = ack.split('|')[6]
-        self.assertTrue(timestamp.endswith('+0000'), f'MSH-7 carries no offset: {timestamp}')
+        self.assertTrue(timestamp.endswith('+0000'), f'MSH-7 has no offset: {timestamp}')
 
 # ################################################################################################################################
 

@@ -38,7 +38,7 @@ _detector_private_key = 'secret_private_key'
 # and the twice-written AWS key shares one number within its field.
 _api_note_replaced  = 'The integration was provisioned with REPLACED_SECRET_API_TOKEN_1 last spring'
 _aws_note_replaced  = 'Backups sign with REPLACED_SECRET_AWS_ACCESS_KEY_1, the standby job reuses REPLACED_SECRET_AWS_ACCESS_KEY_1 as well'
-_session_replaced   = 'The portal session cookie carries REPLACED_SECRET_JWT_1'
+_session_replaced   = 'The portal session cookie is REPLACED_SECRET_JWT_1'
 _auth_note_replaced = 'Each call sends Authorization: REPLACED_SECRET_BEARER_1'
 _db_note_replaced   = 'Reports read from REPLACED_SECRET_CONNECTION_STRING_1 nightly'
 _deploy_key_replaced = 'REPLACED_SECRET_PRIVATE_KEY_1'

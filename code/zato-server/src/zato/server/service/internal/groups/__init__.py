@@ -185,7 +185,7 @@ def raise_if_gateway_stranded(service:'Service', group_id:'int', gateway_name:'s
     with closing(service.odb.session()) as session:
         group = session.query(ModelGenericObject.name).filter(ModelGenericObject.id == group_id).one()
 
-    msg = f'Security group `{group.name}` holds the only bearer token definition that verifies tokens ' + \
+    msg = f'Security group `{group.name}` has the only bearer token definition that verifies tokens ' + \
         f'for MCP gateway `{gateway_name}`, which has OAuth on'
 
     raise BadRequest(service.cid, msg)

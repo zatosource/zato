@@ -173,7 +173,7 @@ def check_fork_ready() -> 'None':
         raise ArbiterError(f'The arbiter runs other threads before the fork -> {thread_names}')
 
     if engine_count := get_cached_engine_count():
-        raise ArbiterError(f'The arbiter holds {engine_count} database engines before the fork')
+        raise ArbiterError(f'The arbiter has {engine_count} database engines before the fork')
 
 # ################################################################################################################################
 # ################################################################################################################################

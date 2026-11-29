@@ -135,7 +135,7 @@ def add_addressing(envelope:'any_', info:'AddressingInfo', needs_must_understand
     # A second call would otherwise append a second full set of blocks, and a message carrying two
     # of each is one this node would itself refuse on the way in.
     if _has_addressing(header):
-        raise SOAPAddressingException('Message already carries WS-Addressing headers', [
+        raise SOAPAddressingException('Message already has WS-Addressing headers', [
             qname(NS.WSA, Fault_Invalid_Addressing_Header),
             qname(NS.WSA, Fault_Invalid_Cardinality),
         ])

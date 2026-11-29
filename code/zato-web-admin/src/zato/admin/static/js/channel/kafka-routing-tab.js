@@ -51,8 +51,8 @@ $.fn.zato.channel.kafka.routing_tab.config = {
     helpRouting: 'Which service a message invokes. The first rule a message matches, from the top down, names its service. ' +
         'A message no rule matches invokes the channel\'s own service.',
     helpTopic: 'The topic the message has to come from, any topic when empty.',
-    helpHeaderName: 'The name of a header the message has to carry, any header when empty.',
-    helpHeaderValue: 'The value the header has to carry, any value when empty.',
+    helpHeaderName: 'The name of a header the message must have, any header when empty.',
+    helpHeaderValue: 'The value the header must have, any value when empty.',
     helpService: 'The service a matching message invokes.'
 };
 

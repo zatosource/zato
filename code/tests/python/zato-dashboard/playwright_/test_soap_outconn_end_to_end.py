@@ -598,7 +598,7 @@ class TestSOAPOutconnEndToEnd:
         # .. with the WS-Addressing headers in place ..
         request_addressing = request['addressing']
         assert request_addressing.action == 'urn:ihe:iti:2007:ProvideAndRegisterDocumentSet-b'
-        assert request_addressing.message_id, 'The request should carry a MessageID'
+        assert request_addressing.message_id, 'The request should have a MessageID'
 
         # .. the reply relates back to the request's MessageID ..
         assert result['addressing']['relates_to'] == request_addressing.message_id

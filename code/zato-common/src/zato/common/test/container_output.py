@@ -13,6 +13,7 @@ import time
 from threading import Thread, Timer
 
 # Zato
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -45,6 +46,39 @@ class ModuleCtx:
 
     # The format of a time that is compared with the timestamps of docker
     Since_Format = '%Y-%m-%dT%H:%M:%S.%fZ'
+
+    # What begins a log entry of a container, with the color of a tracing record in front of its time if it has one,
+    # whereas a line that does not begin with it continues the entry before it, e.g. as a line of a traceback
+    Entry_Start = re.compile(r'^(?:\x1b\[[\d;]*m)?\d{4}-\d\d-\d\d')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The fragments of the log entries that a test provokes deliberately, by the name of the container that writes them
+_expected_records:'dict[str, strlist]' = {}
+
+# ################################################################################################################################
+
+def expect_container_records(name:'str', *fragments:'str') -> 'None':
+    """ Marks each log entry of a container that contains any of the fragments as provoked deliberately, the lines
+    of its traceback included, from now until the container is removed.
+    """
+    if name not in _expected_records:
+        _expected_records[name] = []
+
+    _expected_records[name].extend(fragments)
+
+# ################################################################################################################################
+
+def _is_expected(name:'str', text:'str') -> 'bool':
+    if not (fragments := _expected_records.get(name)):
+        return False
+
+    for fragment in fragments:
+        if fragment in text:
+            return True
+
+    return False
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -103,11 +137,14 @@ def has_exited_since(name:'str', since:'datetime') -> 'bool':
 
 # ################################################################################################################################
 
-def _follow_container(container_id:'str', label:'str', logger:'Logger') -> 'None':
+def _follow_container(name:'str', container_id:'str', label:'str', logger:'Logger') -> 'None':
     """ Writes the output of a container to the logger, across its stops and starts, until the container is removed.
     """
     since = ''
     last_key = ''
+
+    # Whether the entry that the current line belongs to was provoked deliberately
+    is_entry_expected = False
 
     while True:
 
@@ -139,13 +176,24 @@ def _follow_container(container_id:'str', label:'str', logger:'Logger') -> 'None
 
             text = text.rstrip()
 
-            if text:
+            if not text:
+                continue
+
+            # A line that begins an entry decides for the lines that continue it ..
+            if ModuleCtx.Entry_Start.match(text):
+                is_entry_expected = _is_expected(name, text)
+
+            # .. and each line of an expected entry carries the marker.
+            if is_entry_expected:
+                logger.info('[%s] %s %s', label, Expected_Record_Marker, text)
+            else:
                 logger.info('[%s] %s', label, text)
 
         _ = process.wait()
 
         # .. the output ends when the container stops, and the thread ends when the container is removed ..
         if not _container_exists(container_id):
+            _ = _expected_records.pop(name, None)
             return
 
         # .. otherwise, the container may be started again.
@@ -159,7 +207,7 @@ def follow_container_output(name:'str', label:'str', logger:'Logger') -> 'None':
     """
     container_id = _get_container_id(name)
 
-    thread = Thread(target=_follow_container, args=(container_id, label, logger), name=f'output-{name}', daemon=True)
+    thread = Thread(target=_follow_container, args=(name, container_id, label, logger), name=f'output-{name}', daemon=True)
     thread.start()
 
 # ################################################################################################################################

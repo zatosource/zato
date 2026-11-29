@@ -97,7 +97,7 @@ class TestGeneratedThemes(unittest.TestCase):
             with open(path) as css_file:
                 raw = color_pattern.findall(css_file.read())
 
-            self.assertEqual(raw, [], f'{name} holds raw colors: {raw}')
+            self.assertEqual(raw, [], f'{name} has raw colors: {raw}')
 
 # ################################################################################################################################
 # ################################################################################################################################

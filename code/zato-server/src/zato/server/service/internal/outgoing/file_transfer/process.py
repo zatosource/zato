@@ -18,7 +18,7 @@ from zato.common.audit_log.file_transfer import record_schedule_event
 from zato.common.audit_log.file_transfer_run import build_ledger_record, days_ago, Decision_Failed, Decision_Picked_Up, \
     Decision_Quarantined, Decision_Skipped, find_seen_before, load_attempt_memory, Phase_Acking, \
     Phase_Checking_Directory, Phase_Delivering, Phase_Listing, Phase_Reading, Phase_Waiting, \
-    Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claim_Unconfirmed, Skip_Claimed_Elsewhere
+    Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claim_Unconfirmed, Skip_Claimed_Elsewhere, Skip_Not_A_File
 from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
@@ -437,8 +437,11 @@ def _note_skips(service:'Service', run:'RunContext', selection:'Selection') -> '
     """
     for entry, reason, next_attempt_iso in selection.skipped:
         name = get_file_name(entry)
-        service.logger.info('Skipped `%s` in `%s` -> %s, size %s, modified %s, next attempt %s',
-            name, run.directory, reason, entry.size, entry.last_modified_iso, next_attempt_iso)
+
+        # A directory is never a candidate for a transfer, so only the files skipped are logged
+        if reason != Skip_Not_A_File:
+            service.logger.info('Skipped `%s` in `%s` -> %s, size %s, modified %s, next attempt %s',
+                name, run.directory, reason, entry.size, entry.last_modified_iso, next_attempt_iso)
         record = build_ledger_record(name, entry.size, entry.last_modified_iso, Decision_Skipped,
             reason=reason, next_attempt_iso=next_attempt_iso)
         run.ledger.append(record)

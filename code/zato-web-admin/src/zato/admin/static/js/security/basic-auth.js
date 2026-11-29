@@ -39,7 +39,7 @@ $.fn.zato.security.basic_auth.field_descriptions = {
     'id_username': 'The username part of the credentials. Channels check it against incoming requests, ' +
         'outgoing connections send it to the remote server.',
     'id_realm': 'The HTTP authentication realm, API by default. Returned in WWW-Authenticate challenges ' +
-        'when a request carries no valid credentials.',
+        'when a request has no valid credentials.',
     'id_password': 'The password part of the credentials. A random one is assigned at creation, ' +
         'change it before the definition is used.',
 };

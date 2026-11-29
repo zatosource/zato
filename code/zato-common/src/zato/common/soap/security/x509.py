@@ -244,7 +244,7 @@ def verify(envelope:'any_', keystore:'Keystore', skew_seconds:'int'=Clock_Skew_S
     # covers whatever it likes, and there is no sensible way to report which of several signatures
     # a given element was covered by, so more than one is refused.
     if len(signatures) > 1:
-        raise SOAPSecurityException(f'Security header carries {len(signatures)} signatures')
+        raise SOAPSecurityException(f'Security header has {len(signatures)} signatures')
 
     signature = signatures[0]
 

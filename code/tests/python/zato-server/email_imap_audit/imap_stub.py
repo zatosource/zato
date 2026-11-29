@@ -45,7 +45,7 @@ Message_UID = b'4211'
 
 # What the fabricated message says
 Subject = 'Lab results ready'
-Body_Text = 'The body of the message the mailbox holds'
+Body_Text = 'The body of the message in the mailbox'
 
 # The file that travels with it
 Attachment_Name = 'results.pdf'

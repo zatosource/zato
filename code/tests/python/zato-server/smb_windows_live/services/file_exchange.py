@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from datetime import datetime, timedelta, timezone
 
 # Zato
+from zato.common.file_transfer.api import FileRejected
 from zato.server.service import Service
 
 # ################################################################################################################################
@@ -111,7 +112,7 @@ class Route(Service):
 
         # A file without content is rejected, which makes the schedule move it into its quarantine directory ..
         if not data:
-            raise Exception(f'File `{item.full_path}` from `{item.conn_name}` has no content')
+            raise FileRejected(f'File `{item.full_path}` from `{item.conn_name}` has no content')
 
         # .. otherwise its name says which application wrote it and in which sequence, e.g. 000012.plant ..
         sequence, source_app = item.file_name.split('.')

@@ -15,6 +15,7 @@ from postgresql_cluster import ModuleCtx as ClusterCtx
 from postgresql_env import get_cluster, ready_pair
 from pubsub_exactly_once.harness import new_keys, stage_batch, verify
 from pubsub_exactly_once_takeover.ha_pair import ControlDirHook, get_cluster_env, get_control_dir
+from zato.common.test.container_output import expect_container_records
 from zato.common.test.exactly_once.config import TestConfig
 from zato.common.test.exactly_once.control import release
 from zato.common.test.pubsub_database import pubsub_db_env
@@ -43,6 +44,14 @@ _recovery_timeout = 180
 # The standby that the primary replicates to synchronously
 _synchronous_standby = ClusterCtx.Standby_Names[0]
 
+# What the nodes log while the database is unreachable during its failover - the probe of the lease, the scheduled run
+# that could not be recorded, and each operation that the server retries until the promoted database serves it
+_failover_records = (
+    'The database is not reachable',
+    'skipped run not recorded',
+    'could not complete a database operation, retrying until it completes',
+)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -66,7 +75,10 @@ def test_database_failover_on_postgresql(relay_ha_session:'HASession', request:'
         TestConfig.base_url = active.server_url
         stage_batch(keys)
 
-        # .. the primary fails and its synchronous standby is promoted ..
+        # .. the primary fails and its synchronous standby is promoted, which the nodes report until it serves them ..
+        for node in env.node_list:
+            expect_container_records(node.container_name, *_failover_records)
+
         cluster.kill(cluster.primary_name)
         _ = cluster.promote(_synchronous_standby)
 

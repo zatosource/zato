@@ -111,7 +111,7 @@ class TestEnmasseOutgoingSOAPExporter(TestCase):
         # broken fixture rather than a reason to pass. The whole body used to run under an if that
         # logged a warning otherwise, which meant the test asserted nothing at all the moment the
         # section went missing from the template.
-        self.assertTrue(outgoing_soap_list, 'The test YAML template carries no outgoing SOAP connections')
+        self.assertTrue(outgoing_soap_list, 'The test YAML template has no outgoing SOAP connections')
 
         logger.info('Found %d outgoing SOAP connections in test YAML template', len(outgoing_soap_list))
 

@@ -169,7 +169,7 @@ def _check_document_reference(root:'any_', signed_info:'any_') -> 'None':
     reference_count = len(references)
 
     if reference_count != 1:
-        raise XMLSecurityException(f'Signature carries {reference_count} references, expected one')
+        raise XMLSecurityException(f'Signature has {reference_count} references, expected one')
 
     reference = references[0]
 

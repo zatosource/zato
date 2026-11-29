@@ -343,7 +343,7 @@ wizard.helpDescriptions = function() {
 
     // .. and the four decisions of step 2.
     out['mllp-wizard-slot-destinations-chip'] = 'The outgoing connections every message reaches ' +
-        'once the service has run. Each of them carries the options its kind has, ' +
+        'once the service has run. Each of them has the options of its kind, ' +
         'e.g. the HTTP method of a REST call, and a switch deciding whether it receives messages at all.';
     out['mllp-wizard-slot-service-chip'] = shared['id_service'];
     out['mllp-wizard-slot-delivery'] = 'All the destinations at once, or one after another ' +

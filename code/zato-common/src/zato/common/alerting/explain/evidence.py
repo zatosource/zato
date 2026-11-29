@@ -97,7 +97,7 @@ _failures_intro_llm = 'Newest first. Each row is one call the connection made, w
     'Identical rows are grouped, the count says how many calls went the same way in the window.'
 _failures_intro_gateway = 'Newest first. Each row is one request an agent made to the gateway, with the error text, ' + \
     'the JSON-RPC error code, what refused the response or whether the size cap cut it. Identical rows are grouped, ' + \
-    'each group names the tools called and the callers whose requests it holds.'
+    'each group names the tools called and the callers whose requests it contains.'
 
 # What the Failures section says when there is nothing in it.
 _no_failures = 'No failed events in the window.'
@@ -394,7 +394,7 @@ def render_failures(
         if left_out:
             lines.append(left_out)
         else:
-            lines.pop()
+            _ = lines.pop()
 
     out = '\n'.join(lines)
     return out
@@ -421,7 +421,7 @@ def fit_to_budget(groups:'dictlist', budget_chars:'int', source:'str'='') -> 'st
 
         # More than one group - the oldest one goes ..
         if len(kept) > 1:
-            kept.pop()
+            _ = kept.pop()
             dropped_count += 1
             continue
 

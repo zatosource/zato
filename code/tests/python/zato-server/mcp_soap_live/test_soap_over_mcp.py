@@ -100,7 +100,7 @@ class TestSOAPAgentEndToEnd:
 
         task = (
             'Create an invoice header for customer CUST-0001 through the ERP invoicing tool - '
-            'the operation is CreateInvoiceHeader and the message carries one field, '
+            'the operation is CreateInvoiceHeader and the message has one field, '
             'customerNo, set to CUST-0001. Then tell me what the ERP answered.')
 
         result = run_agent(client, task)

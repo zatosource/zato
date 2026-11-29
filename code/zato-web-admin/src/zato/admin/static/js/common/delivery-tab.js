@@ -89,7 +89,7 @@ $.fn.zato.delivery_tab.config = {
     helpUseQueue: 'When on, a message is sent right away and, if the endpoint does not accept it, it is placed in ' +
         'the connection\'s own queue and delivered from there one at a time, in order, retried as the retry settings say. ' +
         'With no retries, such a message is not queued. ' +
-        'While the queue holds messages, new ones join it behind them. ' +
+        'While the queue has messages, new ones join it behind them. ' +
         'A message leaves the queue once the endpoint has accepted it, so a server stopped between the acceptance ' +
         'and that moment sends the message once more when it starts again. ' +
         'When off, each message is sent and retried on its own.',
@@ -101,7 +101,7 @@ $.fn.zato.delivery_tab.config = {
     helpDlqRetries: 'How many times the rule puts a message back into the queue before leaving it in the DLQ.',
     helpRetryInterval: 'How long passes between two rounds of the rule for one message.',
     helpForwardTo: 'The pub/sub topic a forwarded message is published to.',
-    helpKeepHeader: 'When on, a forwarded message carries its DLQ header - where it came from, why it failed ' +
+    helpKeepHeader: 'When on, a forwarded message keeps its DLQ header - where it came from, why it failed ' +
         'and how many attempts were made.'
 };
 

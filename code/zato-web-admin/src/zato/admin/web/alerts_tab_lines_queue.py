@@ -50,7 +50,7 @@ def dlq_messages_line() -> 'anydict':
         'summary': 'Alert at {dlq_messages|message|messages} in the DLQ',
         'how_it_works': 'How many messages in the connection\'s DLQ raise an alert. A message reaches the DLQ once every ' + \
             'attempt to deliver it from the queue has failed and stays there until somebody retries or discards it, so ' + \
-            'the alert stays open for as long as the DLQ holds that many. ' + _reads_the_connection,
+            'the alert stays open for as long as the DLQ has that many. ' + _reads_the_connection,
     }
     return out
 

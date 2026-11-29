@@ -75,12 +75,12 @@ impl std::fmt::Display for ControlError {
                 local,
             } => write!(
                 formatter,
-                "The referee holds generation {referee}, below generation {local} seen by this node, so the referee lost data"
+                "The referee is at generation {referee}, below generation {local} seen by this node, so the referee lost data"
             ),
             Self::RefereeLostData { referee: None, local } => {
                 write!(
                     formatter,
-                    "The referee holds no record while this node has seen generation {local}, so the referee lost data"
+                    "The referee has no record while this node has seen generation {local}, so the referee lost data"
                 )
             }
             Self::File(error) => write!(formatter, "File error: {error}"),

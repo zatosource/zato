@@ -171,7 +171,7 @@ def _run_load_event_checks(audit_log:'AuditLog') -> 'None':
     try:
         _ = load_event(raw_id)
     except ResubmitException as e:
-        assert 'does not carry JSON data' in str(e)
+        assert 'has no JSON data' in str(e)
     else:
         raise Exception('Non-JSON data was expected to be rejected')
 
@@ -184,7 +184,7 @@ def _run_load_event_checks(audit_log:'AuditLog') -> 'None':
     try:
         _ = get_stored_payload(payloadless)
     except ResubmitException as e:
-        assert 'does not carry a payload' in str(e)
+        assert 'has no payload' in str(e)
     else:
         raise Exception('A payloadless event was expected to be rejected')
 

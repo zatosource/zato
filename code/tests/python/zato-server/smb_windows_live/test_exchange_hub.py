@@ -33,9 +33,6 @@ class ModuleCtx:
     # How many files the catalog sends to the branches at once
     Fan_Out_Count = 3
 
-    # What the server logs for a file without content - the error the routing service raises and the name of the service
-    Empty_File_Errors = 'has no content', 'file-exchange.route'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -87,8 +84,6 @@ def test_fan_out(smb_suite:'SMBWindowsSuite', version:'str', run:'str', monitor:
 def test_empty_file_rejected(smb_suite:'SMBWindowsSuite', version:'str', run:'str', monitor:'Monitor') -> 'None':
     """ A file without content is moved to the quarantine directory of its outbox and reaches no inbox.
     """
-    monitor.expect_server_errors(*ModuleCtx.Empty_File_Errors)
-
     handle = smb_suite.guest(version)
     start_hub(handle, run, [Hub.Plant])
 

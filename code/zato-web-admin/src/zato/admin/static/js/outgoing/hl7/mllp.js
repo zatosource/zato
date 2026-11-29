@@ -30,7 +30,7 @@ $.fn.zato.outgoing.hl7.mllp.config = {
     pendingUrl: '/zato/outgoing/hl7/mllp/pending/{0}/',
     deleteSuccess: 'HL7 MLLP outgoing connection `{0}` deleted',
     deleteConfirm: 'Are you sure you want to delete HL7 MLLP outgoing connection `{0}`?',
-    deleteConfirmPending: ' Its queue holds {0} and its DLQ {1}, all of which are deleted with it.',
+    deleteConfirmPending: ' Its queue has {0} and its DLQ {1}, all of which are deleted with it.',
     messageOne: '1 message',
     messageMany: '{0} messages'
 };

@@ -15,6 +15,11 @@ from __future__ import annotations
 
 # stdlib
 from json import dumps
+from logging import getLogger
+from traceback import format_exc
+
+# gevent
+from gevent import spawn
 
 # SQLAlchemy
 from sqlalchemy import select
@@ -34,19 +39,27 @@ from zato.common.util.api import utcnow
 
 if 0:
     from datetime import datetime
+    from gevent import Greenlet
     from sqlalchemy.engine import Connection, Engine
     from zato.common.audit_log.api import AuditLog
-    from zato.common.typing_ import any_, anydict, intlistnone, intnone
+    from zato.common.typing_ import any_, anydict, anylist, intlistnone, intnone
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
     anydict = anydict
+    anylist = anylist
     AuditLog = AuditLog
     Connection = Connection
     datetime = datetime
     Engine = Engine
+    Greenlet = Greenlet
     intlistnone = intlistnone
     intnone = intnone
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+logger = getLogger(__name__)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,6 +78,9 @@ Log_Kind_Error  = 'scheduler-log-error'
 
 # All log body kinds, in the order the log summary reports them
 Log_Kinds = (Log_Kind_System, Log_Kind_Info, Log_Kind_Warn, Log_Kind_Error)
+
+# How many log lines of scheduled runs one statement stores at most
+Job_Log_Batch_Max = 500
 
 # How a log record's level name selects the body kind - anything unlisted counts as info
 _log_level_kind = {
@@ -275,8 +291,8 @@ def append_job_log_entry(event_id:'int', timestamp:'datetime', level:'str', mess
 
 # ################################################################################################################################
 
-def _new_log_entry_statement(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'any_':
-    """ The statement that stores one log line of a run as an event body row keyed by the run's event id.
+def _new_log_entry_row(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'anydict':
+    """ The event body row that stores one log line of a run, keyed by the run's event id.
     """
     kind = _get_log_kind(level)
     timestamp_iso = timestamp.isoformat()
@@ -288,10 +304,92 @@ def _new_log_entry_statement(event_id:'int', timestamp:'datetime', level:'str', 
     }
     body_json = dumps(body)
 
-    out = event_body_table.insert()
-    out = out.values(event_id=event_id, kind=kind, event_time=timestamp, data=body_json)
+    out = {
+        'event_id': event_id,
+        'kind': kind,
+        'event_time': timestamp,
+        'data': body_json,
+    }
 
     return out
+
+# ################################################################################################################################
+
+def _new_log_entry_statement(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'any_':
+    """ The statement that stores one log line of a run as an event body row keyed by the run's event id.
+    """
+    row = _new_log_entry_row(event_id, timestamp, level, message)
+
+    out = event_body_table.insert()
+    out = out.values(**row)
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _JobLogWriter:
+    """ Writes the log lines that services emit during scheduled runs in a greenlet of its own, so that a service
+    never waits for the commit of its own log lines. The lines pending when a write begins are stored in one
+    statement of up to Job_Log_Batch_Max rows, in the order they were emitted.
+    """
+
+    def __init__(self) -> 'None':
+
+        # The rows of the log lines not written yet, oldest first
+        self._pending:'anylist' = []
+
+        # The greenlet that writes the pending rows, if one was started
+        self._writer:'Greenlet | None' = None
+
+# ################################################################################################################################
+
+    def note(self, event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'None':
+        """ Queues one log line of a run, starting the greenlet that writes the queue if none runs.
+        """
+        row = _new_log_entry_row(event_id, timestamp, level, message)
+        self._pending.append(row)
+
+        if self._writer is None or self._writer.dead:
+            self._writer = spawn(self._write_pending)
+
+# ################################################################################################################################
+
+    def _write_pending(self) -> 'None':
+        """ Writes the pending rows until none is pending.
+        """
+        while self._pending:
+
+            # Take the oldest rows pending now ..
+            rows = self._pending[:Job_Log_Batch_Max]
+            del self._pending[:Job_Log_Batch_Max]
+
+            # .. and write them as one statement of the group commit, each row counted as one write.
+            statement = event_body_table.insert().values(rows)
+            engine = get_database_engine()
+
+            try:
+                _ = write_audit(engine, _execute_log_rows, statement, weight=len(rows))
+            except Exception:
+                logger.warning('Could not write %d log line(s) of scheduled runs -> `%s`', len(rows), format_exc())
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _execute_log_rows(connection:'Connection', statement:'any_') -> 'None':
+    _ = connection.execute(statement)
+
+# ################################################################################################################################
+
+# The one writer of the log lines of the scheduled runs of this process
+_job_log_writer = _JobLogWriter()
+
+# ################################################################################################################################
+
+def note_job_log_entry(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'None':
+    """ Queues one log line that a service emitted during a run, which the run's record receives in the background.
+    """
+    _job_log_writer.note(event_id, timestamp, level, message)
 
 # ################################################################################################################################
 # ################################################################################################################################

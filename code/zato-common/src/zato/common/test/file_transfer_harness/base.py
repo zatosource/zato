@@ -194,7 +194,7 @@ class Harness:
 
             time.sleep(self.adapter.settle_sleep_time)
 
-        assert actual == expected, f'`{directory}` holds {actual} rather than {expected}'
+        assert actual == expected, f'`{directory}` has {actual} rather than {expected}'
 
 # ################################################################################################################################
 

@@ -178,7 +178,7 @@ def _extract_saml_signer_chain(security:'any_', assertion_id:'str') -> 'certific
         certificate_element = confirmation.find(f'.//{qname(NS.DS, "X509Certificate")}')
 
     if certificate_element is None:
-        raise XMLSecurityException(f'SAML assertion `{assertion_id}` carries no signer certificate')
+        raise XMLSecurityException(f'SAML assertion `{assertion_id}` has no signer certificate')
 
     leaf = parse_x509v3(decode_base64(certificate_element.text or ''))
 

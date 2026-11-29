@@ -62,7 +62,7 @@ Environment_Variable_Keywords = ('Flush', 'Buffer', 'Async', 'Batch', 'Delay', '
 # Each environment variable of production code whose name contains one of the words, with what it controls,
 # none of which acknowledges a write before its commit.
 Environment_Variables = (
-    ('Zato_Audit_Log_Export_Batch_Size',        'How many committed events one OTLP export request carries'),
+    ('Zato_Audit_Log_Export_Batch_Size',        'How many committed events one OTLP export request has'),
     ('Zato_Audit_Log_Export_Max_Batch_Size',    'The upper limit of the OTLP export batch size'),
     ('Zato_Audit_Log_Export_Flush_Interval_Ms', 'How often committed events are exported over OTLP'),
     ('Zato_HL7_MLLP_Read_Buffer_Size',          'The size of the socket read buffer of an MLLP listener'),

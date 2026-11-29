@@ -90,6 +90,13 @@ def get_recv_stream(channel_id:'int') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
+class QueueBridgeNotConfigured(Exception):
+    """ Raised when the environment of the server does not name the port of the queue bridge.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class QueueBridgeClient:
     """ The server's side of the queue bridge binary.
 
@@ -99,8 +106,10 @@ class QueueBridgeClient:
 
     def __init__(self, redis_conn:'Redis | None'=None) -> 'None':
 
-        # The bridge binds its HTTP query API on the port of the same variable
-        http_port = os.environ[ModuleCtx.Port_Variable]
+        # The bridge binds its HTTP query API on the port of the same variable, without which there is no bridge to reach
+        if not (http_port := os.environ.get(ModuleCtx.Port_Variable)):
+            raise QueueBridgeNotConfigured(f'Environment variable `{ModuleCtx.Port_Variable}` is not set')
+
         self.http_base = f'http://127.0.0.1:{http_port}'
 
         if redis_conn:

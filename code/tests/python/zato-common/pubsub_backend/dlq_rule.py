@@ -244,7 +244,7 @@ def _wait_for_one_dlq_message(server:'_DeliveringServer', rounds:'int') -> 'anyt
 
         return out
 
-    _wait_until(has_message, f'the DLQ holds one message with {rounds} rounds')
+    _wait_until(has_message, f'the DLQ has one message with {rounds} rounds')
 
     out = found[0]
     return out

@@ -376,7 +376,7 @@ class ScheduleClient:
         out = self.get_schedule(conn_id, schedule_id)
 
         if out is None:
-            raise AssertionError(f'Connection `{conn_id}` does not carry a schedule with id `{schedule_id}`')
+            raise AssertionError(f'Connection `{conn_id}` has no schedule with id `{schedule_id}`')
 
         return out
 

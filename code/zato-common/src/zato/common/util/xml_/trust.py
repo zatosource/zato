@@ -48,7 +48,7 @@ def _check_is_certificate_authority(certificate:'any_') -> 'None':
     try:
         basic_constraints = certificate.extensions.get_extension_for_class(BasicConstraints)
     except ExtensionNotFound:
-        raise XMLSecurityException(f'Issuer `{certificate.subject}` carries no basicConstraints extension')
+        raise XMLSecurityException(f'Issuer `{certificate.subject}` has no basicConstraints extension')
 
     if not basic_constraints.value.ca:
         raise XMLSecurityException(f'Issuer `{certificate.subject}` is not a certificate authority')

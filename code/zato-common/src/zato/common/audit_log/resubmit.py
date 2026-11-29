@@ -253,7 +253,7 @@ def load_event(event_id:'int', *, is_raw_payload:'bool'=False) -> 'StoredEvent':
         try:
             details = loads(data)
         except ValueError:
-            raise ResubmitException(f'Audit event `{event_id}` does not carry JSON data')
+            raise ResubmitException(f'Audit event `{event_id}` has no JSON data')
     else:
         details = {}
 
@@ -293,7 +293,7 @@ def get_stored_payload(event:'StoredEvent') -> 'str':
     details = event.details
 
     if Key_Payload not in details:
-        raise ResubmitException(f'Audit event `{event.id}` does not carry a payload to resubmit')
+        raise ResubmitException(f'Audit event `{event.id}` has no payload to resubmit')
 
     # A body that was never text is recorded by what it says it is, a multipart upload being
     # recorded as what its encoder describes. Sending that back would POST the description.
