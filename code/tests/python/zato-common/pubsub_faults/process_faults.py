@@ -314,6 +314,9 @@ class ServerFreezeFault(Fault):
         self.frozen_seconds = frozen_seconds
         self.name = f'freeze-server-{frozen_seconds:g}s-every-{period_seconds:g}s'
 
+        # The first period begins frozen, so the fault lasts at least until the processes resume from it
+        self.min_duration = frozen_seconds
+
         self.pids:'intlist' = []
         self._greenlets:'anylist' = []
 

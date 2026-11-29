@@ -483,6 +483,21 @@ class Monitor:
 
 # ################################################################################################################################
 
+    def has_checkable_interval(self) -> 'bool':
+        """ Whether the current interval holds enough publish, pull and push latencies for each of its p99 values
+        to be checked.
+        """
+        traffic = self.traffic
+
+        with traffic.lock:
+            minute = traffic.minute
+            sample_counts = len(minute.publish_seconds), len(minute.pull_seconds), len(minute.push_seconds)
+
+        out = min(sample_counts) >= _min_percentile_samples
+        return out
+
+# ################################################################################################################################
+
     def end_minute(self) -> 'None':
         """ Ends the current minute now and starts the grid of the minutes again from this moment. A minute too short
         to be reported continues as part of the next one, without the marks that the suite set for it.

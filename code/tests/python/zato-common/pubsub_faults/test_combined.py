@@ -10,8 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from combined import BacklogDrainFault, CombinedFault, FailoverFault
 from container import Container
 from faults import CPUFault, DiskFault, MemoryFault, Packet_Delay, Packet_Loss, PacketFault
-from run import Default_Phases, FaultRun
-from pubsub_rest.runner import get_duration
+from run import FaultRun
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -26,6 +25,9 @@ if 0:
 
 # The level at which every fault of a combination runs unless a combination says otherwise.
 _level = 50
+
+# How many messages for the pull partners the backlog holds before the partners resume.
+_backlog_messages = 4000
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -60,15 +62,14 @@ def test_disk_delay_and_cpu(fault_database:'FaultDatabase', server:'PubSubServer
 # ################################################################################################################################
 
 def test_memory_during_drain(fault_database:'FaultDatabase', server:'PubSubServer') -> 'None':
-    """ The pull partners stop for half of the fault, and the backlog drains during the other half with PostgreSQL
+    """ The pull partners stop until a backlog builds up, and the backlog drains with PostgreSQL
     short of half of its memory.
     """
     run = FaultRun(server, '')
 
     memory = MemoryFault(fault_database.container)
-    backlog_seconds = get_duration('Zato_Test_Fault_Seconds', Default_Phases.fault_seconds) / 2
 
-    fault = BacklogDrainFault('memory-50-during-drain', run.traffic, memory, _level, backlog_seconds)
+    fault = BacklogDrainFault('memory-50-during-drain', run.traffic, memory, _level, _backlog_messages)
 
     run.label = fault.name
     run.run(fault, _level)

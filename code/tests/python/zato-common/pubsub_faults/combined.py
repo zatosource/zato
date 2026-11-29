@@ -22,10 +22,16 @@ from zato.common.test.pubsub_replication import kill_primary, promote_standby
 if 0:
     from pubsub_rest.traffic import Traffic
     from zato.common.test.pubsub_replication import ReplicatedDatabase
-    from zato.common.typing_ import anylist
+    from zato.common.typing_ import anylist, strset
 
     faultlevel  = tuple[Fault, int]
     faultlevels = list[faultlevel]
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# How often the size of the backlog is checked while it builds up, in seconds
+_backlog_check_seconds = 0.5
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,8 +44,11 @@ class CombinedFault(Fault):
         self.name = name
         self.parts = parts
 
-        for fault, _ in parts:
-            self.min_duration = max(self.min_duration, fault.min_duration)
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        out = all(fault.is_complete() for fault, _ in self.parts)
+        return out
 
 # ################################################################################################################################
 
@@ -56,8 +65,11 @@ class CombinedFault(Fault):
 # ################################################################################################################################
 
     def apply(self, level:'int') -> 'None':
+
+        # A part may learn how long it lasts only once it is applied at its level
         for fault, part_level in self.parts:
             fault.apply(part_level)
+            self.min_duration = max(self.min_duration, fault.min_duration)
 
 # ################################################################################################################################
 
@@ -104,17 +116,42 @@ class FailoverFault(Fault):
 # ################################################################################################################################
 
 class BacklogDrainFault(Fault):
-    """ The pull partners stop for the first part of the fault, which builds a backlog, and resume for the rest of it,
-    during which the backlog drains under another fault.
+    """ The pull partners stop until a backlog of the given number of messages builds up and then resume,
+    and the backlog drains under another fault.
     """
 
-    def __init__(self, name:'str', traffic:'Traffic', fault:'Fault', level:'int', backlog_seconds:'float') -> 'None':
+    def __init__(self, name:'str', traffic:'Traffic', fault:'Fault', level:'int', backlog_messages:'int') -> 'None':
         self.name = name
         self.traffic = traffic
         self.fault = fault
         self.level = level
-        self.backlog_seconds = backlog_seconds
+        self.backlog_messages = backlog_messages
         self._greenlets:'anylist' = []
+
+        # The messages of the backlog, taken once the partners resume, which the fault is complete without
+        self._backlog:'strset' = set()
+        self._has_resumed = False
+
+# ################################################################################################################################
+
+    def _get_backlog_size(self) -> 'int':
+        with self.traffic.lock:
+            out = len(self.traffic.unpulled_partner_msg_ids)
+        return out
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        """ The backlog drained once each message that it held at the moment the partners resumed was pulled.
+        """
+        if not self._has_resumed:
+            return False
+
+        with self.traffic.lock:
+            self._backlog &= self.traffic.unpulled_partner_msg_ids
+
+        out = not self._backlog
+        return out
 
 # ################################################################################################################################
 
@@ -135,8 +172,16 @@ class BacklogDrainFault(Fault):
 # ################################################################################################################################
 
     def _resume_under_fault(self) -> 'None':
-        sleep(self.backlog_seconds)
+
+        while self._get_backlog_size() < self.backlog_messages:
+            sleep(_backlog_check_seconds)
+
         self.fault.apply(self.level)
+
+        with self.traffic.lock:
+            self._backlog = set(self.traffic.unpulled_partner_msg_ids)
+
+        self._has_resumed = True
         self._resume_partners()
 
 # ################################################################################################################################

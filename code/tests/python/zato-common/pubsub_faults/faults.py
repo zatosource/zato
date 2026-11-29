@@ -20,6 +20,7 @@ from gevent import sleep, spawn
 
 # Zato
 from container import Container
+from zato.common.db_env import connection as db_connection
 from zato.common.test.pubsub_database import connect
 
 # ################################################################################################################################
@@ -31,6 +32,15 @@ if 0:
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+# How long a connection of pub/sub takes to fail once the network stops answering, in seconds - an idle connection
+# through its unanswered keepalive probes and a busy one through the timeout of its unacknowledged data.
+_ms_per_second = 1000
+
+Dead_Connection_Seconds = max(
+    db_connection._keepalive_idle_seconds + db_connection._keepalive_interval_seconds * db_connection._keepalive_count,
+    db_connection._user_timeout_ms // _ms_per_second,
+)
 
 # The severity levels of item 15.2 - the percentage of a resource taken away, the last one being its total loss.
 Total_Loss = 100
@@ -100,8 +110,17 @@ class Fault:
     """
     name = ''
 
-    # The shortest time that the fault lasts once applied, in seconds.
+    # The shortest time that the fault lasts once applied, in seconds, for a fault whose subject takes this long
+    # to occur, such as the detection of a connection that the network stopped answering.
     min_duration = 0
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        """ Whether everything that the fault does after it is applied has taken place, which the run waits for
+        before it observes the traffic under the fault.
+        """
+        return True
 
 # ################################################################################################################################
 
@@ -370,6 +389,10 @@ class PacketFault(Fault):
     def apply(self, level:'int') -> 'None':
         parameters = _get_netem_parameters(self.kind, level)
 
+        # A total loss lasts until the connections of pub/sub fail, which is what it exercises
+        if level == Total_Loss:
+            self.min_duration = Dead_Connection_Seconds
+
         script = '; '.join([
             'set -e',
             f'tc qdisc add dev eth0 root netem {parameters}',
@@ -440,6 +463,9 @@ class FreezeFault(Fault):
         self.period_seconds = period_seconds
         self.frozen_seconds = frozen_seconds
         self.get_cleanup_pid = get_cleanup_pid
+
+        # The first period begins frozen, so the fault lasts at least until the process resumes from it
+        self.min_duration = frozen_seconds
 
         target_name = target.replace(' ', '-')
         self.name = f'freeze-{target_name}-{frozen_seconds:g}s-every-{period_seconds:g}s'

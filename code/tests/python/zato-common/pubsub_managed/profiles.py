@@ -85,7 +85,7 @@ def _get_rds_limits() -> 'ProfileLimits':
     ]
     out.baseline_cpus = 0.4
     out.failover_delays = [35, 120]
-    out.rotation_seconds = 30
+    out.rotation_seconds = 10
     return out
 
 # ################################################################################################################################
@@ -102,7 +102,7 @@ def _get_azure_limits() -> 'ProfileLimits':
     ]
     out.baseline_cpus = 0.8
     out.failover_delays = [60, 120]
-    out.rotation_seconds = 30
+    out.rotation_seconds = 10
     return out
 
 # ################################################################################################################################

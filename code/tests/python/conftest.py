@@ -81,6 +81,7 @@ sys.path.append(ModuleCtx.Test_Lib_Dir)
 
 # Test support
 from api_portal_streams import use_own_streams as use_own_api_portal_streams # noqa: E402
+from gevent_interrupt import route_interrupt_to_main # noqa: E402
 from logging_teardown import silence_logging_teardown # noqa: E402
 from queue_bridge_streams import use_own_streams # noqa: E402
 from scheduler_streams import use_own_streams as use_own_scheduler_streams # noqa: E402
@@ -160,11 +161,13 @@ def _use_disk_temporary_dir(config:'pytest.Config') -> 'None':
 # ################################################################################################################################
 
 def pytest_configure(config:'pytest.Config') -> 'None':
-    """ Loads the plugin that reports each failure the moment it occurs and places the temporary directories on a disk.
+    """ Loads the plugin that reports each failure the moment it occurs, places the temporary directories on a disk
+    and, in a run that gevent patched, makes an interrupt reach the tests.
     """
     config.pluginmanager.import_plugin(ModuleCtx.Failure_Reports_Plugin)
 
     _use_disk_temporary_dir(config)
+    route_interrupt_to_main()
 
 # ################################################################################################################################
 # ################################################################################################################################

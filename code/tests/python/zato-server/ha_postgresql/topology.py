@@ -24,6 +24,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 # Zato
+from zato.common.test.kind_ import ensure_node_image
 from zato.common.test.reservation import forget_name, is_name_live, is_reserved_name, reserve_name, reserve_network_name
 
 # ################################################################################################################################
@@ -489,7 +490,8 @@ class Lease(Referee):
             _ = config_file.write(config)
 
         # The cluster is created on the network of kind and attached to the network of the run afterwards ..
-        command = ['kind', 'create', 'cluster', '--name', self.cluster.name, '--config', config_path]
+        command = ['kind', 'create', 'cluster', '--name', self.cluster.name, '--config', config_path,
+            '--image', ensure_node_image()]
         result = subprocess.run(command, capture_output=True, text=True, check=False)
 
         if result.returncode != 0:

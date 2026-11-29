@@ -27,6 +27,7 @@ from urllib.request import Request, urlopen
 
 # Zato
 from topology import docker
+from zato.common.test.kind_ import ensure_node_image
 from zato.common.test.reservation import forget_name, is_name_live, is_reserved_name, PortInUse, reserve_name, \
     start_on_reserved_port
 
@@ -307,7 +308,7 @@ def _create_cluster_on_port(run_dir:'str', repository_dir:'str', api_server_port
         _ = config_file.write(config)
 
     result = run(['kind', 'create', 'cluster', '--name', cluster.name, '--config', config_path,
-        '--wait', ModuleCtx.Create_Timeout], check=False)
+        '--image', ensure_node_image(), '--wait', ModuleCtx.Create_Timeout], check=False)
 
     if result.returncode != 0:
 

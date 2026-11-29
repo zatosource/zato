@@ -26,7 +26,7 @@ from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.db_env import connection as db_connection
 from zato.common.db_env.database import get_database_engine
 from zato.common.test.pubsub_database import connect, ModuleCtx
-from zato.common.test.pubsub_network import install_idle_limit, read_dropped_packets
+from zato.common.test.pubsub_network import install_idle_limit, read_dropped_packets, remove_idle_limit
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -127,6 +127,18 @@ def test_idle_connections(managed_database:'ManagedDatabase') -> 'None':
 
     container_name = managed_database.database.container_name
     install_idle_limit(container_name, _idle_limit_seconds)
+
+    try:
+        _check_idle_connections(managed_database, idle_seconds)
+    finally:
+        remove_idle_limit(container_name)
+
+# ################################################################################################################################
+
+def _check_idle_connections(managed_database:'ManagedDatabase', idle_seconds:'int') -> 'None':
+    """ Runs the server and the cleanup process against a database whose network forgets idle connections.
+    """
+    container_name = managed_database.database.container_name
 
     # The server takes over the database, so that the cleanup process sweeps it ..
     backend = SQLPubSubBackend(audit_log=new_test_audit_log())

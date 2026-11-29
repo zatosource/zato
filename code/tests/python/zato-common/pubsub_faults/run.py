@@ -6,14 +6,14 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# One fault at one severity level during the production traffic of a server - a baseline, the fault, a bounded recovery
-# and the minutes after it, which are checked as in the soak, followed by the account of every publication.
+# One fault at one severity level during the production traffic of a server - a baseline, the fault, the recovery
+# and an interval after it, which is checked as in the soak, followed by the account of every publication.
+# Each phase ends on the event that it waits for, and its duration is an upper bound only.
 
 # stdlib
 import logging
 from dataclasses import asdict, dataclass
 from time import monotonic
-from typing import NamedTuple
 
 # gevent
 from gevent import sleep, spawn
@@ -32,7 +32,8 @@ if 0:
     from faults import Fault
     from process_faults import Scope
     from pubsub_rest.server import PubSubServer
-    from zato.common.typing_ import strlist, strstrdict
+    from pubsub_rest.traffic import Traffic
+    from zato.common.typing_ import strlist, strset, strstrdict
 
     intpair = tuple[int, int]
     process = Popen[bytes]
@@ -45,30 +46,167 @@ logger = logging.getLogger('zato.test.pubsub_faults')
 # ################################################################################################################################
 # ################################################################################################################################
 
-class FaultPhases(NamedTuple):
-    """ How long each phase of a run lasts, in seconds - the baseline, the fault, the recovery, during which the latency
-    may still exceed its limits, and the minutes after it, of which at least one is checked in full.
-    """
-    baseline_seconds: 'int'
-    fault_seconds: 'int'
-    recovery_seconds: 'int'
-    checked_seconds: 'int'
+# How long the baseline and the checked interval last at least, which is the window over which a fault measures
+# the rates of its resource and over which the rate of the traffic is compared with its limit, in seconds.
+_min_window_seconds = 10
 
-# ################################################################################################################################
-# ################################################################################################################################
+# The longest each phase may wait for its event before the run continues to the next phase, in seconds -
+# the baseline for latencies of each kind, the fault for the traffic under it, the recovery for the delivery
+# of the publications that the fault held up and the checked interval for latencies of each kind.
+_max_baseline_seconds = 60
+_max_fault_seconds = 300
+_max_recovery_seconds = 300
+_max_checked_seconds = 60
 
-# The phases of a run unless the Zato_Test_Fault_* variables say otherwise. The fault lasts longer than the detection
-# of a dead connection, three pull leases, one cleanup sweep and the late pull of the expiration probe.
-Default_Phases = FaultPhases(
-    baseline_seconds=30,
-    fault_seconds=90,
-    recovery_seconds=120,
-    checked_seconds=60,
-)
+# How long the traffic may make no progress at all under a fault before the fault is known to stop it, in seconds.
+_stall_seconds = 10
 
 # How long the backlog may take to drain once the API clients stop, and how often it is checked, in seconds.
 _drain_seconds = 900
 _drain_check_seconds = 1
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class PendingDeliveries:
+    """ The publications that were acknowledged to their API clients but not delivered yet at one moment -
+    the partner messages not pulled and the broadcasts not pushed to each subscriber.
+    """
+
+    def __init__(self, traffic:'Traffic') -> 'None':
+        self.traffic = traffic
+        self.subscriber_count = len(traffic.broadcast_sub_keys)
+
+        with traffic.lock:
+            self.partner_msg_ids:'strset' = set(traffic.unpulled_partner_msg_ids)
+            self.broadcast_keys:'strset' = set()
+
+            for key in traffic.acknowledged_broadcast_keys:
+                if traffic.pushed_broadcast_keys[key] < self.subscriber_count:
+                    self.broadcast_keys.add(key)
+
+# ################################################################################################################################
+
+    def is_delivered(self) -> 'bool':
+        """ Whether every one of the publications was delivered since.
+        """
+        traffic = self.traffic
+
+        with traffic.lock:
+            self.partner_msg_ids &= traffic.unpulled_partner_msg_ids
+
+            undelivered:'strset' = set()
+
+            for key in self.broadcast_keys:
+                if traffic.pushed_broadcast_keys[key] < self.subscriber_count:
+                    undelivered.add(key)
+
+            self.broadcast_keys = undelivered
+
+        out = not self.partner_msg_ids and not self.broadcast_keys
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class FaultObservation:
+    """ Decides when the traffic was observed under a fault - once the fault lasted its shortest time,
+    did everything it does after it is applied and the expiration probe completed, the publications that the API
+    clients make under the fault are delivered under it, or the traffic makes no progress for long enough
+    to show that the fault stops it.
+    """
+
+    def __init__(self, fault:'Fault', traffic:'Traffic', probe:'ExpirationProbe | None') -> 'None':
+        self.fault = fault
+        self.traffic = traffic
+        self.probe = probe
+
+        self.applied_at = monotonic()
+
+        # The count of publications from which those made under the fault are counted, once the fault is complete,
+        # and the publications acknowledged by the time each publisher made one under the fault.
+        self.published_mark = -1
+        self.pending:'PendingDeliveries | None' = None
+
+        # The last progress of the traffic, and when it was made.
+        self.progress = -1
+        self.progress_at = self.applied_at
+
+# ################################################################################################################################
+
+    def _read_progress(self) -> 'int':
+        """ How many publications, pulls and pushes completed so far - the errors of the traffic are no progress.
+        """
+        traffic = self.traffic
+
+        with traffic.lock:
+            out = traffic.total_published + traffic.total_pulled + traffic.total_pushed
+
+        return out
+
+# ################################################################################################################################
+
+    def _is_stalled(self, now:'float') -> 'bool':
+        progress = self._read_progress()
+
+        if progress != self.progress:
+            self.progress = progress
+            self.progress_at = now
+
+        out = now - self.progress_at >= _stall_seconds
+        return out
+
+# ################################################################################################################################
+
+    def _is_fault_complete(self, now:'float') -> 'bool':
+
+        if now - self.applied_at < self.fault.min_duration:
+            return False
+
+        if not self.fault.is_complete():
+            return False
+
+        if self.probe:
+            if not self.probe.is_done():
+                return False
+
+        return True
+
+# ################################################################################################################################
+
+    def is_observed(self) -> 'bool':
+        now = monotonic()
+        traffic = self.traffic
+
+        # A fault that stops the traffic shows it once nothing moves, which the progress is followed for
+        # from the moment the fault is applied ..
+        is_stalled = self._is_stalled(now)
+
+        if not self._is_fault_complete(now):
+            return False
+
+        if is_stalled:
+            logger.info('Traffic made no progress for %ss under the fault', _stall_seconds)
+            return True
+
+        # .. a fault that lets it through shows how, once each publisher made one publication under it ..
+        if self.published_mark < 0:
+            with traffic.lock:
+                self.published_mark = traffic.total_published
+
+        if self.pending is None:
+
+            with traffic.lock:
+                published = traffic.total_published - self.published_mark
+
+            if published < traffic.profile.publisher_count:
+                return False
+
+            self.pending = PendingDeliveries(traffic)
+
+        # .. and each of the publications pending at that moment was delivered.
+        out = self.pending.is_delivered()
+        return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -97,14 +235,12 @@ class FaultRun:
         self,
         server:'PubSubServer',
         label:'str',
-        phases:'FaultPhases'=Default_Phases,
         probes_expiration:'bool'=False,
         cleanup_env:'strstrdict | None'=None,
         ) -> 'None':
 
         self.server = server
         self.label = label
-        self.phases = phases
 
         self.traffic = server.get_traffic()
 
@@ -245,18 +381,31 @@ class FaultRun:
 
 # ################################################################################################################################
 
+    def _run_window(self, max_seconds:'int') -> 'float':
+        """ Lets the traffic run until the window is long enough and holds enough latencies of each kind to be checked,
+        and returns how long it ran.
+        """
+        monitor = self.monitor
+        assert monitor is not None
+
+        start = monotonic()
+
+        def is_done() -> 'bool':
+            if monotonic() - start < _min_window_seconds:
+                return False
+            out = monitor.has_checkable_interval()
+            return out
+
+        run_for(monitor, max_seconds, is_done=is_done)
+
+        out = monotonic() - start
+        return out
+
+# ################################################################################################################################
+
     def run(self, fault:'Fault', level:'int') -> 'None':
         """ Runs the phases of one fault at one severity level, removing the fault even if a phase fails.
         """
-        phases = self.phases
-
-        baseline_seconds = get_duration('Zato_Test_Fault_Baseline_Seconds', phases.baseline_seconds)
-        fault_seconds = get_duration('Zato_Test_Fault_Seconds', phases.fault_seconds)
-        recovery_seconds = get_duration('Zato_Test_Fault_Recovery_Seconds', phases.recovery_seconds)
-        checked_seconds = get_duration('Zato_Test_Fault_Checked_Seconds', phases.checked_seconds)
-
-        fault_seconds = max(fault_seconds, fault.min_duration)
-
         traffic = self.traffic
         probe = self.probe
 
@@ -270,33 +419,46 @@ class FaultRun:
             traffic.start()
             monitor.start()
 
-            # What the resource is without the fault ..
+            # What the resource is without the fault, measured until the traffic is at its full rate ..
             fault.start_baseline()
-            run_for(monitor, baseline_seconds)
+            baseline_seconds = self._run_window(_max_baseline_seconds)
             fault.end_baseline()
 
-            # .. the fault itself, removed in any case ..
+            # .. the fault itself, removed in any case, until the traffic was observed under it ..
             try:
                 self._apply_fault(fault, level)
 
                 if probe:
                     probe.start()
 
-                run_for(monitor, fault_seconds, on_tick=self._mark_fault_minute)
+                observation = FaultObservation(fault, traffic, probe)
+                run_for(monitor, _max_fault_seconds, on_tick=self._mark_fault_minute, is_done=observation.is_observed)
+                fault_seconds = monotonic() - observation.applied_at
+
             finally:
                 fault.remove()
 
-            # .. the recovery, during which the latency may still exceed its limits, whose last minute ends with it,
-            # so that the minutes after it start on a grid of their own ..
-            run_for(monitor, recovery_seconds, on_tick=self._mark_fault_minute)
+            # .. the recovery, until each publication acknowledged by the time the fault was removed was delivered,
+            # during which the latency may still exceed its limits, and whose last minute ends with it,
+            # so that the interval after it is checked on its own ..
+            recovery_start = monotonic()
+            pending = PendingDeliveries(traffic)
+
+            run_for(monitor, _max_recovery_seconds, on_tick=self._mark_fault_minute, is_done=pending.is_delivered)
             monitor.end_minute()
+
+            recovery_seconds = monotonic() - recovery_start
             self.recovered_report_count = len(monitor.reports)
 
-            # .. the minutes after it, checked in full ..
-            run_for(monitor, checked_seconds)
+            # .. the interval after it, checked in full ..
+            checked_seconds = self._run_window(_max_checked_seconds)
+            monitor.end_minute()
 
             if probe:
                 probe.wait()
+
+            logger.info('%s -> baseline %.1fs, fault %.1fs, recovery %.1fs, checked %.1fs', self.label,
+                baseline_seconds, fault_seconds, recovery_seconds, checked_seconds)
 
             # .. and the account of every publication.
             traffic.stop_publishing()

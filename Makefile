@@ -1330,7 +1330,7 @@ test-pubsub-exactly-once: ## Exactly-once delivery of pub/sub - the backend, a s
 	$(Zato_Log_Reset)
 	$(MAKE) ha-node-build $(Zato_Log)
 	$(MAKE) scheduler-build $(Zato_Log)
-	@resume=''; first_failed=''; \
+	@$(Zato_Test_Stop_On_Interrupt) resume=''; first_failed=''; \
 	if [ -f $(Zato_Test_Exactly_Once_Resume_File) ]; then \
 		resume=$$(cat $(Zato_Test_Exactly_Once_Resume_File)); \
 		echo ">>> Resuming from $$resume" $(Zato_Log); \

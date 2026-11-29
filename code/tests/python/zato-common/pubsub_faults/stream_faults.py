@@ -13,7 +13,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from time import monotonic
 
 # Zato
-from faults import Fault, Total_Loss
+from faults import Dead_Connection_Seconds, Fault, Total_Loss
 from toxiproxy import Both_Streams, Stream_Downstream
 
 # ################################################################################################################################
@@ -103,8 +103,10 @@ class StreamFault(Fault):
     def apply(self, level:'int') -> 'None':
         toxicity = level / Total_Loss
 
-        # A total loss holds every byte without closing a connection ..
+        # A total loss holds every byte without closing a connection, for as long as a connection of pub/sub
+        # would take to fail if the network stopped answering ..
         if level == Total_Loss:
+            self.min_duration = Dead_Connection_Seconds
             self._add_to_both('timeout', {'timeout': 0})
 
         # .. the latency grows with the level ..

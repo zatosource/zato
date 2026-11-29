@@ -12,6 +12,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # directions without notifying either end. A TCP proxy cannot reproduce this, because it terminates the connections
 # of the clients and answers their keepalive probes itself. The same tables refuse and delay new connections the way
 # an exhausted pool of SNAT ports does, and netem adds the round-trip time of a network between availability zones.
+# The idle limit deletes the entries of idle connections from the connection tracking table instead of lowering
+# the timeouts of connection tracking, because Sysbox emulates those settings without applying them to the kernel.
 
 # stdlib
 import subprocess
@@ -28,12 +30,44 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The image with iptables and tc that runs in the network namespace of a container.
-_net_image = 'zato-pubsub-test-net:1'
-_net_dockerfile = 'FROM alpine:latest\nRUN apk add --no-cache iptables iproute2-tc iproute2-minimal\n'
+# The image with iptables, tc and conntrack that runs in the network namespace of a container.
+_net_image = 'zato-pubsub-test-net:2'
+_net_dockerfile = 'FROM alpine:latest\nRUN apk add --no-cache iptables iproute2-tc iproute2-minimal conntrack-tools\n'
 
 # The port of the database in its container.
 _database_port = 5432
+
+# The comment that marks the rules of the idle limit, whose counters are the packets of forgotten connections.
+_idle_limit_comment = 'zato-idle-limit'
+
+# The suffix of the name of the container that enforces the idle limit in the network namespace of a database.
+_idle_limit_suffix = '-idle-limit'
+
+# Reads the established connections to the database from the connection tracking table once a second
+# and deletes each one whose timeout counted down by idle_seconds since a packet last reset it.
+_idle_limit_program = """BEGIN {
+  while (1) {
+    cmd = "conntrack -L -p tcp --dport " port " 2>/dev/null"
+    split("", seen)
+    while ((cmd | getline line) > 0) {
+      split(line, field, " ")
+      if (field[4] != "ESTABLISHED") continue
+      key = field[5] " " field[7]
+      timeout = field[3] + 0
+      seen[key] = 1
+      if (!(key in base) || timeout > last[key]) base[key] = timeout
+      last[key] = timeout
+      if (base[key] - timeout >= idle) {
+        split(field[5], source, "=")
+        split(field[7], source_port, "=")
+        system("conntrack -D -p tcp -s " source[2] " --sport " source_port[2] " --dport " port " > /dev/null 2>&1")
+      }
+    }
+    close(cmd)
+    for (key in base) if (!(key in seen)) { delete base[key]; delete last[key] }
+    system("sleep 1")
+  }
+}"""
 
 # The chain of the rules that refuse new connections, which is flushed to remove them.
 _snat_chain = 'ZATO_SNAT'
@@ -101,17 +135,37 @@ def add_round_trip_time(container_name:'str', round_trip_ms:'float') -> 'None':
 
 def install_idle_limit(container_name:'str', idle_seconds:'int') -> 'None':
     """ Makes the network of a container forget a TCP connection to the database once it was idle for idle_seconds,
-    and drop the packets of every connection it no longer knows, in both directions.
+    and drop the packets of every connection it no longer knows, in both directions. A packet of a forgotten
+    connection opens a new entry in the connection tracking table without being a SYN, which is what the rules drop.
     """
+    comment = f'-m comment --comment {_idle_limit_comment}'
+
     lines = [
         'set -e',
-        f'echo {idle_seconds} > /proc/sys/net/netfilter/nf_conntrack_tcp_timeout_established',
-        'echo 0 > /proc/sys/net/netfilter/nf_conntrack_tcp_loose',
-        f'iptables -I INPUT -p tcp --dport {_database_port} -m conntrack --ctstate INVALID -j DROP',
-        f'iptables -I OUTPUT -p tcp --sport {_database_port} -m conntrack --ctstate INVALID -j DROP',
+        f'iptables -I INPUT -p tcp --dport {_database_port} -m conntrack --ctstate NEW ! --syn {comment} -j DROP',
+        f'iptables -I OUTPUT -p tcp --sport {_database_port} -m conntrack --ctstate NEW {comment} -j DROP',
     ]
 
     _ = run_in_network(container_name, lines)
+
+    # The container that forgets the idle connections runs until remove_idle_limit stops it.
+    command = [
+        'docker', 'run', '--detach', '--rm', '--privileged',
+        '--name', f'{container_name}{_idle_limit_suffix}',
+        '--net', f'container:{container_name}',
+        _net_image,
+        'awk', '-v', f'idle={idle_seconds}', '-v', f'port={_database_port}', _idle_limit_program,
+    ]
+
+    _ = subprocess.run(command, capture_output=True, check=True)
+
+# ################################################################################################################################
+
+def remove_idle_limit(container_name:'str') -> 'None':
+    """ Stops the container that makes the network of a container forget its idle connections.
+    """
+    command = ['docker', 'rm', '--force', f'{container_name}{_idle_limit_suffix}']
+    _ = subprocess.run(command, capture_output=True, check=True)
 
 # ################################################################################################################################
 
@@ -119,8 +173,8 @@ def read_dropped_packets(container_name:'str') -> 'int':
     """ Returns how many packets of forgotten connections were dropped so far, in both directions.
     """
     lines = [
-        'iptables -L INPUT -v -x -n | awk \'/INVALID/ {sum += $1} END {print sum + 0}\'',
-        'iptables -L OUTPUT -v -x -n | awk \'/INVALID/ {sum += $1} END {print sum + 0}\'',
+        f'iptables -L INPUT -v -x -n | awk \'/{_idle_limit_comment}/ {{sum += $1}} END {{print sum + 0}}\'',
+        f'iptables -L OUTPUT -v -x -n | awk \'/{_idle_limit_comment}/ {{sum += $1}} END {{print sum + 0}}\'',
     ]
 
     output = run_in_network(container_name, lines)
