@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.enmasse_.env_helper import get_worker_reload_counts, wait_for_worker_reload
 from zato.common.test.process_util import kill_process_tree, print_relayed_line
 from zato.common.test.progress import report, WaitProgress
 from zato.common.test.reservation import reserve_port
@@ -450,10 +451,16 @@ class ZatoEnvironment:
         environment = _subprocess_environment()
         environment.update(self.database_env)
 
+        reload_counts = get_worker_reload_counts(self.server_directory)
+
         result = subprocess.run(command, capture_output=True, text=True, timeout=_import_timeout, env=environment)
 
         if result.returncode != 0:
             raise Exception(f'enmasse import failed:\nstdout: {result.stdout}\nstderr: {result.stderr}')
+
+        # The import returns once the config process has reloaded, and the workers, which serve the channels
+        # that it created, reload after it
+        wait_for_worker_reload(self.server_directory, reload_counts)
 
         print(f'[ENMASSE] Imported {input_path}')
 

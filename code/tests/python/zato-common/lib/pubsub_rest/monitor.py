@@ -109,6 +109,7 @@ class MinuteReport:
     index: 'int'
     since_start: 'str'
     local_time: 'str'
+    target_rate: 'float'
     publish_rate: 'float'
     pull_rate: 'float'
     push_rate: 'float'
@@ -369,7 +370,7 @@ class Monitor:
             return
 
         rate = published / kept_seconds
-        min_rate = self.traffic.rate * self.limits.min_rate_ratio
+        min_rate = report.target_rate * self.limits.min_rate_ratio
 
         if rate < min_rate:
             report.failures.append(f'publish rate {rate:.1f}/s below {min_rate:.1f}/s, ' +
@@ -468,8 +469,10 @@ class Monitor:
 
         self._max_drive_flush = 0.0
 
-        # The marks of the minute move to its report before the server is read, because a server that a fault
-        # delays also delays the read, and the marks that the suite sets in the meantime belong to the next minute ..
+        # The marks and the target rate of the minute move to its report before the server is read, because a server
+        # that a fault delays also delays the read, and the marks and rates that the suite sets in the meantime
+        # belong to the next minute ..
+        report.target_rate = self.traffic.rate
         report.is_exempt = self.is_minute_exempt
         report.allows_errors = self.allows_errors
         self.is_minute_exempt = False
