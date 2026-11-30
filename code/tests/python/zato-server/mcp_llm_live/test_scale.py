@@ -35,7 +35,7 @@ if 0:
 # How many tool calls the long conversation makes
 _long_call_count = 22
 
-# How many characters the large-but-accepted argument carries
+# How many characters the large-but-accepted argument contains
 _large_argument_size = 200_000
 
 # An argument of this many characters is past the published request bound
@@ -62,8 +62,8 @@ class TestConversationsAtScale:
 
     def test_a_long_conversation_holds_together(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         session_id = _helpers.open_session(client)
@@ -79,7 +79,7 @@ class TestConversationsAtScale:
 
         # .. the audit trail has every event in order, each with a CID of its own ..
         events = _audit.wait_for_events(
-            audit_db_path, _long_call_count,
+            database_env, _long_call_count,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
@@ -104,7 +104,7 @@ class TestConversationsAtScale:
 
         assert len(cids) == _long_call_count, cids
 
-        # .. and the wire log carries the whole conversation - the initialize round trip
+        # .. and the wire log contains the whole conversation - the initialize round trip
         # plus one request per call.
         wire_requests = _diag.get_entries('mcp_request')
         assert len(wire_requests) == _long_call_count + 1, len(wire_requests)
@@ -113,8 +113,8 @@ class TestConversationsAtScale:
 
     def test_large_arguments_have_defined_behavior(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         session_id = _helpers.open_session(client)
@@ -129,7 +129,7 @@ class TestConversationsAtScale:
 
         # .. with its request size audited ..
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
@@ -156,7 +156,12 @@ class TestConversationsAtScale:
         task = f'Get the record of customer {_constants.Customer_ID_Greek} and report the name and city exactly as returned.'
         result = _agent.run_agent(client, task)
 
-        record = loads(result.tool_calls[0].result_text)
+        # The text the model reads contains the characters themselves, not their escape sequences ..
+        result_text = result.tool_calls[0].result_text
+        assert _constants.Customer_Name_Greek in result_text, result_text
+        assert _constants.Customer_City_Greek in result_text, result_text
+
+        record = loads(result_text)
         assert record['name'] == _constants.Customer_Name_Greek, record
         assert record['city'] == _constants.Customer_City_Greek, record
 
@@ -169,7 +174,12 @@ class TestConversationsAtScale:
         task = f'Get the record of customer {_constants.Customer_ID_Japanese} and report the name and city exactly as returned.'
         result = _agent.run_agent(client, task)
 
-        record = loads(result.tool_calls[0].result_text)
+        # The text the model reads contains the characters themselves, not their escape sequences ..
+        result_text = result.tool_calls[0].result_text
+        assert _constants.Customer_Name_Japanese in result_text, result_text
+        assert _constants.Customer_City_Japanese in result_text, result_text
+
+        record = loads(result_text)
         assert record['name'] == _constants.Customer_Name_Japanese, record
         assert record['city'] == _constants.Customer_City_Japanese, record
 

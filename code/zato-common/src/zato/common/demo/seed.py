@@ -36,6 +36,9 @@ from zato.common.audit_log.api import event_attr_table, event_body_table, event_
 from zato.common.audit_log.common import alert_table, event_dedup_table
 from zato.common.audit_log.config_audit import record_config_change, record_view_event
 from zato.common.audit_log.dedup import build_dedup_key
+from zato.common.audit_log.payload import assign_payload_ids, get_event_rows, store_payloads
+from zato.common.db_env.engine import call_database
+from zato.common.db_env.write_path import Mechanism, write_path
 from zato.common.hl7.audit import audit_ack_received, audit_ack_sent, audit_batch_received, audit_message_received, \
     audit_message_sent, get_audit_attrs, ACKStatus
 from zato.common.hl7.feed import generate_feed_items, rewrite_msh_field, FeedConfig, MSH3_Index, MSH4_Index, MSH10_Index
@@ -49,10 +52,11 @@ from zato.hl7v2 import parse_hl7
 if 0:
     from sqlalchemy.engine import Connection, Engine
     from zato.common.alerting.model import AlertRule, Finding
-    from zato.common.audit_log.buffer import pending_event_list
-    from zato.common.typing_ import anydict, anylist, anytuple, dictlist, intanydict, intnone
+    from zato.common.audit_log.pending import pending_event_list
+    from zato.common.typing_ import anydict, anylist, anytuple, dictlist, intanydict, intnone, strstrdict
 
     anydict = anydict
+    strstrdict = strstrdict
     anylist = anylist
     anytuple = anytuple
     AlertRule = AlertRule
@@ -88,7 +92,7 @@ Route_Main   = 'DEMO_HOSPITAL_ADT'
 Route_Lab    = 'DEMO_LAB_ORU'
 Route_Clinic = 'DEMO_CLINIC_ADT'
 
-# Which route each channel's messages carry in MSH-3 - a seeded body is stamped with it,
+# Which route each channel's messages have in MSH-3 - a seeded body is stamped with it,
 # so its history reads the way the live wire would have delivered it
 Routes_By_Channel = {
     Channel_Main:   Route_Main,
@@ -164,10 +168,10 @@ Resubmit_Count = 12
 # that goes through - a two-hop DAG
 Second_Hop_Every = 3
 
-# How many content-viewed records the access log carries
+# How many content-viewed records the access log contains
 View_Count = 40
 
-# Every FHIR pair this many is a save rather than a read - the pair that carries
+# Every FHIR pair this many is a save rather than a read - the pair that has
 # a body to view and a payload a resend can repeat
 FHIR_Save_Every = 3
 
@@ -206,7 +210,7 @@ class SeedConfig:
     # How many days back the traffic reaches
     days:'int' = 7
 
-    # How many messages one day carries on average
+    # How many messages one day has on average
     messages_per_day:'int' = 1200
 
     # How many extra messages the error burst adds
@@ -310,9 +314,8 @@ class _BulkAuditLog(AuditLog):
 
     def __init__(self, server_name:'str') -> 'None':
 
-        # flush_max_size=1 routes every insert through _write_batch synchronously,
-        # which is where this class collects instead of writing
-        super().__init__(server_name, flush_max_size=1)
+        # Every insert reaches _write_batch through the commit queue, which is where this class collects instead of writing
+        super().__init__(server_name)
 
         # Everything collected so far - an event's position here is its relative id
         self.pending_events:'anylist' = []
@@ -363,9 +366,20 @@ class _BulkAuditLog(AuditLog):
 
         to_write = self.pending_events[self.written_count:]
 
-        # The event rows go first, so everything else can reference their ids
+        # The payloads and the event rows referencing them go first, so everything else can reference their ids
         if to_write:
-            event_rows = [pending.values for pending in to_write]
+            payloads:'strstrdict' = {}
+            search_texts:'strstrdict' = {}
+
+            event_rows = get_event_rows(to_write, payloads, search_texts)
+
+            if payloads:
+                payload_ids = store_payloads(connection, payloads, search_texts)
+            else:
+                payload_ids = {}
+
+            assign_payload_ids(event_rows, payload_ids)
+
             _ = connection.execute(event_table.insert(), event_rows)
 
         # The real ids come from one read-back - (cid, cid_sequence) is unique
@@ -495,6 +509,14 @@ def _delete_demo_rows(connection:'Connection') -> 'None':
 
 def purge_demo_data(engine:'Engine') -> 'None':
     """ Removes everything a previous seed run wrote, in one transaction.
+    """
+    with write_path(Mechanism.Seed):
+        _ = call_database(engine, _purge_demo_rows, engine)
+
+# ################################################################################################################################
+
+def _purge_demo_rows(engine:'Engine') -> 'None':
+    """ Deletes everything a previous seed run wrote, in a transaction of its own.
     """
     with engine.begin() as connection:
         _delete_demo_rows(connection)
@@ -673,7 +695,7 @@ def _write_messages(
     # Every this many accepted receipts, one goes into the view candidates
     ok_sample_step = 100
 
-    # The parsed attributes of each distinct body - one template's messages all carry
+    # The parsed attributes of each distinct body - one template's messages all have
     # the same searchable attributes, the control id and the stamped facility not being
     # among them, so the parse runs once per template rather than once per message
     attrs_by_template:'intanydict' = {}
@@ -831,7 +853,7 @@ def _write_batch(
     batch_cid = f'{Cid_Prefix}batch-00000001'
     batch_when = now.replace(hour=11, minute=0, second=0, microsecond=0) - timedelta(days=2) + _draw_fraction(rng)
 
-    # The batch header carries the batch's own moment
+    # The batch header has the batch's own moment
     batch_timestamp = _to_hl7_timestamp(batch_when)
     batch_header = 'BHS|^~\\&|DEMO_BATCH|{}|ZATO|ZATO|{}'.format(Batch_Facility, batch_timestamp)
     batch_text = batch_header + '\r' + body + '\rBTS|3'
@@ -1386,6 +1408,40 @@ def _write_fhir_traffic(
 
 # ################################################################################################################################
 
+def _write_seed(
+    engine:'Engine',
+    audit_log:'_BulkAuditLog',
+    out:'SeedResult',
+    now:'datetime',
+    resubmit_sources:'anylist',
+    alert_rows:'dictlist',
+    planned_views:'anylist',
+    rng:'Random',
+    ) -> 'None':
+    """ Replaces a previous seed run's data set with the collected one, in one transaction.
+    """
+    with engine.begin() as connection:
+
+        _delete_demo_rows(connection)
+
+        id_map = audit_log.write_collected(connection)
+
+        dedup_rows = _build_dedup_rows(now, resubmit_sources, id_map, rng)
+        _ = connection.execute(event_dedup_table.insert(), dedup_rows)
+        out.dedup_count = len(dedup_rows)
+
+        if alert_rows:
+            _ = connection.execute(alert_table.insert(), alert_rows)
+
+        # Each view-access record embeds the viewed event's real database id,
+        # which the id map already knows within this same transaction
+        if planned_views:
+            out.view_count = _write_view_events(audit_log, planned_views, id_map)
+            _ = audit_log.write_collected(connection)
+            out.config_event_count += out.view_count
+
+# ################################################################################################################################
+
 def seed_demo_data(
     engine:'Engine',
     *,
@@ -1445,29 +1501,12 @@ def seed_demo_data(
     # database ids of the viewed events are known
     planned_views = _plan_views(resubmit_sources, failed_candidates, ok_candidates, now, rng)
 
-    # Everything lands in the database at once - a rerun replaces the previous
+    # Everything lands in the database at once, as a seed - a rerun replaces the previous
     # data set inside the same transaction, so a failed import changes nothing
-    with engine.begin() as connection:
+    with write_path(Mechanism.Seed):
+        _ = call_database(engine, _write_seed, engine, audit_log, out, now, resubmit_sources, alert_rows, planned_views, rng)
 
-        _delete_demo_rows(connection)
-
-        id_map = audit_log.write_collected(connection)
-
-        dedup_rows = _build_dedup_rows(now, resubmit_sources, id_map, rng)
-        _ = connection.execute(event_dedup_table.insert(), dedup_rows)
-        out.dedup_count = len(dedup_rows)
-
-        if alert_rows:
-            _ = connection.execute(alert_table.insert(), alert_rows)
-
-        # Each view-access record embeds the viewed event's real database id,
-        # which the id map already knows within this same transaction
-        if planned_views:
-            out.view_count = _write_view_events(audit_log, planned_views, id_map)
-            _ = audit_log.write_collected(connection)
-            out.config_event_count += out.view_count
-
-    # The final count is what the database actually holds
+    # The final count is what the database actually contains
     statement = select(func.count()).select_from(event_table).where(event_table.c.cid.like(Cid_Prefix + '%'))
 
     with engine.connect() as connection:

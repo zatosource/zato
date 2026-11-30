@@ -67,10 +67,9 @@ Image_Scripts_Dir = '/oscar-mysql-scripts'
 DB_Scripts_Dir = '/oscar-mysql-scripts'
 Create_Database_Script = 'createdatabase_bc.sh'
 
-# Where OSCAR sends an ADT^A04 for every demographic it creates - the host is always ours, the port is set by
-# the environment so a test can listen there
-A04_Port_Env = 'Zato_HL7_Live_Oscar_A04_Port'
-A04_Default_Port = 30987
+# Where OSCAR sends an ADT^A04 for every demographic it creates - the host is always ours, the port is reserved
+# under this purpose, so a test finds it in the handle of the system and can listen there
+A04_Purpose = 'a04'
 A04_Host = 'host.docker.internal'
 
 # Browser paths
@@ -101,8 +100,7 @@ class OSCAR(LiveSystem):
     """
 
     name = 'oscar'
-    block_number = 6
-    purposes = ('web', 'mariadb')
+    purposes = ('web', 'mariadb', A04_Purpose)
     password_rules = PasswordRules(8, True, True, True, True)
     images = {
         'db':    'mariadb:10.5',
@@ -129,7 +127,9 @@ class OSCAR(LiveSystem):
         """ Renders the properties files with our database password and the A04 target, and takes the database
         scripts out of the image so the database container can run them.
         """
-        _render_properties(handle.password)
+        a04_port = handle.port(A04_Purpose)
+
+        _render_properties(handle.password, a04_port)
         _extract_database_scripts(handle)
 
 # ################################################################################################################################
@@ -175,19 +175,7 @@ class OSCAR(LiveSystem):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def a04_port() -> 'int':
-    """ The port OSCAR sends its ADT^A04 messages to on the host.
-    """
-    if value := os.environ.get(A04_Port_Env):
-        out = int(value)
-    else:
-        out = A04_Default_Port
-
-    return out
-
-# ################################################################################################################################
-
-def _render_properties(password:'str') -> 'None':
+def _render_properties(password:'str', a04_port:'int') -> 'None':
     source = fetch_once(Properties_URL, Properties_Cache_Name)
     config_dir = work_directory(Config_Dir_Name)
 
@@ -204,7 +192,7 @@ def _render_properties(password:'str') -> 'None':
         elif line.startswith('HL7_A04_TRANSPORT_ADDR'):
             out.append(f'HL7_A04_TRANSPORT_ADDR={A04_Host}')
         elif line.startswith('HL7_A04_TRANSPORT_PORT'):
-            out.append(f'HL7_A04_TRANSPORT_PORT={a04_port()}')
+            out.append(f'HL7_A04_TRANSPORT_PORT={a04_port}')
         else:
             out.append(line)
 

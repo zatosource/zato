@@ -4,7 +4,7 @@
 // Message flow - the page. A search box holding the one thing a person has -
 // a control id, a CID or an event id - and under it two equal ways of reading
 // what it names: the journey drawn on the Message flow tab, and the same
-// journey as the List tab's lines. The address bar carries the term
+// journey as the List tab's lines. The address bar contains the term
 // and the open tab, so a link reproduces the screen.
 
 $.fn.zato.message_flow.page = {};
@@ -460,7 +460,7 @@ page.init = function() {
         page.search('');
     });
 
-    // A Search badge in a list panel asks this very page for the value it carries,
+    // A Search badge in a list panel asks this very page for the value it has,
     // the box picking the term up so what is being read is never in doubt
     $(document).on('click', '.message-flow-page .dashboard-fact-row-search', function(event) {
         event.stopPropagation();

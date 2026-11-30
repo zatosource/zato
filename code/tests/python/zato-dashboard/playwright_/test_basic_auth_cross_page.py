@@ -10,15 +10,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import time
 
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -102,7 +103,7 @@ def _delete_definition_via_ui(page:'Page', base_url:'str', name:'str') -> 'None'
     page.click('#popup_ok')
 
     # .. wait for the row to disappear.
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 

@@ -12,13 +12,14 @@ import tempfile
 from unittest import TestCase, main
 
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.exporters.outgoing_fhir import OutgoingFHIRExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.outgoing_fhir import OutgoingFHIRImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
-from zato.common.defaults import default_server_base_dir
+from zato.common.crypto.api import CryptoManager
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -61,6 +62,9 @@ outgoing_fhir:
 
 """
 
+# The environment variable that the template takes the password of its security definition from
+_Password_Env_Var = 'FHIRExportBasicAuth1'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -70,7 +74,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
 
     def setUp(self) -> 'None':
 
-        self.server_path = default_server_base_dir
+        self.server_path = get_shared_environment().server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_outgoing_fhir.encode('utf-8'))
@@ -90,6 +94,10 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
         self.yaml_config = cast_('stranydict', None)
         self.session = cast_('SASession', None)
 
+        # Each test sets the password variable of the template, and the value that the suite set is restored afterwards.
+        self.suite_env_value = os.environ.pop(_Password_Env_Var, None)
+        os.environ[_Password_Env_Var] = 'password.' + CryptoManager.generate_hex_string()
+
 # ################################################################################################################################
 
     def tearDown(self) -> 'None':
@@ -97,6 +105,11 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
             self.session.close()
         os.unlink(self.temp_file.name)
         cleanup_enmasse(self.server_path)
+
+        _ = os.environ.pop(_Password_Env_Var, None)
+
+        if self.suite_env_value is not None:
+            os.environ[_Password_Env_Var] = self.suite_env_value
 
 # ################################################################################################################################
 
@@ -163,7 +176,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
 
     def test_the_security_definition_comes_back_by_name(self) -> 'None':
         """ What is stored is the definition's id, which means nothing in another environment,
-        so the export carries the name it goes by instead.
+        so the export contains the name it goes by instead.
         """
         exported_by_name = self._import_and_export()
 
@@ -171,7 +184,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
         self.assertEqual(item['security'], 'enmasse.fhir.export.basic_auth.1')
         self.assertNotIn('security_id', item)
 
-        # A connection with no definition of its own carries neither
+        # A connection with no definition of its own has neither
         item = exported_by_name['enmasse.fhir.export.2']
         self.assertNotIn('security', item)
         self.assertNotIn('security_id', item)
@@ -180,7 +193,7 @@ class TestEnmasseOutgoingFHIRExporter(TestCase):
 
     def test_the_alerts_moved_away_from_their_defaults_come_back_as_one_mapping(self) -> 'None':
         """ The alert settings a connection sets of its own come back under one alerts mapping, last among
-        its fields, and a connection on the defaults carries no mapping at all.
+        its fields, and a connection on the defaults has no mapping at all.
         """
         exported_by_name = self._import_and_export()
 

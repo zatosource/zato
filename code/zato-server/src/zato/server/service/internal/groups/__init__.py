@@ -20,7 +20,7 @@ from zato.common.odb.model import GenericConn as ModelGenericConn, GenericObject
 from zato.common.odb.query.generic import GroupsWrapper
 from zato.common.util.gateway import find_stranded_oauth_gateway
 from zato.common.util.sql import parse_instance_opaque_attr
-from zato.server.service import AsIs, Service
+from zato.server.service import AsIs, Int, Service
 
 logger_groups = logging.getLogger('zato.groups.service')
 
@@ -185,7 +185,7 @@ def raise_if_gateway_stranded(service:'Service', group_id:'int', gateway_name:'s
     with closing(service.odb.session()) as session:
         group = session.query(ModelGenericObject.name).filter(ModelGenericObject.id == group_id).one()
 
-    msg = f'Security group `{group.name}` holds the only bearer token definition that verifies tokens ' + \
+    msg = f'Security group `{group.name}` has the only bearer token definition that verifies tokens ' + \
         f'for MCP gateway `{gateway_name}`, which has OAuth on'
 
     raise BadRequest(service.cid, msg)
@@ -241,6 +241,7 @@ class GetList(Service):
 class Create(Service):
     """ Creates a new group.
     """
+    changes_config = True
     input:'any_' = 'group_type', 'name', AsIs('-member_id_list')
     output:'any_' = 'id', 'name'
 
@@ -271,7 +272,8 @@ class Create(Service):
 class Edit(Service):
     """ Updates an existing group.
     """
-    input:'any_' = 'id', 'group_type', 'name', AsIs('-member_id_list'), '-skip_gateway_name'
+    changes_config = True
+    input:'any_' = Int('id'), 'group_type', 'name', AsIs('-member_id_list'), '-skip_gateway_name'
     output:'any_' = 'id', 'name'
 
     def handle(self):
@@ -280,7 +282,7 @@ class Edit(Service):
         input = self.request.input
         member_id_list = input.get('member_id_list') or []
         skip_gateway_name = get_skip_gateway_name(input)
-        group_id = int(input.id)
+        group_id = input.id
 
         logger_groups.info('Edit.handle: id=%s, group_type=%s, name=%s, member_id_list=%s',
             input.id, input.group_type, input.name, member_id_list)
@@ -296,7 +298,8 @@ class Edit(Service):
 
         # The diff is computed even when the input list is empty - an empty list means
         # the caller wants all the current members removed from the group.
-        group_members = self.server.groups_manager.get_member_list(input.group_type, group_id)
+        url_data = self.server.config_manager.request_dispatcher.url_data
+        group_members = self.server.groups_manager.get_member_list(input.group_type, url_data, group_id)
 
         logger_groups.info('Edit.handle: group_members=%s', group_members)
 
@@ -349,13 +352,14 @@ class Edit(Service):
 class Delete(Service):
     """ Deletes an existing group.
     """
-    input:'any_' = 'id', '-skip_gateway_name'
+    changes_config = True
+    input:'any_' = Int('id'), '-skip_gateway_name'
 
     def handle(self):
 
         # Local variables
         input = self.request.input
-        group_id = int(input.id)
+        group_id = input.id
         skip_gateway_name = get_skip_gateway_name(input)
 
         logger_groups.info('Delete.handle: group_id=%s', group_id)
@@ -385,8 +389,14 @@ class Delete(Service):
         for item in to_update: # type: ignore
             _= self.invoke('zato.http-soap.edit', item)
 
-        # .. and so is the configuration of MCP gateways using it.
+        # .. and so is the configuration of MCP gateways using it ..
         self._remove_from_gateways(group_id, group.name, skip_gateway_name)
+
+        # .. and every process resolves its quota tiers again, because the group may have carried a tier assignment.
+        self.config_dispatcher.publish({
+            'action': SECURITY.QUOTA_TIER_EDIT.value,
+            'id': group_id,
+        })
 
 # ################################################################################################################################
 
@@ -439,14 +449,15 @@ class Delete(Service):
 class GetMemberList(Service):
     """ Returns current members of a group.
     """
-    input:'any_' = 'group_type', 'group_id', '-should_serialize'
+    input:'any_' = 'group_type', Int('group_id'), '-should_serialize'
 
     def handle(self):
 
         # Local variables
         input = self.request.input
 
-        member_list = self.server.groups_manager.get_member_list(input.group_type, input.group_id)
+        url_data = self.server.config_manager.request_dispatcher.url_data
+        member_list = self.server.groups_manager.get_member_list(input.group_type, url_data, input.group_id)
         member_list = [elem.to_dict() for elem in member_list]
 
         if input.should_serialize:
@@ -478,7 +489,8 @@ class GetMemberCount(Service):
 class EditMemberList(Service):
     """ Adds members to or removes them from a group.
     """
-    input:'any_' = 'group_action', 'group_id', AsIs('-member_id_list'), AsIs('-members'), '-skip_gateway_name'
+    changes_config = True
+    input:'any_' = 'group_action', Int('group_id'), AsIs('-member_id_list'), AsIs('-members'), '-skip_gateway_name'
 
     def _get_member_id_list_from_name_list(self, member_name_list:'any_') -> 'strlist':
 
@@ -533,7 +545,7 @@ class EditMemberList(Service):
             func = self.server.groups_manager.remove_members_from_group
 
             # .. and a gateway with OAuth on keeps a bearer token definition that verifies its tokens.
-            group_id = int(input.group_id)
+            group_id = input.group_id
             skip_gateway_name = get_skip_gateway_name(input)
 
             gateway_name = find_stranded_gateway(self, group_id, [], member_id_list, False, skip_gateway_name)
@@ -549,7 +561,7 @@ class EditMemberList(Service):
         msg = {
             'action': Broker_Message_Groups.Edit_Member_List.value,
             'group_action': input.group_action,
-            'group_id': int(input.group_id),
+            'group_id': input.group_id,
             'member_id_list': member_id_list,
         }
         self.config_dispatcher.publish(msg)
@@ -557,7 +569,7 @@ class EditMemberList(Service):
         # Quota tier resolution depends on group membership, so the server re-resolves tier assignments too.
         msg = {
             'action': SECURITY.QUOTA_TIER_EDIT.value,
-            'id': int(input.group_id),
+            'id': input.group_id,
         }
         self.config_dispatcher.publish(msg)
 

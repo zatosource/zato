@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 
 # Zato
 from zato.common.api import GENERIC as COMMON_GENERIC
+from zato.common.exception import PingNotSupported
 from zato.common.json_internal import dumps, loads
 from zato.common.odb.model import GenericConn as ModelGenericConn
 from zato.common.util.time_ import utcnow
@@ -60,10 +61,19 @@ class Ping(_BaseService):
 
             try:
                 _ = ping_func(self.request.input.id)
+
+            # A connection type without a ping implementation is not a failure of the connection itself ..
+            except PingNotSupported as e:
+                self.logger.info(e.msg)
+                self.response.payload.info = e.msg
+                self.response.payload.is_success = False
+
+            # .. whereas this is one.
             except Exception as e:
 
                 # The full traceback goes to the server log ..
-                self.logger.warning(format_exc())
+                self.logger.warning('Could not ping generic connection `%s` (%s) -> %s',
+                    instance.name, instance.type_, format_exc())
 
                 # .. while the caller gets the actual error message alone.
                 error_message = str(e)
@@ -251,7 +261,7 @@ class InvokeGRPC(_BaseService):
 
         request_data = self.request.input.request_data or '{}'
 
-        # .. the connection's wrapper holds the underlying channel and stub ..
+        # .. the connection's wrapper has the underlying channel and stub ..
         config = self.server.config_manager.outconn_grpc[name]
         wrapper = config['conn']
 

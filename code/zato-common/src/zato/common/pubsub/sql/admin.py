@@ -8,24 +8,27 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from logging import getLogger
-from time import monotonic
 
 # SQLAlchemy
 from sqlalchemy import and_, BigInteger, cast, func, select
 
 # Zato
-from zato.common.api import PubSub
+from zato.common.db_env.engine import call_database, execute_write
 from zato.common.pubsub.sql.browse import SQLBrowseAPI
 from zato.common.pubsub.sql.config import get_batch_size
 from zato.common.pubsub.sql.counts import Milliseconds_Per_Minute, No_Publisher
+from zato.common.pubsub.sql.payloads import get_data_preview
+from zato.common.pubsub.sql.pending import new_pending_update
+from zato.common.pubsub.sql.writes import Topic_Action_Delete, Topic_Action_Rename
 from zato.common.pubsub.sql.schema import delivery_table, message_table, publish_count_table, queue_count_table, \
-    topic_count_table, topic_sub_table
+    topic_count_table, topic_sub_table, trace_table
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist, dictlist, intlist, strlist
+    from sqlalchemy.engine import Engine
+    from zato.common.typing_ import any_, anydict, anylist, anytuple, dictlist, intlist, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,9 +37,6 @@ logger = getLogger(__name__)
 
 # ################################################################################################################################
 # ################################################################################################################################
-
-# How long the stored preview of each payload is.
-_data_preview_len = PubSub.Message.Data_Preview_Len
 
 # How many minutes of history the statistics cover unless told otherwise.
 _default_since_minutes = 60
@@ -169,11 +169,16 @@ class SQLAdminAPI(SQLBrowseAPI):
 
         for sub_key, topic_name in sub_topic_pairs:
             topic_name = topic_name.lower()
-            requested_pairs.add((sub_key, topic_name))
 
             if sub_key not in out:
                 out[sub_key] = 0
                 sub_keys.append(sub_key)
+
+            # .. a pair that the subscription list no longer configures counts towards nothing ..
+            if self.subscription_list.withholds_pair(sub_key, topic_name):
+                continue
+
+            requested_pairs.add((sub_key, topic_name))
 
         if not sub_keys:
             return out
@@ -199,6 +204,11 @@ class SQLAdminAPI(SQLBrowseAPI):
         """
         topic_name = topic_name.lower()
 
+        # A pair that the subscription list no longer configures has its messages withheld ..
+        if self.subscription_list.withholds_pair(sub_key, topic_name):
+            return 0
+
+        # .. and the others are counted by their state.
         if state == 'pending':
             out = self._count_pending(sub_key, topic_name)
             return out
@@ -370,48 +380,20 @@ class SQLAdminAPI(SQLBrowseAPI):
         batch_size = get_batch_size()
         cleared_count = 0
 
-        # Work in bounded batches ..
+        # Work in bounded batches, each committed in a transaction of its own, so that no single transaction
+        # keeps the locks of a deep queue for the whole duration of the operation ..
         while True:
 
-            batch_started = monotonic()
+            rows_found, batch_cleared = call_database(self.engine, self._clear_queue_batch, self.engine, sub_key, batch_size)
 
-            with self.engine.begin() as connection:
+            cleared_count += batch_cleared
 
-                # .. take the next batch of this subscriber's delivery rows ..
-                query = select(delivery_table.c.id)
-                query = query.where(delivery_table.c.sub_key == sub_key)
-                query = query.limit(batch_size)
+            # .. an empty read means the queue has no more pending rows ..
+            if not rows_found:
+                break
 
-                rows = connection.execute(query).fetchall()
-
-                if not rows:
-                    break
-
-                delivery_ids:'intlist' = []
-
-                for row in rows:
-                    delivery_ids.append(row.id)
-
-                # .. remove the delivery rows that still exist - a consumer may have acknowledged some of them
-                # .. after the batch was read, and those count as delivered, not as cleared ..
-                delete_statement = delivery_table.delete()
-                delete_statement = delete_statement.where(delivery_table.c.id.in_(delivery_ids))
-                delete_statement = delete_statement.returning(delivery_table.c.message_id)
-
-                deleted_rows = connection.execute(delete_statement).fetchall()
-
-                message_ids:'intlist' = []
-
-                for deleted_row in deleted_rows:
-                    message_ids.append(deleted_row.message_id)
-
-                # .. and drop the payloads of messages no subscriber needs anymore.
-                _ = self._drop_fully_delivered_payloads(connection, message_ids)
-
-                cleared_count += len(message_ids)
-
-            # Let the other greenlets run between the batches.
-            self._yield_after_batch(monotonic() - batch_started)
+            # .. let the other greenlets run between the batches.
+            self._yield_after_write()
 
         logger.info('clear_queue -> sub_key:%s, cleared_count:%d', sub_key, cleared_count)
 
@@ -423,6 +405,48 @@ class SQLAdminAPI(SQLBrowseAPI):
 
 # ################################################################################################################################
 
+    def _clear_queue_batch(self, engine:'Engine', sub_key:'str', batch_size:'int') -> 'anytuple':
+        """ Clears one bounded batch of a subscriber's pending delivery rows in a transaction of its own.
+        Returns whether the read found any rows, so the caller knows whether the queue still has more,
+        and how many messages the batch cleared.
+        """
+        with engine.begin() as connection:
+
+            # Take the next batch of this subscriber's delivery rows ..
+            query = select(delivery_table.c.id)
+            query = query.where(delivery_table.c.sub_key == sub_key)
+            query = query.limit(batch_size)
+
+            rows = connection.execute(query).fetchall()
+
+            if not rows:
+                return False, 0
+
+            delivery_ids:'intlist' = []
+
+            for row in rows:
+                delivery_ids.append(row.id)
+
+            # .. remove the delivery rows that still exist - a consumer may have acknowledged some of them
+            # .. after the batch was read, and those count as delivered, not as cleared ..
+            delete_statement = delivery_table.delete()
+            delete_statement = delete_statement.where(delivery_table.c.id.in_(delivery_ids))
+            delete_statement = delete_statement.returning(delivery_table.c.message_id)
+
+            deleted_rows = connection.execute(delete_statement).fetchall()
+
+            message_ids:'intlist' = []
+
+            for deleted_row in deleted_rows:
+                message_ids.append(deleted_row.message_id)
+
+            # .. and drop the payloads of messages no subscriber needs anymore.
+            _ = self._drop_fully_delivered_payloads(connection, message_ids)
+
+            return True, len(message_ids)
+
+# ################################################################################################################################
+
     def delete_message(self, sub_key:'str', topic_name:'str', msg_id:'str') -> 'bool':
         """ Deletes one message from a subscriber's queue. When no other subscriber
         needs the message, its row is removed entirely, trace included.
@@ -430,7 +454,18 @@ class SQLAdminAPI(SQLBrowseAPI):
         """
         topic_name = topic_name.lower()
 
-        with self.engine.begin() as connection:
+        out = call_database(self.engine, self._delete_message, self.engine, sub_key, topic_name, msg_id)
+
+        logger.info('delete_message -> sub_key:%s, topic_name:%s, msg_id:%s', sub_key, topic_name, msg_id)
+
+        return out
+
+# ################################################################################################################################
+
+    def _delete_message(self, engine:'Engine', sub_key:'str', topic_name:'str', msg_id:'str') -> 'bool':
+        """ Deletes one message from a subscriber's queue and returns whether the message row itself was removed.
+        """
+        with engine.begin() as connection:
 
             # Map the public identifier to the message row ..
             query = select(message_table.c.id)
@@ -468,8 +503,6 @@ class SQLAdminAPI(SQLBrowseAPI):
             message_delete = message_delete.where(message_table.c.id == message_id)
             _ = connection.execute(message_delete)
 
-        logger.info('delete_message -> sub_key:%s, topic_name:%s, msg_id:%s', sub_key, topic_name, msg_id)
-
         return True
 
 # ################################################################################################################################
@@ -482,36 +515,29 @@ class SQLAdminAPI(SQLBrowseAPI):
         topic_name = topic_name.lower()
 
         data_size = len(data)
-        data_preview = data[:_data_preview_len]
+        data_preview = get_data_preview(data)
 
-        # Encrypt the new payload at rest when configured to ..
-        if self.encrypt_at_rest:
-            payload = self._encrypt_payload(data)
-            payload_encrypted = True
-        else:
-            payload = data
-            payload_encrypted = False
+        # The new payload is stored encrypted at rest when configured to, or in a form that text can hold ..
+        payload, payload_encrypted, payload_base64 = self._store_payload(data)
 
         # .. replace the payload with everything derived from it ..
-        update_statement = message_table.update()
-        update_statement = update_statement.where(and_(
-            message_table.c.msg_id == msg_id,
-            message_table.c.topic_name == topic_name,
-        ))
-        update_statement = update_statement.values(
-            payload=payload,
-            payload_encrypted=payload_encrypted,
-            data_size=data_size,
-            data_preview=data_preview if data_preview else None,
-        )
+        values = {
+            'payload_encrypted': payload_encrypted,
+            'payload_base64': payload_base64,
+            'data_size': data_size,
+            'data_preview': data_preview if data_preview else None,
+        }
 
-        with self.engine.begin() as connection:
-            result = connection.execute(update_statement)
+        # .. in a commit of the writer, which stores the new payload in the payload table together with the other writes
+        # .. of pub/sub ..
+        pending = new_pending_update(topic_name, msg_id, payload, values)
+        self._writer.update(pending)
 
-        # .. and the payload kept from an earlier delivery is dropped, or the next delivery would send it instead.
-        self.payload_cache.remove(msg_id)
+        out = pending.is_updated
 
-        out = result.rowcount > 0
+        # .. and the payloads kept from earlier deliveries are dropped, or the next delivery would send
+        # the replaced one instead.
+        self.payload_cache.invalidate()
 
         logger.info('update_message -> topic_name:%s, msg_id:%s, data_size:%d, updated:%s',
             topic_name, msg_id, data_size, out)
@@ -520,41 +546,64 @@ class SQLAdminAPI(SQLBrowseAPI):
 
 # ################################################################################################################################
 
+    def _update_topic_name_batch(self, engine:'Engine', table:'any_', old_topic_name:'str', new_topic_name:'str',
+        batch_size:'int') -> 'bool':
+        """ Renames a topic in one bounded batch of rows of a table, in a transaction of its own,
+        and returns whether the read found any rows, so the caller knows whether the table still has more.
+        """
+        with engine.begin() as connection:
+
+            # Take the next batch of rows still carrying the old name ..
+            query = select(table.c.id)
+            query = query.where(table.c.topic_name == old_topic_name)
+            query = query.limit(batch_size)
+
+            rows = connection.execute(query).fetchall()
+
+            if not rows:
+                return False
+
+            row_ids:'intlist' = []
+
+            for row in rows:
+                row_ids.append(row.id)
+
+            # .. and point them at the new name.
+            update_statement = table.update()
+            update_statement = update_statement.where(table.c.id.in_(row_ids))
+            update_statement = update_statement.values(topic_name=new_topic_name)
+
+            _ = connection.execute(update_statement)
+
+            # The traces of the messages move with them, in the same transaction.
+            if table is message_table:
+                trace_statement = trace_table.update()
+                trace_statement = trace_statement.where(trace_table.c.message_id.in_(row_ids))
+                trace_statement = trace_statement.values(topic_name=new_topic_name)
+
+                _ = connection.execute(trace_statement)
+
+        return True
+
+# ################################################################################################################################
+
     def _update_topic_name_in_batches(self, table:'any_', old_topic_name:'str', new_topic_name:'str') -> 'None':
-        """ Renames a topic in one table, a bounded batch of rows at a time.
+        """ Renames a topic in one table, a bounded batch of rows at a time, each batch committed
+        in a transaction of its own.
         """
         batch_size = get_batch_size()
 
         while True:
 
-            batch_started = monotonic()
+            rows_found = call_database(self.engine, self._update_topic_name_batch, self.engine, table,
+                old_topic_name, new_topic_name, batch_size)
 
-            with self.engine.begin() as connection:
+            # An empty read means the table has no more rows of the old name ..
+            if not rows_found:
+                break
 
-                # Take the next batch of rows still carrying the old name ..
-                query = select(table.c.id)
-                query = query.where(table.c.topic_name == old_topic_name)
-                query = query.limit(batch_size)
-
-                rows = connection.execute(query).fetchall()
-
-                if not rows:
-                    break
-
-                row_ids:'intlist' = []
-
-                for row in rows:
-                    row_ids.append(row.id)
-
-                # .. and point them at the new name.
-                update_statement = table.update()
-                update_statement = update_statement.where(table.c.id.in_(row_ids))
-                update_statement = update_statement.values(topic_name=new_topic_name)
-
-                _ = connection.execute(update_statement)
-
-            # Let the other greenlets run between the batches.
-            self._yield_after_batch(monotonic() - batch_started)
+            # .. let the other greenlets run between the batches.
+            self._yield_after_write()
 
 # ################################################################################################################################
 
@@ -564,57 +613,73 @@ class SQLAdminAPI(SQLBrowseAPI):
         old_topic_name = old_topic_name.lower()
         new_topic_name = new_topic_name.lower()
 
-        # Message and delivery rows can be numerous, so they go in batches ..
-        self._update_topic_name_in_batches(message_table, old_topic_name, new_topic_name)
-        self._update_topic_name_in_batches(delivery_table, old_topic_name, new_topic_name)
+        # The rows are renamed only once each publication under the old name accepted earlier has committed or failed,
+        # and the publications under the old name that arrive while they are being renamed are refused ..
+        with self._writer.changing_topic(old_topic_name, Topic_Action_Rename):
 
-        # .. while subscriptions are few and move in one statement.
-        update_statement = topic_sub_table.update()
-        update_statement = update_statement.where(topic_sub_table.c.topic_name == old_topic_name)
-        update_statement = update_statement.values(topic_name=new_topic_name)
+            # .. message and delivery rows can be numerous, so they go in batches ..
+            self._update_topic_name_in_batches(message_table, old_topic_name, new_topic_name)
+            self._update_topic_name_in_batches(delivery_table, old_topic_name, new_topic_name)
 
-        with self.engine.begin() as connection:
-            result = connection.execute(update_statement)
+            # .. while subscriptions are few and move in one statement.
+            update_statement = topic_sub_table.update()
+            update_statement = update_statement.where(topic_sub_table.c.topic_name == old_topic_name)
+            update_statement = update_statement.values(topic_name=new_topic_name)
+
+            result = execute_write(self.engine, update_statement)
 
         logger.info('rename_topic -> old:%s, new:%s, subscribers_updated:%d',
             old_topic_name, new_topic_name, result.rowcount)
 
 # ################################################################################################################################
 
+    def _delete_topic_rows_batch(self, engine:'Engine', table:'any_', topic_name:'str', batch_size:'int') -> 'bool':
+        """ Deletes one bounded batch of a topic's rows from a table, in a transaction of its own,
+        and returns whether the read found any rows, so the caller knows whether the table still has more.
+        """
+        with engine.begin() as connection:
+
+            # Take the next batch of this topic's rows ..
+            query = select(table.c.id)
+            query = query.where(table.c.topic_name == topic_name)
+            query = query.limit(batch_size)
+
+            rows = connection.execute(query).fetchall()
+
+            if not rows:
+                return False
+
+            row_ids:'intlist' = []
+
+            for row in rows:
+                row_ids.append(row.id)
+
+            # .. and delete them.
+            delete_statement = table.delete()
+            delete_statement = delete_statement.where(table.c.id.in_(row_ids))
+
+            _ = connection.execute(delete_statement)
+
+        return True
+
+# ################################################################################################################################
+
     def _delete_topic_rows_in_batches(self, table:'any_', topic_name:'str') -> 'None':
-        """ Deletes all of one topic's rows from a table, a bounded batch at a time.
+        """ Deletes all of one topic's rows from a table, a bounded batch at a time, each batch committed
+        in a transaction of its own.
         """
         batch_size = get_batch_size()
 
         while True:
 
-            batch_started = monotonic()
+            rows_found = call_database(self.engine, self._delete_topic_rows_batch, self.engine, table, topic_name, batch_size)
 
-            with self.engine.begin() as connection:
+            # An empty read means the table has no more rows of the topic ..
+            if not rows_found:
+                break
 
-                # Take the next batch of this topic's rows ..
-                query = select(table.c.id)
-                query = query.where(table.c.topic_name == topic_name)
-                query = query.limit(batch_size)
-
-                rows = connection.execute(query).fetchall()
-
-                if not rows:
-                    break
-
-                row_ids:'intlist' = []
-
-                for row in rows:
-                    row_ids.append(row.id)
-
-                # .. and delete them.
-                delete_statement = table.delete()
-                delete_statement = delete_statement.where(table.c.id.in_(row_ids))
-
-                _ = connection.execute(delete_statement)
-
-            # Let the other greenlets run between the batches.
-            self._yield_after_batch(monotonic() - batch_started)
+            # .. let the other greenlets run between the batches.
+            self._yield_after_write()
 
 # ################################################################################################################################
 
@@ -623,18 +688,21 @@ class SQLAdminAPI(SQLBrowseAPI):
         """
         topic_name = topic_name.lower()
 
-        # Deliveries go first ..
-        self._delete_topic_rows_in_batches(delivery_table, topic_name)
+        # The rows are deleted only once each publication accepted earlier has committed or failed,
+        # and the publications that arrive while they are being deleted are refused ..
+        with self._writer.changing_topic(topic_name, Topic_Action_Delete):
 
-        # .. then the messages themselves ..
-        self._delete_topic_rows_in_batches(message_table, topic_name)
+            # .. deliveries go first ..
+            self._delete_topic_rows_in_batches(delivery_table, topic_name)
 
-        # .. and finally the topic's subscriptions.
-        delete_statement = topic_sub_table.delete()
-        delete_statement = delete_statement.where(topic_sub_table.c.topic_name == topic_name)
+            # .. then the messages themselves ..
+            self._delete_topic_rows_in_batches(message_table, topic_name)
 
-        with self.engine.begin() as connection:
-            result = connection.execute(delete_statement)
+            # .. and finally the topic's subscriptions.
+            delete_statement = topic_sub_table.delete()
+            delete_statement = delete_statement.where(topic_sub_table.c.topic_name == topic_name)
+
+            result = execute_write(self.engine, delete_statement)
 
         logger.info('delete_topic -> topic_name:%s, subscribers_removed:%d', topic_name, result.rowcount)
 

@@ -15,6 +15,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # connection's health check. The suite skips when docker is not available.
 
 # stdlib
+import atexit
 import logging
 import os
 import socket
@@ -43,19 +44,21 @@ import pytest
 # Zato
 from zato.common.alerting.explain.skill import get_default_skills_dir, Skills_Dir_Name
 from zato.common.alerting.rendering import get_default_template_dir, Template_Dir_Name
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
 from zato.common.hl7.mllp.haproxy import Env_Port_Name as MLLP_Port_Env_Name
-from zato.common.test.conftest_base_pubsub import create_zato_server_fixture
+from zato.common.test.conftest_base_pubsub import create_zato_server_fixture, get_process_environment
 from zato.common.test.sftp_ import SFTPTestServer
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.typing_ import cast_
 
 # Test helpers
 from hl7_client.smtp_receiver import SMTPReceiver
 from llm_test_server import LLMTestServer
 from live_config import IMAP_Password, LiveServer
+from live_environment.scheduler import delete_scheduler_keys
 from live_trace import is_on as is_trace_on
 
 containers = cast_('any_', import_module('ollama_containers'))
+ollama_relay = cast_('any_', import_module('ollama_relay'))
 imap_test_server = cast_('any_', import_module('_imap_test_server'))
 IMAPTestServer = imap_test_server.IMAPTestServer
 
@@ -66,10 +69,12 @@ if 0:
     from collections.abc import Iterator
     from pathlib import Path
     from zato.common.test.conftest_base_pubsub import SessionState
+    from zato.common.test.pubsub_database import PubSubDatabase
     from zato.common.typing_ import any_, anydict
 
     anydictgen = Iterator[anydict]
     Path = Path
+    PubSubDatabase = PubSubDatabase
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -83,8 +88,7 @@ _scheduler_wait_timeout = 30
 _scheduler_poll_interval = 0.5
 
 # The scheduler binary, the same one zato start <scheduler-dir> runs
-_scheduler_binary = os.path.join(os.environ['ZATO_TEST_BASE_DIR'], 'code', 'zato-rust', 'zato_scheduler_core', 'target',
-    'release', '_zato_scheduler')
+_scheduler_binary = os.path.join(os.environ['ZATO_TEST_BASE_DIR'], 'code', 'bin', '_zato_scheduler')
 
 # Where the scheduler's log goes
 _scheduler_log_path = '/tmp/zato-explain-live-scheduler.log'
@@ -92,7 +96,7 @@ _scheduler_log_path = '/tmp/zato-explain-live-scheduler.log'
 # The server and the suite's own scheduler share these, and nothing else on the machine does - the stream prefix keeps
 # their Redis streams apart from any other scheduler's, the port keeps the scheduler's HTTP API off the default one.
 # Both are decided here, before the server fixture below is built, because the server reads them from its environment.
-_scheduler_stream_prefix = 'zato:scheduler:explain-live:' + uuid4().hex
+_scheduler_stream_prefix = 'zato-test:scheduler:explain-live:' + uuid4().hex
 
 # The enmasse document the quickstart server imports before it starts - the LLM connection
 # the explanations go through, pointed at the Ollama container
@@ -148,8 +152,21 @@ class MLLPSend(Service):
 
     def handle(self):
         request = self.request.raw_request
-        ack = self.mllp[request['outconn']].send(request['data'])
-        self.response.payload = {{'ack_code': ack.ack_code, 'is_accepted': ack.is_accepted, 'ack_text': ack.ack_text}}
+
+        # A connection just created is not among the server's connections until its configuration arrives
+        try:
+            connection = self.mllp[request['outconn']]
+        except KeyError:
+            self.response.payload = {{'is_present': False}}
+            return
+
+        ack = connection.send(request['data'])
+        self.response.payload = {{
+            'is_present': True,
+            'ack_code': ack.ack_code,
+            'is_accepted': ack.is_accepted,
+            'ack_text': ack.ack_text,
+        }}
 
 class LLMInvoke(Service):
     """ Asks the named outgoing LLM connection for one completion and reports its text, its finish reason and its usage,
@@ -215,10 +232,19 @@ def _build_live_server_config(
         LiveServer.invoke_password = invoke_password
         LiveServer.server_directory = server_directory
 
+        pubsub_database = cast_('PubSubDatabase', state.pubsub_database)
+        LiveServer.database_env = dict(pubsub_database.env)
+        LiveServer.process_env = get_process_environment()
+        LiveServer.expected_server_records = state.expected_server_records
+
+    # The server may be set up before the ollama fixture, so the container of this run is started here if it does not run yet
+    ollama_instance = containers.ensure_ollama()
+
+    # The server reaches Ollama through the relay, which prints the tokens of each explanation as they arrive
     out:'anydict' = {
         'placeholders': {
             'llm_conn_name': LiveServer.llm_conn_name,
-            'llm_address': containers.Ollama_OpenAI_URL,
+            'llm_address': ollama_relay.ensure_relay(ollama_instance.base_url),
             'llm_model': containers.Model_Name,
             'email_from': LiveServer.email_from,
             'email_to': LiveServer.email_to,
@@ -303,6 +329,9 @@ def scheduler_process(zato_server:'any_') -> 'any_':
         log_file.close()
         raise Exception(f'The scheduler did not answer on port {_scheduler_http_port} within {_scheduler_wait_timeout}s')
 
+    # The server recreates the streams it reads for as long as it runs, so the keys are removed once the session ended
+    _ = atexit.register(delete_scheduler_keys, _scheduler_stream_prefix)
+
     yield process
 
     process.kill()
@@ -330,7 +359,7 @@ def _wait_for_tcp_port(port:'int', timeout:'int'=_redis_wait_timeout) -> 'None':
 
 @pytest.fixture(autouse=True, scope='session')
 def quiet_when_traced() -> 'None':
-    """ With the trace on, the screen carries the exchanges alone - the tracebacks the probe
+    """ With the trace on, the screen shows the exchanges alone - the tracebacks the probe
     logs about the failures it is meant to produce and gevent's fork warnings stay off it.
     """
     if not is_trace_on():
@@ -344,18 +373,12 @@ def quiet_when_traced() -> 'None':
 # ################################################################################################################################
 
 @pytest.fixture(autouse=True)
-def audit_db_env(tmp_path:'Path') -> 'any_':
-    """ Points the audit database at a per-test SQLite file so every test runs on its own.
+def audit_db_env() -> 'any_':
+    """ Points the Zato database of this process at a new PostgreSQL database so every test runs on its own,
+    while the server keeps the database of the session that LiveServer.database_env selects.
     """
-    database_path = os.path.join(str(tmp_path), 'audit.db')
-
-    os.environ[AuditLogCtx.Env_Type] = AuditLogCtx.Type_SQLite
-    os.environ[AuditLogCtx.Env_Name] = database_path
-
-    yield database_path
-
-    del os.environ[AuditLogCtx.Env_Type]
-    del os.environ[AuditLogCtx.Env_Name]
+    with zato_database_engine():
+        yield
 
 # ################################################################################################################################
 
@@ -366,11 +389,11 @@ def ollama() -> 'any_':
     if not containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
     containers.ensure_model()
 
     out = {
-        'openai_url': containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_relay.ensure_relay(ollama_instance.base_url),
         'model': containers.Model_Name,
     }
 

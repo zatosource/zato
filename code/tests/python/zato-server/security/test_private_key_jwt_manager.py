@@ -227,7 +227,7 @@ class TokenRequestBody(TestCase):
 # ################################################################################################################################
 
     def test_definition_without_method_is_client_secret(self) -> 'None':
-        """ Definitions created before the method existed carry none of its fields and keep sending their secret.
+        """ Definitions created before the method existed have none of its fields and keep sending their secret.
         """
         sec_def = make_sec_def(self.endpoint)
         for name in ('client_auth_method', 'private_key', 'jwt_algorithm', 'key_id', 'assertion_audience', 'certificate'):
@@ -367,7 +367,7 @@ class GetTokenFromRawParams(TestCase):
             jwt_algorithm=OAuth.JWT_Algorithm.RS384,
         )
 
-        response = loads(self.manager.get_bearer_token_from_odb(None, '', raw_params))
+        response = loads(self.manager.get_bearer_token_from_odb(None, None, raw_params))
 
         self.assertTrue(response['is_ok'])
         self.assertTrue(response['token'].startswith(Token_Prefix))
@@ -381,7 +381,7 @@ class GetTokenFromRawParams(TestCase):
             jwt_algorithm=OAuth.JWT_Algorithm.RS384,
         )
 
-        response = loads(self.manager.get_bearer_token_from_odb(None, '', raw_params))
+        response = loads(self.manager.get_bearer_token_from_odb(None, None, raw_params))
 
         self.assertFalse(response['is_ok'])
         self.assertIn('could not be parsed', response['response_body'])
@@ -391,7 +391,7 @@ class GetTokenFromRawParams(TestCase):
     def test_client_secret_from_form(self) -> 'None':
         raw_params = self._raw_params(secret=Client_Secret)
 
-        response = loads(self.manager.get_bearer_token_from_odb(None, '', raw_params))
+        response = loads(self.manager.get_bearer_token_from_odb(None, None, raw_params))
 
         self.assertTrue(response['is_ok'])
         self.assertEqual(self.endpoint.requests[0].body['client_secret'], Client_Secret)

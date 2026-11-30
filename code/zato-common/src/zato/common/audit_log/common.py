@@ -14,7 +14,7 @@ from requests.exceptions import ConnectionError as RequestsConnectionError, SSLE
     Timeout as RequestsTimeout
 
 # SQLAlchemy
-from sqlalchemy import BigInteger, Column, Index, Integer, MetaData, Numeric, String, Table, Text
+from sqlalchemy import BigInteger, Column, func, Index, Integer, literal, literal_column, MetaData, Numeric, select, String, Table, text, Text
 
 # Zato
 from zato.common.audit_log.event_count import register_event_count
@@ -26,8 +26,14 @@ from zato.common.exception import BackendInvocationError
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The name of the SQLite file holding all audit events, shared by all sources
-Audit_DB_File_Name = 'audit.db'
+if 0:
+    from zato.common.typing_ import any_
+
+    # Dummy assignments to satisfy type checkers
+    any_ = any_
+
+# ################################################################################################################################
+# ################################################################################################################################
 
 # The environment variable overriding how many days of events are kept
 Env_Retention_Days = 'Zato_Audit_Log_Retention_Days'
@@ -37,10 +43,10 @@ Env_Retention_Days = 'Zato_Audit_Log_Retention_Days'
 Env_Retention_Days_Prefix = 'Zato_Audit_Log_Retention_Days_'
 
 # How many days of events are kept when the environment does not say otherwise
-_default_retention_days = 30
+Default_Retention_Days = 30
 
 # How many days a health check's own events are kept for. A check running every ten seconds writes
-# more rows in a day than most connections carry in a month, and a ping that answered a week ago
+# more rows in a day than most connections transmit in a month, and a ping that answered a week ago
 # tells nobody anything, so these age out well before the traffic events do.
 _default_health_check_retention_days = 7
 
@@ -53,9 +59,30 @@ _endpoint_column_len = 500
 # Attribute values are capped so they always fit an indexable column
 Attr_Value_Max_Len = _short_column_len
 
+# The status of an event, e.g. the last line of a traceback, is capped to the length of its column
+Status_Max_Len = _short_column_len
+
 # The per-object flag, stored in opaque attributes next to is_audit_log_active, that lets
 # an object's payloads leave the process with the OTLP export. Off unless set.
 Export_Payload_Flag = 'is_audit_export_payload_active'
+
+# The environment variable overriding how many events one group commit writes at most
+Env_Commit_Max_Events = 'Zato_Audit_Log_Commit_Max_Events'
+
+# How many events one group commit writes at most when the environment does not say otherwise
+Default_Commit_Max_Events = 500
+
+# ################################################################################################################################
+
+def get_commit_max_events() -> 'int':
+    """ Returns how many events one group commit writes at most.
+    """
+    if value := os.environ.get(Env_Commit_Max_Events, ''):
+        out = int(value)
+    else:
+        out = Default_Commit_Max_Events
+
+    return out
 
 # ################################################################################################################################
 
@@ -117,7 +144,7 @@ health_sources = {
 # ################################################################################################################################
 
 # What each source is called in a sentence a person reads, an alert message above all. The code
-# an event carries is what the tables are keyed by, not a name anyone should have to read.
+# an event has is what the tables are keyed by, not a name anyone should have to read.
 _source_label = {
     AuditSource.PubSub: 'Pub/sub',
     AuditSource.REST_Channel: 'REST channel',
@@ -161,7 +188,7 @@ def get_source_label(source:'str') -> 'str':
 # ################################################################################################################################
 
 class LLMAttr:
-    """ The attributes an LLM call's row carries - the model asked, why the provider stopped generating
+    """ The attributes an LLM call's row has - the model asked, why the provider stopped generating
     and the tokens the call used, the two counts as numbers so they can be added up in SQL.
     """
     Model         = 'model'
@@ -183,7 +210,7 @@ class LLMFinish:
 # ################################################################################################################################
 
 class MCPAttr:
-    """ The attributes an MCP gateway's row carries next to its data document, so SQL can count them -
+    """ The attributes an MCP gateway's row has next to its data document, so SQL can count them -
     the JSON-RPC method, the request's bytes, the error code of a failed call, what refused a tool's response,
     whether the size cap cut it and the tokens before and after the cut. The last five appear only when they apply.
     """
@@ -202,7 +229,7 @@ class MCPAttr:
 
 # ################################################################################################################################
 
-# The searchable attributes each source's events carry in the event_attr table -
+# The searchable attributes each source's events have in the event_attr table -
 # the free-text search covers them and the Dashboard renders them as columns of their own.
 source_attr_names = {
     AuditSource.MLLP_Channel: ('msg_type', 'mrn', 'facility', 'ack_status'),
@@ -277,7 +304,7 @@ def get_retention_days(source:'str' = '') -> 'int':
         out = int(value)
         return out
 
-    out = _default_retention_days
+    out = Default_Retention_Days
     return out
 
 # ################################################################################################################################
@@ -366,8 +393,8 @@ class AuditOutcome:
 # ################################################################################################################################
 
 class TransportStatus:
-    """ The status a response event carries when a call failed before any response arrived - where a response
-    carries its HTTP status line, `503 Service Unavailable`, a failed call names how it failed, so a timeout
+    """ The status a response event has when a call failed before any response arrived - where a response
+    has its HTTP status line, `503 Service Unavailable`, a failed call names how it failed, so a timeout
     and a refused connection are told apart from each other and from any HTTP status.
     """
     Timeout          = 'timeout'
@@ -384,7 +411,7 @@ transport_statuses = (TransportStatus.Timeout, TransportStatus.Connection_Error,
 def classify_transport_error(e:'Exception') -> 'str':
     """ The transport status of an exception an outgoing call raised - a timeout, a connection error, a TLS failure
     or any other error, with a TLS failure told first because requests makes it a kind of connection error.
-    An invocation error the connection already classified answers with what it carries.
+    An invocation error the connection already classified answers with what it contains.
     """
     if isinstance(e, BackendInvocationError):
         if e.transport_status:
@@ -410,7 +437,7 @@ Status_Outstanding = 'outstanding'
 # ################################################################################################################################
 
 class AuditBody:
-    """ The kinds of message bodies an event may carry - what was sent, what came back,
+    """ The kinds of message bodies an event may contain - what was sent, what came back,
     what the other side said when it failed, and the files that travelled with the message.
     """
     Request    = 'request'
@@ -448,14 +475,11 @@ class AuditLink:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The one table holding all audit events, portable across SQLite and PostgreSQL.
+# The metadata of all the tables of the audit log
 metadata = MetaData()
 
-# Event identifiers are 64-bit, except under SQLite where the autoincrement
-# primary key must be a plain INTEGER to become an alias of the built-in rowid.
-_big_id_column = BigInteger()
-_sqlite_id_column = Integer()
-_id_column_type = _big_id_column.with_variant(_sqlite_id_column, 'sqlite')
+# Event identifiers are 64-bit
+_id_column_type = BigInteger()
 
 def _new_id_column() -> 'Column':
     """ Returns the autoincrement primary key of one table.
@@ -469,6 +493,13 @@ _short_column = String(_short_column_len)
 _endpoint_column = String(_endpoint_column_len)
 _attr_number_column = Numeric(20, 6, asdecimal=False)
 _time_column = UTC_DateTime()
+_payload_text_column = Text()
+
+# The condition of the index of numeric attribute values
+_has_number = text('value_number IS NOT NULL')
+
+# The condition of the index of correlation identifiers - an event without one has an empty correl_id
+_has_correl_id = text("correl_id <> ''")
 
 # A page of the listing is one window of the events ordered by the time they happened, newest first,
 # with ids breaking ties, and these indexes hold that order for all events, for one source and for one outcome.
@@ -502,14 +533,12 @@ _event_columns = [
     Column('classification', _short_column),
     Column('status', _short_column),
     Column('duration_ms', Integer),
-    Column('data', Text),
+
+    # The id of the row of the payload of the event in the payload table, or none for an event without a payload.
+    Column('payload_id', _id_column_type),
 
     # What the product reads back from an event and the free-text search does not cover, e.g. the digests of payloads.
     Column('internal_data', Text),
-
-    # The transaction a group commit wrote the event in, on the databases whose drivers return
-    # no identifiers from a multi-row insert, so that one select by it returns them in insertion order.
-    Column('commit_id', _short_column),
 
     Index('idx_event_source_object', 'source', 'object_name', 'id'),
 
@@ -518,25 +547,77 @@ _event_columns = [
     # this the whole of an object's history would be sorted to answer for a single page.
     Index('idx_event_source_object_time', 'source', 'object_name', 'event_time'),
 
-    Index('idx_event_cid', 'cid', 'id'),
-    Index('idx_event_msg_id', 'msg_id', 'id'),
+    # The identifiers are only ever compared for equality, so on PostgreSQL their indexes hold the hash codes
+    # of the identifiers rather than the identifiers themselves, which makes each insert write much less
+    # into the index. The events of one identifier are few, so they are sorted after they are read.
+    Index('idx_event_cid', 'cid', postgresql_using='hash'),
+    Index('idx_event_msg_id', 'msg_id', postgresql_using='hash'),
 
     # A resubmission names the event it was born from by that event's cid, so reading a message's
-    # flow asks which events point back at the cids it already holds - the only correlation
-    # question of the four with no index of its own behind it.
-    Index('idx_event_correl_id', 'correl_id', 'id'),
+    # flow asks which events point back at the cids it already has - the only correlation
+    # question of the four with no index of its own behind it. Most events have an empty correl_id,
+    # which the index leaves out, so a query uses the index only with the condition of has_correl_id.
+    Index('idx_event_correl_id', 'correl_id', postgresql_using='hash', postgresql_where=_has_correl_id),
 
-    # The outstanding queries ask for the open events of one source before a moment in time -
-    # every message whose receipt has not arrived - and the msg_id index above covers only the
-    # lookup of the closing event, leaving the outer half of that question a full scan.
+    # The collectors of alerts and statistics read the events of one type of one source within a time window -
+    # the responses of channels, outgoing connections, MLLP and MCP, the runs of all scheduler jobs
+    # and the file transfers - and the scheduler reads the newest runs across its jobs in time order.
     Index('idx_event_source_type_time', 'source', 'event_type', 'event_time'),
 
-    Index('idx_event_commit_id', 'commit_id', 'id'),
+    # The events of one payload are found when the free-text search matches the payload
+    # and when retention decides whether any event still references it.
+    Index('idx_event_payload_id', 'payload_id'),
 ]
 
 _event_columns.extend(_ordered_indexes)
 
 event_table = Table('event', metadata, *_event_columns)
+
+# The condition that a query by correl_id includes, in the form of the condition of its index, so that PostgreSQL
+# uses the index also in the generic plan of a prepared statement
+has_correl_id = event_table.c.correl_id != literal_column("''")
+
+# ################################################################################################################################
+
+# Each distinct payload of the events, stored once under its digest however many events contain it.
+_event_payload_columns = [
+    _new_id_column(),
+    Column('digest', _short_column),
+    Column('data', _payload_text_column),
+
+    # The words, integers and decimal numbers of the payload, each once and in lower case,
+    # which the free-text search covers in place of the payload itself.
+    Column('search_text', Text),
+
+    Index('idx_event_payload_digest_unique', 'digest', unique=True),
+]
+
+event_payload_table = Table('event_payload', metadata, *_event_payload_columns)
+
+# The payload of an event, selected under this name by the id of its row along with the columns of the event,
+# and empty for an event without a payload.
+_event_data_name = 'data'
+
+_event_payload_data = select(event_payload_table.c.data)
+_event_payload_data = _event_payload_data.where(event_payload_table.c.id == event_table.c.payload_id)
+
+# The empty payload has the type of the stored ones, so that the type of the result reads both alike.
+_empty_event_data = literal('', _payload_text_column)
+
+event_data = func.coalesce(_event_payload_data.scalar_subquery(), _empty_event_data).label(_event_data_name)
+
+# ################################################################################################################################
+
+def get_event_column(name:'str') -> 'any_':
+    """ Returns what a select of an event reads under the given name - the payload of the event under data
+    and a column of the event table under any other name.
+    """
+    if name == _event_data_name:
+        out = event_data
+    else:
+        out = event_table.c[name]
+
+    return out
 
 # ################################################################################################################################
 
@@ -553,7 +634,7 @@ _event_count_columns = [
     Column('status', _short_column),
     Column('event_count', BigInteger),
 
-    # The index holds every column a read of the counts uses, so a range of minutes is read from the index alone
+    # The index contains every column a read of the counts uses, so a range of minutes is read from the index alone
     Index('idx_event_count_period', 'period_start', 'source', 'object_name', 'event_type', 'outcome', 'status', 'event_count'),
 ]
 
@@ -597,12 +678,14 @@ _event_attr_columns = [
     Column('value_number', _attr_number_column),
     Index('idx_event_attr_event', 'event_id'),
     Index('idx_event_attr_name_value', 'name', 'value'),
-    Index('idx_event_attr_name_number', 'name', 'value_number'),
+
+    # Only numeric values are indexed by number, which every comparison with a number implies.
+    Index('idx_event_attr_name_number', 'name', 'value_number', postgresql_where=_has_number),
 ]
 
 event_attr_table = Table('event_attr', metadata, *_event_attr_columns)
 
-register_search_indexes(event_table, event_attr_table)
+register_search_indexes(event_table, event_payload_table, event_attr_table)
 
 # ################################################################################################################################
 
@@ -615,10 +698,9 @@ _event_body_columns = [
     Column('event_id', BigInteger),
     Column('kind', _short_column),
     Column('event_time', _time_column),
-    Column('data', Text),
+    Column('data', _payload_text_column),
     Column('content', Binary_Type),
     Index('idx_event_body_event', 'event_id'),
-    Index('idx_event_body_time', 'event_time'),
 ]
 
 event_body_table = Table('event_body', metadata, *_event_body_columns)

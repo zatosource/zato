@@ -22,7 +22,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The role names messages carry in chat history and in requests to providers
+# The role names messages have in chat history and in requests to providers
 Role_System    = 'system'
 Role_User      = 'user'
 Role_Assistant = 'assistant'
@@ -78,7 +78,7 @@ def normalize_finish_reason(value:'str | None') -> 'str':
 # ################################################################################################################################
 
 class LLMError(Exception):
-    """ Raised when an LLM provider rejects a request or returns an error - carries the provider's response body verbatim,
+    """ Raised when an LLM provider rejects a request or returns an error - has the provider's response body verbatim,
     the HTTP status code and reason of the response when there was one, and the finish reason when the provider answered
     with HTTP 200 yet declined to complete, as Gemini does when it blocks a prompt.
     """
@@ -94,7 +94,7 @@ class LLMError(Exception):
 # ################################################################################################################################
 
 class LLMClient:
-    """ A base class for LLM provider clients - holds the connection's configuration and the HTTP session.
+    """ A base class for LLM provider clients - stores the connection's configuration and the HTTP session.
     """
     def __init__(self, config:'Bunch') -> 'None':
 

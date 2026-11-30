@@ -6,29 +6,30 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The native text indexes behind the free-text search of the audit log. SQLite keeps FTS5 tables
-# with the trigram tokenizer, maintained by triggers in the transaction that writes the event.
-# PostgreSQL keeps pg_trgm GIN indexes, one over the searched event columns joined into a single text
-# and one over attribute values, which serve LIKE patterns directly. A search narrows the rows through
-# the index and confirms each one with LIKE, so every database returns what LIKE alone would return.
+# The native text indexes behind the free-text search of the audit log. The searched event columns are indexed
+# per event, and each payload is indexed once in the payload table through its search_text column, which stores
+# the words, integers and decimal numbers of the payload. Each word of a query matches the indexed words it is
+# a prefix of, in the event columns or in the payload of the event.
+#
+# A GIN index covers the words of the searched event columns joined into a single text, a GIN index covers
+# the words of the payloads, and a pg_trgm GIN index over attribute values serves LIKE patterns directly.
+# The message and correlation identifiers are matched whole, through their own indexes.
 
 from __future__ import annotations
 
 # SQLAlchemy
-from sqlalchemy import and_, column, DDL, event, literal_column, select, table
-
-# Zato
-from zato.common.db_env.common import Type_PostgreSQL, Type_SQLite
+from sqlalchemy import and_, DDL, event, func, literal_column, select, union
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from sqlalchemy import Table
-    from zato.common.typing_ import any_, strlist, strtuple
+    from zato.common.typing_ import any_, anylist, strlist, strtuple
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
+    anylist = anylist
     strlist = strlist
     strtuple = strtuple
     Table = Table
@@ -36,95 +37,74 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The FTS5 tables of SQLite, each indexing the text of one table under its rowid
-Event_Search_Table      = 'event_search'
-Event_Attr_Search_Table = 'event_attr_search'
+# The word indexes over the searched event columns and over the words of the payloads
+PostgreSQL_Event_Index   = 'idx_event_search'
+PostgreSQL_Payload_Index = 'idx_event_payload_search'
 
-# The shortest term the trigram tokenizer of SQLite indexes
-SQLite_Min_Term_Length = 3
-
-# The trigram index of PostgreSQL over the searched event columns
-PostgreSQL_Event_Index = 'idx_event_search'
-
-# How many kilobytes the pending list of a trigram index of PostgreSQL holds before an insert merges it into the index
+# How many kilobytes the pending list of a GIN index contains before an insert merges it into the index
 # within its own statement. The search index merger merges the pending lists every ten seconds, well before they reach it.
 PostgreSQL_Pending_List_Limit_KB = 65536
 
-# What separates two columns in the text the trigram index of PostgreSQL covers
+# The text search configuration that splits the searched columns into words,
+# lower-cased and with no stemming and no stop words.
+_postgresql_text_config = "'simple'"
+
+# What separates two columns in the text a word index covers
 _postgresql_column_separator = "' '"
 
-# The event columns the free-text search covers
-search_columns = ('data', 'event_type', 'msg_id', 'correl_id', 'endpoint', 'ext_client_id',
-    'status', 'classification', 'sub_key')
+# What marks a word of a query as a prefix
+_postgresql_prefix_marker = ':*'
+
+# The characters with which the parser of PostgreSQL joins words into a single host, path, URL or email token,
+# e.g. a dotted security definition or service name, each replaced by a space in the searched event columns,
+# so that each of their words is indexed, as the words of a query and of a payload are
+_postgresql_word_joiners = "'./:@'"
+_postgresql_word_joiner_spaces = "'    '"
+
+# The event columns the word index covers
+search_columns = ('event_type', 'endpoint', 'ext_client_id', 'status', 'classification', 'sub_key')
+
+# The identifiers that the free-text search matches whole, through their own indexes. Each identifier would be
+# a key of its own in the word index, which would make each insert write it into the index.
+id_search_columns = ('msg_id', 'correl_id')
+
+# The payload column the free-text search covers
+payload_search_columns = ('search_text',)
 
 # The attribute column the attribute search covers
 _attr_search_columns = ('value',)
 
-# The double quote that delimits a phrase in FTS5
-_quote = '"'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _sqlite_statements(table_name:'str', search_table:'str', columns:'strtuple') -> 'strlist':
-    """ The FTS5 table of one table and the triggers that keep it in step with every insert, update and delete.
-    """
-    column_list = ', '.join(columns)
-
-    new_values:'strlist' = []
-    old_values:'strlist' = []
-
-    for name in columns:
-        new_values.append(f'new.{name}')
-        old_values.append(f'old.{name}')
-
-    new_list = ', '.join(new_values)
-    old_list = ', '.join(old_values)
-
-    # The index keeps no copy of the text - it reads it from the table it indexes ..
-    fts5_options = f"content='{table_name}', content_rowid='id', tokenize='trigram'"
-    create_table = f'CREATE VIRTUAL TABLE {search_table} USING fts5({column_list}, {fts5_options})'
-
-    # .. so an indexed row is added with the values of a new row ..
-    add_new = f'INSERT INTO {search_table} (rowid, {column_list}) VALUES (new.id, {new_list});'
-
-    # .. and removed with the values it was indexed under.
-    remove_old = f"INSERT INTO {search_table} ({search_table}, rowid, {column_list}) VALUES ('delete', old.id, {old_list});"
-
-    after_insert = f'CREATE TRIGGER {search_table}_insert AFTER INSERT ON {table_name} BEGIN {add_new} END'
-    after_delete = f'CREATE TRIGGER {search_table}_delete AFTER DELETE ON {table_name} BEGIN {remove_old} END'
-    after_update = f'CREATE TRIGGER {search_table}_update AFTER UPDATE ON {table_name} BEGIN {remove_old} {add_new} END'
-
-    out = [create_table, after_insert, after_delete, after_update]
-    return out
-
-# ################################################################################################################################
-
-def _postgresql_search_text(prefix:'str') -> 'str':
-    """ The searched event columns joined into one text, with each column name preceded by the given prefix.
-    The index is created over this expression and a search matches the same expression, so that PostgreSQL
-    finds the index for it.
+def _postgresql_search_words(prefix:'str', columns:'strtuple', needs_word_split:'bool') -> 'str':
+    """ The words of the given columns joined into one text, with each column name preceded by the given prefix,
+    and split at the word joiners if requested. The index is created over this expression and a search matches
+    the same expression, so that PostgreSQL finds the index for it.
     """
     parts:'strlist' = []
 
-    for name in search_columns:
+    for name in columns:
         parts.append(f"coalesce({prefix}{name}, '')")
 
     separator = f' || {_postgresql_column_separator} || '
     joined = separator.join(parts)
 
-    out = f'({joined})'
+    if needs_word_split:
+        joined = f'translate(({joined}), {_postgresql_word_joiners}, {_postgresql_word_joiner_spaces})'
+
+    out = f'to_tsvector({_postgresql_text_config}, ({joined}))'
     return out
 
 # ################################################################################################################################
 
-def _postgresql_event_statements(table_name:'str') -> 'strlist':
-    """ One trigram GIN index over the searched columns of the event table. One index instead of one per column,
+def _postgresql_word_statements(table_name:'str', index_name:'str', columns:'strtuple', needs_word_split:'bool') -> 'strlist':
+    """ One GIN index over the words of the given columns of a table. One index instead of one per column,
     because each GIN index adds its entries and its pending list to the log of every insert.
     """
-    search_text = _postgresql_search_text('')
+    search_words = _postgresql_search_words('', columns, needs_word_split)
     storage = f'WITH (gin_pending_list_limit = {PostgreSQL_Pending_List_Limit_KB})'
-    create_index = f'CREATE INDEX {PostgreSQL_Event_Index} ON {table_name} USING gin ({search_text} gin_trgm_ops) {storage}'
+    create_index = f'CREATE INDEX {index_name} ON {table_name} USING gin ({search_words}) {storage}'
 
     out = [create_index]
     return out
@@ -140,7 +120,7 @@ def _postgresql_attr_index_name(table_name:'str', column_name:'str') -> 'str':
 # ################################################################################################################################
 
 def _postgresql_attr_statements(table_name:'str') -> 'strlist':
-    """ One trigram GIN index over the attribute values, with the pending list limit of the event index.
+    """ One trigram GIN index over the attribute values, with the pending list limit of the word indexes.
     """
     storage = f'WITH (gin_pending_list_limit = {PostgreSQL_Pending_List_Limit_KB})'
 
@@ -155,9 +135,9 @@ def _postgresql_attr_statements(table_name:'str') -> 'strlist':
 # ################################################################################################################################
 
 def get_postgresql_index_names(attr_table_name:'str') -> 'strtuple':
-    """ The names of all the trigram GIN indexes of PostgreSQL, the event index first.
+    """ The names of all the GIN indexes, the word indexes first.
     """
-    names:'strlist' = [PostgreSQL_Event_Index]
+    names:'strlist' = [PostgreSQL_Event_Index, PostgreSQL_Payload_Index]
 
     for name in _attr_search_columns:
         index_name = _postgresql_attr_index_name(attr_table_name, name)
@@ -168,108 +148,83 @@ def get_postgresql_index_names(attr_table_name:'str') -> 'strtuple':
 
 # ################################################################################################################################
 
-def _listen(target:'Table', when:'str', statements:'strlist', dialect_name:'str') -> 'None':
-    """ Runs the given statements on the given dialect alone, when the table is created.
+def _listen(target:'Table', when:'str', statements:'strlist') -> 'None':
+    """ Runs the given statements when the table is created.
     """
     for statement in statements:
         ddl = DDL(statement)
-        ddl = ddl.execute_if(dialect=dialect_name)
         event.listen(target, when, ddl)
 
 # ################################################################################################################################
 
-def register_search_indexes(event_table:'Table', event_attr_table:'Table') -> 'None':
-    """ Attaches the native text indexes of each database to the creation of the event and attribute tables.
+def register_search_indexes(event_table:'Table', event_payload_table:'Table', event_attr_table:'Table') -> 'None':
+    """ Attaches the native text indexes to the creation of the event, payload and attribute tables.
     """
     event_table_name = event_table.name
+    payload_table_name = event_payload_table.name
     attr_table_name = event_attr_table.name
 
-    # SQLite ..
-    event_sqlite = _sqlite_statements(event_table_name, Event_Search_Table, search_columns)
-    attr_sqlite = _sqlite_statements(attr_table_name, Event_Attr_Search_Table, _attr_search_columns)
-
-    _listen(event_table, 'after_create', event_sqlite, Type_SQLite)
-    _listen(event_attr_table, 'after_create', attr_sqlite, Type_SQLite)
-
-    # .. and PostgreSQL, which needs its trigram extension before any of the indexes.
+    # The trigram extension is required before the index of attribute values ..
     extension = ['CREATE EXTENSION IF NOT EXISTS pg_trgm']
-    event_postgresql = _postgresql_event_statements(event_table_name)
+
+    # .. and each table receives its own indexes.
+    # .. the payloads hold the words of search_text, which were already split, keeping their decimal numbers whole ..
+    event_postgresql = _postgresql_word_statements(event_table_name, PostgreSQL_Event_Index, search_columns, True)
+    payload_postgresql = _postgresql_word_statements(payload_table_name, PostgreSQL_Payload_Index, payload_search_columns, False)
     attr_postgresql = _postgresql_attr_statements(attr_table_name)
 
-    _listen(event_table, 'before_create', extension, Type_PostgreSQL)
-    _listen(event_table, 'after_create', event_postgresql, Type_PostgreSQL)
-    _listen(event_attr_table, 'after_create', attr_postgresql, Type_PostgreSQL)
+    _listen(event_table, 'before_create', extension)
+    _listen(event_table, 'after_create', event_postgresql)
+    _listen(event_payload_table, 'after_create', payload_postgresql)
+    _listen(event_attr_table, 'after_create', attr_postgresql)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _fts5_phrase(query:'str') -> 'str':
-    """ The term as one FTS5 phrase, which the trigram tokenizer matches as a substring.
+def _postgresql_word_match(event_table:'Table', event_payload_table:'Table', word:'str') -> 'any_':
+    """ The events whose joined searched columns or payload have a word the given word is a prefix of,
+    found by the GIN indexes. The word consists of letters, digits and decimal points, none of which
+    is an operator of a text search query.
     """
-    escaped = query.replace(_quote, _quote + _quote)
+    text_query = func.to_tsquery(literal_column(_postgresql_text_config), f'{word}{_postgresql_prefix_marker}')
 
-    out = _quote + escaped + _quote
+    # The events matching through their own columns ..
+    event_words = _postgresql_search_words(f'{event_table.name}.', search_columns, True)
+    is_event_match = literal_column(event_words).op('@@')(text_query)
+
+    # .. and the ones matching through their payload.
+    payload_words = _postgresql_search_words(f'{event_payload_table.name}.', payload_search_columns, False)
+    is_matching_payload = literal_column(payload_words).op('@@')(text_query)
+
+    matching_payload_ids = select(event_payload_table.c.id)
+    matching_payload_ids = matching_payload_ids.where(is_matching_payload)
+    is_payload_match = event_table.c.payload_id.in_(matching_payload_ids)
+
+    # PostgreSQL reads an OR of the two conditions with a scan of the whole table, so each one selects its ids
+    # through its own index, the GIN index of the event words and the index of payload ids, and the event matches
+    # when its id is in their union.
+    event_match_ids = select(event_table.c.id)
+    event_match_ids = event_match_ids.where(is_event_match)
+
+    payload_match_ids = select(event_table.c.id)
+    payload_match_ids = payload_match_ids.where(is_payload_match)
+
+    out = event_table.c.id.in_(union(event_match_ids, payload_match_ids))
     return out
 
 # ################################################################################################################################
 
-def _sqlite_narrowed(search_table:'str', query:'str', condition:'any_', row_id:'any_') -> 'any_':
-    """ The condition, narrowed down to the rows the FTS5 table finds, when the term is long enough to be indexed.
+def match_event_search(event_table:'Table', event_payload_table:'Table', words:'strlist') -> 'any_':
+    """ The events that have, for each of the words of a query, a word it is a prefix of, in their searched columns
+    or in their payload, found by the native indexes of the database.
     """
-    if len(query) < SQLite_Min_Term_Length:
-        return condition
+    word_conditions:'anylist' = []
 
-    fts_table = table(search_table, column('rowid'), column(search_table))
-    fts_match_column = fts_table.c[search_table]
-    phrase = _fts5_phrase(query)
+    for word in words:
+        condition = _postgresql_word_match(event_table, event_payload_table, word)
+        word_conditions.append(condition)
 
-    matching_ids = select(fts_table.c.rowid)
-    matching_ids = matching_ids.where(fts_match_column.match(phrase))
-
-    is_indexed_match = row_id.in_(matching_ids)
-
-    out = and_(is_indexed_match, condition)
-    return out
-
-# ################################################################################################################################
-
-def _postgresql_narrowed(event_table:'Table', pattern:'str', condition:'any_') -> 'any_':
-    """ The condition, narrowed down to the rows whose joined searched columns the trigram index finds the pattern in.
-    The joined text can match across two columns, which is why the condition confirms each row.
-    """
-    prefix = f'{event_table.name}.'
-    search_text = _postgresql_search_text(prefix)
-    search_column = literal_column(search_text)
-
-    is_indexed_match = search_column.like(pattern, escape='\\')
-
-    out = and_(is_indexed_match, condition)
-    return out
-
-# ################################################################################################################################
-
-def narrow_event_search(dialect_name:'str', event_table:'Table', query:'str', pattern:'str', condition:'any_') -> 'any_':
-    """ The LIKE condition over the searched event columns, served by the native index of the database.
-    """
-    if dialect_name == Type_SQLite:
-        out = _sqlite_narrowed(Event_Search_Table, query, condition, event_table.c.id)
-
-    else:
-        out = _postgresql_narrowed(event_table, pattern, condition)
-
-    return out
-
-# ################################################################################################################################
-
-def narrow_attr_search(dialect_name:'str', event_attr_table:'Table', query:'str', condition:'any_') -> 'any_':
-    """ The LIKE condition over attribute values, served by the native index of the database.
-    """
-    if dialect_name == Type_SQLite:
-        out = _sqlite_narrowed(Event_Attr_Search_Table, query, condition, event_attr_table.c.id)
-
-    else:
-        out = condition
-
+    out = and_(*word_conditions)
     return out
 
 # ################################################################################################################################

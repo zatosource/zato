@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.email_imap import IMAPImporter
@@ -123,7 +123,7 @@ class TestEnmasseEmailIMAPFromYAML(TestCase):
         """
         self._setup_test_environment()
 
-        # Process all IMAP definitions, one of which carries scheduler fields
+        # Process all IMAP definitions, one of which has scheduler fields
         imap_defs = self.yaml_config['email_imap']
         _ = self.imap_importer.sync_imap_definitions(imap_defs, self.session)
 
@@ -143,7 +143,7 @@ class TestEnmasseEmailIMAPFromYAML(TestCase):
         self.assertEqual(job.job_type, 'interval_based')
         self.assertEqual(job.service.name, scheduler_common.Dispatch_Service)
 
-        # .. its extra data must carry the connection's identity, the per-message service
+        # .. its extra data must include the connection's identity, the per-message service
         # .. and the invoke-with mode ..
         extra = loads(job.extra)
         self.assertEqual(extra[scheduler_common.Extra_Conn_ID], imap.id)

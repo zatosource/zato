@@ -47,5 +47,5 @@ volumes:
 
 networks:
   live:
-    name: zato-hl7-live
+    name: ${HL7_LIVE_NETWORK}
     external: true

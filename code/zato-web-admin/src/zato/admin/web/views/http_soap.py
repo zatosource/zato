@@ -150,7 +150,7 @@ def _edit_create_response(req, id, verb, transport, connection, name): # type: i
     })
     updated = response.data
 
-    # Connections without security carry no name at all here.
+    # Connections without security have no name at all here.
     if security_name := updated.get('security_name'):
         security_href = _get_security_href(updated['sec_type'], security_name)
     else:
@@ -195,7 +195,7 @@ def index(req): # type: ignore
     if transport == 'soap':
         colspan += 3
 
-    # The alert type this page's rows carry settings under, empty for a page whose rows carry none
+    # The alert type this page's rows store settings under, empty for a page whose rows have none
     alert_type = get_alert_type(connection, transport)
 
     for def_item in req.zato.client.invoke('zato.security.get-list', {}):
@@ -282,7 +282,7 @@ def index(req): # type: ignore
             http_soap.url_params_pri = item.url_params_pri
             http_soap.params_pri = item.params_pri
 
-            # Channels that never had groups assigned carry no counts at all
+            # Channels that never had groups assigned have no counts at all
             group_count = item.get('security_group_count')
             group_member_count = item.get('security_group_member_count')
 
@@ -302,7 +302,7 @@ def index(req): # type: ignore
             http_soap.match_slash = match_slash
             http_soap.http_accept = item.get('http_accept') or ''
 
-            # The OpenAPI flag is an opaque attribute, so channels that predate it carry no value,
+            # The OpenAPI flag is an opaque attribute, so channels that predate it have no value,
             # which means they are included in OpenAPI documents.
             should_include_in_openapi = item.get('should_include_in_openapi')
             if should_include_in_openapi is None:
@@ -311,7 +311,7 @@ def index(req): # type: ignore
             http_soap.should_include_in_openapi = should_include_in_openapi
 
             # The deprecation attributes are opaque ones too, so channels that predate them
-            # carry no values, which means they are not deprecated.
+            # have no values, which means they are not deprecated.
             is_deprecated = item.get('is_deprecated')
             if is_deprecated is None:
                 is_deprecated = False
@@ -370,7 +370,7 @@ def index(req): # type: ignore
     # The scheduler tab's start date picker needs the user's date and time format
     return_data.update(get_js_dt_format(req.zato.user_profile))
 
-    # REST and SOAP channels and outgoing REST connections carry the Alerts tab, the template asks this one flag,
+    # REST and SOAP channels and outgoing REST connections have the Alerts tab, the template asks this one flag,
     # and a channel's dialog gets a Main and Alerts strip of its own where an outgoing connection's has one already
     has_alerts_tab = bool(alert_type)
     return_data['has_alerts_tab'] = has_alerts_tab
@@ -381,7 +381,7 @@ def index(req): # type: ignore
         return_data['edit_alerts_tab'] = alerts_tab.get_alerts_tab_context(edit_form, alert_type)
         return_data['alerts_tab_config'] = alerts_tab.get_alerts_tab_config(alert_type)
 
-    # Outgoing REST connections and REST and SOAP channels carry the Delivery tab, the template's includes
+    # Outgoing REST connections and REST and SOAP channels have the Delivery tab, the template's includes
     # and its JS read the tab's field names off this
     return_data['has_delivery_tab'] = has_delivery_tab(connection, transport)
 
@@ -480,13 +480,13 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
     if not response.ok:
         raise Exception(f'Object with id `{id}` could not be saved -> {response.details}')
 
-    # Read the object anew so the reply carries the canonical values the row renders.
+    # Read the object anew so the reply contains the canonical values the row renders.
     response = req.zato.client.invoke('zato.http-soap.get', {
         'id': id,
     })
     updated = response.data
 
-    # Connections without security carry no name at all here.
+    # Connections without security have no name at all here.
     if security_name := updated.get('security_name'):
         security_href = _get_security_href(updated['sec_type'], security_name)
         sec_type_name = Sec_Def_Type_Name[updated['sec_type']]

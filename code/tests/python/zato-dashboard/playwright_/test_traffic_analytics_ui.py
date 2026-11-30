@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 import os
 import subprocess
-import tempfile
+import time
 from http.client import OK, UNAUTHORIZED
 from urllib.parse import quote
 
@@ -20,18 +20,6 @@ import pytest
 # Zato
 from zato.common.test import rand_string
 from zato.common.test.playwright_pubsub import create_basic_auth
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# The traffic analytics screens run over their own audit log and analytics store,
-# in a directory of this session's own, so what the screens show is exactly what
-# this test sent and nothing else. The variables must be set before the session
-# fixture starts the server and the dashboard, both of which inherit them.
-_analytics_state_dir = tempfile.mkdtemp(prefix='zato_analytics_test_')
-
-os.environ['Zato_Audit_Log_DB_Name'] = os.path.join(_analytics_state_dir, 'audit.db')
-os.environ['Zato_Analytics_DB_Path'] = os.path.join(_analytics_state_dir, 'analytics.db')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -74,6 +62,10 @@ _Auth_Error_Count = 3
 
 # How long the rollup subprocess may take at most, in seconds
 _Rollup_Timeout = 60
+
+# How long the audit log may take to commit the events of the requests, and how often it is read again until then
+_Audit_Commit_Timeout       = 30
+_Audit_Commit_Poll_Interval = 1
 
 # Log lines that failing authentication legitimately produces
 _Auth_Log_Patterns = ('401 Unauthorized path_info', 'Unauthorized; path_info')
@@ -276,20 +268,31 @@ class TestTrafficAnalyticsUI:
         assert f'query={encoded_consumer}' in page.url, f'Expected the credential in the URL, got: {page.url}'
 
         # The pre-filtered audit log shows the credential's response events - the search
-        # matches ext_client_id, which request events do not carry yet.
-        _ = page.wait_for_function(
-            '''() => {
-                let body = document.querySelector('#audit-log-table-body');
-                if (!body) return false;
-                let rows = body.querySelectorAll('tr');
-                if (!rows.length) return false;
-                return !body.querySelector('tr.detail-loading-row');
-            }''',
-            timeout=10000)
+        # matches ext_client_id, which request events do not have yet. The events are committed
+        # in batches, so the page is read again until all of them are there.
+        deadline = time.monotonic() + _Audit_Commit_Timeout
 
-        audit_rows = page.query_selector_all('#audit-log-table-body tr')
-        audit_row_count = len(audit_rows)
-        assert audit_row_count == _OK_Count, f'Expected {_OK_Count} audit log rows, got {audit_row_count}'
+        while True:
+            _ = page.wait_for_function(
+                '''() => {
+                    let body = document.querySelector('#audit-log-table-body');
+                    if (!body) return false;
+                    let rows = body.querySelectorAll('tr');
+                    if (!rows.length) return false;
+                    return !body.querySelector('tr.detail-loading-row');
+                }''',
+                timeout=10000)
+
+            audit_rows = page.query_selector_all('#audit-log-table-body tr')
+            audit_row_count = len(audit_rows)
+
+            if audit_row_count == _OK_Count:
+                break
+
+            assert time.monotonic() < deadline, f'Expected {_OK_Count} audit log rows, got {audit_row_count}'
+
+            time.sleep(_Audit_Commit_Poll_Interval)
+            _ = page.reload()
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -31,7 +31,7 @@ class TestPV2:
         encounter = one_resource(bundle, 'Encounter')
 
         # The pending location joins the PV1 one with the planned status -
-        # the PV1 location entry carries no status of its own.
+        # the PV1 location entry has no status of its own.
         locations = encounter['location']
 
         planned = []

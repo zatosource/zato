@@ -209,7 +209,7 @@ def _ensure_llm_connection_exists(
 def flatten_alerts(connection_def:'anydict', alert_type:'str', connection_type:'str', session:'SASession') -> 'None':
     """ Takes the alerts mapping out of a YAML connection definition and puts its values, over the defaults,
     into the definition under their storage names, in place - which is where the opaque attributes come from.
-    A definition without the mapping gets the defaults, so that every stored connection carries every field.
+    A definition without the mapping gets the defaults, so that every stored connection has every field.
     """
     connection_name = connection_def['name']
 
@@ -317,7 +317,7 @@ def take_alert_attrs(connection_def:'anydict', alert_type:'str', connection_type
 # ################################################################################################################################
 
 def group_alerts(row:'anydict', alert_type:'str') -> 'anydictnone':
-    """ The alerts mapping an exported connection carries - only the settings moved away from their defaults,
+    """ The alerts mapping an exported connection has - only the settings moved away from their defaults,
     in field order, or None when there is nothing to write, so that a file the export produces reads
     the way one written by hand does.
     """

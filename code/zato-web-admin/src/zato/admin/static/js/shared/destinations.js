@@ -1,9 +1,9 @@
 // Destinations - what a channel's destination list is made of.
 //
 // A destination is an outgoing connection the platform delivers each message
-// to after the channel's service runs. This module holds the definitions every
+// to after the channel's service runs. This module contains the definitions every
 // page that edits such a list works from - the kinds of connection a
-// destination may be, the options each kind carries and where the connections
+// destination may be, the options each kind has and where the connections
 // themselves are read from.
 //
 // ---------------------------------------------------------------
@@ -20,7 +20,7 @@
 //
 //      [{"name":"...", "type":"rest", "connection":"...", "is_active":true, "options":{"method":"POST"}}]
 //
-// and "respond_from" holds either "service" or the name of one destination.
+// and "respond_from" contains either "service" or the name of one destination.
 
 (function($) {
 

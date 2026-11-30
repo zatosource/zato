@@ -25,7 +25,7 @@ if 0:
 # ################################################################################################################################
 
 def _body(response:'BatchResponse') -> 'anydict':
-    """ The parsed body of a response that the test knows carries one.
+    """ The parsed body of a response that the test knows has one.
     """
     out = response.body
     assert out is not None
@@ -143,7 +143,7 @@ class TestBuildJSON:
         ]
         data = build_json(requests)
 
-        # The read carries no group, the writes share one.
+        # The read has no group, the writes share one.
         assert 'atomicityGroup' not in data['requests'][0]
         assert data['requests'][1]['atomicityGroup'] == 'group1'
         assert data['requests'][2]['atomicityGroup'] == 'group1'

@@ -46,6 +46,11 @@ _Import_Timeout = 180
 # How long the import waits for anything a definition names that is not there yet
 _Missing_Wait_Time = 15
 
+# The receive timeout, in milliseconds, of a connection whose test does not name one. The default of the connection type
+# is shorter than the time that a receiver running in a JVM takes to answer while other suites run on the same machine,
+# and a test that measures a timeout names its own.
+_Recv_Timeout = 10000
+
 # How many bits the random part of a connection's name is made of. Every test names its own
 # connection so that a run of the whole suite never has two tests share one.
 _Name_Bits = 32
@@ -60,10 +65,6 @@ _Ready_Poll_Interval = 0.25
 
 # The message a readiness check sends, whose only job is to reach the far end at all
 _Ready_Control_Id = 'READINESS'
-
-# A failure share no run of sends can reach, so the circuit breaker never stops a connection of this suite.
-# The breaker is tested on its own, and a single failed send would otherwise stop every send after it.
-_Breaker_Threshold_Percent_Never_Reached = 101
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -121,15 +122,12 @@ def _build_definition(name:'str', address:'str', config:'anydict') -> 'str':
 # ################################################################################################################################
 
 def create_outconn(environment:'any_', label:'str', address:'str', **config:'any_') -> 'str':
-    """ Creates one MLLP outgoing connection and returns its name. Anything not named here, apart from
-    the circuit breaker's threshold, is left at the default the connection type carries, which is what
-    a connection created any other way gets. The connection stays for the rest of the run, the whole
-    environment being a throwaway one.
+    """ Creates one MLLP outgoing connection and returns its name. Anything not named here, except for
+    the receive timeout, is left at the default the connection type has, which is what a connection created
+    any other way gets. The connection stays for the rest of the run, the whole environment being a throwaway one.
     """
-    config = {
-        'circuit_breaker_threshold_percent': _Breaker_Threshold_Percent_Never_Reached,
-        **config,
-    }
+    if 'recv_timeout' not in config:
+        config['recv_timeout'] = _Recv_Timeout
 
     name = _build_name(label)
     definition = _build_definition(name, address, config)

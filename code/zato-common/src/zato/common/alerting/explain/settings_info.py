@@ -42,7 +42,7 @@ No_Own_Settings = 'none, the defaults apply'
 Label_Alerts = 'Alerts'
 Label_Own_Settings = 'Alert settings of its own'
 
-# The labels of the two queue delivery switches every kind of outgoing connection that can use a queue carries
+# The labels of the two queue delivery switches every kind of outgoing connection that can use a queue has
 Label_Use_Queue = 'Use queue'
 Label_Use_DLQ = 'Use DLQ'
 
@@ -120,7 +120,7 @@ def own_settings_line(alert_type:'str', settings:'anydict') -> 'str':
 def queue_lines(opaque:'anydict') -> 'anylist':
     """ The two lines an outgoing connection's queue delivery switches make - whether a send the receiving system
     did not take waits in the connection's queue, and whether a message the queue gave up on goes to the DLQ.
-    A connection saved before the switches existed carries their defaults.
+    A connection saved before the switches existed has their defaults.
     """
     is_queue_on = _queue.Default_Use_Queue
     if _queue.Field_Use_Queue in opaque:

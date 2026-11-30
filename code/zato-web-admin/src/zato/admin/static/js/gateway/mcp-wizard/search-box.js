@@ -1,7 +1,7 @@
 // MCP gateway wizard - the search box shared by the Data masking popover and
 // the filters of the Tools, Skills and Security sections.
 //
-// The input is as wide as the text it holds, so the count of the results and
+// The input is as wide as the text it contains, so the count of the results and
 // the button clearing the box follow the words typed directly.
 
 (function($) {

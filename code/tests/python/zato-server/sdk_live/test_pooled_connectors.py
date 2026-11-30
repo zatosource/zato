@@ -21,6 +21,9 @@ import yaml
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
 
+# Test suite
+from _test_util import is_connection_present
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -178,7 +181,7 @@ def test_pooled_invoke_runs_hooks(zato_server:'stranydict') -> 'None':
 # ################################################################################################################################
 
 def test_pooled_concurrent_invocations_use_distinct_connections(zato_server:'stranydict') -> 'None':
-    """ Concurrent service invocations borrow distinct pooled connections - each reply carries
+    """ Concurrent service invocations borrow distinct pooled connections - each reply contains
     the session ID of the connection that served it, so distinct IDs prove distinct connections.
     """
     session_ids = []
@@ -224,14 +227,10 @@ def test_pooled_delete_definition(zato_server:'stranydict') -> 'None':
 
     _ = client.delete('zato.generic.connection.delete', id=_TestState.conn_id)
 
-    # The definition disappears from the container, so invoking the service starts to fail ..
+    # The definition disappears from the container that services access ..
     def _is_gone() -> 'bool':
-        try:
-            _ = client.invoke(_service_name, {'command': 'hello'})
-        except Exception:
-            return True
-        else:
-            return False
+        out = not is_connection_present(zato_server, 'mainframe', _conn_name)
+        return out
 
     _ = _wait_for(_is_gone, f'connection {_conn_name} to be deleted')
 

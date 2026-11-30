@@ -134,7 +134,7 @@ def names_by_transport(kafka_suite:'ClusterSuite') -> 'dict[str, Names]':
 # ################################################################################################################################
 
 def _read_all(kafka_suite:'ClusterSuite', names:'Names') -> 'bytesnonelist':
-    """ Every payload the topic holds, read through the instances that are up right now.
+    """ Every payload the topic contains, read through the instances that are up right now.
     """
     address = kafka_suite.cluster.ssl_bootstrap if names.tls else kafka_suite.bootstrap
 
@@ -163,7 +163,7 @@ def _produce(kafka_suite:'ClusterSuite', names:'Names', payload:'str') -> 'None'
 # ################################################################################################################################
 
 def _assert_each_once(kafka_suite:'ClusterSuite', names:'Names', payloads:'anylist') -> 'None':
-    """ The topic holds each of the payloads exactly once.
+    """ The topic contains each of the payloads exactly once.
     """
     on_topic = _read_all(kafka_suite, names)
 
@@ -174,6 +174,7 @@ def _assert_each_once(kafka_suite:'ClusterSuite', names:'Names', payloads:'anyli
 # ################################################################################################################################
 
 @pytest.mark.parametrize('transport', Transports)
+@pytest.mark.bridge_errors_expected
 def test_a_connection_keeps_sending_after_its_only_named_instance_is_stopped(
     kafka_suite:'ClusterSuite',
     names_by_transport:'dict[str, Names]',
@@ -200,18 +201,26 @@ def test_a_connection_keeps_sending_after_its_only_named_instance_is_stopped(
 
 # ################################################################################################################################
 
-@pytest.mark.parametrize('transport', Transports)
+@pytest.mark.parametrize('transport', [Plaintext])
+@pytest.mark.bridge_errors_expected
 def test_a_connection_keeps_sending_while_every_instance_is_stopped_and_started_in_turn(
     kafka_suite:'ClusterSuite',
     names_by_transport:'dict[str, Names]',
     transport:'str',
     ) -> 'None':
-    """ A rolling restart of the whole cluster loses nothing and doubles nothing.
+    """ A rolling restart of the whole cluster loses nothing and doubles nothing. The restart is independent
+    of the transport, which the other tests of the connection cover.
     """
     names = names_by_transport[transport]
     cluster = kafka_suite.cluster
-    payloads:'anylist' = []
 
+    # The connection learns of every instance before the first one stops ..
+    before = kafka_suite.new_name(f'payload.rolling.before.{transport}')
+    _ = kafka_suite.send(names.outgoing, before)
+
+    payloads:'anylist' = [before]
+
+    # .. and each instance stops and starts again in turn.
     for instance in cluster.instances:
 
         cluster.stop_instance(instance.index)
@@ -228,6 +237,7 @@ def test_a_connection_keeps_sending_while_every_instance_is_stopped_and_started_
 # ################################################################################################################################
 
 @pytest.mark.parametrize('transport', Transports)
+@pytest.mark.bridge_errors_expected
 def test_a_channel_keeps_receiving_while_its_only_named_instance_is_down(
     kafka_suite:'ClusterSuite',
     names_by_transport:'dict[str, Names]',

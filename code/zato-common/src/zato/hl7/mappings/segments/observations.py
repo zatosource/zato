@@ -40,7 +40,7 @@ if 0:
 # Type aliases
 dictnone = 'stranydict | None'
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _OBX_Handled            = frozenset({1, 2, 3, 5, 6, 7, 8, 11, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24})
 _OBX_Attachment_Handled = frozenset({1, 2, 3, 5, 11, 14, 15, 16})
 _OBX_Text_Handled       = frozenset({1, 2, 3, 5, 11, 15, 16})
@@ -193,7 +193,7 @@ def map_obx(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Observa
     if body_site := cwe_to_codeable_concept(site_repetition, config):
         out.bodySite = body_site
 
-    # The observation instance identifier carries over as a filler identifier.
+    # The observation instance identifier is kept as a filler identifier.
     instance_repetition = accessor.first(21)
 
     if instance := ei_to_identifier(instance_repetition, config):
@@ -254,7 +254,7 @@ def _attach_obx_performers(
     field_name:'str',
     ) -> 'None':
     """ Adds an OBX's producer and responsible observers to a list field of the resource
-    that carries the OBX's content - each person or organization once.
+    that contains the OBX's content - each person or organization once.
     """
     current = target.to_dict()
 
@@ -325,7 +325,7 @@ def obx_attachment(
     ) -> 'stranydict':
     """ Converts a whole ED-carrying OBX to an Attachment, titling it with the observation code.
     The people behind the OBX join the target's performer field - author on a DocumentReference,
-    performer on a DiagnosticReport - and whatever else the segment carries is preserved on the target.
+    performer on a DiagnosticReport - and whatever else the segment contains is preserved on the target.
     """
 
     value_repetition = accessor.first(5)
@@ -383,12 +383,12 @@ def _set_observation_value(
         if has_extra_repetitions:
             extra_repetitions = repetitions[1:]
             serialized_extra = serialize_field(extra_repetitions)
-            text = f'`{value_type}` values carry one repetition, dropped `{serialized_extra}`'
+            text = f'`{value_type}` values have one repetition, dropped `{serialized_extra}`'
             context.warn('OBX', 5, text)
 
     # A numeric value becomes a Quantity with the units from OBX-6,
     # values that are not numbers stay strings, and a number the float
-    # cannot carry exactly keeps its digits as an extension ..
+    # cannot represent exactly keeps its digits as an extension ..
     if value_type == 'NM':
         value = component_value(repetition, 1)
         if value:
@@ -438,7 +438,7 @@ def _set_observation_value(
         return
 
     # .. structured numerics go through their six-way branch, keeping their
-    # .. digits as an extension when a float cannot carry them exactly ..
+    # .. digits as an extension when a float cannot represent them exactly ..
     if value_type == 'SN':
         if routed := sn_to_observation_value(repetition, config, units):
             setattr(observation, routed.field_name, routed.content)
@@ -461,7 +461,7 @@ def _set_observation_value(
             if time_value := tm_to_time(value):
                 observation.valueTime = time_value
 
-            # Anything shorter than hours and minutes is not a time FHIR can carry.
+            # Anything shorter than hours and minutes is not a time FHIR can represent.
             else:
                 text = f'`{value}` is not a valid time'
                 context.warn('OBX', 5, text)
@@ -501,7 +501,7 @@ def _set_observation_value(
 
 def gather_obx_text(accessor:'SegmentAccessor', context:'ConversionContext', document:'any_') -> 'strnone':
     """ Collects the text lines of one document-carrying OBX, joining all the repetitions of its value.
-    The people behind the OBX become the document's authors and whatever else the segment carries
+    The people behind the OBX become the document's authors and whatever else the segment contains
     is preserved on the document.
     """
     parts:'strlist' = []

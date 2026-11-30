@@ -213,7 +213,7 @@ class FrameReader:
 
     def _compact(self) -> 'None':
         """ Drops what has already been consumed, which is what keeps the buffer from growing
-        for the life of a connection that carries thousands of messages.
+        for the life of a connection that transmits thousands of messages.
         """
         if self._offset:
             del self._buffer[:self._offset]

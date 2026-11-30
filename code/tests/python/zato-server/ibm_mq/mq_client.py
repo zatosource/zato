@@ -240,7 +240,7 @@ def build_rfh2(folders:'strlist', body:'bytes') -> 'bytes':
             padded += b' '
         name_value_area += struct.pack('<i', len(padded)) + padded
 
-    # .. the fixed part carries the total header length so the parser knows where the body starts.
+    # .. the fixed part contains the total header length so the parser knows where the body starts.
     struc_length = 36 + len(name_value_area)
 
     fixed_part = b'RFH '

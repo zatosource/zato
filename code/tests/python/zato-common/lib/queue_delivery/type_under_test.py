@@ -20,8 +20,8 @@ from zato.common.typing_ import cast_
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.pickup_listener import PickupListener
     from zato.common.typing_ import any_, anydict, strdict, strstrdict
-    from queue_delivery.backends import Backend
     from queue_delivery.receiver import RecordedRequest, RecordingReceiver
 
 # ################################################################################################################################
@@ -65,7 +65,7 @@ Connection_Keys = (
     Conn_DLQ_Discard,
 )
 
-# The connection whose switch is off has no queue and no topic in a broker
+# The connection whose switch is off has no queue
 Conn_Without_Queue = Conn_Plain
 
 # The topic the forwarding connection's DLQ messages are published to
@@ -102,7 +102,7 @@ class TypeUnderTest:
     # The connection names of the type's template, by the keys of Connection_Keys
     connections:'strdict' = {}
 
-    # The keys of the connections that have no queue, so no topic in a broker either
+    # The keys of the connections that have no queue
     keys_without_queue = (Conn_Without_Queue,)
 
     # The type's enmasse template with the port placeholders of its receivers
@@ -117,7 +117,7 @@ class TypeUnderTest:
     # What a send's error starts with when the endpoint refuses the message
     refused_error_prefix = ''
 
-    # What a send's error carries when nothing listens on the endpoint's port
+    # What a send's error contains when nothing listens on the endpoint's port
     down_error_text = ''
 
     # Whether the endpoint can turn a read down - a read that is a request is answered as scripted, one that is a
@@ -145,7 +145,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def body_of_envelope_data(self, data:'any_') -> 'any_':
-        """ The document the data part of a queued envelope holds, comparable to what a scenario sent.
+        """ The document the data part of a queued envelope contains, comparable to what a scenario sent.
         """
         out = loads(data)
         return out
@@ -153,7 +153,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def envelope_data_of(self, document:'any_') -> 'str':
-        """ A document as the data part of a queued envelope carries it - what an edit of a message writes.
+        """ A document as the data part of a queued envelope stores it - what an edit of a message writes.
         """
         out = dumps(document)
         return out
@@ -161,7 +161,7 @@ class TypeUnderTest:
 # ################################################################################################################################
 
     def check_envelope_request(self, request_part:'anydict', data:'any_') -> 'None':
-        """ Checks the request part of a queued envelope holds what was sent, in the type's own terms.
+        """ Checks the request part of a queued envelope contains what was sent, in the type's own terms.
         """
         raise NotImplementedError()
 
@@ -188,7 +188,11 @@ class TestConfig:
     server_port = 0
     zato_bin = ''
 
-    backend:'Backend' = cast_('Backend', None)
+    # The Zato_Database_* variables of the server's Zato database
+    database_env:'strstrdict' = {}
+
+    # The file-transfer listener of the pickup directory of the server
+    pickup_listener:'PickupListener' = cast_('PickupListener', None)
 
     # The endpoints, by the keys of Connection_Keys
     receivers:'dict[str, RecordingReceiver]' = {}

@@ -28,15 +28,15 @@ def main() -> 'None':
         sys.exit(1)
 
     print('[CONSOLE] making sure Ollama is up ..')
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
 
     print(f'[CONSOLE] making sure the model `{containers.Model_Name}` is present ..')
     containers.ensure_model()
 
     print('[CONSOLE] making sure the console is up ..')
-    containers.ensure_console()
+    console_url = containers.ensure_console(ollama_instance.port)
 
-    print(f'[CONSOLE] ready - log in at {containers.Console_URL}')
+    print(f'[CONSOLE] ready - log in at {console_url}')
     print(f'[CONSOLE] the model to pick is `{containers.Model_Name}`')
 
 # ################################################################################################################################

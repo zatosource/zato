@@ -80,7 +80,7 @@ source_outstanding['scheduler'] = _new_outcome_filter(SCHEDULER.OUTCOME.RUNNING)
 
 def outstanding_conditions(source:'str') -> 'anylist':
     """ Builds the WHERE conditions selecting the open events of one source whose closing event
-    has not arrived, which the table of open exchanges holds.
+    has not arrived, which the table of open exchanges contains.
     """
     open_event_ids = select(event_open_table.c.event_id)
     open_event_ids = open_event_ids.where(event_open_table.c.source == source)

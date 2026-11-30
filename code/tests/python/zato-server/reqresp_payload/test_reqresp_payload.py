@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 The cases-times-boundaries matrix - every corpus case runs through every boundary
-that carries its family, plus the invoke-only cases through the invoke boundary.
+that supports its family, plus the invoke-only cases through the invoke boundary.
 """
 
 # stdlib
@@ -38,7 +38,7 @@ boundary_case_list = list[tuple['Boundary', 'PayloadCase']]
 
 def build_matrix() -> 'boundary_case_list':
     """ Returns every (boundary, case) pair to run - each boundary takes
-    the corpus families it carries, the invoke boundary also takes its own cases.
+    the corpus families it supports, the invoke boundary also takes its own cases.
     """
     corpus_cases = build_corpus_cases()
     invoke_cases = build_invoke_cases()

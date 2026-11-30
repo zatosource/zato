@@ -37,7 +37,7 @@ toolSources.config = {
 // ////////////////////////////////////////////////////////////////////////
 
 // The card's state - the tree, the leaves in their tree order, the
-// picks each leaf holds while it is off screen and which leaf the picker
+// picks each leaf keeps while it is off screen and which leaf the picker
 // currently shows.
 toolSources.state = {
     tree: [],
@@ -90,7 +90,7 @@ toolSources._prune = function(nodes) {
     for(var nodeIndex = 0; nodeIndex < nodes.length; nodeIndex++) {
         var node = nodes[nodeIndex];
 
-        // A leaf carries a key, a group carries children ..
+        // A leaf has a key, a group has children ..
         if('key' in node) {
             out.push(node);
         } else {
@@ -227,7 +227,7 @@ toolSources._source = function(key) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the picker's assigned zone holds right now - the badge text keeps
+// What the picker's assigned zone contains right now - the badge text keeps
 // the original case, unlike the lowercased data-name attribute.
 toolSources._assignedInPicker = function() {
 
@@ -296,7 +296,7 @@ toolSources.select = function(key) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What one source holds right now - the one on screen is read from the
+// What one source contains right now - the one on screen is read from the
 // picker itself, the others from the picks stored for them.
 toolSources.assignedNames = function(key) {
 

@@ -73,10 +73,10 @@ listing.config = {
     resubmitPopoverZIndex: 100001,
 
     // How wide the list starts out, which is wider than the kit's own default because
-    // a row of it carries a chip of whatever source it is listing
+    // a row of it has a chip of whatever source it is listing
     defaultListWidth: 700,
 
-    // How many of an event's chips a row of the list carries. A presenter names the most
+    // How many of an event's chips a row of the list has. A presenter names the most
     // telling ones first, and the rest of what an event says about itself is read in the pane
     // rather than shouted across the list.
     rowChipLimit: 2,
@@ -111,8 +111,8 @@ listing.config = {
     resubmitAnywayLabel: 'Deliver again anyway',
 
     // The order a row gives its columns up in as the list is narrowed, from the one least missed
-    // to the one it holds on to longest - the action, the role tag, the event word, the chips
-    // and then the time. Each name is the class the list carries while that column is being
+    // to the one it keeps longest - the action, the role tag, the event word, the chips
+    // and then the time. Each name is the class the list has while that column is being
     // left out, and the event's own number is not on the list at all - it is what a row is
     // pointed at by, so it is never given up.
     dropOrder: ['action', 'role', 'event', 'chips', 'time'],
@@ -176,7 +176,7 @@ listing.config = {
         'error': 'Error'
     },
 
-    // The tint the newest rows carry, how far down the list it reaches being the kit's own
+    // The tint the newest rows have, how far down the list it reaches being the kit's own
     recencyRGB: '218, 165, 32',
 
     // How often the listing asks for what has arrived since, until it is told otherwise
@@ -312,13 +312,13 @@ listing.progressWords = {};
 // asked for it, which is the only time anything puffs
 listing.isLive = false;
 
-// The two panes, once they are built, the tab group of the detail pane, once it holds
+// The two panes, once they are built, the tab group of the detail pane, once it contains
 // an event, and the event it is holding
 listing.panes = null;
 listing.tabs = null;
 listing.selected = null;
 
-// The row the pane keeps after the page no longer holds it.
+// The row the pane keeps after the page no longer contains it.
 listing.detached = null;
 
 // Whether the unchanged runs are kept off the list.

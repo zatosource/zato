@@ -13,12 +13,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # databases and received by a real SMTP receiver.
 
 # stdlib
-import os
 import socket
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -27,6 +26,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 from zato.common.hl7.mllp.codec import FrameDecoder, frame_encode
 from zato.common.hl7.mllp.reply import Rejection_Ack_Code
 
@@ -302,7 +302,7 @@ def _get_acks_sent() -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.MLLP_Channel).\
         where(event_table.c.object_name == _channel_name).\
         where(event_table.c.event_type == AuditEvent.Ack_Sent).\
@@ -319,8 +319,7 @@ def _get_stored_explanations() -> 'anylist':
     """ Every explanation the live server stored for the channel, read off its own ODB - the proofs share the
     server, so this one reads the explanations of its own channel alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

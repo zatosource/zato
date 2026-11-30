@@ -35,6 +35,9 @@ if 0:
 # The protocol version the test client announces during initialize
 _protocol_version = '2025-06-18'
 
+# The server record that each rejected bearer token produces
+_invalid_bearer_record = 'Invalid bearer token (groups)'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -170,6 +173,8 @@ class TestBearerRejections:
 
     def test_wrong_audience(self, zato_server:'anydict') -> 'None':
 
+        zato_server['expected_server_records'].append(_invalid_bearer_record)
+
         token = keycloak_.get_token(keycloak_.Client_Wrong_Audience, keycloak_.Secret_Wrong_Audience)
         client = BearerMCPClient(zato_server['mcp_url'], token)
 
@@ -180,7 +185,9 @@ class TestBearerRejections:
 
     def test_missing_claim(self, zato_server:'anydict') -> 'None':
 
-        # This token has the right audience but carries no department claim,
+        zato_server['expected_server_records'].append(_invalid_bearer_record)
+
+        # This token has the right audience but has no department claim,
         # so neither claim-filtered definition matches it
         token = keycloak_.get_token(keycloak_.Client_No_Department, keycloak_.Secret_No_Department)
         client = BearerMCPClient(zato_server['mcp_url'], token)
@@ -191,6 +198,8 @@ class TestBearerRejections:
 # ################################################################################################################################
 
     def test_invalid_static_token(self, zato_server:'anydict') -> 'None':
+
+        zato_server['expected_server_records'].append(_invalid_bearer_record)
 
         client = BearerMCPClient(zato_server['mcp_url'], 'this-is-not-the-configured-token')
 
@@ -226,7 +235,7 @@ class TestBearerSessionIdentity:
         sales_client:'BearerMCPClient',
         ) -> 'None':
 
-        # Both tokens come from the same IdP and carry the same audience, yet the claim
+        # Both tokens come from the same IdP and have the same audience, yet the claim
         # filters resolve them to two different definitions - so the Sales identity
         # cannot use a session created by the Accounting one
         response = sales_client.jsonrpc_bearer('ping', session_id=accounting_session)

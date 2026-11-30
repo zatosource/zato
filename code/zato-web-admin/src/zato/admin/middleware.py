@@ -18,9 +18,8 @@ from zato.common.ext.bunch import Bunch
 from django.urls import resolve
 
 # Zato
-from zato.admin.settings import ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD, SASession, settings_db
+from zato.admin.settings import ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD, SASession
 from zato.admin.web.forms import SearchForm
-from zato.admin.web.models import EnvironmentColorMarker
 from zato.admin.web.util import get_user_profile
 from zato.client import ZatoClient
 from zato.common.const import ServiceConst
@@ -33,7 +32,7 @@ from zato.common.version import get_version
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict, callable_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -85,13 +84,14 @@ version = get_version()
 # ################################################################################################################################
 
 class HeadersEnrichedException(Exception):
-    headers: 'anydict'
+    headers: 'any_'
+    status_code: 'int'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class Client(ZatoClient):
-    def __init__(self, req, *args, **kwargs):
+    def __init__(self, req:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self.forwarded_for = req.META.get('HTTP_X_FORWARDED_FOR') or req.META.get('REMOTE_ADDR')
 
         # The person signed in to the Dashboard, so config audit can record who changed what
@@ -104,7 +104,7 @@ class Client(ZatoClient):
 
 # ################################################################################################################################
 
-    def invoke(self, *args, **kwargs):
+    def invoke(self, *args:'any_', **kwargs:'any_') -> 'any_':
         headers = kwargs.pop('headers', {})
         headers['X-Zato-Forwarded-For'] = self.forwarded_for
         headers['X-Zato-User'] = self.zato_user
@@ -133,6 +133,7 @@ class Client(ZatoClient):
 
                 exc = HeadersEnrichedException(msg)
                 exc.headers = response.inner.headers
+                exc.status_code = response.inner.status_code
                 raise exc
 
             else:
@@ -141,7 +142,7 @@ class Client(ZatoClient):
 
 # ################################################################################################################################
 
-    def invoke_async(self, *args, **kwargs):
+    def invoke_async(self, *args:'any_', **kwargs:'any_') -> 'any_':
         headers = kwargs.pop('headers', {})
         headers['X-Zato-Forwarded-For'] = self.forwarded_for
         headers['X-Zato-User'] = self.zato_user
@@ -155,10 +156,10 @@ _Auth_Paths = {'/accounts/login/', '/logout/', '/zato/session-keepalive/'}
 
 class ZatoMiddleware:
 
-    def __init__(self, get_response):
+    def __init__(self, get_response:'callable_') -> 'None':
         self.get_response = get_response
 
-    def __call__(self, req):
+    def __call__(self, req:'any_') -> 'any_':
         self.process_request(req)
         try:
             response = self.get_response(req)
@@ -171,17 +172,16 @@ class ZatoMiddleware:
         finally:
             req.zato.odb.close()
 
-    def process_request(self, req):
+    def process_request(self, req:'any_') -> 'None':
 
-        # A Config DB save may have landed in another gunicorn worker - re-apply the env file
+        # A Config DB save may have been made by another process - re-apply the env file
         # this process reads its audit log database configuration from when it changed.
         self._refresh_env_file()
 
-        # Makes each Django view have an access to 'zato.odb' and 'zato.setttings_db' attributes
-        # of the request object. The attributes are SQLAlchemy sessions tied databases defined in app's settings.py
+        # Makes each Django view have an access to the 'zato.odb' attribute of the request object,
+        # which is an SQLAlchemy session of the configuration database defined in app's settings.py
         req.zato = Bunch()
         req.zato.odb = SASession()
-        req.zato.settings_db = settings_db
         req.zato.args = Bunch() # Arguments read from URL
 
         # Auth-related paths do not need the invoke client
@@ -229,7 +229,7 @@ class ZatoMiddleware:
 
 # ################################################################################################################################
 
-    def process_response(self, req, resp):
+    def process_response(self, req:'any_', resp:'any_') -> 'any_':
         if getattr(req, 'zato', None):
             req.zato.odb.close()
 
@@ -237,20 +237,23 @@ class ZatoMiddleware:
 
 # ################################################################################################################################
 
-    def process_template_response(self, req, resp):
+    def process_template_response(self, req:'any_', resp:'any_') -> 'any_':
         if resp.context_data:
             resp.context_data['zato_version'] = version
         else:
-            resp.context_data = {'zato_version':version}
+            context_data:'anydict' = {'zato_version':version}
+            resp.context_data = context_data
 
         resp.context_data['security_posture_enabled'] = asbool(os.environ.get('Zato_Security_Posture_Enabled', 'false'))
         if req.path not in _Auth_Paths:
-            try:
-                marker = EnvironmentColorMarker.objects.get(user_profile=req.zato.user_profile)
-            except EnvironmentColorMarker.DoesNotExist:
-                pass
-            else:
-                resp.context_data['environment_color'] = marker.color
+
+            # Anonymous users have no profile and therefore no marker
+            user_profile = req.zato.user_profile
+
+            if user_profile is not None:
+                marker = user_profile.environment_color_markers.first()
+                if marker is not None:
+                    resp.context_data['environment_color'] = marker.color
 
         resp.render()
 

@@ -46,7 +46,7 @@ div.page_prompt a:not(.common):active {
     transition: box-shadow 0.15s, background 0.15s;
 }
 
-/* A download is an anchor rather than a button - it carries .zato-link-unstyled
+/* A download is an anchor rather than a button - it has .zato-link-unstyled
    as well, which keeps the dashboard's link face away from it, and the underline
    the browser itself adds goes here. */
 a.zato-action-button,

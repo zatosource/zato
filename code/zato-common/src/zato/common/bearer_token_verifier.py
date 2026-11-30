@@ -19,6 +19,7 @@ from jwt.exceptions import ExpiredSignatureError, InvalidAudienceError, InvalidI
 from requests import get as requests_get
 
 # Zato
+from zato.common.bearer_token import get_claims
 from zato.common.crypto.api import is_string_equal
 from zato.common.model.security import BearerRefusalReason, BearerTokenVerifyConfig, BearerTokenVerifyResult
 from zato.common.util.api import parse_extra_into_dict
@@ -45,13 +46,10 @@ JWT_Algorithm = 'RS256'
 JWKS_Cache_TTL = 3600
 
 # How often one JWKS URL may be fetched, in seconds. This applies to the first fetch and to a
-# refetch for a key ID the cached document does not carry alike, since the key ID is whatever the
+# refetch for a key ID the cached document does not contain alike, since the key ID is whatever the
 # token being verified says it is. A key the issuer has rotated to is therefore picked up within
 # this many seconds, which is why it is far shorter than JWKS_Cache_TTL.
 JWKS_Fetch_Interval = 60
-
-# The case-insensitive prefix inbound Authorization headers carry
-Bearer_Prefix = 'bearer '
 
 # Where an issuer publishes its discovery document
 Well_Known_Path = '/.well-known/openid-configuration'
@@ -67,31 +65,6 @@ _jwks_fetch_key_prefix = 'zato.sec.bearer-token.jwks-fetch.'
 
 # What jwt_decode must always validate
 _decode_options:'any_' = {'require': ['exp', 'iss', 'aud']}
-
-# How jwt_decode reads a token it is not asked to trust
-_unverified_options:'any_' = {'verify_signature': False}
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def extract_bearer_token(auth_header:'str') -> 'str':
-    """ Returns the token from an Authorization header carrying a case-insensitive Bearer prefix,
-    or an empty string if the header does not carry one.
-    """
-    # No header means no token at all ..
-    if not auth_header:
-        return ''
-
-    # .. the prefix comparison is case-insensitive, per RFC 6750 ..
-    prefix_length = len(Bearer_Prefix)
-    prefix = auth_header[:prefix_length]
-
-    if prefix.lower() != Bearer_Prefix:
-        return ''
-
-    # .. and whatever follows the prefix is the token itself.
-    out = auth_header[prefix_length:].strip()
-    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -135,7 +108,7 @@ def build_verify_config(sec_def:'stranydict') -> 'BearerTokenVerifyConfig':
     out.security_id = sec_def['id']
     out.sec_def_name = sec_def['name']
 
-    # Static definitions carry the exact expected token - it lives in the password column,
+    # Static definitions have the exact expected token - it lives in the password column,
     # while definitions created before it moved there keep it in the opaque attributes.
     static_token = sec_def.get('static_token') or ''
     if (not static_token) and sec_def.get('is_static_token'):
@@ -173,19 +146,6 @@ def build_verify_config(sec_def:'stranydict') -> 'BearerTokenVerifyConfig':
     return out
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def read_unverified_claims(token:'str') -> 'stranydict':
-    """ Returns the claims of a JWT without checking its signature, or an empty dict
-    if the token cannot be parsed at all. Nothing in the result is to be trusted.
-    """
-    try:
-        out = jwt_decode(token, options=_unverified_options)
-    except InvalidTokenError:
-        out = {}
-
-    return out
-
 # ################################################################################################################################
 
 def _refused(reason:'str', claims:'stranydict', claim:'str'='') -> 'BearerTokenVerifyResult':
@@ -236,7 +196,7 @@ class BearerTokenVerifier:
         ) -> 'BearerTokenVerifyResult':
         """ Verifies a token against one definition and says why it was refused if it was.
         """
-        # Static definitions carry the exact expected token ..
+        # Static definitions have the exact expected token ..
         if config.static_token:
             out = self._verify_static(cid, channel_name, token, config)
             return out
@@ -296,7 +256,7 @@ class BearerTokenVerifier:
 
         # .. anything refused from here on can still say who the token was for, which is what
         # .. the unverified claims are kept for ..
-        unverified = read_unverified_claims(token)
+        unverified = get_claims(token)
 
         # .. only the pinned algorithm is ever accepted ..
         algorithm = header.get('alg')
@@ -434,7 +394,7 @@ class BearerTokenVerifier:
         document = self._get_jwks_document(jwks_url, force_refetch=False)
         key = self._find_key(document, key_id)
 
-        # .. a key ID the document does not carry may mean the issuer has rotated its keys, so the
+        # .. a key ID the document does not contain may mean the issuer has rotated its keys, so the
         # .. document is fetched again - within the limit that _get_jwks_document keeps.
         if key is None:
             document = self._get_jwks_document(jwks_url, force_refetch=True)
@@ -472,7 +432,7 @@ class BearerTokenVerifier:
                 return cached_document
 
         # .. the document has to come over the network, which is what the interval limits - it is
-        # .. what a caller can drive, both through a key ID that no cached document carries and
+        # .. what a caller can drive, both through a key ID that no cached document contains and
         # .. through a URL that never answers, since neither of those two ever fills the cache ..
         fetch_key = _jwks_fetch_key_prefix + jwks_url
 

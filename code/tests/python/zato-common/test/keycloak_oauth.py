@@ -20,8 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 
 # Zato - test helpers
-from keycloak_ import _admin_headers, _get_client_internal_id, _http_timeout, Audience_Main, get_issuer, get_token_url, \
-    Keycloak_Base_URL, Realm_Main
+from keycloak_ import _admin_headers, _get_client_internal_id, _http_timeout, Audience_Main, get_base_url, get_issuer, \
+    get_token_url, Realm_Main
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -46,7 +46,7 @@ User_Outsider = 'john.smith'
 Password_Member   = 'zato-test-password-maria'
 Password_Outsider = 'zato-test-password-john'
 
-# The client scope every client of the realm receives - it carries the audience and the groups claim,
+# The client scope every client of the realm receives - it contains the audience and the groups claim,
 # so a client registered dynamically issues the same tokens as one provisioned here
 Client_Scope_MCP = 'zato-mcp'
 
@@ -124,7 +124,9 @@ def get_authorization_server_metadata_url(realm:'str'=Realm_Main) -> 'str':
 # ################################################################################################################################
 
 def _admin_url(realm:'str', path:'str') -> 'str':
-    out = f'{Keycloak_Base_URL}/admin/realms/{realm}/{path}'
+    base_url = get_base_url()
+
+    out = f'{base_url}/admin/realms/{realm}/{path}'
     return out
 
 # ################################################################################################################################
@@ -306,7 +308,8 @@ def _ensure_public_client(admin_token:'str', realm:'str', client:'PublicClient',
             'attributes': attributes,
         }, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client.client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client.client_id)
@@ -315,7 +318,7 @@ def _ensure_public_client(admin_token:'str', realm:'str', client:'PublicClient',
             raise Exception(f'Client `{client.client_id}` not found after creation')
 
     # The scope is attached outright rather than left to the realm default, so a client created before
-    # the scope existed carries it too
+    # the scope existed has it too
     response = requests.put(_admin_url(realm, f'clients/{internal_id}/default-client-scopes/{scope_id}'),
         headers=headers, timeout=_http_timeout)
 
@@ -418,7 +421,7 @@ def _build_cookie_header(response:'any_') -> 'str':
 # ################################################################################################################################
 
 def _read_code_from_redirect(response:'any_', username:'str') -> 'str':
-    """ The authorization code the redirect back to the client carries. The redirect is never followed,
+    """ The authorization code the redirect back to the client contains. The redirect is never followed,
     so the client's address only ever needs to be registered, not reachable.
     """
     if response.status_code not in (FOUND, SEE_OTHER):
@@ -483,7 +486,7 @@ def get_user_token(
 
     action = _find_login_form_action(response.text)
 
-    # The form post carries the cookies the login page set. A browser treats localhost as a secure context
+    # The form post sends the cookies the login page set. A browser treats localhost as a secure context
     # and sends them over plain HTTP, so they are carried by hand rather than left to a cookie jar.
     cookie_header = _build_cookie_header(response)
 

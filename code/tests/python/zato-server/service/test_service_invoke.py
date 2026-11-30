@@ -312,7 +312,7 @@ class TestUpdateHandleLoggingContext(unittest.TestCase):
 # ################################################################################################################################
 
     def test_context_is_bound_during_invocation(self) -> 'None':
-        """ While _update_handle runs, the logging context holds the invoked service's cid and name.
+        """ While _update_handle runs, the logging context contains the invoked service's cid and name.
         """
         service = self._make_service()
 

@@ -94,7 +94,7 @@ class ServicePushRetryTestCase(unittest.TestCase):
         pending = wait_for_empty_queue(self.client, Topic_Service)
         self.assertEqual(pending, 0)
 
-        # The audit log holds the one delivery and no failure
+        # The audit log contains the one delivery and no failure
         delivered = wait_for_audit_events(msg_id, AuditEvent.Delivered, 1)
         self.assertEqual(len(delivered), 1, delivered)
 
@@ -156,7 +156,7 @@ class ServicePushRetryTestCase(unittest.TestCase):
         pending = wait_for_empty_queue(self.client, Topic_Service)
         self.assertEqual(pending, 0)
 
-        # .. and the audit log holds the one failure, naming the three attempts, and no delivery.
+        # .. and the audit log contains the one failure, naming the three attempts, and no delivery.
         failed = wait_for_audit_events(first_msg_id, AuditEvent.Delivery_Failed, 1)
         self.assertEqual(len(failed), 1, failed)
         failure = failed[0]

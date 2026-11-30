@@ -34,9 +34,9 @@ from zato.common.ext.bunch import Bunch
 from zato.common.api import BROKER, CHANNEL, DATA_FORMAT, HTTP_SOAP, NotGiven, PARAMS_PRIORITY, PubSub, \
      RESTAdapterResponse, zato_no_op_marker
 from zato.common.audit_log.facade import AuditFacade
-from zato.common.audit_log.scheduler import append_job_log_entry
-from zato.common.audit_log.service import Invoking_Service_Key, record_service_request, record_service_response, \
-    resolve_caller
+from zato.common.audit_log.scheduler import note_job_log_entry
+from zato.common.audit_log.service import Invoking_Service_Key, Push_Delivery_Key, record_service_request, \
+    record_service_response, resolve_caller
 from zato.common.exception import Inactive, Reportable, ZatoException
 from zato.common.facade import PubSubFacade, SecurityFacade
 from zato.common.json_internal import dumps
@@ -49,12 +49,13 @@ from zato.common.util.message import Message
 from zato.common.util.time_ import utcnow
 from zato.common.util.xml_.message import XMLMessage
 from zato.server.commands import CommandsFacade
+from zato.server.config_runner import get_config_runner
 from zato.server.connection.email import EMailAPI
 from zato.server.connection.facade import ESFacade, FHIRFacade, FTPFacade, IBMMQFacade, KafkaFacade, GraphQLFacade, \
     KeysightContainer, MLLPFacade, MongoDBFacade, ODataFacade, RESTFacade, SalesforceFacade, SchedulerFacade, SFTPFacade, \
     SMBFacade, SOAPFacade
 from zato.server.connection.ccda import CCDAFacade
-from zato.server.connection.grpc_ import GRPCFacade
+from zato.server.connection.grpc_facade import GRPCFacade
 from zato.server.destination.facade import DestinationFacade
 from zato.server.destination.hook import run_for_service as run_destinations_for_service
 from zato.server.pattern.api import FanOut
@@ -198,7 +199,7 @@ class SchedulerLogCapture(logging.Handler):
             created = datetime.fromtimestamp(record.created, timezone.utc)
             message = self.format(record)
 
-            append_job_log_entry(self._audit_event_id, created, record.levelname, message)
+            note_job_log_entry(self._audit_event_id, created, record.levelname, message)
         except Exception:
             self.handleError(record)
 
@@ -384,6 +385,10 @@ class Service:
 
     call_hooks:'bool' = True
     _filter_by = None
+
+    # A service with this flag on changes the configuration of the server and publishes its change as an event,
+    # so the worker of a server that an arbiter started forwards each invocation of it to the config process.
+    changes_config:'bool' = False
     enforce_service_invokes: 'bool'
     invokes = []
     http_method_handlers = {}
@@ -410,8 +415,8 @@ class Service:
     odb:'ODBManager'
     static_config:'Bunch'
 
-    email:'EMailAPI' = None
-    patterns: 'PatternsFacade' = None
+    email:'EMailAPI' = cast_('EMailAPI', None)
+    patterns: 'PatternsFacade' = cast_('PatternsFacade', None)
 
     amqp = AMQPFacade()
     commands = CommandsFacade()
@@ -645,7 +650,8 @@ class Service:
         # The identity checks below cover config reloads (e.g. after an enmasse import) - config_manager.init()
         # builds new API objects then, so the class-level facades have to be re-pinned to the new ones.
         if self.component_enabled_email:
-            if Service.email is None or Service.email.imap is not self._config_manager.email_imap_api:
+            current_email = cast_('EMailAPI | None', Service.email)
+            if current_email is None or current_email.imap is not self._config_manager.email_imap_api:
                 Service.email = EMailAPI(self._config_manager.email_smtp_api, self._config_manager.email_imap_api)
 
         if may_have_request_ctx:
@@ -826,6 +832,14 @@ class Service:
 
 # ################################################################################################################################
 
+    def is_config_change(self) -> 'bool':
+        """ Returns whether this invocation changes the configuration of the server, which a service whose request
+        decides it determines from its request.
+        """
+        return self.changes_config
+
+# ################################################################################################################################
+
     def _run_handle(self, service:'Service', channel:'str', request_ctx:'stranydict') -> 'None':
         """ Runs the service proper - the hook before it, handle itself and the hook after it.
         """
@@ -872,7 +886,7 @@ class Service:
     ) -> 'any_':
 
         # Bind the logging context to this invocation, keeping the tokens so the previous context
-        # can be restored afterwards - this matters both for pooled greenlets, which must not carry
+        # can be restored afterwards - this matters both for pooled greenlets, which must not retain
         # a finished request's context, and for nested self.invoke() calls, where the parent's
         # service name must come back once the child returns.
         cid_token = _current_cid.set(cid)
@@ -946,9 +960,13 @@ class Service:
         if is_queue_response_only:
             service.request.queue.msg_id = kwargs['queue_msg_id']
 
-        # Only invocations of user-defined services are recorded in the audit log.
+        # Only invocations of user-defined services are recorded in the audit log, other than those of a pub/sub
+        # push delivery, which the Delivered event of the message records.
         service_info = server.service_store.services[service.impl_name]
         needs_audit = not service_info['is_internal']
+
+        if request_ctx.get(Push_Delivery_Key):
+            needs_audit = False
         caller = resolve_caller(request_ctx, channel_item)
 
         def _record_request() -> 'None':
@@ -982,7 +1000,7 @@ class Service:
         if is_accepted:
 
             # Assumes it goes fine by default
-            e, exc_formatted = None, None
+            e, exc_formatted = None, ''
 
             try:
 
@@ -996,7 +1014,15 @@ class Service:
                     service.get_queue_response()
 
                 else:
-                    self._run_handle(service, channel, request_ctx)
+                    config_runner = get_config_runner()
+
+                    # A service that changes configuration runs through the runner of the process, if there is one ..
+                    if config_runner and service.is_config_change():
+                        config_runner(self, service, channel, request_ctx)
+
+                    # .. and any other service runs here.
+                    else:
+                        self._run_handle(service, channel, request_ctx)
 
             except Exception as ex:
                 e = ex
@@ -1072,38 +1098,7 @@ class Service:
             response.payload = ''
             response.status_code = BAD_REQUEST
 
-        # If we are told always to skip response elements, this is where we make use of it.
-        _zato_needs_response_wrapper = getattr(service.__class__, '_zato_needs_response_wrapper', None)
-        if _zato_needs_response_wrapper is False:
-            kwargs['skip_response_elem'] = True
-
-        if kwargs.get('skip_response_elem') and hasattr(response, 'keys'):
-
-            # If if has .keys, it means it is a dict.
-            response = cast_('dict', response) # type: ignore
-
-            keys = list(response)
-
-            # It is possible that the dictionary is empty
-            response_elem = keys[0] if keys else None
-
-            # This covers responses that have only one top-level element
-            # and that element's name is 'response' or, e.g. 'zato_amqp_...'
-            if len(keys) == 1:
-                if response_elem == 'response' or (isinstance(response_elem, str) and response_elem.startswith('zato')):
-                    return response[response_elem]
-
-                # This may be a dict response from a service, in which case we return it as is
-                elif isinstance(response, dict): # type: ignore
-                    return response
-
-            # .. otherwise, this could be a dictionary of elements other than the above
-            # so we just return the dict as it is.
-            else:
-                return response
-
-        else:
-            return response
+        return response
 
 # ################################################################################################################################
 
@@ -1294,7 +1289,7 @@ class Service:
                 extra_keys = set(kwargs) - _publish_meta_keys
 
                 # .. if extra keys were found, build a dict payload
-                # .. from them and pop each one so it does not carry over
+                # .. from them and pop each one so it does not persist
                 # .. into the downstream publish call ..
                 if extra_keys:
                     data = {}
@@ -1657,7 +1652,7 @@ class RESTAdapter(Service):
 
         # The outgoing connection to use may be static or dynamically generated
         if self.get_conn_name:
-            conn_name = self.get_conn_name
+            conn_name = self.get_conn_name()
         else:
             conn_name = self.conn_name
 
@@ -1946,7 +1941,7 @@ class BusinessCentralAdapter(AdapterBase):
 
 class ODataAdapter(AdapterBase):
     """ Reads entities from an OData service through a self.odata connection - the entity
-    set and key may carry {placeholder} elements filled in from the input payload or from
+    set and key may contain {placeholder} elements filled in from the input payload or from
     config files, query options are static class attributes or built dynamically, and an
     optional model maps each returned item.
     """
@@ -1982,7 +1977,7 @@ class ODataAdapter(AdapterBase):
         # Local aliases
         out:'strdict' = {}
 
-        # The string options may carry placeholders, e.g. filter = "City eq '{city}'" ..
+        # The string options may contain placeholders, e.g. filter = "City eq '{city}'" ..
         for name in ('filter', 'select', 'expand', 'orderby'):
             value = getattr(self, name)
             if value:
@@ -2008,7 +2003,7 @@ class ODataAdapter(AdapterBase):
         model = self.model or self.get_model()
         conn_name = self.conn_name or self.get_conn_name()
 
-        # Resolve the placeholders the path elements may carry ..
+        # Resolve the placeholders the path elements may contain ..
         entity_set = self._replace_placeholders(self.entity_set)
 
         # .. get the connection from the facade this adapter reads through ..
@@ -2063,7 +2058,7 @@ class PubSubMessage:
     recv_time_iso: 'str'
 
     priority: 'int'
-    delivery_count: 'int' = 0 # This will be updated by the HandleDelivery service right before the delivery
+    delivery_count: 'int' = 0
 
     expiration: 'int'
     expiration_time_iso: 'str'

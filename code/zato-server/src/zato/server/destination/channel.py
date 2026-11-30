@@ -32,7 +32,7 @@ if 0:
 
 class ChannelConnections:
     """ The outgoing connections a channel delivers through when it has no service to reach them
-    for it. Each facade holds the live configuration the config manager keeps up to date, so a
+    for it. Each facade has the live configuration the config manager keeps up to date, so a
     connection is resolved at the moment of each send rather than held on to here.
     """
 

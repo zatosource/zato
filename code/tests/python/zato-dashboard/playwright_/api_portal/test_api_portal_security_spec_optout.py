@@ -62,6 +62,7 @@ class TestAPIPortalSecuritySpecOptout:
 
         _ = edit_channel_by_name(page, base_url, Service_Typed, {
             'security': f'Basic Auth/{definition["name"]}',
+            'is_active': True,
         })
 
         # .. the admin sees the endpoint while the flag is on ..

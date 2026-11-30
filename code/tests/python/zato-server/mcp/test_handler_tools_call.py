@@ -17,12 +17,14 @@ from gevent import sleep as gevent_sleep
 from zato.common.api import MCP
 from zato.common.json_internal import dumps
 from zato.common.test import _test_identity, _test_public_name
+from zato.common.test.expected_records import expected_records
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config
 from zato.server.connection.mcp.handler import MCPHandler, _error_invalid_params, _error_method_not_found, \
     _mcp_protocol_version, _message_bad_request
 from zato.server.connection.mcp.prompts import SkillPrompts
 from zato.server.connection.mcp.session import MCPSessionManager
+from zato.server.connection.mcp.tools_call import logger as tools_call_logger
 from zato.server.connection.mcp.validate import _message_not_an_object
 
 # ################################################################################################################################
@@ -210,6 +212,7 @@ class HandleToolsCall(TestCase):
         error = body['error']
         self.assertEqual(error['code'], _error_method_not_found)
 
+    @expected_records(tools_call_logger.name)
     def test_service_exception_returns_is_error(self) -> 'None':
         """ Verifies that a service exception produces isError with the error message.
         """
@@ -238,6 +241,7 @@ class HandleToolsCall(TestCase):
         # The exception's own message goes to the audit trace, never to the client
         self.assertEqual(mcp_response.trace, {'error_message': _test_service_error_message})
 
+    @expected_records(tools_call_logger.name)
     def test_service_timeout_returns_is_error(self) -> 'None':
         """ Verifies that a service running past the gateway's invoke timeout
         is cut off with the generic error, the bound named in the trace only.
@@ -405,7 +409,7 @@ class HandleConcurrentDispatch(TestCase):
     """
 
     def test_tools_call_response_carries_no_session_id(self) -> 'None':
-        """ A tools/call response carries no session ID even when another
+        """ A tools/call response has no session ID even when another
         request runs on the same handler during its service invocation.
         """
 
@@ -452,7 +456,7 @@ class HandleConcurrentDispatch(TestCase):
         body = mcp_response.body
         self.assertIn('result', body)
 
-        # .. and per the spec only initialize responses carry a session ID.
+        # .. and per the spec only initialize responses have a session ID.
         self.assertIsNone(mcp_response.session_id)
 
     def test_interleaved_initialize_responses_carry_their_own_session_ids(self) -> 'None':
@@ -495,7 +499,7 @@ class HandleConcurrentDispatch(TestCase):
         raw = dumps(initialize_request)
         initialize_response = handler.handle_raw_request(raw, _test_identity)
 
-        # .. both initialize responses must carry session IDs ..
+        # .. both initialize responses must include session IDs ..
         interleaved_response = interleaved_responses[0]
         self.assertIsNotNone(interleaved_response.session_id)
         self.assertIsNotNone(initialize_response.session_id)

@@ -6,7 +6,7 @@ Copyright (C) 2025, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This module holds the sync_* wrappers of EnmasseYAMLImporter for outgoing connections. Each one logs, delegates to
+# This module contains the sync_* wrappers of EnmasseYAMLImporter for outgoing connections. Each one logs, delegates to
 # the per-type importer built in EnmasseYAMLImporter.__init__ and copies the *_defs back onto self, and they are called
 # from ConfigSync.sync_from_yaml in dependency order. This class is only ever used as a base of EnmasseYAMLImporter.
 

@@ -63,7 +63,7 @@
         checkEqual('a row evaluates against the payload', results.rows[0].value, 'ACME');
         checkEqual('an arithmetic expression evaluates', results.rows[1].value, 21);
         checkEqual('the output nests dotted targets', results.output.invoice.customer, 'ACME');
-        checkEqual('the output carries the computed value', results.output.invoice.total, 21);
+        checkEqual('the output has the computed value', results.output.invoice.total, 21);
 
         // A false condition skips the row.
         var conditional = zato.mapper.store.newArtifact();
@@ -89,12 +89,12 @@
         check('an empty value with the omit flag is omitted', omittedResults.rows[0].omitted === true);
         check('an omitted row writes nothing', omittedResults.output.notes === undefined);
 
-        // A broken expression carries its own error, other rows still run.
+        // A broken expression has its own error, other rows still run.
         var broken = zato.mapper.store.newArtifact();
         broken.mappings.push(makeRow('first', '$number(customer)', ''));
         broken.mappings.push(makeRow('second', 'customer', ''));
         var brokenResults = await zato.mapper.evaluator.run(broken, payload);
-        check('a failing row carries its own error', brokenResults.rows[0].error !== '');
+        check('a failing row has its own error', brokenResults.rows[0].error !== '');
         checkEqual('other rows still evaluate', brokenResults.rows[1].value, 'ACME');
 
         // A scope maps every element of the selected list.

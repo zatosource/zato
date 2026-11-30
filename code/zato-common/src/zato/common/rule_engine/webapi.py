@@ -6,14 +6,10 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import json
-
 # Zato
 from zato.common.rule_engine.document_checks import validate_definition_document
 from zato.common.rule_engine.parser import parse_data_details
 from zato.common.rule_engine.render import render_documents
-from zato.common.rule_engine.scenarios import run_test_set
 from zato.common.rule_engine.semantics import validate_document
 from zato.common.rule_engine.sql.constants import Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
@@ -25,16 +21,7 @@ from zato.common.util.logging_ import count_text
 
 if 0:
     from zato.common.rule_engine.sql import RuleSQLBackend
-    from zato.common.typing_ import any_, anydict, dictlist, intnone, stranydict, strnone
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# How many rows a definitions listing returns when the caller does not say otherwise.
-Default_List_Limit = 100
-
-# Where a definitions listing starts when the caller does not say otherwise.
-Default_List_Offset = 0
+    from zato.common.typing_ import any_, anydict, dictlist, stranydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,8 +44,8 @@ class DocumentInvalidError(Exception):
 # ################################################################################################################################
 
 def required(body:'anydict', name:'str') -> 'any_':
-    """ Returns a field every request of a given kind must carry. A text field arrives stripped,
-    so what is stored is what is read back, and it must carry something.
+    """ Returns a field every request of a given kind must have. A text field arrives stripped,
+    so what is stored is what is read back, and it must contain something.
     """
     if name not in body:
         message = f'Missing required field -> {name}'
@@ -90,30 +77,6 @@ def definition_row(record:'any_') -> 'stranydict':
         'is_active':       record.is_active,
         'created_at':      record.created_at.isoformat(),
         'updated_at':      record.updated_at.isoformat(),
-    }
-
-    return out
-
-# ################################################################################################################################
-
-def event_row(record:'any_') -> 'stranydict':
-    """ One history event with its parsed payload.
-    """
-    # Not every event carries a payload, hence the boundary check.
-    payload = record.payload
-    if payload is None:
-        parsed = None
-    else:
-        parsed = json.loads(payload)
-
-    out = {
-        'id':            record.id,
-        'definition_id': record.definition_id,
-        'version':       record.version,
-        'event_type':    record.event_type,
-        'actor':         record.actor,
-        'created_at':    record.created_at.isoformat(),
-        'payload':       parsed,
     }
 
     return out
@@ -181,11 +144,11 @@ def completion_terms(backend:'RuleSQLBackend', definition_id:'int') -> 'tuple[st
             'comparators': comparators,
         }
 
-        # Choices carry their closed pick list ..
+        # Choices have their closed pick list ..
         if 'values' in attribute:
             term['values'] = attribute['values']
 
-        # .. and ranges carry their domain.
+        # .. and ranges have their domain.
         if 'domain' in attribute:
             term['domain'] = attribute['domain']
 
@@ -245,73 +208,10 @@ def save_document(backend:'RuleSQLBackend', body:'anydict', actor:'str') -> 'tup
             author=actor,
             comment=comment,
         )
-        definition_id = created.id
         result = {'definition_id': created.id, 'version': created.current_version}
         note = f'{object_type} `{name}` created as {created.id}, version {created.current_version}'
 
-    # The where-used index follows every save whose document carries rule documents.
-    if Documents_Key in document:
-        _ = backend.references.rebuild(definition_id=definition_id, documents=document[Documents_Key])
-
     return result, note
-
-# ################################################################################################################################
-
-def run_outcomes(body:'anydict') -> 'tuple[stranydict, str]':
-    """ The live-outcomes feed - the edited documents run against a test set, per-scenario results and traces included.
-    """
-    documents = required(body, 'documents')
-    test_set = required(body, 'test_set')
-
-    result = run_test_set(test_set, documents)
-
-    total = result['total']
-    passed = result['passed']
-    failed = result['failed']
-    explored = result['explored']
-
-    scenarios_text = count_text(total, 'scenario', 'scenarios')
-    rules_text = count_text(len(documents), 'edited rule', 'edited rules')
-
-    note = f'{scenarios_text} against {rules_text} -> {passed} passed, {failed} failed, {explored} explored'
-
-    return result, note
-
-# ################################################################################################################################
-
-def list_definitions(
-    backend:'RuleSQLBackend',
-    object_type:'strnone'=None,
-    search_text:'strnone'=None,
-    include_inactive:'bool'=False,
-    limit:'intnone'=None,
-    offset:'intnone'=None,
-) -> 'tuple[stranydict, str]':
-    """ Every stored definition, filterable by kind and content, paged.
-    """
-    if limit is None:
-        limit = Default_List_Limit
-
-    if offset is None:
-        offset = Default_List_Offset
-
-    records = backend.definitions.list(
-        object_type=object_type,
-        search_text=search_text,
-        include_inactive=include_inactive,
-        limit=limit,
-        offset=offset,
-    )
-
-    items = []
-    for record in records:
-        row = definition_row(record)
-        items.append(row)
-
-    note = count_text(len(items), 'definition', 'definitions')
-
-    out = {'items': items}
-    return out, note
 
 # ################################################################################################################################
 
@@ -333,7 +233,7 @@ def preview_definition(backend:'RuleSQLBackend', definition_id:'int') -> 'tuple[
     record = backend.definitions.get(definition_id)
     document = deserialize_document(record.document)
 
-    # Only documents that carry rule documents have a readable rendered form.
+    # Only documents that contain rule documents have a readable rendered form.
     if Documents_Key in document:
         documents = document[Documents_Key]
         rendered = render_documents(documents)

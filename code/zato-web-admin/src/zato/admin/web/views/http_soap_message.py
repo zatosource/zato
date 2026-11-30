@@ -185,7 +185,7 @@ def fill_row_from_item(
         setattr(http_soap, name, item.get(name))
 
     # The Delivery tab's fields are opaque attributes - channels and connections that predate them
-    # carry no values, in which case the shared defaults are displayed.
+    # have no values, in which case the shared defaults are displayed.
     if has_delivery_tab(connection, transport):
         for name, default in _retry_field_defaults.items():
             value = item.get(name)

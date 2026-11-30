@@ -12,7 +12,7 @@ from binascii import hexlify
 from logging import getLogger
 from shutil import rmtree
 from tempfile import mkdtemp
-from threading import Thread
+from threading import current_thread, Lock, Thread
 from time import sleep
 
 # impacket
@@ -20,7 +20,13 @@ from impacket.ntlm import compute_lmhash, compute_nthash
 from impacket.smbserver import SimpleSMBServer
 
 # Zato
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,6 +49,9 @@ Default_Password = 'Test.SMB.Password.1'
 # The name of the only share the server exposes
 Default_Share_Name = 'zato_test_share'
 
+# The logger of the server, which reports as errors of its own the operations that tests make fail deliberately
+Server_Logger_Name = 'impacket.smbserver'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -56,7 +65,7 @@ class SMBTestServer:
 
         # Connection details for clients
         self.host = '127.0.0.1'
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.username = Default_Username
         self.password = Default_Password
         self.share_name = Default_Share_Name
@@ -64,6 +73,13 @@ class SMBTestServer:
         # The server object and its thread, both populated in .start
         self.server = None # type: SimpleSMBServer | None
         self.server_thread = None # type: Thread | None
+
+        # The thread and the socket of each client connection, closed when the server stops
+        self.connections = [] # type: list[tuple[Thread, socket.socket]]
+        self.connections_lock = Lock()
+
+        # The DCE/RPC servers of the named pipes of the server, stopped along with it
+        self.rpc_servers = [] # type: list[any_]
 
 # ################################################################################################################################
 
@@ -99,6 +115,32 @@ class SMBTestServer:
         # .. still has a session open when the test suite finishes ..
         self.server.getServer().daemon_threads = True
 
+        # .. each connection is recorded, so that stopping the server ends the sessions of clients as well ..
+        smb_server:'any_' = self.server.getServer()
+        process_request_thread = smb_server.process_request_thread
+
+        def _process_request_thread(request:'socket.socket', client_address:'tuple[str, int]') -> 'None':
+            with self.connections_lock:
+                self.connections.append((current_thread(), request))
+            process_request_thread(request, client_address)
+
+        smb_server.process_request_thread = _process_request_thread
+
+        # .. the threads of the srvsvc and wkssvc named pipes, which SimpleSMBServer starts but never stops,
+        # .. end when _stop_server shuts down their listening sockets ..
+        simple_server:'any_' = self.server
+        srvs_server = simple_server._SimpleSMBServer__srvsServer
+        wkst_server = simple_server._SimpleSMBServer__wkstServer
+        self.rpc_servers = [srvs_server, wkst_server]
+
+        # .. which keep the same names after each restart, so that a server restarted by a test
+        # .. is not reported as a thread that the test left behind ..
+        srvs_server.name = f'zato-test-smb-srvsvc-{self.port}'
+        wkst_server.name = f'zato-test-smb-wkssvc-{self.port}'
+
+        for rpc_server in self.rpc_servers:
+            self._run_until_closed(rpc_server)
+
         # .. the server authenticates users against LM and NT hashes rather than plain-text passwords ..
         lmhash = hexlify(compute_lmhash(self.password)).decode('ascii')
         nthash = hexlify(compute_nthash(self.password)).decode('ascii')
@@ -121,10 +163,52 @@ class SMBTestServer:
             self.server.stop()
             self.server = None
 
-        # .. and then its thread has nothing left to do.
+        # .. then its thread has nothing left to do ..
         if self.server_thread:
             self.server_thread.join(timeout=_start_timeout)
             self.server_thread = None
+
+        # .. and closing the socket of each connection ends the thread that serves it.
+        with self.connections_lock:
+            connections = self.connections
+            self.connections = []
+
+        for thread, request in connections:
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            request.close()
+            thread.join(timeout=_start_timeout)
+
+        # .. and shutting down the sockets of each named pipe ends the thread that serves it.
+        for rpc_server in self.rpc_servers:
+            for rpc_socket in (rpc_server._clientSock, rpc_server._sock):
+                if rpc_socket is not None:
+                    try:
+                        rpc_socket.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                    rpc_socket.close()
+            rpc_server.join(timeout=_start_timeout)
+
+        self.rpc_servers = []
+
+# ################################################################################################################################
+
+    def _run_until_closed(self, rpc_server:'any_') -> 'None':
+        """ Makes the thread of a named pipe end once its listening socket is shut down, which otherwise
+        raises out of its accept loop.
+        """
+        run = rpc_server.run
+
+        def _run() -> 'None':
+            try:
+                run()
+            except OSError:
+                pass
+
+        rpc_server.run = _run
 
 # ################################################################################################################################
 

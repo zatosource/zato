@@ -7,16 +7,19 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import time
 from http.client import INTERNAL_SERVER_ERROR
 from typing import NamedTuple
 
 # pytest
 import pytest
 
+# Playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.file_transfer.api import Default_Encoding, Encoding, Encoding_Human
+from zato.common.test.playwright_pubsub import Row_Removed_Timeout, wait_for_row_removed
 
 # Tests
 from file_transfer_schedule import fill_run_every, fill_service, open_create_wizard, open_schedules, wizard_next, \
@@ -61,20 +64,21 @@ _Refused_Log_Patterns = (
     'zato.admin.web.views.outgoing.file_transfer_schedule',
 )
 
+# What the browser reports for the response that refuses such a schedule
+_Refused_Console_Error = 'the server responded with a status of 400 (Bad Request)'
+
 # How long to wait for a dialog, a popup or a wizard element, in milliseconds
 _Dialog_Timeout = 5000
 
 # How long to wait for a dialog to close or a save to complete, in milliseconds
 _Submit_Timeout = 10000
 
-# How long to let the dashboard settle after a deletion, in seconds
-_Delete_Sleep_Time = 0.5
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class ConnKind(NamedTuple):
-    """ One kind of connection that carries file transfer schedules, as the dashboard presents it.
+    """ One kind of connection that has file transfer schedules, as the dashboard presents it.
     """
     # What the test calls this kind of connection
     label: str
@@ -218,7 +222,7 @@ def _delete_connection(page:'Page', kind:'ConnKind', item_id:'str') -> 'None':
     _ = page.evaluate(f'{kind.namespace}.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Dialog_Timeout)
     page.click('#popup_ok')
-    time.sleep(_Delete_Sleep_Time)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -280,7 +284,7 @@ def _watch_for_errors(page:'Page') -> 'ErrorLists':
 
 # ################################################################################################################################
 
-def _assert_no_errors(console_errors:'strlist', server_errors:'strlist') -> 'None':
+def _assert_no_errors(console_errors:'strlist', server_errors:'strlist', expected_console_error:'str'='') -> 'None':
 
     real_errors:'strlist' = []
 
@@ -288,6 +292,8 @@ def _assert_no_errors(console_errors:'strlist', server_errors:'strlist') -> 'Non
         if 'favicon.ico' in error_text:
             continue
         if 'Content-Security-Policy' in error_text:
+            continue
+        if expected_console_error and expected_console_error in error_text:
             continue
         real_errors.append(error_text)
 
@@ -301,7 +307,7 @@ def _assert_no_errors(console_errors:'strlist', server_errors:'strlist') -> 'Non
 class TestOutgoingFileTransferSchedules:
     """ Walks the file transfer schedule screens end-to-end - the list page, the three-step
     create wizard, the edit wizard and the delete action, all through a connection's Schedules link,
-    for each kind of connection that carries schedules.
+    for each kind of connection that has schedules.
     """
 
     def test_schedule_wizard_full_cycle(
@@ -340,7 +346,7 @@ class TestOutgoingFileTransferSchedules:
             no_schedules = page.query_selector('#data-table tbody tr td[colspan]')
             assert no_schedules is not None, 'A new connection should have no schedules'
 
-            # .. the schedules page carries the same audit log link, scoped to the connection ..
+            # .. the schedules page has the same audit log link, scoped to the connection ..
             schedules_audit_link = page.query_selector('a:has-text("Audit log")')
             assert schedules_audit_link is not None, 'The schedules page should link to the audit log'
 
@@ -411,13 +417,16 @@ class TestOutgoingFileTransferSchedules:
             assert kind.edited_directory in row_text, f'Expected the edited directory in the row, got: "{row_text}"'
 
             # .. and delete - the row goes away.
-            page.click(f'#data-table tbody tr:has(td:text-is("{schedule_name}")) a:has-text("Delete")')
+            row_selector = f'#data-table tbody tr:has(td:text-is("{schedule_name}"))'
+
+            page.click(f'{row_selector} a:has-text("Delete")')
             _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Dialog_Timeout)
             page.click('#popup_ok')
-            time.sleep(_Delete_Sleep_Time)
 
-            row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{schedule_name}"))')
-            assert row is None, f'Schedule "{schedule_name}" should be gone after delete'
+            try:
+                _ = page.wait_for_selector(row_selector, state='detached', timeout=Row_Removed_Timeout)
+            except PlaywrightTimeoutError as e:
+                raise AssertionError(f'Schedule "{schedule_name}" should be gone after delete') from e
 
         finally:
 
@@ -533,7 +542,7 @@ class TestOutgoingFileTransferSchedules:
 
 # ################################################################################################################################
 
-    @pytest.mark.xfail(reason='A schedule the server refuses comes back as a server error')
+    @pytest.mark.expect_log_errors(*_Refused_Log_Patterns)
     def test_a_schedule_the_server_refuses_is_not_a_server_error(
         self,
         logged_in_page:'Page',
@@ -561,7 +570,7 @@ class TestOutgoingFileTransferSchedules:
             _delete_connection(page, kind, conn_id)
 
         # A schedule the server will not accept is a request that was understood, never a server error.
-        _assert_no_errors(console_errors, server_errors)
+        _assert_no_errors(console_errors, server_errors, _Refused_Console_Error)
 
 # ################################################################################################################################
 

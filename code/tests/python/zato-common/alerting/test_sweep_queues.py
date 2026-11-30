@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The queue delivery alerts of outgoing connections - the collector turns the delivery page's rows into one fact per
 # connection under the audit source of its kind, the DLQ rule fires off one message with no audit rows at all and
-# stays open while the depth holds, the backlog rule fires at a thousand and stays quiet under it, a connection's
+# stays open while the depth remains, the backlog rule fires at a thousand and stays quiet under it, a connection's
 # own thresholds stand in for the rules' defaults, the four rulesets each match their own source alone, the
 # vocabulary speaks the two depths and the fact message words them.
 
@@ -25,7 +25,8 @@ from zato.common.alerting.seed.rules_mllp import mllp_outgoing_rules
 from zato.common.alerting.seed.rules_queue import DLQ_Messages_Rule, DLQ_Threshold_Value, Queue_Backlog_Rule, \
     Queue_Depth_Threshold_Value
 from zato.common.alerting.sweep import run_sweep
-from zato.common.audit_log.api import get_audit_engine, AuditLog, AuditSource
+from zato.common.audit_log.api import AuditLog, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.pubsub.outgoing import OutgoingType
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
@@ -60,7 +61,7 @@ _mllp_name = 'lab.mllp'
 # The addresses the email rules send to
 _addresses = ['ops@example.com']
 
-# Each kind's ruleset, its rules text, the type its settings are stored under and the source its facts carry
+# Each kind's ruleset, its rules text, the type its settings are stored under and the source its facts have
 _kinds = {
     OutgoingType.REST: ('alerts_rest', rest_rules, alert_type_rest, AuditSource.REST_Outgoing, _rest_name),
     OutgoingType.SOAP: ('alerts_soap', soap_rules, alert_type_soap, AuditSource.SOAP_Outgoing, _soap_name),
@@ -156,7 +157,7 @@ def _run_sweep(conn_type:'str', queue_rows:'dictlist', cid:'str', object_setting
     """ Runs one sweep of one kind's ruleset over the given queue rows, with no audit rows at all.
     """
     audit_log = AuditLog(_server_name)
-    engine = get_audit_engine()
+    engine = get_database_engine()
     now = utcnow()
 
     defaults = AlertDefaults()
@@ -249,7 +250,7 @@ class TestCollector:
 # ################################################################################################################################
 
     def test_the_depths_reach_the_merged_facts(self) -> 'None':
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         rows = [_row(OutgoingType.REST, _rest_name, queue_depth=1500, dlq_depth=2)]

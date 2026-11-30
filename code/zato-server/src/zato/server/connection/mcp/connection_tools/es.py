@@ -83,13 +83,13 @@ def invoke(cid:'str', item:'any_', arguments:'stranydict') -> 'any_':
     if method not in _methods:
         raise Exception(f'Unknown Elasticsearch method `{method}`')
 
-    # .. the wrapper holds the underlying client ..
+    # .. the wrapper stores the underlying client ..
     client = item['conn'].client
     func = getattr(client, method)
 
     result = func(index=index_name, **call_arguments)
 
-    # .. and the client's response object carries the plain body to return.
+    # .. and the client's response object contains the plain body to return.
     out = result.body
     return out
 

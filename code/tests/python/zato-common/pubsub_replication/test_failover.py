@@ -16,11 +16,12 @@ from gevent import sleep
 import pytest
 
 # Zato
-from zato.common.pubsub.sql.generation import PubSubReplaced
+from zato.common.pubsub.sql.replaced import PubSubReplaced
 from zato.common.test.pubsub_replication import kill_primary, promote_standby
+from zato.common.test.takeover import take_over_as_another_server
 
 # local
-from checks import check_counts_equal_rows, check_delivery, raise_generation, read_generation, stored_msg_ids
+from checks import check_counts_equal_rows, check_delivery, read_generation, stored_msg_ids
 from environment import replicated_environment
 from workload import Pull_Topic, Workload
 
@@ -37,15 +38,18 @@ _detection_seconds = 2
 _traffic_after_seconds = 10
 _drain_timeout = 120
 
+# The pool size that gives the server which takes the promoted database over an engine of its own
+_other_server_pool_size = 2
+
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _run_failover(label:'str', is_sync:'bool') -> 'None':
-    """ Promotes the standby under traffic and checks every acknowledged publication and every delivery.
+def test_failover_synchronous() -> 'None':
+    """ With synchronous replication, no acknowledged publication is lost when the primary is lost.
     """
-    with replicated_environment(label, is_sync) as database:
+    with replicated_environment('sync') as database:
 
-        workload = Workload(label)
+        workload = Workload('sync')
         workload.backend.take_over()
 
         guard = workload.backend.generation_guard
@@ -68,10 +72,11 @@ def _run_failover(label:'str', is_sync:'bool') -> 'None':
         sleep(_traffic_after_seconds)
         workload.stop_publishing()
 
-        # .. only the asynchronous mode may have lost acknowledged publications ..
+        # .. no acknowledged publication may be missing from the promoted standby ..
         lost = set(workload.acknowledged) - stored_msg_ids(database)
+        assert not lost, f'Lost: {sorted(lost)[:10]}'
 
-        # .. and every other publication reaches its subscriber.
+        # .. and every publication reaches its subscriber.
         workload.wait_until_delivered(_drain_timeout, lost)
         workload.stop()
 
@@ -79,11 +84,7 @@ def _run_failover(label:'str', is_sync:'bool') -> 'None':
         measurements['acknowledged_before_kill'] = acknowledged_before
         measurements['promote_seconds'] = round(promote_seconds, 3)
 
-        print(f'\nFailover {label} sync={is_sync} -> {measurements}')
-
-        # .. with synchronous replication, nothing acknowledged is lost ..
-        if is_sync:
-            assert measurements['lost'] == 0, measurements
+        assert measurements['lost'] == 0, measurements
 
         check_counts_equal_rows(database, workload)
 
@@ -92,28 +93,17 @@ def _run_failover(label:'str', is_sync:'bool') -> 'None':
         assert not workload.backend.is_replaced
 
         # .. and once another server takes over the promoted database, this one changes nothing.
-        _ = raise_generation(database)
+        other = take_over_as_another_server(database.env, _other_server_pool_size)
+
+        other_guard = other.generation_guard
+        assert other_guard is not None
 
         with pytest.raises(PubSubReplaced):
             _ = workload.backend.publish(Pull_Topic, 'rejected')
 
         assert workload.backend.is_replaced
         guard.uninstall(workload.backend.engine)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def test_failover_synchronous() -> 'None':
-    """ With synchronous replication, no acknowledged publication is lost when the primary is lost.
-    """
-    _run_failover('sync', True)
-
-# ################################################################################################################################
-
-def test_failover_asynchronous() -> 'None':
-    """ With asynchronous replication, the run measures how many acknowledged publications are lost.
-    """
-    _run_failover('async', False)
+        other_guard.uninstall(other.engine)
 
 # ################################################################################################################################
 # ################################################################################################################################

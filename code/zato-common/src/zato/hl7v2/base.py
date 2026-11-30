@@ -94,7 +94,7 @@ def _collect_raw_segments(items:'any_', out:'anylist') -> 'anylist':
     """
     for item in items:
 
-        # Segments carry a segment_id, groups carry a name and nested items
+        # Segments have a segment_id, groups have a name and nested items
         if hasattr(item, 'segment_id'):
             out.append(item)
         else:
@@ -896,7 +896,7 @@ class HL7DataType:
         parts:'strlist' = []
 
         # Components explicitly assigned an empty string must be kept in the
-        # output (real-world messages carry trailing empty components), so only
+        # output (real-world messages contain trailing empty components), so only
         # positions that were never set at all are trimmed from the end.
         last_assigned_position = 0
 
@@ -1184,7 +1184,7 @@ class HL7RawLine:
     """ One wire line that is not an HL7 segment - e.g. a base64 continuation
     line of an embedded-image field that a real-world sender split across
     multiple lines with raw carriage returns. The line is kept verbatim so
-    messages that carry such lines serialize byte-exact.
+    messages that contain such lines serialize byte-exact.
     """
 
     def __init__(self, line:'str') -> 'None':

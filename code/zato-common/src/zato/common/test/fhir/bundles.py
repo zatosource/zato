@@ -108,7 +108,7 @@ def _apply_bundle_entry(handler:'FHIRRequestHandler', entry:'stranydict') -> 'st
 
         return out
 
-    # .. and anything else is not a method bundles may carry.
+    # .. and anything else is not a method bundles may have.
     out = {'response': {'status': '400 Bad Request'}}
     return out
 

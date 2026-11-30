@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 
 # Zato
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
+from zato.common.test.zato_database import zato_database_engine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -30,19 +30,12 @@ if 0:
 # ################################################################################################################################
 
 @pytest.fixture(autouse=True)
-def audit_db_env(tmp_path:'os.PathLike') -> 'any_':
-    """ Points the audit database at a per-test SQLite file so every test
+def audit_db_env() -> 'any_':
+    """ Points the audit database at a new PostgreSQL database so every test
     runs on its own isolated database.
     """
-    database_path = os.path.join(str(tmp_path), 'audit.db')
-
-    os.environ[AuditLogCtx.Env_Type] = AuditLogCtx.Type_SQLite
-    os.environ[AuditLogCtx.Env_Name] = database_path
-
-    yield database_path
-
-    del os.environ[AuditLogCtx.Env_Type]
-    del os.environ[AuditLogCtx.Env_Name]
+    with zato_database_engine():
+        yield
 
 # ################################################################################################################################
 # ################################################################################################################################

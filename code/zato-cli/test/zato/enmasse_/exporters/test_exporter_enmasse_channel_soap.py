@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -153,7 +153,7 @@ class TestEnmasseChannelSOAPExporter(TestCase):
             if 'rate_limiting' in channel_def:
                 channel_required['rate_limiting'] = channel_def['rate_limiting']
 
-            # Add response_cache if present - the template carries only non-default values,
+            # Add response_cache if present - the template contains only non-default values,
             # so the export returns the same block verbatim
             if 'response_cache' in channel_def:
                 channel_required['response_cache'] = channel_def['response_cache']

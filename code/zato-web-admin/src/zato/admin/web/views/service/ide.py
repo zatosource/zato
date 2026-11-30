@@ -255,7 +255,7 @@ def _build_auto_views(data:'str') -> 'stranydict':
     a first line with = means key=value, anything else is tried as JSON.
     """
 
-    # HL7 first because its lines never carry a leading = and JSON never opens with a segment id
+    # HL7 first because its lines never have a leading = and JSON never opens with a segment id
     stripped = data.lstrip()
 
     if _er7_segment_prefix.match(stripped):

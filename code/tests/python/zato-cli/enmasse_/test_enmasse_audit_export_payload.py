@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import sys
+from contextlib import ExitStack
 from logging import basicConfig, getLogger, WARN
 from tempfile import gettempdir, mkdtemp
 from unittest import main
@@ -26,6 +27,7 @@ from sh import ErrorReturnCode  # noqa: E402
 # Zato
 from zato.common.test import rand_string, rand_unicode  # noqa: E402
 from zato.common.test.enmasse_.base import BaseEnmasseTestCase  # noqa: E402
+from zato.common.test.pubsub_database import pubsub_db_env  # noqa: E402
 from zato.common.util.open_ import open_w  # noqa: E402
 
 # Live environment
@@ -40,7 +42,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The key under test and the object types that carry it - every type whose events hold payloads
+# The key under test and the object types that have it - every type whose events hold payloads
 Flag = 'is_audit_export_payload_active'
 
 Object_Types = (
@@ -213,11 +215,12 @@ outgoing_mllp:
 # ################################################################################################################################
 
 class TestEnmasseAuditExportPayloadLive(BaseEnmasseTestCase):
-    """ Live CLI tests for the audit export payload flag - imported for every object type that carries it,
+    """ Live CLI tests for the audit export payload flag - imported for every object type that has it,
     exported only when it is on, and absent from the export of an object that never set it.
     """
 
     zato:'ZatoEnvironment'
+    database_scope:'ExitStack'
 
     @classmethod
     def setUpClass(cls) -> 'None':
@@ -228,10 +231,16 @@ class TestEnmasseAuditExportPayloadLive(BaseEnmasseTestCase):
         cls.zato.create()
         cls.zato.start({})
 
+        # The enmasse processes of the tests read the configuration database of the environment
+        # through the Zato_Database_* variables of this process.
+        cls.database_scope = ExitStack()
+        _ = cls.database_scope.enter_context(pubsub_db_env(cls.zato.database_env))
+
 # ################################################################################################################################
 
     @classmethod
     def tearDownClass(cls) -> 'None':
+        cls.database_scope.close()
         cls.zato.stop()
 
 # ################################################################################################################################
@@ -315,7 +324,7 @@ class TestEnmasseAuditExportPayloadLive(BaseEnmasseTestCase):
             # .. import one object of each type with the flag on and one without ..
             _ = self.invoke_enmasse(import_path, server_dir=self.zato.server_directory)
 
-            # .. the export carries the flag only where it is on ..
+            # .. the export includes the flag only where it is on ..
             exported = self._export(export_path, suffix)
             self._assert_flag_round_trip(exported, suffix)
 

@@ -23,6 +23,7 @@ from sqlalchemy.pool import NullPool
 # Zato
 from live_containers.ready import wait_until
 from zato.common.odb import oracle as oracle
+from zato.common.test.reservation import run_container
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -44,7 +45,11 @@ class ModuleCtx:
     MSSQL_Image      = 'mcr.microsoft.com/mssql/server:2022-latest'
     MySQL_Image      = 'mysql:8.4'
     Oracle_Image     = 'gvenzl/oracle-free:23-slim'
-    PostgreSQL_Image = 'postgres:16'
+    PostgreSQL_Image = 'postgres:18'
+
+    # Where a PostgreSQL container with a data directory of the host keeps its data. The images of PostgreSQL 18 and later
+    # refuse a mount at this path unless PGDATA names it.
+    Container_Data_Dir = '/var/lib/postgresql/data'
 
     # Database types the servers report in their connection details
     Type_MSSQL      = 'mssql'
@@ -66,13 +71,14 @@ class ModuleCtx:
     # The largest statement MySQL accepts, as the audit log documentation requires
     MySQL_Max_Allowed_Packet = '--max-allowed-packet=128M'
 
-    # The data directory of the PostgreSQL image, mounted in memory for the containers that keep no data on disk
-    PostgreSQL_Memory_Data_Dir = '/var/lib/postgresql/data'
-
-
     # The queries the readiness checks run
     Ping_Query        = 'select 1'
     Ping_Query_Oracle = 'SELECT 1 FROM dual'
+
+    # The system database of the PostgreSQL image, from which the other databases are created and removed,
+    # outside of a transaction
+    PostgreSQL_Admin_DB   = 'postgres'
+    PostgreSQL_Autocommit = 'AUTOCOMMIT'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -87,7 +93,7 @@ class DatabaseServer(NamedTuple):
 def _remove_stale_container(name:'str') -> 'None':
     """ Removes a container left over from a previous, possibly interrupted, run.
     """
-    _ = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
@@ -157,6 +163,38 @@ def _wait_until_ready_mssql(port:'int', password:'str') -> 'None':
     """
     check = partial(_ping_mssql, port, password)
     wait_until(check, f'MS SQL on port {port}')
+
+# ################################################################################################################################
+
+def _run_postgresql_admin(server:'DatabaseServer', statement:'str') -> 'None':
+    """ Runs a statement of the system database of a PostgreSQL container, outside of a transaction.
+    """
+    details = server.details
+    username = details['username']
+    password = details['password']
+    port = details['port']
+
+    engine_url = f'postgresql+pg8000://{username}:{password}@localhost:{port}/{ModuleCtx.PostgreSQL_Admin_DB}'
+    engine = create_engine(engine_url, isolation_level=ModuleCtx.PostgreSQL_Autocommit, poolclass=NullPool)
+
+    with engine.connect() as connection:
+        _ = connection.exec_driver_sql(statement)
+
+    engine.dispose()
+
+# ################################################################################################################################
+
+def create_postgresql_database(server:'DatabaseServer', db_name:'str') -> 'None':
+    """ Creates an empty database in a PostgreSQL container, owned by the user of the container.
+    """
+    _run_postgresql_admin(server, f'create database {db_name}')
+
+# ################################################################################################################################
+
+def drop_postgresql_database(server:'DatabaseServer', db_name:'str') -> 'None':
+    """ Removes a database of a PostgreSQL container together with everything in it.
+    """
+    _run_postgresql_admin(server, f'drop database {db_name}')
 
 # ################################################################################################################################
 
@@ -263,7 +301,7 @@ def start_mysql(
         command.append('--local-infile=1')
         command.append(ModuleCtx.MySQL_Max_Allowed_Packet)
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     engine_url = f'mysql+pymysql://{username}:{password}@localhost:{port}/{db_name}'
@@ -298,12 +336,10 @@ def start_postgresql(
     certificates:'certificatepathsnone' = None,
     server_settings:'strlist | None' = None,
     data_dir:'str | None' = None,
-    is_in_memory:'bool' = False,
     cpus:'str | None' = None,
     ) -> 'DatabaseServer':
-    """ Starts a PostgreSQL container, optionally one that requires TLS for all TCP connections, one whose data directory
-    is in memory and one limited to the number of CPUs given. Certificates are always given when needs_ssl is True
-    and they are dereferenced only then.
+    """ Starts a PostgreSQL container, optionally one that requires TLS for all TCP connections and one limited
+    to the number of CPUs given. Certificates are always given when needs_ssl is True and they are dereferenced only then.
     """
     ssl_certificates:'CertificatePaths' = cast_('CertificatePaths', certificates)
 
@@ -332,10 +368,8 @@ def start_postgresql(
         command.extend(['-v', f'{setup_script}:/docker-entrypoint-initdb.d/postgresql-ssl-setup.sh:ro'])
 
     if data_dir:
-        command.extend(['--user', f'{os.getuid()}:{os.getgid()}', '-v', f'{data_dir}:/var/lib/postgresql/data'])
-
-    if is_in_memory:
-        command.extend(['--tmpfs', ModuleCtx.PostgreSQL_Memory_Data_Dir])
+        command.extend(['--user', f'{os.getuid()}:{os.getgid()}', '-v', f'{data_dir}:{ModuleCtx.Container_Data_Dir}'])
+        command.extend(['-e', f'PGDATA={ModuleCtx.Container_Data_Dir}'])
 
     if cpus:
         command.extend(['--cpus', cpus])
@@ -347,7 +381,7 @@ def start_postgresql(
         for setting in server_settings:
             command.extend(['-c', setting])
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     engine_url = f'postgresql+pg8000://{username}:{password}@localhost:{port}/{db_name}'
@@ -398,7 +432,7 @@ def start_oracle(
         ModuleCtx.Oracle_Image,
     ]
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts connections from the host
     service_name = ModuleCtx.Oracle_Service_Name
@@ -442,7 +476,7 @@ def start_mssql(
         ModuleCtx.MSSQL_Image,
     ]
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the database accepts logins from the host ..
     print(f'Waiting for MS SQL container {container_name} to accept connections', flush=True)

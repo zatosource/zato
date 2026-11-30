@@ -1,9 +1,9 @@
 
 
 /* Dashboard kit - the attachment strip.
-   The files one record carries, a badge to a file - its name and its size, clicked to download.
+   The files one record has, a badge to a file - its name and its size, clicked to download.
    A file whose bytes were over the audit cap is named but leads nowhere, saying so instead.
-   The strip only appears at all once the record is known to carry anything, so its metadata
+   The strip only appears at all once the record is known to have anything, so its metadata
    is asked for when the record is opened and a record with no attachments shows nothing. */
 
 
@@ -90,7 +90,7 @@
     };
 
     /* Asks for one record's attachments and puts the strip where the caller points, or nothing
-       at all when the record carries none. `options` names the two endpoints, the record and
+       at all when the record has none. `options` names the two endpoints, the record and
        the variant - list_url, download_url, id, variant. */
     kit.attachments.load = function($host, options) {
         $.ajax({

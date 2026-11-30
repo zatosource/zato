@@ -18,12 +18,12 @@ from zato.common.odb.model import PubSubSubscription, PubSubSubscriptionTopic, P
 if 0:
     from sqlalchemy.orm.session import Session as SASession
     from zato.cli.enmasse.exporter import EnmasseYAMLExporter
-    from zato.common.typing_ import anydict, strlist
+    from zato.common.typing_ import anydict, dictlist
     SASession = SASession
     EnmasseYAMLExporter = EnmasseYAMLExporter
     anydict = anydict
-    strlist = strlist
-    pubsub_subscription_def_list = strlist
+    dictlist = dictlist
+    pubsub_subscription_def_list = dictlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -52,7 +52,12 @@ class PubSubSubscriptionExporter:
             PubSubSubscription.push_type,
             PubSubSubscription.rest_push_endpoint_id,
             PubSubSubscription.push_service_name,
+            PubSubSubscription.push_batch_size,
+            PubSubSubscription.is_delivery_active,
+            PubSubSubscription.is_pub_active,
             PubSubTopic.name.label('topic_name'),
+            PubSubSubscriptionTopic.is_pub_enabled,
+            PubSubSubscriptionTopic.is_delivery_enabled,
             SecurityBase.name.label('sec_name'),
             HTTPSOAP.name.label('rest_push_endpoint_name')
         ).\
@@ -98,6 +103,8 @@ class PubSubSubscriptionExporter:
                     subscription_data['security'] = security_name
 
                 subscription_data['delivery_type'] = delivery_type
+                subscription_data['is_delivery_active'] = item.is_delivery_active
+                subscription_data['is_pub_active'] = item.is_pub_active
                 subscription_data['topic_list'] = []
 
                 # Add push-specific fields
@@ -106,6 +113,11 @@ class PubSubSubscriptionExporter:
                         if not rest_push_endpoint_name:
                             raise ValueError(f'Push subscription missing rest_push_endpoint_name: subscription_id={subscription_id} security={security_name}')
                         subscription_data['push_rest_endpoint'] = rest_push_endpoint_name
+
+                        # Only a value other than the default is exported, which keeps the default implicit
+                        if item.push_batch_size != PubSub.Delivery.Push_Batch_Size_Default:
+                            subscription_data['push_batch_size'] = item.push_batch_size
+
                     elif push_type == 'service':
                         if not push_service_name:
                             raise ValueError(f'Push subscription missing push_service_name: subscription_id={subscription_id} security={security_name}')
@@ -117,8 +129,20 @@ class PubSubSubscriptionExporter:
 
             # Add topic to the subscription's topic list
             subscription_data = subscription_groups[group_key]
-            if topic_name not in subscription_data['topic_list']:
-                subscription_data['topic_list'].append(topic_name)
+            topic_entry = {
+                'name': topic_name,
+                'is_pub_enabled': item.is_pub_enabled,
+                'is_delivery_enabled': item.is_delivery_enabled,
+            }
+
+            already_listed = False
+            for existing in subscription_data['topic_list']:
+                if existing['name'] == topic_name:
+                    already_listed = True
+                    break
+
+            if not already_listed:
+                subscription_data['topic_list'].append(topic_entry)
 
         # Convert grouped subscriptions to export format
         for subscription_data in subscription_groups.values():

@@ -200,7 +200,7 @@ def test_orders_refused(lab:'LabEnvironment') -> 'None':
 
 def test_cycle(lab:'LabEnvironment') -> 'None':
     """ One accession through the cycle - the LIS orders, the analyzer takes the order, reports the result,
-    the laboratory validates it and the order carries the analyzer's value.
+    the laboratory validates it and the order has the analyzer's value.
     """
     patient = new_patient('Miller', 'James', '19701124', 'M')
     accession = _new_order(lab, patient)
@@ -224,7 +224,7 @@ def test_cycle(lab:'LabEnvironment') -> 'None':
     accept_results(lab.session, lab.analyzer_id, accession)
     assert not results_with_accession(lab.session, lab.analyzer_id, accession)
 
-    # .. and the order the LIS dispatched carries the analyzer's value.
+    # .. and the order the LIS dispatched has the analyzer's value.
     test_result, = accession_results(lab.session, accession)
 
     assert test_result['resultValue'] == Haemoglobin_Value, test_result

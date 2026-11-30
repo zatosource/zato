@@ -99,7 +99,7 @@ dataMasking.maskedFields = function(state) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The names an editor holds - one per line, trimmed, blank lines left out
+// The names an editor contains - one per line, trimmed, blank lines left out
 // and a name given twice, in any case, kept once where it first appears.
 dataMasking.parse = function(text) {
 
@@ -124,7 +124,7 @@ dataMasking.parse = function(text) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// How many fields a list holds, with the noun agreeing with the count.
+// How many fields a list contains, with the noun agreeing with the count.
 dataMasking.countLabel = function(fieldCount) {
 
     var labels = dataMasking.config.labels;

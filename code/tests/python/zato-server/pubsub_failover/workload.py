@@ -10,14 +10,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # of what they observed against the pub/sub database and the push receiver.
 
 # stdlib
-import sqlite3
 import threading
 import time
 from collections import Counter
 
 # Zato
 from zato.common.test.client import PublishClient, PullClient
-from zato.common.test.pubsub_database import connect, is_postgresql_mode
+from zato.common.test.pubsub_database import connect
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,7 +32,7 @@ if 0:
 # The topic of the workload, which has a pull subscriber and a push subscriber.
 Topic_Name = 'iam.user.created'
 
-# How many messages one push batch holds, which is how many copies one fault may repeat at most.
+# How many messages one push batch contains, which is how many copies one fault may repeat at most.
 Push_Batch_Size = 50
 
 # How many clients publish at the same time.
@@ -42,8 +41,16 @@ _publisher_count = 8
 # How many messages one pull asks for.
 _pull_max_messages = 100
 
+# How long each publisher waits after an acknowledged publication, in seconds - without a pause,
+# the publishers send as fast as the servers answer.
+Unpaced_Interval = 0.0
+
 # How long a client waits after a failed request before the next one, in seconds.
 _retry_pause_seconds = 0.2
+
+# How long one request of a client may take before it fails, in seconds. A connection to the address of a server
+# that no longer exists receives no answer, and without this limit it waits for the retries of the kernel.
+_request_timeout_seconds = 10.0
 
 # How long the push deliveries may take to reach the receiver once the publishers stopped, in seconds.
 _delivery_timeout_seconds = 300
@@ -76,9 +83,15 @@ class Workload:
     to the server that answered its previous request and turns to the next server of the list after a failed one.
     """
 
-    def __init__(self, env:'FailoverEnvironment', servers:'list[ContainerServer]') -> 'None':
+    def __init__(
+        self,
+        env:'FailoverEnvironment',
+        servers:'list[ContainerServer]',
+        publish_interval:'float' = Unpaced_Interval,
+        ) -> 'None':
         self.env = env
         self.servers = servers
+        self.publish_interval = publish_interval
         self.lock = threading.Lock()
 
         self.is_publishing = threading.Event()
@@ -108,7 +121,8 @@ class Workload:
 
         clients:'list[PublishClient]' = []
         for server in self.servers:
-            clients.append(PublishClient(server.base_url, self.env.publisher_username, self.env.publisher_password))
+            clients.append(PublishClient(server.base_url, self.env.publisher_username, self.env.publisher_password,
+                _request_timeout_seconds))
 
         position = 0
         index = 0
@@ -125,6 +139,7 @@ class Workload:
             else:
                 with self.lock:
                     self.acknowledged.append(result['msg_id'])
+                time.sleep(self.publish_interval)
 
 # ################################################################################################################################
 
@@ -132,7 +147,8 @@ class Workload:
 
         clients:'list[PullClient]' = []
         for server in self.servers:
-            clients.append(PullClient(server.base_url, self.env.puller_username, self.env.puller_password))
+            clients.append(PullClient(server.base_url, self.env.puller_username, self.env.puller_password,
+                _request_timeout_seconds))
 
         position = 0
 
@@ -233,14 +249,9 @@ class Workload:
 # ################################################################################################################################
 
 def read_rows(env:'FailoverEnvironment', query:'str') -> 'list':
-    """ Returns the rows of a query against the pub/sub database of the environment, whichever database it is.
+    """ Returns the rows of a query against the pub/sub database of the environment.
     """
-    database = env.database
-
-    if is_postgresql_mode(database.mode):
-        connection = connect(database)
-    else:
-        connection = sqlite3.connect(database.env['Zato_PubSub_DB_Path'])
+    connection = connect(env.database)
 
     try:
         cursor = connection.cursor()

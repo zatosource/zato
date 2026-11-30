@@ -16,7 +16,7 @@ from uuid import uuid4
 from ldap3 import Connection as LDAPConnection, Server as LDAPServer
 
 # Zato
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,7 +64,7 @@ class LDAPTestServer:
 
         # Connection details for clients
         self.host = '127.0.0.1'
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.root_dn = ModuleCtx.Root_DN
         self.admin_dn = f'cn={ModuleCtx.Admin_Username},{ModuleCtx.Root_DN}'
         self.admin_password = ModuleCtx.Admin_Password
@@ -80,7 +80,7 @@ class LDAPTestServer:
     def _remove_stale_container(self) -> 'None':
         """ Removes a container left over from a previous, possibly interrupted, run.
         """
-        _ = subprocess_run(['docker', 'rm', '-f', self.container_name], capture_output=True, check=False)
+        _ = subprocess_run(['docker', 'rm', '-f', '-v', self.container_name], capture_output=True, check=False)
 
 # ################################################################################################################################
 

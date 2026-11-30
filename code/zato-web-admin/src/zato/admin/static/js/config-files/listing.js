@@ -1,7 +1,7 @@
 // Config files kit - the listing on the left.
 //
 // Every file the server reports, on a line of its own with what it is in front of
-// its name and, on a screen that counts entries, how much it holds after it. The
+// its name and, on a screen that counts entries, how much it contains after it. The
 // directory is named above each run of files when they are not all in the same one.
 // A click on a line opens the file, a right click on it opens the menu in menu.js.
 //

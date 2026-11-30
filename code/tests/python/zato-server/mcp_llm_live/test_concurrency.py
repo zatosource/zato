@@ -61,8 +61,8 @@ class TestConcurrency:
 
     def test_parallel_calls_on_one_session_match_their_requests(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         session_id = _helpers.open_session(client)
@@ -87,22 +87,22 @@ class TestConcurrency:
             for future in futures:
                 bodies.append(future.result())
 
-        # .. every response carries its own request's id and its own request's arguments ..
+        # .. every response has its own request's id and its own request's arguments ..
         for call_index, body in enumerate(bodies):
             assert body['id'] == call_index, body
 
             data = _helpers.get_result_data(body)
             assert data['order_id'] == f'{_constants.Order_ID}-{call_index}', body
 
-        # .. and the audit holds exactly one row per call, each with a CID of its own.
+        # .. and the audit contains exactly one row per call, each with a CID of its own.
         _ = _audit.wait_for_events(
-            audit_db_path, _parallel_session_calls,
+            database_env, _parallel_session_calls,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
 
         events = _audit.read_events(
-            audit_db_path, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
+            database_env, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
 
         session_events = []
 
@@ -123,8 +123,8 @@ class TestConcurrency:
 
     def test_many_conversations_at_once_stay_apart(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
 
@@ -139,7 +139,7 @@ class TestConcurrency:
                 order_id = f'{_constants.Order_ID}-c{conversation_index}-n{call_index}'
                 body = _helpers.call_tool(client, session_id, _constants.Service_Order_Status, {'order_id': order_id})
 
-                # No response ever carries another conversation's data
+                # No response ever contains another conversation's data
                 data = _helpers.get_result_data(body)
                 assert data['order_id'] == order_id, body
 
@@ -164,13 +164,13 @@ class TestConcurrency:
         total_calls = _concurrent_conversations * _calls_per_conversation
 
         _ = _audit.wait_for_events(
-            audit_db_path, total_calls,
+            database_env, total_calls,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
 
         events = _audit.read_events(
-            audit_db_path, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
+            database_env, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
 
         events_by_session = {}
 
@@ -289,8 +289,8 @@ class TestConcurrency:
 
     def test_the_audit_log_under_parallel_writers(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         # Sustained parallel traffic on two gateways at once ..
         gateways = [
@@ -325,20 +325,20 @@ class TestConcurrency:
             for future in futures:
                 future.result()
 
-        # .. and each gateway's audit holds exactly one row per call - no insert
+        # .. and each gateway's audit contains exactly one row per call - no insert
         # was ever lost or duplicated, each with a CID of its own.
         expected_per_gateway = _writer_threads * _writes_per_thread
 
         for gateway_name, _ in gateways:
 
             _ = _audit.wait_for_events(
-                audit_db_path, expected_per_gateway,
+                database_env, expected_per_gateway,
                 object_name=gateway_name,
                 event_type=AuditEvent.MCP_Tools_Call,
                 min_id=min_id)
 
             events = _audit.read_events(
-                audit_db_path, object_name=gateway_name, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
+                database_env, object_name=gateway_name, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
 
             assert len(events) == expected_per_gateway, (gateway_name, len(events))
 
@@ -381,7 +381,7 @@ class TestConcurrency:
                 else:
                     refusals.append(result['body'])
 
-            # .. exactly the cap was admitted and every rejection carries the defined error ..
+            # .. exactly the cap was admitted and every rejection has the defined error ..
             assert len(session_ids) == _constants.Session_Cap, len(session_ids)
             assert len(refusals) == _past_cap_count, len(refusals)
 

@@ -38,9 +38,9 @@ of failed checks can be read against the clock.
 Failures - the failed calls the measures counted, newest first, grouped by their status, their fault code
 and their error text together, with a count and the first and last time per group, and the endpoints each
 group touched. A failure's status is the HTTP status the remote side answered with, `500 Internal Server
-Error`, and a fault carries its code on top, `500 Internal Server Error - Receiver`, with the fault's
+Error`, and a fault has its code on top, `500 Internal Server Error - Receiver`, with the fault's
 envelope as the group's text, where the `faultstring` or `Reason` says what the endpoint said went wrong.
-A call that never got a response carries `timeout`, `connection-error`, `tls-error` or `error` in place
+A call that never got a response has `timeout`, `connection-error`, `tls-error` or `error` in place
 of a status. A health check alert's failures are the check's pings rather than the connection's own calls,
 and the section says so in its first line. This section is the only one that may have been shortened to
 fit - when it was, a line at its end says how many older groups or how much of the lists were left out.
@@ -67,15 +67,15 @@ with a prefix, `x:Timeout`, is the endpoint's own and its reason text says what 
 Queue delivery - the Object's `Use queue` line says whether a call the endpoint did not take waits in the
 connection's queue and is delivered from there, in order, under the connection's retries, and its `Use DLQ` line
 whether a message every attempt from the queue failed on goes to the connection's DLQ rather than being dropped.
-A `DLQ_Messages` alert says the DLQ holds at least the number of messages the connection alerts on, one being
-the default, and a `Queue_Backlog` alert that the queue itself holds at least that many waiting, a thousand
+A `DLQ_Messages` alert says the DLQ contains at least the number of messages the connection alerts on, one being
+the default, and a `Queue_Backlog` alert that the queue itself contains at least that many waiting, a thousand
 being the default - both depths are read off the connection at the time of the sweep, so neither has a window
-and neither needs the audit log. Every message in the DLQ carries the error its last attempt ended with, so
+and neither needs the audit log. Every message in the DLQ has the error its last attempt ended with, so
 the DLQ's reasons read the same way the Failures section does. A person clears the DLQ from the Dashboard's
 delivery page by retrying its messages, which puts them back at the head of the queue, or by discarding them,
 and a connection with a `dlq_action` of its own does one of these on its own on a schedule. A DLQ that keeps
 filling while the Baseline shows successes is a endpoint that rejects some messages and not others - name
-the error the DLQ messages carry rather than proposing to retry them blindly.
+the error the DLQ messages contain rather than proposing to retry them blindly.
 
 ## Failure modes to consider
 

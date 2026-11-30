@@ -48,7 +48,7 @@ Scopes = ['openid', 'profile']
 # What the server logs when it refuses a save with OAuth and no verifying definition
 Refused_Save_Log_Patterns = ('has OAuth on but',)
 
-# What the security card's OAuth tab holds
+# What the security card's OAuth tab contains
 _security_body = '#mcp-wizard-security-body'
 _scope_text_field = f'{_security_body} .mcp-scope-list .search-field input'
 

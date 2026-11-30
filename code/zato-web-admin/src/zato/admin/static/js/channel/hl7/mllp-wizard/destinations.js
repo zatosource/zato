@@ -64,7 +64,7 @@ destinations.init = function() {
     // their way before anything is clicked ..
     destinations._loadConnectionData();
 
-    // .. and until they arrive the lines already show what the state holds.
+    // .. and until they arrive the lines already show what the state contains.
     destinations.settle();
     destinations.render();
 };

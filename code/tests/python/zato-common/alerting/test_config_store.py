@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -26,7 +25,8 @@ from zato.common.alerting.config_store import apply_type_config, get_type_defini
 from zato.common.alerting.seed import ensure_alerting_definitions
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -52,19 +52,11 @@ _connection_name = 'crm.orders.api'
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -111,7 +103,7 @@ class TestApplyTypeConfig:
 # ################################################################################################################################
 
     def test_one_knob_moves_the_trip_point_of_both_streams(self, backend:'RuleSQLBackend') -> 'None':
-        """ A connection's health check and the traffic it carries are counted apart and read
+        """ A connection's health check and the traffic it transmits are counted apart and read
         the same threshold, so the config screen moves both at once.
         """
         _ = apply_type_config(backend, _rest_type, actor=_actor, values={'consecutive_failures': 7})
@@ -225,7 +217,7 @@ class TestApplyTypeConfig:
         document = deserialize_document(definition.document)
         documents = document[Documents_Key]
 
-        # .. every rule of the type carries the key off and none of them was deactivated ..
+        # .. every rule of the type has the key off and none of them was deactivated ..
         for rule_document in documents.values():
             assert rule_document[config_map.Explain_With_LLM_Key] is False
             assert config_map.is_rule_active(rule_document) is True
@@ -246,12 +238,11 @@ class TestApplyTypeConfig:
 
 # ################################################################################################################################
 
-    def test_a_missing_ruleset_is_its_own_error(self, backend:'RuleSQLBackend') -> 'None':
+    def test_a_missing_ruleset_is_its_own_error(self, rule_database_engine:'Engine') -> 'None':
 
         # A store without the ruleset answers with the error the view turns
         # into a bad request, not with a silent no-op
-        definition = get_type_definition(backend, _rest_type)
-        backend.definitions.archive(definition_id=definition.id, actor=_actor)
+        backend = RuleSQLBackend.from_engine(rule_database_engine)
 
         with pytest.raises(NoSuchRulesetError):
             _ = apply_type_config(backend, _rest_type, actor=_actor, values={'error_rate': 20})

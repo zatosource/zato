@@ -341,7 +341,7 @@ var errorTextFromResponse = function(xhr, defaultText) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The request carries only the sets it changes, so several changes
+// The request contains only the sets it changes, so several changes
 // can be on their way at the same time without touching each other
 var apply = function(desiredStates, changedSets, isFromMaster) {
 

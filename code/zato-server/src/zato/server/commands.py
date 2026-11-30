@@ -24,8 +24,7 @@ from humanize import naturalsize
 from zato.common.marshal_.api import Model
 from zato.common.util.platform_ import is_windows
 from zato.common.typing_ import cast_
-from zato.common.util import new_cid
-from zato.common.util.api import get_zato_command
+from zato.common.util.api import get_zato_command, new_cid
 from zato.common.util.time_ import utcnow
 
 # ################################################################################################################################
@@ -441,8 +440,13 @@ class CommandsFacade:
 
     def _on_enmasse_completed(self, result:'CommandResult') -> 'None':
 
-        logger.info('Enmasse stdout -> `%s`', result.stdout.strip())
-        logger.info('Enmasse stderr -> `%s`', result.stderr.strip())
+        if result.is_ok:
+            logger.info('Enmasse stdout -> `%s`', result.stdout.strip())
+            logger.info('Enmasse stderr -> `%s`', result.stderr.strip())
+        else:
+            logger.error(
+                'Enmasse import failed, command=`%s`, exit_code=%s, stderr=`%s`, stdout=`%s`',
+                result.command, result.exit_code, result.stderr.strip(), result.stdout.strip())
 
 # ################################################################################################################################
 # ################################################################################################################################

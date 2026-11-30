@@ -79,7 +79,7 @@ forms.securityConfig = {
     // The list of security rows in the REST popover
     securityListId: 'mllp-wizard-security-list',
 
-    // The value a security select carries when nothing is picked
+    // The value a security select has when nothing is picked
     noSecurityValue: 'ZATO_NONE'
 };
 
@@ -215,7 +215,7 @@ forms._addSecurityRow = function(list, value) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The first select in the list carries the id that the Security label and
+// The first select in the list has the id that the Security label and
 // its help tooltip point at - after every add or delete it moves as needed.
 forms._renumberSecurityRows = function(list) {
 

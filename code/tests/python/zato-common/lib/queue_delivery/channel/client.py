@@ -13,7 +13,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import subprocess
 import time
-from base64 import b64encode
 from dataclasses import dataclass, field
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -24,7 +23,7 @@ from yaml import safe_load as yaml_load
 
 # Test support
 from queue_delivery.channel.type_under_test import Channel_Keys, get_type_under_test
-from queue_delivery.client import as_dict, get_client, wait_for_queue_empty
+from queue_delivery.client import as_dict, get_client, restart_server, wait_for_queue_empty
 from queue_delivery.dlq import Discard_All_Messages, get_dlq, invoke
 from queue_delivery.type_under_test import TestConfig
 
@@ -49,9 +48,6 @@ _set_behaviour_service = 'test.queue-delivery.channel.set-behaviour'
 _get_received_service = 'test.queue-delivery.channel.get-received'
 _clear_service = 'test.queue-delivery.channel.clear'
 _get_counts_service = 'test.queue-delivery.channel.get-counts'
-
-# .. and the server's own hot deployment, which is what a file written to the pickup directory goes through
-_hot_deploy_service = 'zato.hot-deploy.create'
 
 # A refusal count meaning that the target refuses everything until it is told otherwise
 Refuse_Everything = -1
@@ -235,25 +231,31 @@ def get_gaps(invocations:'anylist') -> 'list[float]':
 
 # ################################################################################################################################
 
-def redeploy_counting(client:'AdminClient', source_path:'str') -> 'None':
+def redeploy_counting(source_path:'str') -> 'None':
     """ Replaces the counting service's module in the pickup directory with the source of another file,
-    the way an upload from the Dashboard does it.
+    which the file-transfer listener deploys.
     """
     with open(source_path, 'rb') as source_file:
         source = source_file.read()
 
-    payload = b64encode(source).decode('ascii')
+    TestConfig.pickup_listener.deploy(Counting_Pickup_Name, source)
 
-    _ = client.invoke(_hot_deploy_service, {
-        'payload': payload,
-        'payload_name': Counting_Pickup_Name,
-    })
+# ################################################################################################################################
+
+def restart_server_and_listener() -> 'None':
+    """ Restarts the server, and the file-transfer listener of its pickup directory, which the restart stops
+    together with every other process whose command line refers to the quickstart directory.
+    """
+    restart_server()
+
+    TestConfig.pickup_listener.stop()
+    TestConfig.pickup_listener.start()
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def export_config() -> 'anydict':
-    """ Exports the server's configuration through enmasse, the way a user does it, and returns what the file holds.
+    """ Exports the server's configuration through enmasse, the way a user does it, and returns what the file contains.
     """
     output_path = os.path.join(TestConfig.server_directory, 'export.yaml')
 

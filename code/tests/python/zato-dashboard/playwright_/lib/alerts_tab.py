@@ -23,10 +23,10 @@ if 0:
 # How long to wait for a popover or a panel to show up, in milliseconds
 _Popover_Timeout = 5000
 
-# The prefix every field of the tab carries on the form
+# The prefix every field of the tab has on the form
 _Field_Prefix = 'alert_'
 
-# The prefix the popover inputs carry, from alerts-tab.js and micro-forms.js
+# The prefix the popover inputs have, from alerts-tab.js and micro-forms.js
 _Popover_Input_Prefix = 'alerts-tab-tippy-'
 
 # Where the one open popover lives
@@ -59,7 +59,7 @@ def _div_id(form_type:'str') -> 'str':
 # ################################################################################################################################
 
 def _field_prefix(form_type:'str') -> 'str':
-    """ The prefix Django gives the fields of a form - the edit form carries one, the create form none.
+    """ The prefix Django gives the fields of a form - the edit form has one, the create form none.
     """
     if form_type == 'edit':
         out = 'edit-'
@@ -98,7 +98,7 @@ def switch_to_tab(page:'Page', page_prefix:'str', form_type:'str', tab_name:'str
 # ################################################################################################################################
 
 def get_field_value(page:'Page', form_type:'str', field_name:'str') -> 'str':
-    """ The value one hidden field of the tab currently holds - the fields are hidden,
+    """ The value one hidden field of the tab currently contains - the fields are hidden,
     so the value is read off the element rather than off the screen.
     """
     out = page.input_value(f'#{field_id(form_type, field_name)}')

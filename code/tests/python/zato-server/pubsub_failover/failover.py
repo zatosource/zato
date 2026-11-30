@@ -13,24 +13,34 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import json
 import logging
 import os
-import sqlite3
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from http.client import OK
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 # Zato
-from zato.common.test.conftest_base_pubsub import find_free_port
+from scheduler_streams import ModuleCtx as SchedulerStreamsCtx
+from zato.common.queue_bridge import Stream_Prefix_Variable as Queue_Bridge_Stream_Prefix_Variable
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker, find_free_port
+from zato.common.test.container_output import follow_container_output, has_exited_since
+from zato.common.test.progress import report, WaitProgress
 from zato.common.test.pubsub_database import connect, get_runtime_dir
+from zato.common.typing_ import cast_
+from zato_container import Image_Name
+from zato_links.finder import get_link_directories
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from conftest import FailoverEnvironment
+    from zato.common.test.conftest_base_pubsub import SessionState
     from zato.common.test.pubsub_database import PubSubDatabase
     from zato.common.typing_ import dictlist, strlist, strstrdict
 
@@ -43,14 +53,28 @@ logger = logging.getLogger('zato.test.pubsub_failover')
 # ################################################################################################################################
 
 # The image the servers run in and the tree that is mounted into it under its own path.
-_runtime_image = 'zato-test-runtime:latest'
+_runtime_image = Image_Name
 _repository_dir = os.environ['ZATO_TEST_BASE_DIR']
+
+# The name of the server of a quickstart environment.
+_server_name = 'server1'
 
 # The home directory of the zato user of the image.
 _container_home = '/opt/zato'
 
-# The program that a container runs, with the arguments of the start command of a server.
-_zato_entrypoint = os.path.join(_repository_dir, 'code', 'bin', 'zato')
+# The zato command, which the launcher of a container runs with the arguments of the start command of a server.
+_zato_binary = os.path.join(_repository_dir, 'code', 'bin', 'zato')
+
+# The program that a container runs, which passes the signal of docker stop to the server.
+_launcher_path = os.path.join(os.path.dirname(__file__), 'launcher.sh')
+
+# The variable with the port of the HTTP query API of the queue bridge, which each server reads on the network of the host.
+_queue_bridge_port_variable = 'Zato_Queue_Bridge_Port'
+
+# The variables with the prefixes of the queue bridge and scheduler streams of this test process, which the root conftest
+# sets and which a container does not inherit, so that a quickstart of a step running at the same time,
+# which deletes the keys in the zato: namespace, does not delete the streams that the servers read.
+_stream_prefix_variables = (Queue_Bridge_Stream_Prefix_Variable, SchedulerStreamsCtx.Stream_Prefix_Variable)
 
 # How long a server may take to answer its ping endpoint after its container started, in seconds.
 _ready_timeout_seconds = 180
@@ -87,6 +111,37 @@ where e.source = 'pubsub' and e.event_type = 'takeover'
 order by e.id
 """
 
+# The records of a server that the kills, takeovers and database outages of the suites provoke - an operation
+# that a component retries until the database is available again, a delivery that a terminated session interrupts,
+# and a pooled connection that could not be closed after its session or link was lost.
+_provoked_records = (
+    'could not complete a database operation, retrying until it completes',
+    'PubSub delivery error for sub_key',
+    'Exception terminating connection <pg8000',
+    'Exception closing connection <pg8000',
+)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _ProvokedRecordFilter(logging.Filter):
+    """ Puts the marker of expected records in front of each line of the output of a server
+    that contains a record which the suites provoke.
+    """
+    def filter(self, record:'logging.LogRecord') -> 'bool':
+        text = record.getMessage()
+
+        for fragment in _provoked_records:
+            if fragment in text:
+                record.msg = f'{Expected_Record_Marker} {record.msg}'
+                break
+
+        return True
+
+# The logger of the output of the containers of the servers.
+_container_logger = logging.getLogger('zato.test.pubsub_failover.container')
+_container_logger.addFilter(_ProvokedRecordFilter())
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -100,9 +155,6 @@ class ContainerServer:
     port: 'int'
     broker_port: 'int'
     env: 'strstrdict' = field(default_factory=dict)
-
-    # A launcher in place of the zato command starts other processes of the container before the server.
-    entrypoint: 'str' = _zato_entrypoint
 
     @property
     def base_url(self) -> 'str':
@@ -134,9 +186,16 @@ def _container_command(server:'ContainerServer', action:'str') -> 'strlist':
         '--network', 'host',
         '--user', f'{os.getuid()}:{os.getgid()}',
         '-e', f'HOME={_container_home}',
+        '-e', f'Zato_Test_Zato_Binary={_zato_binary}',
         '-v', f'{_repository_dir}:{_repository_dir}',
         '-v', f'{runtime_dir}:{runtime_dir}',
     ]
+
+    # Each linked repository is mounted at its own path, which the links of the repository point to
+    link_directories = get_link_directories()
+
+    for link_directory in link_directories:
+        out.extend(['-v', f'{link_directory}:{link_directory}:ro'])
 
     for name, value in server.env.items():
         out.extend(['-e', f'{name}={value}'])
@@ -148,7 +207,7 @@ def _container_command(server:'ContainerServer', action:'str') -> 'strlist':
         out.extend(['-v', f'{preload_dir}:{preload_dir}:ro'])
 
     out.extend([
-        '--entrypoint', server.entrypoint,
+        '--entrypoint', _launcher_path,
         _runtime_image,
         'start', server.server_directory, '--fg',
     ])
@@ -158,41 +217,81 @@ def _container_command(server:'ContainerServer', action:'str') -> 'strlist':
 # ################################################################################################################################
 
 def build_server_env(server:'ContainerServer', database:'PubSubDatabase') -> 'None':
-    """ Fills in the environment of a server - its ports, the shared pub/sub database
+    """ Fills in the environment of a server - its ports, the shared Zato database
     and the files of its own environment.
     """
     server.env['Zato_Config_Bind_Port'] = str(server.port)
     server.env['Zato_Broker_HTTP_Port'] = str(server.broker_port)
-    server.env['Zato_PubSub_Generation_File'] = os.path.join(server.server_directory, 'pubsub-generation')
-    server.env['Zato_Audit_Log_DB_Name'] = os.path.join(server.server_directory, 'audit.db')
+    server.env['Zato_Database_Generation_File'] = os.path.join(server.server_directory, 'database-generation')
     server.env['Zato_PubSub_Pull_Lease_Seconds'] = _pull_lease_seconds
+    server.env[_queue_bridge_port_variable] = os.environ[_queue_bridge_port_variable]
     server.env.update(database.env)
+
+    for variable in _stream_prefix_variables:
+        server.env[variable] = os.environ[variable]
+
+# ################################################################################################################################
+
+def copy_server_environment(
+    source:'SessionState',
+    target:'SessionState',
+    quickstart_prefix:'str',
+    parent_dir:'str',
+    ) -> 'str':
+    """ Copies the quickstart environment of a server into a new directory for another server of the same configuration
+    database, which has the secret key and the identity of the server that quickstart created in that database,
+    and returns the server directory of the copy.
+    """
+    source_directory = cast_('str', source.quickstart_directory)
+
+    target.quickstart_directory = tempfile.mkdtemp(prefix=quickstart_prefix, dir=parent_dir)
+    _ = shutil.copytree(source_directory, target.quickstart_directory, symlinks=True, dirs_exist_ok=True)
+
+    out = os.path.join(target.quickstart_directory, _server_name)
+
+    # The logging configuration refers to the log directory of its server by an absolute path
+    logging_conf_path = os.path.join(out, 'config', 'repo', 'logging.conf')
+
+    with open(logging_conf_path) as logging_conf_file:
+        logging_conf = logging_conf_file.read()
+
+    logging_conf = logging_conf.replace(source_directory, target.quickstart_directory)
+
+    with open(logging_conf_path, 'w') as logging_conf_file:
+        _ = logging_conf_file.write(logging_conf)
+
+    return out
 
 # ################################################################################################################################
 
 def run_container(server:'ContainerServer') -> 'None':
     """ Starts a server in a new container.
     """
-    _ = docker('rm', '-f', server.container_name, check=False)
+    _ = docker('rm', '-f', '-v', server.container_name, check=False)
 
     command = _container_command(server, 'run')
     command.insert(2, '-d')
 
+    report(f'Starting server {server.name} in container {server.container_name}')
     _ = subprocess.run(command, capture_output=True, text=True, check=True)
+    follow_container_output(server.container_name, server.name, _container_logger)
 
 # ################################################################################################################################
 
 def create_container(server:'ContainerServer') -> 'None':
     """ Creates the stopped container of a standby server.
     """
-    _ = docker('rm', '-f', server.container_name, check=False)
+    _ = docker('rm', '-f', '-v', server.container_name, check=False)
     command = _container_command(server, 'create')
+    report(f'Creating the stopped container {server.container_name} of the standby server {server.name}')
     _ = subprocess.run(command, capture_output=True, text=True, check=True)
+    follow_container_output(server.container_name, server.name, _container_logger)
 
 # ################################################################################################################################
 
 def remove_container(server:'ContainerServer') -> 'None':
-    _ = docker('rm', '-f', server.container_name, check=False)
+    report(f'Removing container {server.container_name}')
+    _ = docker('rm', '-f', '-v', server.container_name, check=False)
 
 # ################################################################################################################################
 
@@ -223,15 +322,27 @@ def wait_until_up(server:'ContainerServer', timeout_seconds:'float'=_ready_timeo
     """
     start = time.monotonic()
     deadline = start + timeout_seconds
+    started_at = datetime.now(timezone.utc)
+    progress = WaitProgress(f'server {server.name} to respond to pings')
 
     while not is_server_up(server):
+
+        # A container that stopped while the server was awaited does not start the server ..
+        if has_exited_since(server.container_name, started_at):
+            logs = docker('logs', '--tail', '50', server.container_name, check=False)
+            raise Exception(f'Server {server.name} exited before it was ready:\n{logs.stdout}{logs.stderr}')
+
+        # .. and neither does one that is not ready in time.
         if time.monotonic() > deadline:
             logs = docker('logs', '--tail', '50', server.container_name, check=False)
             raise Exception(f'Server {server.name} not ready after {timeout_seconds}s:\n{logs.stdout}{logs.stderr}')
+
+        progress.update()
         time.sleep(_ping_poll_seconds)
 
     out = time.monotonic() - start
     logger.info('Server %s ready after %.1fs', server.name, out)
+    progress.finish(f'Server {server.name} responds to pings')
 
     return out
 
@@ -257,7 +368,7 @@ def read_generation(database:'PubSubDatabase') -> 'int':
 
     try:
         cursor = connection.cursor()
-        cursor.execute('select generation from pubsub_active where id = 1')
+        cursor.execute('select generation from zato_active where id = 1')
         rows = cursor.fetchall()
         out = rows[0][0]
     finally:
@@ -272,21 +383,25 @@ def wait_for_generation(database:'PubSubDatabase', generation:'int', timeout_sec
     """
     start = time.monotonic()
     deadline = start + timeout_seconds
+    progress = WaitProgress(f'the shared database to record generation {generation}')
 
     while read_generation(database) < generation:
         if time.monotonic() > deadline:
             raise Exception(f'Generation {generation} not reached after {timeout_seconds}s')
+        progress.update()
         time.sleep(_ping_poll_seconds)
+
+    progress.finish(f'The shared database records generation {generation}')
 
     out = time.monotonic() - start
     return out
 
 # ################################################################################################################################
 
-def read_audit_rows(server:'ContainerServer', query:'str') -> 'list':
-    """ Returns the rows of a query against the audit log of a server, which is a SQLite file in its directory.
+def read_audit_rows(database:'PubSubDatabase', query:'str') -> 'list':
+    """ Returns the rows of a query against the audit log in the shared Zato database of the pair.
     """
-    connection = sqlite3.connect(server.env['Zato_Audit_Log_DB_Name'])
+    connection = connect(database)
 
     try:
         cursor = connection.cursor()
@@ -299,13 +414,13 @@ def read_audit_rows(server:'ContainerServer', query:'str') -> 'list':
 
 # ################################################################################################################################
 
-def read_audit_takeovers(server:'ContainerServer', after_generation:'int') -> 'list[tuple[int, int]]':
+def read_audit_takeovers(database:'PubSubDatabase', after_generation:'int') -> 'list[tuple[int, int]]':
     """ Returns the previous and the new generation of each takeover that the audit log of a server recorded
     above the given generation, in the order of the takeovers.
     """
     out:'list[tuple[int, int]]' = []
 
-    for previous_value, generation_value in read_audit_rows(server, _audit_takeover_query):
+    for previous_value, generation_value in read_audit_rows(database, _audit_takeover_query):
         generation = int(generation_value)
         if generation > after_generation:
             out.append((int(previous_value), generation))
@@ -317,7 +432,7 @@ def read_audit_takeovers(server:'ContainerServer', after_generation:'int') -> 'l
 def reset_pair(env:'FailoverEnvironment') -> 'int':
     """ Makes server A the active server and server B a stopped standby, and returns the current generation.
     """
-    _ = docker('rm', '-f', env.server_b.container_name, check=False)
+    _ = docker('rm', '-f', '-v', env.server_b.container_name, check=False)
     run_container(env.server_a)
     _ = wait_until_up(env.server_a)
     create_container(env.server_b)
@@ -353,6 +468,7 @@ class Controller:
             '--events', self.events_path,
         ]
 
+        report(f'Starting the controller, active server {self.active.name}, standby server {self.standby.name}')
         self.process = subprocess.Popen(command)
 
     def get_switch_count(self) -> 'int':
@@ -370,10 +486,14 @@ class Controller:
         """ Waits until the controller has exchanged the roles of the servers, while it continues to run.
         """
         deadline = time.monotonic() + timeout_seconds
+        progress = WaitProgress('the controller to exchange the roles of the servers')
 
         while self.get_switch_count() == 0:
             assert time.monotonic() < deadline, self.read_events()
+            progress.update()
             time.sleep(_controller_poll_seconds)
+
+        progress.finish('The controller exchanged the roles of the servers')
 
     def stop(self) -> 'None':
         if self.process and self.process.poll() is None:
@@ -415,16 +535,21 @@ class LinkProxy:
         with open(self.log_path, 'wb') as log_file:
             self.process = subprocess.Popen(command, stdout=log_file, stderr=subprocess.STDOUT)
 
+        report(f'Starting the link proxy on port {self.listen_port}, pointed at port {self.upstream_port}')
+
         # The proxy is ready once its control endpoint answers.
         deadline = time.monotonic() + _proxy_ready_timeout_seconds
+        progress = WaitProgress(f'the link proxy to accept commands on port {self.control_port}')
 
         while True:
             try:
                 _ = self.command('release')
+                progress.finish(f'The link proxy accepts commands on port {self.control_port}')
                 return
             except OSError:
                 if time.monotonic() > deadline:
                     raise
+                progress.update()
                 time.sleep(_ping_poll_seconds)
 
     def command(self, name:'str') -> 'int':

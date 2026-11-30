@@ -7,20 +7,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # SQLAlchemy
-from sqlalchemy import BigInteger, Boolean, Column, DDL, event, Identity, Index, Integer, MetaData, PrimaryKeyConstraint, \
-    String, Table, Text
+from sqlalchemy import BigInteger, Boolean, Column, DDL, event, false, Identity, Index, Integer, MetaData, String, Table
 
 # Zato
 from zato.common.api import HTTP_SOAP, PubSub
-from zato.common.db_env.common import Type_PostgreSQL, Type_SQLite
 from zato.common.pubsub.sql.counts import register_counts
 from zato.common.pubsub.sql.traces import register_traces
 
 # ################################################################################################################################
 # ################################################################################################################################
-
-# The name of the SQLite file holding all pub/sub messages and queue state.
-pubsub_db_file_name = 'pubsub.db'
 
 # Maximum length of short string columns - names, keys and identifiers.
 _short_column_len = 200
@@ -39,52 +34,38 @@ _retry = HTTP_SOAP.Retry
 # ################################################################################################################################
 # ################################################################################################################################
 
-# SQLite requires INTEGER for an autoincrementing primary key to alias its built-in rowid,
-# which is 64-bit there, while PostgreSQL needs BIGINT for the same range.
-_id_type = BigInteger().with_variant(Integer(), Type_SQLite)
-
 def _new_id_column() -> 'Column':
-    out = Column('id', _id_type, Identity(), primary_key=True)
-    return out
-
-# ################################################################################################################################
-
-def _key(*names:'str') -> 'PrimaryKeyConstraint':
-    """ The key of a count table. SQLite keeps one row per key, which is the primary key of its count tables,
-    while PostgreSQL inserts many change rows per key, so the key is a plain index there - see counts.py.
-    """
-    out = PrimaryKeyConstraint(*names)
-    out = out.ddl_if(dialect=Type_SQLite)
-
-    return out
-
-# ################################################################################################################################
-
-def _key_index(name:'str', *names:'str') -> 'Index':
-    """ The index by which PostgreSQL reads and compacts the change rows of one key of a count table.
-    """
-    out = Index(name, *names)
-    out = out.ddl_if(dialect=Type_PostgreSQL)
-
+    out = Column('id', BigInteger, Identity(), primary_key=True)
     return out
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All pub/sub queue tables in the SQLite store.
+# All pub/sub queue tables.
 metadata = MetaData()
 
 # ################################################################################################################################
 
-# One row per published message. The payload is set to NULL once every subscriber
-# has acknowledged the message and the row stays behind as the delivered-message trace
-# until the retention sweep removes it, listed in pubsub_trace. The primary key is the publication sequence.
+# One row per published message. The payload is stored once in the payload table of the audit log, which the events
+# of the message reference as well, and it is marked as dropped once every subscriber has acknowledged the message.
+# The row then stays behind as the delivered-message trace until the retention sweep removes it, listed in pubsub_trace.
+# The primary key is the publication sequence.
 message_table = Table('pubsub_message', metadata,
     _new_id_column(),
     Column('msg_id', String(_short_column_len), nullable=False),
     Column('topic_name', String(_short_column_len), nullable=False),
-    Column('payload', Text, nullable=True),
+
+    # The id of the row of the payload in the payload table of the audit log, or NULL for a message published
+    # to a topic without subscribers. It does not change when the payload is dropped, so that dropping the payload
+    # changes no indexed column and remains an update within the page.
+    Column('payload_id', BigInteger, nullable=True),
+
+    # Whether the payload was dropped, after which the row of the payload is released, see released_payload_table
+    Column('payload_dropped', Boolean, nullable=False, server_default=false()),
     Column('payload_encrypted', Boolean, nullable=False),
+
+    # Whether the payload is stored as the Base64 of its UTF-8 bytes, because it contains a NUL character, which text cannot hold
+    Column('payload_base64', Boolean, nullable=False, server_default=false()),
 
     # The CRC-32 of the payload as published, before any encryption, by which a publication repeated
     # with the same identifier is told apart from a different message reusing the identifier
@@ -118,8 +99,11 @@ message_table = Table('pubsub_message', metadata,
     # .. browsing walks a topic in publication order ..
     Index('idx_pubsub_message_topic', 'topic_name', 'id'),
 
-    # .. and the expiry sweep finds everything that is past its time.
+    # .. the expiry sweep finds everything that is past its time ..
     Index('idx_pubsub_message_expiration', 'expiration_ms'),
+
+    # .. and a payload is deleted only when no message that has not dropped it references it.
+    Index('idx_pubsub_message_payload', 'payload_id'),
 )
 
 # The retry columns, for the queries that read a message back
@@ -171,10 +155,10 @@ _ = Index(
 
 # ################################################################################################################################
 
-# One row per delivered-message trace, which triggers of the database insert and delete along with
-# the message rows - see traces.py.
+# One row per delivered-message trace, which triggers of the database and the statements that update the message rows
+# insert and delete along with the message rows - see traces.py.
 trace_table = Table('pubsub_trace', metadata,
-    Column('message_id', _id_type, primary_key=True, autoincrement=False),
+    Column('message_id', BigInteger, primary_key=True, autoincrement=False),
     Column('topic_name', String(_short_column_len), nullable=False),
     Column('pub_time_ms', BigInteger, nullable=False),
 
@@ -183,6 +167,17 @@ trace_table = Table('pubsub_trace', metadata,
 
     # .. and the retention sweep finds the oldest ones.
     Index('idx_pubsub_trace_pub_time', 'pub_time_ms'),
+)
+
+# ################################################################################################################################
+
+# One row per payload that a message released, by dropping it or by being deleted before it dropped it, which the drop
+# of the payloads and a trigger of the database insert along with the message rows - see traces.py. The cleanup sweep deletes each released payload
+# that no message and no audit event references anymore, and then the row. A payload released by many messages
+# has as many rows, so that concurrent releases never wait for one another.
+released_payload_table = Table('pubsub_released_payload', metadata,
+    _new_id_column(),
+    Column('payload_id', BigInteger, nullable=False),
 )
 
 # ################################################################################################################################
@@ -199,23 +194,22 @@ topic_sub_table = Table('pubsub_topic_sub', metadata,
 
 # ################################################################################################################################
 
+# The count tables hold many change rows per key, so each key is a plain index by which the change rows
+# of one key are read and compacted - see counts.py.
+
 # The number of delivery rows of each (subscriber, topic) pair.
 queue_count_table = Table('pubsub_queue_count', metadata,
     Column('sub_key', String(_short_column_len), nullable=False),
     Column('topic_name', String(_short_column_len), nullable=False),
     Column('depth', BigInteger, nullable=False),
-    _key('sub_key', 'topic_name'),
-    _key_index('idx_pubsub_queue_count_key', 'sub_key', 'topic_name'),
-    sqlite_with_rowid=False,
+    Index('idx_pubsub_queue_count_key', 'sub_key', 'topic_name'),
 )
 
 # The number of message rows of each topic, delivered traces included.
 topic_count_table = Table('pubsub_topic_count', metadata,
     Column('topic_name', String(_short_column_len), nullable=False),
     Column('total', BigInteger, nullable=False),
-    _key('topic_name'),
-    _key_index('idx_pubsub_topic_count_key', 'topic_name'),
-    sqlite_with_rowid=False,
+    Index('idx_pubsub_topic_count_key', 'topic_name'),
 )
 
 # The number of the message rows of each topic, minute of publication and publisher.
@@ -225,9 +219,7 @@ publish_count_table = Table('pubsub_publish_count', metadata,
     Column('minute_ms', BigInteger, nullable=False, autoincrement=False),
     Column('publisher', String(_short_column_len), nullable=False),
     Column('total', BigInteger, nullable=False),
-    _key('topic_name', 'minute_ms', 'publisher'),
-    _key_index('idx_pubsub_publish_count_key', 'topic_name', 'minute_ms', 'publisher'),
-    sqlite_with_rowid=False,
+    Index('idx_pubsub_publish_count_key', 'topic_name', 'minute_ms', 'publisher'),
 )
 
 # The triggers that keep the counts and the traces in step with the rows are created along with the tables.
@@ -236,37 +228,42 @@ register_traces(metadata)
 
 # ################################################################################################################################
 
-# The single row with the generation of the active server. Each server that starts on PostgreSQL raises the generation,
-# and every pub/sub transaction confirms that its server's generation is still the current one - see generation.py.
-active_table = Table('pubsub_active', metadata,
+# The single row with the generation of the active server and the value unique to that server. Each server that starts
+# raises the generation and writes its own value, and every pub/sub transaction confirms that both
+# are still those of its server - see generation.py.
+active_table = Table('zato_active', metadata,
     Column('id', Integer, primary_key=True, autoincrement=False),
     Column('generation', BigInteger, nullable=False),
+    Column('owner', String(_short_column_len), nullable=False, server_default=''),
 )
 
 # The row exists from the moment the table does.
-event.listen(active_table, 'after_create', DDL('INSERT INTO pubsub_active (id, generation) VALUES (1, 0)'))
+event.listen(active_table, 'after_create', DDL('INSERT INTO zato_active (id, generation) VALUES (1, 0)'))
 
 # ################################################################################################################################
 
-# The storage of the tables on PostgreSQL. A message row keeps free space in its page, so that dropping its payload
-# on acknowledgement and recording a delivery attempt are updates within the page that touch no index.
+# The storage parameters of the tables. The pages of the message and delivery tables keep half of their space free,
+# so that dropping the payload of a message on acknowledgement, and each lease and push attempt of a delivery,
+# are updates within the page that touch no index.
 # Rows of every table are inserted and deleted at the rate of the traffic, so autovacuum runs after a small fraction
 # of each table changed rather than the default fifth of it.
 _high_churn = 'autovacuum_vacuum_scale_factor = 0.01, autovacuum_vacuum_insert_scale_factor = 0.01, ' + \
     'autovacuum_analyze_scale_factor = 0.02'
 
-_toast_high_churn = 'toast.autovacuum_vacuum_scale_factor = 0.01, toast.autovacuum_vacuum_insert_scale_factor = 0.01'
+_updated_fillfactor = 'fillfactor = 50'
 
-_postgresql_storage = {
+_storage_statements = {
     message_table: [
-        'ALTER TABLE pubsub_message ALTER COLUMN payload SET COMPRESSION lz4',
-        f'ALTER TABLE pubsub_message SET (fillfactor = 90, {_high_churn}, {_toast_high_churn})',
+        f'ALTER TABLE pubsub_message SET ({_updated_fillfactor}, {_high_churn})',
     ],
     delivery_table: [
-        f'ALTER TABLE pubsub_delivery SET (fillfactor = 90, {_high_churn})',
+        f'ALTER TABLE pubsub_delivery SET ({_updated_fillfactor}, {_high_churn})',
     ],
     trace_table: [
         f'ALTER TABLE pubsub_trace SET ({_high_churn})',
+    ],
+    released_payload_table: [
+        f'ALTER TABLE pubsub_released_payload SET ({_high_churn})',
     ],
     queue_count_table: [
         f'ALTER TABLE pubsub_queue_count SET ({_high_churn})',
@@ -279,10 +276,9 @@ _postgresql_storage = {
     ],
 }
 
-for _table, _statements in _postgresql_storage.items():
+for _table, _statements in _storage_statements.items():
     for _statement in _statements:
         _ddl = DDL(_statement)
-        _ddl = _ddl.execute_if(dialect=Type_PostgreSQL)
         event.listen(_table, 'after_create', _ddl)
 
 # ################################################################################################################################

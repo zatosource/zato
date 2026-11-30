@@ -21,10 +21,8 @@ import jwt as pyjwt
 # requests
 import requests
 
-# SQLAlchemy
-from sqlalchemy import create_engine
-
 # Zato
+from live_environment.audit import new_database_engine
 from zato.common.audit_log.api import AuditEvent, AuditOutcome, AuditSource
 from zato.common.audit_log.common import MCPAttr
 from zato.common.audit_log.search import search_events
@@ -125,7 +123,7 @@ def build_unpublished_key_token() -> 'str':
 # ################################################################################################################################
 
 def audit_engine(oauth_live:'OAuthLiveEnvironment') -> 'any_':
-    out = create_engine(f'sqlite:///{oauth_live.audit_db_path}')
+    out = new_database_engine(oauth_live.database_env)
     return out
 
 # ################################################################################################################################
@@ -198,7 +196,10 @@ class ClientSuite:
         the auth-failed event with the reason, and returns the event. A refused token that could be read leaves the
         person and the client in the record, one that could not leaves neither.
         """
-        min_id = last_event_id(oauth_live.audit_db_path, ModuleCtx.Gateway_Name)
+        # The server logs the refusal of the token
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_Bearer)
+
+        min_id = last_event_id(oauth_live.database_env, ModuleCtx.Gateway_Name)
 
         caller = bearer_caller(oauth_live.gateway_url, token)
         response = caller.tools_list_stateless()
@@ -209,7 +210,7 @@ class ClientSuite:
         expected = expected_challenge(oauth_live, ModuleCtx.Gateway_Path, has_token=True)
         assert challenge == expected, f'Expected `{expected}`, got `{challenge}`'
 
-        event = wait_for_event_of_type(oauth_live.audit_db_path, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
+        event = wait_for_event_of_type(oauth_live.database_env, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
         auth = event['data']['auth']
 
         assert event['outcome'] == AuditOutcome.Error
@@ -237,6 +238,9 @@ class ClientSuite:
 # ################################################################################################################################
 
     def test_a_probe_without_a_token_is_told_where_the_metadata_is(self, oauth_live:'OAuthLiveEnvironment') -> 'None':
+
+        # The server logs the probe as a request with no credentials
+        oauth_live.zato.expect_records(ModuleCtx.Record_No_Credentials)
 
         caller = MCPCaller(oauth_live.gateway_url)
         response = caller.initialize().response
@@ -283,7 +287,7 @@ class ClientSuite:
         claims = read_claims(token)
         caller = bearer_caller(oauth_live.gateway_url, token)
 
-        min_id = last_event_id(oauth_live.audit_db_path, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(oauth_live.database_env, ModuleCtx.Gateway_Name)
         time_from = utcnow()
 
         # The conversation of the revision with sessions ..
@@ -303,7 +307,7 @@ class ClientSuite:
         result = response.json()['result']
         assert 'isError' not in result
 
-        # .. and the self-contained one, which carries the same token the same way ..
+        # .. and the self-contained one, which sends the same token the same way ..
         response = caller.tools_list_stateless()
         assert response.status_code == OK, response.text
         assert ModuleCtx.Echo_Service in tool_names(response)
@@ -314,7 +318,7 @@ class ClientSuite:
         time_to = utcnow()
 
         # .. the record of the tool call says who called and through what ..
-        event = wait_for_event_of_type(oauth_live.audit_db_path, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
+        event = wait_for_event_of_type(oauth_live.database_env, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
 
         identity = expected_identity(ModuleCtx.Definition_Name, keycloak_oauth.User_Member)
 
@@ -351,7 +355,7 @@ class ClientSuite:
 
         # .. and the person's other requests of the conversation name them the same way.
         for other in (AuditEvent.MCP_Initialize, AuditEvent.MCP_Tools_List):
-            other_event = wait_for_event_of_type(oauth_live.audit_db_path, ModuleCtx.Gateway_Name, min_id, other)
+            other_event = wait_for_event_of_type(oauth_live.database_env, ModuleCtx.Gateway_Name, min_id, other)
             assert other_event['ext_client_id'] == identity
 
 # ################################################################################################################################
@@ -414,19 +418,22 @@ class ClientSuite:
 
     def test_search_finds_the_grant_and_the_refusal_by_person_and_by_client(self, oauth_live:'OAuthLiveEnvironment') -> 'None':
 
-        min_id = last_event_id(oauth_live.audit_db_path, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(oauth_live.database_env, ModuleCtx.Gateway_Name)
 
         # One accepted call and one refused one ..
         member_token = self._member_token(oauth_live)
         response = bearer_caller(oauth_live.gateway_url, member_token).tools_call_stateless(ModuleCtx.Echo_Service, {})
         assert response.status_code == OK, response.text
 
+        # The server logs the refusal of the outsider's token
+        oauth_live.zato.expect_records(ModuleCtx.Record_Invalid_Bearer)
+
         outsider_token = self._token(oauth_live, keycloak_oauth.User_Outsider, keycloak_oauth.Password_Outsider)
         response = bearer_caller(oauth_live.gateway_url, outsider_token).tools_list_stateless()
         assert response.status_code == UNAUTHORIZED, response.text
 
-        grant = wait_for_event_of_type(oauth_live.audit_db_path, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
-        refusal = wait_for_event_of_type(oauth_live.audit_db_path, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
+        grant = wait_for_event_of_type(oauth_live.database_env, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
+        refusal = wait_for_event_of_type(oauth_live.database_env, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
 
         engine = audit_engine(oauth_live)
 

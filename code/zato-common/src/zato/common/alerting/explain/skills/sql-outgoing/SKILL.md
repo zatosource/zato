@@ -42,7 +42,7 @@ the remedy is the connection's definition.
 
 Pool exhaustion - the error texts mention timeouts waiting for a connection from the pool while
 the Baseline shows queries still succeeding. The pool size is too small for the load, or
-something upstream holds connections longer than it should.
+something upstream keeps connections longer than it should.
 
 Slow queries - no errors, but the alert is about the average duration climbing. Say whether the
 slowness is uniform, which points at the database or the network, or spiky, which points

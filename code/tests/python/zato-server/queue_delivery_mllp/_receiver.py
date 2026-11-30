@@ -47,7 +47,7 @@ _shutdown_timeout_seconds = 5
 Accept_Code = 'AA'
 Refuse_Code = 'AR'
 
-# The error text a refused message's acknowledgment carries in its ERR segment
+# The error text a refused message's acknowledgment includes in its ERR segment
 Refuse_Error_Text = 'The message was not accepted'
 
 # The connection is closed without an acknowledgment - what a sender reads as no answer at all
@@ -105,7 +105,8 @@ class MLLPRecordingReceiver(RecordingReceiver[MLLPRecordedRequest]):
         self._listener = listener
         self._is_running = True
 
-        thread = threading.Thread(target=self._serve, daemon=True)
+        # The name is the same after a restart, so a receiver that a test stops and starts again leaves no new thread
+        thread = threading.Thread(target=self._serve, name=f'mllp-endpoint-{self.port}', daemon=True)
         thread.start()
 
         self._thread = thread

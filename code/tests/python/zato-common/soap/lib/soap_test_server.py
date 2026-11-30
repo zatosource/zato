@@ -27,6 +27,7 @@ from zato.common.soap.envelope import attach_body, build_envelope, build_fault, 
 from zato.common.soap.message import SOAPMessage
 from zato.common.soap.mtom import build_mtom, build_swa, parse_message, to_bytes_map
 from zato.common.soap.security.wss import enforce_wss
+from zato.common.test.http_server import ClientDisconnectServer
 from zato.common.typing_ import cast_
 from zato.common.util.xml_.core import XMLException
 from zato.common.util.xml_.mime_ import new_content_id, Part
@@ -64,6 +65,14 @@ class _Handler(BaseHTTPRequestHandler):
     """
 
     protocol_version = 'HTTP/1.1'
+
+    def end_headers(self) -> 'None':
+        """ Closes the connection after each response, so that the thread of a request ends with it
+        and no thread of a server that outlives one test remains after that test.
+        """
+        self.send_header('Connection', 'close')
+        self.close_connection = True
+        super().end_headers()
 
     def _read_body(self) -> 'bytes':
         if 'Content-Length' in self.headers:
@@ -174,7 +183,7 @@ class _Rejected(Exception):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _Server(ThreadingHTTPServer):
+class _Server(ClientDisconnectServer, ThreadingHTTPServer):
     """ A threading HTTP server holding the recorded requests and per-path response configuration,
     plus the response-building logic every scenario shares.
     """
@@ -242,7 +251,7 @@ class _Server(ThreadingHTTPServer):
 # ################################################################################################################################
 
     def _check_credentials(self, record:'stranydict', expected:'stranydict', version:'str') -> 'None':
-        """ Checks that the operation carries the expected credential elements, faulting otherwise.
+        """ Checks that the operation contains the expected credential elements, faulting otherwise.
         """
         operation = get_body(record['envelope'])[0]
 
@@ -271,7 +280,7 @@ class _Server(ThreadingHTTPServer):
             response.namespace = namespace
         response.status = 'ok'
 
-        # An MTOM response carries a binary field the client resolves back into bytes.
+        # An MTOM response contains a binary field the client resolves back into bytes.
         attachment = config.get('respond_attachment')
         if attachment is not None:
             response.document = attachment
@@ -353,9 +362,10 @@ class SOAPTestServer:
         require_client_cert:'bool'=False,
         host:'str'=_Default_Host,
         tls_material:'TLSMaterial | None'=None,
+        port:'int'=0,
         ) -> 'None':
         self.host = host
-        self.port = 0
+        self.port = port
         self.tls = tls
         self.require_client_cert = require_client_cert
         self.scheme = 'https' if tls else 'http'
@@ -370,10 +380,10 @@ class SOAPTestServer:
 # ################################################################################################################################
 
     def start(self) -> 'None':
-        """ Binds to an ephemeral port and serves in a background thread, wrapping the socket
-        in TLS - optionally requiring a client certificate - when configured to.
+        """ Binds to its port, or to an ephemeral one if the port is 0, and serves in a background thread,
+        wrapping the socket in TLS - optionally requiring a client certificate - when configured to.
         """
-        self._httpd = _Server((self.host, 0), _Handler)
+        self._httpd = _Server((self.host, self.port), _Handler)
         self.port = self._httpd.server_address[1]
 
         if self.tls:

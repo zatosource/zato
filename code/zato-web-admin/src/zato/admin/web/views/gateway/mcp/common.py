@@ -57,7 +57,7 @@ _wizard_template = 'zato/gateway/mcp-wizard.html'
 # What the fields the gateway list's size caps popover reads and writes are named after.
 _row_edit_prefix = 'mcp-row'
 
-# The alert settings a gateway carries and the names they travel under between the wizard and the backend.
+# The alert settings a gateway has and the names they travel under between the wizard and the backend.
 _alert_type = alert_type_mcp
 _alert_field_names = alerts_tab.get_storage_field_names(_alert_type)
 
@@ -67,7 +67,7 @@ _inline_flag_names = ['is_active', 'allow_agent_filters']
 # The two lines a row edits in a small form of their own.
 _inline_text_names = ['name', 'url_path']
 
-# Everything the size caps popover holds, edited on the list without the wizard being opened.
+# Everything the size caps popover contains, edited on the list without the wizard being opened.
 _inline_size_cap_names = ['max_response_size', 'min_size_threshold', 'characters_per_token', 'size_cap_mode']
 
 # Everything a row of the gateway list may change without the wizard being opened -
@@ -108,7 +108,7 @@ _shaping_list_fields = (
     'safeguards_pii_exclude',
 )
 
-# Response shaping selects - these always carry a value while their stage is enabled.
+# Response shaping selects - these always have a value while their stage is enabled.
 _shaping_choice_fields = (
     'size_cap_mode',
     'safeguards_unicode_mode',
@@ -280,7 +280,7 @@ def numeric_from_bool(value:'any_') -> 'any_':
 
 def get_size_cap_label(max_response_size:'any_', size_cap_mode:'str') -> 'str':
     """ Says in one line what the list's size caps cell shows - how many tokens a response
-    may carry and what happens over the cap, or that nothing is capped at all.
+    may contain and what happens over the cap, or that nothing is capped at all.
     """
     if not max_response_size:
         return _no_size_cap_label

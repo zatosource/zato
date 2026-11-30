@@ -25,6 +25,7 @@ import odoolib  # noqa: E402
 
 # Zato
 from zato.common.crypto.api import CryptoManager  # noqa: E402
+from zato.common.test.reservation import reserve_container_name, reserve_network_name, start_on_reserved_port  # noqa: E402
 
 # Zato - test helpers
 from live_odoo import containers as odoo_containers  # noqa: E402
@@ -40,6 +41,7 @@ import ollama_containers  # noqa: E402
 # ################################################################################################################################
 
 if 0:
+    from live_odoo.containers import OdooServer
     from zato.common.typing_ import any_, tupnone
 
 # ################################################################################################################################
@@ -67,10 +69,13 @@ Password = 'test.mcp.connections.odoo.password'
 # What the connection's tool is called - the group prefix plus the fs-safe connection name
 Tool_Name = 'odoo.erp_main'
 
-# What the containers of the suite are called
-Odoo_Container = 'zato-test-mcp-odoo'
-Odoo_DB_Container = 'zato-test-mcp-odoo-db'
-Odoo_Network = 'zato-test-mcp-odoo-network'
+# The prefixes of the names of the containers and of the network of the suite
+Odoo_Container_Prefix    = 'zato-test-mcp-odoo'
+Odoo_DB_Container_Prefix = 'zato-test-mcp-odoo-db'
+Odoo_Network_Prefix      = 'zato-test-mcp-odoo-network'
+
+# The purpose of the host port that the Odoo container publishes
+Odoo_Port_Purpose = 'mcp-odoo'
 
 # The database the Odoo server initializes on first start
 Odoo_DB_Name = 'zato_test'
@@ -146,16 +151,25 @@ def zato_server() -> 'any_':
 
     # The Odoo server comes up first, with a database password of this run's own ..
     db_password = 'test.odoo.' + CryptoManager.generate_hex_string()
-    odoo_port = harness.find_free_port()
 
-    odoo_server = odoo_containers.start_odoo(
-        container_name=Odoo_Container,
-        db_container_name=Odoo_DB_Container,
-        network_name=Odoo_Network,
-        port=odoo_port,
-        db_name=Odoo_DB_Name,
-        db_password=db_password,
-    )
+    container = reserve_container_name(Odoo_Container_Prefix)
+    db_container = reserve_container_name(Odoo_DB_Container_Prefix)
+    network = reserve_network_name(Odoo_Network_Prefix)
+
+    def start(port:'int') -> 'OdooServer':
+        out = odoo_containers.start_odoo(
+            container_name=container.name,
+            db_container_name=db_container.name,
+            network_name=network.name,
+            port=port,
+            db_name=Odoo_DB_Name,
+            db_password=db_password,
+        )
+        return out
+
+    reserved = start_on_reserved_port(Odoo_Port_Purpose, start)
+
+    odoo_server:'OdooServer' = reserved.result
 
     try:
         # .. the partners the tests read go in right away ..
@@ -186,6 +200,10 @@ def zato_server() -> 'any_':
 
     finally:
         odoo_containers.stop_odoo(odoo_server)
+        reserved.reservation.release()
+        network.release()
+        db_container.release()
+        container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -199,11 +217,11 @@ def ollama() -> 'any_':
     if not ollama_containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    ollama_containers.ensure_ollama()
+    ollama_instance = ollama_containers.ensure_ollama()
     ollama_containers.ensure_model()
 
     out = {
-        'openai_url': ollama_containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': ollama_containers.Model_Name,
     }
 

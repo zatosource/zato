@@ -27,11 +27,11 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _IPC_Handled = frozenset({1, 2, 3, 5, 6})
 _ZDS_Handled = frozenset({1})
 
-# The system a DICOM study instance UID identifier carries and the prefix its value gets
+# The system a DICOM study instance UID identifier has and the prefix its value gets
 _Dicom_UID_System = 'urn:dicom:uid'
 _Dicom_UID_Prefix = 'urn:oid:'
 
@@ -90,7 +90,7 @@ def apply_ipc(accessor:'SegmentAccessor', context:'ConversionContext', service_r
 
 def apply_zds(accessor:'SegmentAccessor', context:'ConversionContext', service_request:'ServiceRequest') -> 'None':
     """ Applies ZDS - the quasi-standard imaging Z-segment - to the ServiceRequest its
-    order group produced. Its first field carries the DICOM study instance UID.
+    order group produced. Its first field contains the DICOM study instance UID.
     """
     uid_repetition = accessor.first(1)
     study_uid = component_value(uid_repetition, 1)

@@ -37,7 +37,7 @@ _Default_Chat_Expiry = 86400
 # ################################################################################################################################
 
 class _TestConfigManager:
-    """ Carries just what the wrapper reaches for on the real config manager.
+    """ Contains only what the wrapper reaches for on the real config manager.
     """
     def __init__(self, cache_api:'CacheAPI') -> 'None':
         self.cache_api = cache_api
@@ -47,7 +47,7 @@ class _TestConfigManager:
 # ################################################################################################################################
 
 class _TestParallelServer:
-    """ Carries just what the wrapper reaches for on the real parallel server.
+    """ Contains only what the wrapper reaches for on the real parallel server.
     """
     def __init__(self, cache_api:'CacheAPI') -> 'None':
         self.name = 'test-llm-server'
@@ -141,7 +141,7 @@ class TestLLMChat:
         response1 = wrapper.chat('First question', 'chat-123')
         assert response1['text'] == 'reply-1'
 
-        # .. second turn, which must carry the whole first turn along.
+        # .. second turn, which must include the whole first turn.
         llm_test_server.configure('/v1/chat/completions', reply_text='reply-2')
         response2 = wrapper.chat('Second question', 'chat-123')
         assert response2['text'] == 'reply-2'
@@ -153,7 +153,7 @@ class TestLLMChat:
             {'role': 'user', 'content': 'Second question'},
         ]
 
-        # The stored history holds both full turns
+        # The stored history contains both full turns
         store = ChatHistoryStore(cache_api, 'chat.history', _Default_Chat_Expiry)
         history = store.load('chat-123')
         assert history == [
@@ -163,7 +163,7 @@ class TestLLMChat:
             {'role': 'assistant', 'content': 'reply-2'},
         ]
 
-        # The key carries the configured expiry
+        # The key has the configured expiry
         redis_key = 'zato:cache:' + store.get_key('chat-123')
         ttl = cache_api.redis.ttl(redis_key)
         assert 0 < ttl <= _Default_Chat_Expiry
@@ -188,7 +188,7 @@ class TestLLMChat:
             {'role': 'user', 'content': 'question-4'},
         ]
 
-        # The store still holds all four turns
+        # The store still contains all four turns
         store = ChatHistoryStore(cache_api, 'chat.trim', _Default_Chat_Expiry)
         history = store.load('chat-trim')
         history_length = len(history)

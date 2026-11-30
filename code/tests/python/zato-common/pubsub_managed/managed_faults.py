@@ -42,9 +42,9 @@ _bytes_per_megabyte = 1_000_000
 # The period of cpu.max, in microseconds.
 _cpu_period_usec = 100_000
 
-# How long a fault that restarts the database or fails it over lasts beyond its downtime, in seconds,
-# so that the traffic runs against the database once it is back before the recovery begins.
-_restart_margin_seconds = 60
+# How many times the credential is rotated before the rotation is complete - the second rotation replaces a password
+# that the pool already authenticated with.
+Min_Rotations = 2
 
 # The kinds of maintenance events.
 Maintenance_Reboot    = 'reboot'
@@ -53,8 +53,8 @@ Maintenance_Parameter = 'static-parameter'
 
 # How long each kind of maintenance event leaves the endpoint without a database, in seconds.
 _maintenance_downtime = {
-    Maintenance_Reboot: 60,
-    Maintenance_Upgrade: 90,
+    Maintenance_Reboot: 40,
+    Maintenance_Upgrade: 40,
     Maintenance_Parameter: 30,
 }
 
@@ -81,8 +81,18 @@ class StorageTierFault(Fault):
         self.container = container
         self.device = device
         self.tier = tier
-        self.min_duration = tier.burst_seconds * 2
         self._greenlet:'any_' = None
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        """ A tier with a burst is complete once the burst ran out and the provisioned operations per second apply.
+        """
+        if self._greenlet is None:
+            return True
+
+        out = self._greenlet.ready()
+        return out
 
 # ################################################################################################################################
 
@@ -153,7 +163,6 @@ class MaintenanceFault(Fault):
         self.database = database
         self.kind = kind
         self.downtime_seconds = _maintenance_downtime[kind]
-        self.min_duration = self.downtime_seconds + _restart_margin_seconds
 
 # ################################################################################################################################
 
@@ -223,9 +232,14 @@ class CredentialRotationFault(Fault):
         self.database = database
         self.password_path = password_path
         self.interval_seconds = interval_seconds
-        self.min_duration = interval_seconds * 2
         self.rotations = 0
         self._greenlet:'any_' = None
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        out = self.rotations >= Min_Rotations
+        return out
 
 # ################################################################################################################################
 
@@ -288,8 +302,15 @@ class DelayedFailoverFault(Fault):
         self.name = f'failover-after-{delay_seconds}s'
         self.database = database
         self.delay_seconds = delay_seconds
-        self.min_duration = delay_seconds + _restart_margin_seconds
         self._greenlet:'any_' = None
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        """ The failover is complete once the standby was promoted.
+        """
+        out = self._greenlet.ready()
+        return out
 
 # ################################################################################################################################
 

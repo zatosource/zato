@@ -8,10 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # What a listener leaves behind for every frame it is handed - an acknowledgment on the wire and,
 # where the channel audits, a receipt with that acknowledgment filed next to it. The listener is driven
-# in-process over a fake socket, so no transport runs and the audit log is a SQLite file of the test's own.
-
-# stdlib
-import os
+# in-process over a fake socket, so no transport runs and the audit log is a PostgreSQL database of the test's own.
 
 # pytest
 import pytest
@@ -20,12 +17,15 @@ import pytest
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import AuditEvent, AuditLog, event_table
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import dispose_database_engine, get_database_engine
 from zato.common.hl7.mllp.reply import Unmatched_Object_Name
 from zato.common.hl7.mllp.router import HL7MessageRouter
 from zato.common.hl7.mllp.server import ConnectionContext, HL7MLLPServer
 from zato.common.hl7.mllp.settings import ListenerConfig, RouteSettings
+from zato.common.test.expected_records import expected_records
+from zato.common.test.zato_database import isolated_database_env
 from zato.common.typing_ import cast_
 
 from mllp_live_util import sample_adt_a01
@@ -59,24 +59,29 @@ _batch_with_one_message = (
     b'\rBTS|1'
 )
 
-# What the sender is told when its batch holds no message
+# What the sender is told when its batch contains no message
 _no_message_error_text = 'Batch contains no MSH segment'
+
+# The loggers that report a batch with no message, a batch that matched no channel and a refused sender,
+# and what they report
+_batch_logger_name      = 'zato.common.hl7.mllp.batch'
+_server_logger_name     = 'zato.common.hl7.mllp.server'
+_no_message_record      = 'contains no MSH segment'
+_unmatched_batch_record = 'No matching MLLP channel for batch'
+_refused_record         = f'Channel `{_channel_name}` refused a message'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 @pytest.fixture(autouse=True)
-def audit_db_env(tmp_path:'os.PathLike') -> 'any_':
-    """ Points the audit database at a SQLite file of this test's own.
+def audit_db_env() -> 'any_':
+    """ Points the Zato database at a new PostgreSQL database of this test's own.
     """
-    database_path = os.path.join(str(tmp_path), 'audit.db')
-    os.environ[AuditLogCtx.Env_Type] = AuditLogCtx.Type_SQLite
-    os.environ[AuditLogCtx.Env_Name] = database_path
-
-    yield database_path
-
-    del os.environ[AuditLogCtx.Env_Type]
-    del os.environ[AuditLogCtx.Env_Name]
+    with isolated_database_env() as env:
+        try:
+            yield env
+        finally:
+            dispose_database_engine()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -148,9 +153,9 @@ def _deliver(server:'HL7MLLPServer', router:'HL7MessageRouter', message:'bytes',
 def _get_events(event_type:'str') -> 'dictlist':
     """ Returns every audit event of one type, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.where(event_table.c.event_type == event_type)
     query = query.order_by(event_table.c.id)
 
@@ -168,12 +173,13 @@ def _get_events(event_type:'str') -> 'dictlist':
 class TestWhatABatchLeavesBehind:
 
     def test_a_batch_with_no_message_in_it_is_answered(self) -> 'None':
-        """ The sender waiting on an acknowledgment is told the batch holds nothing, rather than being
+        """ The sender waiting on an acknowledgment is told the batch contains nothing, rather than being
         left with a connection that goes quiet - with the reason, this channel returning errors.
         """
         server, router, callback = _new_server(RouteSettings(should_parse_on_input=False, should_return_errors=True))
 
-        fake_socket = _deliver(server, router, _batch_with_no_message)
+        with expected_records(_batch_logger_name, (_no_message_record,)):
+            fake_socket = _deliver(server, router, _batch_with_no_message)
 
         assert len(fake_socket.sent) == 1
 
@@ -206,7 +212,8 @@ class TestWhatABatchLeavesBehind:
         """
         server, router, callback = _new_server(RouteSettings(should_parse_on_input=False))
 
-        fake_socket = _deliver(server, router, _batch_with_one_message, is_routed=False)
+        with expected_records(_batch_logger_name, (_unmatched_batch_record,)):
+            fake_socket = _deliver(server, router, _batch_with_one_message, is_routed=False)
 
         reply = fake_socket.sent[0].decode('utf-8')
 
@@ -304,7 +311,9 @@ class TestWhatARefusedSenderLeavesBehind:
         assert matched_route is not None
 
         active_socket = cast_('any_', fake_socket)
-        server._on_sender_refused(active_socket, msh_line, message, matched_route, connection_context)
+
+        with expected_records(_server_logger_name, (_refused_record,)):
+            server._on_sender_refused(active_socket, msh_line, message, matched_route, connection_context)
 
         return fake_socket
 

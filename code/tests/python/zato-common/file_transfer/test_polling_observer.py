@@ -287,7 +287,7 @@ class GetOrderStatus(Service):
 # ################################################################################################################################
 
 def test_single_enmasse_file_as_matching_item() -> 'None':
-    """ When a directory holds one enmasse file only, the matching item the listener finds is that file itself
+    """ When a directory contains one enmasse file only, the matching item the listener finds is that file itself
     rather than a directory - the observer must still detect a symlink-swap update of it.
     """
     initial_content = '''channel_rest:

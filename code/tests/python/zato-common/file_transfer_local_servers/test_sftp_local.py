@@ -20,7 +20,7 @@ import pytest
 # Zato
 from zato.common.sftp_local import has_sshd, LocalSFTPServer
 from zato.common.util.local_server import is_accepting_connections, is_expected_process
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -89,7 +89,7 @@ class TestLocalSFTPServer:
     def test_start_login_and_stop(self, tmp_path:'Path') -> 'None':
 
         base_dir = str(tmp_path / 'sshd')
-        port = get_free_port()
+        port = find_free_port()
 
         server = LocalSFTPServer(base_dir, port)
         server.start()
@@ -126,7 +126,7 @@ class TestLocalSFTPServer:
     def test_another_process_stops_it_through_its_pid_file(self, tmp_path:'Path') -> 'None':
 
         base_dir = str(tmp_path / 'sshd')
-        port = get_free_port()
+        port = find_free_port()
 
         # One instance starts the server ..
         first = LocalSFTPServer(base_dir, port)
@@ -155,14 +155,14 @@ class TestLocalSFTPServer:
 
         base_dir = str(tmp_path / 'sshd')
 
-        server = LocalSFTPServer(base_dir, get_free_port())
+        server = LocalSFTPServer(base_dir, find_free_port())
         server.prepare()
 
         with open(server.client_key_path, encoding='utf8') as key_file:
             first_key = key_file.read()
 
         # A second preparation, e.g. on a different port, keeps the keys ..
-        server.port = get_free_port()
+        server.port = find_free_port()
         server.prepare()
 
         with open(server.client_key_path, encoding='utf8') as key_file:

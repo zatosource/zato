@@ -21,8 +21,9 @@ from traceback import format_exc
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import AuditEvent, AuditOutcome, AuditSource, event_body_table, event_table, get_audit_engine
-from zato.common.audit_log.common import AuditBody
+from zato.common.audit_log.api import AuditEvent, AuditOutcome, AuditSource, event_body_table, event_table
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.common import AuditBody, event_data
 from zato.common.audit_log.dedup import acquire_dedup_key, build_dedup_key, complete_dedup_key, release_dedup_key
 from zato.common.audit_log.request_context import Key_Payload, Key_Payload_Kind, Key_Redacted, Payload_Kind_Described
 from zato.common.hl7.audit import interpret_ack
@@ -130,7 +131,7 @@ _http_channel_actions = {
     AuditEvent.Request_Received: {'label': Resubmit_Label, 'service': 'zato.audit-log.http-channel.reprocess'},
 }
 
-# The sources whose events carry resubmit actions at all, each with its own catalog
+# The sources whose events have resubmit actions at all, each with its own catalog
 source_resubmit_actions = {
     AuditSource.MLLP_Channel: _mllp_channel_actions,
     AuditSource.MLLP_Outgoing: _mllp_outgoing_actions,
@@ -180,7 +181,7 @@ def run_once(action:'str', event_id:'int', payload:'str', cid:'str', actor:'str'
     """ Runs one single-row resubmit under a dedup key built from the action, the event and the
     payload. A failure releases the key and a success keeps it claimed for good.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
     dedup_key = build_dedup_key(action, event_id, payload)
 
     if not acquire_dedup_key(engine, dedup_key, cid, action, actor):
@@ -228,10 +229,10 @@ def load_event(event_id:'int', *, is_raw_payload:'bool'=False) -> 'StoredEvent':
         event_table.c.event_type,
         event_table.c.object_name,
         event_table.c.msg_id,
-        event_table.c.data,
+        event_data,
     ).where(event_table.c.id == event_id)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -252,7 +253,7 @@ def load_event(event_id:'int', *, is_raw_payload:'bool'=False) -> 'StoredEvent':
         try:
             details = loads(data)
         except ValueError:
-            raise ResubmitException(f'Audit event `{event_id}` does not carry JSON data')
+            raise ResubmitException(f'Audit event `{event_id}` has no JSON data')
     else:
         details = {}
 
@@ -292,7 +293,7 @@ def get_stored_payload(event:'StoredEvent') -> 'str':
     details = event.details
 
     if Key_Payload not in details:
-        raise ResubmitException(f'Audit event `{event.id}` does not carry a payload to resubmit')
+        raise ResubmitException(f'Audit event `{event.id}` has no payload to resubmit')
 
     # A body that was never text is recorded by what it says it is, a multipart upload being
     # recorded as what its encoder describes. Sending that back would POST the description.
@@ -528,7 +529,7 @@ def find_event_ids(resubmit_filter:'ResubmitFilter') -> 'intlist':
 
     statement = statement.order_by(event_table.c.id)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     out:'intlist' = []
 
@@ -564,7 +565,7 @@ def bulk_resubmit(
     out.is_dry_run = dry_run
     out.rows = []
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     event_ids = find_event_ids(resubmit_filter)
     out.total = len(event_ids)
@@ -575,7 +576,7 @@ def bulk_resubmit(
         row:'stranydict' = {'event_id': event_id, 'result': '', 'detail': ''}
         out.rows.append(row)
 
-        # A row whose event cannot be loaded, or carries nothing to send, is an error row of its own and
+        # A row whose event cannot be loaded, or has nothing to send, is an error row of its own and
         # the rest of the operation goes on - there is no key to release, as none was claimed for it yet
         try:
             event = load_event(event_id)

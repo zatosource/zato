@@ -42,7 +42,7 @@ _Propagation_Timeout = 30
 _Propagation_Poll_Interval = 1.0
 
 # An outgoing connection signs what it sends and verifies nothing on the way in, so the
-# definitions here carry no trust material and the server says as much when they are saved
+# definitions here have no trust material and the server says as much when they are saved
 _No_Trust_Material_Log = 'has neither trust anchors nor a peer certificate'
 
 # ################################################################################################################################
@@ -496,7 +496,7 @@ class TestSOAPOutconnEndToEnd:
 
     def test_mutual_tls_via_definition(
         self, logged_in_page:'Page', zato_dashboard:'anydict', soap_test_server_mtls:'any_') -> 'None':
-        """ An mTLS security definition attached to the connection carries the client certificate,
+        """ An mTLS security definition attached to the connection has the client certificate,
         its key and the CA to verify the endpoint against - the connection itself has no TLS
         material of its own and validation stays on, so the handshake only succeeds if the
         definition's material is what the connection presents and verifies with.
@@ -598,7 +598,7 @@ class TestSOAPOutconnEndToEnd:
         # .. with the WS-Addressing headers in place ..
         request_addressing = request['addressing']
         assert request_addressing.action == 'urn:ihe:iti:2007:ProvideAndRegisterDocumentSet-b'
-        assert request_addressing.message_id, 'The request should carry a MessageID'
+        assert request_addressing.message_id, 'The request should have a MessageID'
 
         # .. the reply relates back to the request's MessageID ..
         assert result['addressing']['relates_to'] == request_addressing.message_id

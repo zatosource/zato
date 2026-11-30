@@ -15,6 +15,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -74,7 +77,7 @@ _refusal_answer = ReceiverAnswer(SERVICE_UNAVAILABLE, _default_content_type, _de
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 
@@ -206,7 +209,7 @@ class RecordingReceiver:
 
         self._server = server
 
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, name=f'receiver-{self.port}', daemon=True)
         thread.start()
 
         self._thread = thread

@@ -2,7 +2,7 @@
 // Mapper kit - the review dialog.
 // One modal for every change that must never apply silently: auto-map
 // suggestions, field renames propagating into expressions and schema
-// re-import diffs. Each item carries its own checkbox for per-item
+// re-import diffs. Each item has its own checkbox for per-item
 // accept, a toggle-all button covers the bulk case, and nothing at
 // all happens on Cancel.
 
@@ -58,7 +58,7 @@
         var labelText = document.createElement('span');
         labelText.className = 'mapper-review-item-label';
 
-        // An item carries either a source-to-target pair, drawn with
+        // An item contains either a source-to-target pair, drawn with
         // an SVG arrow between the two, or one plain label.
         if (item.source !== undefined) {
             var sourceText = document.createElement('span');

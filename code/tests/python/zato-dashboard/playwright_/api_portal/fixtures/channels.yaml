@@ -40,3 +40,9 @@ channel_rest:
     data_format: json
     is_active: false
     should_include_in_openapi: true
+
+  - name: api.test.openapi.slow.reply
+    service: api.test.openapi.slow.reply
+    url_path: /api/test/openapi/slow/reply
+    data_format: json
+    should_include_in_openapi: true

@@ -8,7 +8,7 @@ var shared = {
         popoverMilliseconds: 4800,
 
         // Where floating surfaces attach - panels, context menus, popovers, drag ghosts.
-        // The dashboard leaves this alone and they land on the body, which carries the
+        // The dashboard leaves this alone and they land on the body, which has the
         // .rule-engine-ui scope class itself. A host page that embeds a component sets
         // this to an element carrying the scope class and its theme, so the surfaces
         // keep their styling outside the component's own container.

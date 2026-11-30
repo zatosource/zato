@@ -17,24 +17,27 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from logging import getLogger
 
 # SQLAlchemy
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, text, update
 
 # Zato
 from zato.common.analytics.api import get_analytics_engine, get_error_source, get_latency_bucket_index, get_status_class, \
     ErrorSource, Latency_Bucket_Count, usage_table, watermark_table
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.db_env.common import hour_period
+from zato.common.db_env.write_path import Mechanism, write_path
 from zato.common.json_internal import dumps, loads
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.engine import Connection
+    from sqlalchemy.engine import Connection, Engine
     from zato.common.typing_ import anytuple, intlist
 
     # Dummy assignments to satisfy type checkers
     Connection = Connection
+    Engine = Engine
     anytuple = anytuple
     intlist = intlist
 
@@ -57,6 +60,10 @@ Batch_Size = 100_000
 
 # The channel sources the rollup aggregates
 _channel_sources = (AuditSource.REST_Channel, AuditSource.SOAP_Channel)
+
+# The transaction-level advisory lock under which one rollup runs at a time
+_rollup_lock_key = 7_401_852_208_417
+_rollup_lock_statement = text('select pg_advisory_xact_lock(:key)')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -96,11 +103,36 @@ class _UsageState:
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _get_newest_settled_event_id(engine:'Engine') -> 'int':
+    """ Returns the highest event id of the audit log, at or below which no insert is still in progress.
+    """
+    table_name = engine.dialect.identifier_preparer.format_table(event_table)
+    lock_statement = text(f'LOCK TABLE {table_name} IN SHARE MODE')
+    max_statement = select(func.max(event_table.c.id))
+
+    # Each insert keeps the ROW EXCLUSIVE lock of the table from before it draws its id until its transaction ends,
+    # so the SHARE lock is granted only after every id drawn so far is committed or rolled back,
+    # and every id drawn after the release of the lock is higher than the one read here.
+    with engine.begin() as connection:
+        _ = connection.execute(lock_statement)
+        result = connection.execute(max_statement)
+        out = result.scalar()
+
+    # An empty table has no events to read
+    if out is None:
+        out = 0
+
+    return out
+
+# ################################################################################################################################
+
 def _load_new_events(last_event_id:'int') -> 'list':
     """ Reads the channel responses the analytics store has not aggregated yet, oldest first.
-    Responses are what the rollup runs on - they carry the caller, the HTTP status
+    Responses are what the rollup runs on - they include the caller, the HTTP status
     and the request duration, while request events know none of these yet.
     """
+    engine = get_database_engine()
+
     source_matches = event_table.c.source.in_(_channel_sources)
     event_type_matches = event_table.c.event_type == AuditEvent.Response_Sent
     newer_than_watermark = event_table.c.id > last_event_id
@@ -110,6 +142,12 @@ def _load_new_events(last_event_id:'int') -> 'list':
         event_type_matches,
         newer_than_watermark,
     )
+
+    # Concurrent transactions commit in any order, so the read stops at the highest id
+    # below which every event is committed, and an event above it is read by a later run.
+    newest_settled_id = _get_newest_settled_event_id(engine)
+    settled = event_table.c.id <= newest_settled_id
+    conditions = and_(conditions, settled)
 
     statement = select(
         event_table.c.id,
@@ -124,8 +162,6 @@ def _load_new_events(last_event_id:'int') -> 'list':
     statement = statement.where(conditions)
     statement = statement.order_by(event_table.c.id)
     statement = statement.limit(Batch_Size)
-
-    engine = get_audit_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -261,34 +297,28 @@ def _upsert_group(connection:'Connection', key:'anytuple', group:'_UsageState') 
 # ################################################################################################################################
 
 def _get_watermark(connection:'Connection') -> 'int':
-    """ Returns the id of the last audit event already aggregated, creating and locking
-    the watermark row on the way so overlapping runs serialize on it.
+    """ Returns the id of the last audit event already aggregated, creating the watermark row on the way,
+    under the advisory lock that serializes overlapping runs.
     """
-    select_statement = select(watermark_table.c.id, watermark_table.c.last_event_id)
+    # The advisory lock is taken first, so a second rollup started by an overlapping cron run waits here
+    # until this one commits ..
+    _ = connection.execute(_rollup_lock_statement, {'key': _rollup_lock_key})
 
-    result = connection.execute(select_statement)
-    row = result.fetchone()
+    # .. the watermark is read only under that lock, because a read before the lock is granted
+    # returns the watermark as it was before the commit of the other run ..
+    locked_statement = select(watermark_table.c.last_event_id)
 
-    # The very first run creates the watermark row ..
-    if not row:
+    result = connection.execute(locked_statement)
+    out = result.scalar()
+
+    # .. and the very first run creates the watermark row, which no other run can create in the meantime.
+    if out is None:
         insert_statement = watermark_table.insert()
         insert_statement = insert_statement.values(last_event_id=0)
         _ = connection.execute(insert_statement)
 
         out = 0
-        return out
 
-    row_id, last_event_id = row
-
-    # .. later runs write it back unchanged first - the no-op update acquires the SQLite
-    # write lock, so a second rollup started by an overlapping cron run waits here
-    # within the busy timeout until this one commits, then reads the advanced watermark.
-    update_statement = update(watermark_table)
-    update_statement = update_statement.where(watermark_table.c.id == row_id)
-    update_statement = update_statement.values(last_event_id=last_event_id)
-    _ = connection.execute(update_statement)
-
-    out = last_event_id
     return out
 
 # ################################################################################################################################
@@ -315,7 +345,7 @@ def run_rollup() -> 'RollupResult':
 
     analytics_engine = get_analytics_engine()
 
-    with analytics_engine.begin() as connection:
+    with write_path(Mechanism.Maintenance), analytics_engine.begin() as connection:
 
         # Find out where the previous run finished ..
         last_event_id = _get_watermark(connection)

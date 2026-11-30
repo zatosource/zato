@@ -16,7 +16,7 @@ from zato.common.odb.model import HTTPSOAP
 from zato.common.odb.query import http_soap, http_soap_list
 from zato.common.util.api import as_bool
 from zato.common.util.sql import elems_with_opaque, get_dict_with_opaque
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal.http_soap.alert_settings import alert_input, apply_list_defaults
 from zato.server.service.internal.http_soap.common import _BaseGet, _invocation_input, _retry_input
 from zato.server.service.internal.http_soap.delivery_settings import apply_delivery_list_defaults, delivery_input
@@ -35,7 +35,7 @@ class Get(_BaseGet):
     """
     name = 'zato.http-soap.get'
 
-    input = '-id', '-name'
+    input = Int('-id'), '-name'
 
     def handle(self):
         self.request.input.require_any('id', 'name')

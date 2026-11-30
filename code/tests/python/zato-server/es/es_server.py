@@ -17,6 +17,7 @@ from typing import NamedTuple
 
 # Elasticsearch
 from elasticsearch import Elasticsearch
+from zato.common.test.reservation import PortInUse, reserve_port
 from zato.common.typing_ import any_, cast_
 
 # ################################################################################################################################
@@ -25,6 +26,7 @@ from zato.common.typing_ import any_, cast_
 if 0:
     from subprocess import Popen
     from certificates import CertificatePaths
+    from zato.common.test.reservation import PortReservation
     from zato.common.typing_ import optional, stranydict
     any_ = any_
 
@@ -62,8 +64,11 @@ class ModuleCtx:
     # The heap is capped so the tests do not take half of the machine's memory
     Java_Opts = '-Xms512m -Xmx512m'
 
-    # How far apart the internal transport port is from the HTTP port of each instance
-    Transport_Port_Offset = 100
+    # The purpose under which the internal transport port of each instance is reserved
+    Transport_Port_Purpose = 'es-transport'
+
+    # What the server reports in its console output when a port that it binds is taken
+    Port_Taken_Error = b'Address already in use'
 
     # How long to wait for the server process to exit after it was told to stop
     Stop_Timeout = 60
@@ -79,16 +84,14 @@ class ESServer(NamedTuple):
     username: str
     password: str
     work_dir: str
+    transport_reservation: 'PortReservation'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _build_config_yaml(*, port:'int', data_dir:'str', logs_dir:'str', has_tls:'bool') -> 'str':
+def _build_config_yaml(*, port:'int', transport_port:'int', data_dir:'str', logs_dir:'str', has_tls:'bool') -> 'str':
     """ Builds the contents of elasticsearch.yml for one throwaway test instance.
     """
-    # The internal transport port must not clash with other instances either
-    transport_port = port + ModuleCtx.Transport_Port_Offset
-
     lines = [
         'cluster.name: zato-test-es',
         f'node.name: node-{port}',
@@ -211,6 +214,20 @@ def _wait_until_ready(server:'ESServer', ca_cert:'str') -> 'None':
 
 # ################################################################################################################################
 
+def _is_port_taken(process:'Popen', stdout_path:'str') -> 'bool':
+    """ Returns whether the server process exited because a port that it binds was taken.
+    """
+    if process.poll() is None:
+        return False
+
+    with open(stdout_path, 'rb') as stdout_file:
+        output = stdout_file.read()
+
+    out = ModuleCtx.Port_Taken_Error in output
+    return out
+
+# ################################################################################################################################
+
 def start_es(
     *,
     port:'int',
@@ -220,12 +237,14 @@ def start_es(
     ) -> 'ESServer':
     """ Starts an Elasticsearch instance from the distribution that Zato_Test_ElasticSearch_Dir points to,
     optionally one that requires TLS and authentication for all connections. Certificates and a password
-    are always given when needs_tls is True.
+    are always given when needs_tls is True. Raises PortInUse when the server could not bind its HTTP port
+    or its transport port.
     """
     es_home = os.environ[ModuleCtx.Env_Key_ES_Dir]
 
-    # Every instance gets its own writable directories so parallel instances never clash
+    # Every instance gets its own writable directories and its own transport port so parallel instances never clash
     work_dir = mkdtemp(prefix='zato-test-es-')
+    transport_reservation = reserve_port(ModuleCtx.Transport_Port_Purpose)
 
     config_dir = os.path.join(work_dir, 'config')
     data_dir = os.path.join(work_dir, 'data')
@@ -246,7 +265,8 @@ def start_es(
         for path in [cast_('any_', certificates).server_key, cast_('any_', certificates).server_cert, cast_('any_', certificates).ca_cert]:
             _ = copy2(path, certs_dir)
 
-    config_yaml = _build_config_yaml(port=port, data_dir=data_dir, logs_dir=logs_dir, has_tls=needs_tls)
+    config_yaml = _build_config_yaml(port=port, transport_port=transport_reservation.port, data_dir=data_dir,
+        logs_dir=logs_dir, has_tls=needs_tls)
     with open(os.path.join(config_dir, 'elasticsearch.yml'), 'w') as config_file:
         _ = config_file.write(config_yaml)
 
@@ -281,23 +301,35 @@ def start_es(
         username=username,
         password=password,
         work_dir=work_dir,
+        transport_reservation=transport_reservation,
     )
 
-    # Wait until the server accepts requests from the host
+    # Wait until the server accepts requests from the host ..
     ca_cert = certificates.ca_cert if certificates else ''
-    _wait_until_ready(out, ca_cert)
+
+    try:
+        _wait_until_ready(out, ca_cert)
+
+    # .. a server that exited because one of its ports was taken is started again on other ports by the caller.
+    except Exception:
+        if _is_port_taken(process, stdout_path):
+            transport_reservation.release()
+            rmtree(work_dir, ignore_errors=True)
+            raise PortInUse(f'Elasticsearch could not bind port {port} or {transport_reservation.port}') from None
+        raise
 
     return out
 
 # ################################################################################################################################
 
 def stop_es(server:'ESServer') -> 'None':
-    """ Stops an Elasticsearch instance and removes its working directory.
+    """ Stops an Elasticsearch instance, removes its working directory and releases its transport port.
     """
     server.process.terminate()
     _ = server.process.wait(timeout=ModuleCtx.Stop_Timeout)
 
     rmtree(server.work_dir, ignore_errors=True)
+    server.transport_reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

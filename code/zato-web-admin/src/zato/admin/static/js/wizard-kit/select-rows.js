@@ -10,7 +10,7 @@
 // How to use
 // ---------------------------------------------------------------
 //
-// The list itself is whatever element carries .wizard-select-list - a div
+// The list itself is whatever element has .wizard-select-list - a div
 // built by a micro-form or one already on the page. A row is appended by
 // handing over what goes into it and what to do once it is deleted:
 //

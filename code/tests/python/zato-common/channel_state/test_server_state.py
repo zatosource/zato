@@ -14,6 +14,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from zato.common.hl7.mllp.router import HL7MessageRouter
 from zato.common.hl7.mllp.server import ConnectionContext, HL7MLLPServer
 from zato.common.hl7.mllp.settings import ListenerConfig, RouteSettings
+from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -38,6 +39,10 @@ _peer_common_name = ''
 
 # Where the listener would bind if any of these tests started one
 _bind_address = '127.0.0.1:0'
+
+# The logger that reports a channel callback that raised an exception, and what it reports
+_reply_logger_name = 'zato.common.hl7.mllp.reply'
+_callback_error_record = 'Service callback error for message on channel `test`'
 
 # A well-formed admission
 _adt_a01 = (
@@ -129,7 +134,9 @@ class TestServerState:
             raise ValueError('The service failed')
 
         server = _new_server(callback)
-        fake_socket = _deliver(server, _adt_a01)
+
+        with expected_records(_reply_logger_name, (_callback_error_record,)):
+            fake_socket = _deliver(server, _adt_a01)
 
         # The sender got a negative acknowledgment that asks it to resend ..
         assert b'MSA|AR' in fake_socket.sent[0]
@@ -154,8 +161,9 @@ class TestServerState:
 
         server = _new_server(callback)
 
-        _ = _deliver(server, _adt_a01, control_id='MSG000010')
-        _ = _deliver(server, _adt_a01, control_id='MSG000011')
+        with expected_records(_reply_logger_name, (_callback_error_record,)):
+            _ = _deliver(server, _adt_a01, control_id='MSG000010')
+            _ = _deliver(server, _adt_a01, control_id='MSG000011')
 
         assert server.state.nack_streak == 2
 

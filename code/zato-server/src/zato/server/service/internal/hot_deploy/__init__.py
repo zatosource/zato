@@ -7,11 +7,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import fcntl
 import os
 import shutil
 from base64 import b64decode
 from dataclasses import dataclass
 from errno import ENOENT
+from tempfile import mkdtemp
 from time import sleep
 from traceback import format_exc
 
@@ -20,9 +22,12 @@ from zato.common.ext.bunch import Bunch
 
 # Zato
 from zato.common.typing_ import cast_
-from zato.common.util.api import import_module_from_path, is_python_file, is_archive_file, publish_file
-from zato.common.util.file_system import fs_safe_now
-from zato.common.util.open_ import open_w
+from zato.common.broker_message import HOT_DEPLOY
+from zato.common.exception import BadRequest
+from zato.common.util.api import import_module_from_path, is_python_file, is_archive_file
+from zato.common.util.file_system import fs_safe_now, get_file_digest
+from zato.common.util.import_graph import ImportGraph
+from zato.common.util.open_ import open_r, open_w
 from zato.common.util.python_ import import_module_by_path
 from zato.server.generic.api.outconn_sdk import extract_connector_classes, register_connector_type
 from zato.server.service import AsIs
@@ -31,6 +36,7 @@ from zato.server.service.internal import AdminService
 # ################################################################################################################################
 
 if 0:
+    from types import ModuleType
     from zato.common.typing_ import any_, anylist, anylistnone, commoniter, intlist, stranydict, strbytes, strlist, strset
     from zato.server.service.store import InRAMService
     strbytes = strbytes
@@ -40,6 +46,18 @@ if 0:
 
 MAX_BACKUPS = 1000
 _first_prefix = '0' * (len(str(MAX_BACKUPS)) - 1) # So it runs from, e.g.,  000 to 999
+
+# The file next to the backup directory whose lock the processes of a server hold in turn while each makes its backup,
+# because each process deletes the archives that it found in the directory before it made its own.
+_backup_lock_suffix = '.lock'
+
+# How long a process waits, in seconds, before it tries again to take the lock of the backup directory.
+_backup_lock_interval = 0.05
+
+# The directory of the work directory to which the modules of an archive are extracted, followed by the name of the archive,
+# and the temporary directory that each process extracts the archive to first.
+_archive_dir_prefix = 'archive-'
+_archive_staging_prefix = 'archive-staging-'
 
 # What an IDE plugin's connection test receives in reply.
 _msg_server_reached = 'OK, server reached'
@@ -69,11 +87,47 @@ class DeploymentCtx:
 # ################################################################################################################################
 # ################################################################################################################################
 
+class ModuleImportError(BadRequest):
+    """ Raised when a module that is being deployed cannot be imported, in which case nothing from it is deployed.
+    """
+    def __init__(self, cid:'str', file_name:'str', reason:'str', details:'str') -> 'None':
+        super().__init__(cid, f'Could not import module `{file_name}` -> {reason}', True)
+        self.details = details
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class Create(AdminService):
     """ Creates all the filesystem directories and files out of a deployment package stored in the ODB.
     """
-    input = '-payload', '-payload_name', '-is_startup'
+    changes_config = True
+    input = '-payload', '-payload_name', '-is_startup', '-is_relayed', '-is_importer'
     output = AsIs('-services_deployed'), '-zato_ide_deploy_create_response'
+
+# ################################################################################################################################
+
+    def is_config_change(self) -> 'bool':
+
+        # The raw request of a REST channel is the body as it was received, while the payload is parsed on every channel
+        payload = self.request.payload
+
+        # A request with nothing to deploy is a connection test from an IDE plugin, which changes no configuration ..
+        if 'payload_name' in payload:
+            payload_name = payload['payload_name']
+        else:
+            payload_name = ''
+
+        if not payload_name:
+            return False
+
+        # .. and a relayed deployment puts in effect in this process a file that the config process deployed already.
+        if 'is_relayed' in payload:
+            is_relayed = payload['is_relayed']
+        else:
+            is_relayed = False
+
+        out = not is_relayed
+        return out
 
 # ################################################################################################################################
 
@@ -159,35 +213,95 @@ class Create(AdminService):
         backup_history = self.server.hot_deploy_config.backup_history
         backup_format = self.server.hot_deploy_config.backup_format
 
-        # Safe to use as a directory name
-        fs_now = fs_safe_now()
+        lock_path = f'{backup_work_dir}{_backup_lock_suffix}'
 
-        # Store the last backup
-        self._backup_last(fs_now, current_work_dir, backup_format, last_backup_work_dir)
+        with open(lock_path, 'a') as lock_file:
 
-        # Now store the same thing in the linear log of backups
-        self._backup_linear_log(fs_now, current_work_dir, backup_format, backup_work_dir, backup_history)
+            # Only one process of the server makes its backup at a time ..
+            self._lock_backup(lock_file)
+
+            # .. the name is taken under the lock, so the archives of the processes keep their order ..
+            fs_now = fs_safe_now()
+
+            # .. store the last backup ..
+            self._backup_last(fs_now, current_work_dir, backup_format, last_backup_work_dir)
+
+            # .. and store the same thing in the linear log of backups.
+            self._backup_linear_log(fs_now, current_work_dir, backup_format, backup_work_dir, backup_history)
+
+# ################################################################################################################################
+
+    def _lock_backup(self, lock_file:'any_') -> 'None':
+        """ Waits until this process has the lock of the backup directory, which the closing of the file releases.
+        """
+        while True:
+            try:
+                fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sleep(_backup_lock_interval)
+            else:
+                return
+
+# ################################################################################################################################
+
+    def _get_import_roots(self) -> 'strlist':
+        """ Returns the directories whose Python files may import one another, the ones in sys.path first.
+        """
+        out:'strlist' = []
+        plain_directories:'strlist' = []
+
+        # A project contributes the directory that it adds to sys.path, while a plain directory contributes itself ..
+        for source in self.server.service_sources:
+            if isinstance(source, list):
+                for project in source:
+                    sys_path_entry = str(project.sys_path_entry)
+                    out.append(sys_path_entry)
+            else:
+                plain_directories.append(source)
+
+        # .. and so does the directory that files uploaded from an IDE are written to.
+        out.extend(plain_directories)
+        out.append(self.server.hot_deploy_config.pickup_dir)
+
+        return out
 
 # ################################################################################################################################
 
     def _redeploy_module_dependencies(self, file_name:'str') -> 'None':
 
-        # Reload the module so its newest contents is in sys path ..
-        mod_info = import_module_by_path(file_name)
+        # The import graph of every hot-deployment root of this server ..
+        roots = self._get_import_roots()
+        graph = ImportGraph.build(roots)
 
-        # .. we enter here if the reload succeeded ..
-        if mod_info:
+        # .. the module deployed is put in effect under each of its names ..
+        names = graph.get_module_names(file_name)
+        _ = import_module_by_path(file_name, names)
 
-            # .. get all the files with that are making use of this module ..
-            # .. which may mean both files with services or models ..
-            file_name_list = self.server.service_store.get_module_importers(mod_info.name)
+        # .. every module that imports it, directly or through other modules, follows the modules that it imports ..
+        importer_list = graph.get_ordered_importers(file_name)
+        service_store = self.server.service_store
 
-            # .. and redeploy all such files.
+        for importer in importer_list:
 
-            for item in file_name_list:
+            # .. a file with services or models is deployed again in this process, because every other process
+            # deploys the module from the event of its own deployment and then takes care of the importers in turn.
+            # The server invokes the deployment, because a service may not invoke itself ..
+            if service_store.has_objects_from_path(importer):
+                _ = self.server.invoke('zato.hot-deploy.create', {
+                    'payload_name': importer,
+                    'payload': '',
+                    'is_relayed': True,
+                    'is_importer': True,
+                })
 
-                # Publish the file to the broker
-                _ = publish_file(self.server.config_dispatcher, self.cid, item)
+            # .. and each one is put in effect under each of its names, so that the next ones import it as it is now.
+            importer_names = graph.get_module_names(importer)
+            _ = import_module_by_path(importer, importer_names)
+
+        if importer_list:
+            importer_count = len(importer_list)
+            suffix = 'module' if importer_count == 1 else 'modules'
+            self.logger.info('Reloaded %d %s importing `%s` -> %s', importer_count, suffix, file_name, importer_list)
 
 # ################################################################################################################################
 
@@ -203,35 +317,32 @@ class Create(AdminService):
         # .. extract unique names only ..
         model_name_list = {item.name for item in model_info_list}
 
-        # .. if we have deployed any models ..
-        if model_name_list:
-
-            # .. redeploy all the modules that depend on the one we have just deployed ..
-            self._redeploy_module_dependencies(model_file_name)
-
         # .. and return to the caller the list of models deployed.
         return model_name_list
 
 # ################################################################################################################################
 
-    def _deploy_sdk_connectors(self, current_work_dir:'str', file_name:'str') -> 'strlist':
+    def _import_module(self, current_work_dir:'str', file_name:'str') -> 'ModuleType':
+        """ Imports a module that is being deployed, or raises an exception that names the file and the reason.
+        """
+        try:
+            mod_info = import_module_from_path(file_name, current_work_dir)
+        except Exception as e:
+            reason = f'{e.__class__.__name__}: {e}'
+            raise ModuleImportError(self.cid, file_name, reason, format_exc()) from None
+
+        out = mod_info.module
+        return out
+
+# ################################################################################################################################
+
+    def _deploy_sdk_connectors(self, module:'ModuleType') -> 'strlist':
 
         # Our response to produce
         out:'strlist' = []
 
-        # Files that the service store ignores are not scanned for connectors either
-        if self.server.service_store._should_ignore_file(file_name, current_work_dir):
-            return out
-
-        # Import the module to look for connector classes inside ..
-        try:
-            mod_info = import_module_from_path(file_name, current_work_dir)
-        except Exception:
-            self.logger.warning('Could not import module `%s` to look for connectors, e:`%s`', file_name, format_exc())
-            return out
-
-        # .. collect all the connector classes defined in it ..
-        connector_classes = extract_connector_classes(mod_info.module)
+        # Collect all the connector classes defined in the module ..
+        connector_classes = extract_connector_classes(module)
 
         # .. and register each one with the config manager.
         for connector_class in connector_classes:
@@ -259,11 +370,8 @@ class Create(AdminService):
             # .. extract the ID of the deployed service ..
             service_id = self.server.service_store.impl_name_to_id[service.impl_name]
 
-            # .. append it for later use ..
+            # .. append it for later use.
             service_id_list.append(service_id)
-
-            # .. redeploy all the modules that depend on the one we have just deployed ..
-            self._redeploy_module_dependencies(service.source_code_info.path)
 
         # .. and return to the caller the list of IDs of all the services deployed.
         return service_id_list
@@ -275,16 +383,33 @@ class Create(AdminService):
         current_work_dir, # type: str
         payload,          # type: any_
         file_name,        # type: str
-        should_deploy_in_place # type: bool
+        should_deploy_in_place, # type: bool
+        is_importer,      # type: bool
     ) -> 'DeploymentCtx':
 
         if not should_deploy_in_place:
             with open(file_name, 'wb') as f:
                 _ = f.write(payload)
 
-        connector_type_list = self._deploy_sdk_connectors(current_work_dir, file_name)
+        # A file that the service store ignores is not imported, so it has no connectors either ..
+        if self.server.service_store._should_ignore_file(file_name, current_work_dir):
+            connector_type_list:'strlist' = []
+
+        # .. whereas any other one is imported before anything is deployed from it, so that a module
+        # that cannot be imported is refused as a whole.
+        else:
+            module = self._import_module(current_work_dir, file_name)
+            connector_type_list = self._deploy_sdk_connectors(module)
+
         model_name_list = self._deploy_models(current_work_dir, file_name)
         service_id_list = self._deploy_services(current_work_dir, file_name)
+
+        # A Python file is imported by other modules whether or not it defines services or models,
+        # and each of them is redeployed after it, so that they use its current version,
+        # unless the file is itself an importer, which the deployment of the module it imports takes care of.
+        if is_python_file(file_name):
+            if not is_importer:
+                self._redeploy_module_dependencies(file_name)
 
         ctx = DeploymentCtx()
         ctx.connector_type_list = connector_type_list
@@ -300,6 +425,7 @@ class Create(AdminService):
         self,
         payload,      # type: str
         payload_name, # type: str
+        is_importer,  # type: bool
     ) -> 'anylistnone':
         """ Deploy a package, either a plain Python file or an archive, and update
         the deployment status.
@@ -316,7 +442,7 @@ class Create(AdminService):
         file_name = os.path.join(work_dir, payload_name)
 
         # Deploy some objects of interest from the file ..
-        ctx = self._deploy_file(work_dir, payload, file_name, should_deploy_in_place)
+        ctx = self._deploy_file(work_dir, payload, file_name, should_deploy_in_place, is_importer)
 
         # We enter here if there were some connectors, models or services that we deployed ..
         if ctx.connector_type_list or ctx.model_name_list or ctx.service_name_list:
@@ -355,7 +481,13 @@ class Create(AdminService):
 
     def _deploy_user_conf(self, payload:'str', payload_name:'str') -> 'None':
 
-        data = b64decode(payload).decode('utf8')
+        # A relayed deployment contains the path of the file only
+        if payload:
+            data = b64decode(payload).decode('utf8')
+        else:
+            with open_r(payload_name) as f:
+                data = f.read()
+
         file_name = os.path.basename(payload_name)
 
         self.invoke('zato.pickup.on-update-user-conf', {
@@ -461,15 +593,71 @@ class Create(AdminService):
 
 # ################################################################################################################################
 
+    def _relay_deployment(self, payload_name:'str') -> 'None':
+        """ Sends the path of a deployed file to the other processes of the server, each of which deploys it from that path.
+        """
+        msg = {'action': HOT_DEPLOY.CREATE_SERVICE.value, 'payload_name': payload_name, 'payload': ''}
+        self.config_dispatcher.relay_only(msg)
+
+# ################################################################################################################################
+
     def _is_enmasse_file(self, payload_name:'str') -> 'bool':
         return 'enmasse' in payload_name and (payload_name.endswith('.yml') or payload_name.endswith('.yaml'))
 
 # ################################################################################################################################
 
-    def deploy_package(self, payload:'str', payload_name:'str') -> 'any_':
+    def _deploy_archive(self, payload_name:'str') -> 'intlist':
+        """ Extracts an archive to a directory of its own in the work directory and deploys each Python module in it.
+        """
+        current_work_dir = self.server.hot_deploy_config.current_work_dir
+        archive_name = os.path.basename(payload_name)
 
-        if is_archive_file(payload_name) or is_python_file(payload_name):
-            return self._deploy_package(payload, payload_name)
+        # The staging directory is outside the work directory, which the backups of other processes archive,
+        # and on the same file system, so that a module is moved into place in one step.
+        target_dir = os.path.join(current_work_dir, f'{_archive_dir_prefix}{archive_name}')
+        staging_dir = mkdtemp(prefix=_archive_staging_prefix, dir=os.path.dirname(current_work_dir))
+
+        # Each process of the server extracts the archive on its own ..
+        try:
+            shutil.unpack_archive(payload_name, staging_dir)
+
+            module_paths:'strlist' = []
+
+            for staging_root, _, file_names in os.walk(staging_dir):
+                for file_name in file_names:
+                    if is_python_file(file_name):
+
+                        staging_path = os.path.join(staging_root, file_name)
+                        relative_path = os.path.relpath(staging_path, staging_dir)
+                        module_path = os.path.join(target_dir, relative_path)
+
+                        os.makedirs(os.path.dirname(module_path), exist_ok=True)
+                        os.replace(staging_path, module_path)
+
+                        module_paths.append(module_path)
+        finally:
+            shutil.rmtree(staging_dir)
+
+        # .. and each module is deployed from where it now is.
+        out:'intlist' = []
+
+        for module_path in sorted(module_paths):
+            service_id_list = self._deploy_package('', module_path, False)
+
+            if service_id_list:
+                out.extend(service_id_list)
+
+        return out
+
+# ################################################################################################################################
+
+    def deploy_package(self, payload:'str', payload_name:'str', is_importer:'bool') -> 'any_':
+
+        if is_archive_file(payload_name):
+            return self._deploy_archive(payload_name)
+
+        elif is_python_file(payload_name):
+            return self._deploy_package(payload, payload_name, is_importer)
 
         elif self._is_enmasse_file(payload_name):
             self._deploy_enmasse(payload_name)
@@ -486,6 +674,12 @@ class Create(AdminService):
 
         payload = self.request.input.payload
         payload_name = self.request.input.payload_name
+
+        # A deployment that another process relayed is deployed in this process only
+        is_relayed = self.request.input.is_relayed
+
+        # A file deployed again because it imports a module that was just deployed
+        is_importer = self.request.input.is_importer
 
         # A request with nothing to deploy is a connection test from an IDE plugin,
         # so we confirm that we are reachable and return early.
@@ -506,6 +700,10 @@ class Create(AdminService):
         # TLS material is never deployed - the outgoing connections that read it are refreshed instead.
         if payload_name.endswith(_tls_material_suffix):
             self._reload_tls_material(payload_name)
+
+            if not is_relayed:
+                self._relay_deployment(payload_name)
+
             return
 
         is_external = internal_path not in payload_name
@@ -541,7 +739,29 @@ class Create(AdminService):
 
             try:
                 self.backup_current_work_dir()
-                services_deployed = self.deploy_package(payload, payload_name) or []
+
+                # The digest is read before the deployment, so a file that changes during it differs from the digest
+                # and the next deployment of the pickup directory deploys it again ..
+                file_digest = get_file_digest(payload_name)
+
+                try:
+                    services_deployed = self.deploy_package(payload, payload_name, is_importer) or []
+
+                except ModuleImportError as e:
+
+                    # A module that cannot be imported is passed over by the deployments of the pickup directory
+                    # until its contents change ..
+                    self.server.deployed_file_digests[payload_name] = file_digest
+
+                    # .. and the refusal is logged by the process that the file was deployed to,
+                    # while a relayed deployment leaves it to its caller.
+                    if not is_relayed:
+                        self.logger.error('%s\n%s', e.msg, e.details)
+
+                    raise
+
+                # .. which otherwise passes over the file, as this process has it in effect already.
+                self.server.deployed_file_digests[payload_name] = file_digest
 
                 # Go through all services deployed, check if any needs post-processing
                 # and if does, call the relevant function and clear the flag.
@@ -562,6 +782,11 @@ class Create(AdminService):
                 self._rebuild_mcp_tool_registries(services_deployed)
 
                 self.response.payload.services_deployed = services_deployed
+
+                # One enmasse import writes the ODB for every process and the reload that follows it brings the result
+                # to each of them, while every other file is deployed by each process from its path.
+                if not is_relayed and not self._is_enmasse_file(payload_name):
+                    self._relay_deployment(payload_name)
 
                 # An IDE plugin reads a confirmation rather than the list of what was deployed
                 if is_ide_upload:

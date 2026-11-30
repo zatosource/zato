@@ -149,7 +149,7 @@ def _send_stateless(handler:'MCPHandler', message:'anydict') -> 'MCPResponse':
 # ################################################################################################################################
 
 def _result_payload(response:'MCPResponse') -> 'anydict':
-    """ The service response a tools/call result carries.
+    """ The service response a tools/call result contains.
     """
     text = response.body['result']['content'][0]['text']
 

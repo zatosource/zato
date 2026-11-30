@@ -336,7 +336,7 @@ class MCPEndpointOriginValidation(TestCase):
         mcp_endpoint_module.check_origin = self._original_check_origin
 
     def test_request_without_origin_is_allowed(self) -> 'None':
-        """ A request that carries no Origin header (a non-browser MCP client)
+        """ A request that has no Origin header (a non-browser MCP client)
         is processed normally.
         """
 
@@ -676,7 +676,7 @@ class MCPEndpointWithoutCredentials(TestCase):
         self.assertEqual(endpoint.response.payload, '')
 
     def test_valid_session_without_credentials_is_rejected(self) -> 'None':
-        """ A ping that carries a valid session id is still rejected when nothing authenticated.
+        """ A ping that has a valid session id is still rejected when nothing authenticated.
         """
 
         server:'any_' = _MockServer()

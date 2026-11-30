@@ -27,15 +27,6 @@
             animation: zatoFadeIn 0.25s ease-in;
         }
 
-        /* ------------------------------------------------------------ */
-        /* Topic backend - AMQP rows                                     */
-        /* ------------------------------------------------------------ */
-
-        .zato-topic-amqp-row-create,
-        .zato-topic-amqp-row-edit {
-            display: none;
-        }
-
         /* The help badge must not contribute to the width of the narrow first column,
            so it is taken out of the layout flow and centered vertically in its cell. */
         .zato-topic-help-cell {
@@ -47,26 +38,6 @@
             left: 0;
             top: 50%;
             transform: translateY(-50%);
-        }
-
-        .zato-topic-backend-badge {
-            font-size: 0.8em;
-            font-weight: bold;
-            padding: 0.05rem 0.5rem;
-            border-radius: 10px;
-            white-space: nowrap;
-        }
-
-        .zato-topic-backend-badge-builtin {
-            background-color: rgba(9, 54, 213, 0.08);
-            color: #0936d5;
-            border: 1px solid rgba(9, 54, 213, 0.2);
-        }
-
-        .zato-topic-backend-badge-amqp {
-            background-color: rgba(255, 102, 0, 0.1);
-            color: #b35900;
-            border: 1px solid rgba(255, 102, 0, 0.25);
         }
     </style>
 {% endblock %}
@@ -99,7 +70,6 @@
             '_selection',
             'name',
 
-            '_backend',
             '_description',
             '_publishers',
             '_subscribers',
@@ -116,12 +86,6 @@
             'publisher_count',
 
             'subscriber_count',
-            'backend_type',
-            'amqp_outconn_name',
-
-            'amqp_exchange',
-            'amqp_routing_key',
-            'amqp_channel_name',
             'is_audit_log_active',
         ]
     }
@@ -151,7 +115,6 @@
                         <th>&nbsp;</th>
                         <th><a href="#">Name</a></th>
 
-                        <th style="text-align:center"><a href="#">Backend</a></th>
                         <th><a href="#">Description</a></th>
                         <th class='ignore' style="text-align:center"><a href="#">Publishers</a></th>
                         <th class='ignore' style="text-align:center"><a href="#">Subscribers</a></th>
@@ -168,12 +131,6 @@
 
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
                     </tr>
                 </thead>
 
@@ -185,13 +142,6 @@
                         <td class="impexp"><input type="checkbox" /></td>
                         <td>{{ item.name }}</td>
 
-                        <td style="text-align:center">
-                            {% if item.backend_type == 'amqp' %}
-                                <span class="zato-topic-backend-badge zato-topic-backend-badge-amqp">AMQP</span>
-                            {% else %}
-                                <span class="zato-topic-backend-badge zato-topic-backend-badge-builtin">Built-in</span>
-                            {% endif %}
-                        </td>
                         <td>{{ item.description|no_value_indicator }}</td>
                         <td class='ignore' style="text-align:center">{{ item.publisher_count }}</td>
                         <td class='ignore' style="text-align:center">{{ item.subscriber_count }}</td>
@@ -208,12 +158,6 @@
                         <td class='ignore'>{{ item.publisher_count }}</td>
 
                         <td class='ignore'>{{ item.subscriber_count }}</td>
-                        <td class='ignore'>{{ item.backend_type }}</td>
-                        <td class='ignore'>{{ item.amqp_outconn_name }}</td>
-
-                        <td class='ignore'>{{ item.amqp_exchange }}</td>
-                        <td class='ignore'>{{ item.amqp_routing_key }}</td>
-                        <td class='ignore'>{{ item.amqp_channel_name }}</td>
                         <td class='ignore'>{{ item.is_audit_log_active }}</td>
                     </tr>
                 {% endfor %}
@@ -250,26 +194,6 @@
                             <td style="vertical-align:middle"><label for="id_description">Description</label></td>
                             <td>{{ create_form.description }} </td>
                         </tr>
-                        <tr>
-                            <td style="vertical-align:middle"><label for="id_backend_type">Backend</label></td>
-                            <td>{{ create_form.backend_type }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-create">
-                            <td style="vertical-align:middle"><label for="id_amqp_outconn_name">Connection</label></td>
-                            <td>{{ create_form.amqp_outconn_name }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-create">
-                            <td style="vertical-align:middle"><label for="id_amqp_exchange">Exchange</label></td>
-                            <td>{{ create_form.amqp_exchange }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-create">
-                            <td style="vertical-align:middle"><label for="id_amqp_routing_key">Routing key</label></td>
-                            <td>{{ create_form.amqp_routing_key }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-create">
-                            <td style="vertical-align:middle"><label for="id_amqp_channel_name">Channel</label></td>
-                            <td>{{ create_form.amqp_channel_name }}</td>
-                        </tr>
 
                         <tr>
                             <td class="zato-topic-help-cell" style="text-align:left;vertical-align:middle">
@@ -297,6 +221,10 @@
                         <tr>
                             <td></td>
                             <td>
+                                <label for="id_edit-is_active">
+                                    Active
+                                    {{ edit_form.is_active }}
+                                </label>
                                 <label for="id_edit-is_audit_log_active">
                                     Audit log
                                     {{ edit_form.is_audit_log_active }}
@@ -306,26 +234,6 @@
                         <tr>
                             <td style="vertical-align:middle"><label for="id_edit-description">Description</label></td>
                             <td>{{ edit_form.description }} </td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle"><label for="id_edit-backend_type">Backend</label></td>
-                            <td>{{ edit_form.backend_type }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-edit">
-                            <td style="vertical-align:middle"><label for="id_edit-amqp_outconn_name">Connection</label></td>
-                            <td>{{ edit_form.amqp_outconn_name }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-edit">
-                            <td style="vertical-align:middle"><label for="id_edit-amqp_exchange">Exchange</label></td>
-                            <td>{{ edit_form.amqp_exchange }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-edit">
-                            <td style="vertical-align:middle"><label for="id_edit-amqp_routing_key">Routing key</label></td>
-                            <td>{{ edit_form.amqp_routing_key }}</td>
-                        </tr>
-                        <tr class="zato-topic-amqp-row-edit">
-                            <td style="vertical-align:middle"><label for="id_edit-amqp_channel_name">Channel</label></td>
-                            <td>{{ edit_form.amqp_channel_name }}</td>
                         </tr>
 
                         <tr>
@@ -338,7 +246,6 @@
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" name="edit-is_active" value="on" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>

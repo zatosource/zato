@@ -8,8 +8,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The throwaway certificates of the pub/sub database containers. A plain chain has one CA that issues the server
 # certificate directly. A bundle chain is arranged like the certificate bundle of Amazon RDS, in which the trust file
-# holds the roots and the intermediate CAs of all regions and the server presents only its own certificate.
-# A rotation chain is arranged like the Azure root certificates during a root rotation, in which the trust file holds
+# contains the roots and the intermediate CAs of all regions and the server presents only its own certificate.
+# A rotation chain is arranged like the Azure root certificates during a root rotation, in which the trust file contains
 # two roots and the server presents its certificate together with the intermediate CA that issued it.
 
 # stdlib
@@ -163,7 +163,7 @@ def generate_certificates(directory:'str', host_names:'strlist', client_name:'st
         trusted = [root_cert]
         presented:'certificatelist' = []
 
-    # .. a bundle chain issues it from an intermediate CA, which the trust file holds next to the root
+    # .. a bundle chain issues it from an intermediate CA, which the trust file contains next to the root
     # .. and to the root of another region ..
     elif chain == Chain_Bundle:
         other_root_cert, _ = _new_root(_other_region_root_name)
@@ -176,7 +176,7 @@ def generate_certificates(directory:'str', host_names:'strlist', client_name:'st
         presented = []
 
     # .. and a rotation chain issues it from an intermediate CA that the server presents itself,
-    # .. while the trust file holds the previous root and the current one.
+    # .. while the trust file contains the previous root and the current one.
     else:
         previous_root_cert, _ = _new_root(_previous_root_name)
         intermediate_key = _new_key()

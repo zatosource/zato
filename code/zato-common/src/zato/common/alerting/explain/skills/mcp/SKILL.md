@@ -46,7 +46,7 @@ gateway with it off has nothing for them to count. When the gateway has alert se
 differ from the defaults.
 
 Failures - the requests the measures counted, newest first, grouped by identical text, each group with a
-count, the first and last time, the tools called and the callers whose requests it holds. A row's text is
+count, the first and last time, the tools called and the callers whose requests it contains. A row's text is
 the error message of a failed call followed by the details the measures counted by in parentheses -
 `Unknown tool: get_orderz (error_code=-32601)`, `Response rejected (reject_kind=pii)`, `Response
 truncated (was_truncated=True, tokens_before=9000, tokens_after=4000)`, `Caller rate-limited
@@ -63,7 +63,7 @@ failures is not down.
 
 ## Failure modes to consider
 
-Backend failing - `Gateway_Failing` or `Error_Rate` fired and the rows carry the error texts of the
+Backend failing - `Gateway_Failing` or `Error_Rate` fired and the rows contain the error texts of the
 services or connections behind the tools - exceptions, timeouts, connection errors - across one or
 several tools. Name the tools. The gateway is fine, what it calls is not, and the Baseline says whether
 the successes have resumed.

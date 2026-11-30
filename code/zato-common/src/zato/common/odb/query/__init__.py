@@ -388,17 +388,17 @@ def _amqp_subtype_filter(query:'any_', column:'any_', subtype:'str') -> 'any_':
     marker = _amqp_stored_fragment({'subtype': subtype})
     marker = marker[1:-1]
 
-    # The key alone, for telling apart rows that carry no subtype at all
+    # The key alone, for telling apart rows that have no subtype at all
     key_marker = _amqp_stored_fragment('subtype')
 
     # The column is compared as text - the cast keeps the JSON column type
     # from serializing the comparison values themselves. Autoescape gives the LIKE pattern
-    # an explicit escape character, which keeps MySQL from treating the backslashes
-    # of the stored document as its default escape character.
+    # an explicit escape character, which keeps the backslashes of the stored document
+    # from being treated as a default escape character.
     column_as_text = sa_cast(column, Text)
 
     # Plain AMQP also covers connections that predate subtypes - their opaque attributes
-    # are either NULL or do not carry any subtype marker at all ..
+    # are either NULL or do not have any subtype marker at all ..
     if subtype == AMQP_Subtype_Plain:
         no_opaque_attrs = column.is_(None)
         no_subtype_marker = not_(column_as_text.contains(key_marker, autoescape=True))
@@ -862,6 +862,7 @@ def _pubsub_subscription(session):
         PubSubSubscription.push_type,
         PubSubSubscription.rest_push_endpoint_id,
         PubSubSubscription.push_service_name,
+        PubSubSubscription.push_batch_size,
         PubSubTopic.name.label('topic_name'),
         PubSubSubscriptionTopic.is_pub_enabled,
         PubSubSubscriptionTopic.is_delivery_enabled,

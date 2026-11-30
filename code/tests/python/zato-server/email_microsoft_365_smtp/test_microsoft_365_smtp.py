@@ -12,7 +12,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # and the store hands out the kind of connection the server type names.
 
 # stdlib
-import os
 from base64 import b64decode
 from contextlib import contextmanager
 from json import loads
@@ -20,20 +19,26 @@ from json import loads
 # pytest
 import pytest
 
+# O365
+from O365.connection import log as o365_connection_logger
+
 # SQLAlchemy
 from sqlalchemy import select
 
 # Zato
 from zato.common.api import EMAIL, SMTPMessage
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource, \
-     ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.ext.bunch import Bunch
+from zato.common.test.expected_records import expected_records
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.email import Microsoft365SMTPConnection, SMTPConnection, SMTPConnStore
+from zato.server.connection.email.smtp import logger as smtp_logger
 
 # Test support
 from chat_simulators import find_free_port
-from live_sql.env import database_env
 from teams_simulator import start_teams_server, TeamsGraphTestHandler
 
 # ################################################################################################################################
@@ -74,24 +79,14 @@ _pdf_content = b'%PDF-1.4 summary'
 # The cid a caller hands the send
 _cid = 'cid-microsoft-365-smtp-1'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 @contextmanager
-def audit_env(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database for the duration of a test.
+def audit_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database for the duration of a test.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################
@@ -137,11 +132,11 @@ def new_connection(
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     with engine.connect() as connection:
@@ -153,13 +148,12 @@ def _get_events() -> 'anylist':
 # ################################################################################################################################
 
 def test_a_send_reaches_the_mailbox_with_recipient_subject_and_body(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ What a send was given is what arrives at the Graph - the mailbox it goes out
     through, the recipient, the subject and the plain-text body.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server)
 
@@ -187,13 +181,12 @@ def test_a_send_reaches_the_mailbox_with_recipient_subject_and_body(
 # ################################################################################################################################
 
 def test_a_successful_send_writes_one_message_sent_event(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ A send that went through leaves the same message-sent row the generic
     SMTP connection leaves.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server)
 
@@ -223,12 +216,11 @@ def test_a_successful_send_writes_one_message_sent_event(
 # ################################################################################################################################
 
 def test_an_html_message_keeps_its_html_body(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ A message built as HTML arrives at the Graph with an HTML body.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server)
 
@@ -248,13 +240,12 @@ def test_an_html_message_keeps_its_html_body(
 # ################################################################################################################################
 
 def test_attachments_travel_inside_the_message_and_into_the_audit_log(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ An attachment goes out inside the Graph message itself and its bytes,
     as they went out, are what the audit log keeps.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server)
 
@@ -275,7 +266,7 @@ def test_attachments_travel_inside_the_message_and_into_the_audit_log(
         assert b64decode(attachments[0]['contentBytes']) == _pdf_content
 
         # The audit log keeps the same bytes
-        engine = get_audit_engine()
+        engine = get_database_engine()
         event = _get_events()[0]
 
         items = list_attachments(engine, event['id'])
@@ -287,14 +278,15 @@ def test_attachments_travel_inside_the_message_and_into_the_audit_log(
 
 # ################################################################################################################################
 
+@expected_records(o365_connection_logger.name)
+@expected_records(smtp_logger.name)
 def test_rejected_credentials_write_the_error_and_the_send_returns_false(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ A send the Graph's own token server refused is recorded with what stopped it,
     before the caller learns that nothing was sent.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server, secret='secret-that-does-not-match')
 
@@ -315,12 +307,11 @@ def test_rejected_credentials_write_the_error_and_the_send_returns_false(
 # ################################################################################################################################
 
 def test_the_flag_turned_off_writes_nothing(
-    tmp_path:'os.PathLike',
     graph_server:'str',
     ) -> 'None':
     """ A connection whose audit log is off sends and leaves no trace.
     """
-    with audit_env(tmp_path):
+    with audit_env():
 
         conn = new_connection(graph_server, is_audit_log_active=False)
 

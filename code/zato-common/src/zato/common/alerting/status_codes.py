@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The status codes an outgoing connection alerts on - the text a person types, `401, 403, 5xx`, parsed
-# into codes and classes, and the count of a connection's responses that carry one of them. The collector
+# into codes and classes, and the count of a connection's responses that have one of them. The collector
 # does not know the codes, it counts a connection's responses per code, and the sweep turns those counts
 # into the one number the Status_Codes rule reads, with the codes in force for that connection - its own
 # or the rule's default - right before the rule matches.
@@ -42,7 +42,7 @@ Last_Class_Digit = '5'
 # What the entries of the text are separated by
 Separator = ','
 
-# The key a fact carries the matching counts under - by code, e.g. {'401': 2, '503': 1}
+# The key a fact stores the matching counts under - by code, e.g. {'401': 2, '503': 1}
 Status_Code_Counts_Key = 'status_code_counts'
 
 # The keys of a fact the sweep derives from the counts
@@ -124,7 +124,7 @@ def is_matching(code:'str', codes:'strlist') -> 'bool':
 # ################################################################################################################################
 
 def count_matching(status_counts:'strintdict', codes:'strlist') -> 'strintdict':
-    """ The counts of the responses that carry one of the codes, by code - a response counted under `401`
+    """ The counts of the responses that have one of the codes, by code - a response counted under `401`
     is not counted again under `4xx`, because it is the codes that are matched, one per response.
     """
 

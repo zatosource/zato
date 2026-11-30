@@ -86,7 +86,7 @@ def update_imap_scheduler_fields(
     if service_name:
         opaque[_scheduler.Field_Service] = service_name
 
-    # .. the same applies to the invoke-with mode, which older jobs do not carry in their extra data ..
+    # .. the same applies to the invoke-with mode, which older jobs do not have in their extra data ..
     if invoke_with:
         opaque[_scheduler.Field_Invoke_With] = invoke_with
 

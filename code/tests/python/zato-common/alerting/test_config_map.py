@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -24,7 +23,8 @@ from zato.common.alerting import config_map
 from zato.common.alerting.collectors.common import Measure_Connection_Failures, Measure_Error_Rate, Measure_Latency, \
     Measure_SOAP_Faults, Measure_Status_Codes
 from zato.common.alerting.seed import ensure_alerting_definitions
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -57,19 +57,11 @@ _microsoft_ruleset = 'alerts_microsoft'
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -449,7 +441,7 @@ class TestRoundTripOverSeededRules:
         # The window arrives in seconds, five minutes out of the box
         assert values['window'] == 300
 
-        # The seeded rules carry the explain key on, so the Use LLM toggle reads on out of the box
+        # The seeded rules have the explain key on, so the Use LLM toggle reads on out of the box
         assert values['use_llm'] is True
 
 # ################################################################################################################################

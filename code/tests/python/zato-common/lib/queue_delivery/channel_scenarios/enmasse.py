@@ -50,7 +50,7 @@ _orders_backoff_multiplier = 1
 class EnmasseScenarios(ChannelScenarioBase):
 
     def _delivery_keys_of(self, item:'anydict') -> 'anydict':
-        """ The delivery keys an exported channel carries, and only those.
+        """ The delivery keys an exported channel has, and only those.
         """
         out = {}
 
@@ -141,7 +141,7 @@ class EnmasseScenarios(ChannelScenarioBase):
                 _queue.Field_Queue_Response: expected,
             }, key
 
-        # A channel whose service has the hook carries no static response
+        # A channel whose service has the hook has no static response
         assert self._delivery_keys_of(channels[self.conn(Channel_Hooked)]) == {
             _queue.Field_Use_Queue: True,
             _dlq.Field_Use_DLQ: False,

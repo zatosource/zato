@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # seeded with the four rules of the release before gaining the five new ones on upgrade.
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -29,7 +28,8 @@ from zato.common.alerting.seed import build_ruleset_document, ensure_alerting_de
 from zato.common.alerting.seed.rules_llm import llm_rules
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -53,7 +53,7 @@ engine_generator:TypeAlias = Generator[Engine, None, None]
 _ruleset_name = 'alerts_llm'
 _conn_name = 'support.assistant'
 
-# The nine rules the ruleset ships, with the defaults each one carries
+# The nine rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Connection_Down':        {'max_consecutive_failures': 3},
     'Slow_Completions':       {'warning_avg_duration_ms': 10000, 'error_avg_duration_ms': 15000, 'window_seconds': 300},
@@ -148,19 +148,11 @@ then
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -217,7 +209,7 @@ def _seed_old_llm_ruleset(backend:'RuleSQLBackend') -> 'RuleDefinitionRecord':
         author='test',
         comment='From before the completion and token rules',
     )
-    _ = backend.versions.publish(definition_id=out.id, version=out.current_version, actor='test')
+    _ = backend.versions.publish(definition_id=out.id, version=out.current_version)
 
     return out
 
@@ -244,7 +236,7 @@ class TestLLMRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all
+        # A rule that ships active has no switch at all
         for full_name, rule_document in documents.items():
             assert 'is_active' not in rule_document, full_name
 

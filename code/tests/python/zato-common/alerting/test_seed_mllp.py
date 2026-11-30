@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # nor an MLLP channel reached by the HTTP channel rules.
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -28,7 +27,8 @@ from zato.common.alerting.collectors import new_fact
 from zato.common.alerting.seed import ensure_alerting_definitions
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -54,7 +54,7 @@ _channels_ruleset_name = 'alerts_channels'
 _silent_full_name = 'alerts_mllp_channel_Channel_Silent'
 _channel_name = 'adt.intake'
 
-# The five rules the ruleset ships, with the defaults each one carries
+# The five rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Channel_Failing': {'max_consecutive_failures': 3},
     'Error_Rate':      {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -86,19 +86,11 @@ _channel_rule_measures = {
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -158,7 +150,7 @@ class TestMllpChannelRules:
 
         assert documents[_silent_full_name]['is_active'] is False
 
-        # A rule that ships active carries no switch at all - only the inactive one is marked
+        # A rule that ships active has no switch at all - only the inactive one is marked
         for full_name, rule_document in documents.items():
             if full_name != _silent_full_name:
                 assert 'is_active' not in rule_document, full_name

@@ -69,7 +69,7 @@ class EntityProperty:
 @dataclass(init=False)
 class NavigationProperty:
     """ One navigation property of an entity type - target is the V4 target type
-    or the V2 relationship name, whichever the document carries.
+    or the V2 relationship name, whichever the document contains.
     """
     name: 'str' = ''
     target: 'str' = ''
@@ -91,7 +91,7 @@ class EntityType:
 
 @dataclass(init=False)
 class EntitySet:
-    """ One entity set and the namespace-qualified name of the entity type it holds.
+    """ One entity set and the namespace-qualified name of the entity type it contains.
     """
     name: 'str' = ''
     entity_type: 'str' = ''
@@ -156,7 +156,7 @@ def _local_name(element:'any_') -> 'str':
 # ################################################################################################################################
 
 def _iter_children(element:'any_', local_name:'str') -> 'any_':
-    """ Yields the direct children of an element that carry the given local name,
+    """ Yields the direct children of an element that have the given local name,
     regardless of which EDMX namespace they are in.
     """
     for child in element:
@@ -187,7 +187,7 @@ def _parse_entity_type(element:'any_') -> 'EntityType':
         for property_ref in _iter_children(key_element, _element_property_ref):
             out.key.append(property_ref.get('Name'))
 
-    # Structural properties carry a type and nullability.
+    # Structural properties have a type and nullability.
     for property_element in _iter_children(element, _element_property):
         entity_property = EntityProperty()
         entity_property.name = property_element.get('Name')
@@ -291,7 +291,7 @@ def parse_metadata(data:'bytes') -> 'ServiceMetadata':
 
             child_name = _local_name(child)
 
-            # Entity types carry the keys, properties and navigations.
+            # Entity types have the keys, properties and navigations.
             if child_name == _element_entity_type:
                 entity_type = _parse_entity_type(child)
                 out.entity_types[entity_type.name] = entity_type

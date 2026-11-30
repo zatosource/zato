@@ -138,7 +138,7 @@ def test_the_switch_off_retries_a_direct_send_under_the_connections_policy() -> 
     client = get_client()
     receiver = get_receiver(Conn_Orders)
 
-    # The orders connection carries the retries, its switch goes off for this one test
+    # The orders connection has the retries, its switch goes off for this one test
     _ = edit_connection(client, _orders_conn, {_queue.Field_Use_Queue: False})
 
     try:

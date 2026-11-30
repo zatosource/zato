@@ -2,8 +2,11 @@
 .coverage_*
 .cr-session.sqlite
 .hypothesis
+/.lock
+/.tmp
 .vscode
 .zato-sftp-dev
+/links/
 code/.installed.cfg
 code/.lock
 code/.Python
@@ -43,6 +46,7 @@ code/sec-wall-trunk-src/*
 code/share/*
 code/src/*
 code/support-linux/bin/uvx
+code/tests/.pytest_*
 code/tmp
 code/util/extra/
 code/uv.lock
@@ -65,7 +69,6 @@ package-lock.json
 package.json
 pidfile
 vscode
-zato-rule-engine-dashboard.db
 *.egg-info*
 *.geany*
 *.pyc
@@ -92,9 +95,17 @@ zato-rule-engine-dashboard.db
 # Playwright
 .pytest_cache_playwright/
 
-# Where test-all remembers which target it stopped on
-.test-all-no-static-resume
-.test-all-resume
+# Where each multi-suite test target remembers which suite it stopped on
+.test-*-resume
+
+# Where each make goal records the stages and the tests that its next run resumes from
+.resume-state/
+
+# Where each set of make goals records the times at which its runs reached their milestones
+code/tests/.progress/
+
+# Where the standalone HL7 systems of the live tests record their state and keep their fetched artifacts
+.hl7-live/
 
 # Cosmic-ray mutation testing
 *.py.meta

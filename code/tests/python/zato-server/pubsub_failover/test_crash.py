@@ -16,7 +16,7 @@ from collections import Counter
 from failover import docker, read_audit_rows, read_audit_takeovers, read_generation, wait_until_up
 from workload import describe_copies, get_attempts_by_msg_id, get_count_mismatches, get_repeats_not_in_flight, Push_Batch_Size, \
     Topic_Name, wait_for_deliveries, Workload
-from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, is_postgresql_mode
+from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -24,6 +24,7 @@ from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, is_po
 if 0:
     from conftest import FailoverEnvironment
     from failover import ContainerServer
+    from zato.common.test.pubsub_database import PubSubDatabase
     from zato.common.typing_ import dictlist, strlist
 
 # ################################################################################################################################
@@ -35,7 +36,7 @@ logger = logging.getLogger('zato.test.pubsub_crash')
 # ################################################################################################################################
 
 # How long the clients publish before each kill and after the last restart, in seconds.
-_burst_seconds = 10
+_burst_seconds = 5
 
 # How many times the server is killed.
 _kill_count = 2
@@ -60,7 +61,7 @@ def _kill_and_restart(workload:'Workload', server:'ContainerServer') -> 'None':
 
 # ################################################################################################################################
 
-def _get_audit_deliveries(server:'ContainerServer', records:'dictlist', msg_ids:'strlist') -> 'tuple[int, strlist]':
+def _get_audit_deliveries(database:'PubSubDatabase', records:'dictlist', msg_ids:'strlist') -> 'tuple[int, strlist]':
     """ Compares the push deliveries that the receiver accepted with those that the audit log recorded,
     for the given messages. Returns how many accepted deliveries the audit log lacks, and each message
     that the audit log records more often than the receiver accepted it.
@@ -73,7 +74,7 @@ def _get_audit_deliveries(server:'ContainerServer', records:'dictlist', msg_ids:
         if record['status_code'] == _status_ok and record['msg_id'] in wanted:
             accepted[record['msg_id']] += 1
 
-    for row in read_audit_rows(server, _audit_delivered_query):
+    for row in read_audit_rows(database, _audit_delivered_query):
         if row[0] in wanted:
             audited[row[0]] += 1
 
@@ -119,12 +120,7 @@ def test_crash_during_bursts(crash_env:'FailoverEnvironment') -> 'None':
     receiver = env.receivers[Topic_Name]
     receiver.clear_output()
 
-    is_postgresql = is_postgresql_mode(env.database.mode)
-
-    if is_postgresql:
-        start_generation = read_generation(env.database)
-    else:
-        start_generation = 0
+    start_generation = read_generation(env.database)
 
     workload = Workload(env, [server])
     workload.start()
@@ -167,11 +163,10 @@ def test_crash_during_bursts(crash_env:'FailoverEnvironment') -> 'None':
     logger.info('Pushed %d, repeated %d', len(delivered), len(repeated))
     assert len(repeated) <= _kill_count * Push_Batch_Size, len(repeated)
 
-    # .. on PostgreSQL, a repeated copy carries a higher attempt number, as the attempts are recorded in the database ..
-    if is_postgresql:
-        for msg_id in repeated:
-            attempts = copies_by_msg_id[msg_id]
-            assert len(attempts) == len(set(attempts)), (msg_id, attempts)
+    # .. a repeated copy has a higher attempt number, as the attempts are recorded in the database ..
+    for msg_id in repeated:
+        attempts = copies_by_msg_id[msg_id]
+        assert len(attempts) == len(set(attempts)), (msg_id, attempts)
 
     # .. each repeated copy follows a first copy that was received before a kill, which the kill kept
     # .. from being acknowledged, and is itself received after that kill ..
@@ -179,21 +174,19 @@ def test_crash_during_bursts(crash_env:'FailoverEnvironment') -> 'None':
     not_in_flight = get_repeats_not_in_flight(records, workload.fault_windows)
     assert not not_in_flight, describe_copies(records, not_in_flight[:10], workload.fault_windows)
 
-    # .. on PostgreSQL, the audit log records each restart as a takeover from the generation before it ..
-    if is_postgresql:
+    # .. the audit log records each restart as a takeover from the generation before it ..
+    takeovers = read_audit_takeovers(env.database, start_generation)
+    expected_takeovers:'list[tuple[int, int]]' = []
 
-        takeovers = read_audit_takeovers(server, start_generation)
-        expected_takeovers:'list[tuple[int, int]]' = []
+    for kill_index in range(1, _kill_count + 1):
+        expected_generation = start_generation + kill_index
+        expected_takeovers.append((expected_generation - 1, expected_generation))
 
-        for kill_index in range(1, _kill_count + 1):
-            expected_generation = start_generation + kill_index
-            expected_takeovers.append((expected_generation - 1, expected_generation))
-
-        assert takeovers == expected_takeovers, takeovers
+    assert takeovers == expected_takeovers, takeovers
 
     # .. the audit log records each push that the receiver accepted as a delivery event of its own, a repeated one included,
     # .. except for those still in flight at a kill, whose number the report states ..
-    lost, surplus = _get_audit_deliveries(server, records, acknowledged)
+    lost, surplus = _get_audit_deliveries(env.database, records, acknowledged)
 
     logger.info('Audit delivery events lost %d in %d kills', lost, _kill_count)
     _write_audit_report(lost)

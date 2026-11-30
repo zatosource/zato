@@ -127,13 +127,21 @@ class FTPClient:
         # .. open the control connection ..
         _ = out.connect(self.host, self.port, timeout=_connect_timeout)
 
-        # .. log in with the connection's credentials - with FTP_TLS, this secures the control channel first ..
-        _ = out.login(self.username, self.password)
+        # .. a control connection that fails to log in or to secure its data connections is closed at once,
+        # .. otherwise it stays open, and so does the session of the server, until the object is garbage-collected ..
+        try:
 
-        # .. and with SSL on, the data connections are encrypted too.
-        if self.use_ssl:
-            tls_client = cast_('FTP_TLS', out)
-            _ = tls_client.prot_p()
+            # .. log in with the connection's credentials - with FTP_TLS, this secures the control channel first ..
+            _ = out.login(self.username, self.password)
+
+            # .. and with SSL on, the data connections are encrypted too.
+            if self.use_ssl:
+                tls_client = cast_('FTP_TLS', out)
+                _ = tls_client.prot_p()
+
+        except Exception:
+            out.close()
+            raise
 
         return out
 

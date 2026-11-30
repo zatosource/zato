@@ -15,7 +15,7 @@ _Sending_Facility     = 'ZATO_TEST'
 _Receiving_Application = 'RECV'
 _Receiving_Facility    = 'RECV_FACILITY'
 
-# The timestamp every message here carries. It is fixed rather than taken off the clock because
+# The timestamp every message here has. It is fixed rather than taken off the clock because
 # nothing about these tests depends on it, and a fixed one keeps a message reproducible.
 _Timestamp = '20260801120000'
 
@@ -30,10 +30,10 @@ _Processing_Id = 'P'
 Utf8_Encoding = 'UNICODE UTF-8'
 
 # The marker the send service replaces with a control id of its own, used where one invocation
-# sends several messages and each of them needs an id nothing else in the run carries.
+# sends several messages and each of them needs an id nothing else in the run has.
 Control_Id_Marker = '@control_id@'
 
-# How many observation segments the repeating-segments message carries - enough for the message to
+# How many observation segments the repeating-segments message contains - enough for the message to
 # be a realistic results report rather than a single reading
 _Observation_Count = 20
 

@@ -34,7 +34,7 @@ url.config = {
     translateScrollKey: 'translate-at',
     flowScrollKey: 'flow-at',
 
-    // What says that the answer was asked for, since a fragment carries words rather than
+    // What says that the answer was asked for, since a fragment contains words rather than
     // anything else
     answeredValue: '1',
 

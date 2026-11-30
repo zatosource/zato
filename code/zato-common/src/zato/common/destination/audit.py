@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # One row per delivery attempt to one destination. Every row shares the correlation id of the
 # message that came in, so the trail of one inbound message already shows everything it fanned
-# out to, and every row carries the payload it went out with, which is what makes a single
+# out to, and every row stores the payload it went out with, which is what makes a single
 # failed delivery repeatable on its own later.
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _type_by_source = {source: destination_type for destination_type, source in _sou
 
 # What repeating one delivery needs beyond the payload, by the type of connection it went through -
 # each option stored flat alongside the payload, at the default in force when the destination
-# does not carry it. This is the convention every producer of a resendable row follows.
+# does not have it. This is the convention every producer of a resendable row follows.
 _stored_options = {
     DestinationType.REST: {
         DestinationOption.Method: Default_Method,
@@ -132,7 +132,7 @@ def get_hop_entry(source:'str', connection:'str', details:'stranydict') -> 'Dest
 
     destination_type = _type_by_source[source]
 
-    # Whatever the row carries of what its type needs - a row recorded before an option existed
+    # Whatever the row has of what its type needs - a row recorded before an option existed
     # falls back to the default in force for it, the same as a destination not carrying it.
     options = {}
 

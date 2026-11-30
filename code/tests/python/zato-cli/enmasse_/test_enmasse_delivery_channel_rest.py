@@ -18,7 +18,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -28,7 +27,9 @@ from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.channel_rest import ChannelImporter
 from zato.cli.enmasse.util import channel_delivery_needs_update, FileWriter
 from zato.common.api import HTTP_SOAP
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, HTTPSOAP, SecurityBase, Service, SMTP
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, HTTPSOAP, SecurityBase, Service, SMTP
+from zato.common.test.config_database import config_database_engine
+from zato.common.test.direct_sql.seed import seed_config_objects
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -52,7 +53,7 @@ _dlq = HTTP_SOAP.DLQ
 _service_name = 'enmasse.delivery.channel.rest.service'
 
 # The first channel moves every delivery setting away from its default and answers with a JSON document,
-# the second carries none of the settings, the third answers with XML and the fourth with plain text spanning two lines
+# the second has none of the settings, the third answers with XML and the fourth with plain text spanning two lines
 _channel_name_1 = 'enmasse.delivery.channel.rest.1'
 _channel_name_2 = 'enmasse.delivery.channel.rest.2'
 _channel_name_3 = 'enmasse.delivery.channel.rest.3'
@@ -110,10 +111,8 @@ def yaml_config() -> 'stranydict':
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding the service the channels invoke.
+    """ A real ODB session over a new PostgreSQL database holding the service the channels invoke.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -123,20 +122,19 @@ def session() -> 'any_':
         SecurityBase.__table__,
         HTTPSOAP.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    service = Service(None, _service_name, True, 'enmasse.delivery.channel.rest.Service', False)
-    session.add(service)
+        service = Service(None, _service_name, True, 'enmasse.delivery.channel.rest.Service', False)
+        seed_config_objects(session, [service])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 

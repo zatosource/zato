@@ -12,7 +12,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # ruleset existed gaining it on upgrade.
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -30,7 +29,8 @@ from zato.common.alerting.seed import build_ruleset_document, ensure_alerting_de
 from zato.common.alerting.seed.rules_mllp import mllp_channel_rules, mllp_outgoing_rules
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -55,7 +55,7 @@ _ruleset_name = 'alerts_mllp_outgoing'
 _channel_ruleset_name = 'alerts_mllp_channel'
 _conn_name = 'lab.results'
 
-# The seven rules the ruleset ships, with the defaults each one carries
+# The seven rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Connection_Down':     {'max_consecutive_failures': 3},
     'Error_Rate':          {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -93,19 +93,11 @@ _other_sources = (AuditSource.MLLP_Channel, AuditSource.REST_Outgoing, AuditSour
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -154,7 +146,7 @@ def _seed_channel_ruleset_alone(backend:'RuleSQLBackend') -> 'RuleDefinitionReco
         author='test',
         comment='From before the outgoing MLLP rules',
     )
-    _ = backend.versions.publish(definition_id=out.id, version=out.current_version, actor='test')
+    _ = backend.versions.publish(definition_id=out.id, version=out.current_version)
 
     return out
 
@@ -181,7 +173,7 @@ class TestMllpOutgoingRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all
+        # A rule that ships active has no switch at all
         for full_name, rule_document in documents.items():
             assert 'is_active' not in rule_document, full_name
 

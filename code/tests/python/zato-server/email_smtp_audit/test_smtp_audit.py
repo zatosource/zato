@@ -19,11 +19,15 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import SMTPMessage
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.destination.constants import DestinationOption, DestinationType
 from zato.common.destination.coordinator import deliver_hop, new_context, PlannedHop
 from zato.common.destination.model import DestinationEntry
+from zato.common.test.expected_records import expected_records
+from zato.server.connection.email.smtp import logger as smtp_logger
 from zato.server.destination.hook import build_transports
 
 # Test support
@@ -33,10 +37,7 @@ from smtp_stub import new_smtp_connection, smtp_audit_env, Connection_Name, Rais
 # ################################################################################################################################
 
 if 0:
-    import os
     from zato.common.typing_ import any_, anylist
-
-    os = os
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,6 +58,9 @@ _txt_content = b'plain notes'
 # The cid a caller hands the send
 _cid = 'cid-smtp-audit-1'
 
+# The warning that the connection logs for a send that the raising transport refuses
+_refused_send_records = (Raised_Error,)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -73,11 +77,11 @@ def _new_message() -> 'SMTPMessage':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     with engine.connect() as connection:
@@ -88,10 +92,10 @@ def _get_events() -> 'anylist':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def test_a_successful_send_writes_one_message_sent_event(tmp_path:'os.PathLike') -> 'None':
+def test_a_successful_send_writes_one_message_sent_event() -> 'None':
     """ A send that went through leaves one row - the wire truth of what left the server.
     """
-    with smtp_audit_env(tmp_path):
+    with smtp_audit_env():
 
         conn = new_smtp_connection()
         result = conn.send(_new_message(), cid=_cid)
@@ -121,15 +125,15 @@ def test_a_successful_send_writes_one_message_sent_event(tmp_path:'os.PathLike')
 
 # ################################################################################################################################
 
-def test_the_sent_attachments_are_stored_as_they_went_out(tmp_path:'os.PathLike') -> 'None':
+def test_the_sent_attachments_are_stored_as_they_went_out() -> 'None':
     """ Each attachment of a sent message is stored with its bytes as they left the server.
     """
-    with smtp_audit_env(tmp_path):
+    with smtp_audit_env():
 
         conn = new_smtp_connection()
         _ = conn.send(_new_message(), cid=_cid)
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         event = _get_events()[0]
 
         items = list_attachments(engine, event['id'])
@@ -147,14 +151,16 @@ def test_the_sent_attachments_are_stored_as_they_went_out(tmp_path:'os.PathLike'
 
 # ################################################################################################################################
 
-def test_a_raising_transport_writes_the_error_and_the_send_still_returns_false(tmp_path:'os.PathLike') -> 'None':
+def test_a_raising_transport_writes_the_error_and_the_send_still_returns_false() -> 'None':
     """ A send the server refused is recorded with what stopped it, before the caller learns
     that nothing was sent.
     """
-    with smtp_audit_env(tmp_path):
+    with smtp_audit_env():
 
         conn = new_smtp_connection(transport_class=RaisingTransport)
-        result = conn.send(_new_message(), cid=_cid)
+
+        with expected_records(smtp_logger.name, _refused_send_records):
+            result = conn.send(_new_message(), cid=_cid)
 
         assert result is False
 
@@ -169,10 +175,10 @@ def test_a_raising_transport_writes_the_error_and_the_send_still_returns_false(t
 
 # ################################################################################################################################
 
-def test_the_flag_turned_off_writes_nothing(tmp_path:'os.PathLike') -> 'None':
+def test_the_flag_turned_off_writes_nothing() -> 'None':
     """ A connection whose audit log is off sends and leaves no trace.
     """
-    with smtp_audit_env(tmp_path):
+    with smtp_audit_env():
 
         conn = new_smtp_connection(is_audit_log_active=False)
         result = conn.send(_new_message(), cid=_cid)
@@ -207,11 +213,11 @@ class _ConnectionsStub:
 
 # ################################################################################################################################
 
-def test_a_hop_delivery_and_the_send_it_causes_share_one_cid(tmp_path:'os.PathLike') -> 'None':
+def test_a_hop_delivery_and_the_send_it_causes_share_one_cid() -> 'None':
     """ One delivery through the hop machinery leaves two rows - the hop's own request-sent
     row and the connection's message-sent row - and one cid ties them together.
     """
-    with smtp_audit_env(tmp_path):
+    with smtp_audit_env():
 
         connections = _ConnectionsStub()
 

@@ -18,7 +18,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many milliseconds one second holds - used when converting callback durations
+# How many milliseconds there are in one second - used when converting callback durations
 Ms_Per_Second = 1000
 
 # Per-message trace diagnostics - opt-in through the environment because they log

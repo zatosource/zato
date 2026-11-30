@@ -47,6 +47,9 @@ _evidence_file = tempfile.NamedTemporaryFile(prefix='zato_sched_evidence_', suff
 _evidence_path = _evidence_file.name
 _evidence_file.close()
 
+# The slow job is meant to exceed its maximum execution time, which the scheduler reports as a warning on each run
+conftest._scheduler.expected_records.append(f'Timed out name={_SLOW_TIMEOUT_NAME} ')
+
 # ################################################################################################################################
 # Register services to be deployed before server starts
 # ################################################################################################################################

@@ -113,7 +113,7 @@ class TestResponseRows:
         _assert_request_first(recorded)
         response = recorded[1]
 
-        # The test server answers a fault on 400 - the row carries the status and the code, and the raw envelope
+        # The test server answers a fault on 400 - the row has the status and the code, and the raw envelope
         assert response['outcome'] == AuditOutcome.Error
         assert response['status'] == '400 Bad Request'
         assert response['application_outcome'] == FaultCode.Receiver

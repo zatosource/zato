@@ -75,7 +75,7 @@ class Index(_Index):
 
         # Response shaping fields absent from the item - because the gateway predates them
         # or because a falsy value was filtered out on the way - render as their defaults,
-        # so the data table's hidden columns always carry definite values for the edit form.
+        # so the data table's hidden columns always have definite values for the edit form.
         for name, default_value in _shaping_display_defaults.items():
             if not hasattr(item, name):
                 setattr(item, name, default_value)
@@ -170,7 +170,7 @@ class _CreateEdit(CreateEdit):
                 input_dict[name] = _choice_field_defaults[name]
 
         # .. the PII validate checkbox is only ever absent along with its whole
-        # stage, in which case its documented default holds too ..
+        # stage, in which case its documented default applies too ..
         if not input_dict['safeguards_pii_enabled']:
             input_dict['safeguards_pii_validate'] = SafeguardConfig.pii_validate
 

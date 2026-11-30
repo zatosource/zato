@@ -19,12 +19,16 @@ from zato.common.const import SECRETS
 from zato.common.typing_ import cast_
 from zato.common.util.api import get_response_value, make_cid_public
 from zato.common.util.sql import search as sql_search
+from zato.common.worker_slot import is_config_process
 from zato.server.service import AsIs, Int, Service
 
 # ################################################################################################################################
 
 if 0:
     from zato.common.typing_ import anylist
+    from zato.server.config_runtime import ConfigRuntime
+
+    ConfigRuntime = ConfigRuntime
 
 # ################################################################################################################################
 
@@ -35,11 +39,14 @@ logger = logging.getLogger('zato_admin')
 success_code = 0
 success = '<error_code>{}</error_code>'.format(success_code)
 
-# The keys a listing never carries - the raw opaque column is among them because its JSON may hold a token of its own.
+# The keys a listing never includes - the raw opaque column is among them because its JSON may hold a token of its own.
 Listing_Secret_Keys = ('password', 'secret', 'static_token', 'private_key', GENERIC.ATTR_NAME)
 
 # A value starting with either of these is encrypted already and is stored as it is.
 Secret_Prefixes = (SECRETS.PREFIX, SECRETS.Encrypted_Indicator)
+
+# The functions of zato.server.invoker that change the configuration of the server
+_config_change_funcs = {'reload_config'}
 
 # ################################################################################################################################
 
@@ -167,7 +174,7 @@ class AdminService(Service):
 
     def strip_listing_secrets(self, items:'anylist') -> 'anylist':
         """ Removes every secret from the items of a listing and returns them as a list of dicts.
-        A listing never carries a secret, encrypted or not, because the browser must never receive it.
+        A listing never includes a secret, encrypted or not, because the browser must never receive it.
         """
         out:'anylist' = []
 
@@ -218,6 +225,10 @@ class ServerFunctionInvoker(AdminService):
 
     name = 'zato.server.invoker'
 
+    def is_config_change(self) -> 'bool':
+        out = self.request.raw['func_name'] in _config_change_funcs
+        return out
+
     def handle(self):
         func_name = self.request.raw['func_name']
         func = getattr(self.server, func_name)
@@ -250,6 +261,13 @@ class ServerFunctionInvoker(AdminService):
         elif func_name == 'get_bearer_token':
             from json import loads as json_loads
             security_id = self.request.raw.get('security_id', '')
+
+            # The Dashboard sends the ID as a string, and an empty one for a form that has not been saved yet
+            if security_id:
+                security_id = int(security_id)
+            else:
+                security_id = None
+
             raw_params_json = self.request.raw.get('raw_params_json', '')
             raw_params = json_loads(raw_params_json) if raw_params_json else None
             response = func(security_id, raw_params)
@@ -267,6 +285,24 @@ class ServerFunctionInvoker(AdminService):
             files = self.request.raw.get('files') or []
             is_full = bool(self.request.raw.get('is_full'))
             response = func(path, files, is_full)
+        elif func_name == 'reload_config':
+
+            # The worker loads the configuration database whether or not a step of the reload of the config process failed,
+            # and a failed reload of the config process is retried until one succeeds, while the caller receives the error.
+            if is_config_process():
+                config_runtime = cast_('ConfigRuntime', self.server.worker)
+
+                try:
+                    response = func()
+                except Exception:
+                    config_runtime.schedule_reload_retry()
+                    raise
+                else:
+                    config_runtime.cancel_reload_retry()
+                finally:
+                    config_runtime.request_worker_reload()
+            else:
+                response = func()
         else:
             response = func()
 
@@ -277,6 +313,7 @@ class ServerFunctionInvoker(AdminService):
 class ChangePasswordBase(AdminService):
     """ A base class for handling the changing of any of the ODB passwords.
     """
+    changes_config = True
     password_required = True
 
     input = 'password', Int('-id'), '-name', '-type_'

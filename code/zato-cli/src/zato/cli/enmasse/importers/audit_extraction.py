@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 class AuditExtractionImporter:
     """ A class that knows how to import attribute-extraction rule sets from YAML.
-    Each set is named after the channel or connection it applies to and holds
+    Each set is named after the channel or connection it applies to and contains
     the declarative rules extracting searchable attributes out of messages.
     """
 

@@ -7,16 +7,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import os
 from datetime import datetime, timezone
 
 # Zato
-from common import analytics_path_env
 from zato.common.analytics.api import get_analytics_engine, usage_table, Caller_Anonymous, Latency_Bucket_Count
 from zato.common.analytics.csv_export import channel_csv, consumer_csv, overview_csv
 from zato.common.analytics.query import get_channel, get_consumer, get_overview, period_to_ms, Range_Day
 from zato.common.audit_log.api import AuditSource
 from zato.common.json_internal import dumps
+from zato.common.test.direct_sql.seed import seed_rows
+from zato.common.test.zato_database import zato_database_engine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -85,7 +85,7 @@ def _insert_usage_row(
     latency_buckets = _seed_buckets(request_count)
     latency_buckets_json = dumps(latency_buckets)
 
-    insert_statement = usage_table.insert().values(
+    usage_row = dict(
         period=period,
         source=AuditSource.REST_Channel,
         channel=channel,
@@ -102,9 +102,7 @@ def _insert_usage_row(
     )
 
     engine = get_analytics_engine()
-
-    with engine.begin() as connection:
-        _ = connection.execute(insert_statement)
+    seed_rows(engine, [(usage_table, [usage_row])])
 
 # ################################################################################################################################
 
@@ -132,13 +130,11 @@ def _seed_store() -> 'None':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def test_analytics_views(tmp_path:'os.PathLike') -> 'None':
+def test_analytics_views() -> 'None':
     """ The read side of the analytics store - rankings, trends, the consumer page,
     the anonymous bucket and the CSV renderers, all over one seeded store.
     """
-    db_path = os.path.join(str(tmp_path), 'analytics.db')
-
-    with analytics_path_env(db_path):
+    with zato_database_engine():
 
         _seed_store()
 
@@ -174,7 +170,7 @@ def test_analytics_views(tmp_path:'os.PathLike') -> 'None':
         assert top_consumers[2]['name'] == Caller_Anonymous
         assert top_consumers[2]['request_count'] == 5
 
-        # .. each ranked row carries a sparkline spanning every hour of the window,
+        # .. each ranked row has a sparkline spanning every hour of the window,
         # with zeros for the hours the channel saw no traffic - the day window
         # of _now covers 25 hourly points, 2026-07-15T12 through 2026-07-16T12 ..
         expected_spark_a = [0] * 22 + [110, 25, 0]
@@ -231,13 +227,13 @@ def test_analytics_views(tmp_path:'os.PathLike') -> 'None':
         assert consumer_rows[1]['name'] == _channel_a
         assert consumer_rows[1]['request_count'] == 20
 
-        # .. each consumer carries its own error-source split ..
+        # .. each consumer has its own error-source split ..
         assert consumer_data['error_sources'] == {'auth': 0, 'rate_limit': 0, 'upstream': 0, 'gateway': 0}
 
         alice_data = get_consumer(_now, Range_Day, _caller_alice)
         assert alice_data['error_sources'] == {'auth': 10, 'rate_limit': 0, 'upstream': 0, 'gateway': 0}
 
-        # .. and the anonymous page holds only the requests that never authenticated.
+        # .. and the anonymous page contains only the requests that never authenticated.
         anonymous_data = get_consumer(_now, Range_Day, Caller_Anonymous)
 
         assert anonymous_data['totals']['request_count'] == 5
@@ -267,13 +263,11 @@ def test_analytics_views(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_analytics_views_empty_store(tmp_path:'os.PathLike') -> 'None':
+def test_analytics_views_empty_store() -> 'None':
     """ A fresh install has an empty store - every screen still answers, with zeros
     and empty tables, never with an error.
     """
-    db_path = os.path.join(str(tmp_path), 'analytics-empty.db')
-
-    with analytics_path_env(db_path):
+    with zato_database_engine():
 
         overview = get_overview(_now, Range_Day)
 

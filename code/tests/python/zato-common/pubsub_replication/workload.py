@@ -22,6 +22,7 @@ from gevent.lock import RLock
 from zato.common.api import PubSub
 from zato.common.crypto.api import CryptoManager
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.pubsub.sql.cleanup import PubSubCleanup
 from zato.common.typing_ import cast_
 from zato.server.base.parallel.delivery import PushDelivery
@@ -54,7 +55,7 @@ _retry_sleep = 0.1
 # What separates the msg_id at the start of a payload from the padding that follows it.
 _payload_separator = ':'
 
-# How many bits of randomness one hex digit of the padding holds.
+# How many bits of randomness one hex digit of the padding has.
 _bits_per_hex_digit = 4
 
 # How many messages one pull asks for, how long the partner waits after an empty pull, in seconds,
@@ -101,7 +102,7 @@ class _StubServer:
         self.config_manager = _StubConfigManager()
         self.workload = workload
 
-    def invoke(self, service_name:'str', payload:'any_', data_format:'strnone'=None) -> 'None':
+    def invoke(self, service_name:'str', payload:'any_', data_format:'strnone'=None, request_ctx:'any_'=None) -> 'None':
         msg_id = payload.split(_payload_separator, 1)[0]
         self.workload.on_pushed(msg_id)
         sleep(0)
@@ -115,7 +116,7 @@ class Workload:
 
     def __init__(self, label:'str', padding_size:'int'=0) -> 'None':
         self.label = label
-        self.backend = SQLPubSubBackend()
+        self.backend = SQLPubSubBackend(audit_log=new_test_audit_log())
 
         # Each payload is its msg_id, followed by random padding when the test needs large payloads.
         if padding_size:

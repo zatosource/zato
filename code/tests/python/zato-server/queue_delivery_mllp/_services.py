@@ -32,8 +32,7 @@ if 0:
 
 # The opaque attributes, which an edit that leaves them out would clear
 _opaque_fields = ('is_audit_log_active', 'should_log_messages', 'logging_level', 'max_msg_size', 'read_buffer_size',
-    'recv_timeout', 'start_seq', 'end_seq', 'max_wait_time', 'circuit_breaker_threshold_percent',
-    'circuit_breaker_window_seconds', 'circuit_breaker_reset_seconds', 'tls_cert_path', 'tls_key_path', 'tls_ca_path') + \
+    'recv_timeout', 'start_seq', 'end_seq', 'max_wait_time', 'tls_cert_path', 'tls_key_path', 'tls_ca_path') + \
     HTTP_SOAP.Retry.FieldList + HTTP_SOAP.Queue.FieldList + HTTP_SOAP.DLQ.FieldList
 
 # The columns of a generic connection an edit sends back as they are
@@ -61,7 +60,7 @@ Encoding_Characters = '^~\\&'
 # How MSH-7 is written
 _timestamp_format = '%Y%m%d%H%M%S'
 
-# The characters a field cannot carry as they are, and the escape sequence each becomes
+# The characters a field cannot contain as they are, and the escape sequence each becomes
 _escapes = (
     ('\\', '\\E\\'),
     ('|', '\\F\\'),
@@ -127,7 +126,7 @@ def build_message(document:'anydict', control_id:'str'='') -> 'str':
 # ################################################################################################################################
 
 def document_of_message(message_text:'str') -> 'anydict':
-    """ The document an ER7 message of the suite carries in its document segment.
+    """ The document an ER7 message of the suite contains in its document segment.
     """
     for segment in message_text.split(Segment_Separator):
 

@@ -2,7 +2,7 @@
 //
 // A file is sections of key and value pairs. A code list keeps every code under
 // the one section, a mapping set keeps one section per name the values come
-// from. Nothing here touches the page - it only says what a file holds, which is
+// from. Nothing here touches the page - it only says what a file contains, which is
 // what the editor reports while it is typed in and what the Translate column
 // answers from.
 //
@@ -281,7 +281,7 @@ parse.findTargetEntries = function(content, targetName, value) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Which sections hold the value and on which lines each of them holds it, which is what
+// Which sections hold the value and on which lines each of them has it, which is what
 // says whether a value is one that only one system knows or one that most of the file
 // agrees on. Sections that do not hold it are left out.
 parse.findValueSpread = function(content, value) {
@@ -304,7 +304,7 @@ parse.findValueSpread = function(content, value) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Every line of the table the key is written on. A table that has the same key twice holds
+// Every line of the table the key is written on. A table that has the same key twice has
 // it on two lines, and each of them is one line of its own, which is what says a file
 // repeats itself rather than hiding it.
 parse.findKeyEntries = function(section, key) {
@@ -326,7 +326,7 @@ parse.findKeyEntries = function(section, key) {
 // ////////////////////////////////////////////////////////////////////////
 
 // Read the other way round - the lines a value is held on rather than the value a key
-// holds, in the order of the keys they go under, so what comes back reads the same way
+// has, in the order of the keys they go under, so what comes back reads the same way
 // every time. Two lines under the same key stay two lines.
 parse.findEntries = function(section, value) {
 
@@ -361,7 +361,7 @@ parse.byKey = function(left, right) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The first value the file holds, which is what the Translate column starts from -
+// The first value the file contains, which is what the Translate column starts from -
 // the section it is under and the key it goes by. An empty file has neither.
 parse.getFirstEntry = function(content) {
 

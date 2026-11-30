@@ -1,4 +1,4 @@
-// Config files kit - the fields of the Translate column offer what the file holds.
+// Config files kit - the fields of the Translate column offer what the file contains.
 //
 // All of them are editable, so anything at all may be typed into them, and pressing one
 // opens what the file has to offer without a letter being typed first. What is
@@ -67,7 +67,7 @@ combo.attach = function(input, getItemList) {
     });
 
     // Pressing the field is enough to see everything it offers, no matter what it already
-    // holds - the arrow keys open it the same way, which the widget does itself
+    // contains - the arrow keys open it the same way, which the widget does itself
     $(input).on('click', function() {
         $(input).autocomplete('search', '');
     });
@@ -141,7 +141,7 @@ combo.getParsed = function() {
 // ////////////////////////////////////////////////////////////////////////
 
 // The tables a value can be looked up in, which are the ones holding values of their own -
-// a table that holds nothing but other tables has nothing to look up in it, and each of
+// a table that contains nothing but other tables has nothing to look up in it, and each of
 // those tables is offered under its own name anyway.
 combo.getSourceList = function() {
 

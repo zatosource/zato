@@ -55,11 +55,11 @@ _CA_Common_Name = 'Zato MLLP Language Test CA'
 # The name HAProxy's certificate is issued to, matching the address the clients connect to
 _Server_Common_Name = 'localhost'
 
-# The common name the Java client's certificate carries. The mTLS channel accepts exactly this
+# The common name the Java client's certificate has. The mTLS channel accepts exactly this
 # name, because the common name is the only part of the certificate that reaches the listener.
 Java_Client_Common_Name = 'zato-test-java-client'
 
-# The subject distinguished name the enmasse security definition holds, which is where the
+# The subject distinguished name the enmasse security definition contains, which is where the
 # channel takes the accepted common name from.
 Java_Client_Subject_DN = f'CN={Java_Client_Common_Name},O={_Organization_Name}'
 
@@ -185,7 +185,7 @@ def _sign(
     else:
         builder = builder.add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
 
-    # The server certificate carries the addresses it may be presented for
+    # The server certificate contains the addresses it may be presented for
     if extension:
         builder = builder.add_extension(extension, critical=False)
 
@@ -222,9 +222,9 @@ def generate_certificates(directory:'str') -> 'TestCertificates':
     java_store_password = CryptoManager.generate_hex_string(_Store_Password_Bits)
     password_bytes = java_store_password.encode('utf8')
 
-    # A Java keystore holds the key, the certificate and the chain together, protected by a password.
+    # A Java keystore stores the key, the certificate and the chain together, protected by a password.
     # What the client trusts is not kept here - it reads the authority out of the PEM file instead,
-    # because a PKCS12 written by anything other than keytool carries no trusted certificate entries.
+    # because a PKCS12 written by anything other than keytool has no trusted certificate entries.
     java_keystore = serialize_key_and_certificates(
         _Java_Keystore_Alias.encode('utf8'),
         client_key,

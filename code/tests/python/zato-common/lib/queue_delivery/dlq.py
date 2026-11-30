@@ -52,7 +52,7 @@ Forward_Sub_Key = 'zato.test.queue-delivery.forwarded'
 # ################################################################################################################################
 
 def get_dlq(client:'AdminClient', conn_name:'str') -> 'anydict':
-    """ What a connection's DLQ holds.
+    """ What a connection's DLQ contains.
     """
     request = {
         'conn_name': conn_name,
@@ -71,7 +71,7 @@ def wait_for_dlq_count(
     expected_count:'int',
     timeout:'float'=_default_wait_timeout_seconds,
     ) -> 'anydict':
-    """ Blocks until a connection's DLQ holds that many messages, then returns what it holds.
+    """ Blocks until a connection's DLQ contains that many messages, then returns what it contains.
     """
     deadline = time.monotonic() + timeout
 

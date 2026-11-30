@@ -70,7 +70,7 @@ def field_selector(name:'str', is_edit:'bool'=False) -> 'str':
 # ################################################################################################################################
 
 def row_selector(gateway_name:'str') -> 'str':
-    """ Where the gateway's row on the list page is - the name cell holds the name as an inline-edit link.
+    """ Where the gateway's row on the list page is - the name cell contains the name as an inline-edit link.
     """
     out = f'#data-table tbody tr:has(td a:text-is("{gateway_name}"))'
     return out
@@ -265,7 +265,7 @@ def open_picker_card(page:'Page', card_name:'str') -> 'None':
 # ################################################################################################################################
 
 def wait_for_available_badges(page:'Page', card_name:'str', minimum:'int') -> 'None':
-    """ Waits until the card's available zone holds at least this many badges.
+    """ Waits until the card's available zone contains at least this many badges.
     """
     action = _picker_action(card_name)
 
@@ -307,7 +307,7 @@ def remove_assigned_badge(page:'Page', card_name:'str', badge_name:'str') -> 'No
 # ################################################################################################################################
 
 def _get_badge_names(page:'Page', zone_kind:'str', card_name:'str') -> 'strlist':
-    """ The names of every badge one of the card's zones holds.
+    """ The names of every badge one of the card's zones contains.
     """
     action = _picker_action(card_name)
     badges = page.query_selector_all(f'#badge-zone-{zone_kind}-{action} .badge-zone-body .security-badge')
@@ -324,7 +324,7 @@ def _get_badge_names(page:'Page', zone_kind:'str', card_name:'str') -> 'strlist'
 # ################################################################################################################################
 
 def get_assigned_badge_names(page:'Page', card_name:'str') -> 'strlist':
-    """ The names of every badge the card's assigned zone holds.
+    """ The names of every badge the card's assigned zone contains.
     """
     out = _get_badge_names(page, 'assigned', card_name)
     return out
@@ -332,7 +332,7 @@ def get_assigned_badge_names(page:'Page', card_name:'str') -> 'strlist':
 # ################################################################################################################################
 
 def get_available_badge_names(page:'Page', card_name:'str') -> 'strlist':
-    """ The names of every badge the card's available zone holds.
+    """ The names of every badge the card's available zone contains.
     """
     out = _get_badge_names(page, 'available', card_name)
     return out
@@ -541,7 +541,7 @@ def set_multi_select(page:'Page', field_name:'str', values:'anylistnone', is_edi
 # ################################################################################################################################
 
 def get_multi_select_values(page:'Page', field_name:'str', is_edit:'bool'=False) -> 'any_':
-    """ What a Chosen multi-select currently holds.
+    """ What a Chosen multi-select currently contains.
     """
     selector = field_selector(field_name, is_edit)
     values = page.evaluate(f'$("{selector}").val()')

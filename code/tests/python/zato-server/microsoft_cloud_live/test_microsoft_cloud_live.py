@@ -173,7 +173,7 @@ class TestMicrosoftCloudDirectory:
         assert 'maria.garcia@example.com' in mails
         assert 'james.wilson@example.com' in mails
 
-        # Check that a user carries its full details ..
+        # Check that a user has its full details ..
         for user in users:
             if user['mail'] == 'maria.garcia@example.com':
                 assert user['display_name'] == 'Maria Garcia'
@@ -281,7 +281,7 @@ class TestMicrosoftCloudSecurity:
 
         client = self._get_client(zato_server)
 
-        # First, make a call so the connection holds a token ..
+        # First, make a call so the connection has a token ..
         result = client.invoke('test.microsoft.cloud.list-users', {
             'conn_name': _short_token_conn_name,
         })

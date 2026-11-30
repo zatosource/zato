@@ -31,6 +31,8 @@ import pytest  # noqa: E402
 
 # Zato
 from zato.common.test import kill_server_process, rand_string  # noqa: E402
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker  # noqa: E402
+from zato.common.test.zato_database import create_test_database, drop_test_database  # noqa: E402
 from zato.common.typing_ import cast_  # noqa: E402
 from zato.common.util.config import get_config_object, update_config_file  # noqa: E402
 
@@ -45,7 +47,7 @@ import keycloak_  # noqa: E402
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, tupnone
+    from zato.common.typing_ import any_, strlist, tupnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -69,6 +71,24 @@ def wire_log(request:'any_') -> 'any_':
     yield
 
     _diag.clear_current_test()
+
+# ################################################################################################################################
+
+def pytest_configure(config:'any_') -> 'None':
+    config.addinivalue_line('markers', 'expected_server_records(*fragments): server records the test provokes deliberately')
+
+# ################################################################################################################################
+
+@pytest.fixture(autouse=True)
+def expected_server_records(request:'any_') -> 'None':
+    """ Registers the fragments of the server records that the test provokes deliberately,
+    so the server output relays each such record with the expected marker.
+    """
+
+    marker = request.node.get_closest_marker('expected_server_records')
+
+    if marker:
+        _expected_server_records.extend(marker.args)
 
 # ################################################################################################################################
 
@@ -116,6 +136,9 @@ _quickstart_timeout     = 180
 _ping_poll_interval     = 0.5
 _listener_settle_seconds = 2
 
+# The thread that streams the output of the server keeps this name across restarts of the server
+_server_output_thread_name = 'zato-test-server-output'
+
 # How long the boot-time hot deploy of the fixture services plus the enmasse-created
 # gateways may need before the tool registries answer with the CRM tools
 _gateway_ready_timeout = 60
@@ -124,6 +147,9 @@ _gateway_poll_interval = 0.5
 _server_process   = None
 _listener_process = None
 _temp_directory   = None
+
+# Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
+_expected_server_records:'strlist' = []
 
 # Where the server's output is persisted, outside the temp dir so it survives teardown
 _server_log_path = os.path.join(tempfile.gettempdir(), 'zato_mcp_llm_live_server.log')
@@ -304,13 +330,17 @@ def _spawn_server(server_directory:'str', server_env:'any_', log_mode:'str') -> 
         for line in iter(stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time
+
+            if any(record in text for record in _expected_server_records):
+                text = f'{Expected_Record_Marker} {text}'
+
             print(f'[SERVER {elapsed:6.1f}s] {text}')
 
             # .. mirror to the persistent log file and flush so it is readable on timeout ..
             _ = server_log_file.write(f'[SERVER {elapsed:6.1f}s] {text}\n')
             server_log_file.flush()
 
-    stdout_thread = threading.Thread(target=_stream_server_output, daemon=True)
+    stdout_thread = threading.Thread(target=_stream_server_output, name=_server_output_thread_name, daemon=True)
     stdout_thread.start()
 
 # ################################################################################################################################
@@ -389,11 +419,11 @@ def ollama() -> 'any_':
     if not containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
     containers.ensure_model()
 
     out = {
-        'openai_url': containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': containers.Model_Name,
     }
 
@@ -430,7 +460,12 @@ def zato_server() -> 'any_':
     port = _find_free_port()
     _temp_directory = tempfile.mkdtemp(prefix='zato_mcp_llm_live_test_')
 
-    # Create a quickstart environment with a clean env,
+    # The environment receives a Zato database of its own, which the quickstart, the server, the listener
+    # and every enmasse command that this process runs use ..
+    database_env = create_test_database()
+    os.environ.update(database_env)
+
+    # .. create a quickstart environment with a clean env,
     # removing stale COVERAGE_PROCESS_START interference ..
     quickstart_env = os.environ.copy()
     _ = quickstart_env.pop('COVERAGE_PROCESS_START', None)
@@ -487,16 +522,11 @@ def zato_server() -> 'any_':
     server_env['Zato_Test_LLM_Marker_Dir'] = marker_directory
     server_env['Zato_MCP_Session_Reaper_Interval'] = str(_constants.Reaper_Interval_Seconds)
 
-    # Origin validation is on, so requests that carry an Origin header outside
+    # Origin validation is on, so requests that have an Origin header outside
     # a gateway's allowed list are refused - no test client sends one otherwise.
     server_env['Zato_MCP_Check_Origin'] = 'true'
 
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
-
-    # Point the audit log at a file inside the temp directory so the live server
-    # never writes into the real environment's audit database.
-    audit_db_path = os.path.join(_temp_directory, 'audit.db')
-    server_env['Zato_Audit_Log_DB_Name'] = audit_db_path
 
     _spawn_server(server_directory, server_env, 'w')
     print(f'[TIMING] server log: {_server_log_path}')
@@ -554,7 +584,7 @@ def zato_server() -> 'any_':
     def _restart_server() -> 'None':
         """ Stops the server process and starts it again with the same configuration,
         returning once the gateways answer. The kill matches every process whose
-        command line carries the temp directory, which includes the listener,
+        command line contains the temp directory, which includes the listener,
         so the listener stops first and starts anew once the server is back.
         """
 
@@ -581,7 +611,7 @@ def zato_server() -> 'any_':
         'server_directory': server_directory,
         'temp_directory': _temp_directory,
         'pickup_directory': pickup_directory,
-        'audit_db_path': audit_db_path,
+        'database_env': database_env,
         'marker_path': marker_path,
         'payload_path': payload_path,
         'hook_path': hook_path,
@@ -594,7 +624,7 @@ def zato_server() -> 'any_':
         'bearer_static_token': _constants.Bearer_Static_Token,
     }
 
-    # Teardown: stop the server and remove the temporary directory.
+    # Teardown: stop the server and remove the temporary directory ..
     _kill_server()
 
     if _temp_directory:
@@ -602,6 +632,12 @@ def zato_server() -> 'any_':
             shutil.rmtree(_temp_directory, ignore_errors=True)
 
     _temp_directory = None
+
+    # .. and remove the variables that selected the database together with the database.
+    for name in database_env:
+        del os.environ[name]
+
+    drop_test_database(database_env)
 
 # ################################################################################################################################
 # ################################################################################################################################

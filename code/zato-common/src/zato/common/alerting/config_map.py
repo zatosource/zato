@@ -323,7 +323,7 @@ def join_duration(count:'float', unit_name:'str') -> 'int':
 
 def read_number(documents:'stranydict', ruleset_name:'str', field:'stranydict') -> 'float | int | None':
     """ One number field's screen value, read from the first of its rules that still
-    holds the default - None when no rule does, e.g. after a person deleted the rule.
+    has the default - None when no rule does, e.g. after a person deleted the rule.
     """
 
     # Our response to produce
@@ -347,7 +347,7 @@ def read_number(documents:'stranydict', ruleset_name:'str', field:'stranydict') 
 # ################################################################################################################################
 
 def read_text(documents:'stranydict', ruleset_name:'str', field:'stranydict') -> 'str | None':
-    """ One text field's value, read from the first of its rules that still holds the default -
+    """ One text field's value, read from the first of its rules that still has the default -
     None when no rule does.
     """
 
@@ -510,7 +510,7 @@ def is_type_active(documents:'stranydict') -> 'bool':
 # ################################################################################################################################
 
 def write_number(documents:'stranydict', ruleset_name:'str', field:'stranydict', value:'float') -> 'bool':
-    """ Writes one number field into every rule of its type that holds the default,
+    """ Writes one number field into every rule of its type that has the default,
     in rule units. Returns whether anything actually changed.
     """
 
@@ -538,7 +538,7 @@ def write_number(documents:'stranydict', ruleset_name:'str', field:'stranydict',
 # ################################################################################################################################
 
 def write_text(documents:'stranydict', ruleset_name:'str', field:'stranydict', value:'str') -> 'bool':
-    """ Writes one text field into every rule of its type that holds the default.
+    """ Writes one text field into every rule of its type that has the default.
     Returns whether anything actually changed.
     """
 
@@ -585,7 +585,7 @@ def write_toggle(documents:'stranydict', ruleset_name:'str', field:'stranydict',
 
 def write_ruleset_toggle(documents:'stranydict', field:'stranydict', value:'bool') -> 'bool':
     """ Writes one ruleset toggle's key onto every rule of the type, so whichever rule
-    fires carries the type's answer. Returns whether anything actually changed.
+    fires has the type's answer. Returns whether anything actually changed.
     """
 
     # Our response to produce

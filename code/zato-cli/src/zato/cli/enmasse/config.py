@@ -186,7 +186,7 @@ class ModuleCtx:
     ObjectAlias = _object_alias
 
     # Top-level YAML keys with this prefix are definitions of custom connector types
-    # built with the Connector SDK, e.g. custom_crm holds definitions of the crm type.
+    # built with the Connector SDK, e.g. custom_crm contains definitions of the crm type.
     Custom_Key_Prefix = 'custom_'
 
     # The prefix that turns a custom connector's short type name into its full connection type,

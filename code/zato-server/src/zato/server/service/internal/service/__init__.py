@@ -17,7 +17,7 @@ from traceback import format_exc
 from uuid import uuid4
 
 # Zato
-from zato.common.api import EMAIL, HL7, HTTP_SOAP, query_parameters
+from zato.common.api import DATA_FORMAT, EMAIL, HL7, HTTP_SOAP, query_parameters
 from zato.common.broker_message import SERVICE
 from zato.common.const import ServiceConst
 from zato.common.exception import BadRequest, ZatoException
@@ -34,6 +34,12 @@ from zato.common.util.file_system import get_tmp_path
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
 from zato.server.service import Boolean, Integer, Service
 from zato.server.service.internal import AdminService
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -188,7 +194,7 @@ class GetByName(_Get):
 class GetByID(_Get):
     """ Returns a particular service by its ID.
     """
-    input = 'id'
+    input = Integer('id')
 
     def add_filter(self, query): # type: ignore
         return query.\
@@ -200,7 +206,8 @@ class GetByID(_Get):
 class Edit(AdminService):
     """ Updates a service.
     """
-    input = 'id', 'is_active', Integer('slow_threshold')
+    changes_config = True
+    input = Integer('id'), 'is_active', Integer('slow_threshold')
     output = '-id', '-name', '-impl_name', '-is_internal', Boolean('-may_be_deleted')
 
     def handle(self):
@@ -238,7 +245,8 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes a service.
     """
-    input = 'id',
+    changes_config = True
+    input = Integer('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
@@ -280,7 +288,7 @@ class Delete(AdminService):
 class GetChannelList(AdminService):
     """ Returns a list of channels of a given type through which the service is exposed.
     """
-    input = 'id', 'channel_type'
+    input = Integer('id'), 'channel_type'
     output = 'id', 'name'
 
     def handle(self):
@@ -316,7 +324,7 @@ class GetChannelList(AdminService):
         """ Returns the id and name of every HL7 MLLP channel routing to the service.
         """
 
-        # The input carries the service's id, the channel configs carry its name
+        # The input has the service's id, the channel configs have its name
         with closing(self.odb.session()) as session:
             service_name = session.query(ODBService.name).\
                 filter(ODBService.id == self.request.input.id).\
@@ -336,7 +344,7 @@ class GetChannelList(AdminService):
 class GetDeploymentInfoList(AdminService):
     """ Returns detailed information regarding the service's deployment status on each of the servers it's been deployed to.
     """
-    input = '-id', '-needs_details', Boolean('-include_internal')
+    input = Integer('-id'), '-needs_details', Boolean('-include_internal')
     output = 'server_id', 'server_name', 'service_id', 'service_name', 'fs_location', 'file_name', \
         Integer('line_number'), '-details'
 
@@ -500,6 +508,18 @@ class ServiceInvoker(Service):
 
 # ################################################################################################################################
 
+    def _parse_ide_json_payload(self, payload:'any_') -> 'any_':
+        """ Parses JSON text from the IDE into the object that a REST channel with JSON delivers to its service.
+        """
+        try:
+            out = loads(payload)
+        except ValueError as e:
+            raise BadRequest(self.cid, 'JSON payload could not be parsed -> {}'.format(e))
+
+        return out
+
+# ################################################################################################################################
+
     def _check_gateway_allowed(self, service_name):
         """ Checks whether the service is allowed for the current channel's gateway allow list.
         If the allow list is empty, all services are allowed.
@@ -553,6 +573,11 @@ class ServiceInvoker(Service):
 
             if ide_data_format == HL7.Const.Version.v2.id:
                 payload = self._parse_ide_hl7_payload(payload)
+
+            # JSON text from the IDE is parsed into the same object a REST channel with JSON delivers,
+            # an empty request having no text to parse.
+            elif ide_data_format == DATA_FORMAT.JSON and payload is not None:
+                payload = self._parse_ide_json_payload(payload)
 
             # A dictionary of headers that the target service may want to produce
             zato_response_headers_container = {}

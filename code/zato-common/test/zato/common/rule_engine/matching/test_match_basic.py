@@ -104,7 +104,7 @@ class TestMatchBasic(unittest.TestCase):
 # ################################################################################################################################
 
     def test_else_branch_application(self) -> 'None':
-        """ A non-match still carries the else actions for the caller to apply.
+        """ A non-match still includes the else actions for the caller to apply.
         """
 
         # A match applies the then actions, including a reference to input data ..

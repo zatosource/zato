@@ -79,13 +79,22 @@ class ChannelMLLPImporter(GenericConnectionImporter):
 
 # ################################################################################################################################
 
+    def get_listener_bounds(self, session:'SASession') -> 'anydict':
+        """ Returns the bounds that the listener of the server the session was opened for enforces on every channel.
+        """
+        server_dir = get_server_dir(session)
+
+        out = get_mllp_listener_bounds(server_dir)
+        return out
+
+# ################################################################################################################################
+
     def sync_definitions(self, conn_list:'anylist', session:'SASession') -> 'listtuple':
         """ Reads the listener's bounds from the server the session was opened for before any definition is
         judged against them. A server that cannot be reached fails the import - the bounds are the server's own
         and an import must not guess them from its own environment.
         """
-        server_dir = get_server_dir(session)
-        self.listener_config = listener_config_from_bounds(get_mllp_listener_bounds(server_dir))
+        self.listener_config = listener_config_from_bounds(self.get_listener_bounds(session))
 
         self._ensure_one_default(conn_list)
 
@@ -123,7 +132,7 @@ class ChannelMLLPImporter(GenericConnectionImporter):
 # ################################################################################################################################
 
     def _resolve_destinations(self, connection_def:'anydict') -> 'None':
-        """ A hand-written file holds a channel's destinations as a list of its own while a channel
+        """ A hand-written file contains a channel's destinations as a list of its own while a channel
         stores the JSON text the Dashboard writes, so what YAML says becomes that text - one stored
         form no matter which of the two wrote it. A list that could not be delivered to is refused
         here rather than after it has been written.

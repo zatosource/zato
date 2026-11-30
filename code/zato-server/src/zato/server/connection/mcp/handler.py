@@ -80,7 +80,7 @@ _message_protocol_version_mismatch = 'Protocol version mismatch'
 # ################################################################################################################################
 
 class DispatchResult(NamedTuple):
-    """ Carries a single JSON-RPC response body plus the ID of a session
+    """ Contains a single JSON-RPC response body plus the ID of a session
     created during dispatch (only initialize creates one, all other methods yield None)
     and the trace of what shaping did to a tools/call response (None for all other methods).
     """
@@ -312,7 +312,7 @@ class MCPHandler:
             # .. requests of the stateless revision are self-contained ..
             is_stateless = requested_version == stateless._protocol_version
 
-            # .. and so are server/discover probes, whatever version they carry ..
+            # .. and so are server/discover probes, whatever version they specify ..
             if method == stateless._method_discover:
                 is_stateless = True
 
@@ -346,7 +346,7 @@ class MCPHandler:
             # (otherwise _validate_session would have returned an error) ..
             session_is_valid = bool(session_id)
 
-            # .. a gated method without a valid session is a protocol error and must carry HTTP 400 ..
+            # .. a gated method without a valid session is a protocol error and must have HTTP 400 ..
             if method != _method_initialize:
                 if not session_is_valid:
 

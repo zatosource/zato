@@ -25,17 +25,17 @@
        reloads on its filters can apply several toggles in one visit to the menu */
     var active_on_close = null;
 
-    /* How many items a select holds before its menu grows a filter box */
+    /* How many items a select contains before its menu grows a filter box */
     var filter_threshold = 8;
 
     /* The class a trigger wears while its menu is up, and the one the keyboard's
-       active row carries */
+       active row has */
     var open_class = 'dashboard-select-trigger-open';
     var active_row_class = 'zato-dropdown-item-active';
 
     ns.select.activeRowClass = active_row_class;
 
-    /* What the All row of a multi-select carries as its value - no real item
+    /* What the All row of a multi-select has as its value - no real item
        has an empty one */
     var all_value = '';
 
@@ -118,7 +118,7 @@
             text_span.textContent = item.label;
             row.appendChild(text_span);
 
-            // A toggling row holds room for a checkmark after its text - the mark
+            // A toggling row reserves room for a checkmark after its text - the mark
             // itself appears only while the row is picked
             if (config.toggle_pick) {
                 var check_span = document.createElement('span');
@@ -198,7 +198,7 @@
                 fragment.appendChild(separator);
             }
 
-            // A group of one unnamed group carries no header at all
+            // A group of one unnamed group has no header at all
             if (group.group) {
                 var header = document.createElement('div');
                 header.className = 'zato-dropdown-header';
@@ -347,7 +347,7 @@
        other pick go.
        An optional `on_close` is fired once when the menu goes away, which is where
        a page that reloads on its filters applies what was toggled in one visit.
-       With tri_state: true on top of multi, every item carries one of three states and
+       With tri_state: true on top of multi, every item has one of three states and
        a click cycles it - unset to included to excluded and back to unset. The excluded
        picks start out as `excluded_values`, on_change receives (included, excluded),
        and a trigger whose picks amount to everything-but reads `except_label` and the
@@ -368,7 +368,7 @@
         var current_value = config.value;
         var current_values = config.values;
 
-        // Only a tri-state select holds excluded picks of its own
+        // Only a tri-state select has excluded picks of its own
         var current_excluded = [];
 
         if (tri_state) {

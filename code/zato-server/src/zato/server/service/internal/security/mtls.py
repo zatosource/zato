@@ -16,6 +16,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.odb.model import MTLSSecurity
 from zato.common.odb.query import mtls_list
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -28,7 +29,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The definition-specific details every definition may carry - they all travel as opaque attributes.
+# The definition-specific details every definition may have - they all travel as opaque attributes.
 _mtls_fields = (
 
     # Outgoing connections - paths to the PEM files mounted into the container.
@@ -63,6 +64,7 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new mTLS definition.
     """
+    changes_config = True
     input = 'name', 'is_active', *_mtls_fields
     output = 'id', 'name'
 
@@ -114,7 +116,8 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates an mTLS definition.
     """
-    input = 'name', 'is_active', '-id', *_mtls_fields
+    changes_config = True
+    input = 'name', 'is_active', Int('-id'), *_mtls_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -178,7 +181,8 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes an mTLS definition.
     """
-    input = 'id',
+    changes_config = True
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

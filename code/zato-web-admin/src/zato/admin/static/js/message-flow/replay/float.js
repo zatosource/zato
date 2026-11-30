@@ -260,7 +260,7 @@ replay.newChevron = function() {
 // /////////////////////////////////////////////////////////////////////////////
 
 // The grip, the fold-away control and the docked tab, and the drag that
-// carries the bar around the frame
+// moves the bar around the frame
 replay.buildFloat = function() {
     var state = replay.floatState;
     var bar = replay.bar();
@@ -299,7 +299,7 @@ replay.buildFloat = function() {
     });
 
     // The drag - the pointer picks the bar up by the grip or by any idle
-    // place on it, carries it in the frame's own coordinates and puts it
+    // place on it, moves it in the frame's own coordinates and puts it
     // down where it lets go
     var isDragging = false;
     var pointerOffsetX = 0;

@@ -21,6 +21,7 @@ import pytest
 # Zato
 from certificates import generate_certificates
 from live_sql.containers import start_postgresql, stop_container
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,13 +39,13 @@ if 0:
 
 class ModuleCtx:
 
-    # Host ports the containers listen on
-    PostgreSQL_Port     = 25432
-    PostgreSQL_SSL_Port = 25433
+    # Purposes of the host ports the containers listen on
+    PostgreSQL_Port_Purpose     = 'audit-log-postgresql'
+    PostgreSQL_SSL_Port_Purpose = 'audit-log-postgresql-ssl'
 
-    # Names of the containers so stale ones can be removed
-    PostgreSQL_Container     = 'zato-audit-log-test-postgresql'
-    PostgreSQL_SSL_Container = 'zato-audit-log-test-postgresql-ssl'
+    # Prefixes of the names of the containers so stale ones can be removed
+    PostgreSQL_Container_Prefix     = 'zato-audit-log-test-postgresql'
+    PostgreSQL_SSL_Container_Prefix = 'zato-audit-log-test-postgresql-ssl'
 
     # Database credentials shared by both containers
     Username = 'zato_audit_log'
@@ -80,17 +81,27 @@ def certificate_paths() -> 'certificatesgen':
 def postgresql_server() -> 'servergen':
     """ A plain PostgreSQL server started on demand in a container.
     """
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_Container,
-        port=ModuleCtx.PostgreSQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 
@@ -98,18 +109,28 @@ def postgresql_server() -> 'servergen':
 def postgresql_ssl_server(certificate_paths:'CertificatePaths') -> 'servergen':
     """ A PostgreSQL server that requires TLS for all TCP connections.
     """
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_SSL_Container,
-        port=ModuleCtx.PostgreSQL_SSL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=True,
-        certificates=certificate_paths,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_SSL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=True,
+            certificates=certificate_paths,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_SSL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

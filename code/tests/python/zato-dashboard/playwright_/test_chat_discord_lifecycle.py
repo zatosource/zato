@@ -127,7 +127,6 @@ def _open_edit_dialog(page:'Page', item_id:'str') -> 'None':
 def _submit_edit_form(page:'Page') -> 'None':
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=_Dialog_Timeout)
-    time.sleep(_Edit_Settle_Time)
 
 # ################################################################################################################################
 

@@ -171,7 +171,7 @@ class ResponseFilterInToolsList(TestCase):
         self.assertEqual(properties['response_filter']['type'], 'string')
 
     def test_disabled_gateway_says_nothing_of_response_filter(self) -> 'None':
-        """ Without agent filters, the schemas carry only the tools' own fields.
+        """ Without agent filters, the schemas contain only the tools' own fields.
         """
 
         handler = _make_handler(_invoke_invoices, {}, allow_agent_filters=False)

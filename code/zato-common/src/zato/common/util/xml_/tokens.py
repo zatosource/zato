@@ -37,7 +37,7 @@ def add_binary_security_token(security:'any_', keystore:'Keystore', token_type:'
     """
     token_id = new_id('X509-')
 
-    # A PKIPath token carries the entire chain, the X509v3 one just the leaf certificate.
+    # A PKIPath token contains the entire chain, the X509v3 one just the leaf certificate.
     if token_type == TokenType.PKIPath:
         token_bytes = build_pkipath(keystore.signing_certificate_chain)
     else:
@@ -95,7 +95,7 @@ def add_saml_token(security:'any_', assertion:'any_') -> 'str':
 
 def add_key_info_saml_reference(signature:'any_', assertion_id:'str') -> 'None':
     """ Appends the ds:KeyInfo that points a signature at a SAML assertion -
-    a SecurityTokenReference whose KeyIdentifier carries the assertion's ID,
+    a SecurityTokenReference whose KeyIdentifier contains the assertion's ID,
     per the SAML Token Profile 1.1.
     """
     key_info = etree.SubElement(signature, qname(NS.DS, 'KeyInfo'))
@@ -145,7 +145,7 @@ def extract_signer_chain(signature:'any_', security:'any_') -> 'certificate_list
     token_bytes = decode_base64(token.text or '')
     value_type = token.get('ValueType')
 
-    # A PKIPath token carries the whole chain, an X509v3 one just the leaf.
+    # A PKIPath token contains the whole chain, an X509v3 one just the leaf.
     if value_type == TokenType.PKIPath:
         out = parse_pkipath(token_bytes)
     else:
@@ -158,7 +158,7 @@ def extract_signer_chain(signature:'any_', security:'any_') -> 'certificate_list
 
 def _extract_saml_signer_chain(security:'any_', assertion_id:'str') -> 'certificate_list':
     """ Returns the signer's certificate out of a SAML assertion's holder-of-key
-    subject confirmation - the assertion vouches that whoever holds the matching
+    subject confirmation - the assertion vouches that whoever has the matching
     private key is the subject, so that certificate is what verifies the signature.
     """
     assertion = None
@@ -178,7 +178,7 @@ def _extract_saml_signer_chain(security:'any_', assertion_id:'str') -> 'certific
         certificate_element = confirmation.find(f'.//{qname(NS.DS, "X509Certificate")}')
 
     if certificate_element is None:
-        raise XMLSecurityException(f'SAML assertion `{assertion_id}` carries no signer certificate')
+        raise XMLSecurityException(f'SAML assertion `{assertion_id}` has no signer certificate')
 
     leaf = parse_x509v3(decode_base64(certificate_element.text or ''))
 

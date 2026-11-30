@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The contract smoke for the theming scheme: every generated theme file
-# carries the identical token set, no css outside css/themes/ holds a raw
+# has the identical token set, no css outside css/themes/ contains a raw
 # color, and the converter fails readably on broken input - so a new token
 # can never ship half-themed and a stray hardcoded color can never sneak
 # back in.
@@ -97,7 +97,7 @@ class TestGeneratedThemes(unittest.TestCase):
             with open(path) as css_file:
                 raw = color_pattern.findall(css_file.read())
 
-            self.assertEqual(raw, [], f'{name} holds raw colors: {raw}')
+            self.assertEqual(raw, [], f'{name} has raw colors: {raw}')
 
 # ################################################################################################################################
 # ################################################################################################################################

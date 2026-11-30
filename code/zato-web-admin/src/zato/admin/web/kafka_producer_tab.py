@@ -51,7 +51,7 @@ Timeout_Units = (
     ('minute', 60),
 )
 
-# The fields that carry a unit select, each with its units
+# The fields that have a unit select, each with its units
 unit_fields = {
     _producer.Field_Max_Message_Size: Size_Units,
     _producer.Field_Linger_Ms: Linger_Units,
@@ -197,7 +197,7 @@ def get_producer_fields(params:'any_', prefix:'str'='') -> 'stranydict':
 # ################################################################################################################################
 
 def fill_row(item:'any_') -> 'None':
-    """ Fills in the producer's fields a listed connection does not carry yet with their defaults
+    """ Fills in the producer's fields a listed connection does not have yet with their defaults
     and turns each stored number into a count and a unit, in place.
     """
     for name, default in _producer.Defaults.items():

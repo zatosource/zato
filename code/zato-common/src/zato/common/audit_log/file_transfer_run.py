@@ -18,9 +18,13 @@ from json import dumps, loads
 from sqlalchemy import and_, func, select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_body_table, event_table, get_audit_engine, AuditBody, \
-    AuditEvent, AuditOutcome, AuditSource
-from zato.common.audit_log.export.api import get_audit_export
+from zato.common.audit_log.api import event_attr_table, event_body_table, event_table, AuditBody, AuditEvent, AuditOutcome, \
+    AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.export.state import get_audit_export
+from zato.common.audit_log.payload import update_event_payload
+from zato.common.audit_log.writes import execute_audit_write, write_audit
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -28,13 +32,17 @@ from zato.common.util.api import utcnow
 
 if 0:
     from datetime import datetime
-    from zato.common.typing_ import anydict, anylist, dictlist, intnone, stranydict
+    from sqlalchemy.engine import Connection
+    from zato.common.typing_ import any_, anydict, anylist, dictlist, intnone, stranydict, strstrdict
     datetime = datetime
+    Connection = Connection
+    any_ = any_
     anydict = anydict
     anylist = anylist
     dictlist = dictlist
     intnone = intnone
     stranydict = stranydict
+    strstrdict = strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -49,6 +57,7 @@ Skip_Vanished          = 'vanished'
 Skip_Size_Changed      = 'size-changed'
 Skip_Mtime_Changed     = 'mtime-changed'
 Skip_Claimed_Elsewhere = 'claimed-elsewhere'
+Skip_Claim_Unconfirmed = 'claim-unconfirmed'
 Skip_Retry_Backoff     = 'retry-backoff'
 
 # The name of each skip reason, read in a table or on a chip.
@@ -62,6 +71,7 @@ Skip_Reason_Name = {
     Skip_Size_Changed:      'Size changed',
     Skip_Mtime_Changed:     'Modified',
     Skip_Claimed_Elsewhere: 'Claimed elsewhere',
+    Skip_Claim_Unconfirmed: 'Claim unconfirmed',
     Skip_Retry_Backoff:     'Retry backoff',
 }
 
@@ -76,6 +86,7 @@ Skip_Reason_Label = {
     Skip_Size_Changed:      'still being uploaded, size changed',
     Skip_Mtime_Changed:     'still being uploaded, modified',
     Skip_Claimed_Elsewhere: 'claimed by another consumer first',
+    Skip_Claim_Unconfirmed: 'claim not confirmed by the remote end',
     Skip_Retry_Backoff:     'waiting for its next attempt',
 }
 
@@ -193,20 +204,23 @@ def update_run_event(
     if duration_ms is not None:
         values['duration_ms'] = duration_ms
 
+    engine = get_database_engine()
+
+    # A new payload replaces the previous one of the run ..
     if data is not None:
-        values['data'] = dumps(data)
+        data_json = dumps(data)
+        _ = write_audit(engine, update_event_payload, event_id, values, data_json)
 
-    if not values:
-        return
+    # .. while an update of the other columns alone keeps it.
+    else:
+        if not values:
+            return
 
-    statement = event_table.update()
-    statement = statement.where(event_table.c.id == event_id)
-    statement = statement.values(**values)
+        statement = event_table.update()
+        statement = statement.where(event_table.c.id == event_id)
+        statement = statement.values(**values)
 
-    engine = get_audit_engine()
-
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
+        _ = execute_audit_write(engine, statement)
 
     # The collector sees the updated run as another record of the same event
     if export := get_audit_export():
@@ -214,22 +228,113 @@ def update_run_event(
 
 # ################################################################################################################################
 
-def write_run_ledger(event_id:'intnone', event_time:'datetime', records:'anylist') -> 'None':
-    """ Stores the first Run_Ledger_Max_Entries records as the run's ledger body.
+def _write_run_progress(connection:'Connection', payloads:'anylist') -> 'None':
+    """ Replaces the payload of each run's row, in the transaction of the connection.
+    """
+    for event_id, data_json in payloads:
+        update_event_payload(connection, event_id, {}, data_json)
+
+# ################################################################################################################################
+
+def write_run_progress(progress:'anylist') -> 'None':
+    """ Replaces the payloads of the rows of the given runs, (event_id, data) pairs, in one transaction,
+    with the data of each run as it is when the write is requested.
+    """
+
+    # The data is serialized before the transaction, which it shares with the writes of other callers ..
+    payloads = [(event_id, dumps(data)) for event_id, data in progress]
+
+    # .. and each run counts as one write towards the size of the commit.
+    engine = get_database_engine()
+    weight = len(payloads)
+
+    _ = write_audit(engine, _write_run_progress, payloads, weight=weight)
+
+    # The collector sees each updated run as another record of the same event
+    if export := get_audit_export():
+        for event_id, _ignored in payloads:
+            export.emit_row(engine, event_id)
+
+# ################################################################################################################################
+
+def build_ledger_body(records:'anylist') -> 'str':
+    """ The run's ledger body, the first Run_Ledger_Max_Entries records.
+    """
+    kept = records[:Run_Ledger_Max_Entries]
+
+    out = dumps(kept)
+    return out
+
+# ################################################################################################################################
+
+def _new_body_statement(event_id:'int', kind:'str', event_time:'datetime', data:'str') -> 'any_':
+    statement = event_body_table.insert()
+    statement = statement.values(event_id=event_id, kind=kind, event_time=event_time, data=data)
+
+    return statement
+
+# ################################################################################################################################
+
+def _close_run_event(
+    connection:'Connection',
+    event_id:'int',
+    values:'stranydict',
+    data_json:'str',
+    body_statements:'anylist',
+    ) -> 'None':
+    """ Stores a run's bodies and closes its row, in the transaction of the connection.
+    """
+    for statement in body_statements:
+        _ = connection.execute(statement)
+
+    update_event_payload(connection, event_id, values, data_json)
+
+# ################################################################################################################################
+
+def close_run_event(
+    event_id:'intnone',
+    *,
+    outcome:'str',
+    status:'str',
+    duration_ms:'int',
+    data:'stranydict',
+    event_time:'datetime',
+    bodies:'strstrdict',
+    ) -> 'None':
+    """ Closes a run's row with its outcome, status, duration and data, and stores its bodies, keyed by their kinds,
+    e.g. the ledger or the error, all in one transaction.
     """
     if event_id is None:
         return
 
-    kept = records[:Run_Ledger_Max_Entries]
-    data = dumps(kept)
+    values:'stranydict' = {
+        'outcome': outcome,
+        'status': status,
+        'duration_ms': duration_ms,
+    }
 
-    _write_body(event_id, AuditBody.Run_Ledger, event_time, data)
+    # The data and the bodies are prepared before the transaction, which they share with the writes of other callers.
+    data_json = dumps(data)
+    body_statements = [_new_body_statement(event_id, kind, event_time, body) for kind, body in bodies.items()]
+
+    engine = get_database_engine()
+    _ = write_audit(engine, _close_run_event, event_id, values, data_json, body_statements)
+
+    # The collector sees the closed run as another record of the same event
+    if export := get_audit_export():
+        export.emit_row(engine, event_id)
+
+# ################################################################################################################################
+
+def _write_bodies(connection:'Connection', statements:'anylist') -> 'None':
+    for statement in statements:
+        _ = connection.execute(statement)
 
 # ################################################################################################################################
 
 def write_run_exchanges(event_id:'intnone', event_time:'datetime', exchanges:'dictlist') -> 'None':
     """ Stores what the run said to the server as its request body and what the server
-    said back as its response body - one block per exchange on either side.
+    said back as its response body - one block per exchange on either side, both in one transaction.
     """
     if event_id is None:
         return
@@ -241,29 +346,13 @@ def write_run_exchanges(event_id:'intnone', event_time:'datetime', exchanges:'di
     commands = [exchange['command'] for exchange in exchanges]
     replies = [exchange['reply'] for exchange in exchanges]
 
-    _write_body(event_id, AuditBody.Request, event_time, Run_Exchange_Separator.join(commands))
-    _write_body(event_id, AuditBody.Response, event_time, Run_Exchange_Separator.join(replies))
+    statements = [
+        _new_body_statement(event_id, AuditBody.Request, event_time, Run_Exchange_Separator.join(commands)),
+        _new_body_statement(event_id, AuditBody.Response, event_time, Run_Exchange_Separator.join(replies)),
+    ]
 
-# ################################################################################################################################
-
-def write_run_error(event_id:'intnone', event_time:'datetime', error:'str') -> 'None':
-    """ Stores the traceback of a run as its error body.
-    """
-    if event_id is None:
-        return
-
-    _write_body(event_id, AuditBody.Error, event_time, error)
-
-# ################################################################################################################################
-
-def _write_body(event_id:'int', kind:'str', event_time:'datetime', data:'str') -> 'None':
-    statement = event_body_table.insert()
-    statement = statement.values(event_id=event_id, kind=kind, event_time=event_time, data=data)
-
-    engine = get_audit_engine()
-
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
+    engine = get_database_engine()
+    _ = write_audit(engine, _write_bodies, statements)
 
 # ################################################################################################################################
 
@@ -282,11 +371,11 @@ def load_attempt_memory(conn_name:'str', schedule_name:'str', since:'datetime') 
     is_remembered = event_table.c.event_type.in_(remembered_types)
     is_recent = event_table.c.event_time >= since
 
-    statement = select(event_table.c.event_type, event_table.c.event_time, event_table.c.data)
+    statement = select(event_table.c.event_type, event_table.c.event_time, event_data)
     statement = statement.where(and_(is_source, is_conn, is_remembered, is_recent))
     statement = statement.order_by(event_table.c.id)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -336,12 +425,12 @@ def find_seen_before(conn_name:'str', schedule_name:'str', checksum:'str', since
 
     newest_first = event_table.c.id.desc()
 
-    statement = select(event_table.c.id, event_table.c.event_time, event_table.c.data)
+    statement = select(event_table.c.id, event_table.c.event_time, event_data)
     statement = statement.select_from(attr_join)
     statement = statement.where(and_(is_source, is_conn, is_delivered, is_recent, is_checksum_attr, is_same_checksum))
     statement = statement.order_by(newest_first)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -382,7 +471,7 @@ def count_delivered_since(conn_name:'str', schedule_name:'str', since:'datetime'
     statement = statement.select_from(attr_join)
     statement = statement.where(and_(is_source, is_conn, is_delivered, is_recent, is_schedule_attr, is_same_schedule))
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -408,11 +497,11 @@ def find_running_runs(conn_name:'str', schedule_name:'str', server_name:'str') -
     is_running = event_table.c.outcome == AuditOutcome.Running
     is_server = event_table.c.server_name == server_name
 
-    statement = select(event_table.c.id, event_table.c.data)
+    statement = select(event_table.c.id, event_data)
     statement = statement.where(and_(is_source, is_conn, is_run, is_running, is_server))
     statement = statement.order_by(event_table.c.id)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -427,5 +516,6 @@ def find_running_runs(conn_name:'str', schedule_name:'str', server_name:'str') -
 
     return out
 
+# ################################################################################################################################
 # ################################################################################################################################
 # ################################################################################################################################

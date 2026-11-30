@@ -49,7 +49,7 @@ class Index(_Index):
         # The version select on the edit form is keyed by the channel's data format
         item.hl7_version = item.data_format
 
-        # What the channel's audit log link carries - the template adds it to the audit log page's URL.
+        # What the channel's audit log link includes - the template adds it to the audit log page's URL.
         object_name = quote(item.name)
         item.audit_log_query = f'source={AuditSource.REST_Channel}&object_name={object_name}'
 

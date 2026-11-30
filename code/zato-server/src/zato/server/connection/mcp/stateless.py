@@ -61,7 +61,7 @@ _meta_key_protocol_version = 'io.modelcontextprotocol/protocolVersion'
 # The _meta key naming the server in each result
 _meta_key_server_info = 'io.modelcontextprotocol/serverInfo'
 
-# The resultType marker every ordinary result carries
+# The resultType marker every ordinary result has
 _result_type_complete = 'complete'
 
 # How long clients may cache a tools/list response for, in milliseconds
@@ -99,7 +99,7 @@ def resolve_protocol_version(protocol_version_header:'strnone', message:'anydict
 # ################################################################################################################################
 
 def _decorate_result(handler:'MCPHandler', body:'stranydict') -> 'None':
-    """ Adds the fields every result of this protocol revision carries -
+    """ Adds the fields every result of this protocol revision has -
     the resultType marker and the server identity in _meta, under the gateway's public name.
     Error responses have no result and are returned as they are.
     """
@@ -240,7 +240,7 @@ def dispatch(
     elif method == _method_discover:
         body = _handle_discover(handler, request_id)
 
-    # .. tools/list results carry their cache hints ..
+    # .. tools/list results include their cache hints ..
     elif method == _method_tools_list:
 
         body = handler._handle_tools_list(request_id, params)
@@ -254,7 +254,7 @@ def dispatch(
         error_message = f'Method not found: `{printable(method)}`'
         body = make_error_response(request_id, _error_method_not_found, error_message)
 
-    # .. every result carries the resultType marker and the server identity.
+    # .. every result includes the resultType marker and the server identity.
     _decorate_result(handler, body)
 
     out.body = body

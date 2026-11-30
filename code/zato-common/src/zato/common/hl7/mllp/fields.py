@@ -86,7 +86,7 @@ def resolve_max_message_size(value:'int', unit:'str') -> 'int':
     """ Turns a size and the unit it was entered in into bytes.
     """
 
-    # The multiplier map is keyed lower-case and a stored unit may carry either casing.
+    # The multiplier map is keyed lower-case and a stored unit may have either casing.
     multiplier = Max_Message_Size_Multipliers[unit.lower()]
 
     out = value * multiplier
@@ -95,7 +95,7 @@ def resolve_max_message_size(value:'int', unit:'str') -> 'int':
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Every field an MLLP channel carries, in the order the Dashboard and enmasse present them.
+# Every field an MLLP channel has, in the order the Dashboard and enmasse present them.
 # Name is not here because it is required rather than defaulted.
 Channel_Fields:'mllp_field_list' = [
 
@@ -178,7 +178,7 @@ Channel_Fields:'mllp_field_list' = [
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Every field an MLLP outgoing connection carries. Name and address are not here
+# Every field an MLLP outgoing connection has. Name and address are not here
 # because they are required rather than defaulted.
 Outgoing_Fields:'mllp_field_list' = [
 
@@ -214,11 +214,6 @@ Outgoing_Fields:'mllp_field_list' = [
     MLLPField(_dlq.Field_Forward_To, _dlq.Default_Forward_To),
     MLLPField(_dlq.Field_Keep_Header, _dlq.Default_Keep_Header),
 
-    # Circuit breaker
-    MLLPField('circuit_breaker_threshold_percent', HL7.Default.circuit_breaker_threshold_percent),
-    MLLPField('circuit_breaker_window_seconds', HL7.Default.circuit_breaker_window_seconds),
-    MLLPField('circuit_breaker_reset_seconds', HL7.Default.circuit_breaker_reset_seconds),
-
     # TLS turns on once a CA bundle is configured.
     MLLPField('tls_ca_path', ''),
     MLLPField('tls_cert_path', ''),
@@ -250,12 +245,12 @@ Channel_Int_Names       = get_int_names(Channel_Fields)
 Channel_Names           = get_names(Channel_Fields)
 
 # What enmasse names a channel's security definition by. The id is what a channel stores, but an id
-# means nothing in another environment, so YAML carries the definition's name in its place.
+# means nothing in another environment, so YAML stores the definition's name in its place.
 Channel_Security_Id_Key   = 'security_id'
 Channel_Security_Name_Key = 'security'
 
 # The field holding where a channel delivers each message it accepts. A channel stores it as the
-# JSON text the Dashboard writes while YAML holds it as a list, so both sides of enmasse name it here.
+# JSON text the Dashboard writes while YAML stores it as a list, so both sides of enmasse name it here.
 Channel_Destinations_Key = 'destinations'
 
 # The field holding the id of the REST channel that backs a channel with the REST bridge on, zero without one

@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -129,7 +129,7 @@ class TestEnmasseSalesforceExporter(TestCase):
             self.assertNotIn('consumer_key', item)
             self.assertNotIn('consumer_secret', item)
 
-            # No exported value carries an encryption prefix either
+            # No exported value has an encryption prefix either
             for value in item.values():
                 if isinstance(value, str):
                     self.assertFalse(value.startswith(Secret_Prefixes), f'Encrypted value exported: {value!r}')

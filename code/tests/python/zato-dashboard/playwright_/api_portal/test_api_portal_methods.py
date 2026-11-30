@@ -57,8 +57,9 @@ class TestAPIPortalMethods:
             'security': security_label,
         })
 
-        # .. and the already active typed channel is switched over to the same definition ..
+        # .. and the typed channel is activated with the same definition ..
         _ = edit_channel_by_name(page, base_url, Service_Typed, {
+            'is_active': True,
             'security': security_label,
         })
 

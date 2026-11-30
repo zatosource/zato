@@ -312,7 +312,7 @@ class TestOutgoingSFTPLifecycle:
         assert not is_checked(page, 'edit', Field_Is_Active), 'The Active slider should stay off after a save'
         assert _Edited_Consecutive_Failures in summary_text(page, _Page_Prefix, 'edit', Line_Failures_In_A_Row)
 
-        # .. and the Main tab still holds the connection's own fields ..
+        # .. and the Main tab still has the connection's own fields ..
         switch_to_tab(page, _Page_Prefix, 'edit', Tab_Main)
 
         assert page.input_value('#id_edit-name') == name

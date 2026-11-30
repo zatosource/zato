@@ -95,7 +95,7 @@ class TestFieldNames:
     def test_an_outgoing_llm_connection_maps_to_the_llm_type(self) -> 'None':
         assert conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_LLM] == alert_type_llm
 
-        # The LLM type carries the REST type's failure fields, with its own two latencies in place of the one
+        # The LLM type has the REST type's failure fields, with its own two latencies in place of the one
         # and without the queue delivery fields, since an LLM connection has no queue ..
         llm_names = get_field_names(alert_type_llm)
         for name in get_field_names(alert_type_rest):
@@ -132,7 +132,7 @@ class TestFieldNames:
     def test_an_mcp_gateway_maps_to_the_mcp_type(self) -> 'None':
         assert conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.GATEWAY_MCP] == alert_type_mcp
 
-        # The MCP type carries the core failure fields, the two latencies in seconds and the fields of the gateway's own
+        # The MCP type has the core failure fields, the two latencies in seconds and the fields of the gateway's own
         mcp_names = get_field_names(alert_type_mcp)
 
         for name in ('consecutive_failures', 'error_rate', 'window', 'invalid_calls', 'invalid_calls_window', 'rejections',

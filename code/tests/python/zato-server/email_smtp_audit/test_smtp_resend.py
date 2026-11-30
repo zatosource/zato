@@ -19,14 +19,18 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import SMTPMessage
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import Env_Max_Attachment_Size
 from zato.common.audit_log.resubmit import load_event, ResubmitException
 from zato.common.email.resubmit import resend as smtp_resend
+from zato.common.test.expected_records import expected_records
+from zato.server.connection.email.smtp import logger as smtp_logger
 
 # Test support
-from smtp_stub import new_smtp_connection, smtp_audit_env, Connection_Name, RaisingTransport, Server_Name, \
-    TransportRecorder
+from smtp_stub import new_smtp_connection, smtp_audit_env, Connection_Name, RaisingTransport, Raised_Error, \
+    Server_Name, TransportRecorder
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,6 +60,9 @@ _pdf_content = b'%PDF-1.4 summary'
 _original_cid = 'cid-smtp-resend-original'
 _resend_cid = 'cid-smtp-resend-new'
 
+# The warning that the connection logs for a send that the raising transport refuses
+_refused_send_records = (Raised_Error,)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -75,9 +82,9 @@ def _new_message() -> 'SMTPMessage':
 def _get_rows() -> 'anylist':
     """ Every message-sent row of the connection under test, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.where(event_table.c.object_name == Connection_Name)
     query = query.where(event_table.c.event_type == AuditEvent.Message_Sent)
     query = query.order_by(event_table.c.id)
@@ -113,7 +120,7 @@ def _record_original() -> 'anydict':
 class TestSMTPResend:
 
     def test_the_same_message_goes_out_again_in_full(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             original = _record_original()
 
@@ -148,7 +155,7 @@ class TestSMTPResend:
 # ################################################################################################################################
 
     def test_the_attempt_is_its_own_row_linked_to_the_one_it_repeats(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             original = _record_original()
 
@@ -178,7 +185,7 @@ class TestSMTPResend:
 # ################################################################################################################################
 
     def test_a_refused_send_is_recorded_and_reported(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             original = _record_original()
 
@@ -191,7 +198,7 @@ class TestSMTPResend:
 
             audit_log = AuditLog(Server_Name)
 
-            with pytest.raises(ResubmitException):
+            with pytest.raises(ResubmitException), expected_records(smtp_logger.name, _refused_send_records):
                 _ = smtp_resend(load_event(original['id']), send, audit_log, _resend_cid)
 
             rows = _get_rows()
@@ -205,7 +212,7 @@ class TestSMTPResend:
 # ################################################################################################################################
 
     def test_an_attachment_over_the_cap_refuses_the_whole_resend(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             # The cap is below the attachment, so the row keeps the file's metadata alone.
             os.environ[Env_Max_Attachment_Size] = '4'
@@ -237,7 +244,7 @@ class TestSMTPResend:
 # ################################################################################################################################
 
     def test_a_row_from_before_the_resend_existed_is_refused_clearly(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             audit_log = AuditLog(Server_Name)
 
@@ -264,7 +271,7 @@ class TestSMTPResend:
 class TestPingSource:
 
     def test_a_ping_is_written_apart_from_the_messages(self, tmp_path:'any_') -> 'None':
-        with smtp_audit_env(tmp_path):
+        with smtp_audit_env():
 
             connection = new_smtp_connection()
 
@@ -276,7 +283,7 @@ class TestPingSource:
 
             _ = connection.ping()
 
-            engine = get_audit_engine()
+            engine = get_database_engine()
 
             query = select(event_table.c.source, event_table.c.event_type)
             query = query.where(event_table.c.object_name == Connection_Name)

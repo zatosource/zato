@@ -65,7 +65,7 @@ rule
     Status_Codes
 docs
     A FHIR outgoing connection answered with one of the status codes it alerts on, three times within the window, raises an error email alert.
-    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may carry a list of its own.
+    The codes are a comma-separated list of three-digit codes and classes, e.g. 401, 403 and 5xx, and a connection may have a list of its own.
     A response carrying an OperationOutcome is counted by its issue code under Operation_Outcomes and never here, so the 5xx class
     stands for what is not one - a proxy's error page or a body that is not FHIR on an error status.
 defaults
@@ -83,10 +83,10 @@ rule
     Operation_Outcomes
 docs
     A FHIR outgoing connection answered with an OperationOutcome of one of the issue codes it alerts on, three times within the window,
-    raises an error email alert. The codes are a comma-separated list of FHIR IssueType codes as the resource carries them - exception,
+    raises an error email alert. The codes are a comma-separated list of FHIR IssueType codes as the resource has them - exception,
     transient, timeout, throttled, lock-error, no-store and too-costly say the FHIR server itself is in trouble, invalid, required,
     value and structure say the request was wrong, not-found says the resource is missing, security, login, forbidden and expired
-    say the caller was refused. A connection may carry a list of its own, e.g. adding not-found when a missing resource is something to act on.
+    say the caller was refused. A connection may have a list of its own, e.g. adding not-found when a missing resource is something to act on.
 defaults
     outcome_codes = 'exception, transient, timeout, throttled, lock-error, no-store, too-costly'
     outcome_threshold = 3

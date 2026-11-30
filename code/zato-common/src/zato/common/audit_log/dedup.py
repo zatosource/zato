@@ -19,20 +19,30 @@ from hashlib import sha256
 
 # SQLAlchemy
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 
 # Zato
 from zato.common.audit_log.common import event_dedup_table
+from zato.common.audit_log.writes import execute_audit_write, write_audit
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.engine import Engine
-    from zato.common.typing_ import dictlist
+    from sqlalchemy.engine import Connection, Engine
+    from zato.common.typing_ import dictlist, stranydict
+    Connection = Connection
     dictlist = dictlist
     Engine = Engine
+    stranydict = stranydict
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The insert that skips a row whose key exists already
+_claim_key_insert = postgresql_insert(event_dedup_table)
+_claim_key_insert = _claim_key_insert.on_conflict_do_nothing(index_elements=[event_dedup_table.c.dedup_key])
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -69,42 +79,21 @@ def acquire_dedup_key(engine:'Engine', dedup_key:'str', cid:'str', action:'str',
         'completed_at': None,
     }
 
-    # The unique index makes the claim atomic - a concurrent duplicate loses here.
-    # The catch is wide because drivers disagree on the class of a unique violation -
-    # pg8000 rewraps its IntegrityError as OperationalError - so what happened
-    # is confirmed by looking the key up, not by trusting the exception type.
-    insert_statement = event_dedup_table.insert()
-    insert_statement = insert_statement.values(**values)
-
-    try:
-        with engine.begin() as connection:
-            _ = connection.execute(insert_statement)
-
-    except DBAPIError:
-
-        # The key was already there, so a duplicate lost the race here ..
-        if _key_exists(engine, dedup_key):
-            return False
-
-        # .. and anything else is a real database error the caller has to see.
-        else:
-            raise
-
-    return True
+    out = write_audit(engine, _claim_key, values)
+    return out
 
 # ################################################################################################################################
 
-def _key_exists(engine:'Engine', dedup_key:'str') -> 'bool':
-    """ Returns True when one dedup key is already claimed.
+def _claim_key(connection:'Connection', values:'stranydict') -> 'bool':
+    """ Inserts the row of a dedup key in the transaction of the connection and returns whether it was inserted.
+    The unique index makes the claim atomic - a concurrent duplicate inserts nothing, without failing the transaction
+    that it shares with other writes.
     """
-    statement = select(event_dedup_table.c.id)
-    statement = statement.where(event_dedup_table.c.dedup_key == dedup_key)
+    insert_statement = _claim_key_insert.values(**values)
 
-    with engine.connect() as connection:
-        result = connection.execute(statement)
-        row = result.first()
+    result = connection.execute(insert_statement)
 
-    out = row is not None
+    out = result.rowcount > 0
     return out
 
 # ################################################################################################################################
@@ -118,8 +107,7 @@ def complete_dedup_key(engine:'Engine', dedup_key:'str', outcome:'str') -> 'None
 
     statement = statement.values(outcome=outcome, completed_at=now)
 
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
+    _ = execute_audit_write(engine, statement)
 
 # ################################################################################################################################
 
@@ -130,8 +118,7 @@ def release_dedup_key(engine:'Engine', dedup_key:'str') -> 'None':
     statement = delete(event_dedup_table)
     statement = statement.where(event_dedup_table.c.dedup_key == dedup_key)
 
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
+    _ = execute_audit_write(engine, statement)
 
 # ################################################################################################################################
 

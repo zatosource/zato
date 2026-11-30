@@ -12,6 +12,7 @@ import os
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from json import dumps as json_dumps, loads as json_loads
 from logging import INFO, WARN
 from pathlib import Path
@@ -35,11 +36,11 @@ from zato.common.api import API_Key, DATA_FORMAT, EnvFile, EnvVariable, GENERIC,
 from zato.common.audit_log.api import AuditLog
 from zato.common.audit_log.scheduler import record_job_complete, record_job_start, record_job_timeout
 from zato.common.bearer_token import BearerTokenManager, normalize_scopes
-from zato.common.broker_message import HOT_DEPLOY, PUBSUB, SCHEDULER as SCHEDULER_MSG
-from zato.common.common_db.config import check_common_db_config
+from zato.common.broker_message import HOT_DEPLOY, PUBSUB, SCHEDULER as SCHEDULER_MSG, Server as BrokerMessageServer
 from zato.common.common_db.store import SharedObjectStore
 from zato.common.const import SECRETS
 from zato.common.db_env.outage import call_until_available
+from zato.common.exception import JobRunFailed, Reportable
 from zato.common.facade import SecurityFacade
 from zato.common.json_internal import loads
 from zato.common.log_streaming import LogStreamingManager
@@ -61,7 +62,7 @@ from zato.common.util.api import absolutize, as_bool, get_config_from_file, get_
 from zato.common.util.channel import ensure_openapi_channel_exists
 from zato.common.util.env import populate_environment_from_file
 from zato.common.util.file_transfer import path_string_list_to_list
-from zato.common.util.file_system import get_python_files
+from zato.common.util.file_system import get_file_digest, get_python_files
 from zato.common.util.gateway import ensure_mcp_gateway_exists, ensure_mcp_oauth_metadata_channel_exists
 from zato.common.util.hot_deploy_ import extract_pickup_from_items
 from zato.common.util.json_ import BasicParser
@@ -73,10 +74,12 @@ from zato.common.util.scheduler import ensure_alerting_job_exists, ensure_cert_c
     ensure_ms_health_job_exists, ensure_test_transfer_job_exists
 from zato.common.util.time_ import TimeUtil
 from zato.common.util.url_dispatcher import build_methods_allowed_re
+from zato.common.worker_slot import is_config_owner, is_config_process, is_first_start
 from zato.hl7.common import add_config_location as hl7_add_config_location
 from zato.distlock import LockManager
 from zato.server.base.parallel.config import ConfigLoader
 from zato.server.base.parallel.delivery import PushDelivery
+from zato.server.base.parallel.stream_consumer import claim_own_pending, get_consumer_name, spawn_then_ack
 from zato.server.base.config_manager import ConfigManager
 from zato.server.config import ConfigStore
 from zato.server.connection.ccda import log_converter_status
@@ -85,7 +88,7 @@ from zato.server.connection.outgoing_delivery import register_delivery_handlers
 from zato.server.generic.connection import GenericConnection
 from zato.server.groups.base import GroupsManager
 from zato.server.groups.ctx import SecurityGroupsCtxBuilder
-from zato.server.queue_bridge.client import QueueBridgeClient
+from zato.server.queue_bridge.client import ModuleCtx as QueueBridgeStreamCtx, QueueBridgeClient, QueueBridgeNotConfigured
 from zato.server.queue_bridge.recv import ChannelListeners
 from zato.server.quota_tiers import QuotaTiersManager
 from zato.server.rule_engine_api import start_rule_engine_change_listener
@@ -93,32 +96,37 @@ from zato.server.scheduler_.adapter import SchedulerODBAdapter
 from zato.server.scheduler_.client import ModuleCtx as SchedulerStreamCtx, SchedulerClient
 from zato.server.scheduler_.run_state import SchedulerRunState
 
+# Zato - Rust
+from zato_common_core.zato_common_core import SubscriptionList
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
 
     from zato.common.ext.bunch import Bunch as bunch_
-    from kombu.transport.pyamqp import Message as KombuMessage
     from zato.common.crypto.api import ServerCryptoManager
     from zato.common.odb.api import ODBManager
-    from zato.common.typing_ import any_, anydict, anylist, anyset, callable_, intset, strdict, strbytes, \
-        strlist, strorlistnone, strnone, strorlist, strset, strtuple
+    from zato.common.typing_ import any_, anydict, anylist, anyset, callable_, intset, list_, strdict, strbytes, \
+        strlist, strorlistnone, strnone, strorlist, strset, strstrdict, strtuple
     from zato.server.connection.http_soap.url_data import URLData
     from zato.server.scheduler_.run_state import ClaimResult
     from zato.server.service.store import ServiceStore
     from zato.input_output import IOProcessor  # type: ignore[attr-defined]
     from zato.server.startup_callable import StartupCallableTool
+    from zato.server.worker_runtime import WorkerRuntime
+    from zato.server.config_runtime import ConfigRuntime
 
     bunch_ = bunch_
     ClaimResult = ClaimResult
-    KombuMessage = KombuMessage
+    ConfigRuntime = ConfigRuntime
     ODBManager = ODBManager
     ServerCryptoManager = ServerCryptoManager
     ServiceStore = ServiceStore
     URLData = URLData
     IOProcessor = IOProcessor # type: ignore
     StartupCallableTool = StartupCallableTool
+    WorkerRuntime = WorkerRuntime
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -147,6 +155,12 @@ _needs_details = as_bool(os.environ.get('Zato_Needs_Details', False))
 
 # How often, at most, a still-failing Redis stream listener logs a reminder (in seconds).
 _listener_error_log_interval = 60.0
+
+# How long a worker waits before it connects to the scheduler again after Redis refused the connection (in seconds).
+_scheduler_start_retry_interval = 1.0
+
+# The consumer group in which the workers read the fire and timeout streams of the scheduler.
+_scheduler_fire_group = 'server-fire'
 
 # The prefixes of an encrypted secret
 _secret_prefixes = (SECRETS.Encrypted_Indicator, SECRETS.PREFIX)
@@ -224,7 +238,11 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
     rate_limiting_manager: 'RateLimitingManager'
     quota_tiers_manager: 'QuotaTiersManager'
 
+    # The binding of this process to its arbiter and to the region of the server
+    worker: 'WorkerRuntime | ConfigRuntime'
+
     pubsub_backend: 'SQLPubSubBackend'
+    pubsub_subscription_list: 'SubscriptionList'
     shared_objects: 'SharedObjectStore'
     _scheduler_run_state: 'SchedulerRunState'
     pubsub_push_delivery: 'PushDelivery'
@@ -247,7 +265,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         self.host = ''
         self.port = -1
         self.use_tls = False
-        self.odb_data = Bunch()
         self.repo_location = ''
         self.user_conf_location:'strlist' = []
         self.user_conf_location_extra:'strset' = set()
@@ -259,10 +276,15 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         self.service_sources = []   # Set in a config file
         self.base_dir = ''
         self.logs_dir = ''
+        self.native_log_files:'strlist' = []
         self.tls_dir = ''
         self.static_dir = ''
         self.hot_deploy_config = Bunch()
-        self.fs_server_config = None # type: any_
+
+        # The digest of the contents of each file this process deployed, by its full path
+        self.deployed_file_digests:'strstrdict' = {}
+
+        self.fs_server_config:'any_' = None
         self.fs_sql_config = Bunch()
         self.pickup_config = Bunch()
         self.logging_conf_path = 'server-'
@@ -818,15 +840,64 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
     @staticmethod
     def start_server(parallel_server:'ParallelServer') -> 'None':
+        """ Starts the server, one stage after another.
+        """
 
         # Easier to type
         self = parallel_server
 
+        # The process, its directories and the server's row in the ODB come first ..
+        self._start_process()
+        server = self._start_odb()
+
+        # .. the OTLP export of the audit log, on only if an endpoint is configured ..
+        self._start_audit_export()
+
+        # .. things like initializing SQL data on demand ..
+        self._pre_initialize()
+
+        # .. the HTTP methods allowed, the configuration from the ODB and that of hot-deployment ..
+        self._start_http_methods()
+        self._start_config(server)
+        self._start_hot_deploy_config()
+
+        # .. API keys configuration ..
+        self.set_up_api_key_config()
+
+        # .. deploys services ..
+        locally_deployed = self._after_init_common(server) # type: ignore
+
+        # .. the config manager with its connectors, the hot-deployment directories and the config dispatcher ..
+        self._start_config_manager()
+        self._start_hot_deploy_directories()
+        self._start_config_dispatcher()
+
+        self._after_init_accepted(locally_deployed)
+
+        # .. startup services, the files of the pickup directory and the documents built from the services ..
+        self._start_startup_services()
+        self._start_deployment()
+
+        # .. pub/sub, the scheduler and the listeners ..
+        self._start_pubsub_backend()
+        self._start_scheduler()
+        self._start_listeners()
+
+        self.log_environment_details()
+
+        # .. and what a server runs once after it starts.
+        self._start_first_start_duties()
+
+        logger.info('Started `%s` (pid: %s)', server.name, self.pid)
+
+# ################################################################################################################################
+
+    def _start_process(self) -> 'None':
+        """ Records the process, creates the directories of events and generates the deployment key of this run.
+        """
+
         # The PID of the process that actually runs the server
         self.pid = os.getpid()
-
-        # Used later on
-        use_tls = as_bool(self.fs_server_config.crypto.use_tls)
 
         # This changed in 3.2 so we need to take both into account
         self.work_dir = self.fs_server_config.main.get('work_dir') or self.fs_server_config.hot_deploy.get('work_dir')
@@ -847,6 +918,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # This is to handle SIGURG signals.
         if is_posix:
             register_diag_handlers()
+
+# ################################################################################################################################
+
+    def _start_odb(self) -> 'any_':
+        """ Connects to the ODB and returns the row of this server in it.
+        """
 
         # Store the ODB configuration, create an ODB connection pool and have self.odb use it
         self.config.odb_data = self.get_config_odb_data(self)
@@ -878,11 +955,14 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         from zato.server.metrics import set_server_info
         set_server_info(self.name)
 
-        # The OTLP export of the audit log, on only if an endpoint is configured
-        self._start_audit_export()
+        return server
 
-        # Things like initializing SQL data on demand
-        self._pre_initialize()
+# ################################################################################################################################
+
+    def _start_http_methods(self) -> 'None':
+        """ Logs the address the server binds to and builds the HTTP methods that channels can be invoked with.
+        """
+        use_tls = as_bool(self.fs_server_config.crypto.use_tls)
 
         logger.info(
             'Server `%s` (pid: %s) binds to `http%s://%s:%s`',
@@ -896,6 +976,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # As above, as a regular expression to be used in pattern matching
         self.http_methods_allowed_re = build_methods_allowed_re(self.http_methods_allowed)
 
+# ################################################################################################################################
+
+    def _start_config(self, server:'any_') -> 'None':
+        """ Reads in the configuration of the server from the ODB.
+        """
+
         # Build the object responsible for quota tiers - it must exist before the config is set up
         # because tier references are resolved to concrete rules at config-build time.
         self.quota_tiers_manager = QuotaTiersManager(self)
@@ -903,6 +989,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # Reads in all configuration from ODB
         self.config_manager = ConfigManager(self.config, self)
         self.set_up_config(server) # type: ignore
+
+# ################################################################################################################################
+
+    def _start_hot_deploy_config(self) -> 'None':
+        """ Builds the configuration of hot-deployment.
+        """
 
         # Normalize hot-deploy configuration
         self.hot_deploy_config = Bunch()
@@ -935,11 +1027,11 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # .. and it belongs to the service store.
         self.service_store.max_batch_size = max_batch_size
 
-        # API keys configuration
-        self.set_up_api_key_config()
+# ################################################################################################################################
 
-        # Deploys services
-        locally_deployed = self._after_init_common(server) # type: ignore
+    def _start_config_manager(self) -> 'None':
+        """ Initializes the config manager, including connectors, and the objects of security built on top of it.
+        """
 
         # Build objects responsible for groups
         self.groups_manager = GroupsManager(self)
@@ -953,6 +1045,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         # Bearer tokens (OAuth)
         self.bearer_token_manager = BearerTokenManager(self)
+
+# ################################################################################################################################
+
+    def _start_hot_deploy_directories(self) -> 'None':
+        """ Resolves the working directories of hot-deployment.
+        """
 
         # Hot-deployment directories.
         for name in('current_work_dir', 'backup_work_dir', 'last_backup_work_dir', 'delete_after_pickup'):
@@ -973,6 +1071,12 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                 self.hot_deploy_config[name] = os.path.normpath(os.path.join(
                     self.hot_deploy_config.work_dir, self.fs_server_config.hot_deploy[name]))
 
+# ################################################################################################################################
+
+    def _start_config_dispatcher(self) -> 'None':
+        """ Builds the config dispatcher and the pub/sub permissions of the server.
+        """
+
         # Set up the broker client
         self.config_dispatcher = ConfigDispatcher(server=self)
 
@@ -985,8 +1089,11 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # Let the config manager know the broker client is ready
         self.config_manager.set_config_dispatcher(self.config_dispatcher)
 
-        self._after_init_accepted(locally_deployed)
+# ################################################################################################################################
 
+    def _start_startup_services(self) -> 'None':
+        """ Invokes the startup services and applies the local configuration.
+        """
         self.startup_callable_tool.invoke(SERVER_STARTUP.PHASE.BEFORE_STARTUP_SERVICES, kwargs={
             'server': self,
         })
@@ -1004,18 +1111,19 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         if self.stop_after:
             _ = spawn_greenlet(self._stop_after_timeout)
 
+# ################################################################################################################################
+
+    def _start_deployment(self) -> 'None':
+        """ Deploys the files of the pickup directory and builds what depends on all the services being deployed.
+        """
+
         # Invoke startup callables
         self.startup_callable_tool.invoke(SERVER_STARTUP.PHASE.AFTER_STARTED, kwargs={
             'server': self,
         })
 
         # Touch all the hot-directory files to trigger their deployment
-        py_files = get_python_files(self.hot_deploy_config.pickup_dir)
-        for item in py_files:
-            _ = self.invoke('zato.hot-deploy.create', {
-                'payload': item['data'],
-                'payload_name': item['full_path']
-            })
+        self.deploy_pickup_dir(is_relayed=False)
 
         # All services are deployed, build MCP tool registries now ..
         self._build_mcp_tool_registries()
@@ -1024,32 +1132,40 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         from zato.server.api_portal.cache import rebuild_spec_cache
         rebuild_spec_cache(self)
 
-        # The server is started so we can deploy what we were told to handle on startup.
+        # The server is started so we can deploy what we were told to handle on startup, once per server start,
+        # because a replacement worker that imported the file again would overwrite the changes made since then.
         if self.deploy_auto_from:
-            self.handle_enmasse_auto_from()
+            if is_first_start():
+                self.handle_enmasse_auto_from()
 
-        self._start_pubsub_backend()
+# ################################################################################################################################
 
-        # Connect to the scheduler.
-        self._start_scheduler()
+    def _start_listeners(self) -> 'None':
+        """ Starts the listeners of the queue bridge, of the API portal and of the rule engine.
+        """
 
-        self._start_queue_bridge()
+        # The config process processes no messages, so it starts no listener of the queue bridge,
+        # of the API portal or of the rule engine.
+        if not is_config_process():
+            self._start_queue_bridge()
+            self._start_api_portal_listener()
+            self._start_rule_engine_change_listener()
 
-        self._start_api_portal_listener()
+# ################################################################################################################################
 
-        self._start_rule_engine_change_listener()
-
-        self.log_environment_details()
+    def _start_first_start_duties(self) -> 'None':
+        """ Starts what a fresh environment and the file transfer demo need after the server starts.
+        """
 
         # A fresh environment - one with no user services to deploy and no user-defined
         # objects - receives the configured demo config sets on its first start. The pass
-        # runs in the background so startup never waits for it.
-        _ = spawn_greenlet(self._import_demo_config_on_first_start)
+        # runs in the background so startup never waits for it, in one process of the server.
+        if is_first_start():
+            _ = spawn_greenlet(self._import_demo_config_on_first_start)
 
-        # The file transfer demo, if it is on, needs its local servers back after a restart
-        _ = spawn_greenlet(self.resume_demo_file_transfer)
-
-        logger.info('Started `%s` (pid: %s)', server.name, self.pid)
+        # The file transfer demo, if it is on, needs its local servers back after a restart, which one process runs
+        if is_config_owner():
+            _ = spawn_greenlet(self.resume_demo_file_transfer)
 
 # ################################################################################################################################
 
@@ -1108,6 +1224,10 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # Create the MCP gateway wrappers that were skipped during init_generic_connections ..
         self._create_mcp_gateways()
 
+        # .. the sessions are in the memory of the process that serves the gateways, which the config process does not ..
+        if is_config_process():
+            return
+
         # .. now all wrappers exist with their registries populated,
         # spawn a single reaper greenlet to periodically clean up expired sessions -
         # the sweep interval may come from the environment ..
@@ -1125,47 +1245,97 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
     def _start_scheduler(self) -> 'None':
         """ Connect to the standalone scheduler binary via Redis Streams and HTTP.
         """
+        logger.info('Connecting to scheduler')
+
+        scheduler_adapter = SchedulerODBAdapter(self.odb)
+
+        # Job runs are recorded in the audit log the same way any other source's events are.
+        self._scheduler_audit_log = AuditLog(self.name)
+
+        # Each run of a job is claimed in the Zato database first, so a slot runs once across all servers.
+        self._scheduler_run_state = SchedulerRunState(self.shared_objects)
+
+        # A worker that starts while Redis is unavailable keeps connecting in the background, so that it consumes
+        # the fire events, including the ones its predecessor left pending, once Redis accepts connections.
         try:
-            logger.info('Connecting to scheduler')
-
-            scheduler_adapter = SchedulerODBAdapter(self.odb)
-
-            # Job runs are recorded in the audit log the same way any other source's events are.
-            self._scheduler_audit_log = AuditLog(self.name)
-
-            # Each run of a job is claimed in the common database first, so a slot runs once across all servers.
-            self._scheduler_run_state = SchedulerRunState(self.shared_objects)
-
-            self._scheduler = SchedulerClient()
-
-            # The consumer group of the fire stream exists before the reload, because the scheduler fires
-            # the jobs that are due at once, and a group created afterwards would not receive these events.
-            self._start_scheduler_fire_listener()
-
-            self._scheduler.reload(scheduler_adapter, self._scheduler_run_state)
-            self._scheduler_started = True
-
-            self._start_scheduler_request_listener(scheduler_adapter)
-
-            logger.info('Scheduler client connected, fire and request listeners started')
+            self._connect_scheduler(scheduler_adapter)
         except (OSError, RedisError):
             logger.warning('Scheduler could not be started: %s', format_exc())
+            _ = spawn(self._retry_scheduler_start, scheduler_adapter)
 
 # ################################################################################################################################
 
-    def _start_scheduler_fire_listener(self) -> 'None':
-        """ Starts a dedicated greenlet that consumes fire and timeout events
-        from the scheduler via Redis Streams.
+    def _retry_scheduler_start(self, scheduler_adapter:'any_') -> 'None':
+        """ Connects to the scheduler until Redis accepts the connection.
+        """
+        while True:
+            sleep(_scheduler_start_retry_interval)
+
+            try:
+                self._connect_scheduler(scheduler_adapter)
+                return
+            except (OSError, RedisError) as e:
+                logger.info('Scheduler not started yet: %s', e)
+
+# ################################################################################################################################
+
+    def _connect_scheduler(self, scheduler_adapter:'any_') -> 'None':
+        """ Connects to the scheduler and starts its listeners, which start only once every step that uses Redis
+        succeeded, so that a repeated attempt starts no listener twice.
+        """
+        self._scheduler = SchedulerClient()
+
+        # The consumer groups of the fire and timeout streams exist before the reload, because the scheduler fires
+        # the jobs that are due at once, and a group created afterwards would not receive these events.
+        # The config process sends the first reload, so it creates the groups too ..
+        for stream in (SchedulerStreamCtx.Fire_Stream, SchedulerStreamCtx.Timeout_Stream):
+            self._ensure_stream_group(self._scheduler.redis, stream, _scheduler_fire_group)
+
+        # .. but it runs no jobs, so it consumes no fire events, which remain for the worker.
+        listener_loops:'list_[callable_]' = []
+
+        if not is_config_process():
+            listener_loops.append(self._new_scheduler_fire_listener())
+
+        listener_loops.append(self._new_scheduler_request_listener(scheduler_adapter))
+
+        # The scheduler applies the commands of its stream in order, so the start does not wait for the reply to the reload.
+        self._scheduler.reload(scheduler_adapter, self._scheduler_run_state, needs_reply=False)
+        self._scheduler_started = True
+
+        for listener_loop in listener_loops:
+            _ = spawn(listener_loop)
+
+        logger.info('Scheduler client connected, fire and request listeners started')
+
+# ################################################################################################################################
+
+    def _new_scheduler_fire_listener(self) -> 'callable_':
+        """ Returns the loop that consumes the events of the fire and timeout streams of the scheduler
+        in a greenlet of its own.
         """
         fire_redis = self._scheduler.new_redis_conn()
 
         fire_stream = SchedulerStreamCtx.Fire_Stream
         timeout_stream = SchedulerStreamCtx.Timeout_Stream
-        group_name = 'server-fire'
-        consumer_name = 'server-fire-0'
+        group_name = _scheduler_fire_group
+        consumer_name = get_consumer_name(group_name)
 
-        for stream in (fire_stream, timeout_stream):
-            self._ensure_stream_group(fire_redis, stream, group_name)
+        def _dispatch(stream_name:'str', msg_id:'str', fields:'anydict') -> 'None':
+            """ Runs the handler of one entry in a greenlet that acknowledges the entry when the handler returns.
+            """
+            if stream_name == fire_stream:
+                handler = partial(self._handle_fire_event, msg_id)
+            elif stream_name == timeout_stream:
+                handler = self._handle_timeout_event
+            else:
+                logger.warning('Fire event: UNMATCHED stream_name=%r (type=%s) fire_stream=%r (type=%s)',
+                    stream_name, type(stream_name).__name__,
+                    fire_stream, type(fire_stream).__name__)
+                _ = fire_redis.xack(stream_name, group_name, msg_id)
+                return
+
+            _ = spawn_then_ack(fire_redis, stream_name, group_name, msg_id, handler, fields)
 
         def _fire_listener_loop() -> 'None':
             logger.debug('Scheduler fire listener loop entering')
@@ -1173,8 +1343,20 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             error_since = 0.0
             last_logged = 0.0
 
+            # The entries that a terminated worker read and never acknowledged are handled first
+            needs_pending = True
+
             while True:
                 try:
+                    if needs_pending:
+                        for stream in (fire_stream, timeout_stream):
+                            pending = claim_own_pending(fire_redis, stream, group_name, consumer_name)
+
+                            for msg_id, fields in pending:
+                                _dispatch(stream, msg_id, fields)
+
+                        needs_pending = False
+
                     result = cast_('anylist', fire_redis.xreadgroup(
                         groupname=group_name,
                         consumername=consumer_name,
@@ -1209,16 +1391,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                                 stream_name == timeout_stream,
                                 list(fields.keys()))
 
-                            if stream_name == fire_stream:
-                                _ = spawn(self._handle_fire_event, fields)
-                            elif stream_name == timeout_stream:
-                                _ = spawn(self._handle_timeout_event, fields)
-                            else:
-                                logger.warning('Fire event: UNMATCHED stream_name=%r (type=%s) fire_stream=%r (type=%s)',
-                                    stream_name, type(stream_name).__name__,
-                                    fire_stream, type(fire_stream).__name__)
-
-                            _ = fire_redis.xack(stream_name, group_name, msg_id)
+                            _dispatch(stream_name, msg_id, fields)
 
                 except Exception as exc:
                     error_since, last_logged = self._handle_stream_listener_error(
@@ -1226,20 +1399,28 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                         error_since, last_logged)
                     sleep(1)
 
-        _ = spawn(_fire_listener_loop)
-        logger.debug('Scheduler fire listener greenlet started')
+        return _fire_listener_loop
 
 # ################################################################################################################################
 
-    def _start_scheduler_request_listener(self, scheduler_adapter:'any_') -> 'None':
-        """ Listens for request_jobs messages from the scheduler and responds with a reload. """
+    def _new_scheduler_request_listener(self, scheduler_adapter:'any_') -> 'callable_':
+        """ Creates the consumer group of the request stream of the scheduler and returns the loop that answers
+        each request_jobs message with a reload.
+        """
         req_redis = self._scheduler.new_redis_conn()
 
         request_stream = SchedulerStreamCtx.Request_Stream
         group_name = 'server-request'
-        consumer_name = 'server-request-0'
+        consumer_name = get_consumer_name(group_name)
 
         self._ensure_stream_group(req_redis, request_stream, group_name)
+
+        def _handle_request(msg_id:'str', fields:'anydict') -> 'None':
+            command = fields['command']
+            if command == 'request_jobs':
+                logger.info('Scheduler requested jobs, sending reload')
+                self._scheduler.reload(scheduler_adapter, self._scheduler_run_state, needs_reply=True)
+            _ = req_redis.xack(request_stream, group_name, msg_id)
 
         def _request_listener_loop() -> 'None':
             logger.debug('Scheduler request listener loop entering')
@@ -1247,8 +1428,19 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             error_since = 0.0
             last_logged = 0.0
 
+            # The requests that a terminated worker read and never acknowledged are handled first
+            needs_pending = True
+
             while True:
                 try:
+                    if needs_pending:
+                        pending = claim_own_pending(req_redis, request_stream, group_name, consumer_name)
+
+                        for msg_id, fields in pending:
+                            _handle_request(msg_id, fields)
+
+                        needs_pending = False
+
                     result = cast_('anylist', req_redis.xreadgroup(
                         groupname=group_name,
                         consumername=consumer_name,
@@ -1265,26 +1457,22 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                     if not result:
                         continue
 
-                    for stream_name, messages in result:
+                    for _stream_name, messages in result:
                         for msg_id, fields in messages:
-                            command = fields['command']
-                            if command == 'request_jobs':
-                                logger.info('Scheduler requested jobs, sending reload')
-                                self._scheduler.reload(scheduler_adapter, self._scheduler_run_state)
-                            _ = req_redis.xack(stream_name, group_name, msg_id)
+                            _handle_request(msg_id, fields)
 
                 except Exception as exc:
                     error_since, last_logged = self._handle_stream_listener_error(
                         'scheduler request', exc, req_redis, (request_stream,), group_name, error_since, last_logged)
                     sleep(1)
 
-        _ = spawn(_request_listener_loop)
-        logger.debug('Scheduler request listener greenlet started')
+        return _request_listener_loop
 
 # ################################################################################################################################
 
-    def _handle_fire_event(self, fields:'dict') -> 'None':
-        """ Processes a fire event from the scheduler - invokes the target service.
+    def _handle_fire_event(self, entry_id:'str', fields:'dict') -> 'None':
+        """ Processes a fire event from the scheduler, delivered by the fire stream entry of the given ID,
+        and invokes the target service.
         """
         logger.debug('Fire event: handler entered, fields_keys=%s', list(fields.keys()))
 
@@ -1313,28 +1501,34 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         if delay_ms < 0:
             delay_ms = 0
 
-        # .. the cid the record carries is the very cid the service runs under, so everything
+        # .. the cid the record has is the very cid the service runs under, so everything
         # the service touches downstream shares it and the run seeds the message flow ..
         cid = new_cid_server()
 
-        # .. the run is claimed in the common database first, so a slot that another server ran already,
+        # .. the run is claimed in the Zato database first, so a slot that another server ran already,
         # or a firing on a server that is no longer the active one, does not run here.
-        claim = self._scheduler_run_state.claim(job_name, ctx['nominal_fire_time_iso'])
+        claim = self._scheduler_run_state.claim(job_name, ctx['nominal_fire_time_iso'], entry_id)
 
         if not claim.is_claimed:
             self._skip_fire_event(ctx, claim, cid, planned_fire_dt, delay_ms)
             return
 
-        audit_event_id = record_job_start(
-            self._scheduler_audit_log,
-            job_name,
-            cid=cid,
-            job_id=job_id,
-            current_run=current_run,
-            planned_fire_time=planned_fire_dt,
-            delay_ms=delay_ms,
-            service=ctx['service'],
-        )
+        # .. the record of the run opens in the audit log, which a run does not depend on,
+        # because the claim committed above counts the run whether the record opens or not ..
+        try:
+            audit_event_id = record_job_start(
+                self._scheduler_audit_log,
+                job_name,
+                cid=cid,
+                job_id=job_id,
+                current_run=current_run,
+                planned_fire_time=planned_fire_dt,
+                delay_ms=delay_ms,
+                service=ctx['service'],
+            )
+        except Exception:
+            logger.warning('Fire event: run not recorded job_id=%s name=%s traceback=%s', job_id, job_name, format_exc())
+            audit_event_id = None
 
         msg = Bunch({
             'action': SCHEDULER_MSG.JOB_EXECUTED.value,
@@ -1351,6 +1545,13 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             },
         })
 
+        # .. a server frozen since its claim may have been replaced, so the claim is confirmed again before the run ..
+        confirmation = self._scheduler_run_state.confirm_active(job_name)
+
+        if not confirmation.is_claimed:
+            self._abandon_fire_event(ctx, confirmation, audit_event_id)
+            return
+
         # Run the main service and capture the outcome ..
         outcome = SCHEDULER.OUTCOME.OK
         error_traceback = ''
@@ -1358,6 +1559,14 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         try:
             self.config_manager.on_message_invoke_service(msg, 'scheduler', 'SCHEDULER_JOB_EXECUTED')
+
+        # A service that logged and recorded its failure itself needs no traceback from the scheduler ..
+        except JobRunFailed as e:
+            outcome = SCHEDULER.OUTCOME.ERROR
+            error_traceback = str(e)
+            logger.info('Fire event: run failed job_id=%s name=%s error=%s', job_id, job_name, error_traceback)
+
+        # .. unlike any other exception.
         except Exception:
             outcome = SCHEDULER.OUTCOME.ERROR
             error_traceback = format_exc()
@@ -1365,12 +1574,22 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         duration_ms = int((monotonic() - invocation_start) * 1000)
 
+        # .. the run state records that the run of this entry returned, so that a delivery of the entry again is skipped.
+        # A server that terminates after the service returns and before this record runs the slot again
+        # on the next delivery, so the record precedes every other write that follows the run ..
+        _ = self._scheduler_run_state.release(job_name, entry_id)
+
         logger.info('Fire event: before mark_complete job_id=%s name=%s outcome=%s duration_ms=%s run=%s error_tb_len=%s',
             job_id, job_name, outcome, duration_ms, current_run, len(error_traceback))
 
-        # .. the run's record closes with its outcome, duration and error ..
+        # .. the run's record closes with its outcome, duration and error, and the scheduler is told of the completion
+        # even if the audit log cannot record it ..
         if audit_event_id:
-            record_job_complete(audit_event_id, outcome=outcome, duration_ms=duration_ms, error=error_traceback)
+            try:
+                record_job_complete(audit_event_id, outcome=outcome, duration_ms=duration_ms, error=error_traceback)
+            except Exception:
+                logger.warning('Fire event: run completion not recorded job_id=%s name=%s traceback=%s',
+                    job_id, job_name, format_exc())
 
         # .. report the completion to the Rust scheduler so its in-flight state clears ..
         try:
@@ -1404,6 +1623,33 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         if on_callback_job:
             _ = spawn(self._invoke_callback_job, on_callback_job, callback_context, event_label)
+
+# ################################################################################################################################
+
+    def _abandon_fire_event(self, ctx:'anydict', confirmation:'ClaimResult', audit_event_id:'intnone') -> 'None':
+        """ Concludes a claimed firing whose run this server does not begin, because it could not confirm
+        that it is still the active one, without invoking the job's service.
+        """
+        job_id = ctx['job_id']
+        job_name = ctx['name']
+        current_run = ctx['current_run']
+
+        logger.warning('Fire event: claimed run abandoned job_id=%s name=%s run=%s slot=%s outcome=%s reason=%s',
+            job_id, job_name, current_run, ctx['nominal_fire_time_iso'], confirmation.outcome, confirmation.reason)
+
+        # The scheduler clears the run from in-flight first, so the next firing of the job is not held back ..
+        try:
+            self._scheduler.mark_complete(job_id, confirmation.outcome, 0, current_run, confirmation.reason)
+        except Exception:
+            logger.warning('Fire event: mark_complete failed job_id=%s name=%s traceback=%s', job_id, job_name, format_exc())
+
+        # .. and the record of the run that was opened closes with the same outcome, if the audit log is reachable.
+        if audit_event_id:
+            try:
+                record_job_complete(audit_event_id, outcome=confirmation.outcome, duration_ms=0, error=confirmation.reason)
+            except Exception:
+                logger.warning('Fire event: abandoned run not recorded job_id=%s name=%s traceback=%s',
+                    job_id, job_name, format_exc())
 
 # ################################################################################################################################
 
@@ -1592,12 +1838,19 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             outgoing_noun = 'outgoing connection' if len(outgoing) == 1 else 'outgoing connections'
             logger.info('Sending reload to queue bridge with %d %s and %d %s',
                 len(channels), channel_noun, len(outgoing), outgoing_noun)
-            self._queue_bridge.reload(channels=channels, outgoing=outgoing)
+            # The queue bridge applies the commands of its stream in order, so the start does not wait for the reply.
+            self._queue_bridge.reload(channels=channels, outgoing=outgoing, needs_reply=False)
             self._queue_bridge_started = True
 
             self._start_queue_bridge_request_listener()
 
             logger.info('Queue bridge client connected, channel listeners started')
+
+        # A server without the configuration of the queue bridge says what is missing, without a traceback ..
+        except QueueBridgeNotConfigured as e:
+            logger.warning('Queue bridge could not be started -> %s', e)
+
+        # .. whereas any other exception is a failure of the start.
         except Exception:
             logger.warning('Queue bridge could not be started: %s', format_exc())
 
@@ -1626,9 +1879,9 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         channel_noun = 'channel' if len(channels) == 1 else 'channels'
         outgoing_noun = 'outgoing connection' if len(outgoing) == 1 else 'outgoing connections'
         logger.info('Reloading queue bridge with %d %s and %d %s', len(channels), channel_noun, len(outgoing), outgoing_noun)
-        self._queue_bridge.reload(channels=channels, outgoing=outgoing)
+        self._queue_bridge.reload(channels=channels, outgoing=outgoing, needs_reply=True)
 
-        # The listeners follow the channels the config manager holds now - the normalized configurations, not the raw rows.
+        # The listeners follow the channels the config manager has now - the normalized configurations, not the raw rows.
         if self._channel_listeners:
             listener_configs = []
             for type_ in channel_types:
@@ -1705,11 +1958,18 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         """
         request_redis = self._queue_bridge.new_redis_conn()
 
-        request_stream = 'zato:queue_bridge:stream:request'
+        request_stream = QueueBridgeStreamCtx.Request_Stream
         group_name = 'server-request'
-        consumer_name = 'server-request-0'
+        consumer_name = get_consumer_name(group_name)
 
         self._ensure_stream_group(request_redis, request_stream, group_name)
+
+        def _handle_request(msg_id:'str', fields:'anydict') -> 'None':
+            command = fields['command']
+            if command == 'request_config':
+                logger.info('Queue bridge requested config, sending reload')
+                self._reload_queue_bridge()
+            _ = request_redis.xack(request_stream, group_name, msg_id)
 
         def _request_listener_loop() -> 'None':
             logger.info('Queue bridge request listener loop entering')
@@ -1717,8 +1977,19 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             error_since = 0.0
             last_logged = 0.0
 
+            # The requests that a terminated worker read and never acknowledged are handled first
+            needs_pending = True
+
             while True:
                 try:
+                    if needs_pending:
+                        pending = claim_own_pending(request_redis, request_stream, group_name, consumer_name)
+
+                        for msg_id, fields in pending:
+                            _handle_request(msg_id, fields)
+
+                        needs_pending = False
+
                     result = cast_('anylist', request_redis.xreadgroup(
                         groupname=group_name,
                         consumername=consumer_name,
@@ -1735,13 +2006,9 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                     if not result:
                         continue
 
-                    for stream_name, messages in result:
+                    for _stream_name, messages in result:
                         for msg_id, fields in messages:
-                            command = fields['command']
-                            if command == 'request_config':
-                                logger.info('Queue bridge requested config, sending reload')
-                                self._reload_queue_bridge()
-                            _ = request_redis.xack(stream_name, group_name, msg_id)
+                            _handle_request(msg_id, fields)
 
                 except Exception as exc:
                     error_since, last_logged = self._handle_stream_listener_error(
@@ -1813,27 +2080,30 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
     def _start_pubsub_backend(self):
 
-        # Messages, queues and delivery state live in the database selected through the Zato_PubSub_DB_* variables.
+        # Messages, queues and delivery state are in the Zato database that the Zato_Database_* variables select.
         audit_log = AuditLog(self.name)
+
+        # The subscriber and topic pairs of the configuration database, which the first synchronization below builds,
+        # and which publications and fetches read from then on.
+        self.pubsub_subscription_list = SubscriptionList()
+
+        # The names of the topics of the configuration database that are inactive, which publications refuse
+        self.pubsub_inactive_topics = set()
 
         self.pubsub_backend = SQLPubSubBackend(
             audit_log=audit_log,
             crypto_manager=self.crypto_manager,
             encrypt_at_rest=self.encrypt_at_rest,
+            subscription_list=self.pubsub_subscription_list,
+            inactive_topics=self.pubsub_inactive_topics,
         )
 
-        # The common database confirms the generation in the row of the pub/sub database, so on PostgreSQL both are one ..
-        check_common_db_config()
-
-        # .. on PostgreSQL, this server becomes the active one before it reads any pub/sub state, so that it starts
+        # On PostgreSQL, this server becomes the active one before it reads any pub/sub state, so that it starts
         # .. from everything the server it replaces committed, and that server changes nothing from now on ..
         self.pubsub_backend.take_over()
 
-        # .. every transaction of the common database confirms the same generation ..
+        # .. the shared objects are in the same database, whose every transaction confirms the generation ..
         self.shared_objects = SharedObjectStore()
-
-        if generation_guard := self.pubsub_backend.generation_guard:
-            self.shared_objects.install_generation_guard(generation_guard, self.pubsub_backend.engine)
 
         # .. and only now is the state read. Each step that writes to the database may run again as a whole,
         # .. so it waits for the database through an outage or a failover that begins after the takeover.
@@ -1847,14 +2117,18 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # Publishing to an outgoing connection is only possible once its type knows how to be delivered to ..
         register_delivery_handlers()
 
-        # .. and the queues of the connections published to before this server started come back here.
+        # .. the queues of the connections published to before this server started come back here ..
         call_until_available('Outgoing queues restore', self.config_manager.restore_outgoing_subscriptions)
+
+        # .. and so do the topics of the services published to before this process started.
+        call_until_available('Service topics restore', self.config_manager.restore_service_topics)
 
         for sub_key in self.config_manager._push_subs:
             self.pubsub_push_delivery.start_sub_key(sub_key)
 
-        # Pub/sub can deliver now, so the AMQP channels that topics in a broker read their messages back through can start
-        self.config_manager.init_pubsub_amqp_channels()
+        # The reconciler commits the difference between the subscription list and the rows
+        from zato.server.base.config_manager.pubsub_reconciler import start_subscription_reconciler
+        start_subscription_reconciler(self.config_manager)
 
         logger.info('PubSub SQL backend started')
 
@@ -1864,7 +2138,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         """ Starts the OTLP export of the audit log if an endpoint is configured. A configuration that cannot
         be read is logged and leaves the export off, the server itself starts regardless.
         """
-        from zato.common.audit_log.export.api import ModuleCtx as ExportCtx, start_audit_export
+        from zato.common.audit_log.export.state import ModuleCtx as ExportCtx, start_audit_export
         from zato.common.version import get_version
 
         # The version is reported without the product name in front of it
@@ -2007,6 +2281,33 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
+    def deploy_pickup_dir(self, *, is_relayed:'bool') -> 'None':
+        """ Deploys each Python file of the pickup directory that this process has not deployed with its current contents.
+        A relayed deployment sends no event to the other processes.
+        """
+        py_files = get_python_files(self.hot_deploy_config.pickup_dir)
+        for item in py_files:
+
+            full_path = os.path.normpath(item['full_path'])
+
+            # A file deployed again would import its module anew and discard the state that its services keep in it ..
+            if full_path in self.deployed_file_digests:
+                if self.deployed_file_digests[full_path] == get_file_digest(full_path):
+                    continue
+
+            # .. so only a file that is new to this process or that changed since is deployed,
+            # and a file that the server refuses does not stop the deployment of the files after it.
+            try:
+                _ = self.invoke('zato.hot-deploy.create', {
+                    'payload': item['data'],
+                    'payload_name': full_path,
+                    'is_relayed': is_relayed,
+                })
+            except Reportable as e:
+                logger.info('File `%s` not deployed from the pickup directory -> %s', full_path, e.msg)
+
+# ################################################################################################################################
+
     def reload_config(self):
 
         # Optionally, log what we're doing ..
@@ -2023,9 +2324,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # .. now reload it ..
         self.config_manager.init()
         self.config_manager.init_pubsub()
-
-        # .. pub/sub is up at this point, so the AMQP channels its topics read from start right away ..
-        self.config_manager.init_pubsub_amqp_channels()
 
         # .. MCP gateways are skipped in init_generic_connections, and by the time
         # a config reload runs, all services are already deployed, so their wrappers
@@ -2048,7 +2346,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # .. reload the scheduler if it was started ..
         if self._scheduler_started:
             scheduler_adapter = SchedulerODBAdapter(self.odb)
-            self._scheduler.reload(scheduler_adapter, self._scheduler_run_state)
+            self._scheduler.reload(scheduler_adapter, self._scheduler_run_state, needs_reply=True)
 
         # .. reload the queue bridge if it was started ..
         if self._queue_bridge_started:
@@ -2073,6 +2371,13 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
     def set_logging(self, text:'str') -> 'strdict':
         out = set_logging_levels(text)
+
+        # The other process of the server sets the same levels
+        self.config_dispatcher.relay_only({
+            'action': BrokerMessageServer.Logging_Set.value,
+            'text': text,
+        })
+
         return out
 
 # ################################################################################################################################
@@ -2638,40 +2943,46 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
+    def release_resources(self) -> 'bool':
+        """ Stops pub/sub delivery, closes the SQL pools, stops the file transfer demo and sends the queued audit events,
+        and returns whether this call released them, which only the first call in a started server does.
+        """
+
+        # A process that stops before the server started has no resources to release ..
+        if not self.odb.session_initialized:
+            return False
+
+        # .. and the resources are released once, however many times a shutdown asks for it.
+        if self._is_process_closing:
+            return False
+
+        self._is_process_closing = True
+
+        # .. stop the pub/sub backend ..
+        self.pubsub_push_delivery.stop()
+        self.pubsub_backend.close()
+
+        # Close SQL pools
+        self.sql_pool_store.cleanup_on_stop()
+
+        # The local servers of the file transfer demo that this process started go away with it
+        from zato.server.demo_file_transfer import stop_demo_file_transfer
+        stop_demo_file_transfer()
+
+        # Audit events still queued for the collector go out before the process ends
+        from zato.common.audit_log.export.state import stop_audit_export
+        stop_audit_export()
+
+        logger.info('Stopping server process (%s:%s) (%s)', self.name, self.pid, os.getpid())
+
+        return True
+
+# ################################################################################################################################
+
     def cleanup_on_stop(self) -> 'None':
         """ A shutdown cleanup procedure.
         """
-
-        # A process that stops before the server started has no resources to release
-        if not self.odb.session_initialized:
-            return
-
-        # Cleanup
-        else:
-
-            # Set the flag to True only the first time we are called, otherwise simply return
-            if self._is_process_closing:
-                return
-            else:
-                self._is_process_closing = True
-
-            # .. stop the pub/sub backend ..
-            self.pubsub_push_delivery.stop()
-            self.pubsub_backend.close()
-
-            # Close SQL pools
-            self.sql_pool_store.cleanup_on_stop()
-
-            # The local servers of the file transfer demo that this process started go away with it
-            from zato.server.demo_file_transfer import stop_demo_file_transfer
-            stop_demo_file_transfer()
-
-            # Audit events still queued for the collector go out before the process ends
-            from zato.common.audit_log.export.api import stop_audit_export
-            stop_audit_export()
-
-            logger.info('Stopping server process (%s:%s) (%s)', self.name, self.pid, os.getpid())
-
+        if self.release_resources():
             import sys
             sys.exit(0)
 
@@ -2699,7 +3010,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
-    def get_bearer_token(self, security_id:'str'='', raw_params:'any_'=None) -> 'any_':
+    def get_bearer_token(self, security_id:'int | None'=None, raw_params:'any_'=None) -> 'any_':
         return self.bearer_token_manager.get_bearer_token_from_odb(self.odb, security_id, raw_params)
 
 # ################################################################################################################################

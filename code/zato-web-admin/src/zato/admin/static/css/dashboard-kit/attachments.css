@@ -2,8 +2,8 @@
 /* Dashboard kit - the attachment strip                          */
 /* ------------------------------------------------------------ */
 
-/* The files one record carries, a badge to a file - the strip only exists at all when
-   the record carries any, so an empty host takes up no room */
+/* The files one record has, a badge to a file - the strip only exists at all when
+   the record has any, so an empty host takes up no room */
 
 :root {
     --dashboard-attachment-size: #9a9aae;

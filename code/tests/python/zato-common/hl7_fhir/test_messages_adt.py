@@ -36,7 +36,7 @@ if 0:
 # ################################################################################################################################
 
 def _count_types(bundle_dict:'stranydict') -> 'strintdict':
-    """ Counts how many resources of each type a bundle dict carries.
+    """ Counts how many resources of each type a bundle dict contains.
     """
     out:'strintdict' = {}
 
@@ -111,7 +111,7 @@ class TestIGTestConversion:
 
         assert our_patient['gender'] == agreed['gender']
 
-        # The agreed birthDate carries a time part, ours is the date FHIR asks for.
+        # The agreed birthDate has a time part, ours is the date FHIR asks for.
         agreed_birth = agreed['birthDate']
         assert agreed_birth.startswith(our_patient['birthDate'])
 
@@ -184,7 +184,7 @@ def test_adt_samples_end_to_end(file_path:'any_') -> 'None':
     counts = _count_types(bundle_dict)
     assert counts['MessageHeader'] == 1
 
-    # Swap and merge messages carry two patients.
+    # Swap and merge messages contain two patients.
     active_patients = 0
 
     for entry in bundle_dict['entry']:
@@ -202,7 +202,7 @@ def test_adt_samples_end_to_end(file_path:'any_') -> 'None':
 # ################################################################################################################################
 
 def test_adt_samples_exist() -> 'None':
-    """ The fixture tree holds at least 50 ADT samples.
+    """ The fixture tree contains at least 50 ADT samples.
     """
     sample_paths = _adt_sample_paths()
     assert len(sample_paths) >= 50
@@ -236,7 +236,7 @@ def test_repeating_al1_makes_multiple_allergies() -> 'None':
 # ################################################################################################################################
 
 class TestMultiPatientMessages:
-    """ Messages that carry more than one patient - each PID group keeps its own context.
+    """ Messages that contain more than one patient - each PID group keeps its own context.
     """
 
     def test_a17_swaps_two_patients_with_their_own_encounters(self) -> 'None':
@@ -382,7 +382,7 @@ class TestVisitMoves:
 # ################################################################################################################################
 
 class TestPDADeathAdvice:
-    """ PDA marks the patient as deceased and keeps everything it carries.
+    """ PDA marks the patient as deceased and keeps everything it contains.
     """
 
     def test_pda_marks_the_patient_deceased(self) -> 'None':

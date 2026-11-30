@@ -8,9 +8,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+from contextlib import ExitStack
 from hashlib import sha256
-from tempfile import mkdtemp, NamedTemporaryFile, TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from unittest import main, TestCase
+from unittest.mock import patch
 
 # Bunch
 from zato.common.ext.bunch import Bunch, bunchify
@@ -19,11 +21,12 @@ from zato.common.ext.bunch import Bunch, bunchify
 import smbclient
 
 # Zato
-from zato.common.audit_log.api import AuditLog, ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import AuditLog
 from zato.common.crypto.api import CryptoManager
 from zato.common.file_transfer.api import Default_Verify_How, VerifyHow
 from zato.common.test.file_transfer_harness.large_files import checksum_of_path, get_kept_content, new_large_file
 from zato.common.test.smb_ import SMBTestServer
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.typing_ import cast_
 from zato.server.connection.smb import SMBConnection
 from zato.server.generic.api.outconn_smb import SMBClient
@@ -59,7 +62,7 @@ All_Letters = Ascii_Letters + Dutch_Letters + Dutch_Letters_Lower + Greek_Letter
 # ################################################################################################################################
 
 class _TestWrapperClient:
-    """ A context manager that hands out the one client that the test wrapper holds.
+    """ A context manager that hands out the one client that the test wrapper keeps.
     """
     def __init__(self, client:'SMBClient') -> 'None':
         self.client_object = client
@@ -110,16 +113,19 @@ class OutconnSMBTestCase(TestCase):
 
     server: 'SMBTestServer'
 
+    # The Zato database of the suite, to which the audit log writes
+    database: 'ExitStack'
+
     @classmethod
     def setUpClass(class_) -> 'None':
         if not os.environ.get(ModuleCtx.Env_Key_Should_Test):
             return
 
-        # The audit log is pointed at a throwaway SQLite database for the duration of the suite.
-        audit_db_dir = mkdtemp(prefix='zato-test-smb-audit-')
-        os.environ[AuditLogCtx.Env_Type] = AuditLogCtx.Type_SQLite
-        os.environ[AuditLogCtx.Env_Name] = os.path.join(audit_db_dir, 'audit.db')
+        # The audit log writes to a PostgreSQL database of its own for the duration of the suite ..
+        class_.database = ExitStack()
+        _ = class_.database.enter_context(zato_database_engine())
 
+        # .. and the transfers go to a server started for the suite.
         class_.server = SMBTestServer()
         class_.server.start()
 
@@ -136,9 +142,8 @@ class OutconnSMBTestCase(TestCase):
         # .. and only then stop the server itself.
         class_.server.stop()
 
-        # The audit log is no longer pointed at this suite's database.
-        del os.environ[AuditLogCtx.Env_Type]
-        del os.environ[AuditLogCtx.Env_Name]
+        # The database of the suite is dropped.
+        class_.database.close()
 
 # ################################################################################################################################
 
@@ -331,7 +336,7 @@ class OutconnSMBTestCase(TestCase):
             upload_path = os.path.join(local_dir, 'large.dat')
             conn.upload(upload_path, remote_path)
 
-            # .. the share's disk holds the very bytes and the audit log kept them ..
+            # .. the share's disk contains the very bytes and the audit log kept them ..
             self.assertEqual(checksum_of_path(self.get_local_path(file_name)), expected)
             self.assertEqual(get_kept_content(remote_path), data)
 
@@ -511,6 +516,40 @@ class OutconnSMBTestCase(TestCase):
 
         conn.delete_directory(directory_path)
         self.assertFalse(conn.exists(directory_path))
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class SMBClientDeleteTestCase(TestCase):
+    """ Tests that a client of a deleted connection never logs on again.
+    """
+
+    def test_a_deleted_client_does_not_log_on(self) -> 'None':
+
+        config = bunchify({
+            'id': 1,
+            'name': 'test-deleted-client',
+            'is_active': True,
+            'host': '127.0.0.1',
+            'port': 445,
+            'username': 'test-user',
+            'secret': 'test-password',
+        })
+
+        server = cast_('any_', None)
+        client = SMBClient(config, server)
+
+        # The connection is deleted, e.g. because it was edited, while a run still has its client ..
+        with patch('smbclient.delete_session'):
+            client.zato_delete_impl()
+
+        # .. and each operation of that run fails without a logon.
+        with patch('smbclient.register_session') as register_session:
+            with self.assertRaises(Exception) as context:
+                _ = client.exists('share/report.csv')
+
+        self.assertEqual(str(context.exception), 'SMB connection `test-deleted-client` was deleted or edited')
+        register_session.assert_not_called()
 
 # ################################################################################################################################
 # ################################################################################################################################

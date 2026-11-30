@@ -124,7 +124,7 @@ def _get_filter_options() -> 'dictlist':
 @method_allowed('GET')
 def index(req:'any_') -> 'TemplateResponse':
     """ The usage page - who calls which channel or connection and how often, over
-    the data the audit log already holds, filterable by type, object and date range,
+    the data the audit log already contains, filterable by type, object and date range,
     with each row linking back to the filtered audit log page. This is what deciding
     to retire a deprecated channel runs on.
     """

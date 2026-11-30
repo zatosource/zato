@@ -16,7 +16,7 @@ import requests
 
 # Zato
 from zato.common.audit_log.common import AuditEvent, AuditOutcome, AuditSource
-from zato.common.audit_log.export.api import ModuleCtx as APICtx
+from zato.common.audit_log.export.state import ModuleCtx as APICtx
 from zato.common.audit_log.export.config import ModuleCtx as ExportCtx
 from zato.common.audit_log.export.data import ModuleCtx as DataCtx
 from zato.common.audit_log.export.mapping import ModuleCtx as MappingCtx
@@ -49,7 +49,7 @@ _client = keycloak_oauth.Client_VSCode
 # The arguments the echo tool is called with
 _echo_arguments = {'invoice_id': 'INV-2026-0042'}
 
-# The columns of a row every record carries when they are set
+# The columns of a row every record includes when they are set
 _compared_columns = ('cid', 'cid_sequence', 'source', 'event_type', 'object_name', 'msg_id', 'correl_id', 'ext_client_id',
     'endpoint', 'sub_key', 'size', 'priority', 'outcome', 'application_outcome', 'classification', 'status',
     'duration_ms')
@@ -59,6 +59,9 @@ _paused_text   = 'Audit export to '
 _paused_marker = ' paused - '
 _resumed_marker = ' resumed'
 _full_text = 'Audit export queue full at '
+
+# The warning of the gateway that each refused bearer token produces
+_invalid_bearer_record = 'Invalid bearer token (groups)'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -121,7 +124,7 @@ def _flatten(prefix:'str', value:'any_', out:'anydict') -> 'None':
 # ################################################################################################################################
 
 def _assert_record_matches_row(record:'anydict', row:'anydict') -> 'None':
-    """ One record carries its row's columns, attrs and time, and names its event.
+    """ One record contains its row's columns, attrs and time, and names its event.
     """
     attributes = record['attributes']
 
@@ -229,7 +232,7 @@ class TestMCPConversation:
     def test_initialize_tools_list_and_tools_call(self, audit_export_live:'AuditExportEnvironment') -> 'None':
 
         live = audit_export_live
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
 
         maria = bearer_caller(live.gateway_url, _member_token())
 
@@ -248,7 +251,7 @@ class TestMCPConversation:
 
         for event_type in expected_types:
 
-            row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, event_type)
+            row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, event_type)
             record = _wait_for_one_record(live, row)
 
             _assert_record_matches_row(record, row)
@@ -282,7 +285,7 @@ class TestMCPConversation:
                 assert not key.startswith(DataCtx.Payload_Prefix), key
 
         # The tool's name is the endpoint of the call
-        row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
+        row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
         record = _wait_for_one_record(live, row)
 
         assert record['attributes'][_column('endpoint')] == ModuleCtx.Echo_Service
@@ -298,12 +301,14 @@ class TestRefusals:
     def test_a_person_outside_the_group(self, audit_export_live:'AuditExportEnvironment') -> 'None':
 
         live = audit_export_live
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
+
+        live.zato.expect_records(_invalid_bearer_record)
 
         response = bearer_caller(live.gateway_url, _outsider_token()).tools_list_stateless()
         assert response.status_code == UNAUTHORIZED, response.text
 
-        row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
+        row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
         record = _wait_for_one_record(live, row)
 
         _assert_record_matches_row(record, row)
@@ -327,12 +332,14 @@ class TestRefusals:
     def test_a_malformed_token(self, audit_export_live:'AuditExportEnvironment') -> 'None':
 
         live = audit_export_live
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
+
+        live.zato.expect_records(_invalid_bearer_record)
 
         response = bearer_caller(live.gateway_url, 'not-a-token').tools_list_stateless()
         assert response.status_code == UNAUTHORIZED, response.text
 
-        row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
+        row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.Auth_Failed)
         record = _wait_for_one_record(live, row)
 
         _assert_record_matches_row(record, row)
@@ -359,7 +366,7 @@ class TestRateLimited:
 
         live = audit_export_live
         url = live.limited_gateway_url
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Limited_Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Limited_Gateway_Name)
 
         maria = bearer_caller(url, _member_token())
 
@@ -372,7 +379,7 @@ class TestRateLimited:
         assert response.headers[Header_Retry_After]
 
         row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.MCP, ModuleCtx.Limited_Gateway_Name, min_id, AuditEvent.Rate_Limited)
+            live.database_env, AuditSource.MCP, ModuleCtx.Limited_Gateway_Name, min_id, AuditEvent.Rate_Limited)
         record = _wait_for_one_record(live, row)
 
         _assert_record_matches_row(record, row)
@@ -402,7 +409,7 @@ class TestRESTChannel:
     def test_without_the_payload_flag(self, audit_export_live:'AuditExportEnvironment') -> 'None':
 
         live = audit_export_live
-        min_id = last_event_id(live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name)
+        min_id = last_event_id(live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name)
 
         body = dumps({'invoice_id': 'INV-2026-0042', 'amount': 100})
         response = requests.post(live.rest_url, data=body, headers={'Content-Type': 'application/json'},
@@ -410,9 +417,9 @@ class TestRESTChannel:
         assert response.status_code == OK, response.text
 
         request_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, min_id, AuditEvent.Request_Received)
+            live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, min_id, AuditEvent.Request_Received)
         response_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, min_id, AuditEvent.Response_Sent)
+            live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, min_id, AuditEvent.Response_Sent)
 
         # The rows hold the payloads ..
         assert request_row['data'] == body
@@ -437,7 +444,7 @@ class TestRESTChannel:
     def test_with_the_payload_flag(self, audit_export_live:'AuditExportEnvironment') -> 'None':
 
         live = audit_export_live
-        min_id = last_event_id(live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name)
+        min_id = last_event_id(live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name)
 
         body = dumps({'invoice_id': 'INV-2026-0043', 'amount': 250})
         response = requests.post(live.rest_payload_url, data=body, headers={'Content-Type': 'application/json'},
@@ -445,9 +452,9 @@ class TestRESTChannel:
         assert response.status_code == OK, response.text
 
         request_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name, min_id, AuditEvent.Request_Received)
+            live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name, min_id, AuditEvent.Request_Received)
         response_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name, min_id, AuditEvent.Response_Sent)
+            live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Payload_Channel_Name, min_id, AuditEvent.Response_Sent)
 
         request_record = _wait_for_one_record(live, request_row)
         response_record = _wait_for_one_record(live, response_row)
@@ -483,7 +490,7 @@ class TestSourceSelection:
         live = audit_export_live
 
         # A quota tier created through the API writes a config event ..
-        config_min_id = last_event_id(live.audit_db_path, AuditSource.Config, ModuleCtx.Tier_Name)
+        config_min_id = last_event_id(live.database_env, AuditSource.Config, ModuleCtx.Tier_Name)
 
         _ = live.zato.client().invoke('zato.security.tier.create', {
             'name': ModuleCtx.Tier_Name,
@@ -491,17 +498,17 @@ class TestSourceSelection:
         })
 
         config_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.Config, ModuleCtx.Tier_Name, config_min_id, AuditEvent.Config_Created)
+            live.database_env, AuditSource.Config, ModuleCtx.Tier_Name, config_min_id, AuditEvent.Config_Created)
 
         # .. a REST call made after it is exported, so the export has moved past the config event ..
-        rest_min_id = last_event_id(live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name)
+        rest_min_id = last_event_id(live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name)
 
         response = requests.post(live.rest_url, data=dumps({'invoice_id': 'INV-2026-0044'}),
             headers={'Content-Type': 'application/json'}, timeout=ModuleCtx.HTTP_Timeout)
         assert response.status_code == OK, response.text
 
         rest_row = wait_for_event_of_type(
-            live.audit_db_path, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, rest_min_id, AuditEvent.Response_Sent)
+            live.database_env, AuditSource.REST_Channel, ModuleCtx.REST_Channel_Name, rest_min_id, AuditEvent.Response_Sent)
         _ = _wait_for_one_record(live, rest_row)
 
         # .. and the config event is not among what arrived.
@@ -530,8 +537,12 @@ class TestOutage:
         paused_before = count_lines(log_path, _paused_marker)
         resumed_before = count_lines(log_path, _resumed_marker)
 
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
         maria = bearer_caller(live.gateway_url, _member_token())
+
+        # The export pauses and resumes deliberately, and it logs a warning each time
+        export_address = _paused_text + live.collector.http_endpoint
+        live.zato.expect_records(export_address + _paused_marker, export_address + _resumed_marker)
 
         stop_container(live.collector.container_name)
 
@@ -539,7 +550,7 @@ class TestOutage:
             response = maria.tools_call_stateless(ModuleCtx.Echo_Service, _echo_arguments)
             assert response.status_code == OK, response.text
 
-            row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
+            row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
 
             # The export pauses with one line naming the collector ..
             wait_for_line(log_path, _paused_marker, ModuleCtx.Audit_Timeout)
@@ -589,13 +600,13 @@ class TestGRPC:
         # The server says it exports over gRPC ..
         wait_for_line(live.server_log_path, f'Audit export to {live.collector.grpc_endpoint} is on', ModuleCtx.Audit_Timeout)
 
-        min_id = last_event_id(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name)
+        min_id = last_event_id(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name)
         maria = bearer_caller(live.gateway_url, _member_token())
 
         response = maria.tools_call_stateless(ModuleCtx.Echo_Service, _echo_arguments)
         assert response.status_code == OK, response.text
 
-        row = wait_for_event_of_type(live.audit_db_path, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
+        row = wait_for_event_of_type(live.database_env, AuditSource.MCP, ModuleCtx.Gateway_Name, min_id, AuditEvent.MCP_Tools_Call)
         record = _wait_for_one_record(live, row)
 
         # .. and the record is the same as over HTTP.

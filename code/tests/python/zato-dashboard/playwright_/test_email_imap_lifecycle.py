@@ -6,20 +6,18 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.crypto.api import CryptoManager
 from zato.common.api import EMAIL
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -118,7 +116,6 @@ def _open_edit_dialog(page:'Page', item_id:'str') -> 'None':
 def _submit_edit_form(page:'Page') -> 'None':
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
 # ################################################################################################################################
 
@@ -126,7 +123,7 @@ def _delete_connection(page:'Page', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.email.imap.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -164,7 +161,7 @@ class TestEmailIMAPLifecycle:
 
         _create_connection(page, name, _scheduler.InvokeWith.EachAttachment)
 
-        # .. the row's hidden cells carry the each-attachment mode ..
+        # .. the row's hidden cells contain the each-attachment mode ..
         row_text = _get_row_hidden_text(page, name)
         assert _scheduler.InvokeWith.EachAttachment in row_text, f'Expected each-attachment mode in row, got: "{row_text}"'
 
@@ -186,7 +183,7 @@ class TestEmailIMAPLifecycle:
         _ = page.select_option('#id_edit-scheduler_invoke_with', _scheduler.InvokeWith.Message)
         _submit_edit_form(page)
 
-        # .. the row now carries the message mode ..
+        # .. the row now has the message mode ..
         row_text = _get_row_hidden_text(page, name)
         assert _scheduler.InvokeWith.Message in row_text, f'Expected the message mode in row, got: "{row_text}"'
 

@@ -13,7 +13,7 @@ from live_hl7.recording import Raising_Error_Text, Raising_Service, Recorder, Se
 # ################################################################################################################################
 
 # The service behind the channel the PACS publishes identity changes to - it records what the PACS said
-# and the channel's destinations carry it on to the second department
+# and the channel's destinations send it on to the second department
 PACS_Record_Service = 'registration.pacs.record'
 PACS_Record_Label = 'pacs.adt'
 

@@ -13,6 +13,7 @@ import tempfile
 from unittest import TestCase, main
 
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -21,7 +22,6 @@ from zato.cli.enmasse.importers.channel_mllp import ChannelMLLPImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -46,7 +46,7 @@ class TestEnmasseChannelMLLPExporter(TestCase):
 
     def setUp(self) -> 'None':
 
-        self.server_path = default_server_base_dir
+        self.server_path = get_shared_environment().server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -156,7 +156,7 @@ class TestEnmasseChannelMLLPExporter(TestCase):
 
     def test_export_writes_the_destinations_as_a_list(self) -> 'None':
         """ A channel stores its destinations as the JSON text the Dashboard writes, and what an
-        export carries is a list, so a file this export produces reads the way a hand-written one does.
+        export contains is a list, so a file this export produces reads the way a hand-written one does.
         """
         self._setup_test_environment()
 
@@ -193,7 +193,7 @@ class TestEnmasseChannelMLLPExporter(TestCase):
 # ################################################################################################################################
 
     def test_export_omits_the_options_a_destination_does_not_have(self) -> 'None':
-        """ A destination of a type that takes no options carries no options key, there being
+        """ A destination of a type that takes no options has no options key, there being
         nothing for a hand-written file to say about them.
         """
         self._setup_test_environment()

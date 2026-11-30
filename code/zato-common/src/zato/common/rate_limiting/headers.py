@@ -28,7 +28,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The one header every 429 carries and the two a security definition's limit adds -
+# The one header every 429 includes and the two a security definition's limit adds -
 # a channel's own limit is infrastructure protection and says nothing about quotas.
 Header_Retry_After          = 'Retry-After'
 Header_Rate_Limit_Limit     = 'X-RateLimit-Limit'

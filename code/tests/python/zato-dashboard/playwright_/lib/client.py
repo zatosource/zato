@@ -71,7 +71,6 @@ class ZatoClient:
         except HTTPError as exception:
             error_body = exception.read()
             error_text = error_body.decode('utf-8', errors='replace')
-            logger.error('<- %s HTTP %s: %s', service_name, exception.code, error_text)
             raise Exception(f'{service_name} returned HTTP {exception.code}: {error_text}')
 
         # .. handle an empty response ..
@@ -86,7 +85,6 @@ class ZatoClient:
         if 'is_success' in result:
             if not result['is_success']:
                 details = result['info']
-                logger.error('<- %s FAILED: %s', service_name, details)
                 raise Exception(f'{service_name} failed on server side:\n{details}')
 
         raw_decoded = raw.decode()

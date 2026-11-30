@@ -13,7 +13,7 @@ from tempfile import mkdtemp
 
 # Zato
 from zato.common.sftp_local import LocalSFTPServer
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,7 +42,7 @@ class SFTPTestServer(LocalSFTPServer):
 
         # Everything the server needs lives in a temporary directory, and it listens on a free port
         base_dir = mkdtemp(prefix='zato-test-sftp-')
-        port = get_free_port()
+        port = find_free_port()
 
         super().__init__(base_dir, port)
 

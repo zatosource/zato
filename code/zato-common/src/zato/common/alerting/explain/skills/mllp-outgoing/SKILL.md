@@ -29,11 +29,11 @@ it is acknowledged or the wait for its acknowledgment fails.
 
 Object - the connection's definition with secrets left out - the address it sends to, whether it speaks TLS,
 how many connections it keeps open, how long it waits for an acknowledgment, how many times a failed send is
-retried and with what backoff, when sending pauses because too many sends failed and for how long, and whether
-the audit log is on. The alerts read the audit log, so a connection with the audit log off has nothing counted
-about it. When the connection has alert settings of its own, the `Alerts` line says whether they are on and the
-`Alert settings of its own` line gives the thresholds that differ from the defaults - among them the
-acknowledgment codes the connection alerts on, `AE, AR, CE, CR` being the default.
+retried and with what backoff, and whether the audit log is on. The alerts read the audit log, so a connection
+with the audit log off has nothing counted about it. When the connection has alert settings of its own, the
+`Alerts` line says whether they are on and the `Alert settings of its own` line gives the thresholds that differ
+from the defaults - among them the acknowledgment codes the connection alerts on, `AE, AR, CE, CR` being the
+default.
 
 Failures - the failed sends, newest first, grouped by what went wrong, with a count and the first and last time
 per group and the endpoint the group's messages went to. A failure is one of two things. Either an
@@ -57,15 +57,15 @@ with positive acknowledgments between its failures reaches its endpoint.
 Queue delivery - the Object's `Use queue` line says whether a send the receiving system did not take waits in the
 connection's queue and is delivered from there, in order, under the connection's retries, and its `Use DLQ` line
 whether a message every attempt from the queue failed on goes to the connection's DLQ rather than being dropped.
-A `DLQ_Messages` alert says the DLQ holds at least the number of messages the connection alerts on, one being
-the default, and a `Queue_Backlog` alert that the queue itself holds at least that many waiting, a thousand
+A `DLQ_Messages` alert says the DLQ contains at least the number of messages the connection alerts on, one being
+the default, and a `Queue_Backlog` alert that the queue itself contains at least that many waiting, a thousand
 being the default - both depths are read off the connection at the time of the sweep, so neither has a window
-and neither needs the audit log. Every message in the DLQ carries the error its last attempt ended with, so
+and neither needs the audit log. Every message in the DLQ has the error its last attempt ended with, so
 the DLQ's reasons read the same way the Failures section does. A person clears the DLQ from the Dashboard's
 delivery page by retrying its messages, which puts them back at the head of the queue, or by discarding them,
 and a connection with a `dlq_action` of its own does one of these on its own on a schedule. A DLQ that keeps
 filling while the Baseline shows successes is a receiving system that refuses some messages and not others - name
-the error the DLQ messages carry rather than proposing to retry them blindly.
+the error the DLQ messages contain rather than proposing to retry them blindly.
 
 ## Failure modes to consider
 

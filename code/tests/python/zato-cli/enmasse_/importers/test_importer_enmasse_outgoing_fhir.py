@@ -13,11 +13,12 @@ import tempfile
 from unittest import TestCase, main
 
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.outgoing_fhir import OutgoingFHIRImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
-from zato.common.defaults import default_server_base_dir
+from zato.common.crypto.api import CryptoManager
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -31,9 +32,12 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# One connection with every field it can carry, one with the required fields only, one naming
+# One connection with every field it can have, one with the required fields only, one naming
 # the security definition it authenticates with, and one alerting on outcome codes of its own.
 _Connection_Count = 4
+
+# The environment variable that the template takes the password of its security definition from
+_Password_Env_Var = 'FHIRBasicAuth1'
 
 template_outgoing_fhir = """
 
@@ -78,7 +82,7 @@ class TestEnmasseOutgoingFHIRImporter(TestCase):
     def setUp(self) -> 'None':
 
         # Server path for database connection
-        self.server_path = default_server_base_dir
+        self.server_path = get_shared_environment().server_dir
 
         # Create a temporary file for YAML content
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
@@ -97,6 +101,10 @@ class TestEnmasseOutgoingFHIRImporter(TestCase):
         self.yaml_config = cast_('stranydict', None)
         self.session = cast_('any_', None)
 
+        # Each test sets the password variable of the template, and the value that the suite set is restored afterwards.
+        self.suite_env_value = os.environ.pop(_Password_Env_Var, None)
+        os.environ[_Password_Env_Var] = 'password.' + CryptoManager.generate_hex_string()
+
 # ################################################################################################################################
 
     def tearDown(self) -> 'None':
@@ -104,6 +112,11 @@ class TestEnmasseOutgoingFHIRImporter(TestCase):
             self.session.close()
         os.unlink(self.temp_file.name)
         cleanup_enmasse(self.server_path)
+
+        _ = os.environ.pop(_Password_Env_Var, None)
+
+        if self.suite_env_value is not None:
+            os.environ[_Password_Env_Var] = self.suite_env_value
 
 # ################################################################################################################################
 
@@ -156,7 +169,7 @@ class TestEnmasseOutgoingFHIRImporter(TestCase):
 # ################################################################################################################################
 
     def test_outgoing_fhir_every_field_is_stored(self) -> 'None':
-        """ A connection declaring every field it can carry has each of them stored,
+        """ A connection declaring every field it can have has each of them stored,
         the columns as columns and the rest in the opaque blob.
         """
         self._setup_test_environment()

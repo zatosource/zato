@@ -83,7 +83,7 @@ _data_keys_by_event_type:'stranydict' = {
     AuditEvent.Alert_Raised: ('kind', 'message', 'rule', 'count'),
 }
 
-# The scalar types OTLP carries as they are
+# The scalar types OTLP transmits as they are
 _scalar_types = (str, bool, int, float)
 
 # ################################################################################################################################

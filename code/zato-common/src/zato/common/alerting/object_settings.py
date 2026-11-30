@@ -54,7 +54,7 @@ _silence_default = 'silence_seconds'
 # The types whose objects have a silence
 _silence_types = tuple(_silence_rules_by_type)
 
-# The audit sources whose objects carry settings of a type, where that is not every source the type
+# The audit sources whose objects have settings of a type, where that is not every source the type
 # matches on - the channels type matches on three channel kinds, and REST and SOAP channels have an Alerts tab,
 # the rest and the soap type each match on the traffic and the check source of their outgoing connections, and the
 # connections' own windows reach their traffic source while their check source keeps its hour.
@@ -123,7 +123,7 @@ def load_object_settings(session:'SASession') -> 'anydict':
         for schedule in get_schedule_list(session, row.id):
             by_object[schedule['name']] = values
 
-    # The REST and SOAP channels and the outgoing REST and SOAP connections carry their settings in the same flat keys,
+    # The REST and SOAP channels and the outgoing REST and SOAP connections store their settings in the same flat keys,
     # in their own table, each row under the type its connection and transport say
     http_soap_rows = session.query(HTTPSOAP).\
         all()
@@ -161,7 +161,7 @@ def build_rule_values(
 
     for field in config_map.type_fields[alert_type]:
 
-        # Toggles carry no number a rule reads
+        # Toggles have no number a rule reads
         if 'default' not in field:
             continue
 
@@ -289,7 +289,7 @@ def get_consecutive_depth(object_settings:'anydict', default_depth:'int') -> 'in
 
         for field in config_map.type_fields[alert_type]:
 
-            # Toggles and text fields carry no default a rule reads, and only the streak threshold is wanted here
+            # Toggles and text fields have no default a rule reads, and only the streak threshold is wanted here
             if field.get('default') != config_map.Consecutive_Failures_Default:
                 continue
 

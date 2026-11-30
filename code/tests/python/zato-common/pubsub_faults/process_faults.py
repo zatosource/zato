@@ -6,29 +6,32 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The faults of a single process - one Zato server with its cleanup process in a transient systemd scope
-# of the user, whose CPU, memory, processes and file descriptors are limited, which is frozen in a duty cycle,
-# whose file system calls are delayed and failed, and whose clock is skewed.
+# The faults of a single server - one Zato server with its cleanup process in a cgroup of its own, whose CPU, memory,
+# processes and file descriptors are limited, which is frozen in a duty cycle, whose file system calls are delayed
+# and failed, and whose clock is skewed. The cgroup is under the root of the hierarchy, outside of the systemd manager
+# of the user, since systemd-oomd ends the processes of the session of the user, the desktop and the editor included,
+# once the memory pressure of that manager stays above its limit, which a memory fault of the server causes.
+# The cgroup tree is owned by root, so the helper container creates the cgroup, moves processes into it
+# and removes it, while the faults write the files that the helper gives to the user of the tests.
 
 # stdlib
 import os
 import resource
 import signal
-import subprocess
 from time import monotonic
 
 # gevent
 from gevent import sleep, spawn
 
 # Zato
+from container import Helper_Command, run_helper
 from faults import Fault, Total_Loss
-from remote import write_control_file
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anylist, intlist, strlist
+    from zato.common.typing_ import anylist, callable_, intlist, strlist
 
     intpair  = tuple[int, int]
     pathpair = tuple[str, str]
@@ -38,8 +41,18 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The root of the cgroup hierarchy.
-_cgroup_root = '/sys/fs/cgroup'
+# The cgroup that the cgroups of the servers are created in, on the host and inside the helper container,
+# and the controllers that it enables for them.
+_scopes_cgroup_dir        = '/sys/fs/cgroup/zato-pubsub-faults'
+_helper_scopes_cgroup_dir = '/host-cgroup/zato-pubsub-faults'
+_scope_controllers        = '+cpu +memory +pids'
+
+# The files of the cgroup of a server that the faults write.
+_scope_fault_files = ('cgroup.freeze', 'cgroup.kill', 'cpu.max', 'memory.high', 'memory.swap.max', 'pids.max')
+
+# How long the processes of a cgroup that was killed may take to end, and how often that is checked, in seconds.
+_scope_stop_timeout = 30.0
+_scope_poll_seconds = 0.1
 
 # The period of cpu.max and the smallest share of one CPU that a scope is limited to, in microseconds.
 _cpu_period_usec = 100_000
@@ -83,6 +96,18 @@ _clock_jump_seconds = 20
 # ################################################################################################################################
 # ################################################################################################################################
 
+def write_control_file(path:'str', value:'str') -> 'None':
+    """ Replaces the contents of a file at once, so that its reader never sees a part of them.
+    """
+    temp_path = f'{path}.tmp'
+
+    with open(temp_path, 'w') as control_file:
+        _ = control_file.write(value)
+
+    os.replace(temp_path, path)
+
+# ################################################################################################################################
+
 def _remaining(level:'int') -> 'float':
     """ The share of a resource that is left at a severity level.
     """
@@ -91,52 +116,49 @@ def _remaining(level:'int') -> 'float':
 
 # ################################################################################################################################
 
-def _get_parent_pid(pid:'int') -> 'int':
-
-    with open(f'/proc/{pid}/stat') as stat_file:
-        stat = stat_file.read()
-
-    # The name of the process is in parentheses and may contain spaces, which is why the fields are read after it.
-    name_end = stat.rindex(')')
-    fields = stat[name_end + 2:].split()
-
-    out = int(fields[1])
-    return out
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 class Scope:
-    """ The transient systemd scope of the user that one Zato server runs in, with its cgroup.
+    """ The cgroup that one Zato server runs in, together with its cleanup process.
     """
 
     def __init__(self, unit:'str') -> 'None':
         self.unit = unit
-        self.unit_name = f'{unit}.scope'
-        self._cgroup_dir = ''
+        self.cgroup_dir = os.path.join(_scopes_cgroup_dir, unit)
+        self.helper_cgroup_dir = os.path.join(_helper_scopes_cgroup_dir, unit)
 
 # ################################################################################################################################
 
-    @property
-    def cgroup_dir(self) -> 'str':
-        if not self._cgroup_dir:
-            command = ['systemctl', '--user', 'show', '--property=ControlGroup', '--value', self.unit_name]
-            result = subprocess.run(command, check=True, capture_output=True, text=True)
-            control_group = result.stdout.strip()
-            self._cgroup_dir = _cgroup_root + control_group
+    def create(self) -> 'None':
+        """ Creates the cgroup with the controllers of the faults and gives the files that the faults write
+        to the user of the tests.
+        """
+        paths:'strlist' = []
 
-        return self._cgroup_dir
+        for file_name in _scope_fault_files:
+            paths.append(os.path.join(self.helper_cgroup_dir, file_name))
+
+        # The parent cgroup enables the controllers for its children ..
+        script = f'mkdir -p {_helper_scopes_cgroup_dir}'
+        script += f' && echo "{_scope_controllers}" > {_helper_scopes_cgroup_dir}/cgroup.subtree_control'
+
+        # .. and the cgroup of this server is a new one.
+        script += f' && mkdir {self.helper_cgroup_dir}'
+        script += f' && chown {os.getuid()}:{os.getgid()} ' + ' '.join(paths)
+
+        _ = run_helper(script)
 
 # ################################################################################################################################
 
     def get_command_prefix(self) -> 'strlist':
-        """ What starts a process in the scope - the CPU weight enables the cpu controller, whose cpu.max
-        the faults write to, and the other two properties account for the memory and the processes of the scope.
+        """ What starts a process in the cgroup - a shell that has the helper move the shell into the cgroup
+        and then replaces itself with the command, whose processes the cgroup contains from their start on.
         """
-        out = [
-            'systemd-run', '--user', '--scope', '--quiet', '--collect', f'--unit={self.unit}',
-            '--property=CPUWeight=100', '--property=MemoryAccounting=yes', '--property=TasksAccounting=yes',
-        ]
+        helper = ' '.join(Helper_Command)
+        move = f'{helper} "echo $$ > {self.helper_cgroup_dir}/cgroup.procs" > /dev/null'
+
+        out = ['sh', '-c', f'{move} && exec "$@"', 'sh']
         return out
 
 # ################################################################################################################################
@@ -185,18 +207,49 @@ class Scope:
 
 # ################################################################################################################################
 
-    def is_active(self) -> 'bool':
-        command = ['systemctl', '--user', 'is-active', '--quiet', self.unit_name]
-        result = subprocess.run(command, check=False)
+    def add_pid(self, pid:'int') -> 'None':
+        """ Moves a process that was started outside of the cgroup into it.
+        """
+        _ = run_helper(f'echo {pid} > {self.helper_cgroup_dir}/cgroup.procs')
 
-        out = result.returncode == 0
+# ################################################################################################################################
+
+    def is_active(self) -> 'bool':
+        out = os.path.isdir(self.cgroup_dir)
+        return out
+
+# ################################################################################################################################
+
+    def is_populated(self) -> 'bool':
+        """ Whether any process is still in the cgroup.
+        """
+        for line in self.read('cgroup.events').splitlines():
+            name, value = line.split()
+            if name == 'populated':
+                out = value == '1'
+                break
+        else:
+            raise Exception(f'No populated in cgroup.events of {self.unit}')
+
         return out
 
 # ################################################################################################################################
 
     def stop(self) -> 'None':
-        if self.is_active():
-            _ = subprocess.run(['systemctl', '--user', 'stop', self.unit_name], check=False)
+        """ Kills every process of the cgroup and removes the cgroup once the processes have ended.
+        """
+        if not self.is_active():
+            return
+
+        self.write('cgroup.kill', '1')
+
+        deadline = monotonic() + _scope_stop_timeout
+
+        while self.is_populated():
+            assert monotonic() < deadline, f'Processes still in {self.cgroup_dir} after {_scope_stop_timeout}s'
+            sleep(_scope_poll_seconds)
+
+        _ = run_helper(f'rmdir {self.helper_cgroup_dir}')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -251,35 +304,27 @@ class ScopeCPUFault(Fault):
 # ################################################################################################################################
 
 class ServerFreezeFault(Fault):
-    """ Item 15.7 - the server, without its cleanup process, is stopped with SIGSTOP and resumed with SIGCONT
-    in a duty cycle, for frozen_seconds in each period_seconds.
+    """ Item 15.7 - the processes of the server, without its cleanup process, are stopped with SIGSTOP and resumed
+    with SIGCONT in a duty cycle, for frozen_seconds in each period_seconds.
     """
 
-    def __init__(self, scope:'Scope', period_seconds:'float', frozen_seconds:'float') -> 'None':
-        self.scope = scope
+    def __init__(self, get_server_pids:'callable_', period_seconds:'float', frozen_seconds:'float') -> 'None':
+        self.get_server_pids = get_server_pids
         self.period_seconds = period_seconds
         self.frozen_seconds = frozen_seconds
         self.name = f'freeze-server-{frozen_seconds:g}s-every-{period_seconds:g}s'
 
-        self.pid = 0
+        # The first period begins frozen, so the fault lasts at least until the processes resume from it
+        self.min_duration = frozen_seconds
+
+        self.pids:'intlist' = []
         self._greenlets:'anylist' = []
 
 # ################################################################################################################################
 
-    def _get_server_pid(self) -> 'int':
-        """ The server is the process of the scope whose parent is outside of it.
-        """
-        pids = self.scope.get_pids()
-
-        for pid in pids:
-            parent_pid = _get_parent_pid(pid)
-            if parent_pid not in pids:
-                out = pid
-                break
-        else:
-            raise Exception(f'No server process in {self.scope.unit}')
-
-        return out
+    def _signal(self, signal_number:'int') -> 'None':
+        for pid in self.pids:
+            os.kill(pid, signal_number)
 
 # ################################################################################################################################
 
@@ -287,15 +332,15 @@ class ServerFreezeFault(Fault):
         running_seconds = self.period_seconds - self.frozen_seconds
 
         while True:
-            os.kill(self.pid, signal.SIGSTOP)
+            self._signal(signal.SIGSTOP)
             sleep(self.frozen_seconds)
-            os.kill(self.pid, signal.SIGCONT)
+            self._signal(signal.SIGCONT)
             sleep(running_seconds)
 
 # ################################################################################################################################
 
     def apply(self, level:'int') -> 'None':
-        self.pid = self._get_server_pid()
+        self.pids = self.get_server_pids()
 
         greenlet = spawn(self._freeze)
         self._greenlets.append(greenlet)
@@ -304,15 +349,15 @@ class ServerFreezeFault(Fault):
 
     def remove(self) -> 'None':
 
-        if not self.pid:
+        if not self.pids:
             return
 
         for greenlet in self._greenlets:
             greenlet.kill()
 
         self._greenlets = []
-        os.kill(self.pid, signal.SIGCONT)
-        self.pid = 0
+        self._signal(signal.SIGCONT)
+        self.pids = []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -336,6 +381,12 @@ class ScopeMemoryFault(Fault):
 # ################################################################################################################################
 
     def apply(self, level:'int') -> 'None':
+
+        # The reclaim takes only the page cache, since memory moved to the swap file of the host is read back
+        # one page at a time for minutes after the fault ends ..
+        self.scope.write('memory.swap.max', '0')
+
+        # .. and the server is held below its memory for the whole duration of the fault.
         limit = int(self.baseline_bytes * _remaining(level))
         self.scope.write('memory.high', f'{limit}')
 
@@ -344,6 +395,7 @@ class ScopeMemoryFault(Fault):
     def remove(self) -> 'None':
         if self.scope.is_active():
             self.scope.write('memory.high', 'max')
+            self.scope.write('memory.swap.max', 'max')
 
 # ################################################################################################################################
 # ################################################################################################################################

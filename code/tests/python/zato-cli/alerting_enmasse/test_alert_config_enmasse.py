@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -17,7 +16,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
@@ -34,10 +32,14 @@ from zato.common.alerting.config_store import get_type_definition
 from zato.common.alerting.notification_config import parse_extra, read_notification_config
 from zato.common.alerting.sweep import load_alert_rules
 from zato.common.api import Alerting, GENERIC
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, IntervalBasedJob, Job, Service
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.odb.model import GenericConn, GenericConnDef, IntervalBasedJob, Job, Service
+from zato.common.rule_engine.sql import RuleSQLBackend
 from zato.common.rule_engine.sql.constants import Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
+from zato.common.test.config_database import config_database_engine
+from zato.common.test.direct_sql.reset import delete_config_job
+from zato.common.test.direct_sql.seed import seed_config_objects
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.typing_ import cast_
 from zato.common.util.scheduler import ensure_alerting_job_exists
 
@@ -60,7 +62,7 @@ engine_generator:TypeAlias = Generator[Engine, None, None]
 # The LLM connection the notifications name as the deployment's default for explanations
 _llm_name = 'enmasse.alerts.default.llm'
 
-# The same YAML a person would write - the rule entries carry every field
+# The same YAML a person would write - the rule entries have every field
 # of their type so the export at the end can be compared with them whole.
 _yaml_text = """
 alert_rules:
@@ -76,6 +78,8 @@ alert_rules:
     connection_failures_window: 600
     max_latency: 7000
     latency_window: 1800
+    queue_depth: 500
+    dlq_messages: 3
     use_llm: false
   - type: file_transfer
     is_active: true
@@ -129,19 +133,11 @@ def yaml_config() -> 'stranydict':
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -157,11 +153,9 @@ def backend(rule_database_engine:'Engine') -> 'RuleSQLBackend':
 
 @pytest.fixture
 def odb_session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding
+    """ A real ODB session over a new PostgreSQL database holding
     the scheduler tables and the alerting sweep job.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         Service.__table__,
         Job.__table__,
@@ -169,29 +163,28 @@ def odb_session() -> 'any_':
         GenericConnDef.__table__,
         GenericConn.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    llm = cast_('any_', GenericConn())
-    llm.name = _llm_name
-    llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
-    llm.is_active = True
-    llm.is_internal = False
-    llm.is_channel = False
-    llm.is_outconn = True
-    session.add(llm)
+        llm = cast_('any_', GenericConn())
+        llm.name = _llm_name
+        llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
+        llm.is_active = True
+        llm.is_internal = False
+        llm.is_channel = False
+        llm.is_outconn = True
+        seed_config_objects(session, [llm])
 
-    session.commit()
+        session.commit()
 
-    _ = ensure_alerting_job_exists(session)
-    session.commit()
+        _ = ensure_alerting_job_exists(session)
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -403,10 +396,7 @@ class TestAlertNotificationsImport:
     ) -> 'None':
 
         # An environment that never started has no sweep job yet - the server creates it on its first start
-        job = odb_session.query(Job).filter(Job.name==Alerting.Job_Name).one()
-        odb_session.query(IntervalBasedJob).filter(IntervalBasedJob.job_id==job.id).delete()
-        odb_session.delete(job)
-        odb_session.commit()
+        delete_config_job(odb_session, Alerting.Job_Name)
 
         changed = alert_config_importer.sync_alert_notifications(yaml_config['alert_notifications'], odb_session)
         assert changed is True
@@ -437,7 +427,7 @@ class TestAlertNotificationsImport:
         assert processed['alert_notifications'] == yaml_config['alert_notifications']
         assert processed['alert_rules'] == yaml_config['alert_rules']
 
-        # Two files that both carry the mapping merge field by field, the later one over the earlier one
+        # Two files that both contain the mapping merge field by field, the later one over the earlier one
         merged:'stranydict' = {}
         importer._merge_configs(merged, {'alert_notifications': {'email_to': 'first@example.com', 'email_from': 'a@example.com'}})
         importer._merge_configs(merged, {'alert_notifications': {'email_to': 'second@example.com'}})

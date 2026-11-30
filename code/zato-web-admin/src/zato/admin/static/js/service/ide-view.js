@@ -3,7 +3,7 @@
 
 // View switching for the invoker panes - each pane offers its payload as the tree,
 // pretty or raw view and remembers the choice per service, parsing whatever
-// the pane holds at the moment a view link is clicked.
+// the pane contains at the moment a view link is clicked.
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 

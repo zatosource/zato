@@ -11,7 +11,7 @@ $.fn.zato.ide.highlight = {};
 
 $.fn.zato.ide.highlight.config = {
 
-    // Which panes carry a highlighted overlay
+    // Which panes have a highlighted overlay
     "pane_names": ["request", "response"],
 
     // The formats whose payloads have a pretty view
@@ -198,7 +198,7 @@ $.fn.zato.ide.highlight.init_pane = function(pane_name) {
         $.fn.zato.ide.highlight.follow_scroll(pane_name);
     });
 
-    // .. and whatever the pane already holds gets its colors right away.
+    // .. and whatever the pane already contains gets its colors right away.
     $.fn.zato.ide.highlight.refresh(pane_name);
 }
 
@@ -230,13 +230,15 @@ $.fn.zato.ide.highlight.install_value_hook = function() {
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
-$(document).ready(function() {
+// Runs before the editor issues its first request, whose response repaints the panes
+// and may arrive before the document is ready.
+$.fn.zato.ide.highlight.init = function() {
 
     for(const pane_name of $.fn.zato.ide.highlight.config.pane_names) {
         $.fn.zato.ide.highlight.init_pane(pane_name);
     }
 
     $.fn.zato.ide.highlight.install_value_hook();
-});
+}
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */

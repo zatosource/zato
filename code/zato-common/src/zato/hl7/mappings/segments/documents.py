@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions the mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions the mapper consumes - anything else that contains data is preserved as an extension.
 _TXA_Handled = frozenset({1, 2, 3, 4, 5, 9, 12, 16, 17, 19, 22})
 
 # The content type the document text gathered from OBX segments is stored under
@@ -191,7 +191,7 @@ def map_txa(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Documen
 
 def set_document_text(document:'DocumentReference', text:'str') -> 'None':
     """ Stores the document text - gathered from OBX segments - in the DocumentReference,
-    keeping whatever the first attachment already carries.
+    keeping whatever the first attachment already contains.
     """
     text_bytes = text.encode('utf8')
     encoded_bytes = b64encode(text_bytes)
@@ -204,7 +204,7 @@ def set_document_text(document:'DocumentReference', text:'str') -> 'None':
     first_entry = content[0]
     first_attachment = first_entry['attachment']
 
-    # A first attachment that already carries data - an OBX-provided one - stays
+    # A first attachment that already contains data - an OBX-provided one - stays
     # intact and the text becomes an attachment of its own.
     if 'data' in first_attachment:
         text_attachment = {'contentType': _Text_Content_Type, 'data': encoded}
@@ -232,7 +232,7 @@ def add_document_attachment(document:'DocumentReference', attachment:'stranydict
         placeholder_title = first_attachment.get('title')
         attachment_title = attachment.get('title')
 
-        # When both carry titles the placeholder stays and the attachment is appended below ..
+        # When both have titles the placeholder stays and the attachment is appended below ..
         replace_placeholder = True
 
         if placeholder_title:

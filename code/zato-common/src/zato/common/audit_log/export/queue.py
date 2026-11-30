@@ -203,7 +203,7 @@ class ExportQueue:
         if not batch:
             return
 
-        # A batch whose records cannot be built is dropped, so one event never holds up the queue
+        # A batch whose records cannot be built is dropped, so one event never blocks the queue
         try:
             body = self._build_body(batch)
         except Exception:

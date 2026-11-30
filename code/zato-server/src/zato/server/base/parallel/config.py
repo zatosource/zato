@@ -14,6 +14,8 @@ from logging import getLogger
 from zato.common.api import HTTP_SOAP
 from zato.common.ext.bunch import Bunch
 from zato.common.const import SECRETS
+from zato.common.db_env.connection import Dialect_Name, get_port_from_values
+from zato.common.db_env.database import get_database_values
 from zato.common.json_internal import loads
 from zato.common.pubsub.outgoing import http_soap_inbound_types
 from zato.common.util.config import resolve_name
@@ -178,6 +180,10 @@ class ConfigLoader:
         query = self.odb.get_http_soap_list('outgoing', 'plain_http', True)
         self.config.out_plain_http = ConfigDict.from_query('out_plain_http', query, decrypt_func=self.decrypt)
 
+        # A delivery resolves a connection by its ID during a reload too, before the connections are built anew
+        for item in list(self.config.out_plain_http.values()):
+            self.config.out_plain_http.set_key_id_data(item.config)
+
         # SOAP
         query = self.odb.get_http_soap_list('outgoing', 'soap', True)
         self.config.out_soap = ConfigDict.from_query('out_soap', query, decrypt_func=self.decrypt)
@@ -252,7 +258,7 @@ class ConfigLoader:
             if channel.get('http_accept') is None:
                 channel['http_accept'] = ''
 
-            # REST and SOAP channels carry the queue switch, the retry and DLQ settings and the static queue response,
+            # REST and SOAP channels have the queue switch, the retry and DLQ settings and the static queue response,
             # at their defaults for a channel written before the settings existed, such as the ones a new environment is created with.
             if channel['transport'] in http_soap_inbound_types:
                 apply_delivery_defaults(channel)
@@ -339,10 +345,22 @@ class ConfigLoader:
     def get_config_odb_data(self, parallel_server:'ParallelServer') -> 'Bunch':
         """ Returns configuration with regards to ODB data.
         """
+        values = get_database_values()
+        port   = get_port_from_values(values)
+
         odb_data = Bunch()
-        odb_data.db_name = parallel_server.odb_data['db_name']
-        odb_data.extra = parallel_server.odb_data['extra']
-        odb_data.engine = parallel_server.odb_data['engine']
+        odb_data.engine = Dialect_Name
+        odb_data.host = values['host']
+        odb_data.port = port
+        odb_data.username = values['username']
+        odb_data.password = values['password']
+        odb_data.db_name = values['name']
+        odb_data.ssl = values['ssl']
+        odb_data.ssl_verify = values['ssl_verify']
+        odb_data.ssl_ca_file = values['ssl_ca_file']
+        odb_data.ssl_cert_file = values['ssl_cert_file']
+        odb_data.ssl_key_file = values['ssl_key_file']
+        odb_data.extra = ''
         odb_data.token = parallel_server.fs_server_config.main.token
 
         odb_data.is_odb = True

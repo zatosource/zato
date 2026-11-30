@@ -572,7 +572,7 @@ class FabricTestPing(Service):
 # ################################################################################################################################
 
 class FabricTestInvalidateToken(Service):
-    """ Replaces the API token a connection holds with one Fabric rejects.
+    """ Replaces the API token a connection has with one Fabric rejects.
     """
     name = 'test.fabric.invalidate-token'
 
@@ -671,7 +671,7 @@ class FabricTestRefreshSQLEndpoint(Service):
 # ################################################################################################################################
 
 class FabricTestDisposeSQLPools(Service):
-    """ Closes the connections a connection holds to SQL analytics endpoints.
+    """ Closes the connections a connection keeps to SQL analytics endpoints.
     """
     name = 'test.fabric.dispose-sql-pools'
 

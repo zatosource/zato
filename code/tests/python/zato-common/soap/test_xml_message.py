@@ -200,7 +200,7 @@ class TestSubclassing:
 
         result = parse(data, message_class=_Order)
 
-        # The subclass holds throughout the tree, including list members.
+        # The subclass is retained throughout the tree, including list members.
         assert type(result) is _Order
         assert type(result.item[0]) is _Order
         assert type(result.item[1]) is _Order

@@ -18,7 +18,9 @@ from json import loads
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.ext.bunch import Bunch
 from zato.server.connection.email import Microsoft365IMAPConnection, _build_attachment_envelopes, \
@@ -32,20 +34,17 @@ from imap_stub import imap_audit_env, new_imap_connection, new_message_struct, n
 # ################################################################################################################################
 
 if 0:
-    import os
     from zato.common.typing_ import anylist
-
-    os = os
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     with engine.connect() as connection:
@@ -56,10 +55,10 @@ def _get_events() -> 'anylist':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def test_a_received_message_writes_one_event_with_its_attachments(tmp_path:'os.PathLike') -> 'None':
+def test_a_received_message_writes_one_event_with_its_attachments() -> 'None':
     """ Reading a mailbox records each message with the files it arrived with.
     """
-    with imap_audit_env(tmp_path):
+    with imap_audit_env():
 
         conn = new_imap_connection(new_message_struct())
         messages = list(conn.get())
@@ -84,7 +83,7 @@ def test_a_received_message_writes_one_event_with_its_attachments(tmp_path:'os.P
         assert summary['body'] == Body_Text
 
         # The attachment arrived with the event, bytes and all
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event['id'])
 
         assert len(items) == 1
@@ -96,11 +95,11 @@ def test_a_received_message_writes_one_event_with_its_attachments(tmp_path:'os.P
 
 # ################################################################################################################################
 
-def test_the_service_still_reads_the_attachment_in_full(tmp_path:'os.PathLike') -> 'None':
+def test_the_service_still_reads_the_attachment_in_full() -> 'None':
     """ The audit write reads the attachment's bytes without consuming the stream
     the service receives afterwards.
     """
-    with imap_audit_env(tmp_path):
+    with imap_audit_env():
 
         conn = new_imap_connection(new_message_struct())
         _, message = list(conn.get())[0]
@@ -110,10 +109,10 @@ def test_the_service_still_reads_the_attachment_in_full(tmp_path:'os.PathLike') 
 
 # ################################################################################################################################
 
-def test_the_flag_turned_off_writes_nothing(tmp_path:'os.PathLike') -> 'None':
+def test_the_flag_turned_off_writes_nothing() -> 'None':
     """ A connection whose audit log is off reads its mailbox and leaves no trace.
     """
-    with imap_audit_env(tmp_path):
+    with imap_audit_env():
 
         conn = new_imap_connection(new_message_struct(), is_audit_log_active=False)
         messages = list(conn.get())
@@ -140,11 +139,11 @@ def _new_ms365_connection() -> 'Microsoft365IMAPConnection':
 
 # ################################################################################################################################
 
-def test_a_microsoft_365_message_writes_the_decoded_bytes(tmp_path:'os.PathLike') -> 'None':
+def test_a_microsoft_365_message_writes_the_decoded_bytes() -> 'None':
     """ A native Microsoft 365 message goes through the conversion and the audit write -
-    the envelope carries the decoded bytes and the service-side stream still reads in full.
+    the envelope contains the decoded bytes and the service-side stream still reads in full.
     """
-    with imap_audit_env(tmp_path):
+    with imap_audit_env():
 
         conn = _new_ms365_connection()
         native = new_native_ms365_message()
@@ -165,8 +164,8 @@ def test_a_microsoft_365_message_writes_the_decoded_bytes(tmp_path:'os.PathLike'
         event = events[0]
         assert event['cid'] == 'cid-ms365-1'
 
-        # The envelope carries the bytes the Graph API sent base64-encoded, decoded back
-        engine = get_audit_engine()
+        # The envelope contains the bytes the Graph API sent base64-encoded, decoded back
+        engine = get_database_engine()
         items = list_attachments(engine, event['id'])
 
         assert len(items) == 1

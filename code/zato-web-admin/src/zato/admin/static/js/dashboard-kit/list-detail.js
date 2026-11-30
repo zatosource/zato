@@ -113,10 +113,10 @@
          render_detail: the selected item as HTML
          update_detail: brings a pane already holding one item to another, given the item
                         and the pane. Without it, every selection rebuilds the pane.
-         empty_detail:  what the pane holds when there are items and none of them is selected
-         no_items_detail: what it holds instead when there is nothing to select at all
-         on_select:     called with the selected item once the pane holds it
-         resize_hint:   the title the drag handles carry
+         empty_detail:  what the pane contains when there are items and none of them is selected
+         no_items_detail: what it contains instead when there is nothing to select at all
+         on_select:     called with the selected item once the pane contains it
+         resize_hint:   the title the drag handles have
          fit_height:    whether the pair takes the room the page has left below it, in place
                         of a height of its own that is dragged and remembered */
     kit.list_detail.create = function(config) {
@@ -237,7 +237,7 @@
 
             var below = content_bottom - pair_rect.bottom;
 
-            // Whole pixels only - the measurements carry fractions, and a fraction of a pixel
+            // Whole pixels only - the measurements contain fractions, and a fraction of a pixel
             // past the window is already a page that scrolls
             var new_height = Math.floor(window.innerHeight - pair_rect.top - below - wear);
 

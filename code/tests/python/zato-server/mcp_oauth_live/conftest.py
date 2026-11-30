@@ -141,7 +141,7 @@ mcp_gateway:
 
 def _wait_for_tools(gateway_url:'str', api_key:'str') -> 'None':
     """ Waits until the gateway secured with the key lists the demo service, which is the moment every
-    gateway's tool registry holds the services the start deployed.
+    gateway's tool registry contains the services the start deployed.
     """
     deadline = time.monotonic() + ModuleCtx.Tools_Timeout
     caller = api_key_caller(gateway_url, api_key)
@@ -196,7 +196,7 @@ def oauth_live() -> 'iterator_':
             limited_gateway_url=server_address + ModuleCtx.Limited_Gateway_Path,
             key_gateway_url=key_gateway_url,
             api_key=api_key,
-            audit_db_path=zato.audit_db_path,
+            database_env=zato.database_env,
         )
         yield out
 

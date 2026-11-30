@@ -41,7 +41,7 @@ _base_middleware = [
 static_url = '/static/'
 
 # The loaders are named here rather than left to APP_DIRS, because Django then wraps them in its
-# caching loader, which holds every compiled screen in memory for the life of a worker process.
+# caching loader, which keeps every compiled screen in memory for the life of a worker process.
 _template_loaders = [
     'django.template.loaders.filesystem.Loader',
     'django.template.loaders.app_directories.Loader',
@@ -60,8 +60,8 @@ def build_settings(
     """ The Django settings that every standalone Zato web application shares, for its own
     settings module to merge into its globals and then add whatever is genuinely its own.
 
-    Sessions are kept in a signed cookie, whose key is generated once per process tree - the
-    application is imported in the gunicorn master before workers fork, so all of them share it.
+    Sessions are kept in a signed cookie, whose key is generated once, when the process imports
+    the application, and the process serves all requests with it.
     Restarting an application invalidates all of its sessions, which is desired.
     """
     secret_key = CryptoManager.generate_secret(as_str=True)

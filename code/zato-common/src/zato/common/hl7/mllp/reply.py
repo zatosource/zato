@@ -58,7 +58,7 @@ MSH9_Field_Index = 8
 Reply_Segment_Prefix = 'MSH'
 
 # What a message that matched no channel is filed under in the audit log - there is no channel
-# whose name it could carry, yet a turned-away message is still worth finding afterwards
+# whose name it could include, yet a turned-away message is still worth finding afterwards
 Unmatched_Object_Name = 'unmatched'
 
 # ################################################################################################################################

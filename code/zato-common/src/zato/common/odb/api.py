@@ -11,6 +11,7 @@ import logging
 import os
 from contextlib import closing
 from copy import deepcopy
+from importlib import import_module
 from io import StringIO
 from logging import DEBUG, getLogger
 from threading import RLock
@@ -22,14 +23,13 @@ from zato.common.ext.bunch import Bunch, bunchify
 
 # SQLAlchemy
 from sqlalchemy import and_, create_engine, event, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, NoResultFound
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy.orm.query import Query
 from sqlalchemy.pool import NullPool
 from sqlalchemy.sql.type_api import TypeEngine
 
 # Zato
-from zato.common.odb import oracle as oracle
 from zato.common.api import HTTP_SOAP, MS_SQL, NotGiven, SEC_DEF_TYPE, SECRET_SHADOW, UNITTEST, ZATO_NONE, \
      ZATO_ODB_POOL_NAME
 from zato.common.audit_log.api import AuditLog, AuditOutcome, AuditSource
@@ -37,6 +37,7 @@ from zato.common.audit_log.calls import record_remote_call
 from zato.common.audit_log.common import Export_Payload_Flag
 from zato.common.audit_log.sql import all_levels as all_sql_audit_levels, record_sql_execution, Config_Audit_Log, \
      Level_Off as SQL_Audit_Off
+from zato.common.db_env.database import new_odb_engine
 from zato.common.exception import Inactive
 from zato.common.mssql_direct import MSSQLDirectAPI, SimpleSession
 from zato.common.odb import query
@@ -48,8 +49,8 @@ from zato.common.oracledb import RowsOut
 from zato.common.odb.testing import UnittestEngine
 from zato.common.odb.query import generic as query_generic
 from zato.common.typing_ import cast_
-from zato.common.util.api import asbool, get_component_name, get_engine_url, new_cid, new_cid_server, \
-     parse_extra_into_dict, spawn_greenlet
+from zato.common.util.api import asbool, get_component_name, new_cid, new_cid_server, parse_extra_into_dict, spawn_greenlet
+from zato.common.util.engine_url import get_engine_url
 from zato.common.util.sql import ElemsWithOpaqueMaker, elems_with_opaque
 from zato.common.util.url_dispatcher import get_match_target
 
@@ -78,6 +79,9 @@ unittest_fs_sql_config = {
 # What a stored procedure call amounts to as a statement - this is how it reads in the audit log
 Proc_Statement_MSSQL  = 'EXEC {}'
 Proc_Statement_Oracle = 'BEGIN {}(); END;'
+
+# The module that registers the driver of Oracle under the name that the dialect of SQLAlchemy imports
+_oracle_driver_module = 'zato.common.odb.oracle'
 
 # ################################################################################################################################
 
@@ -172,7 +176,6 @@ class SessionWrapper:
         self.session_initialized = False
         self.pool = None      # type: SQLConnectionPool
         self.config = {}    # type: dict
-        self.is_sqlite = False # type: bool
         self.is_oracle_db = False # type: bool
         self.is_ms_sql_direct = False # type: bool
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -222,7 +225,6 @@ class SessionWrapper:
             self._session = self._Session() # type: ignore
 
         self.session_initialized = True
-        self.is_sqlite = self.pool.engine and self.pool.engine.name == 'sqlite'
         self.is_oracle_db = self.pool.engine and self.pool.engine.name.startswith('oracle')
 
     def _record_failure(self, statement:'str', cid:'str', params:'any_', duration_ms:'int') -> 'None':
@@ -381,7 +383,7 @@ class SessionWrapper:
             out = self.pool.ping(fs_sql_config)
             return out
 
-        # The same query the pool's ping runs - a direct-mode engine carries its own
+        # The same query the pool's ping runs - a direct-mode engine has its own
         engine:'any_' = self.pool.engine
 
         if hasattr(engine, 'ping'):
@@ -565,7 +567,7 @@ class SQLConnectionPool:
                 self.logger.warning('Zato license key not found. Oracle DB connections will not be available.')
                 return
 
-        _extra = {
+        _extra:'strdict' = {
             'pool_pre_ping': True, # Make sure SQLAlchemy 1.2+ can refresh connections on transient errors
         }
 
@@ -588,7 +590,7 @@ class SQLConnectionPool:
         extra_parsed = parse_extra_into_dict(extra) # type: ignore
 
         # The audit level comes from the connection's own Audit log setting - a connection
-        # created before the setting existed carries none, which means off. An unknown level
+        # created before the setting existed has none, which means off. An unknown level
         # is refused outright because an audit trail that silently is not there is worse
         # than a connection that will not start.
         sql_audit_level = self.config.get(Config_Audit_Log)
@@ -631,11 +633,6 @@ class SQLConnectionPool:
         else:
             _extra.update(extra_parsed)
 
-        # Connections configured for SSL/TLS receive their SSL context through driver-level connect arguments.
-        if ssl_connect_args := get_ssl_connect_args(self.config, self.engine_name):
-            connect_args = _extra.setdefault('connect_args', {})
-            connect_args.update(ssl_connect_args) # type: ignore
-
         # SQLite has no pools
         if self.engine_name != 'sqlite':
             _extra['pool_size'] = int(self.config.get('pool_size', 1)) # type: ignore
@@ -644,17 +641,31 @@ class SQLConnectionPool:
 
         engine_url = get_engine_url(self.config)
 
-        # The Oracle dialect reads the URL's path as a SID, so a service name - the default -
-        # moves into a query parameter instead.
         if self.engine_name.startswith('oracle'):
+
+            # The driver is registered under the name that the dialect imports before the first engine of Oracle is built ..
+            _ = import_module(_oracle_driver_module)
+
+            # .. and since the dialect reads the URL's path as a SID, a service name - the default -
+            # .. moves into a query parameter instead.
             if not oracle_use_sid:
                 base_url, oracle_db_name = engine_url.rsplit('/', 1)
                 engine_url = f'{base_url}/?service_name={oracle_db_name}'
 
+        # A connection whose SSL context or engine cannot be built is left without an engine,
+        # so that it does not prevent the other connections from starting.
         try:
+
+            # Connections configured for SSL/TLS receive their SSL context through driver-level connect arguments ..
+            if ssl_connect_args := get_ssl_connect_args(self.config, self.engine_name):
+                connect_args = _extra.setdefault('connect_args', {})
+                connect_args.update(ssl_connect_args) # type: ignore
+
+            # .. and the engine is created with them.
             self.engine = self._create_engine(engine_url, self.config, _extra)
+
         except Exception as e:
-            self.logger.warning('Could not create SQL connection `%s`, e:`%s`', self.name, e.args[0])
+            self.logger.warning('Could not create SQL connection `%s`, e:`%s`', self.name, e)
 
         if self.engine and (not self._is_unittest_engine(engine_url)) and self._is_sa_engine(engine_url):
             event.listen(self.engine, 'checkin', self.on_checkin)
@@ -699,6 +710,11 @@ class SQLConnectionPool:
         if self._is_unittest_engine(engine_url):
             return self._create_unittest_engine(engine_url, config)
 
+        # The configuration database resides in the Zato database, with the settings of durability of the engine factory ..
+        elif self.name == ZATO_ODB_POOL_NAME:
+            return new_odb_engine(**extra)
+
+        # .. whereas an outgoing connection reaches a database of a customer, which is configured by its owner.
         elif self._is_sa_engine(engine_url):
             return create_engine(engine_url, **extra)
 
@@ -858,7 +874,7 @@ class PoolStore:
 
             # Every real outgoing connection receives a writer so its completed calls
             # are on record for the alerting collectors - the ODB's own pool and unittest
-            # pools carry none, and a connection that also opted into statement auditing
+            # pools have none, and a connection that also opted into statement auditing
             # records its statements through the same writer.
             is_odb_pool = name == ZATO_ODB_POOL_NAME
             is_unittest_pool = pool.engine_name == UNITTEST.SQL_ENGINE
@@ -990,7 +1006,7 @@ class ODBManager(SessionWrapper):
                 self.server = _Server(server)
                 self.server_id = server.id
                 return self.server
-            except Exception:
+            except NoResultFound:
                 msg = 'Could not find server in ODB, token:`{}`'.format(
                     self.token)
                 logger.error(msg)
@@ -1407,28 +1423,32 @@ class ODBManager(SessionWrapper):
     def get_email_smtp_list(self, needs_columns=False):
         """ Returns a list of SMTP connections.
         """
-        return query.email_smtp_list(self._session, needs_columns)
+        with closing(self.session()) as session:
+            return query.email_smtp_list(session, needs_columns)
 
 # ################################################################################################################################
 
     def get_email_imap_list(self, needs_columns=False):
         """ Returns a list of IMAP connections.
         """
-        return query.email_imap_list(self._session, needs_columns)
+        with closing(self.session()) as session:
+            return query.email_imap_list(session, needs_columns)
 
 # ################################################################################################################################
 
     def get_generic_connection_list(self, needs_columns=False):
         """ Returns a list of generic connections.
         """
-        return query_generic.connection_list(self._session, needs_columns=needs_columns)
+        with closing(self.session()) as session:
+            return query_generic.connection_list(session, needs_columns=needs_columns)
 
 # ################################################################################################################################
 
     def get_pubsub_subscription_list(self, needs_columns=False):
         """ Returns a list of pub/sub subscriptions.
         """
-        return query.pubsub_subscription_list(self._session, needs_columns=needs_columns)
+        with closing(self.session()) as session:
+            return query.pubsub_subscription_list(session, needs_columns=needs_columns)
 
 # ################################################################################################################################
 

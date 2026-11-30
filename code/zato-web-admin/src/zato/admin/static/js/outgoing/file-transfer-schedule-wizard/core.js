@@ -3,7 +3,7 @@
 // The page is rendered by zato/outgoing/file-transfer-schedule-wizard.html
 // and one set of code serves both SFTP and SMB schedules. The generic
 // machinery - the step strip, the name badge, the footer and the save -
-// comes from the wizard kit, configured here. This file holds only what
+// comes from the wizard kit, configured here. This file contains only what
 // the schedule wizard has of its own: the required fields, the help texts,
 // the wizard-wide overview and the live name check against the schedules
 // the connection already has. The micro-forms and the decision lines live
@@ -64,7 +64,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
     helpRowSelector: '.dashboard-card-header, .wizard-name-row, .wizard-field-row, .decision-line',
 
     // Fields that must not be empty on submit - the ones edited only in
-    // popovers always carry their defaults, so they are safe to require outright
+    // popovers always have their defaults, so they are safe to require outright
     requiredFields: [
         'name',
         'directory',
@@ -151,7 +151,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the name check carries along - which connection's schedules to look
+// What the name check includes - which connection's schedules to look
 // among and which schedule keeps its own name on edit.
 wizard.nameCheckFilter = function() {
 
@@ -194,7 +194,7 @@ wizard.helpDescriptions = function() {
     // so the kit says each text again under the id its input takes
     var out = wizard.forms.helpDescriptions(shared);
 
-    // The page title carries the wizard-wide overview
+    // The page title contains the wizard-wide overview
     out['file-transfer-wizard-title'] = wizard.titleHelp();
 
     return out;

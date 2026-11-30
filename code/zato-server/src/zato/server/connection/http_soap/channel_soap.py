@@ -123,7 +123,7 @@ class SOAPRequestContext:
     element: 'any_' = None
 
     # What the message's signature covered, when the channel's definition involves one. Left as
-    # None by definitions that carry no signature, and by channels with no security at all.
+    # None by definitions that have no signature, and by channels with no security at all.
     verified_signature: 'any_' = None
 
     # Whether the channel packages responses carrying bytes as MTOM.
@@ -310,7 +310,7 @@ def _fill_security_info(context:'SOAPRequestContext', request_ctx:'stranydict') 
     sec_def = sec_def_info['impl']
     mode = sec_def.get('mode')
 
-    # Definitions of other types than WS-Security carry no mode.
+    # Definitions of other types than WS-Security have no mode.
     if not mode:
         return
 

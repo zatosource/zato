@@ -56,7 +56,7 @@ Default_Keepalive_Probe_Count   = 6
 # How the common name is written in a subject distinguished name.
 _Common_Name_Attribute = 'CN'
 
-# How many control ids one route's deduplication cache holds before the oldest are dropped.
+# How many control ids one route's deduplication cache keeps before the oldest are dropped.
 Dedup_Max_Entries = Default_Max_Entries
 
 # How many seconds each deduplication TTL unit stands for.
@@ -200,7 +200,7 @@ class RouteSettings:
         self.tolerance_config = tolerance_config
 
         # Each route counts duplicates on its own, so one channel's TTL never governs another's,
-        # and each holds the same number of ids before the oldest of them are dropped
+        # and each keeps the same number of ids before the oldest of them are dropped
         if dedup_ttl_value and dedup_ttl_unit:
             ttl_seconds = dedup_ttl_value * TTL_Multipliers[dedup_ttl_unit]
             self.deduplicator:'MessageDeduplicator | None' = MessageDeduplicator(
@@ -208,7 +208,7 @@ class RouteSettings:
         else:
             self.deduplicator = None
 
-        # The common name a verified client certificate has to carry, empty when the channel
+        # The common name a verified client certificate must have, empty when the channel
         # accepts a connection whatever certificate it was made with
         self.security_common_name = security_common_name
 
@@ -267,7 +267,7 @@ def describe_bounds_violations(
 
 def extract_common_name(subject_dn:'str') -> 'str':
     """ Takes the common name out of a subject distinguished name, which is where a certificate's
-    identity is written as a whole. An empty string means the name carries no common name.
+    identity is written as a whole. An empty string means the name contains no common name.
     """
     if not subject_dn:
         return ''

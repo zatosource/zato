@@ -21,10 +21,14 @@ from sqlalchemy import select
 from yaml import safe_load as yaml_load
 
 # Zato
+from live_environment.audit import new_database_engine
 from live_environment.quickstart import Host
-from live_kafka.containers import create_topic, KafkaCluster
-from zato.common.audit_log.api import event_table, get_audit_engine
+from live_kafka.cluster import KafkaCluster
+from live_kafka.containers import create_topic
+from zato.common.audit_log.api import event_table
 from zato.common.crypto.api import CryptoManager
+from zato.common.queue_bridge import QueueBridgeStreams
+from zato.common.util.api import pluralize
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -63,17 +67,13 @@ class ModuleCtx:
     Poll_Interval = 0.2
 
     # The stream the bridge writes a channel's messages to, the channel's id follows
-    Recv_Stream_Prefix = 'zato:queue_bridge:stream:recv:'
+    Recv_Stream_Prefix = QueueBridgeStreams.Recv_Prefix
 
     # The consumer group the server reads a recv stream as
     Recv_Group = 'server-recv'
 
-    # Where the server's audit log is, for the tests to read it from the same file
-    Audit_DB_Variable = 'Zato_Audit_Log_DB_Name'
-
-    # The pub/sub database the server's queues and DLQs live in
-    PubSub_DB_Path_Variable = 'Zato_PubSub_DB_Path'
-    PubSub_DB_File_Name     = 'pubsub.db'
+    # What the server logs for each round in which a message of a channel with the DLQ off failed
+    Record_Round_Failed = 'of channel `{channel_name}` failed, cid `'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -173,7 +173,7 @@ class KafkaSuite:
         if isinstance(self.kafka, KafkaCluster):
             self.kafka.create_topic(topic, partitions, **kwargs)
         else:
-            create_topic(self.kafka.container_name, topic, partitions)
+            create_topic(self.kafka.container_name, self.kafka.port, topic, partitions)
 
 # ################################################################################################################################
 
@@ -245,6 +245,15 @@ class KafkaSuite:
         """
         for service in ('test.kafka.receiver', 'test.kafka.receiver.two', 'test.kafka.receiver.three'):
             self.set_behaviour(service)
+
+# ################################################################################################################################
+
+    def expect_failed_rounds(self, channel_name:'str') -> 'None':
+        """ Marks what the server logs for each failed round of a message of a channel with the DLQ off
+        as provoked deliberately, for a test whose receiver fails on purpose.
+        """
+        record = ModuleCtx.Record_Round_Failed.format(channel_name=channel_name)
+        self.zato.expect_records(record)
 
 # ################################################################################################################################
 
@@ -342,7 +351,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def dlq(self, conn_name:'str') -> 'anydict':
-        """ What a connection's DLQ holds - its sub key, its topic and the documents, oldest first.
+        """ What a connection's DLQ contains - its sub key, its topic and the documents, oldest first.
         """
         out = self.client.invoke('test.queue-delivery.get-dlq', {'conn_name': conn_name})
         return out
@@ -350,7 +359,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def wait_for_dlq_count(self, conn_name:'str', expected:'int', *, timeout:'float'=ModuleCtx.Receive_Timeout) -> 'anydict':
-        """ Waits until a DLQ holds that many messages and returns what it holds.
+        """ Waits until a DLQ contains that many messages and returns what it contains.
         """
         deadline = time.monotonic() + timeout
         out = self.dlq(conn_name)
@@ -363,7 +372,7 @@ class KafkaSuite:
 
             time.sleep(ModuleCtx.Poll_Interval)
 
-        raise Exception(f'DLQ of `{conn_name}` did not hold {expected} messages within {timeout}s: {out}')
+        raise Exception(f'DLQ of `{conn_name}` did not hold {pluralize(expected, 'message')} within {timeout}s: {out}')
 
 # ################################################################################################################################
 
@@ -444,9 +453,9 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def audit_events(self, cid:'str', event_type:'str'='') -> 'anylist':
-        """ The events the server's audit log holds under one cid, oldest first.
+        """ The events the server's audit log stores under one cid, oldest first.
         """
-        engine = get_audit_engine()
+        engine = new_database_engine(self.zato.database_env)
 
         query = select(event_table).where(event_table.c.cid == cid)
 
@@ -460,6 +469,8 @@ class KafkaSuite:
         with engine.connect() as connection:
             for row in connection.execute(query):
                 out.append(dict(row._mapping))
+
+        engine.dispose()
 
         return out
 

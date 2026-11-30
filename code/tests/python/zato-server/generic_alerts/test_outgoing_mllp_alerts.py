@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing MLLP connection carries the failures and the latency an outgoing FHIR connection does minus everything
+# An outgoing MLLP connection has the failures and the latency an outgoing FHIR connection does minus everything
 # HTTP, plus the negative acknowledgments it alerts on - the codes, their threshold and window - and no silence, stored,
 # defaulted, validated and listed under the mllp_outgoing type through the generic connection services.
 

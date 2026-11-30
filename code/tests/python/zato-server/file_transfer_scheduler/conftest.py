@@ -7,12 +7,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import atexit
 import os
 import subprocess
 import sys
 import tempfile
 import time
-from random import randint
 from urllib.request import urlopen
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -28,10 +28,11 @@ from zato.common.test.file_transfer_harness.deliveries import build_test_service
 from zato.common.test.file_transfer_harness.ftp_adapter import FTPAdapter
 from zato.common.test.file_transfer_harness.sftp_adapter import SFTPAdapter
 from zato.common.test.file_transfer_harness.smb_adapter import SMBAdapter
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # Local test helpers
 from _config import TestConfig
+from live_environment.scheduler import delete_scheduler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,17 +46,16 @@ if 0:
 # ################################################################################################################################
 
 # The SFTP client key's path must be known before any connection is created because the connections
-# carry it themselves, while the key is written out only once the test SSH server runs.
+# store it themselves, while the key is written out only once the test SSH server runs.
 _key_directory = tempfile.mkdtemp(prefix='zato_file_transfer_key_')
 _key_path = os.path.join(_key_directory, 'client-key')
 
 # This suite runs its own private scheduler - the stream prefix keeps its Redis streams away
 # from any other environment sharing the same Redis, and the HTTP port is a random free one
 # so that parallel test runs and the user's own scheduler never clash on the default port.
-# The port search starts at a random offset in a high range, away from the range that test servers
-# allocate from, because the port is probed now but bound only once the scheduler starts.
-_scheduler_stream_prefix = 'zato:scheduler:test-file-transfer-' + CryptoManager.generate_hex_string(32)
-_scheduler_http_port = get_free_port(randint(41000, 51000))
+# The port stays reserved until this process exits, because it is bound only once the scheduler starts.
+_scheduler_stream_prefix = 'zato-test:scheduler:file-transfer-' + CryptoManager.generate_hex_string(32)
+_scheduler_http_port = find_free_port()
 
 # How long to wait for the scheduler's HTTP API to come up, in seconds
 _scheduler_start_timeout = 30
@@ -63,8 +63,10 @@ _scheduler_start_timeout = 30
 # How long to sleep between two attempts at the scheduler's HTTP API, in seconds
 _scheduler_start_sleep_time = 0.5
 
-# Where the scheduler this suite runs writes its log
-_scheduler_log_path = '/tmp/zato-file-transfer-test-scheduler.log'
+# Where the scheduler this suite runs writes its log, and the name of the copy of the server log. The FTP, SFTP and SMB tests
+# of this suite run in pytest processes of their own at the same time, so the names include the ID of the process.
+_scheduler_log_path = f'/tmp/zato-file-transfer-test-scheduler-{os.getpid()}.log'
+_server_log_copy_name = f'server-logs-file-transfer-scheduler-{os.getpid()}.txt'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -119,7 +121,7 @@ def _build_config(
 # the most expensive thing this suite does, so it happens exactly once.
 zato_server = create_zato_server_fixture(
     logger_name='zato.test.file_transfer_scheduler.conftest',
-    server_log_copy_name='server-logs-file-transfer-scheduler.txt',
+    server_log_copy_name=_server_log_copy_name,
     template_path='',
     quickstart_prefix='zato_file_transfer_qs_',
     extra_server_env={
@@ -218,7 +220,7 @@ def scheduler_process(zato_server:'any_') -> 'any_':
     It depends on the server fixture so that it starts only after quickstart wiped the Redis keys.
     """
     zato_base = os.environ['ZATO_TEST_BASE_DIR']
-    binary = os.path.join(zato_base, 'code', 'zato-rust', 'zato_scheduler_core', 'target', 'release', '_zato_scheduler')
+    binary = os.path.join(zato_base, 'code', 'bin', '_zato_scheduler')
 
     environment = os.environ.copy()
     _ = environment.setdefault('Zato_Scheduler_Redis_Host', 'localhost')
@@ -247,6 +249,9 @@ def scheduler_process(zato_server:'any_') -> 'any_':
             continue
         else:
             break
+
+    # The server recreates the streams it reads for as long as it runs, so the keys are removed once the session ended
+    _ = atexit.register(delete_scheduler_keys, _scheduler_stream_prefix)
 
     yield process
 

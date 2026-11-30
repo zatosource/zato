@@ -116,7 +116,7 @@ def wizard_edit(req:'any_', id:'str') -> 'TemplateResponse':
 
     item_dict = response.data
 
-    # .. the mTLS select carries a definition's type alongside its id, while a channel stores
+    # .. the mTLS select includes a definition's type alongside its id, while a channel stores
     # the id alone, so what was stored is put back into the shape the select offers ..
     if 'security_id' in item_dict:
         security_id = item_dict['security_id']
@@ -129,7 +129,7 @@ def wizard_edit(req:'any_', id:'str') -> 'TemplateResponse':
     if 'rest_channel_id' in item_dict:
         stored_rest_channel_id = item_dict['rest_channel_id']
 
-        # A channel that never had a bridge may still carry the key with nothing under it,
+        # A channel that never had a bridge may still have the key with nothing under it,
         # and what the page is given goes into the form as text, so a null would reach
         # the save as the word it is written with rather than as no channel at all
         if stored_rest_channel_id:
@@ -192,7 +192,7 @@ def _read_channel(req:'any_', id:'str') -> 'stranydict':
 # ################################################################################################################################
 
 def _is_default(item:'stranydict') -> 'bool':
-    """ Whether a channel holds the default flag. A generic connection carries the flag only once
+    """ Whether a channel has the default flag. A generic connection has the flag only once
     something has set it, so a channel that never has is not the default.
     """
     if 'is_default' not in item:

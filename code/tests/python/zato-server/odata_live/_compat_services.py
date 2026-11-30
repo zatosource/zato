@@ -28,10 +28,10 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The code prefix percentage-style discount codes carry, e.g. PCT10 means ten percent.
+# The code prefix percentage-style discount codes have, e.g. PCT10 means ten percent.
 Percentage_Prefix = 'PCT'
 
-# What currency each posting group defaults to when a record does not carry one.
+# What currency each posting group defaults to when a record does not have one.
 Domestic_Posting_Group = 'DOMESTIC'
 Domestic_Currency = 'EUR'
 Foreign_Currency = 'USD'

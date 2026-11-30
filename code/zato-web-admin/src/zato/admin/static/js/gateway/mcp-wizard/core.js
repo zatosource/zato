@@ -2,7 +2,7 @@
 //
 // The page is rendered by zato/gateway/mcp-wizard.html. The generic
 // machinery - the step strip, the name badge, the footer and the save -
-// comes from the wizard kit, configured here. This file holds only what
+// comes from the wizard kit, configured here. This file contains only what
 // is MCP's own: the required fields, the help texts, the wizard-wide
 // overview and the hidden inputs written on save. The micro-forms
 // live in forms.js, the hook services in hooks.js, the PII and data masking
@@ -214,7 +214,7 @@ wizard.init = function(options) {
     wizard.state.isEdit = options.is_edit;
     wizard.state.itemId = options.item_id;
 
-    // On edit the Django form carries the edit- prefix its endpoint reads its
+    // On edit the Django form has the edit- prefix its endpoint reads its
     // input under, and every field lookup in the wizard follows it
     if(options.is_edit) {
         wizard.config.fieldPrefix = wizard.config_own.editFieldPrefix;
@@ -397,7 +397,7 @@ wizard.helpDescriptions = function() {
     // so the kit says each text again under the id its input takes
     var out = wizard.forms.helpDescriptions(shared);
 
-    // The page title carries the wizard-wide overview
+    // The page title contains the wizard-wide overview
     out['mcp-wizard-title'] = wizard.titleHelp();
 
     // The badge pickers of step 1 ..

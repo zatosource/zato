@@ -30,7 +30,7 @@ if 0:
 # The parse tree nodes that hold other nodes rather than segment data
 _group_types = (RawGroup,)
 
-# Segments that only group other segments and carry no data of their own
+# Segments that only group other segments and contain no data of their own
 _grouping_segments = ('RGS',)
 
 # The status of the participant an Appointment gets when the message names none
@@ -42,7 +42,7 @@ _processing_id_system = 'http://terminology.hl7.org/CodeSystem/v2-0103'
 # The coding system that marks a QPD-1 query profile as a CDC immunization registry query
 _immunization_query_system = 'CDCPHINVS'
 
-# The structure whose two patients link to each other - ADT^A24 carries no merge,
+# The structure whose two patients link to each other - ADT^A24 has no merge,
 # just the statement that the two records concern related persons
 _link_structure = 'ADT_A24'
 
@@ -66,7 +66,7 @@ def _collect_segments(items:'any_', out:'anylist') -> 'anylist':
 # ################################################################################################################################
 
 def _is_immunization_response(raw_segments:'anylist') -> 'bool':
-    """ Recognizes a query response that carries immunization history -
+    """ Recognizes a query response that contains immunization history -
     its QPD echoes a CDC immunization registry query profile.
     """
     for raw_segment in raw_segments:
@@ -101,7 +101,7 @@ def _family_for_structure(structure_id:'strnone', raw_segments:'anylist') -> 'st
     if structure_id.startswith(('SIU', 'SRM', 'SRR')):
         return 'scheduling'
 
-    # VXU submissions and VXR responses carry vaccinations outright, an RSP
+    # VXU submissions and VXR responses contain vaccinations outright, an RSP
     # does so only when it answers a CDC immunization registry query.
     if structure_id.startswith(('VXU', 'VXR')):
         return 'immunization'
@@ -145,7 +145,7 @@ def _walk(raw_segments:'anylist', context:'ConversionContext', family:'str') -> 
     for raw_segment in raw_segments:
         segment_id = raw_segment.segment_id
 
-        # Grouping segments carry no data of their own.
+        # Grouping segments contain no data of their own.
         if segment_id in _grouping_segments:
             continue
 
@@ -193,7 +193,7 @@ def _finish(state:'WalkState', context:'ConversionContext', structure_id:'strnon
     # A ROL whose PV1 never arrived is preserved on the message header.
     apply_pending_rol(state, context)
 
-    # EVN backs the Encounter period up and preserves whatever else it carries.
+    # EVN backs the Encounter period up and preserves whatever else it contains.
     if state.evn_accessor:
         apply_evn(state.evn_accessor, context, state.encounter, state.message_header)
 
@@ -255,7 +255,7 @@ def _finish(state:'WalkState', context:'ConversionContext', structure_id:'strnon
 def convert_to_fhir(msg:'any_', config:'strnone' = None) -> 'any_':
     """ Converts a parsed HL7 v2 message to a typed FHIR bundle.
     The config argument names an .ini file with site-specific overrides, or is a path to one.
-    The message must carry a raw parse tree - to_fhir reparses messages built from scratch.
+    The message must have a raw parse tree - to_fhir reparses messages built from scratch.
     """
     mapping_config = load_mapping_config(config)
     context = ConversionContext(mapping_config)
@@ -275,7 +275,7 @@ def convert_to_fhir(msg:'any_', config:'strnone' = None) -> 'any_':
     # Wrap everything in the configured bundle type ..
     out = context.build_bundle()
 
-    # .. the message control ID, time and processing mode carry over to the bundle itself ..
+    # .. the message control ID, time and processing mode are kept in the bundle itself ..
     if state.control_id:
         out.identifier = {'system': mapping_config.bundle_identifier_system, 'value': state.control_id}
 

@@ -29,7 +29,7 @@ if 0:
 # Every connection an SFTP test creates starts with this
 Conn_Name_Prefix = 'test-file-transfer-sftp-'
 
-# The permissions an SSH private key must carry for the client to accept it
+# The permissions an SSH private key must have for the client to accept it
 _key_permissions = 0o600
 
 # ################################################################################################################################

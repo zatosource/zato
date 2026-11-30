@@ -12,7 +12,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # Zato
 from zato.common.audit_log.search import build_search_conditions
-from zato.common.db_env.common import Type_SQLite
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,7 +44,7 @@ def _build(
     no status and no time window, so what comes back is the picks' own doing.
     """
     out = build_search_conditions(
-        Type_SQLite, sources, object_names, [], '', '',
+        sources, object_names, [], '', '',
         sources_excluded=sources_excluded, object_names_excluded=object_names_excluded)
 
     return out
@@ -106,6 +105,30 @@ class TestExcludedPicks:
         conditions = _build()
 
         assert conditions == []
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class TestQueryIdentifier:
+
+    def test_query_matches_identifiers(self):
+        conditions = build_search_conditions([], [], [], 'msg-0001', '')
+        text = _compile(conditions[0])
+
+        assert "event.msg_id = 'msg-0001'" in text
+        assert "event.correl_id = 'msg-0001'" in text
+
+# ################################################################################################################################
+
+    def test_whitespace_query_matches_no_identifier(self):
+        """ Events without a message identifier store an empty one, so a query of whitespace only
+        does not match an identifier, which would return nearly every event.
+        """
+        conditions = build_search_conditions([], [], [], '   ', '')
+        text = _compile(conditions[0])
+
+        assert 'event.msg_id =' not in text
+        assert 'event.correl_id =' not in text
 
 # ################################################################################################################################
 # ################################################################################################################################

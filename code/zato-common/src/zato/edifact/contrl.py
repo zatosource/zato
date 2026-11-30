@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The CONTRL syntax and service report message - the EDIFACT acknowledgment.
 # UCI answers for the whole interchange, one UCM answers for each message
-# and UCS/UCD carry the segment and element level detail of a rejection.
+# and UCS/UCD contain the segment and element level detail of a rejection.
 
 from __future__ import annotations
 

@@ -18,6 +18,7 @@ from zato.common.exception import ZatoException
 from zato.common.odb.model import HTTPSOAP
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.server.connection.http_soap import BadRequest
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 from zato.server.service.internal.http_soap.common import _health_check, _HTTPSOAPService, _invocation
 from zato.server.service.internal.health_check import get_linked_job
@@ -28,7 +29,8 @@ from zato.server.service.internal.health_check import get_linked_job
 class Delete(AdminService, _HTTPSOAPService):
     """ Deletes an HTTP/SOAP connection.
     """
-    input = '-id', '-name', '-connection', '-should_raise_if_missing'
+    changes_config = True
+    input = Int('-id'), '-name', '-connection', '-should_raise_if_missing'
     output = '-details'
 
     def handle(self):
@@ -116,7 +118,7 @@ class Delete(AdminService, _HTTPSOAPService):
 class Ping(AdminService):
     """ Pings an HTTP/SOAP connection.
     """
-    input = 'id', '-ping_path'
+    input = Int('id'), '-ping_path'
     output = 'id', 'is_success', '-info'
 
     def handle(self) -> 'None':
@@ -143,7 +145,7 @@ class Ping(AdminService):
         try:
             info = config_item.ping(self.cid, ping_path=self.request.input.ping_path)
 
-        # .. a Zato exception carries the message on its own attribute ..
+        # .. a Zato exception has the message on its own attribute ..
         except ZatoException as e:
             is_success = False
             info = e.msg
@@ -172,7 +174,7 @@ class ProcessScheduledRequest(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity in its extra data,
+        # The scheduler job stores the connection's identity in its extra data,
         # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
         context = self.request.payload
 

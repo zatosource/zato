@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All rule engine stream keys carry this per-environment prefix so that multiple Zato environments
+# All rule engine stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The server-side listener reads the same variable.
 _stream_prefix = os.environ.get('Zato_Rule_Engine_Stream_Prefix', 'zato:rule-engine')
 
@@ -33,12 +33,9 @@ class ModuleCtx:
 
 # What kind of write one change message announces - consumers only ever evict on them,
 # so an unknown kind from a newer producer still evicts correctly.
-Change_Definition_Created  = 'definition-created'
-Change_Definition_Renamed  = 'definition-renamed'
-Change_Definition_Archived = 'definition-archived'
-Change_Version_Created     = 'version-created'
-Change_Version_Published   = 'version-published'
-Change_Version_Restored    = 'version-restored'
+Change_Definition_Created = 'definition-created'
+Change_Version_Created    = 'version-created'
+Change_Version_Published  = 'version-published'
 
 # ################################################################################################################################
 # ################################################################################################################################

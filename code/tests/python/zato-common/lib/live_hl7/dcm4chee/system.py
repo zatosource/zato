@@ -53,7 +53,7 @@ Archive_Device = 'dcm4chee-arc'
 # archive's own entity for worklist items is turned away, since that entity has no worklist service class
 Worklist_AET = 'WORKLIST'
 
-# Every HL7 message the archive sends carries this in MSH-3 and MSH-4 unless told otherwise
+# Every HL7 message the archive sends has this in MSH-3 and MSH-4 unless told otherwise
 Archive_HL7_Application = 'DCM4CHEE|DCM4CHEE'
 
 # Where everything is in the directory
@@ -141,7 +141,7 @@ UI_Background_Rule_Start = b'body .background{'
 UI_Background_Rule_Hidden = b'body .background{display:none}'
 UI_Redeploy_Grace = 3.0
 
-# The server's own log file, how its management port is reached, which loggers carry HL7 and what of the file a
+# The server's own log file, how its management port is reached, which loggers record HL7 and what of the file a
 # person following it sees - HL7 and anything at warning level or above. An entry is one line that opens with a
 # date plus every line up to the next such one, which is how a message arrives with all its segments, less the
 # frames of a Java stack trace, and the connection writes each message twice, its first line at info and the
@@ -182,7 +182,6 @@ class DCM4CHEE(LiveSystem):
     """
 
     name = 'dcm4chee'
-    block_number = 3
     purposes = ('web', 'dicom', 'hl7', 'hl7_tls', 'ldap', 'postgres')
     password_rules = PasswordRules(8, False, False, False, False)
     images = {
@@ -252,7 +251,7 @@ class DCM4CHEE(LiveSystem):
         """ The server logs to a file of its own, its container's output ends with the startup - the HL7 lines and
         anything at warning level or above from that file are streamed, from now on. The server writes an outgoing
         message to its log only once it is connected, so the message a task was created for is read from the
-        task itself, which is what carries it to the sender, and shown whole the moment the task appears.
+        task itself, which is what delivers it to the sender, and shown whole the moment the task appears.
         """
         for line in handle.stack.follow_exec(Archive_Service, ['sh', '-c', Follow_Log_Command]):
             print(line, flush=True)
@@ -714,7 +713,7 @@ def _raise_if_startup_failed(handle:'Handle') -> 'None':
 # ################################################################################################################################
 
 def queued_message(handle:'Handle', task_id:'str') -> 'str':
-    """ The HL7 message a task of the send queue carries, segment per line.
+    """ The HL7 message a task of the send queue contains, segment per line.
     """
     statement = f"select convert_from(payload, 'UTF8') from task where pk = {int(task_id)}"
     arguments = ['psql', '-U', Database_User, '-d', Database_Name, '-At', '-c', statement]

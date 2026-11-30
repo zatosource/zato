@@ -13,11 +13,12 @@
 
 use std::sync::Arc;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::job::RunningJob;
 use crate::model::{ReloadedJob, SchedulerJob};
+use crate::redis_link::RedisLink;
 use crate::reload_jobs;
 use crate::scheduler::SchedulerShared;
 use crate::types::{FireBatch, JobId, OutgoingEvent, TimeoutEvent};
@@ -36,6 +37,12 @@ pub const CONSUMER_INSTANCE_NAME: &str = "scheduler-0";
 
 /// Maximum number of entries in each stream before trimming.
 const STREAM_MAXLEN: usize = 100_000;
+
+/// How long one read of the command stream waits for a command, in milliseconds.
+///
+/// A stopping scheduler waits for its command listener, which reads the stop flag only between two reads,
+/// so this also bounds how long the stop of an active-standby node waits for the scheduler.
+const COMMAND_BLOCK_MS: u64 = 100;
 
 /// Redis stream keys, all namespaced by the per-environment prefix.
 #[derive(Clone)]
@@ -71,15 +78,28 @@ impl StreamKeys {
     }
 }
 
-/// Ensures the consumer group exists on the command stream.
+/// Stream ID at which a consumer group created at startup begins, so that commands left over from an earlier run are not replayed.
+pub const GROUP_START_NEW_ONLY: &str = "$";
+
+/// Stream ID at which a consumer group recreated after its command stream was removed begins,
+/// so that the commands the server published to the new stream before the group existed are processed.
+pub const GROUP_START_FIRST_ENTRY: &str = "0";
+
+/// Returns whether a read of the command stream failed because the stream or its consumer group no longer exists,
+/// e.g. after a key cleanup of another environment sharing the same Redis.
+pub fn is_missing_group(err: &redis::RedisError) -> bool {
+    err.to_string().contains("NOGROUP")
+}
+
+/// Ensures the consumer group exists on the command stream, beginning at the given stream ID.
 ///
 /// Creates the stream and group if they do not exist.
-pub fn ensure_consumer_group(conn: &mut redis::Connection, keys: &StreamKeys) {
+pub fn ensure_consumer_group(conn: &mut RedisLink, keys: &StreamKeys, start_id: &str) {
     let result: Result<(), redis::RedisError> = redis::cmd("XGROUP")
         .arg("CREATE")
         .arg(&keys.command)
         .arg(CONSUMER_GROUP_NAME)
-        .arg("$")
+        .arg(start_id)
         .arg("MKSTREAM")
         .query(conn);
 
@@ -98,7 +118,7 @@ pub fn ensure_consumer_group(conn: &mut redis::Connection, keys: &StreamKeys) {
 
 /// Publishes a `request_jobs` message to the request stream, asking the server
 /// to send a reload command with jobs from ODB.
-pub fn request_jobs(conn: &mut redis::Connection, keys: &StreamKeys) {
+pub fn request_jobs(conn: &mut RedisLink, keys: &StreamKeys) {
     let result: Result<String, redis::RedisError> = redis::cmd("XADD")
         .arg(&keys.request)
         .arg("MAXLEN")
@@ -117,7 +137,7 @@ pub fn request_jobs(conn: &mut redis::Connection, keys: &StreamKeys) {
 
 /// Processes a reload command received during the startup wait phase.
 pub fn process_startup_reload(
-    conn: &mut redis::Connection,
+    conn: &mut RedisLink,
     keys: &StreamKeys,
     shared: &crate::scheduler::SchedulerShared,
     correlation_id: &str,
@@ -128,7 +148,7 @@ pub fn process_startup_reload(
 }
 
 /// Publishes a fire event to the fire stream via XADD.
-pub fn publish_fire_event(conn: &mut redis::Connection, keys: &StreamKeys, batch: &FireBatch) {
+pub fn publish_fire_event(conn: &mut RedisLink, keys: &StreamKeys, batch: &FireBatch) {
     // A batch that cannot be rendered would be published as an empty field, so it is logged
     // and skipped instead - the server has nothing to act on either way.
     let payload = match crate::wire::render_payload(batch) {
@@ -138,7 +158,8 @@ pub fn publish_fire_event(conn: &mut redis::Connection, keys: &StreamKeys, batch
             return;
         }
     };
-    let result: Result<String, redis::RedisError> = redis::cmd("XADD")
+    let mut command = redis::cmd("XADD");
+    command
         .arg(&keys.fire)
         .arg("MAXLEN")
         .arg("~")
@@ -157,8 +178,10 @@ pub fn publish_fire_event(conn: &mut redis::Connection, keys: &StreamKeys, batch
         .arg("nominal_fire_time_iso")
         .arg(&batch.nominal_fire_time_iso)
         .arg("payload")
-        .arg(&payload)
-        .query(conn);
+        .arg(&payload);
+
+    // The run is in flight from the moment it fired, so a fire event that is lost would hold back the job
+    let result: Result<String, redis::RedisError> = conn.query_until_reachable(&command);
 
     if let Err(err) = result {
         tracing::error!("Failed to XADD fire event for job '{}': {err}", batch.name);
@@ -166,10 +189,11 @@ pub fn publish_fire_event(conn: &mut redis::Connection, keys: &StreamKeys, batch
 }
 
 /// Publishes a timeout event to the timeout stream via XADD.
-pub fn publish_timeout_event(conn: &mut redis::Connection, keys: &StreamKeys, event: &TimeoutEvent) {
+pub fn publish_timeout_event(conn: &mut RedisLink, keys: &StreamKeys, event: &TimeoutEvent) {
     let job_id = event.job_id;
 
-    let result: Result<String, redis::RedisError> = redis::cmd("XADD")
+    let mut command = redis::cmd("XADD");
+    command
         .arg(&keys.timeout)
         .arg("MAXLEN")
         .arg("~")
@@ -182,8 +206,10 @@ pub fn publish_timeout_event(conn: &mut redis::Connection, keys: &StreamKeys, ev
         .arg("elapsed_ms")
         .arg(event.elapsed_ms)
         .arg("error")
-        .arg(event.error_msg.as_str())
-        .query(conn);
+        .arg(event.error_msg.as_str());
+
+    // The server records the run as timed out only from this event, so it is not given up during an outage
+    let result: Result<String, redis::RedisError> = conn.query_until_reachable(&command);
 
     if let Err(err) = result {
         tracing::error!("Failed to XADD timeout event for job_id={job_id}: {err}");
@@ -191,7 +217,7 @@ pub fn publish_timeout_event(conn: &mut redis::Connection, keys: &StreamKeys, ev
 }
 
 /// Publishes a synchronous reply to the reply stream.
-fn publish_reply(conn: &mut redis::Connection, keys: &StreamKeys, correlation_id: &str, status: &str) {
+fn publish_reply(conn: &mut RedisLink, keys: &StreamKeys, correlation_id: &str, status: &str) {
     let result: Result<String, redis::RedisError> = redis::cmd("XADD")
         .arg(&keys.reply)
         .arg("MAXLEN")
@@ -216,7 +242,7 @@ pub type StreamReadResult = Vec<(String, Vec<(String, Vec<(String, String)>)>)>;
 /// Reads and processes commands from the command stream in a blocking loop.
 ///
 /// This function blocks on XREADGROUP and should be run on its own thread.
-pub fn command_listener_loop(conn: &mut redis::Connection, keys: &StreamKeys, shared: &Arc<SchedulerShared>) {
+pub fn command_listener_loop(conn: &mut RedisLink, keys: &StreamKeys, shared: &Arc<SchedulerShared>) {
     tracing::info!("Command listener started on '{}'", keys.command);
 
     loop {
@@ -230,7 +256,7 @@ pub fn command_listener_loop(conn: &mut redis::Connection, keys: &StreamKeys, sh
             .arg(CONSUMER_GROUP_NAME)
             .arg(CONSUMER_INSTANCE_NAME)
             .arg("BLOCK")
-            .arg(1000_u64)
+            .arg(COMMAND_BLOCK_MS)
             .arg("COUNT")
             .arg(10_u64)
             .arg("STREAMS")
@@ -245,6 +271,15 @@ pub fn command_listener_loop(conn: &mut redis::Connection, keys: &StreamKeys, sh
                 if msg.contains("timeout") || msg.contains("nil") {
                     continue;
                 }
+
+                // The command stream and its group were removed from Redis, e.g. by a key cleanup of another environment,
+                // and no command reaches the scheduler until the group exists again
+                if is_missing_group(&err) {
+                    tracing::warn!("Recreating consumer group '{CONSUMER_GROUP_NAME}' on '{}': {err}", keys.command);
+                    ensure_consumer_group(conn, keys, GROUP_START_FIRST_ENTRY);
+                    continue;
+                }
+
                 tracing::error!("XREADGROUP error: {err}");
                 std::thread::sleep(std::time::Duration::from_secs(1));
                 continue;
@@ -296,7 +331,7 @@ struct IncomingCommand {
 }
 
 /// Dispatches a single command to the appropriate handler.
-fn process_command(conn: &mut redis::Connection, keys: &StreamKeys, shared: &SchedulerShared, incoming: &IncomingCommand) {
+fn process_command(conn: &mut RedisLink, keys: &StreamKeys, shared: &SchedulerShared, incoming: &IncomingCommand) {
     let command = incoming.command.as_str();
     let correlation_id = incoming.correlation_id.as_str();
     let payload = incoming.payload.as_str();
@@ -329,8 +364,12 @@ fn process_command(conn: &mut redis::Connection, keys: &StreamKeys, shared: &Sch
 struct JobCommandPayload {
     /// The ODB job identifier.
     job_id: i64,
+
     /// Full job definition.
     job_data: SchedulerJob,
+
+    /// The number that the server drew after the ODB commit of the change.
+    sequence: u64,
 }
 
 /// Payload for the `delete_job` command.
@@ -338,6 +377,9 @@ struct JobCommandPayload {
 struct JobIdPayload {
     /// The ODB job identifier.
     job_id: i64,
+
+    /// The number that the server drew after the ODB commit of the deletion.
+    sequence: u64,
 }
 
 /// Payload for the `execute_job` command.
@@ -366,12 +408,15 @@ struct MarkCompletePayload {
 /// Payload for reload command.
 #[derive(Deserialize)]
 struct ReloadPayload {
-    /// Full list of jobs from ODB, each with its run state from the common database.
+    /// Full list of jobs from ODB, each with its run state from the Zato database.
     jobs: Vec<ReloadedJob>,
+
+    /// The number that the server drew before it read the ODB.
+    sequence: u64,
 }
 
-/// Adds a job the server has just created to the running set.
-fn handle_create_job(shared: &SchedulerShared, payload: &str) {
+/// Adds a job the server has just created to the running set, or applies it as an edit to a job the set already contains.
+pub fn handle_create_job(shared: &SchedulerShared, payload: &str) {
     let parsed: JobCommandPayload = match crate::wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
@@ -379,9 +424,17 @@ fn handle_create_job(shared: &SchedulerShared, payload: &str) {
             return;
         }
     };
-    let running_job = RunningJob::from_scheduler_job(&parsed.job_data);
     let mut state = shared.state.lock();
-    state.jobs.insert(parsed.job_id, running_job);
+
+    // A reload whose ODB read followed the commit of the creation may have added the job already,
+    // and its run counter and its runs in flight are kept, as an edit keeps them
+    if let Some(existing) = state.jobs.get_mut(&parsed.job_id) {
+        existing.update_from_job(&parsed.job_data);
+    } else {
+        let running_job = RunningJob::from_scheduler_job(&parsed.job_data);
+        state.jobs.insert(parsed.job_id, running_job);
+    }
+    state.record_change(parsed.job_id, parsed.sequence);
     state.dirty = true;
     drop(state);
     shared.condvar.notify_one();
@@ -389,7 +442,7 @@ fn handle_create_job(shared: &SchedulerShared, payload: &str) {
 }
 
 /// Replaces the definition of an existing job with the edited one.
-fn handle_edit_job(shared: &SchedulerShared, payload: &str) {
+pub fn handle_edit_job(shared: &SchedulerShared, payload: &str) {
     let parsed: JobCommandPayload = match crate::wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
@@ -426,6 +479,7 @@ fn handle_edit_job(shared: &SchedulerShared, payload: &str) {
             state.jobs.insert(parsed.job_id, running_job);
         }
     }
+    state.record_change(parsed.job_id, parsed.sequence);
     state.dirty = true;
     drop(state);
     shared.condvar.notify_one();
@@ -433,7 +487,7 @@ fn handle_edit_job(shared: &SchedulerShared, payload: &str) {
 }
 
 /// Removes a job from the running set so it stops being scheduled.
-fn handle_delete_job(shared: &SchedulerShared, payload: &str) {
+pub fn handle_delete_job(shared: &SchedulerShared, payload: &str) {
     let parsed: JobIdPayload = match crate::wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
@@ -443,6 +497,9 @@ fn handle_delete_job(shared: &SchedulerShared, payload: &str) {
     };
     let mut state = shared.state.lock();
     state.jobs.remove(&parsed.job_id);
+
+    // The number is kept after the job is gone, so a reload whose ODB read preceded the deletion does not add it again
+    state.record_change(parsed.job_id, parsed.sequence);
     state.dirty = true;
     drop(state);
     shared.condvar.notify_one();
@@ -482,7 +539,7 @@ pub fn handle_execute_job(shared: &SchedulerShared, payload: &str) {
         return;
     };
 
-    let now_iso = Utc::now().to_rfc3339();
+    let now_iso = crate::job::to_rfc3339(Timestamp::now());
 
     running_job.current_run += 1;
 
@@ -503,12 +560,10 @@ pub fn handle_execute_job(shared: &SchedulerShared, payload: &str) {
         on_error_job: running_job.on_error_job.clone(),
     };
 
-    running_job.in_flight = true;
-    running_job.in_flight_since = Some(std::time::Instant::now());
-    running_job.in_flight_run = Some(running_job.current_run);
+    let current_run = running_job.current_run;
+    running_job.start_run(current_run, std::time::Instant::now());
 
     let job_name = running_job.name.clone();
-    let current_run = running_job.current_run;
     drop(state);
 
     if let Err(err) = sender.send(OutgoingEvent::Fire(batch)) {
@@ -521,12 +576,12 @@ pub fn handle_execute_job(shared: &SchedulerShared, payload: &str) {
     }
 }
 
-/// Clears the in-flight state of a run the server has finished invoking.
+/// Removes from the runs in flight of a job the run the server has finished invoking.
 ///
 /// The run's historical record lives in the server's audit log - here only the
-/// runtime scheduling state is updated: metrics, in-flight flags and catching up
+/// runtime scheduling state is updated: metrics, the runs in flight and catching up
 /// on fires the run outlasted.
-fn handle_mark_complete(shared: &SchedulerShared, payload: &str) {
+pub fn handle_mark_complete(shared: &SchedulerShared, payload: &str) {
     let parsed: MarkCompletePayload = match crate::wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
@@ -553,12 +608,12 @@ fn handle_mark_complete(shared: &SchedulerShared, payload: &str) {
         crate::metrics::EXECUTION_DURATION_SECONDS
             .with_label_values(&[&running_job.name])
             .observe(duration_secs);
-        running_job.in_flight = false;
-        running_job.in_flight_since = None;
-        running_job.in_flight_run = None;
+        // Only the run this completion names leaves the set, and a scheduled run still executing keeps
+        // the next slot from firing
+        running_job.complete_run(parsed.current_run);
 
         if running_job.interval_ms > 0 && parsed.duration_ms >= running_job.interval_ms {
-            let now = Utc::now();
+            let now = Timestamp::now();
             while let Some(fire) = running_job.next_fire_utc {
                 if fire >= now {
                     break;
@@ -582,7 +637,7 @@ fn handle_reload(shared: &SchedulerShared, payload: &str) {
         }
     };
     let mut state = shared.state.lock();
-    reload_jobs(&mut state, &parsed.jobs);
+    reload_jobs(&mut state, &parsed.jobs, parsed.sequence);
     state.dirty = true;
     drop(state);
     shared.condvar.notify_one();

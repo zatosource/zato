@@ -88,6 +88,7 @@ class LogCSV(Service):
 # ################################################################################################################################
 
 class _Updater(Service):
+    changes_config = True
     pickup_action: 'ValueConstant'
 
     def handle(self) -> 'None':
@@ -334,7 +335,7 @@ class OnUpdateUserConf(_OnUpdate):
                 user_config[user_config_name] = UserConfigFile(conf_key, user_config, conf)
                 return
 
-            # The file itself is kept and only what it holds is replaced, so anything
+            # The file itself is kept and only what it contains is replaced, so anything
             # already pointing to it keeps pointing to the file that was reloaded
             entry:'UserConfigFile' = user_config[user_config_name]
             _ = entry.zato_reload(conf)

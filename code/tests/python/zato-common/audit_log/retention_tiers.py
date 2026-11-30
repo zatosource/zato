@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 from datetime import timedelta
+from json import loads
 from shutil import rmtree
 from tempfile import mkdtemp
 
@@ -17,19 +18,22 @@ from sqlalchemy import func, select
 
 # Zato
 from common import delete_all_events
-from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, \
-    get_audit_engine, get_source_env_suffix, register_prunability, AuditEvent, AuditLink, AuditLog, AuditOutcome, \
-    AuditSource, Env_Retention_Days_Prefix
+from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, get_source_env_suffix, \
+    register_prunability, AuditEvent, AuditLink, AuditLog, AuditOutcome, AuditSource, Env_Retention_Days_Prefix
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log import retention
 from zato.common.audit_log.query import outstanding_conditions
 from zato.common.audit_log.retention import Env_Archive_Dir, Env_Content_Retention_Days
+from zato.common.test.direct_sql.seed import seed_audit_events
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, strdictnone
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, strdictnone
+    anylist = anylist
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
@@ -72,6 +76,10 @@ _mllp_pair_count = 6
 # How many rows one chunk of the row tier takes in that scenario - fewer than the pairs, so the run has several
 _chunk_size = 4
 
+# The kinds of the archive lines that hold attribute rows and lineage link rows
+_archive_kind_attr = 'attr'
+_archive_kind_link = 'link'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -85,29 +93,14 @@ def _insert_event_at(
     attrs:'strdictnone' = None,
     bodies:'strdictnone' = None,
     ) -> 'int':
-    """ Writes one event through the audit log and then backdates it by the given number of days -
-    retention only ever looks at the event time.
+    """ Seeds one event that is the given number of days old - retention only ever looks at the event time.
     """
-    event_id = audit_log.insert(source, AuditEvent.Interchange_Received, _channel_name,
+    pending = audit_log.new_pending_event(source, AuditEvent.Interchange_Received, _channel_name,
         cid=f'cid-retention-{age_days}-{outcome}', outcome=outcome, data=data, attrs=attrs, bodies=bodies)
 
-    event_time = utcnow() - timedelta(days=age_days)
+    pending.values['event_time'] = utcnow() - timedelta(days=age_days)
 
-    engine = get_audit_engine()
-
-    backdate_event = event_table.update()
-    backdate_event = backdate_event.where(event_table.c.id == event_id)
-    backdate_event = backdate_event.values(event_time=event_time)
-
-    backdate_bodies = event_body_table.update()
-    backdate_bodies = backdate_bodies.where(event_body_table.c.event_id == event_id)
-    backdate_bodies = backdate_bodies.values(event_time=event_time)
-
-    with engine.begin() as connection:
-        _ = connection.execute(backdate_event)
-        _ = connection.execute(backdate_bodies)
-
-    out = event_id
+    out = seed_audit_events(get_database_engine(), [pending])[0]
     return out
 
 # ################################################################################################################################
@@ -115,9 +108,9 @@ def _insert_event_at(
 def _get_event_row(event_id:'int') -> 'anydictnone':
     """ Returns one event row as a dict, or None if it no longer exists.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.where(event_table.c.id == event_id)
 
     with engine.connect() as connection:
@@ -136,7 +129,7 @@ def _get_event_row(event_id:'int') -> 'anydictnone':
 def _count_rows(table:'any_', event_id_column:'any_', event_id:'int') -> 'int':
     """ Counts the rows of one companion table that reference one event.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(func.count())
     query = query.select_from(table)
@@ -153,7 +146,7 @@ def _count_rows(table:'any_', event_id_column:'any_', event_id:'int') -> 'int':
 def _count_outstanding(source:'str') -> 'int':
     """ Counts the open exchanges of one source the way the outstanding filter of the page does.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     conditions = outstanding_conditions(source)
 
@@ -257,7 +250,7 @@ def run_retention_tiers_scenario() -> 'None':
         assert row is not None
         assert row['data'] == 'a recent payload retention never touches'
 
-        # .. and everything that was pruned or deleted went to the archive first.
+        # .. everything that was pruned or deleted went to the archive first ..
         archive_files = os.listdir(archive_dir)
         assert len(archive_files) == 1, archive_files
 
@@ -271,6 +264,32 @@ def run_retention_tiers_scenario() -> 'None':
         assert 'the payload of a row past the retention window' in archive_content
         assert 'the body of a row past the retention window' in archive_content
         assert 'a recent payload retention never touches' not in archive_content
+
+        # .. including the attributes and the lineage links of the deleted event, while the attributes
+        # of the event whose content was pruned stay in the database and out of the archive.
+        attr_entries:'anylist' = []
+        link_entries:'anylist' = []
+
+        for line in archive_content.splitlines():
+            entry = loads(line)
+
+            if entry['kind'] == _archive_kind_attr:
+                attr_entries.append(entry)
+
+            elif entry['kind'] == _archive_kind_link:
+                link_entries.append(entry)
+
+        assert len(attr_entries) == 1, attr_entries
+        assert len(link_entries) == 1, link_entries
+
+        attr_entry = attr_entries[0]
+        assert attr_entry['event_id'] == expired_id
+        assert attr_entry['value'] == 'ADT^A08'
+
+        link_entry = link_entries[0]
+        assert link_entry['parent_event_id'] == expired_id
+        assert link_entry['child_event_id'] == recent_id
+        assert link_entry['link_type'] == AuditLink.Resubmit_Of
 
     finally:
         _ = os.environ.pop(Env_Content_Retention_Days, None)
@@ -288,26 +307,22 @@ def _run_chunk_order_checks(audit_log:'AuditLog') -> 'None':
     """
     delete_all_events()
 
+    # Every exchange is older than the retention window
+    event_time = utcnow() - timedelta(days=_row_expired_age_days)
+    batch:'anylist' = []
+
     for index in range(_mllp_pair_count):
         msg_id = f'MSG{index:05d}'
         cid = f'cid-retention-mllp-{index}'
 
-        _ = audit_log.insert(AuditSource.MLLP_Outgoing, AuditEvent.Message_Sent, _mllp_connection,
-            cid=cid, msg_id=msg_id, outcome=AuditOutcome.OK)
-        _ = audit_log.insert(AuditSource.MLLP_Outgoing, AuditEvent.Ack_Received, _mllp_connection,
-            cid=cid, msg_id=msg_id, outcome=AuditOutcome.OK)
+        for event_type in (AuditEvent.Message_Sent, AuditEvent.Ack_Received):
+            pending = audit_log.new_pending_event(AuditSource.MLLP_Outgoing, event_type, _mllp_connection,
+                cid=cid, msg_id=msg_id, outcome=AuditOutcome.OK)
+            pending.values['event_time'] = event_time
+            batch.append(pending)
 
-    # Every exchange is older than the retention window
-    event_time = utcnow() - timedelta(days=_row_expired_age_days)
-
-    engine = get_audit_engine()
-
-    backdate_events = event_table.update()
-    backdate_events = backdate_events.where(event_table.c.source == AuditSource.MLLP_Outgoing)
-    backdate_events = backdate_events.values(event_time=event_time)
-
-    with engine.begin() as connection:
-        _ = connection.execute(backdate_events)
+    engine = get_database_engine()
+    _ = seed_audit_events(engine, batch)
 
     assert _count_outstanding(AuditSource.MLLP_Outgoing) == 0
 

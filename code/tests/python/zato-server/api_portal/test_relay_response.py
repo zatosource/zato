@@ -209,7 +209,7 @@ def _get_request_ctx(server:'any_') -> 'anydict':
 # ################################################################################################################################
 
 def _get_headers(reply:'anydict') -> 'anydict':
-    """ Returns the response headers that the reply carries.
+    """ Returns the response headers that the reply contains.
     """
     out = dict(loads(reply['headers']))
     return out
@@ -610,6 +610,11 @@ class RESTChannelBodyTestCase(TestCase):
 
     def test_a_string_is_left_as_it_is(self) -> 'None':
         self.assertEqual(serialize_response_payload('plain text', DATA_FORMAT.JSON), 'plain text')
+
+# ################################################################################################################################
+
+    def test_bytes_are_left_as_they_are(self) -> 'None':
+        self.assertEqual(serialize_response_payload(b'--boundary\r\n', ''), b'--boundary\r\n')
 
 # ################################################################################################################################
 # ################################################################################################################################

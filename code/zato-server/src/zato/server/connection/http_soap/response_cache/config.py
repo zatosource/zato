@@ -42,7 +42,7 @@ def get_default_config() -> 'stranydict':
 
 def parse_config(raw:'stranydict', transport:'str') -> 'ResponseCacheConfig':
     """ Turns the raw response_cache dict from a channel's opaque attributes into a parsed config object,
-    applying defaults for any field the dict does not carry.
+    applying defaults for any field the dict does not contain.
     """
     config = get_default_config()
     config.update(raw)

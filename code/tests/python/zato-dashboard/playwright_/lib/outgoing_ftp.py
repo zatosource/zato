@@ -6,8 +6,8 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
+# Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -26,12 +26,6 @@ _Dialog_Timeout = 5000
 
 # How long to wait for a dialog to close once its form was submitted, in milliseconds
 _Submit_Timeout = 10000
-
-# How long to let the dashboard settle after a form was submitted, in seconds
-_Settle_Sleep_Time = 0.3
-
-# How long to let the dashboard settle after a connection was deleted, in seconds
-_Delete_Sleep_Time = 0.5
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -119,7 +113,6 @@ def submit_edit_form(page:'Page') -> 'None':
     """
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=_Submit_Timeout)
-    time.sleep(_Settle_Sleep_Time)
 
 # ################################################################################################################################
 
@@ -129,7 +122,7 @@ def delete_ftp_connection(page:'Page', item_id:'str') -> 'None':
     _ = page.evaluate(f'$.fn.zato.outgoing.ftp.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=_Dialog_Timeout)
     page.click('#popup_ok')
-    time.sleep(_Delete_Sleep_Time)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 # ################################################################################################################################

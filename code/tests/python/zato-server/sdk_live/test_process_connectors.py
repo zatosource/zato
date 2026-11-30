@@ -29,6 +29,12 @@ _jar_path = os.path.join(_fixtures_directory, 'echo-server.jar')
 _module_path = os.path.join(_fixtures_directory, 'textproc_module.py')
 _tunnelctl_path = os.path.join(_fixtures_directory, 'tunnelctl')
 
+# The server records that the kill of a helper process provokes - the watcher of the process reports its exit
+# and the connection that owns the process reports its rebuild.
+_helper_exited_record  = 'Helper process pid={} exited unexpectedly'
+_inventory_died_record = 'Helper process of `My Inventory` died, rebuilding the connection'
+_textproc_died_record  = 'Helper process of `My TextProc` died, rebuilding the connection'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -72,7 +78,7 @@ def test_jar_invoke(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.inventory.get-stock', {'item': 'widget'})
     text = response['response']
 
-    # The reply carries the helper's own pid, proving the call went through the jar.
+    # The reply contains the helper's own pid, proving the call went through the jar.
     marker, pid, echoed = text.split(' ', 2)
     assert marker == 'jar'
     assert int(pid)
@@ -90,7 +96,12 @@ def test_jar_kill_restarts_helper(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.inventory.get-stock', {'item': 'widget'})
     old_pid = int(response['response'].split(' ', 2)[1])
 
-    # Kill it the hard way, as a crash would.
+    # The kill below is logged as warnings ..
+    exited_record = _helper_exited_record.format(old_pid)
+    zato_server['expected_server_records'].append(exited_record)
+    zato_server['expected_server_records'].append(_inventory_died_record)
+
+    # .. kill the helper the hard way, as a crash would.
     os.kill(old_pid, signal.SIGKILL)
 
     # The framework noticed, rebuilt the connection and a new helper answers with a new pid.
@@ -142,7 +153,7 @@ def test_runner_invoke(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.textproc.transform', {'text': 'hello'})
     text = response['response']
 
-    # The reply carries the runner's own pid, proving the call ran in another interpreter.
+    # The reply contains the runner's own pid, proving the call ran in another interpreter.
     assert text.startswith('HELLO pid=')
     runner_pid = int(text.split('pid=')[1])
     assert runner_pid
@@ -158,6 +169,12 @@ def test_runner_kill_restarts_helper(zato_server:'stranydict') -> 'None':
     response = client.invoke('demo.textproc.transform', {'text': 'hello'})
     old_pid = int(response['response'].split('pid=')[1])
 
+    # The kill below is logged as warnings ..
+    exited_record = _helper_exited_record.format(old_pid)
+    zato_server['expected_server_records'].append(exited_record)
+    zato_server['expected_server_records'].append(_textproc_died_record)
+
+    # .. kill the runner the hard way, as a crash would.
     os.kill(old_pid, signal.SIGKILL)
 
     def _new_runner_answers() -> 'bool':

@@ -26,7 +26,7 @@ if 0:
 
 class PaymentsClient:
     """ A client for a payment switch that multiplexes many in-flight requests over one persistent
-    socket - each request carries a correlation ID, replies can arrive in any order and a reader
+    socket - each request includes a correlation ID, replies can arrive in any order and a reader
     loop matches them back to the calls that wait for them (ISO 8583, FIX style).
     """
     def __init__(self, host:'str', port:'int') -> 'None':
@@ -48,28 +48,36 @@ class PaymentsClient:
         self.is_connected = True
 
         # The reader loop matches replies back to waiting calls for as long as the connection lives.
-        reader_thread = threading.Thread(target=self._read_loop, daemon=True)
-        reader_thread.start()
+        self.reader_thread = threading.Thread(target=self._read_loop, daemon=True)
+        self.reader_thread.start()
 
 # ################################################################################################################################
 
     def _read_loop(self) -> 'None':
 
-        for line in self.reader_file:
-            text = line.strip()
-            corr_id, _, payload = text.partition(' ')
+        # A read error ends the loop as the end of the stream does, e.g. a connection reset by the switch,
+        # or the shutdown in close, which under gevent cancels the pending read instead of returning the end of the stream.
+        try:
+            for line in self.reader_file:
+                text = line.strip()
+                corr_id, _, payload = text.partition(' ')
 
-            # The call this reply belongs to may have given up already, e.g. it timed out.
-            with self.lock:
-                holder = self.pending.pop(corr_id, None)
+                # The call this reply belongs to may have given up already, e.g. it timed out.
+                with self.lock:
+                    holder = self.pending.pop(corr_id, None)
 
-            if holder:
-                holder['response'] = payload
-                holder['event'].set()
+                if holder:
+                    holder['response'] = payload
+                    holder['event'].set()
 
-        # The loop ended, which means the socket is gone - wake up everyone still waiting.
+        except OSError:
+            pass
+
+        # The loop ended, which means the socket is gone - the reader file is closed by the thread that reads it ..
+        self.reader_file.close()
         self.is_connected = False
 
+        # .. and everyone still waiting is woken up.
         with self.lock:
             for holder in self.pending.values():
                 holder['event'].set()
@@ -79,7 +87,7 @@ class PaymentsClient:
 
     def request(self, payload:'str') -> 'str':
 
-        # A dead socket cannot carry anything - the framework will reconnect.
+        # A dead socket cannot transmit anything - the framework will reconnect.
         if not self.is_connected:
             raise ConnectionLost('The payment switch connection is down')
 
@@ -104,7 +112,18 @@ class PaymentsClient:
 # ################################################################################################################################
 
     def close(self) -> 'None':
-        self.reader_file.close()
+
+        # Shutting the socket down ends the read that the reader loop is blocked in. A socket that the remote end
+        # has already dropped is no longer connected, in which case the reader loop has ended on its own ..
+        try:
+            self.socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+        # .. the reader loop closes the reader file once it ends ..
+        self.reader_thread.join()
+
+        # .. and the socket is closed last.
         self.socket.close()
 
 # ################################################################################################################################

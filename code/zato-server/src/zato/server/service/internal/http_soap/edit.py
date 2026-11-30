@@ -12,7 +12,7 @@ from contextlib import closing
 from traceback import format_exc
 
 # Zato
-from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE
 from zato.common.audit_log.common import Export_Payload_Flag
 from zato.common.broker_message import CHANNEL, OUTGOING
 from zato.common.odb.model import HTTPSOAP
@@ -20,7 +20,7 @@ from zato.common.util.api import utcnow
 from zato.common.util.channel import validate_channel_url_path
 from zato.common.util.gateway import mcp_service_name
 from zato.common.util.sql import parse_instance_opaque_attr, set_instance_opaque_attrs
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal.http_soap.alert_settings import alert_input, prepare_alert_settings
 from zato.server.service.internal.http_soap.common import _CreateEdit, _invocation_input, \
     _is_declarative, _normalize_retry_config, _retry_input, _validate_invocation_config
@@ -36,8 +36,8 @@ class Edit(_CreateEdit):
     """
     name = 'zato.http-soap.edit'
 
-    input = 'id', 'name', 'url_path', 'connection', \
-        '-service', '-service_id', AsIs('-security_id'), '-method', '-soap_action', '-soap_version', \
+    input = Int('id'), 'name', 'url_path', 'connection', \
+        '-service', Int('-service_id'), AsIs('-security_id'), '-method', '-soap_action', '-soap_version', \
         '-data_format', '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', \
         '-params_pri', '-timeout', '-content_type', \
         Boolean('-match_slash'), '-http_accept', \
@@ -60,7 +60,7 @@ class Edit(_CreateEdit):
         skip_opaque = []
 
         input = self.request.input
-        input.security_id  = input.security_id if input.security_id not in (ZATO_NONE,) else None
+        self._set_optional_ids(input)
         input.soap_action  = input.soap_action if input.soap_action else ''
         input.timeout      = input.get('timeout') or MISC.DEFAULT_HTTP_TIMEOUT
         input.security_groups = self._preprocess_security_groups(input, skip_opaque)
@@ -117,7 +117,7 @@ class Edit(_CreateEdit):
 
         # Dashboard forms send the id as a string, whereas the collision check below compares it
         # against database ids, so it is an int from here on
-        input_id = int(input.id)
+        input_id = input.id
 
         with closing(self.odb.session()) as session:
 
@@ -176,7 +176,7 @@ class Edit(_CreateEdit):
                 else:
                     input.deprecation_since = ''
 
-                # The response caching config is edited on its own subpage, so the main form carries it over -
+                # The response caching config is edited on its own subpage, so the main form retains it -
                 # otherwise the config event broadcast below would erase it from the runtime channel data.
                 if response_cache := opaque.get('response_cache'):
                     input.response_cache = response_cache
@@ -204,7 +204,7 @@ class Edit(_CreateEdit):
                 item.is_active = input.is_active
                 item.host = input.host
                 item.url_path = input.url_path
-                item.security_id = input.security_id or None # So that SQLite does not reject ''
+                item.security_id = input.security_id
                 item.connection = input.connection
                 item.transport = input.transport
                 item.method = input.method
@@ -238,7 +238,7 @@ class Edit(_CreateEdit):
                 session.add(item)
                 session.commit()
 
-                # The audit export's payload flag has no Dashboard field, so an edit that does not carry it
+                # The audit export's payload flag has no Dashboard field, so an edit that does not include it
                 # tells the servers what is stored rather than turning the flag off until a restart.
                 if input.get(Export_Payload_Flag) is None:
                     stored_opaque = parse_instance_opaque_attr(item)

@@ -106,7 +106,7 @@ Plugins_Cache_Dir_Name = 'openelis-plugins'
 Plugin_Suffix = '.jar'
 Generic_HL7_Type_Name = 'Generic HL7'
 
-# What Zato is to the laboratory - an analyzer whose results carry this MSH-3 and which takes orders
+# What Zato is to the laboratory - an analyzer whose results have this MSH-3 and which takes orders
 # at the Zato MLLP channel on this machine, known to the bridge by the address the host has on its network.
 Zato_Analyzer_Name = 'Zato'
 Zato_Sending_Application = 'ZATO'
@@ -140,7 +140,6 @@ class OpenELIS(LiveSystem):
     """
 
     name = 'openelis'
-    block_number = 2
     purposes = ('web', 'postgres', 'bridge_api', 'mllp')
     password_rules = PasswordRules(8, True, True, True, True)
     images = {

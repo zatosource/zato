@@ -26,8 +26,10 @@ from zato.common.pubsub.delivery import deliver_with_policy, DeliveryExhausted, 
 from zato.common.pubsub.dlq import move_to_dlq
 from zato.common.pubsub.outgoing import Attempts_None, build_envelope, decode_payload, encode_payload, InboundType, Key_Data, \
     Key_Headers, Key_Is_Base64, Key_Service
+from zato.common.typing_ import cast_
 from zato.common.util.api import new_cid_server
 from zato.common.util.retry import RetryPolicy
+from zato.common.worker_slot import is_worker_process
 from zato.server.queue_bridge.client import get_recv_stream
 
 # ################################################################################################################################
@@ -230,7 +232,7 @@ class ChannelListener:
         self._greenlet:'anynone' = None
         self._is_stopped = False
 
-        # One lane per partition, so that a message stuck in its rounds holds up its own partition only
+        # One lane per partition, so that a message stuck in its rounds delays its own partition only
         self._lanes:'dict[anytuple, Queue]' = {}
         self._lane_greenlets:'anylist' = []
 
@@ -303,23 +305,26 @@ class ChannelListener:
 
         while not self._is_stopped:
             try:
-                result = self.redis.xreadgroup(
+                result = cast_('anylist', self.redis.xreadgroup(
                     groupname=Group_Name,
                     consumername=Consumer_Name,
                     streams={self.stream: read_id},
                     count=Read_Count,
                     block=Read_Block_Ms,
-                )
+                ))
 
                 if error_since:
                     logger.info('Channel listener recovered for `%s` (%s)', self.config['name'], self.channel_id)
                     error_since = 0.0
 
-                # No pending entries are left, read new ones from now on.
-                if read_id == Read_Pending:
+                # No pending entries are left, read new ones from now on ..
+                if read_id != Read_New:
                     if not self._has_entries(result):
                         read_id = Read_New
                         continue
+
+                    # .. otherwise, the next read of the pending entries starts after the last entry of this one.
+                    read_id = self._get_last_id(result)
 
                 if not result:
                     continue
@@ -392,6 +397,16 @@ class ChannelListener:
 
 # ################################################################################################################################
 
+    def _get_last_id(self, result:'any_') -> 'str':
+        """ The ID of the last entry that a read of the stream brought back, the read is of this one stream only.
+        """
+        _stream_name, messages = result[0]
+        out = messages[-1][0]
+
+        return out
+
+# ################################################################################################################################
+
     def _on_read_error(self, exc:'Exception', error_since:'float', last_logged:'float') -> 'anytuple':
         """ A missing stream or group is recreated. Any other error logs the full traceback when the condition starts,
         then a one-line reminder at most once a minute.
@@ -405,14 +420,14 @@ class ChannelListener:
             error_since = now
             last_logged = now
             if is_missing_group:
-                logger.warning('Recreating stream and group for channel `%s` (%s): %s', name, self.channel_id, error_text)
+                logger.info('Recreating stream and group for channel `%s` (%s): %s', name, self.channel_id, error_text)
             else:
                 logger.warning('Error in channel listener `%s` (%s): %s', name, self.channel_id, format_exc())
 
         elif now - last_logged >= _error_log_interval:
             last_logged = now
             elapsed = int(now - error_since)
-            logger.warning('Channel listener `%s` (%s) still failing after %ss: %s', name, self.channel_id, elapsed, exc)
+            logger.info('Channel listener `%s` (%s) still failing after %ss: %s', name, self.channel_id, elapsed, exc)
 
         if is_missing_group:
             try:
@@ -427,7 +442,10 @@ class ChannelListener:
 
     def _handle_entry(self, msg_id:'str', fields:'strdict') -> 'None':
         """ Handles one entry until it is resolved, an error of the handling itself makes the entry wait and go again.
+        The first error is logged with its traceback, the ones that follow it as debug entries.
         """
+        attempts_failed = 0
+
         while not self._is_stopped:
             try:
                 if self.is_kafka:
@@ -435,13 +453,21 @@ class ChannelListener:
                 else:
                     self._handle_ibm_mq(msg_id, fields)
 
+                if attempts_failed:
+                    logger.info('Handled entry `%s` of `%s` after %d failed attempts', msg_id, self.stream, attempts_failed)
+
                 return
 
             except DeliveryInterrupted:
                 return
 
             except Exception:
-                logger.warning('Could not handle entry `%s` of `%s`, e:`%s`', msg_id, self.stream, format_exc())
+                if attempts_failed:
+                    logger.debug('Could not handle entry `%s` of `%s` again, e:`%s`', msg_id, self.stream, format_exc())
+                else:
+                    logger.warning('Could not handle entry `%s` of `%s`, e:`%s`', msg_id, self.stream, format_exc())
+
+                attempts_failed += 1
                 sleep(_error_sleep)
 
 # ################################################################################################################################
@@ -678,8 +704,12 @@ class ChannelListeners:
 # ################################################################################################################################
 
     def start(self, config:'anydict') -> 'None':
-        """ Starts the listener of one channel, replacing the one it may already have.
+        """ Starts the listener of one channel, replacing the one it may already have. The worker runs the listeners
+        and the config process does not, so that each entry of a recv stream is handled once.
         """
+        if not is_worker_process():
+            return
+
         channel_id = config['id']
 
         if listener := self._listeners.pop(channel_id, None):

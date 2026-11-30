@@ -15,6 +15,7 @@ import json
 import logging
 import smtplib
 import threading
+from contextlib import contextmanager
 from email.mime.text import MIMEText
 from http.client import OK
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,7 +25,7 @@ from types import SimpleNamespace
 import requests
 
 # SQLAlchemy
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 # urllib3
@@ -35,9 +36,12 @@ from zato.common.alerting.explain.evidence import Heading_Failures, Heading_Obje
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.alerting.model import Default_Dedup_Window_Seconds
 from zato.common.api import SMTPMessage
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.crypto.api import CryptoManager
-from zato.common.odb.model import Base, GenericConn, GenericObject, HTTPBasicAuth, HTTPSOAP, SecurityBase, Service
+from zato.common.odb.model import GenericConn, GenericObject, HTTPBasicAuth, HTTPSOAP, SecurityBase, Service
+from zato.common.test.config_database import config_tables_engine
 from zato.server.service.internal.alerting import Explain
 
 # Test helpers
@@ -46,8 +50,10 @@ from zato.server.service.internal.alerting import Explain
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Iterator
     from zato.common.typing_ import any_, anydict, anylist, stranydict, strlistnone
     any_ = any_
+    sessionmakergen = Iterator[sessionmaker]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -64,7 +70,7 @@ _cid = 'cid-explanation-1'
 # The connection the alerts are about
 _conn_name = 'CRM API'
 
-# The alert the payloads carry - the sweep already made the link absolute
+# The alert the payloads contain - the sweep already made the link absolute
 _alert_id = 1234
 
 # The LLM connection the deployment's alerting config names for explanations
@@ -81,7 +87,7 @@ _llm_reply = json.dumps({
     'remediation': {'action': 'resubmit'},
 })
 
-# What the error events the evidence pack collects carry
+# What the error events the evidence pack collects contain
 _error_data = 'HTTP 503 Service Unavailable'
 
 # The Slack workspace's details
@@ -95,7 +101,7 @@ _teams_client_secret = 'secret-' + CryptoManager.generate_hex_string()
 _teams_team_id = 'team-001'
 _teams_channel_id = 'channel-001'
 
-# The deployment-level email addressing the sweep job's extra carries
+# The deployment-level email addressing the sweep job's extra contains
 _email_to = ['ops@example.com', 'oncall@example.com']
 _email_from = 'zato@example.com'
 
@@ -268,11 +274,11 @@ class _EmailAPI:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def new_session() -> 'any_':
-    """ A sessionmaker over a fresh in-memory database with the tables the explain service reads.
+@contextmanager
+def new_session() -> 'sessionmakergen':
+    """ A sessionmaker over the database of the test, the one its audit events are written to,
+    with the tables the explain service reads.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         Service.__table__,
         SecurityBase.__table__,
@@ -281,10 +287,10 @@ def new_session() -> 'any_':
         GenericConn.__table__,
         HTTPSOAP.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    out = sessionmaker(bind=engine)
-    return out
+    with config_tables_engine(tables) as engine:
+        out = sessionmaker(bind=engine)
+        yield out
 
 # ################################################################################################################################
 
@@ -433,11 +439,11 @@ def object_section(document:'str') -> 'str':
 # ################################################################################################################################
 
 def get_explained_events() -> 'anylist':
-    """ Every alert-explained event the audit log holds.
+    """ Every alert-explained event the audit log contains.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table).where(event_table.c.event_type == AuditEvent.Alert_Explained)
+    query = select(event_table, event_data).where(event_table.c.event_type == AuditEvent.Alert_Explained)
 
     with engine.connect() as connection:
         out = [dict(row._mapping) for row in connection.execute(query)]

@@ -102,7 +102,7 @@ class HL7MLLPClient:
             receive_timeout = self.receive_timeout
 
         # A message over the size this connection was configured for is turned away here rather
-        # than put on the wire. The receiving side holds its senders to a bound of its own and
+        # than put on the wire. The receiving side enforces a bound of its own on its senders and
         # answers one that crosses it by dropping the connection part-way through the frame,
         # which the sender can only report as the connection having failed.
         if len(data) > self.max_message_size:

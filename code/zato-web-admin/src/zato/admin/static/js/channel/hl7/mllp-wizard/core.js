@@ -2,13 +2,13 @@
 //
 // The page is rendered by zato/channel/hl7/mllp-wizard.html. The generic
 // machinery - the step strip, the name badge, the footer and the save -
-// comes from the wizard kit, configured here. This file holds only what
+// comes from the wizard kit, configured here. This file contains only what
 // is MLLP's own: the required fields, the help texts, the wizard-wide
 // overview and the multi-security REST bridge inputs. The micro-forms
 // live in forms.js, the destination rows in destinations.js and the
 // summaries plus the review step in review.js.
 //
-// One page serves both create and edit. On edit the Django form carries
+// One page serves both create and edit. On edit the Django form has
 // the edit- prefix its endpoint reads its input under, and the wizard
 // follows it through the kit's fieldPrefix, so nothing here knows which
 // of the two actions is under way.
@@ -239,7 +239,7 @@ wizard.init = function(options) {
         wizard.config.fieldPrefix = ownConfig.editFieldPrefix;
 
         // The steps read the state rather than the form for everything that is
-        // not one field of its own, so what the channel already holds goes in
+        // not one field of its own, so what the channel already has goes in
         // before the first step is drawn
         wizard._seedState(options);
     }
@@ -324,7 +324,7 @@ wizard.helpDescriptions = function() {
     // so the kit says each text again under the id its input takes
     var out = wizard.forms.helpDescriptions(shared);
 
-    // The page title carries the wizard-wide overview
+    // The page title contains the wizard-wide overview
     out['mllp-wizard-title'] = wizard.titleHelp();
 
     // The security rows of the REST popover allow more than one pick
@@ -343,7 +343,7 @@ wizard.helpDescriptions = function() {
 
     // .. and the four decisions of step 2.
     out['mllp-wizard-slot-destinations-chip'] = 'The outgoing connections every message reaches ' +
-        'once the service has run. Each of them carries the options its kind has, ' +
+        'once the service has run. Each of them has the options of its kind, ' +
         'e.g. the HTTP method of a REST call, and a switch deciding whether it receives messages at all.';
     out['mllp-wizard-slot-service-chip'] = shared['id_service'];
     out['mllp-wizard-slot-delivery'] = 'All the destinations at once, or one after another ' +

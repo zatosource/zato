@@ -47,7 +47,7 @@ _Channel_Page_Url = '/zato/http-soap/?connection=channel&transport=plain_http'
 _Query_Rows_Selector = '#request-query_string-rows-create .request-param-row'
 
 # The tabs of the declarative invocation profile, which outgoing connections have and channels do not.
-# The Delivery tab is not among them - REST channels have a queue of their own and carry that tab too.
+# The Delivery tab is not among them - REST channels have a queue of their own and have that tab too.
 _Outgoing_Only_Tabs = ('config', 'scheduler', 'request', 'response', 'callback')
 
 # ################################################################################################################################

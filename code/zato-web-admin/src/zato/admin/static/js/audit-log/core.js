@@ -34,7 +34,7 @@ $.fn.zato.audit_log.config = {
     rawTabLabel: 'Raw',
     parsedTabLabel: 'Parsed',
 
-    // The filter selects every rendering of the page carries - what each one is called,
+    // The filter selects every rendering of the page has - what each one is called,
     // what its everything entry says, what several picks at once are counted in, where
     // each one is rendered and the face its trigger wears - the rate limiting forms'
     // control look, kept in the kit under a common name
@@ -46,7 +46,7 @@ $.fn.zato.audit_log.config = {
     manyObjectsLabel: 'objects',
 
     // The source whose events record who viewed other sources' objects - the names
-    // it carries are borrowed, so the object filter lists them under their owners
+    // it contains are borrowed, so the object filter lists them under their owners
     logAccessSource: 'config',
 
     // The one source whose messages can run out of time, and the outcome only it
@@ -152,7 +152,7 @@ $.fn.zato.audit_log.backURL = function() {
 // /////////////////////////////////////////////////////////////////////////////
 
 // The address of the flow page opened on one term, carrying the way back to the audit log
-// when there is one to carry
+// when there is one to include
 $.fn.zato.audit_log.flowPageURL = function(term) {
     var config = $.fn.zato.audit_log.config;
 
@@ -293,7 +293,7 @@ $.fn.zato.audit_log.openMessageOverlay = function(eventId, cid) {
                 buttons: [copyCIDButton, copyMessageButton]
             };
 
-            // A payload that carries an EDI document additionally gets its parsed view,
+            // A payload that contains an EDI document additionally gets its parsed view,
             // as a second tab next to the raw wire format.
             if (data.parsed !== '') {
 
@@ -320,7 +320,7 @@ $.fn.zato.audit_log.parseResubmitBody = function(jqXHR) {
     var config = $.fn.zato.audit_log.config;
     var body = jqXHR.responseText;
 
-    // A non-2xx response carries an exception message rather than the display-ready shape ..
+    // A non-2xx response contains an exception message rather than the display-ready shape ..
     var isHTTPOK = (jqXHR.status >= 200 && jqXHR.status < 300);
 
     if (!isHTTPOK) {
@@ -475,7 +475,7 @@ $.fn.zato.audit_log.refreshStrip = function() {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The picks one URL param carries, comma-separated - an absent param is no picks
+// The picks one URL param contains, comma-separated - an absent param is no picks
 $.fn.zato.audit_log.filtersFromURL = function(key) {
     var params = new URLSearchParams(window.location.search);
     var value = params.get(key);

@@ -194,7 +194,7 @@ marks = {
 # switched on, a rule name under the pointer: a face fading into a deeper lower edge, the
 # border closing it off, the sheen along its top edge and the ink that reads on it. A light
 # theme takes the full yellow of the platform's action buttons, a dark one a pane of indigo,
-# which is what carries on a dark page. The two stops are equal wherever the face is flat.
+# which is what remains legible on a dark page. The two stops are equal wherever the face is flat.
 actions = {
     'dark': {
         '--action-face': 'rgba(67,56,202,0.35)',
@@ -216,7 +216,7 @@ actions = {
 
 # The dashed rule under a link, in the page's own ink so it reads on either kind of surface,
 # and the color a link turns when the pointer is on it - the gold of an action on a dark
-# page, where it carries, and the blue of a link on a light one.
+# page, where it remains legible, and the blue of a link on a light one.
 links = {
     'dark': {'--link-dash': 'rgba(255,255,255,0.35)', '--link-hover': '#e6bd3c'},
     'light': {'--link-dash': 'rgba(0,0,0,0.35)', '--link-hover': '#006fbf'},
@@ -252,7 +252,7 @@ logo_opacity = '0.75'
 
 # ################################################################################################################################
 
-# The full token set every generated theme carries, in output order.
+# The full token set every generated theme contains, in output order.
 token_order = list(mapping) + list(mixes) + list(tints) + \
     ['--shadow-strong', '--shadow-soft', '--shadow-inset', '--rule-name', '--rule-name-background'] + \
     list(marks) + list(actions['light']) + list(links['light']) + ['--logo', '--logo-opacity']

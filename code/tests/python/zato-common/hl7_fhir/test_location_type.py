@@ -74,7 +74,7 @@ class TestPLStatusAndType:
 # ################################################################################################################################
 
     def test_pl_5_defers_to_a_bed_status(self) -> 'None':
-        # PV1-40 carries the bed status, which takes the operational status slot first.
+        # PV1-40 contains the bed status, which takes the operational status slot first.
         pv1 = segment('PV1', {1: '1', 2: 'I', 3: 'ICU^101^A^GENHOSP^O', 40: 'C'})
 
         bundle = convert(MSH, PID, pv1)

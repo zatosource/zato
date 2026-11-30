@@ -16,6 +16,7 @@ from zato.common.hl7.mllp.codec import frame_encode
 from zato.common.hl7.mllp.router import HL7MessageRouter
 from zato.common.hl7.mllp.server import HL7MLLPServer
 from zato.common.hl7.mllp.settings import Default_End_Sequence, Default_Start_Sequence, ListenerConfig, RouteSettings
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -40,6 +41,12 @@ _peer_address = ('127.0.0.1', 40200)
 
 _socket_timeout = 5.0
 _recv_buffer    = 4096
+
+# The loggers that report a frame over the ceiling and a message that matched no channel, and what they report
+_server_logger_name     = 'zato.common.hl7.mllp.server'
+_message_logger_name    = 'zato.common.hl7.mllp.message'
+_oversized_frame_record = 'MLLP frame exceeds max_msg_size'
+_unmatched_record       = 'No matching MLLP channel for message'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -130,7 +137,8 @@ class TestFramesAreReadUnderTheListenerCeiling(TestCase):
         payload = b'MSH|^~\\&|SOMEONE_ELSE|FAC|RecvApp|RecvFac|20230101120000||ADT^A01|BIG_UNMATCHED|P|2.5\r' + \
             b'PID|' + b'X' * _listener_max_message_size * 2
 
-        response = self._send_down_a_connection(payload)
+        with expected_records(_server_logger_name, (_oversized_frame_record,)):
+            response = self._send_down_a_connection(payload)
 
         self.assertIn(b'MSA|AE|BIG_UNMATCHED', response)
         self.assertEqual(self.callback.messages, [])
@@ -143,7 +151,8 @@ class TestFramesAreReadUnderTheListenerCeiling(TestCase):
         """
         payload = b'MSH|^~\\&|SOMEONE_ELSE|FAC|RecvApp|RecvFac|20230101120000||ADT^A01|SMALL_UNMATCHED|P|2.5'
 
-        response = self._send_down_a_connection(payload)
+        with expected_records(_message_logger_name, (_unmatched_record,)):
+            response = self._send_down_a_connection(payload)
 
         self.assertIn(b'MSA|AR|SMALL_UNMATCHED', response)
         self.assertEqual(self.callback.messages, [])
@@ -157,7 +166,8 @@ class TestFramesAreReadUnderTheListenerCeiling(TestCase):
         payload = b'MSH|^~\\&|ONLY_THIS_ONE|FAC|RecvApp|RecvFac|20230101120000||ADT^A01|BIG_MATCHED|P|2.5\r' + \
             b'PID|' + b'X' * _listener_max_message_size * 2
 
-        response = self._send_down_a_connection(payload)
+        with expected_records(_server_logger_name, (_oversized_frame_record,)):
+            response = self._send_down_a_connection(payload)
 
         self.assertIn(b'MSA|AE|BIG_MATCHED', response)
         self.assertEqual(self.callback.messages, [])

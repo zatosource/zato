@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# Repeating one recorded FHIR call out of the method, the path and the query string the row carries.
+# Repeating one recorded FHIR call out of the method, the path and the query string the row contains.
 
 # stdlib
 from http.client import BAD_REQUEST, OK
@@ -16,7 +16,9 @@ from urllib.parse import parse_qs, urlparse
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.destination.audit import get_hop_entry
 from zato.common.destination.constants import DestinationOption
 from zato.common.json_internal import loads
@@ -30,9 +32,7 @@ from fhir_stub import fhir_audit_env, new_fhir_client, operation_outcome, Connec
 # ################################################################################################################################
 
 if 0:
-    import os
     from zato.common.typing_ import any_, stranydict
-    os = os
     any_ = any_
     stranydict = stranydict
 
@@ -73,11 +73,11 @@ class _Connections:
 # ################################################################################################################################
 
 def _get_stored_call() -> 'stranydict':
-    """ The document the one request-sent row of the log carries.
+    """ The document the one request-sent row of the log contains.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table.c.data)
+    query = select(event_data)
     query = query.where(event_table.c.event_type == AuditEvent.Request_Sent)
     query = query.order_by(event_table.c.id)
 
@@ -107,10 +107,10 @@ def _resend(client:'any_') -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def test_a_read_goes_out_again_with_no_body(tmp_path:'os.PathLike') -> 'None':
+def test_a_read_goes_out_again_with_no_body() -> 'None':
     """ A GET recorded an empty payload, and repeating it asks the same question again.
     """
-    with fhir_audit_env(tmp_path), FHIRStandIn(OK, _patient_body) as stand_in:
+    with fhir_audit_env(), FHIRStandIn(OK, _patient_body) as stand_in:
 
         client = new_fhir_client(stand_in.address)
         _ = client._do_request('get', _patient_path, cid=_cid)
@@ -132,10 +132,10 @@ def test_a_read_goes_out_again_with_no_body(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_a_delete_goes_out_again_as_a_delete(tmp_path:'os.PathLike') -> 'None':
+def test_a_delete_goes_out_again_as_a_delete() -> 'None':
     """ The method is read back off the row, so a delete repeats as a delete.
     """
-    with fhir_audit_env(tmp_path), FHIRStandIn(OK, _deleted_body) as stand_in:
+    with fhir_audit_env(), FHIRStandIn(OK, _deleted_body) as stand_in:
 
         client = new_fhir_client(stand_in.address)
         _ = client._do_request('delete', _patient_path, cid=_cid)
@@ -154,10 +154,10 @@ def test_a_delete_goes_out_again_as_a_delete(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_a_search_goes_out_again_with_its_parameters(tmp_path:'os.PathLike') -> 'None':
+def test_a_search_goes_out_again_with_its_parameters() -> 'None':
     """ A search is its parameters, so the repeat searches by the same ones.
     """
-    with fhir_audit_env(tmp_path), FHIRStandIn(OK, _search_body) as stand_in:
+    with fhir_audit_env(), FHIRStandIn(OK, _search_body) as stand_in:
 
         client = new_fhir_client(stand_in.address)
         _ = client._do_request('get', _search_path, params=_search_params, cid=_cid)
@@ -180,12 +180,12 @@ def test_a_search_goes_out_again_with_its_parameters(tmp_path:'os.PathLike') -> 
 
 # ################################################################################################################################
 
-def test_a_refused_resend_carries_the_status_it_was_refused_with(tmp_path:'os.PathLike') -> 'None':
+def test_a_refused_resend_carries_the_status_it_was_refused_with() -> 'None':
     """ A resend a server refused comes back rejected, naming the status and what the server said.
     """
     outcome_body = operation_outcome('invalid', 'The patient id is not a number')
 
-    with fhir_audit_env(tmp_path), FHIRStandIn(OK, _patient_body) as stand_in:
+    with fhir_audit_env(), FHIRStandIn(OK, _patient_body) as stand_in:
 
         client = new_fhir_client(stand_in.address)
         _ = client._do_request('get', _patient_path, cid=_cid)

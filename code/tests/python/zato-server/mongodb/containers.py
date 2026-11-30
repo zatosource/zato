@@ -15,6 +15,7 @@ from typing import NamedTuple
 from pymongo import MongoClient
 
 # Zato
+from zato.common.test.reservation import run_container
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -68,7 +69,7 @@ class MongoDBServer(NamedTuple):
 def _remove_stale_container(name:'str') -> 'None':
     """ Removes a container left over from a previous, possibly interrupted, run.
     """
-    _ = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
@@ -149,7 +150,7 @@ def start_mongodb(
     else:
         command.append(ModuleCtx.MongoDB_Image)
 
-    _ = subprocess.run(command, check=True, capture_output=True)
+    run_container(command)
 
     # Wait until the server accepts connections from the host
     if needs_tls:

@@ -40,13 +40,13 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The security types whose password column holds a secret - the other types keep their material in opaque attributes.
+# The security types whose password column contains a secret - the other types keep their material in opaque attributes.
 _types_with_password = ('basic_auth', 'apikey', 'ntlm', 'wss', 'bearer_token')
 
 # The keys that never take part in the comparison of a YAML definition with a stored one.
 _comparison_skip_keys = ('type', 'name', 'rate_limiting')
 
-# How many bits of randomness an auto-generated password carries.
+# How many bits of randomness an auto-generated password has.
 _auto_password_bits = 128
 
 # The opaque keys of a bearer token definition that hold secrets - they are compared through decryption and never logged.
@@ -98,7 +98,7 @@ def password_needs_update(session:'SASession', yaml_password:'any_', db_password
 # ################################################################################################################################
 
 def _switches_rate_limiting_source(item:'anydict', db_def:'anydict') -> 'bool':
-    """ Returns True if the YAML item references a quota tier while the stored definition carries rules of its own,
+    """ Returns True if the YAML item references a quota tier while the stored definition has rules of its own,
     or gives rules of its own while the stored definition references a quota tier.
     """
     yaml_has_tier = 'quota_tier' in item
@@ -267,8 +267,8 @@ class SecurityImporter:
             else:
                 logger.info('Definition %s exists in DB with id=%s type=%s', name, db_def.get('id'), db_def.get('type'))
 
-                # A definition either references a quota tier or carries its own rules, never both, so a YAML item
-                # that gives one of the two while the stored definition holds the other is an update even when
+                # A definition either references a quota tier or has its own rules, never both, so a YAML item
+                # that gives one of the two while the stored definition has the other is an update even when
                 # nothing else differs - the stored counterpart has to be dropped.
                 needs_update = _switches_rate_limiting_source(item, db_def)
 
@@ -482,7 +482,7 @@ class SecurityImporter:
             if key == 'username' and sec_type == 'apikey':
                 continue
 
-            # The password column always holds an encrypted value - a password the YAML gave is encrypted here
+            # The password column always contains an encrypted value - a password the YAML gave is encrypted here
             # and a stored one that was kept is encrypted in place if it was in clear text. The column is nullable.
             if key == 'password':
                 if value is not None:
@@ -547,7 +547,7 @@ class SecurityImporter:
             if item not in sec_def and item not in ('id', 'type', 'definition', 'opaque1'):
                 sec_def[item] = db_def[item]
 
-        # A definition either references a quota tier or carries its own rules, never both,
+        # A definition either references a quota tier or has its own rules, never both,
         # so the stale counterpart merged in from the previous opaque data is dropped.
         stale_key = ''
 
@@ -635,13 +635,13 @@ class SecurityImporter:
             if item['type'] not in valid_types:
                 raise ValueError(f'Invalid security definition type: {item["type"]}. Must be one of {valid_types} -> {item}')
 
-        # Resolve quota tier references - YAML carries tier names but opaque data stores tier ids.
+        # Resolve quota tier references - YAML contains tier names but opaque data stores tier ids.
         for item in security_list:
 
             if 'quota_tier' not in item:
                 continue
 
-            # A definition either references a tier or carries its own rules, never both
+            # A definition either references a tier or has its own rules, never both
             if 'rate_limiting' in item:
                 raise ValueError(f'Security definition `{item["name"]}` cannot have both quota_tier and rate_limiting')
 
@@ -684,9 +684,7 @@ class SecurityImporter:
 
             self.populate_sec_defs_from_db(session)
 
-        except Exception as e:
-            logger.error('Error syncing security definitions: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

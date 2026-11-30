@@ -233,7 +233,7 @@ def is_status(url:'str', expected:'int', *, verify_tls:'bool'=True, headers:'str
 # ################################################################################################################################
 
 class Session:
-    """ Requests sharing one cookie jar and one set of default headers - what a browser holds after logging in.
+    """ Requests sharing one cookie jar and one set of default headers - what a browser keeps after logging in.
     """
 
     def __init__(self, base_url:'str', *, verify_tls:'bool'=True) -> 'None':
@@ -337,7 +337,7 @@ class Session:
 # ################################################################################################################################
 
 def expect_status(result:'HTTPResult', expected:'int | tuple[int, ...]', what:'str') -> 'None':
-    """ Fails with the body when a result does not carry the status expected, or one of the statuses when several
+    """ Fails with the body when a result does not have the status expected, or one of the statuses when several
     are acceptable.
     """
     if isinstance(expected, int):

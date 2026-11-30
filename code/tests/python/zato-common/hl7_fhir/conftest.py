@@ -59,7 +59,7 @@ def load_message(file_path:'str') -> 'str':
     with open(file_path, newline='') as file_object:
         out = file_object.read()
 
-    # Some fixture files carry a byte order mark, which is not part of the message.
+    # Some fixture files contain a byte order mark, which is not part of the message.
     out = out.lstrip('\ufeff')
 
     # Some fixtures use LF or CRLF between segments, the parser expects CR.

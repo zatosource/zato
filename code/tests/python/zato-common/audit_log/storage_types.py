@@ -8,7 +8,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The native column types and the search index every backend must agree on - timestamps given at any
 # offset come back as the same moments in UTC and sort as moments, hourly periods are computed
-# by the database in UTC, and the free-text search returns through the index what LIKE returns.
+# by the database in UTC, and the free-text search returns through the index the events with words
+# that the words of a query are prefixes of.
 
 # stdlib
 from datetime import datetime, timedelta, timezone
@@ -18,9 +19,13 @@ from sqlalchemy import func, select
 
 # Zato
 from common import delete_all_events
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditEvent, AuditSource
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditSource
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.payload import update_event_payload
 from zato.common.audit_log.search import build_search_conditions
-from zato.common.db_env.common import hour_period, Type_SQLite
+from zato.common.audit_log.writes import execute_audit_write, write_audit
+from zato.common.test.direct_sql.seed import seed_event_row, seed_rows
+from zato.common.db_env.common import hour_period
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -58,18 +63,13 @@ _object_name = 'audit.test.storage-types'
 _attr_name = 'mrn'
 _attr_value = 'MRN-778899'
 
-# What each database adds to a statement when its own index narrows a search down
-_index_markers = {
-    Type_SQLite: 'event_search MATCH',
-}
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 def _insert_event(engine:'Engine', cid:'str', event_time:'datetime', data:'str') -> 'int':
-    """ Inserts one event and returns its id.
+    """ Seeds one event and returns its id.
     """
-    insert = event_table.insert().values(
+    event_row = dict(
         cid=cid,
         source=_search_source,
         event_type=AuditEvent.Message_Received,
@@ -79,10 +79,7 @@ def _insert_event(engine:'Engine', cid:'str', event_time:'datetime', data:'str')
         data=data,
     )
 
-    with engine.begin() as connection:
-        result = connection.execute(insert)
-        out = result.inserted_primary_key[0]
-
+    out = seed_event_row(engine, event_row)
     return out
 
 # ################################################################################################################################
@@ -107,7 +104,7 @@ def _cids_in_time_order(engine:'Engine', *conditions:'any_') -> 'strlist':
 def _search(engine:'Engine', query:'str') -> 'strset':
     """ The cids of the events the free-text search finds.
     """
-    conditions = build_search_conditions(engine.dialect.name, [_search_source], [_object_name], query=query)
+    conditions = build_search_conditions([_search_source], [_object_name], query=query)
 
     statement = select(event_table.c.cid).where(*conditions)
 
@@ -118,19 +115,6 @@ def _search(engine:'Engine', query:'str') -> 'strset':
     return out
 
 # ################################################################################################################################
-
-def _search_sql(engine:'Engine', query:'str') -> 'str':
-    """ The statement a search compiles to on the given database.
-    """
-    conditions = build_search_conditions(engine.dialect.name, [_search_source], [_object_name], query=query)
-
-    statement = select(event_table.c.cid).where(*conditions)
-    compiled = statement.compile(dialect=engine.dialect)
-
-    out = str(compiled)
-    return out
-
-# ################################################################################################################################
 # ################################################################################################################################
 
 def run_timestamp_scenario() -> 'None':
@@ -138,7 +122,7 @@ def run_timestamp_scenario() -> 'None':
     in UTC, sort as moments rather than as wall-clock text, and bound time windows exactly.
     """
     delete_all_events()
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     _ = _insert_event(engine, 'india', _india_time, '')
     _ = _insert_event(engine, 'utc', _utc_time, '')
@@ -169,7 +153,7 @@ def run_timestamp_scenario() -> 'None':
     opens_at_value = event_table.c.event_time >= _india_time
     assert _cids_in_time_order(engine, opens_at_value) == ['india', 'utc', 'pacific']
 
-    # .. a window closing one microsecond later holds that value alone ..
+    # .. a window closing one microsecond later contains that value alone ..
     closes_after_value = event_table.c.event_time < _utc_time
     assert _cids_in_time_order(engine, closes_after_value) == ['india']
 
@@ -183,7 +167,7 @@ def run_hour_period_scenario() -> 'None':
     """ The database groups events into hourly periods by their moments in UTC, whatever offset they were given at.
     """
     delete_all_events()
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     _ = _insert_event(engine, 'india', _india_time, '')
     _ = _insert_event(engine, 'utc', _utc_time, '')
@@ -209,15 +193,16 @@ def run_hour_period_scenario() -> 'None':
 # ################################################################################################################################
 
 def run_search_scenario() -> 'None':
-    """ The free-text search finds through the index of each database what LIKE alone would find,
-    for terms in several scripts, with LIKE wildcards and quotes, and for terms shorter than the index tokens.
+    """ The free-text search finds through the index of the database the events with words that the words of a query
+    are prefixes of, for terms in several scripts, with LIKE wildcards and quotes, and finds by LIKE the events
+    for terms shorter than the words of the index.
     """
     delete_all_events()
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     now = datetime.now(timezone.utc)
 
-    _ = _insert_event(engine, 'scripts', now, 'Zamówienie 請求書 τιμολόγιο ORDER-2026-ABC')
+    _ = _insert_event(engine, 'scripts', now, 'Zamówienie せいきゅうしょ τιμολόγιο ORDER-2026-ABC')
     _ = _insert_event(engine, 'percent', now, 'progress 100% done, item value_a')
     updated_id = _insert_event(engine, 'updated', now, 'item valuexa')
     _ = _insert_event(engine, 'quoted', now, 'a quote "inner" text')
@@ -227,50 +212,39 @@ def run_search_scenario() -> 'None':
     with_attr_id = _insert_event(engine, 'trace', now, 'MSH|^~\\&|')
     _ = _insert_event(engine, 'trace', now, 'MSA|AA|')
 
-    attr_insert = event_attr_table.insert().values(event_id=with_attr_id, name=_attr_name, value=_attr_value)
-
-    with engine.begin() as connection:
-        _ = connection.execute(attr_insert)
+    attr_row = {'event_id': with_attr_id, 'name': _attr_name, 'value': _attr_value}
+    seed_rows(engine, [(event_attr_table, [attr_row])])
 
     # .. terms long enough for every index ..
     assert _search(engine, 'ORDER-2026') == {'scripts'}
-    assert _search(engine, '請求書') == {'scripts'}
+    assert _search(engine, 'せいきゅうしょ') == {'scripts'}
     assert _search(engine, 'τιμολόγιο') == {'scripts'}
     assert _search(engine, 'Zamówienie') == {'scripts'}
 
-    # .. LIKE wildcards matched literally ..
+    # .. LIKE wildcards are not part of a word, and each word of a query is a prefix ..
     assert _search(engine, '100%') == {'percent'}
-    assert _search(engine, 'value_a') == {'percent'}
+    assert _search(engine, 'value_a') == {'percent', 'updated'}
 
     # .. a term with double quotes in it ..
     assert _search(engine, '"inner"') == {'quoted'}
 
-    # .. terms shorter than the tokens of an index ..
+    # .. terms shorter than the words of an index, which LIKE finds in the indexed words ..
     assert _search(engine, 'AB') == {'scripts'}
-    assert _search(engine, 'x') == {'updated', 'quoted', 'deleted'}
+    assert _search(engine, 'x') == {'updated', 'quoted'}
 
     # .. and an attribute value, which returns the whole trace.
     assert _search(engine, '778899') == {'trace'}
 
-    # A long term is narrowed down by the index of the database and a short one is not.
-    if marker := _index_markers.get(engine.dialect.name):
-        assert marker in _search_sql(engine, 'ORDER-2026')
-        assert marker not in _search_sql(engine, 'x')
-
     # The index follows updates ..
-    update = event_table.update().where(event_table.c.id == updated_id).values(data='item replaced')
-
-    with engine.begin() as connection:
-        _ = connection.execute(update)
+    replaced_data = 'item replaced'
+    _ = write_audit(engine, update_event_payload, updated_id, {}, replaced_data)
 
     assert _search(engine, 'valuexa') == set()
     assert _search(engine, 'replaced') == {'updated'}
 
     # .. and deletes.
     delete = event_table.delete().where(event_table.c.id == deleted_id)
-
-    with engine.begin() as connection:
-        _ = connection.execute(delete)
+    _ = execute_audit_write(engine, delete)
 
     assert _search(engine, 'x y') == set()
 

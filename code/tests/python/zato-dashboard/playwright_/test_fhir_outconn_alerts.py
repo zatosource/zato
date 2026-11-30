@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The Alerts tab of an outgoing FHIR connection - the create dialog opens on Config with Alerts right after it, the tab
-# carries the operation outcomes line right after the status codes, the outcome codes and their threshold typed there
+# has the operation outcomes line right after the status codes, the outcome codes and their threshold typed there
 # are what the connection is created with, and all of it comes back on edit.
 
 # Zato
@@ -114,7 +114,7 @@ class TestFHIROutconnAlerts:
         assert _active_tab(page, 'create') == 'config'
         assert _tab_names(page, 'create') == _Tab_Order
 
-        # .. and the Alerts tab carries the outcomes line right after the status codes.
+        # .. and the Alerts tab has the outcomes line right after the status codes.
         switch_to_tab(page, _Page_Prefix, 'create', Tab_Alerts)
 
         line_names = _line_names(page, 'create')

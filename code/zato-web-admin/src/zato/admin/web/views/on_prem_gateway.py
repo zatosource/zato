@@ -87,7 +87,7 @@ class Index(_Index):
         status = _get_status(item)
 
         # .. and its addresses, which the edit form reads from a hidden cell. A gateway
-        # .. configured with no addresses does not carry the key at all.
+        # .. configured with no addresses does not have the key at all.
         if 'hosts' in item:
             hosts = item.hosts
         else:

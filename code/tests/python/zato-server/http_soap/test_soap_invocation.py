@@ -68,7 +68,7 @@ class SOAPMessageConversionTestCase(unittest.TestCase):
     Both directions matter for declarative connections - a dict is what a JSONata expression can be
     evaluated against and what a callback can be handed, and a message is what actually goes on the
     wire, so a value that does not survive the round trip is a value a declarative connection cannot
-    carry.
+    transmit.
     """
 
 # ################################################################################################################################

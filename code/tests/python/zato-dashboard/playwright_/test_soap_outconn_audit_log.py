@@ -250,7 +250,7 @@ class TestSOAPOutconnAuditLog:
         assert event_label == _Event_Request_Sent_Label, \
             f'Expected event "{_Event_Request_Sent_Label}", got: "{event_label}"'
 
-        # .. both events carry the address invoked and completed fine ..
+        # .. both events include the address invoked and completed fine ..
         for row in rows:
 
             main_text = get_row_main_text(row)
@@ -269,7 +269,7 @@ class TestSOAPOutconnAuditLog:
             open_data(page, row)
             wait_for_payload_text(page, 'Envelope')
 
-        # .. the request's CID opens the complete envelope, which carries the marker ..
+        # .. the request's CID opens the complete envelope, which contains the marker ..
         request_envelope = open_cid_overlay(page, rows[1])
         assert 'single-invocation' in request_envelope, \
             f'Expected the marker in the complete request, got: "{request_envelope}"'
@@ -374,7 +374,7 @@ class TestSOAPOutconnAuditLog:
         assert response_cid == request_cid, \
             f'Expected one shared CID, got: "{response_cid}" and "{request_cid}"'
 
-        # .. and separate invocations carry separate CIDs.
+        # .. and separate invocations have separate CIDs.
         oldest_cid = get_row_cid(page, rows[3])
         assert response_cid != oldest_cid, f'Expected distinct CIDs across invocations, got: "{response_cid}" twice'
 
@@ -393,7 +393,7 @@ class TestSOAPOutconnAuditLog:
         diagnostics = attach_diagnostics(page)
 
         # .. create a loopback pair and invoke it with three distinct markers - the echo
-        # .. service sends each marker back, so both events of one call carry it ..
+        # .. service sends each marker back, so both events of one call contain it ..
         outconn = _create_ready_pair(page, base_url, server_port, 'search')
 
         for marker in ('invoice-created', 'invoice-paid', 'invoice-cancelled'):
@@ -411,7 +411,7 @@ class TestSOAPOutconnAuditLog:
         search(page, 'invoice-paid')
         wait_for_row_count(page, 2, diagnostics)
 
-        # .. and the complete request behind the CID carries the matching marker ..
+        # .. and the complete request behind the CID contains the matching marker ..
         rows = get_rows(page)
         request_envelope = open_cid_overlay(page, rows[1])
         assert 'invoice-paid' in request_envelope, \
@@ -463,12 +463,12 @@ class TestSOAPOutconnAuditLog:
         row_count = len(rows)
         assert row_count == 2, f'Expected 2 audit log rows, got {row_count}'
 
-        # .. the row itself carries no envelope - the message is read in the pane ..
+        # .. the row itself has no envelope - the message is read in the pane ..
         request_row = rows[1]
         main_text = get_row_main_text(request_row)
         assert long_marker not in main_text, f'Expected no envelope on the row, got: "{main_text}"'
 
-        # .. while the overlay behind the request's CID holds the envelope in full.
+        # .. while the overlay behind the request's CID contains the envelope in full.
         editor_value = open_cid_overlay(page, request_row)
 
         assert long_marker in editor_value, \
@@ -541,7 +541,7 @@ class TestSOAPOutconnAuditLog:
         outcome = get_row_outcome(page, rows[1])
         assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. while the response carries the error outcome with the connection error's details ..
+        # .. while the response has the error outcome with the connection error's details ..
         event_label = get_row_event(rows[0])
         assert event_label == _Event_Response_Received_Label, \
             f'Expected event "{_Event_Response_Received_Label}", got: "{event_label}"'
@@ -563,7 +563,7 @@ class TestSOAPOutconnAuditLog:
     @pytest.mark.expect_log_errors('An internal detail that must never reach the wire')
     def test_fault_outcome(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ A fault envelope arrives with an HTTP error status, so the response event
-        carries the error outcome and the complete response shows the fault itself.
+        has the error outcome and the complete response shows the fault itself.
         """
 
         page = logged_in_page
@@ -612,7 +612,7 @@ class TestSOAPOutconnAuditLog:
         outcome = get_row_outcome(page, rows[1])
         assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. while the response carries the error outcome ..
+        # .. while the response has the error outcome ..
         event_label = get_row_event(rows[0])
         assert event_label == _Event_Response_Received_Label, \
             f'Expected event "{_Event_Response_Received_Label}", got: "{event_label}"'

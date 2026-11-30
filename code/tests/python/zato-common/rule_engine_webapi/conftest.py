@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -20,7 +19,8 @@ from sqlalchemy.engine import Engine
 from typing_extensions import TypeAlias
 
 # Zato
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -31,19 +31,11 @@ engine_generator:TypeAlias = Generator[Engine, None, None]
 # ################################################################################################################################
 
 @pytest.fixture
-def database_engine(tmp_path:'Path') -> 'engine_generator':
-    """ Creates one isolated test-managed SQL database.
+def database_engine() -> 'engine_generator':
+    """ Creates one isolated PostgreSQL database for the test and yields its engine.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 

@@ -39,7 +39,7 @@ class DeliveryMode:
 # ################################################################################################################################
 
 class DestinationOption:
-    """ The per-type options a destination carries alongside the connection it names.
+    """ The per-type options a destination has alongside the connection it names.
     """
     Method      = 'method'
     Path        = 'path'
@@ -71,7 +71,7 @@ Active_Delivery_Modes = (
 # ################################################################################################################################
 # ################################################################################################################################
 
-# What a channel's respond-from setting holds when the service produces the caller's reply
+# What a channel's respond-from setting contains when the service produces the caller's reply
 Respond_From_Service = 'service'
 
 # The mode a channel delivers in when its configuration does not name one
@@ -111,7 +111,7 @@ Default_Method = 'POST'
 # The path a FHIR destination posts to when its options do not name one
 Default_Path = ''
 
-# The query string a FHIR call carries when nothing names one - a search repeats only
+# The query string a FHIR call has when nothing names one - a search repeats only
 # when the parameters it searched by were recorded along with it.
 Default_Params = None
 
@@ -123,7 +123,7 @@ Default_Subject = ''
 # filled in from the file delivered, and a path ending in a slash is a directory the file name is appended to.
 Default_Remote_Path = '/{job_id}/{file_name}'
 
-# The placeholders an SFTP destination's remote path may carry
+# The placeholders an SFTP destination's remote path may contain
 Remote_Path_Placeholders = ('job_id', 'resource_type', 'file_name', 'date')
 
 # ################################################################################################################################

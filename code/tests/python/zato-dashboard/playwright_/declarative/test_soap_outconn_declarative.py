@@ -256,7 +256,7 @@ class TestSOAPOutconnDeclarative:
 
         soap_test_server.configure(path)
 
-        # Create the connection - the profile carries the operation, the message rows
+        # Create the connection - the profile contains the operation, the message rows
         # and a custom SOAP header ..
         _ = create_declarative_soap_outconn(
             page, base_url, name, soap_test_server.address,
@@ -322,7 +322,7 @@ class TestSOAPOutconnDeclarative:
         marker = rand_string()
         path = '/declarative-xpath'
 
-        # The endpoint answers with a prepared envelope that carries a unique reference
+        # The endpoint answers with a prepared envelope that contains a unique reference
         # element - the XPath map selects its text and that is what the callback receives.
         raw_envelope = (
             '<?xml version="1.0"?>'
@@ -383,7 +383,7 @@ class TestSOAPOutconnDeclarative:
         marker = rand_string()
         path = '/declarative-fault'
 
-        # The endpoint always faults on this path - the reason carries the marker
+        # The endpoint always faults on this path - the reason contains the marker
         # so the test can find its own callback delivery.
         fault_reason = f'Backend unavailable {marker}'
         soap_test_server.configure(path, respond_fault=(FaultCode.Receiver, fault_reason))

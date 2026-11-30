@@ -54,8 +54,9 @@ class TestAPIPortalSigninTypes:
         # Create an API key definition ..
         definition = create_apikey_definition(page, base_url, _Test_Name_Prefix + 'apikey')
 
-        # .. assign it to the untyped channel, which is already active from the earlier tests ..
+        # .. activate the untyped channel with the definition assigned to it ..
         _ = edit_channel_by_name(page, base_url, Service_Untyped, {
+            'is_active': True,
             'security': f'API key/{definition["name"]}',
         })
 
@@ -89,8 +90,9 @@ class TestAPIPortalSigninTypes:
         # Create a Bearer token definition, whose secret from the create form is stored with it ..
         definition = create_bearer_token_definition(page, base_url, _Test_Name_Prefix + 'bearer')
 
-        # .. assign it to the multi-method channel, which is already active from the earlier tests ..
+        # .. activate the multi-method channel with the definition assigned to it ..
         _ = edit_channel_by_name(page, base_url, Service_Methods, {
+            'is_active': True,
             'security': f'Bearer token/{definition["name"]}',
         })
 

@@ -13,6 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import NOT_FOUND, OK
 from statistics import median
 
+# pytest
+import pytest
+
 # local
 import _audit
 import _constants
@@ -143,8 +146,8 @@ class TestResourceGrowth:
 
     def test_the_audit_database_under_sustained_traffic(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
 
@@ -176,13 +179,13 @@ class TestResourceGrowth:
         total_calls = _sustained_threads * _sustained_calls_per_thread
 
         _ = _audit.wait_for_events(
-            audit_db_path, total_calls,
+            database_env, total_calls,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
 
         events = _audit.read_events(
-            audit_db_path, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
+            database_env, object_name=_constants.Gateway_Main, event_type=AuditEvent.MCP_Tools_Call, min_id=min_id)
 
         assert len(events) == total_calls, len(events)
 
@@ -195,9 +198,9 @@ class TestResourceGrowth:
 
         # .. and paging through the gateway's whole event set newest-first stays exact
         # at every offset - the pages tile with no overlap and no gap, in strictly
-        # falling id order. The pages carry every event type, the way listings do,
+        # falling id order. The pages include every event type, the way listings do,
         # so the expected set is read without the tools-call filter.
-        gateway_events = _audit.read_events(audit_db_path, object_name=_constants.Gateway_Main, min_id=min_id)
+        gateway_events = _audit.read_events(database_env, object_name=_constants.Gateway_Main, min_id=min_id)
 
         gateway_ids = []
 
@@ -210,7 +213,7 @@ class TestResourceGrowth:
         while True:
 
             page = _audit.read_events_page(
-                audit_db_path, _constants.Gateway_Main, _audit_page_size, offset, min_id=min_id)
+                database_env, _constants.Gateway_Main, _audit_page_size, offset, min_id=min_id)
 
             if not page:
                 break
@@ -343,9 +346,10 @@ class CatalogItem{item_index:04d}(Service):
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(*[_constants.Record_Service_Raised.format(name) for name in _constants.Service_List_CRM])
     def test_dozens_of_gateways_on_one_server(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
         server_directory = zato_server['server_directory']
 
         # Each fleet gateway serves exactly one service, rotating through the CRM set
@@ -386,7 +390,7 @@ class CatalogItem{item_index:04d}(Service):
 
             _helpers.wait_until(fleet_serves, 'the whole fleet serves')
 
-            min_id = _audit.last_event_id(audit_db_path)
+            min_id = _audit.last_event_id(database_env)
 
             # .. every gateway serves only its own tool and every call routes to its own path ..
             for entry in fleet:
@@ -403,11 +407,11 @@ class CatalogItem{item_index:04d}(Service):
 
                 _ = client.delete_session(session_id)
 
-            # .. and each gateway's audit log holds exactly its own one call, nothing else's.
+            # .. and each gateway's audit log contains exactly its own one call, nothing else's.
             for entry in fleet:
 
                 events = _audit.wait_for_events(
-                    audit_db_path, 1,
+                    database_env, 1,
                     object_name=entry['name'],
                     event_type=AuditEvent.MCP_Tools_Call,
                     min_id=min_id)

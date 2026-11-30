@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import threading
 import time
-from random import randint
 from urllib.request import urlopen
 
 # pytest
@@ -27,16 +26,18 @@ import pytest
 
 # Zato
 from zato.common.api import PubSub
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
 from zato.common.crypto.api import CryptoManager
 from zato.common.sftp_local import LocalSFTPServer
 from zato.common.test import kill_server_process
 from zato.common.test.client import AdminClient
 from zato.common.test.conftest_base_pubsub import find_free_port, run_quickstart_and_enmasse, SessionState, wait_for_server
 from zato.common.test.process_util import kill_process_tree
+from zato.common.test.zato_database import create_test_database, drop_test_database
 from zato.common.util.local_server import read_pid_file, stop_pid
-from zato.common.util.tcp import get_free_port
 from zato.server.demo_file_transfer.common import get_paths, Root_Env_Name
+
+# Zato - tests
+from live_environment.scheduler import delete_scheduler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -52,10 +53,10 @@ logger = logging.getLogger('zato.test.demo_file_transfer.conftest')
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The private scheduler's Redis streams and HTTP port belong to this run only. The port search starts
-# at a random offset in a high range, away from the range that test servers allocate from.
-_scheduler_stream_prefix = 'zato:scheduler:test-demo-file-transfer-' + CryptoManager.generate_hex_string(32)
-_scheduler_http_port = get_free_port(randint(41000, 51000))
+# The private scheduler's Redis streams and HTTP port belong to this run only. The port stays reserved
+# until this process exits, because it is bound only once the scheduler starts.
+_scheduler_stream_prefix = 'zato-test:scheduler:demo-file-transfer-' + CryptoManager.generate_hex_string(32)
+_scheduler_http_port = find_free_port()
 
 # How long to wait for the scheduler's HTTP API to come up, in seconds
 _scheduler_start_timeout = 30
@@ -85,7 +86,7 @@ def _start_scheduler() -> 'subprocess.Popen[bytes]':
     """ Starts this suite's private scheduler and waits until its HTTP API is up.
     """
     zato_base = os.environ['ZATO_TEST_BASE_DIR']
-    binary = os.path.join(zato_base, 'code', 'zato-rust', 'zato_scheduler_core', 'target', 'release', '_zato_scheduler')
+    binary = os.path.join(zato_base, 'code', 'bin', '_zato_scheduler')
 
     environment = os.environ.copy()
     _ = environment.setdefault('Zato_Scheduler_Redis_Host', 'localhost')
@@ -234,6 +235,11 @@ def zato_server() -> 'any_':
     # because it stops every Zato server on the machine rather than only this suite's one.
     state = SessionState(logger.name, 'server-logs-demo-file-transfer.txt')
 
+    # The environment receives a Zato database of its own, which the quickstart, enmasse, the server,
+    # the listener and the scheduler that this process starts use, and which the tests read the transfers from.
+    database_env = create_test_database()
+    os.environ.update(database_env)
+
     server_directory = run_quickstart_and_enmasse(
         state=state,
         logger=logger,
@@ -246,13 +252,9 @@ def zato_server() -> 'any_':
     quickstart_directory = state.quickstart_directory
     assert quickstart_directory is not None
 
-    # Everything of the demo lives under this suite's directory, which the tests too need to know ..
+    # Everything of the demo lives under this suite's directory, which the tests too need to know.
     demo_root = os.path.join(quickstart_directory, 'demo-file-transfer')
     os.environ[Root_Env_Name] = demo_root
-
-    # .. and so does the audit log database the tests read the transfers from.
-    audit_db_path = os.path.join(quickstart_directory, 'audit.db')
-    pubsub_db_path = os.path.join(quickstart_directory, 'pubsub.db')
 
     _patch_server_conf(server_directory, server_port)
 
@@ -263,9 +265,6 @@ def zato_server() -> 'any_':
     environment['Zato_Broker_HTTP_Port'] = str(find_free_port())
     environment['Zato_Scheduler_Stream_Prefix'] = _scheduler_stream_prefix
     environment['Zato_Scheduler_HTTP_Port'] = str(_scheduler_http_port)
-    environment['Zato_Audit_Log_DB_Type'] = AuditLogCtx.Type_SQLite
-    environment['Zato_Audit_Log_DB_Name'] = audit_db_path
-    environment['Zato_PubSub_DB_Path'] = pubsub_db_path
 
     server_process = _start_server(zato_bin, server_directory, server_port, environment)
     listener_process = None
@@ -283,7 +282,7 @@ def zato_server() -> 'any_':
             'client': client,
             'server_directory': server_directory,
             'demo_root': demo_root,
-            'audit_db_path': audit_db_path,
+            'database_env': database_env,
         }
 
     finally:
@@ -296,11 +295,20 @@ def zato_server() -> 'any_':
 
         kill_server_process(server_process, _kill_timeout, server_directory=server_directory)
 
+        # The server recreates the streams it reads for as long as it runs, so the keys are removed once it stopped
+        delete_scheduler_keys(_scheduler_stream_prefix)
+
         # The server was killed, so it had no chance to stop what it started
         _stop_demo_processes()
 
         shutil.rmtree(quickstart_directory, ignore_errors=True)
         _ = os.environ.pop(Root_Env_Name, None)
+
+        # The variables that selected the database are removed together with the database
+        for name in database_env:
+            del os.environ[name]
+
+        drop_test_database(database_env)
 
 # ################################################################################################################################
 # ################################################################################################################################

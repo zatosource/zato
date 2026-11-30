@@ -44,7 +44,7 @@ _network_replaced = 'primary REPLACED_IPV4_1 standby REPLACED_IPV4_1 gateway REP
 # get two differently numbered replacements
 _contacts_replaced = 'primary REPLACED_EMAIL_1 backup REPLACED_EMAIL_2'
 
-# How many valid IMEIs the customer record carries
+# How many valid IMEIs the customer record contains
 _valid_imei_count = 3
 
 # ################################################################################################################################

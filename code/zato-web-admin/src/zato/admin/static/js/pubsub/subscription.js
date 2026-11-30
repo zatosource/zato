@@ -11,6 +11,7 @@ $.fn.zato.pubsub.subscription.config = {
     serviceURL: '/zato/service/?query={0}',
     secDefLabel: 'Security definition',
     serviceLabel: 'Service',
+    statusPollIntervalMs: 1000,
 };
 
 // Tri-state checkbox functionality
@@ -96,6 +97,9 @@ function setupTriStateCheckbox(checkbox) {
 // because a reopened form can coincidentally hold the same value the in-flight request was issued for.
 $.fn.zato.pubsub.subscription._topic_request_generation = 0;
 
+// The dialog session whose topics the edit form rendered last
+$.fn.zato.pubsub.subscription._edit_rendered_generation = null;
+
 $.fn.zato.pubsub.subscription._bump_topic_request_generation = function() {
     $.fn.zato.pubsub.subscription._topic_request_generation += 1;
     return $.fn.zato.pubsub.subscription._topic_request_generation;
@@ -176,15 +180,27 @@ $.fn.zato.pubsub.populate_sec_def_topics_callback = function(data, status, insta
     // Check current content before setting
     var beforeContent = $(targetDivId).html();
 
+    // The first render of an edit dialog session shows the saved subscription. The rows left over
+    // from a previous session hold the state of that session, so they are not carried over.
+    var isEditSessionStart = isEditMode && request_generation !== $.fn.zato.pubsub.subscription._edit_rendered_generation;
+    if (isEditMode) {
+        $.fn.zato.pubsub.subscription._edit_rendered_generation = request_generation;
+    }
+
     // Snapshot the checkbox state by topic name, as a re-render, e.g. one triggered by live form updates
     // or a duplicate AJAX response, must not wipe out selections already made in the open form.
     var previousState = {};
-    $(targetDivId + ' input[name="topic_name"]').each(function() {
-        previousState[this.value] = {
-            "checked": this.checked,
-            "indeterminate": $(this).hasClass('indeterminate')
-        };
-    });
+    if (!isEditSessionStart) {
+        $(targetDivId + ' input[name="topic_name"]').each(function() {
+            var topicName = this.value;
+            previousState[topicName] = {
+                'checked': this.checked,
+                'indeterminate': $(this).hasClass('indeterminate'),
+                'isPubEnabled': $(targetDivId + ' input.topic-pub-enabled[data-topic="' + topicName + '"]').prop('checked'),
+                'isDeliveryEnabled': $(targetDivId + ' input.topic-delivery-enabled[data-topic="' + topicName + '"]').prop('checked')
+            };
+        });
+    }
 
     // Set the HTML content
     $(targetDivId).html(htmlContent);
@@ -192,12 +208,15 @@ $.fn.zato.pubsub.populate_sec_def_topics_callback = function(data, status, insta
     // Re-apply the snapshotted state to the freshly rendered checkboxes, before the tri-state setup
     // below reads their state to initialize itself. Topics new to this render have no snapshot entry.
     $(targetDivId + ' input[name="topic_name"]').each(function() {
-        var state = previousState[this.value];
+        var topicName = this.value;
+        var state = previousState[topicName];
         if (state) {
             this.checked = state.checked;
             if (state.indeterminate) {
                 $(this).addClass('indeterminate');
             }
+            $(targetDivId + ' input.topic-pub-enabled[data-topic="' + topicName + '"]').prop('checked', state.isPubEnabled);
+            $(targetDivId + ' input.topic-delivery-enabled[data-topic="' + topicName + '"]').prop('checked', state.isDeliveryEnabled);
         }
     });
 
@@ -231,26 +250,26 @@ $.fn.zato.pubsub.populate_sec_def_topics_callback = function(data, status, insta
                     topicNames = [instance.topic_name_list];
                 }
 
-                // Check the checkboxes for subscribed topics
+                // Check the checkboxes for subscribed topics, except for the topics the open form
+                // already displayed, whose state is the operator's unsaved choice restored above.
                 topicNames.forEach(function(topic, index) {
+                    if (previousState[topic.topic_name]) {
+                        return;
+                    }
                     var checkbox = $(targetDivId + ' input[name="topic_name"][value="' + topic.topic_name + '"]');
 
                     if (checkbox.length) {
                         // Set tri-state based on pub/delivery flags
                         checkbox.addClass('tri-state');
 
-                        if (topic.is_pub_enabled && topic.is_delivery_enabled) {
-                            checkbox.prop('checked', true);
-                            checkbox.removeClass('indeterminate');
-                        } else if (!topic.is_pub_enabled && !topic.is_delivery_enabled) {
-                            checkbox.prop('checked', false);
-                            checkbox.removeClass('indeterminate');
-                        } else {
-                            checkbox.prop('checked', false);
-                            checkbox.addClass('indeterminate');
-                        }
-
+                        checkbox.prop('checked', true);
+                        checkbox.removeClass('indeterminate');
                         setupTriStateCheckbox(checkbox[0]);
+
+                        $(targetDivId + ' input.topic-pub-enabled[data-topic="' + topic.topic_name + '"]').prop(
+                            'checked', topic.is_pub_enabled);
+                        $(targetDivId + ' input.topic-delivery-enabled[data-topic="' + topic.topic_name + '"]').prop(
+                            'checked', topic.is_delivery_enabled);
                     } else {
                     }
                 });
@@ -284,6 +303,20 @@ $.fn.zato.pubsub.populate_sec_def_topics_callback = function(data, status, insta
 
 // /////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.pubsub.subscription.maybeStartStatusPoll = function() {
+    var config = $.fn.zato.pubsub.subscription.config;
+
+    if (!$('.ps-pair-status').length) {
+        return;
+    }
+
+    window.setTimeout(function() {
+        window.location.reload();
+    }, config.statusPollIntervalMs);
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $(document).ready(function() {
     $('#data-table').tablesorter();
     $.fn.zato.data_table.password_required = false;
@@ -291,6 +324,7 @@ $(document).ready(function() {
     $.fn.zato.data_table.new_row_func = $.fn.zato.pubsub.subscription.data_table.new_row;
     $.fn.zato.data_table.parse();
     $.fn.zato.data_table.setup_forms([]);
+    $.fn.zato.pubsub.subscription.maybeStartStatusPoll();
 
     // Add an open callback to the edit dialog for proper initialization
     $('#edit-div').dialog('option', 'open', function() {
@@ -304,7 +338,7 @@ $(document).ready(function() {
 
             // Clean up any previous state
             $('.loading-spinner').remove();
-            $('#rest-endpoint-edit, #push-service-edit, #push-type-edit').hide();
+            $('#rest-endpoint-edit, #push-service-edit, #push-type-edit, #push-batch-size-edit').hide();
 
             if (instance.delivery_type !== 'push') {
                 $('#rest-endpoint-edit').hide();
@@ -315,9 +349,11 @@ $(document).ready(function() {
 
                 if (instance.push_type === 'rest') {
                     $('#rest-endpoint-edit').show();
+                    $('#push-batch-size-edit').show();
                     $('#push-service-edit').hide();
                 } else if (instance.push_type === 'service') {
                     $('#rest-endpoint-edit').hide();
+                    $('#push-batch-size-edit').hide();
                     $('#push-service-edit').show();
                 } else {
                     $('#rest-endpoint-edit').hide();
@@ -344,6 +380,7 @@ $(document).ready(function() {
         $('.loading-spinner').remove();
         $('.security-select').removeClass('hide');
         $('#rest-endpoint-edit').hide();
+        $('#push-batch-size-edit').hide();
         $('#push-service-edit').hide();
         $('#push-type-edit').hide();
 
@@ -403,20 +440,17 @@ $(document).ready(function() {
         // Remove any existing topic_data inputs
         $form.find('input[name="topic_data"]').remove();
 
-        // Add checked topics as enabled
-        $(topicDivId + ' input[name="topic_name"]:checked:not(.indeterminate)').each(function() {
+        // Add selected topics with their publishing and delivery flags
+        $(topicDivId + ' input[name="topic_name"]:checked, ' + topicDivId + ' input[name="topic_name"].indeterminate').each(function() {
             var $checkbox = $(this);
             var topicName = $checkbox.val();
-            var topicDataObj = {topic_name: topicName, is_pub_enabled: true, is_delivery_enabled: true};
-            var topicData = JSON.stringify(topicDataObj).replace(/"/g, '&quot;');
-            $form.append('<input type="hidden" name="topic_data" value="' + topicData + '">');
-        });
-
-        // Add indeterminate topics as disabled
-        $(topicDivId + ' input[name="topic_name"].indeterminate').each(function() {
-            var $checkbox = $(this);
-            var topicName = $checkbox.val();
-            var topicDataObj = {topic_name: topicName, is_pub_enabled: false, is_delivery_enabled: true};
+            var isPubEnabled = $(topicDivId + ' input.topic-pub-enabled[data-topic="' + topicName + '"]').prop('checked');
+            var isDeliveryEnabled = $(topicDivId + ' input.topic-delivery-enabled[data-topic="' + topicName + '"]').prop('checked');
+            var topicDataObj = {
+                topic_name: topicName,
+                is_pub_enabled: isPubEnabled,
+                is_delivery_enabled: isDeliveryEnabled
+            };
             var topicData = JSON.stringify(topicDataObj).replace(/"/g, '&quot;');
             $form.append('<input type="hidden" name="topic_data" value="' + topicData + '">');
         });
@@ -615,6 +649,7 @@ $.fn.zato.pubsub.subscription.data_table.new_row = function(item, data, include_
 
     var delivery_css_class = is_delivery_active ? 'ps-badge-deliv-enabled' : 'ps-badge-deliv-disabled';
     var pub_css_class = is_pub_active ? 'ps-badge-pub-enabled' : 'ps-badge-pub-disabled';
+    // The status of each pair is known to the worker only, so the list rendered by the server shows it after a save
     row += '<td style="text-align:center"><div class="enabled-for-inner"><div class="ps-status-cell"><span class="ps-badge ' + delivery_css_class + '">Delivery</span><span class="ps-badge ' + pub_css_class + '">Pub</span></div></div></td>';
 
     if(item.delivery_type === 'pull') {
@@ -672,6 +707,7 @@ $.fn.zato.pubsub.subscription.data_table.new_row = function(item, data, include_
     row += String.format("<td class='ignore'>{0}</td>", item.push_service_name);
     row += String.format("<td class='ignore'>{0}</td>", item.topic_name_list);
     row += String.format("<td class='ignore'>{0}</td>", pendingDepth);
+    row += String.format("<td class='ignore'>{0}</td>", item.push_batch_size);
 
     if(include_tr) {
         row += '</tr>';
@@ -715,6 +751,7 @@ $.fn.zato.pubsub.subscription.edit = function(instance_id) {
     form.find('#id_edit-push_type').val(instance.push_type);
     form.find('#id_edit-rest_push_endpoint_id').val(instance.rest_push_endpoint_id);
     form.find('#id_edit-push_service_name').val(instance.push_service_name);
+    form.find('#id_edit-push_batch_size').val(instance.push_batch_size);
 
 
     // Handle security definition display as link instead of select
@@ -818,16 +855,19 @@ $.fn.zato.pubsub.subscription.setupDeliveryTypeVisibility = function(form_type, 
     var pushTypeId = form_type === 'create' ? '#id_push_type' : '#id_edit-push_type';
     var restEndpointSpanId = form_type === 'create' ? '#rest-endpoint-create' : '#rest-endpoint-edit';
     var serviceSpanId = form_type === 'create' ? '#push-service-create' : '#push-service-edit';
+    var batchSizeRowId = form_type === 'create' ? '#push-batch-size-create' : '#push-batch-size-edit';
 
     var $deliveryType = $(deliveryTypeId);
     var $pushTypeSpan = $(pushTypeSpanId);
     var $pushType = $(pushTypeId);
     var $restEndpointSpan = $(restEndpointSpanId);
     var $serviceSpan = $(serviceSpanId);
+    var $batchSizeRow = $(batchSizeRowId);
 
     // Hide spans immediately to prevent any flash
     $pushTypeSpan.hide();
     $restEndpointSpan.hide();
+    $batchSizeRow.hide();
     $serviceSpan.hide();
 
     if ($deliveryType.length === 0) {
@@ -846,6 +886,7 @@ $.fn.zato.pubsub.subscription.setupDeliveryTypeVisibility = function(form_type, 
         } else {
             $pushTypeSpan.hide();
             $restEndpointSpan.hide();
+            $batchSizeRow.hide();
             $serviceSpan.hide();
         }
 
@@ -883,12 +924,15 @@ $.fn.zato.pubsub.subscription.setupDeliveryTypeVisibility = function(form_type, 
             // Hide service span first to prevent layout shift
             $serviceSpan.hide();
             $restEndpointSpan.show();
+            $batchSizeRow.show();
         } else if (pushTypeValue === 'service') {
             // Hide REST span first to prevent layout shift
             $restEndpointSpan.hide();
+            $batchSizeRow.hide();
             $serviceSpan.show();
         } else {
             $restEndpointSpan.hide();
+            $batchSizeRow.hide();
             $serviceSpan.hide();
         }
 

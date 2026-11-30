@@ -93,7 +93,7 @@ class SOAPMixin:
     publisher: 'OutgoingPublisher'
 
     def _add_soap_action(self, headers:'strstrdict') -> 'None':
-        """ Adds the SOAPAction header a SOAP 1.1 request carries.
+        """ Adds the SOAPAction header a SOAP 1.1 request includes.
 
         Only 1.1 has this header - 1.2 replaced it with a Content-Type parameter, and sending it to
         a 1.2 endpoint anyway is at best ignored and at worst a routing decision made on a header
@@ -167,7 +167,7 @@ class SOAPMixin:
         }
 
         # The retry settings live in the connection's opaque attributes and the client runs the
-        # loop that reads them, so each one that the connection carries is handed over by name.
+        # loop that reads them, so each one that the connection has is handed over by name.
         for name in _retry.FieldList:
             config[name] = self.config[name]
 
@@ -299,7 +299,7 @@ class SOAPMixin:
 # ################################################################################################################################
 
     def send_soap_from_queue(self, cid:'str', request:'stranydict') -> 'SOAPMessage':
-        """ Makes one attempt to deliver an invocation the queue holds, raising when the endpoint turned it down.
+        """ Makes one attempt to deliver an invocation the queue contains, raising when the endpoint turned it down.
         """
         operation = request[Key_Operation]
         message = message_from_text(request[Key_Data])

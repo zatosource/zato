@@ -15,15 +15,23 @@ from __future__ import annotations
 
 # stdlib
 from json import dumps
+from logging import getLogger
+from traceback import format_exc
+
+# gevent
+from gevent import spawn
 
 # SQLAlchemy
 from sqlalchemy import select
 
 # Zato
-from zato.common.api import SCHEDULER
-from zato.common.audit_log.api import AuditEvent, AuditSource, get_audit_engine
+from zato.common.api import Alerting, PubSub, SCHEDULER
+from zato.common.audit_log.api import AuditEvent, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import event_attr_table, event_body_table, event_table
-from zato.common.audit_log.export.api import get_audit_export
+from zato.common.audit_log.export.state import get_audit_export
+from zato.common.audit_log.payload import update_event_payload
+from zato.common.audit_log.writes import execute_audit_write, write_audit
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -31,16 +39,27 @@ from zato.common.util.api import utcnow
 
 if 0:
     from datetime import datetime
-    from sqlalchemy.engine import Engine
+    from gevent import Greenlet
+    from sqlalchemy.engine import Connection, Engine
     from zato.common.audit_log.api import AuditLog
-    from zato.common.typing_ import intlistnone, intnone
+    from zato.common.typing_ import any_, anydict, anylist, intlistnone, intnone
 
     # Dummy assignments to satisfy type checkers
+    any_ = any_
+    anydict = anydict
+    anylist = anylist
     AuditLog = AuditLog
+    Connection = Connection
     datetime = datetime
     Engine = Engine
+    Greenlet = Greenlet
     intlistnone = intlistnone
     intnone = intnone
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+logger = getLogger(__name__)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -50,7 +69,7 @@ Attr_Job_ID      = 'job_id'
 Attr_Current_Run = 'current_run'
 Attr_Delay_Ms    = 'delay_ms'
 
-# The event body kinds log lines are stored under - the kind carries the level bucket
+# The event body kinds log lines are stored under - the kind includes the level bucket
 # so per-level counts are one GROUP BY away, while the original level name stays in the body.
 Log_Kind_System = 'scheduler-log-system'
 Log_Kind_Info   = 'scheduler-log-info'
@@ -59,6 +78,9 @@ Log_Kind_Error  = 'scheduler-log-error'
 
 # All log body kinds, in the order the log summary reports them
 Log_Kinds = (Log_Kind_System, Log_Kind_Info, Log_Kind_Warn, Log_Kind_Error)
+
+# How many log lines of scheduled runs one statement stores at most
+Job_Log_Batch_Max = 500
 
 # How a log record's level name selects the body kind - anything unlisted counts as info
 _log_level_kind = {
@@ -71,6 +93,15 @@ _log_level_kind = {
 
 # The level name of the entries the scheduler adds on its own
 Log_Level_System = 'SYSTEM'
+
+# The jobs the server creates for its own housekeeping - their runs are not recorded.
+Unrecorded_Job_Names = frozenset({
+    Alerting.Job_Name,
+    Alerting.Cert_Job_Name,
+    Alerting.Health_Job_Name,
+    Alerting.Test_Transfer_Job_Name,
+    PubSub.Outgoing.DLQ_Job_Name,
+})
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -118,11 +149,15 @@ def record_job_start(
     ) -> 'intnone':
     """ Writes the running event for a job run the server is about to execute.
     Returns the event id the completion and log writes update, or None when the audit log
-    is turned off, in which case those writes no-op like any other source's would.
+    is turned off or the job is one of Unrecorded_Job_Names, in which case those writes no-op.
     A run repeated from the audit log passes the repeated run's cid as correl_id and its event id in parents.
     """
 
-    # The searchable attributes every history query keys on
+    # The server's own housekeeping jobs are not recorded ..
+    if job_name in Unrecorded_Job_Names:
+        return None
+
+    # .. otherwise the searchable attributes every history query keys on are built.
     attrs = {
         Attr_Job_ID: job_id,
         Attr_Current_Run: current_run,
@@ -158,22 +193,29 @@ def record_job_complete(event_id:'int', *, outcome:'str', duration_ms:'int', err
     """ Updates a run's event with its final outcome, duration and error, keeping one record
     per run from start to finish.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    update_statement = event_table.update()
-    update_statement = update_statement.where(event_table.c.id == event_id)
-    update_statement = update_statement.values(outcome=outcome, duration_ms=duration_ms, data=error)
+    values = {'outcome': outcome, 'duration_ms': duration_ms}
 
-    with engine.begin() as connection:
-        _ = connection.execute(update_statement)
-
-    # The run closes with its own system entry, mirroring the one it opened with.
+    # The run closes with its own system entry, mirroring the one it opened with, committed together with the outcome ..
     duration_human = format_duration_ms(duration_ms)
     now = utcnow()
-    append_job_log_entry(event_id, now, Log_Level_System, f'Job completed, outcome: {outcome}, duration: {duration_human}')
+    message = f'Job completed, outcome: {outcome}, duration: {duration_human}'
+    log_statement = _new_log_entry_statement(event_id, now, Log_Level_System, message)
 
-    # The collector sees the finished run as a second record of the same event
+    _ = write_audit(engine, _complete_run, event_id, values, error, log_statement)
+
+    # .. and the collector sees the finished run as a second record of the same event.
     _emit_updated_row(engine, event_id)
+
+# ################################################################################################################################
+
+def _complete_run(connection:'Connection', event_id:'int', values:'anydict', error:'str', log_statement:'any_') -> 'None':
+    """ Updates a run's event with its final columns and error and stores its closing log entry,
+    in the transaction of the connection.
+    """
+    update_event_payload(connection, event_id, values, error)
+    _ = connection.execute(log_statement)
 
 # ################################################################################################################################
 
@@ -181,7 +223,7 @@ def record_job_timeout(job_id:'int', current_run:'int', *, elapsed_ms:'int', err
     """ Marks a run as timed out. The run is located through its job id and run number
     because the timeout arrives from the scheduler process, which never saw the event id.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     # Find the newest event of this very run ..
     job_id_match = select(event_attr_table.c.event_id).where(
@@ -198,20 +240,12 @@ def record_job_timeout(job_id:'int', current_run:'int', *, elapsed_ms:'int', err
         event_table.c.id.in_(current_run_match)).order_by(
         event_table.c.id.desc()).limit(1)
 
-    with engine.begin() as connection:
-        event_id = connection.execute(event_query).scalar()
+    # .. mark it as timed out in place ..
+    event_id = write_audit(engine, _mark_run_timed_out, event_query, elapsed_ms, error)
 
-        # .. a run that was never recorded means the audit log was off when it started ..
-        if event_id is None:
-            return
-
-        # .. and mark it as timed out in place.
-        update_statement = event_table.update()
-        update_statement = update_statement.where(event_table.c.id == event_id)
-        update_statement = update_statement.values(
-            outcome=SCHEDULER.OUTCOME.TIMEOUT, duration_ms=elapsed_ms, data=error)
-
-        _ = connection.execute(update_statement)
+    # .. unless it was never recorded, which means the audit log was off when it started.
+    if event_id is None:
+        return
 
     elapsed_human = format_duration_ms(elapsed_ms)
     now = utcnow()
@@ -219,6 +253,22 @@ def record_job_timeout(job_id:'int', current_run:'int', *, elapsed_ms:'int', err
 
     # The collector sees the timed out run as a second record of the same event
     _emit_updated_row(engine, event_id)
+
+# ################################################################################################################################
+
+def _mark_run_timed_out(connection:'Connection', event_query:'any_', elapsed_ms:'int', error:'str') -> 'intnone':
+    """ Marks the run that the query finds as timed out in place, in the transaction of the connection,
+    and returns its event id, or None when the run was never recorded.
+    """
+    out = connection.execute(event_query).scalar()
+
+    if out is None:
+        return None
+
+    values = {'outcome': SCHEDULER.OUTCOME.TIMEOUT, 'duration_ms': elapsed_ms}
+    update_event_payload(connection, out, values, error)
+
+    return out
 
 # ################################################################################################################################
 
@@ -234,8 +284,16 @@ def append_job_log_entry(event_id:'int', timestamp:'datetime', level:'str', mess
     """ Stores one log line a service emitted during a run, as an event body row keyed
     by the run's event id.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
+    insert_statement = _new_log_entry_statement(event_id, timestamp, level, message)
+    _ = execute_audit_write(engine, insert_statement)
+
+# ################################################################################################################################
+
+def _new_log_entry_row(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'anydict':
+    """ The event body row that stores one log line of a run, keyed by the run's event id.
+    """
     kind = _get_log_kind(level)
     timestamp_iso = timestamp.isoformat()
 
@@ -246,11 +304,92 @@ def append_job_log_entry(event_id:'int', timestamp:'datetime', level:'str', mess
     }
     body_json = dumps(body)
 
-    insert_statement = event_body_table.insert()
-    insert_statement = insert_statement.values(event_id=event_id, kind=kind, event_time=timestamp, data=body_json)
+    out = {
+        'event_id': event_id,
+        'kind': kind,
+        'event_time': timestamp,
+        'data': body_json,
+    }
 
-    with engine.begin() as connection:
-        _ = connection.execute(insert_statement)
+    return out
+
+# ################################################################################################################################
+
+def _new_log_entry_statement(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'any_':
+    """ The statement that stores one log line of a run as an event body row keyed by the run's event id.
+    """
+    row = _new_log_entry_row(event_id, timestamp, level, message)
+
+    out = event_body_table.insert()
+    out = out.values(**row)
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _JobLogWriter:
+    """ Writes the log lines that services emit during scheduled runs in a greenlet of its own, so that a service
+    never waits for the commit of its own log lines. The lines pending when a write begins are stored in one
+    statement of up to Job_Log_Batch_Max rows, in the order they were emitted.
+    """
+
+    def __init__(self) -> 'None':
+
+        # The rows of the log lines not written yet, oldest first
+        self._pending:'anylist' = []
+
+        # The greenlet that writes the pending rows, if one was started
+        self._writer:'Greenlet | None' = None
+
+# ################################################################################################################################
+
+    def note(self, event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'None':
+        """ Queues one log line of a run, starting the greenlet that writes the queue if none runs.
+        """
+        row = _new_log_entry_row(event_id, timestamp, level, message)
+        self._pending.append(row)
+
+        if self._writer is None or self._writer.dead:
+            self._writer = spawn(self._write_pending)
+
+# ################################################################################################################################
+
+    def _write_pending(self) -> 'None':
+        """ Writes the pending rows until none is pending.
+        """
+        while self._pending:
+
+            # Take the oldest rows pending now ..
+            rows = self._pending[:Job_Log_Batch_Max]
+            del self._pending[:Job_Log_Batch_Max]
+
+            # .. and write them as one statement of the group commit, each row counted as one write.
+            statement = event_body_table.insert().values(rows)
+            engine = get_database_engine()
+
+            try:
+                _ = write_audit(engine, _execute_log_rows, statement, weight=len(rows))
+            except Exception:
+                logger.warning('Could not write %d log line(s) of scheduled runs -> `%s`', len(rows), format_exc())
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _execute_log_rows(connection:'Connection', statement:'any_') -> 'None':
+    _ = connection.execute(statement)
+
+# ################################################################################################################################
+
+# The one writer of the log lines of the scheduled runs of this process
+_job_log_writer = _JobLogWriter()
+
+# ################################################################################################################################
+
+def note_job_log_entry(event_id:'int', timestamp:'datetime', level:'str', message:'str') -> 'None':
+    """ Queues one log line that a service emitted during a run, which the run's record receives in the background.
+    """
+    _job_log_writer.note(event_id, timestamp, level, message)
 
 # ################################################################################################################################
 # ################################################################################################################################

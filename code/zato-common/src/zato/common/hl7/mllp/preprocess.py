@@ -49,7 +49,7 @@ _MSH_Prefix = 'MSH|'
 _concatenated_message_pattern = re.compile('(\r\n|\r|\n)MSH\\|')
 
 # How many pipe-separated parts a whole MSH segment has. MSH-12, the version id, is the last
-# field the standard requires, and splitting a segment that carries it gives twelve parts -
+# field the standard requires, and splitting a segment that contains it gives twelve parts -
 # 'MSH' itself and then MSH-2 through MSH-12.
 _MSH_Whole_Length = 12
 
@@ -116,7 +116,7 @@ def normalize_line_endings(data:'str') -> 'str':
 
 def restore_truncated_msh(data:'str') -> 'str':
     """ Restores messages whose MSH segment arrived damaged - one that lost its leading M, one
-    that carries junk ahead of it, and one that was cut short of the fields the standard requires.
+    that has junk ahead of it, and one that was cut short of the fields the standard requires.
     """
 
     # Check for the 'SH|' prefix (missing M) ..
@@ -440,7 +440,7 @@ def parse_with_channel_defaults(data:'str') -> 'HL7Message | str':
     if isinstance(preprocessed, BatchPayload):
         return preprocessed.raw
 
-    # .. and regular payloads as parsed messages - one invocation carries one message,
+    # .. and regular payloads as parsed messages - one invocation contains one message,
     # .. so the first message is the one that matters here.
     tolerance_config = build_channel_default_tolerance_config()
     out = parse_hl7(preprocessed[0], validate=False, tolerance=tolerance_config)

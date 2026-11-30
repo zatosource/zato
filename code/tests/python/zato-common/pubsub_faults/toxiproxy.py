@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import socket
 from time import monotonic
 
 # gevent
@@ -22,6 +21,8 @@ import requests
 
 # Zato
 from container import run_command
+from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,20 +48,11 @@ Stream_Downstream = 'downstream'
 
 Both_Streams = [Stream_Upstream, Stream_Downstream]
 
+# The proxy on the link from the server to PostgreSQL.
+Database_Proxy = 'postgresql'
+
 # The counter of the bytes that a proxy received, by direction, in the metrics of Toxiproxy.
 _received_bytes_metric = 'toxiproxy_proxy_received_bytes_total'
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def find_free_port() -> 'int':
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind((_host, 0))
-        address = probe.getsockname()
-
-    out = address[1]
-    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -93,23 +85,29 @@ class Toxiproxy:
             'docker', 'run', '-d', '--rm', '--name', self.name, '--network', 'host',
             _image, f'-host={_host}', f'-port={self.api_port}', '-proxy-metrics',
         ]
+
+        report(f'Starting Toxiproxy container {self.name}')
         _ = run_command(command)
 
         # The container is ready once its API responds.
         deadline = monotonic() + _start_timeout
+        progress = WaitProgress(f'the API of Toxiproxy container {self.name}')
 
         while True:
             try:
                 _ = self._call('GET', '/version')
+                progress.finish(f'The API of Toxiproxy container {self.name} responds')
                 break
             except requests.ConnectionError:
                 assert monotonic() < deadline, f'Toxiproxy {self.name} not up after {_start_timeout}s'
+                progress.update()
                 sleep(_start_poll_seconds)
 
 # ################################################################################################################################
 
     def stop(self) -> 'None':
-        _ = run_command(['docker', 'rm', '-f', self.name])
+        report(f'Removing Toxiproxy container {self.name}')
+        _ = run_command(['docker', 'rm', '-f', '-v', self.name])
 
 # ################################################################################################################################
 

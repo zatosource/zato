@@ -13,6 +13,7 @@ import time
 import pytest
 
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from hl7_client.fhir_receiver import FHIRReceiver
 from hl7_client.mllp_receiver import MLLPReceiver
 from hl7_client.rest_receiver import RESTReceiver
@@ -67,7 +68,7 @@ _Smtp_Subject = 'HL7 admission message'
 # enough for the ordering of arrivals to be unambiguous
 _Slow_Receiver_Delay = 3.0
 
-# How long the slow receiver's connection waits for the ACK the receiver holds back -
+# How long the slow receiver's connection waits for the ACK the receiver delays -
 # well beyond the delay, so a held-back ACK is a wait rather than a timeout
 _Slow_Receiver_Recv_Timeout_Ms = 20000
 
@@ -95,7 +96,7 @@ _Pick_Panel = '#decision-pick-panel'
 # ################################################################################################################################
 
 def _wait_until_quiet(deliveries:'anylist') -> 'int':
-    """ Returns how many deliveries a receiver holds once no more arrive. The probes that
+    """ Returns how many deliveries a receiver has once no more arrive. The probes that
     register a route are delivered too and there is nothing in a delivery to tell them from
     a test's own sends, so what they left behind has to settle before the sends begin.
     """
@@ -149,7 +150,7 @@ def _delete_fhir_connection(page:'Page', base_url:'str', name:'str') -> 'None':
     page.evaluate(f'$.fn.zato.outgoing.hl7.fhir.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -187,7 +188,7 @@ def _delete_smtp_connection(page:'Page', base_url:'str', name:'str') -> 'None':
     page.evaluate(f'$.fn.zato.email.smtp.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 
@@ -218,7 +219,7 @@ def _smtp_destination(connection:'str') -> 'anydict':
 # ################################################################################################################################
 
 def _text_has(control_id:'str') -> 'any_':
-    """ A predicate matching a receiver item whose .text carries this control id.
+    """ A predicate matching a receiver item whose .text contains this control id.
     """
     def _predicate(item:'any_') -> 'bool':
         out = control_id in item.text
@@ -229,7 +230,7 @@ def _text_has(control_id:'str') -> 'any_':
 # ################################################################################################################################
 
 def _body_has(control_id:'str') -> 'any_':
-    """ A predicate matching a receiver item whose .body carries this control id.
+    """ A predicate matching a receiver item whose .body contains this control id.
     """
     def _predicate(item:'any_') -> 'bool':
         out = control_id in item.body
@@ -479,7 +480,7 @@ class TestChannelHL7MLLPDestinations:
         fast_receiver.start()
 
         try:
-            # The slow receiver holds each ACK back longer than the form's default receive
+            # The slow receiver delays each ACK longer than the form's default receive
             # timeout, so the connection pointing at it gets a timeout beyond the delay
             create_outgoing_connection(page, base_url, slow_conn, f'{Host}:{slow_receiver.port}',
                 recv_timeout_ms=_Slow_Receiver_Recv_Timeout_Ms)
@@ -701,7 +702,7 @@ class TestChannelHL7MLLPDestinations:
             page.click('#mllp-wizard-slot-destinations-chip')
             _ = page.wait_for_selector(_Pick_Panel, state='detached')
 
-            # .. and the state holds one destination, of the kind picked first.
+            # .. and the state contains one destination, of the kind picked first.
             chip_text = page.inner_text('#mllp-wizard-slot-destinations-chip')
             assert '1 destination' in chip_text, f'Expected "1 destination" on the chip, got: "{chip_text}"'
 

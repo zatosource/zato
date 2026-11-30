@@ -20,6 +20,7 @@ import pytest
 
 # Zato
 from live_sql.containers import start_mssql, start_mysql, start_oracle, start_postgresql, stop_container
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -35,18 +36,17 @@ if 0:
 
 class ModuleCtx:
 
-    # Host ports the containers listen on - distinct from the other suites'
-    # so they can all run alongside each other.
-    MSSQL_Port      = 21435
-    MySQL_Port      = 23346
-    Oracle_Port     = 21522
-    PostgreSQL_Port = 25464
+    # Purposes of the host ports the containers listen on
+    MSSQL_Port_Purpose      = 'sql-audit-mssql'
+    MySQL_Port_Purpose      = 'sql-audit-mysql'
+    Oracle_Port_Purpose     = 'sql-audit-oracle'
+    PostgreSQL_Port_Purpose = 'sql-audit-postgresql'
 
-    # Names of the containers so stale ones can be removed
-    MSSQL_Container      = 'zato-sql-audit-test-mssql'
-    MySQL_Container      = 'zato-sql-audit-test-mysql'
-    Oracle_Container     = 'zato-sql-audit-test-oracle'
-    PostgreSQL_Container = 'zato-sql-audit-test-postgresql'
+    # Prefixes of the names of the containers so stale ones can be removed
+    MSSQL_Container_Prefix      = 'zato-sql-audit-test-mssql'
+    MySQL_Container_Prefix      = 'zato-sql-audit-test-mysql'
+    Oracle_Container_Prefix     = 'zato-sql-audit-test-oracle'
+    PostgreSQL_Container_Prefix = 'zato-sql-audit-test-postgresql'
 
     # Database credentials shared by the MySQL and PostgreSQL containers
     Username = 'zato_sql_audit'
@@ -71,17 +71,27 @@ class ModuleCtx:
 def mysql_server() -> 'servergen':
     """ A MySQL server started on demand in a container.
     """
-    server = start_mysql(
-        container_name=ModuleCtx.MySQL_Container,
-        port=ModuleCtx.MySQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-    )
+    container = reserve_container_name(ModuleCtx.MySQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_mysql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.MySQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 
@@ -89,17 +99,27 @@ def mysql_server() -> 'servergen':
 def postgresql_server() -> 'servergen':
     """ A PostgreSQL server started on demand in a container.
     """
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_Container,
-        port=ModuleCtx.PostgreSQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 
@@ -107,15 +127,25 @@ def postgresql_server() -> 'servergen':
 def mssql_server() -> 'servergen':
     """ An MS SQL server started on demand in a container.
     """
-    server = start_mssql(
-        container_name=ModuleCtx.MSSQL_Container,
-        port=ModuleCtx.MSSQL_Port,
-        password=ModuleCtx.MSSQL_Password,
-        db_name=ModuleCtx.DB_Name,
-    )
+    container = reserve_container_name(ModuleCtx.MSSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_mssql(
+            container_name=container.name,
+            port=port,
+            password=ModuleCtx.MSSQL_Password,
+            db_name=ModuleCtx.DB_Name,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.MSSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 
@@ -127,15 +157,25 @@ def oracle_server() -> 'servergen':
     if not os.environ.get(ModuleCtx.License_Key_Name):
         os.environ[ModuleCtx.License_Key_Name] = ModuleCtx.License_Key_Value
 
-    server = start_oracle(
-        container_name=ModuleCtx.Oracle_Container,
-        port=ModuleCtx.Oracle_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Oracle_Password,
-    )
+    container = reserve_container_name(ModuleCtx.Oracle_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_oracle(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Oracle_Password,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.Oracle_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -15,27 +15,29 @@ import sys
 import time
 
 # SQLAlchemy
-from sqlalchemy import and_, select, text
+from sqlalchemy import and_, false, select, text
 from sqlalchemy.exc import DBAPIError
 
 # Zato
-from zato.common.db_env.common import Type_PostgreSQL
+from zato.common.audit_log.payload import delete_unreferenced_payloads
+from zato.common.common_db.message_dedup import sweep_expired
 from zato.common.db_env.errors import is_transient
+from zato.common.db_env.fence import follow_environment_generation, get_generation_file_path
 from zato.common.db_env.outage import OutageTracker
+from zato.common.db_env.write_path import Mechanism, write_path
 from zato.common.pubsub.sql.clock import get_database_clock
-from zato.common.pubsub.sql.config import get_batch_size, get_delivered_max_days, get_delivered_max_messages, \
-    get_generation_file_path, get_pubsub_engine
+from zato.common.db_env.database import get_database_engine
+from zato.common.pubsub.sql.config import get_batch_size, get_delivered_max_days, get_delivered_max_messages
 from zato.common.pubsub.sql.counts import compact_counts
-from zato.common.pubsub.sql.generation import GenerationGuard, PubSubReplaced, read_generation_file
-from zato.common.pubsub.sql.schema import delivery_table, message_table, publish_count_table, queue_count_table, \
-    topic_count_table, trace_table
+from zato.common.pubsub.sql.replaced import PubSubReplaced
+from zato.common.pubsub.sql.schema import delivery_table, message_table, released_payload_table, trace_table
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from sqlalchemy.engine import Connection, Engine
-    from zato.common.typing_ import any_, intlist, intnone, strintdict, strlist
+    from zato.common.typing_ import any_, intlist, intnone, intset, strintdict, strlist
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
@@ -59,21 +61,14 @@ _sleep_slice_seconds = 1
 
 # How long the pause between deletion batches is, in seconds. Each batch is its own
 # transaction and the pause between them is when the concurrently running servers
-# get to write - without it, a deep sweep on SQLite would reacquire the file's
-# write lock the moment it released it, starving the live traffic for the sweep's
-# whole duration. On SQLite, the pause also lasts at least as long as the batch held the write lock,
-# so that a sweep of millions of rows takes at most half of the time of the single writer.
+# get to write the rows that the batch locked.
 _batch_pause_seconds = 0.025
 
-# How long the cleanup process pauses before it starts a sweep again after the database remained locked
-# by other writers for longer than the busy timeout, in seconds. A server under sustained load commits
-# its transactions one after another, so a sweep may not obtain the write lock within the busy timeout.
+# How long the cleanup process pauses before it starts a sweep again after a transient condition
+# of the database, in seconds.
 _lock_retry_seconds = 1
 
-# What SQLite reports when the write lock could not be obtained within the busy timeout.
-_database_locked_message = 'database is locked'
-
-# How many change rows the count tables of PostgreSQL hold altogether.
+# How many change rows the count tables hold altogether.
 _count_rows_query = text("""
     SELECT (SELECT count(*) FROM pubsub_queue_count)
         + (SELECT count(*) FROM pubsub_topic_count)
@@ -115,9 +110,6 @@ class PubSubCleanup:
         self.interval_seconds = interval_seconds
         self._should_stop = False
 
-        # The generation of the server of this environment, which the sweeps confirm on PostgreSQL
-        self._guard:'GenerationGuard | None' = None
-
         # How long the sweeps were unable to complete
         self._outage = OutageTracker('Pub/sub cleanup')
 
@@ -125,41 +117,27 @@ class PubSubCleanup:
 
     @property
     def engine(self) -> 'Engine':
-        """ The engine of the pub/sub database that the Zato_PubSub_DB_* variables select.
+        """ The engine of the Zato database that the Zato_Database_* variables select.
         """
-        out = get_pubsub_engine()
+        out = get_database_engine()
         return out
 
 # ################################################################################################################################
 
     def guard_with_server_generation(self) -> 'bool':
-        """ On PostgreSQL, makes the sweeps confirm the generation that the server of this environment recorded,
-        so that the cleanup process of a server that was replaced changes no row. Returns whether a sweep may run,
-        which on PostgreSQL requires a server of this environment to have taken over the database.
+        """ Makes the sweeps confirm the generation and the owner that the server of this environment
+        recorded, so that the cleanup process of a server that was replaced changes no row. Returns whether a sweep
+        may run, which requires a server of this environment to have taken over the database.
         """
-        engine = self.engine
+        # Every engine of the Zato database confirms the generation that the server of this environment recorded ..
+        follow_environment_generation()
 
-        # A SQLite file has only one server ..
-        if engine.dialect.name != Type_PostgreSQL:
-            return True
-
-        # .. with no server started in this environment yet, there is no generation to confirm ..
+        # .. which a sweep requires a server of this environment to have recorded.
         generation_file_path = get_generation_file_path()
 
         if not os.path.exists(generation_file_path):
             logger.info('Sweep skipped, no server of this environment has taken over the database')
             return False
-
-        # .. and the generation is read again before each sweep, as the server may have been restarted.
-        generation = read_generation_file()
-
-        if self._guard is not None:
-            if self._guard.generation == generation:
-                return True
-            self._guard.uninstall(engine)
-
-        self._guard = GenerationGuard(generation)
-        self._guard.install(engine)
 
         return True
 
@@ -173,6 +151,7 @@ class PubSubCleanup:
             'expired': 0,
             'aged': 0,
             'over_cap': 0,
+            'dedup': 0,
             'empty_counts': 0,
         }
 
@@ -182,7 +161,7 @@ class PubSubCleanup:
         try:
             out = self.sweep_until_done()
         except PubSubReplaced as e:
-            logger.warning('Sweep stopped -> %s', e)
+            logger.info('Sweep stopped -> %s', e)
 
         return out
 
@@ -199,15 +178,10 @@ class PubSubCleanup:
 
 # ################################################################################################################################
 
-    def _pause_after_batch(self, batch_seconds:'float') -> 'None':
-        """ Pauses between two deletion batches, which on SQLite lasts at least as long as the batch that ended.
+    def _pause_after_batch(self) -> 'None':
+        """ Pauses between two deletion batches.
         """
-        pause_seconds = _batch_pause_seconds
-
-        if self.engine.dialect.name != Type_PostgreSQL:
-            pause_seconds = max(pause_seconds, batch_seconds)
-
-        time.sleep(pause_seconds)
+        time.sleep(_batch_pause_seconds)
 
 # ################################################################################################################################
 
@@ -235,8 +209,6 @@ class PubSubCleanup:
 
         while True:
 
-            batch_started = time.monotonic()
-
             # Each batch is its own transaction so other work interleaves between the batches.
             with self.engine.begin() as connection:
 
@@ -244,7 +216,7 @@ class PubSubCleanup:
                 query = select(message_table.c.id)
                 query = query.where(and_(
                     message_table.c.expiration_ms < now_ms,
-                    message_table.c.payload.isnot(None),
+                    message_table.c.payload_dropped.is_(false()),
                 ))
                 query = query.limit(batch_size)
                 query = query.with_for_update(skip_locked=True)
@@ -264,7 +236,7 @@ class PubSubCleanup:
                 out += len(message_ids)
 
             # The pause between the batches is when the live traffic gets to write.
-            self._pause_after_batch(time.monotonic() - batch_started)
+            self._pause_after_batch()
 
         if out:
             logger.info('Expiry sweep -> deleted:%d', out)
@@ -286,8 +258,6 @@ class PubSubCleanup:
         out = 0
 
         while True:
-
-            batch_started = time.monotonic()
 
             # Each batch is its own transaction so other work interleaves between the batches.
             with self.engine.begin() as connection:
@@ -311,10 +281,75 @@ class PubSubCleanup:
                 out += len(message_ids)
 
             # The pause between the batches is when the live traffic gets to write.
-            self._pause_after_batch(time.monotonic() - batch_started)
+            self._pause_after_batch()
 
         if out:
             logger.info('Aged-trace sweep -> deleted:%d, max_days:%d', out, max_days)
+
+        return out
+
+# ################################################################################################################################
+
+    def _sweep_dedup_records(self) -> 'int':
+        """ Deletes the dedup records of message IDs whose windows ended. Returns how many dedup records were deleted.
+        """
+        batch_size = get_batch_size()
+        now_ms = self._database_now_ms()
+
+        out = sweep_expired(self.engine, now_ms, batch_size, self._pause_after_batch)
+
+        if out:
+            logger.info('Dedup sweep -> deleted:%d', out)
+
+        return out
+
+# ################################################################################################################################
+
+    def _sweep_released_payloads(self) -> 'int':
+        """ Deletes the payloads that messages released and that no message and no audit event references anymore,
+        together with the rows that released them. Returns how many releases were processed.
+        """
+        batch_size = get_batch_size()
+
+        out = 0
+
+        while True:
+
+            # Each batch is its own transaction so other work interleaves between the batches.
+            with self.engine.begin() as connection:
+
+                # The next releases, without those that another sweep has locked ..
+                query = select(released_payload_table.c.id, released_payload_table.c.payload_id)
+                query = query.order_by(released_payload_table.c.id)
+                query = query.limit(batch_size)
+                query = query.with_for_update(skip_locked=True)
+
+                release_ids:'intlist' = []
+                payload_ids:'intset' = set()
+
+                for row in connection.execute(query):
+                    release_ids.append(row.id)
+                    payload_ids.add(row.payload_id)
+
+                # .. nothing is released anymore so the sweep is done ..
+                if not release_ids:
+                    break
+
+                # .. each payload is deleted unless a message or an audit event references it ..
+                delete_unreferenced_payloads(connection, sorted(payload_ids))
+
+                # .. and the releases are complete.
+                delete_releases = released_payload_table.delete()
+                delete_releases = delete_releases.where(released_payload_table.c.id.in_(release_ids))
+                _ = connection.execute(delete_releases)
+
+                out += len(release_ids)
+
+            # The pause between the batches is when the live traffic gets to write.
+            self._pause_after_batch()
+
+        if out:
+            logger.info('Released-payload sweep -> releases:%d', out)
 
         return out
 
@@ -355,7 +390,7 @@ class PubSubCleanup:
 # ################################################################################################################################
 
     def _sweep_over_cap_traces(self) -> 'int':
-        """ Deletes the oldest delivered-message traces of each topic that holds
+        """ Deletes the oldest delivered-message traces of each topic that has
         more of them than the per-topic cap allows. Returns how many traces were deleted.
         """
         batch_size = get_batch_size()
@@ -374,8 +409,6 @@ class PubSubCleanup:
 
             # .. delete the over-cap traces in bounded batches.
             while True:
-
-                batch_started = time.monotonic()
 
                 with self.engine.begin() as connection:
 
@@ -398,7 +431,7 @@ class PubSubCleanup:
                     out += len(message_ids)
 
                 # The pause between the batches is when the live traffic gets to write.
-                self._pause_after_batch(time.monotonic() - batch_started)
+                self._pause_after_batch()
 
         if out:
             logger.info('Over-cap-trace sweep -> deleted:%d, max_messages:%d', out, max_messages)
@@ -407,41 +440,9 @@ class PubSubCleanup:
 
 # ################################################################################################################################
 
-    def _sweep_empty_counts(self) -> 'int':
-        """ Deletes the queue, topic and publication count rows that dropped to zero. On PostgreSQL, the change rows
-        of each count are replaced by one row of their sum, unless the sum is zero.
-        Returns how many count rows were deleted.
-        """
-        if self.engine.dialect.name == Type_PostgreSQL:
-            out = self._compact_counts()
-            return out
-
-        delete_queue_counts = queue_count_table.delete()
-        delete_queue_counts = delete_queue_counts.where(queue_count_table.c.depth == 0)
-
-        delete_topic_counts = topic_count_table.delete()
-        delete_topic_counts = delete_topic_counts.where(topic_count_table.c.total == 0)
-
-        delete_publish_counts = publish_count_table.delete()
-        delete_publish_counts = delete_publish_counts.where(publish_count_table.c.total == 0)
-
-        out = 0
-
-        with self.engine.begin() as connection:
-            for statement in (delete_queue_counts, delete_topic_counts, delete_publish_counts):
-                result = connection.execute(statement)
-                out += result.rowcount
-
-        if out:
-            logger.info('Empty-count sweep -> deleted:%d', out)
-
-        return out
-
-# ################################################################################################################################
-
     def _compact_counts(self) -> 'int':
-        """ Replaces the change rows of each count of PostgreSQL with one row of their sum
-        and returns by how many rows the count tables shrank.
+        """ Replaces the change rows of each queue, topic and publication count with one row of their sum,
+        unless the sum is zero, and returns by how many rows the count tables shrank.
         """
         with self.engine.begin() as connection:
             before = connection.execute(_count_rows_query).scalar_one()
@@ -459,18 +460,24 @@ class PubSubCleanup:
 
     def sweep_once(self) -> 'strintdict':
         """ Runs one full cleanup sweep - expired messages first, then the delivered-trace
-        retention by age and by per-topic cap, then the count rows that the deletions left at zero.
+        retention by age and by per-topic cap, then the dedup records whose windows ended,
+        then the released payloads, then the compaction of the change rows of the counts.
         Returns the per-sweep deletion counts.
         """
-        expired = self._sweep_expired()
-        aged = self._sweep_aged_traces()
-        over_cap = self._sweep_over_cap_traces()
-        empty_counts = self._sweep_empty_counts()
+        with write_path(Mechanism.Maintenance):
+            expired = self._sweep_expired()
+            aged = self._sweep_aged_traces()
+            over_cap = self._sweep_over_cap_traces()
+            dedup = self._sweep_dedup_records()
+            released = self._sweep_released_payloads()
+            empty_counts = self._compact_counts()
 
         out = {
             'expired': expired,
             'aged': aged,
             'over_cap': over_cap,
+            'dedup': dedup,
+            'released': released,
             'empty_counts': empty_counts,
         }
 
@@ -479,8 +486,8 @@ class PubSubCleanup:
 # ################################################################################################################################
 
     def sweep_until_done(self) -> 'strintdict':
-        """ Runs one sweep and starts it again after a pause each time the database remains locked by other writers
-        for longer than the busy timeout, so that every sweep completes under any sustained load. Each deletion batch
+        """ Runs one sweep and starts it again after a pause each time a transient condition of the database
+        interrupts it, so that every sweep completes under any sustained load. Each deletion batch
         is its own transaction, so a sweep started again continues with the rows that the previous attempt left.
         """
         while True:
@@ -489,21 +496,15 @@ class PubSubCleanup:
                 break
             except DBAPIError as e:
 
-                # Only a locked SQLite database or a transient condition of PostgreSQL is a reason
-                # to start the sweep again - a deadlock, a serialization failure, an unavailable lock,
-                # a server that shut down or restarted, or a connection that was lost or could not be opened ..
-                error_message = str(e.orig)
-
-                if _database_locked_message in error_message:
-                    cause = 'the database is locked'
-                elif is_transient(e):
-                    cause = error_message
-                else:
+                # Only a transient condition of the database is a reason to start the sweep again - a deadlock,
+                # a serialization failure, an unavailable lock, a server that shut down or restarted,
+                # or a connection that was lost or could not be opened ..
+                if not is_transient(e):
                     raise
 
                 # .. after the pause in which the other writers complete their transactions or the database returns.
-                logger.warning('Sweep postponed, %s -> retry in:%ds', cause, _lock_retry_seconds)
-                self._outage.on_failure()
+                logger.info('Sweep postponed, %s -> retry in:%ds', e.orig, _lock_retry_seconds)
+                self._outage.on_failure(e)
                 time.sleep(_lock_retry_seconds)
 
         self._outage.on_success()
@@ -520,8 +521,8 @@ class PubSubCleanup:
         while not self._should_stop:
 
             counts = self.run_guarded_sweep()
-            logger.info('Sweep completed -> expired:%d, aged:%d, over_cap:%d, empty_counts:%d',
-                counts['expired'], counts['aged'], counts['over_cap'], counts['empty_counts'])
+            logger.info('Sweep completed -> expired:%d, aged:%d, over_cap:%d, dedup:%d, empty_counts:%d',
+                counts['expired'], counts['aged'], counts['over_cap'], counts['dedup'], counts['empty_counts'])
 
             # Sleep in short slices so a stop request does not wait out the whole interval.
             slept_seconds = 0
@@ -574,8 +575,7 @@ def main() -> 'int':
     log_format = '%(asctime)s - %(levelname)s - %(name)s:%(lineno)d - %(message)s'
     logging.basicConfig(level=log_level, format=log_format)
 
-    # .. load the Zato_PubSub_DB_* variables from the environment file if one was given -
-    # .. without them, the default SQLite file is used ..
+    # .. load the Zato_Database_* variables from the environment file if one was given ..
     if args.env_file:
         from zato.common.util.env import populate_environment_from_file
         _ = populate_environment_from_file(args.env_file)
@@ -596,8 +596,8 @@ def main() -> 'int':
     # .. run.
     if args.once:
         counts = cleanup.run_guarded_sweep()
-        logger.info('Single sweep completed -> expired:%d, aged:%d, over_cap:%d, empty_counts:%d',
-            counts['expired'], counts['aged'], counts['over_cap'], counts['empty_counts'])
+        logger.info('Single sweep completed -> expired:%d, aged:%d, over_cap:%d, dedup:%d, empty_counts:%d',
+            counts['expired'], counts['aged'], counts['over_cap'], counts['dedup'], counts['empty_counts'])
         return 0
 
     cleanup.run()

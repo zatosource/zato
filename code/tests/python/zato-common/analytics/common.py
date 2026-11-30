@@ -6,38 +6,31 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import os
-from contextlib import contextmanager
-
 # SQLAlchemy
 from sqlalchemy import select
 
 # Zato
-from live_sql.env import database_env
 from zato.common.analytics.api import get_analytics_engine, get_latency_bucket_index, usage_table, watermark_table, \
-    Latency_Bucket_Count, Latency_Buckets_Ms, ModuleCtx as AnalyticsCtx
+    Latency_Bucket_Count, Latency_Buckets_Ms
 from zato.common.analytics.query import get_percentile, period_to_datetime
 from zato.common.analytics.rollup import run_rollup
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import loads
+from zato.common.test.direct_sql.reset import reset_table_rows
+from zato.common.test.direct_sql.seed import seed_rows
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from collections.abc import Iterator
-    from zato.common.typing_ import anydict, anylist, intlist, stranydict
+    from zato.common.typing_ import anydict, anylist, intlist
 
-    envgen = Iterator[None]
     anylist = anylist
     intlist = intlist
 
 # ################################################################################################################################
 # ################################################################################################################################
-
-# The prefix of the audit log's environment variables
-_audit_env_prefix = 'Zato_Audit_Log_DB_'
 
 # The server name all the test events are written under
 _server_name = 'test-analytics-server'
@@ -59,40 +52,6 @@ _period_two = '2026-07-14T11'
 # ################################################################################################################################
 # ################################################################################################################################
 
-@contextmanager
-def analytics_path_env(analytics_db_path:'str') -> 'envgen':
-    """ Points the analytics store at a given SQLite file for the duration of a block.
-    """
-
-    # Save what is set now so it can be restored later ..
-    saved = os.environ.pop(AnalyticsCtx.Env_Path, None)
-
-    # .. apply the file under test ..
-    os.environ[AnalyticsCtx.Env_Path] = analytics_db_path
-
-    try:
-        yield
-
-    # .. and restore the previous environment afterwards.
-    finally:
-        _ = os.environ.pop(AnalyticsCtx.Env_Path, None)
-
-        if saved is not None:
-            os.environ[AnalyticsCtx.Env_Path] = saved
-
-# ################################################################################################################################
-
-@contextmanager
-def analytics_test_env(details:'stranydict', analytics_db_path:'str') -> 'envgen':
-    """ Points the audit log at a given backend and the analytics store at a given SQLite file
-    for the duration of a test.
-    """
-    with database_env(_audit_env_prefix, details):
-        with analytics_path_env(analytics_db_path):
-            yield
-
-# ################################################################################################################################
-
 def _insert_event(
     *,
     source:'str',
@@ -104,12 +63,12 @@ def _insert_event(
     duration_ms:'int',
     size:'int',
 ) -> 'None':
-    """ Writes one audit event at the start of the given hourly period, which is how the test
+    """ Seeds one audit event at the start of the given hourly period, which is how the test
     places events in known hourly periods.
     """
     event_time = period_to_datetime(period)
 
-    insert_statement = event_table.insert().values(
+    event_row = dict(
         cid='cid-analytics-test',
         source=source,
         event_type=event_type,
@@ -126,29 +85,21 @@ def _insert_event(
         outcome=AuditOutcome.OK,
         status=status,
         duration_ms=duration_ms,
-        data='',
     )
 
-    engine = get_audit_engine()
-
-    with engine.begin() as connection:
-        _ = connection.execute(insert_statement)
+    engine = get_database_engine()
+    seed_rows(engine, [(event_table, [event_row])])
 
 # ################################################################################################################################
 
 def _clean_tables() -> 'None':
-    """ Starts from empty tables because containers and SQLite files can be reused between runs.
+    """ Starts from empty tables because containers can be reused between runs.
     """
-    audit_engine = get_audit_engine()
-
-    with audit_engine.begin() as connection:
-        _ = connection.execute(event_table.delete())
+    audit_engine = get_database_engine()
+    reset_table_rows(audit_engine, [event_table])
 
     analytics_engine = get_analytics_engine()
-
-    with analytics_engine.begin() as connection:
-        _ = connection.execute(usage_table.delete())
-        _ = connection.execute(watermark_table.delete())
+    reset_table_rows(analytics_engine, [usage_table, watermark_table])
 
 # ################################################################################################################################
 
@@ -225,7 +176,7 @@ def _get_max_event_id() -> 'int':
     statement = statement.order_by(event_table.c.id.desc())
     statement = statement.limit(1)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         result = connection.execute(statement)
@@ -328,7 +279,7 @@ def run_rollup_scenario() -> 'None':
     assert anonymous['error_count_rate_limit'] == 1
     assert anonymous['error_count_auth'] == 0
 
-    # .. and the other channel's hour holds both of its successes.
+    # .. and the other channel's hour contains both of its successes.
     bob_ok = rows[(_period_two, _channel_b, _caller_bob, '2xx')]
     assert bob_ok['request_count'] == 2
     assert bob_ok['size_sum'] == 50
@@ -374,7 +325,7 @@ def run_rollup_scenario() -> 'None':
     empty_buckets = [0] * Latency_Bucket_Count
     assert get_percentile(empty_buckets, 0.95) == 0
 
-    # Events written through the real audit log writer carry the credential and the duration
+    # Events written through the real audit log writer include the credential and the duration
     # from 3.1-3.2, and the rollup picks both up.
     audit_log = AuditLog(_server_name)
     audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, _channel_a,

@@ -75,6 +75,10 @@ class ModuleCtx:
     Wait_Timeout = Discord.Default.Handshake_Pause * 4
     Poll_Interval = 0.1
 
+    # The server record of a handshake that the simulator ends with a close code in place of READY
+    Record_Gateway_Closed = 'Discord gateway handshake failed ({conn_name}) -> ' + \
+        'Discord gateway closed ({conn_name}) -> {close_code} Simulated close'
+
 # ################################################################################################################################
 # ################################################################################################################################
 

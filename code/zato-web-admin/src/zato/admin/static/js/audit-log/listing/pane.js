@@ -13,7 +13,7 @@ var listing = $.fn.zato.audit_log.listing;
 
 // The cells of the pane's grid - what this source says about its events, then what every
 // source says about all of them. An attribute this event has no value for is left out
-// altogether, because a label above a dash says less than nothing. Each one also carries what
+// altogether, because a label above a dash says less than nothing. Each one also has what
 // the list is asked for by its Search, which is empty for what an event was measured with -
 // nothing is found by having taken the same number of milliseconds.
 listing.paneAttrs = function(rowModel) {
@@ -44,7 +44,7 @@ listing.paneAttrs = function(rowModel) {
         }
     }
 
-    // A scheduler row carries its run number even on a page whose columns do not name it -
+    // A scheduler row has its run number even on a page whose columns do not name it -
     // the all-sources listing - so the pane says it here, after the page's own columns
     if (!seen['current_run']) {
         var currentRun = rowModel.raw.current_run;
@@ -228,7 +228,7 @@ listing.paneTabHTML = function(name, label) {
 listing.paneHeadHTML = function(rowModel) {
     var config = listing.config;
 
-    // Which event is being read comes first, because it is what the address bar carries
+    // Which event is being read comes first, because it is what the address bar contains
     // and what a row is picked out of the list by
     var html = '<span class="audit-log-pane-event">' + config.eventLabel + ' ' + rowModel.id + '</span>';
 
@@ -390,7 +390,7 @@ listing.paneAttrLabel = function(rowModel, attr) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// Everything said about the event, which is what the Summary tab holds - one thing to a
+// Everything said about the event, which is what the Summary tab contains - one thing to a
 // line, read from the top down, rather than several of them side by side to be picked out
 listing.defaultSummaryFacts = function(rowModel) {
     var config = listing.config;
@@ -528,7 +528,7 @@ listing.paneHTML = function(rowModel) {
     html += '<div id="' + config.payloadHost.slice(1) + '"></div>';
     html += '</div>';
 
-    // The source's panel is drawn into the frame once the pane holds the event.
+    // The source's panel is drawn into the frame once the pane has the event.
     html += '<div class="dashboard-tab-panel" role="tabpanel" id="' +
         config.tabPanelPrefix + config.detailsTab + '">';
     html += '<div class="audit-log-pane-frame audit-log-pane-details audit-log-pane-source-panel"></div>';
@@ -559,7 +559,7 @@ listing.paneUpdate = function(rowModel, $pane) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The source's own panel, which is what the Details tab holds.
+// The source's own panel, which is what the Details tab contains.
 listing.fillSourcePanel = function(rowModel, $pane) {
     var presenter = $.fn.zato.audit_log.presenterFor(rowModel.raw.source);
     var $host = $pane.find('.audit-log-pane-source-panel');
@@ -672,11 +672,11 @@ listing.onSelect = function(rowModel, $pane) {
 
     listing.selected = rowModel;
 
-    // The files the event carried and the source's panel are asked about the moment the pane holds it.
+    // The files the event carried and the source's panel are asked about the moment the pane has it.
     listing.loadAttachments(rowModel, $pane.find('.' + config.attachmentsHostClass));
     listing.syncSourcePanel(rowModel, $pane);
 
-    // The tab group is bound to the pane the first time the pane holds one, and every
+    // The tab group is bound to the pane the first time the pane has one, and every
     // pane after that is put into whichever tab is already open.
     if (listing.tabs === null) {
         listing.tabs = kit.tabs.init({

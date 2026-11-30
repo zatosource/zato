@@ -28,6 +28,7 @@ import pytest
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.process_util import kill_process_tree
 from zato.common.typing_ import cast_
+from zato.common.test.zato_database import use_process_database
 
 # Make this directory importable so test modules can use the helpers defined below
 _suite_dir = os.path.dirname(__file__)
@@ -50,7 +51,7 @@ _Zato_Bin  = os.path.join(_Zato_Base, 'code', 'bin', 'zato')
 
 _Password = 'test.logging.' + CryptoManager.generate_hex_string()
 
-# The creation-time variables under test - the generated logging.conf must carry these values
+# The creation-time variables under test - the generated logging.conf must contain these values
 Log_Max_Size     = '5000000'
 Log_Backup_Count = '7'
 
@@ -121,7 +122,7 @@ def wait_for_log_content(server_dir:'str', file_name:'str', needle:'str', timeou
 def _kill_process(process:'subprocess.Popen | None') -> 'None':
     """ Kills a subprocess and all its descendants via its process group - the components
     are launched through wrapper scripts and shells, so terminating the direct child alone
-    would leave the actual server or gunicorn workers running.
+    would leave the actual server or the Dashboard runner running.
     """
     kill_process_tree(process)
 
@@ -208,9 +209,12 @@ def zato_server() -> 'any_':
     """ Session-scoped fixture that creates a quickstart environment and starts its server.
 
     The environment is created with Zato_Server_Log_Max_Size and Zato_Server_Log_Backup_Count set
-    so the generated logging.conf carries their values, and the server itself starts with
+    so the generated logging.conf contains their values, and the server itself starts with
     Zato_Log_Level and Zato_Log_Level_REST so the runtime overrides are exercised.
     """
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
+
     time_start = time.monotonic()
 
     # Allocate dynamic ports ..

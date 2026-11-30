@@ -234,7 +234,7 @@ class TestRESTOutconnAuditLog:
         assert event_label == _Event_Request_Sent_Label, \
             f'Expected event "{_Event_Request_Sent_Label}", got: "{event_label}"'
 
-        # .. both events carry the address invoked and completed fine ..
+        # .. both events have the address invoked and completed fine ..
         for row in rows:
 
             main_text = get_row_main_text(row)
@@ -249,11 +249,11 @@ class TestRESTOutconnAuditLog:
             outcome = get_row_outcome(page, row)
             assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. the request event holds what was sent, read in the pane's Data tab ..
+        # .. the request event contains what was sent, read in the pane's Data tab ..
         open_data(page, rows[1])
         wait_for_payload_text(page, 'single-invocation')
 
-        # .. and the response event holds what came back.
+        # .. and the response event contains what came back.
         open_data(page, rows[0])
         wait_for_payload_text(page, 'single-invocation-response')
 
@@ -337,7 +337,7 @@ class TestRESTOutconnAuditLog:
         assert response_cid == request_cid, \
             f'Expected one shared CID, got: "{response_cid}" and "{request_cid}"'
 
-        # .. and separate invocations carry separate CIDs.
+        # .. and separate invocations have separate CIDs.
         oldest_cid = get_row_cid(page, rows[3])
         assert response_cid != oldest_cid, f'Expected distinct CIDs across invocations, got: "{response_cid}" twice'
 
@@ -389,7 +389,7 @@ class TestRESTOutconnAuditLog:
             outcome = get_row_outcome(page, row)
             assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. and the request event holds the payload the service sent.
+        # .. and the request event contains the payload the service sent.
         open_data(page, rows[1])
         wait_for_payload_text(page, 'from-inside-a-service')
 
@@ -405,7 +405,7 @@ class TestRESTOutconnAuditLog:
         diagnostics = attach_diagnostics(page)
 
         # .. create a connection and invoke it with three distinct payloads, changing
-        # .. the server's response each time so both events of one call carry its marker ..
+        # .. the server's response each time so both events of one call contain its marker ..
         outconn = _create_ready_outconn(page, base_url, 'search', http_test_server)
 
         for marker in ('invoice-created', 'invoice-paid', 'invoice-cancelled'):
@@ -472,12 +472,12 @@ class TestRESTOutconnAuditLog:
         row_count = len(rows)
         assert row_count == 2, f'Expected 2 audit log rows, got {row_count}'
 
-        # .. the row itself carries no payload - the message is read in the pane ..
+        # .. the row itself has no payload - the message is read in the pane ..
         request_row = rows[1]
         main_text = get_row_main_text(request_row)
         assert 'test-order-1' not in main_text, f'Expected no payload on the row, got: "{main_text}"'
 
-        # .. while the overlay behind the request's CID holds the complete invocation
+        # .. while the overlay behind the request's CID contains the complete invocation
         # request - the payload in full, wrapped in the invoke form's own envelope.
         editor_value = open_cid_overlay(page, request_row)
         overlay_message = json.loads(editor_value)
@@ -537,7 +537,7 @@ class TestRESTOutconnAuditLog:
         outcome = get_row_outcome(page, rows[1])
         assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. while the response carries the error outcome with the connection error's details ..
+        # .. while the response has the error outcome with the connection error's details ..
         event_label = get_row_event(rows[0])
         assert event_label == _Event_Response_Received_Label, \
             f'Expected event "{_Event_Response_Received_Label}", got: "{event_label}"'

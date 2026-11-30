@@ -259,7 +259,7 @@ stream.applyEdit = function(event, direction) {
 // A file coming and going
 // ////////////////////////////////////////////////////////////////////////
 
-// The file off disk and out of the listing. What it holds goes onto the event first, so that
+// The file off disk and out of the listing. What it contains goes onto the event first, so that
 // bringing it back brings back the file as it stood rather than as it was first written.
 stream.takeAway = function(event, onDone) {
 
@@ -403,7 +403,7 @@ stream.buildFileEvent = function(kind, table, content, draft, caret) {
         directory: table.directory,
         path: table.path,
 
-        // What the file holds, what is unsaved in it and where its caret is, all of it as of
+        // What the file contains, what is unsaved in it and where its caret is, all of it as of
         // whenever the file was last taken away
         content: content,
         draft: draft,

@@ -26,7 +26,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _MFI_Handled = frozenset({1, 3})
 _MFE_Handled = frozenset({1, 4})
 
@@ -55,7 +55,7 @@ def _add_coded_extension(
     """
     config = context.config
 
-    # A field that carries no concept adds no extension.
+    # A field that contains no concept adds no extension.
     repetition = accessor.first(position)
 
     if concept := cwe_to_codeable_concept(repetition, config):
@@ -100,7 +100,7 @@ def apply_mfe(accessor:'SegmentAccessor', context:'ConversionContext', resource:
         meta:'stranydict' = {}
         tags:'anylist' = []
 
-        # .. a resource that already carries tags keeps them, the new one joining the rest ..
+        # .. a resource that already has tags keeps them, the new one joining the rest ..
         if existing_meta := current.get('meta'):
             meta = cast_('stranydict', existing_meta)
 
@@ -112,7 +112,7 @@ def apply_mfe(accessor:'SegmentAccessor', context:'ConversionContext', resource:
 
         resource.meta = meta
 
-    # .. and the primary key identifies it, whatever else the key carries is preserved.
+    # .. and the primary key identifies it, whatever else the key contains is preserved.
     primary_key = accessor.component(4, _Primary_Key_Component)
 
     if primary_key:

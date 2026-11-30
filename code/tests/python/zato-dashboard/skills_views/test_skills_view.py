@@ -18,6 +18,7 @@ import pytest
 from zato.admin.web.views.ai.skills import _ensure_skills_directory, SkillsDefinition
 from zato.admin.web.views.config_files import handle_persist
 from zato.common.skills.api import example_skill_name, skill_file_name
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,6 +39,9 @@ description: How invoices map between systems
 
 Map the invoice number to the reference field.
 """
+
+# The logger that reports a file operation that was refused
+_config_files_logger = 'zato.admin.web.views.config_files'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -190,7 +194,9 @@ class TestSkillsPersist:
         definition = SkillsDefinition()
         directory = definition.get_directory_list()[0]
 
-        result = _persist('add', {'directory': directory, 'file_name': '../outside', 'data': 'x'})
+        with expected_records(_config_files_logger):
+            result = _persist('add', {'directory': directory, 'file_name': '../outside', 'data': 'x'})
+
         assert result['success'] is False
 
         assert not os.path.exists(os.path.join(directory, '..', 'outside'))

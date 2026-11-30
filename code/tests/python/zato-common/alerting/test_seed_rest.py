@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # fact from each measure reaching its rule for a REST connection and not for a SOAP one.
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -30,7 +29,8 @@ from zato.common.alerting.seed.rules_connections import rest_rules, soap_rules
 from zato.common.alerting.seed.rules_fhir import fhir_rules
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -56,7 +56,7 @@ _rest_ruleset_name = 'alerts_rest'
 _soap_ruleset_name = 'alerts_soap'
 _fhir_ruleset_name = 'alerts_fhir'
 
-# The rules the rest ruleset ships, with the defaults each one carries
+# The rules the rest ruleset ships, with the defaults each one has
 _rest_rule_defaults = {
     'Connection_Down':     {'max_consecutive_failures': 3},
     'Slow_Responses':      {'max_avg_duration_ms': 5000, 'window_seconds': 300},
@@ -128,19 +128,11 @@ then
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -189,7 +181,7 @@ def _seed_old_rest_ruleset(backend:'RuleSQLBackend') -> 'RuleDefinitionRecord':
         author='test',
         comment='From before the status code rules',
     )
-    _ = backend.versions.publish(definition_id=out.id, version=out.current_version, actor='test')
+    _ = backend.versions.publish(definition_id=out.id, version=out.current_version)
 
     return out
 

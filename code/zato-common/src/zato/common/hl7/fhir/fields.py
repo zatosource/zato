@@ -36,7 +36,7 @@ _dlq = HTTP_SOAP.DLQ
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Every field an outgoing FHIR connection carries, in the order the Dashboard and enmasse present them.
+# Every field an outgoing FHIR connection has, in the order the Dashboard and enmasse present them.
 Outgoing_Fields:'fhir_field_list' = [
 
     FHIRField('is_active', True, is_column=True),

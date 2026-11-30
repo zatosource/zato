@@ -18,9 +18,10 @@ import pytest
 # Zato
 from zato.common.api import KAFKA
 from zato.common.crypto.api import CryptoManager
-from live_kafka.containers import create_topic, start_kafka, stop_container
+from live_kafka.containers import create_topic, start_kafka, stop_kafka
 from kafka_channel import create_kafka_channel, delete_kafka_channel
 from kafka_outconn import create_kafka_outconn, delete_kafka_outconn
+from process_output import ModuleCtx as ProcessOutputCtx, start_streaming
 from soap_outconn import invoke_service_in_ide
 
 # ################################################################################################################################
@@ -60,7 +61,7 @@ def kafka_server() -> 'any_':
 
     yield server
 
-    stop_container(server.container_name)
+    stop_kafka(server)
 
 # ################################################################################################################################
 
@@ -74,13 +75,17 @@ def queue_bridge(kafka_server:'any_', zato_dashboard:'anydict') -> 'any_':
     """
     env = os.environ.copy()
     env['Zato_Queue_Bridge_Redis_Port'] = str(zato_dashboard['queue_bridge_redis_port'])
+    env['Zato_Queue_Bridge_Port'] = str(zato_dashboard['queue_bridge_http_port'])
 
-    process = subprocess.Popen([_Bridge_Binary], env=env)
+    process = subprocess.Popen([_Bridge_Binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    output_thread = start_streaming(
+        process, ProcessOutputCtx.Queue_Bridge_Label, zato_dashboard['expected_records'], ProcessOutputCtx.Queue_Bridge_Thread_Name)
 
     yield process
 
     process.terminate()
     _ = process.wait(timeout=10)
+    output_thread.join()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -210,7 +215,7 @@ class TestKafkaEndToEnd:
 
         # The topic exists before the channel subscribes to it - consumers only discover
         # topics created after subscription on their next metadata refresh, minutes later.
-        create_topic(kafka_server.container_name, topic_name)
+        create_topic(kafka_server.container_name, kafka_server.port, topic_name)
 
         # The channel - it consumes from the topic and routes to the receiver service. It starts from the earliest
         # offset because the send below may well land before the consumer has its partition assigned.

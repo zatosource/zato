@@ -58,7 +58,7 @@ backend mllp_back
 
 # How long HAProxy waits at each stage of a connection. A message the receiving end takes its time
 # over must not be cut short by the proxy in the middle, so these are well past anything a test
-# holds a connection open for.
+# keeps a connection open for.
 _Connect_Timeout = '5s'
 _Client_Timeout  = '120s'
 _Server_Timeout  = '120s'

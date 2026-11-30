@@ -47,7 +47,6 @@ class DCM4CHETools(LiveSystem):
     """
 
     name = 'dcm4che_tools'
-    block_number = 8
     purposes = ()
     images = {'tools': 'dcm4che/dcm4che-tools:5.33.1'}
     directory = os.path.dirname(__file__)

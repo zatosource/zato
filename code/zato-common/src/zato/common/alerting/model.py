@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The alerting engine's data model - findings, rules and alerts. A finding is one thing
 # a collector noticed, a rule says which findings matter and what to do about them,
 # and an alert is a finding that matched a rule, stored with its dedup count
-# and lifecycle. The engine itself carries no domain knowledge - domains contribute
+# and lifecycle. The engine itself has no domain knowledge - domains contribute
 # collector packs producing findings, everything from here on is generic.
 
 from __future__ import annotations

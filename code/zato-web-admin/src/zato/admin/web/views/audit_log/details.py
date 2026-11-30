@@ -20,11 +20,13 @@ from django.http import HttpResponse, HttpResponseNotFound
 from zato.admin.web.views import method_allowed
 from zato.admin.web.views.audit_log.columns import _preview_length
 from zato.admin.web.views.audit_log.sources import _source_parse, render_scheduler_record, render_view_record
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditLog, AuditSource
+from zato.common.audit_log.api import event_table, AuditLog, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
+from zato.common.audit_log.common import event_data
 from zato.common.audit_log.body import resolve_body
 from zato.common.audit_log.config_audit import record_view_event
-from zato.common.audit_log.export.api import ModuleCtx as ExportCtx, start_audit_export, stop_audit_export
+from zato.common.audit_log.export.state import ModuleCtx as ExportCtx, start_audit_export, stop_audit_export
 from zato.common.crypto.api import CryptoManager
 from zato.common.util.api import new_cid
 from zato.common.version import get_version
@@ -73,7 +75,7 @@ def _record_content_view(req:'any_', event_id:'int', source:'str', object_name:'
     Access to patient data is itself an audited operation, with a cid of its own.
     """
 
-    # A view record holds no patient data, so reading one is not itself a recordable
+    # A view record contains no patient data, so reading one is not itself a recordable
     # view - without this, browsing the log access records writes views of views without end
     if source == AuditSource.Config:
         return
@@ -96,13 +98,15 @@ def _record_content_view(req:'any_', event_id:'int', source:'str', object_name:'
 @method_allowed('POST')
 def details(req:'any_') -> 'HttpResponse':
     """ Returns the payload of one audit event, along with the human-readable rendering of the
-    document it carries, if it carries one at all. A caller that only shows the top of a message -
+    document it contains, if it contains one at all. A caller that only shows the top of a message -
     a line of a flow opened for a look at it - asks for a preview instead, and gets the first few
     thousand characters with no parsed view, because a fragment of a message parses into nothing.
     Either way the full length is reported, so the reader is told how much of it is on the screen.
     """
     body = json.loads(req.body)
-    event_id = body['id']
+
+    # The pages send the ID as a string when they read it from an attribute of an element
+    event_id = int(body['id'])
 
     # Which of the event's message bodies is wanted - what was sent, what came back
     # or what the other side said when it failed. With none named, the newest one answers,
@@ -119,9 +123,9 @@ def details(req:'any_') -> 'HttpResponse':
 
     # Read the full payload of this one event from the shared audit log database.
     details_query = select(
-        event_table.c.source, event_table.c.object_name, event_table.c.data,
+        event_table.c.source, event_table.c.object_name, event_data,
         event_table.c.event_time).where(event_table.c.id == event_id)
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
 
@@ -138,7 +142,7 @@ def details(req:'any_') -> 'HttpResponse':
     if row:
         _record_content_view(req, event_id, source, object_name)
 
-    # A named body is one the data column never holds, so it always comes out of the body store ..
+    # A named body is one the data column never stores, so it always comes out of the body store ..
     if kind:
         data = ''
 
@@ -188,9 +192,11 @@ def attachments(req:'any_') -> 'HttpResponse':
     never the bytes, which is what the detail pane's attachment strip is drawn out of.
     """
     body = json.loads(req.body)
-    event_id = body['id']
 
-    engine = get_audit_engine()
+    # The pages send the ID as a string when they read it from an attribute of an element
+    event_id = int(body['id'])
+
+    engine = get_database_engine()
     items = list_attachments(engine, event_id)
 
     response_json = json.dumps({'attachments': items})
@@ -227,7 +233,7 @@ def attachment_download(req:'any_') -> 'HttpResponse':
     # Query parameters are always strings while the body-row id column is numeric
     attachment_id = int(req.GET['id'])
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
     attachment = get_attachment(engine, attachment_id)
 
     if attachment is None:

@@ -12,7 +12,7 @@ import threading
 import time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 
 # Zato
 from zato.common.api import Alerting
@@ -22,16 +22,18 @@ from zato.common.audit_log.common import alert_table
 
 # Zato - test helpers
 from conftest import wait_for_port_open
+from live_environment.audit import new_database_engine
 from test_mllp_audit import _build_adt_a01, _send_and_receive, _wait_for_events
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist, strlist
+    from zato.common.typing_ import any_, anylist, strlist, strstrdict
     any_ = any_
     anylist = anylist
     strlist = strlist
+    strstrdict = strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,6 +46,9 @@ _smtp_service_name       = 'zato.email.smtp'
 _channel_name      = 'test-alerting-accept'
 _error_channel_name = 'test-alerting-error'
 _rule_name         = 'test_alerting_error_rate'
+
+# What the server logs for each message whose service on the error channel raised
+_error_channel_record = f'Service callback error for message on channel `{_error_channel_name}`'
 
 # The MSH-3 value routing messages to the error channel
 _error_sender_application = 'ALERTING_ERROR_SYSTEM'
@@ -146,11 +151,11 @@ def _start_smtp_capture() -> 'tuple':
 
 # ################################################################################################################################
 
-def _get_alerts(audit_db_path:'str', rule_name:'str') -> 'anylist':
+def _get_alerts(database_env:'strstrdict', rule_name:'str') -> 'anylist':
     """ Returns the alert rows one rule raised, oldest first, each as a dict.
     """
 
-    engine = create_engine(f'sqlite:///{audit_db_path}')
+    engine = new_database_engine(database_env)
 
     query = select(alert_table)
     query = query.where(alert_table.c.rule_name == rule_name)
@@ -252,12 +257,15 @@ class TestAlertingLive:
         zato_client:'any_',
         zato_server:'dict',
         mllp_port:'int',
+        expected_server_records:'strlist',
         ) -> 'None':
         """ Creates an audited accept route and an audited error route, then sends
         real MLLP traffic through both - the error channel accumulates the error
         outcomes the error-rate collector will notice.
         """
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
+
+        expected_server_records.append(_error_channel_record)
 
         # The audited default route - healthy traffic
         response = zato_client.create(
@@ -312,7 +320,7 @@ class TestAlertingLive:
             assert b'MSA|AR|' in ack_bytes
 
         # The error outcomes are in the audit trail for the collector to find
-        ack_events = _wait_for_events(audit_db_path, _error_channel_name, 2, AuditEvent.Ack_Sent)
+        ack_events = _wait_for_events(database_env, _error_channel_name, 2, AuditEvent.Ack_Sent)
         assert len(ack_events) == 2, ack_events
 
 # ################################################################################################################################
@@ -326,7 +334,7 @@ class TestAlertingLive:
         error rate, raises an alert, sends the email through the configured SMTP
         connection, and a second sweep only increments the count.
         """
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
 
         smtp_port, smtp_server, messages = _start_smtp_capture()
 
@@ -352,7 +360,7 @@ class TestAlertingLive:
             })
 
             # The alert was raised and dispatched ..
-            alerts = _get_alerts(audit_db_path, _rule_name)
+            alerts = _get_alerts(database_env, _rule_name)
 
             assert len(alerts) == 1, alerts
             alert = alerts[0]
@@ -363,7 +371,7 @@ class TestAlertingLive:
             assert 'error rate' in alert['message'], alert
 
             # .. every occurrence is an alert-raised audit event ..
-            raised_events = _wait_for_events(audit_db_path, _error_channel_name, 1, AuditEvent.Alert_Raised)
+            raised_events = _wait_for_events(database_env, _error_channel_name, 1, AuditEvent.Alert_Raised)
             assert len(raised_events) == 1, raised_events
 
             # .. and the email went out through the captured SMTP connection.
@@ -382,13 +390,13 @@ class TestAlertingLive:
                 Alerting.Extra_From: _alert_from,
             })
 
-            alerts = _get_alerts(audit_db_path, _rule_name)
+            alerts = _get_alerts(database_env, _rule_name)
 
             assert len(alerts) == 1, alerts
             assert alerts[0]['count'] == 2, alerts
 
             # Every occurrence lands in the audit trail, deduplicated or not
-            raised_events = _wait_for_events(audit_db_path, _error_channel_name, 2, AuditEvent.Alert_Raised)
+            raised_events = _wait_for_events(database_env, _error_channel_name, 2, AuditEvent.Alert_Raised)
             assert len(raised_events) == 2, raised_events
 
             # The dispatch itself was suppressed

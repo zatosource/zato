@@ -14,14 +14,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # to the steps through one object.
 
 # stdlib
-import os
 from dataclasses import dataclass
 
 # requests
 import requests
 
 # SQLAlchemy
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -30,10 +29,12 @@ from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.alerting.names import get_notification_conn_name
 from zato.common.api import Alerting, EMAIL
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 from zato.common.test.client import AdminClient
 
 # Test helpers
 from live_config import LiveServer
+from live_environment.audit import new_database_engine
 from live_enmasse import deactivate_document, import_document
 from live_trace import Channel_Channel, Channel_Explain, Channel_SMTP, Received, Sent, separator, trace
 from test_explain_live import _assert_sound_explanation, _email_to, _trace_delivery
@@ -224,7 +225,7 @@ _soap_body = f"""<?xml version="1.0" encoding="utf-8"?>
 # What a SOAP fault the server builds for a service that raised says - a traceback never reaches the caller
 _soap_fault_string = 'An error has occurred'
 
-# The lines of the Object section that only a channel of the given transport carries
+# The lines of the Object section that only a channel of the given transport has
 _object_lines_by_label = {
     'REST': [],
     'SOAP': [f'SOAP action: {_soap_action}', f'SOAP version: {_soap_version}'],
@@ -388,7 +389,7 @@ def _produce_channel_failures(channel:'_ChannelDescription') -> 'None':
     """
     url = f'http://{LiveServer.host}:{LiveServer.server_port}{channel.url_path}'
 
-    # A REST call carries its body as JSON, a SOAP call as the envelope text with its own headers
+    # A REST call sends its body as JSON, a SOAP call as the envelope text with its own headers
     request_args:'anydict'
 
     if channel.headers:
@@ -407,6 +408,9 @@ def _produce_channel_failures(channel:'_ChannelDescription') -> 'None':
 
         assert str(response.status_code) == expected_status, response.text
 
+    # The server logs each rejection of the wrong password at the warning level
+    LiveServer.expected_server_records.append(f'Unauthorized; path_info:`{channel.url_path}`')
+
     for _ in range(_channel_call_count):
         call(_security_wrong_password, _status_unauthorized)
 
@@ -416,10 +420,9 @@ def _produce_channel_failures(channel:'_ChannelDescription') -> 'None':
 # ################################################################################################################################
 
 def _server_audit_engine() -> 'any_':
-    """ The audit database of the live server - the one file the server writes and this process reads.
+    """ The Zato database of the live server - the configuration and the audit log the server writes and this process reads.
     """
-    path = os.path.join(LiveServer.server_directory, 'audit.db')
-    out = create_engine(f'sqlite:///{path}')
+    out = new_database_engine(LiveServer.database_env)
     return out
 
 # ################################################################################################################################
@@ -429,7 +432,7 @@ def _get_channel_responses(channel:'_ChannelDescription') -> 'anylist':
     """
     engine = _server_audit_engine()
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == channel.source).\
         where(event_table.c.object_name == channel.name).\
         where(event_table.c.event_type == AuditEvent.Response_Sent)
@@ -451,8 +454,7 @@ def _get_stored_explanations(channel:'_ChannelDescription') -> 'anylist':
     """ Every explanation the live server stored for the channel's source, read off its own ODB - the two proofs
     share the server, so each reads the explanations of its own channel kind alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

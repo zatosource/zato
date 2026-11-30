@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An MCP gateway carries the core failure settings plus what is the gateway's own - the invalid calls, the rejections, the
+# An MCP gateway has the core failure settings plus what is the gateway's own - the invalid calls, the rejections, the
 # callers rejected, throttled and repeating themselves, the two latencies in seconds, the truncations, the volume budget as
 # a byte count, the silence switch and the tool count - stored, defaulted, validated and listed under the mcp type through
 # the generic connection services, with a negative threshold refused before anything is written.

@@ -26,7 +26,7 @@ if 0:
 # The environment segment of the ERP's URL paths
 _Default_Environment = 'production'
 
-# Maps company codes from the query string to the names the ERP's URL paths carry - the
+# Maps company codes from the query string to the names the ERP's URL paths contain - the
 # outgoing connection percent-encodes a path parameter itself, so these are the plain names
 _Company_North = 'North Trading Ltd.'
 _Company_South = 'South Retail Group'

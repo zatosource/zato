@@ -6,6 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from http.client import NOT_FOUND
+
 # Zato
 from zato.common.api import Discord
 
@@ -25,6 +28,10 @@ if 0:
 # ################################################################################################################################
 
 Other_Channel = '200000000000000002'
+
+# The server record of the message to a channel that the simulator does not know
+Record_Unknown_Channel = f'Discord error ({ModuleCtx.Conn_Name}) -> POST channels/{Other_Channel}/messages: ' + \
+    f'{NOT_FOUND} -> {Error_Code_Unknown_Channel} Unknown Channel'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -99,6 +106,7 @@ class TestSend:
     def test_an_unknown_channel_is_reported_with_the_discord_error(self, discord:'DiscordSuite') -> 'None':
 
         discord.simulator.unknown_channels.append(Other_Channel)
+        discord.zato.expect_records(Record_Unknown_Channel)
 
         response = discord.send('to nowhere', channel_id=Other_Channel)
 

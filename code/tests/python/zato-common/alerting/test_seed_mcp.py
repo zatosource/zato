@@ -12,7 +12,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # gaining the eleven new ones on upgrade while Server_Down, which that release shipped, is gone.
 
 # stdlib
-from pathlib import Path
 from typing import Generator
 
 # pytest
@@ -30,7 +29,8 @@ from zato.common.alerting.seed import alerting_vocabulary, build_ruleset_documen
 from zato.common.alerting.seed.rules_mcp import mcp_rules
 from zato.common.alerting.sweep import load_alert_rules, Fact_Entity
 from zato.common.audit_log.api import AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.rule_engine.sql.document import deserialize_document
 
@@ -60,7 +60,7 @@ _silence_rule_name = 'Gateway_Silent'
 # The rule the release before this one shipped and this one retired
 _retired_rule_name = 'Server_Down'
 
-# The fourteen rules the ruleset ships, with the defaults each one carries
+# The fourteen rules the ruleset ships, with the defaults each one has
 _rule_defaults = {
     'Gateway_Failing':      {'max_consecutive_failures': 3},
     'Error_Rate':           {'error_rate_threshold': 0.1, 'min_events': 10, 'window_seconds': 300},
@@ -159,19 +159,11 @@ then
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -228,7 +220,7 @@ def _seed_old_mcp_ruleset(backend:'RuleSQLBackend') -> 'RuleDefinitionRecord':
         author='test',
         comment='From before the gateway had rules of its own',
     )
-    _ = backend.versions.publish(definition_id=out.id, version=out.current_version, actor='test')
+    _ = backend.versions.publish(definition_id=out.id, version=out.current_version)
 
     return out
 
@@ -255,7 +247,7 @@ class TestMCPRules:
 
         documents = _get_documents(backend, _ruleset_name)
 
-        # A rule that ships active carries no switch at all, the one that ships off carries it turned off
+        # A rule that ships active has no switch at all, the one that ships off has it turned off
         for full_name, rule_document in documents.items():
             if full_name == f'{_ruleset_name}_{_silence_rule_name}':
                 assert rule_document['is_active'] is False, full_name

@@ -290,7 +290,7 @@ $.fn.zato.gateway.mcp.pii_select_names = [
     'safeguards_pii_exclude'
 ];
 
-// Chips of this group carry no land prefix - its detector names are global already.
+// Chips of this group have no land prefix - its detector names are global already.
 $.fn.zato.gateway.mcp.pii_prefixless_group = 'International';
 
 $.fn.zato.gateway.mcp._format_chip_prefixes = function(select) {
@@ -535,7 +535,7 @@ $.fn.zato.gateway.mcp._init_chip_list = function(action, config) {
         remove_value($(this).attr(config.value_attribute));
     });
 
-    // .. a value cut short to fit the box carries the whole of it in its title ..
+    // .. a value cut short to fit the box shows the whole of it in its title ..
     choices.on('mouseenter', 'li.search-choice > span', function() {
         var is_cut_short = this.scrollWidth > this.clientWidth;
         if (is_cut_short) {

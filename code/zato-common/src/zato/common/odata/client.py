@@ -229,7 +229,7 @@ class ODataClient:
 
         self.auth.apply(headers)
 
-        # Writes to SAP systems carry the CSRF token obtained from the service root.
+        # Writes to SAP systems include the CSRF token obtained from the service root.
         if is_write:
             if self.needs_csrf_token:
                 self.csrf.apply(headers, self.timeout, self._verify(), self._client_cert())
@@ -263,7 +263,7 @@ class ODataClient:
 # ################################################################################################################################
 
     def _raise_for_error(self, response:'any_') -> 'None':
-        """ Raises the ODataError a rejection carries - parsed from the JSON error payload
+        """ Raises the ODataError a rejection contains - parsed from the JSON error payload
         when there is one, built from the raw response otherwise.
         """
         try:

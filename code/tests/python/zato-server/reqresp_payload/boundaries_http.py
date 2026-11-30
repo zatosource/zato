@@ -44,7 +44,7 @@ if 0:
 
 _test_cid = 'test-cid-0001'
 
-# The operation every SOAP request in this module carries - its response wrapper
+# The operation every SOAP request in this module includes - its response wrapper
 # is the element the decoder reads the service's message back from.
 _soap_operation = 'getOrderStatus'
 

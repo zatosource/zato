@@ -164,7 +164,7 @@ def describe_outgoing_http(session:'SASession', source:'str', name:'str') -> 'an
 
     out.append(('Health check', health_check_line(opaque)))
 
-    # The settings are the ones of the row's own type - the SOAP type carries the fault codes on top of the REST ones
+    # The settings are the ones of the row's own type - the SOAP type has the fault codes on top of the REST ones
     out.extend(settings_lines(get_alert_type(CONNECTION.OUTGOING, transport), opaque))
 
     return out

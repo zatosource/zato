@@ -65,7 +65,7 @@ def get_root_template(document:'bytes', cid:'str') -> 'str':
 
     try:
 
-        # Walk the tags as they open and close - a start event carries the element's attributes,
+        # Walk the tags as they open and close - a start event has the element's attributes,
         # which is all the header needs, and the end events keep the depth right ..
         for event, element in iterparse(BytesIO(document), events=('start', 'end')):
 
@@ -93,7 +93,7 @@ def get_root_template(document:'bytes', cid:'str') -> 'str':
                         out = Root_Template_By_OID[oid]
                         break
 
-            # .. deeper elements belong to the preamble's children and carry nothing of interest.
+            # .. deeper elements belong to the preamble's children and contain nothing of interest.
             depth += 1
 
     except ParseError as e:

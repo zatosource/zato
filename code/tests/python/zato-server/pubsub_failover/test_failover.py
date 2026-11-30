@@ -20,7 +20,7 @@ from failover import Controller, docker, get_container_state, is_server_up, Link
     read_generation, reset_pair, run_container, wait_for_generation, wait_until_up
 from zato.common.test.client import PublishClient, PullClient
 from zato.common.test.conftest_base_pubsub import find_free_port
-from zato.common.test.pubsub_database import connect, is_postgresql_mode
+from zato.common.test.pubsub_database import connect
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,7 +56,7 @@ _poll_seconds = 0.5
 
 # How long the database stays unavailable after the standby was started, and how long it may take
 # to accept connections once its container started again, in seconds.
-_outage_after_start_seconds = 30
+_outage_after_start_seconds = 15
 _database_ready_timeout_seconds = 120
 
 # How long a takeover may take beyond the startup of the server when a session blocks it, in seconds -
@@ -66,6 +66,9 @@ _blocked_takeover_max_seconds = 30
 # How long the controller keeps checking the new active server before a test confirms that it was not replaced,
 # in seconds - longer than the three failed checks, one second apart, that a replacement requires.
 _controller_settle_seconds = 10
+
+# How long a replaced server may take to learn of its replacement and to stop, in seconds.
+_replaced_stop_timeout_seconds = 60
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -136,7 +139,7 @@ def _wait_for_deliveries(receiver:'WebhookReceiver', msg_ids:'strlist') -> 'dict
 # ################################################################################################################################
 
 def _assert_repeats_have_higher_attempts(delivered:'dictlist') -> 'None':
-    """ Every repeated copy of a message carries the same identifier with a higher attempt number.
+    """ Every repeated copy of a message has the same identifier with a higher attempt number.
     """
     attempts_by_msg_id:'dict[str, list[int]]' = {}
 
@@ -148,6 +151,18 @@ def _assert_repeats_have_higher_attempts(delivered:'dictlist') -> 'None':
 
     for msg_id, attempts in attempts_by_msg_id.items():
         assert len(attempts) == len(set(attempts)), (msg_id, attempts)
+
+# ################################################################################################################################
+
+def _wait_until_stopped(server:'ContainerServer') -> 'None':
+    """ Waits until the container of a replaced server exits, because the arbiter of a server stops all of its processes
+    once one of them learns that another server raised the generation.
+    """
+    deadline = time.monotonic() + _replaced_stop_timeout_seconds
+
+    while get_container_state(server) != 'exited':
+        assert time.monotonic() < deadline, f'Server {server.name} still running after its replacement'
+        time.sleep(_poll_seconds)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -200,8 +215,8 @@ def test_takeover_after_kill(failover_env:'FailoverEnvironment', stop_command:'s
     switch_seconds = time.monotonic() - kill_time
     logger.info('Kill to takeover: %.1fs', switch_seconds)
 
-    # .. its audit log records the takeover from the generation of the old server ..
-    takeovers = read_audit_takeovers(env.server_b, generation)
+    # .. the audit log records the takeover from the generation of the old server ..
+    takeovers = read_audit_takeovers(env.database, generation)
     assert takeovers == [(generation, generation + 1)], takeovers
 
     # .. it hands out every message to the pull subscriber ..
@@ -217,8 +232,7 @@ def test_takeover_after_kill(failover_env:'FailoverEnvironment', stop_command:'s
 # ################################################################################################################################
 
 def test_replaced_server_rejected(failover_env:'FailoverEnvironment') -> 'None':
-    """ A server whose generation was replaced while it kept running publishes, hands out and changes nothing,
-    and the server that replaced it serves everything.
+    """ A server whose generation was replaced while it kept running stops, and the server that replaced it serves everything.
     """
     env = failover_env
     generation = reset_pair(env)
@@ -228,28 +242,21 @@ def test_replaced_server_rejected(failover_env:'FailoverEnvironment') -> 'None':
     _ = wait_until_up(env.server_b)
     _ = wait_for_generation(env.database, generation + 1, _takeover_timeout_seconds)
 
-    # .. server A rejects every publication ..
-    with pytest.raises(Exception, match='HTTP'):
-        _ = _publish(env, env.server_a, 1)
+    # .. server A learns of its replacement and stops ..
+    _wait_until_stopped(env.server_a)
 
-    # .. server B accepts them ..
+    # .. server B accepts every publication ..
     msg_ids = _publish(env, env.server_b, 5)
 
-    # .. server A hands out nothing ..
-    with pytest.raises(Exception, match='HTTP'):
-        _ = _puller(env, env.server_a).pull(max_messages=100)
-
-    # .. so server B hands out everything.
+    # .. and hands out everything.
     pulled = _pull_all(env, env.server_b)
     assert sorted(pulled) == sorted(msg_ids)
-
-    _ = docker('stop', '--time', '10', env.server_a.container_name)
 
 # ################################################################################################################################
 
 def test_takeover_from_frozen_server(failover_env:'FailoverEnvironment') -> 'None':
     """ The active server is frozen, the standby takes over, and the frozen server resumes afterwards.
-    The resumed server publishes and hands out nothing, and the server that replaced it serves every message.
+    The resumed server stops, and the server that replaced it serves every message.
     """
     env = failover_env
     generation = reset_pair(env)
@@ -269,16 +276,9 @@ def test_takeover_from_frozen_server(failover_env:'FailoverEnvironment') -> 'Non
     _ = wait_until_up(env.server_b)
     _ = wait_for_generation(env.database, generation + 1, _takeover_timeout_seconds)
 
-    # .. the frozen server resumes and its greenlets continue where they stopped ..
+    # .. the frozen server resumes, its greenlets continue where they stopped, and it learns of its replacement and stops ..
     _ = docker('unpause', env.server_a.container_name)
-    _ = wait_until_up(env.server_a)
-
-    # .. it rejects every publication and hands out nothing ..
-    with pytest.raises(Exception, match='HTTP'):
-        _ = _publish(env, env.server_a, 1)
-
-    with pytest.raises(Exception, match='HTTP'):
-        _ = _puller(env, env.server_a).pull(max_messages=100)
+    _wait_until_stopped(env.server_a)
 
     # .. the generation is still the one of the server that replaced it ..
     assert read_generation(env.database) == generation + 1
@@ -293,14 +293,12 @@ def test_takeover_from_frozen_server(failover_env:'FailoverEnvironment') -> 'Non
     delivered = _wait_for_deliveries(receiver, msg_ids)
     _assert_repeats_have_higher_attempts(delivered)
 
-    _ = docker('stop', '--time', '10', env.server_a.container_name)
-
 # ################################################################################################################################
 
 def test_takeover_from_cut_off_server(failover_env:'FailoverEnvironment') -> 'None':
     """ The active server is cut off from its database and from its clients while its process keeps running,
-    the standby takes over, and the links of the old server are restored afterwards. The old server publishes
-    and hands out nothing, and the server that replaced it serves every message.
+    the standby takes over, and the links of the old server are restored afterwards. The old server stops,
+    and the server that replaced it serves every message.
     """
     env = failover_env
     _ = reset_pair(env)
@@ -316,11 +314,11 @@ def test_takeover_from_cut_off_server(failover_env:'FailoverEnvironment') -> 'No
     server_a.env['Zato_Config_Bind_Port'] = str(internal_port)
 
     database_proxy = LinkProxy(find_free_port(), env.database.port, os.path.join(env.work_dir, 'proxy-database.log'))
-    server_a.env['Zato_PubSub_DB_Port'] = str(database_proxy.listen_port)
+    server_a.env['Zato_Database_Port'] = str(database_proxy.listen_port)
 
     http_proxy = LinkProxy(server_a.port, internal_port, os.path.join(env.work_dir, 'proxy-http.log'))
 
-    _ = docker('rm', '-f', server_a.container_name)
+    _ = docker('rm', '-f', '-v', server_a.container_name)
     database_proxy.start()
     http_proxy.start()
 
@@ -346,17 +344,10 @@ def test_takeover_from_cut_off_server(failover_env:'FailoverEnvironment') -> 'No
         _ = wait_until_up(env.server_b)
         _ = wait_for_generation(env.database, generation + 1, _takeover_timeout_seconds)
 
-        # .. the links of the old server are restored ..
+        # .. the links of the old server are restored, and it learns of its replacement and stops ..
         _ = database_proxy.command('unblock')
         _ = http_proxy.command('unblock')
-        _ = wait_until_up(server_a)
-
-        # .. it rejects every publication and hands out nothing ..
-        with pytest.raises(Exception, match='HTTP'):
-            _ = _publish(env, server_a, 1)
-
-        with pytest.raises(Exception, match='HTTP'):
-            _ = _puller(env, server_a).pull(max_messages=100)
+        _wait_until_stopped(server_a)
 
         # .. the generation is still the one of the server that replaced it ..
         assert read_generation(env.database) == generation + 1
@@ -379,7 +370,7 @@ def test_takeover_from_cut_off_server(failover_env:'FailoverEnvironment') -> 'No
 # ################################################################################################################################
 
 def test_takeover_from_open_session(failover_env:'FailoverEnvironment') -> 'None':
-    """ A session that holds the row of the generation open does not keep the standby from taking over,
+    """ A session that keeps the row of the generation open does not keep the standby from taking over,
     which terminates the session after it waited for it.
     """
     env = failover_env
@@ -388,7 +379,7 @@ def test_takeover_from_open_session(failover_env:'FailoverEnvironment') -> 'None
     # A session locks the row of the generation and stays open ..
     blocker = connect(env.database)
     cursor = blocker.cursor()
-    cursor.execute('select generation from pubsub_active where id = 1 for share')
+    cursor.execute('select generation from zato_active where id = 1 for share')
 
     # .. the standby is started ..
     start = time.monotonic()
@@ -432,11 +423,6 @@ def test_takeover_during_database_outage(failover_env:'FailoverEnvironment') -> 
     which waits for the database, takes over once it returns, and serves every message published before the outage.
     """
     env = failover_env
-
-    # A SQLite file has no outage of its own and no standby server that could take it over.
-    if not is_postgresql_mode(env.database.mode):
-        return
-
     generation = reset_pair(env)
 
     receiver = env.receivers[_topic_name]

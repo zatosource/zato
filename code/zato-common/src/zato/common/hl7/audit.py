@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # HL7 audit semantics - what a parsed HL7 v2 message contributes to the shared audit log:
-# the searchable attributes each message row carries, what an MSA acknowledgment
+# the searchable attributes each message row has, what an MSA acknowledgment
 # means for the outcome of the exchange it acknowledges, and the wire producers
 # every HL7 transport writes its events through.
 
@@ -47,7 +47,7 @@ class ACKStatus:
     Commit_Reject      = 'CR'
     Timeout            = 'timeout'
 
-# The attr an ack row carries its status under - the code, or the timeout marker
+# The attr an ack row stores its status under - the code, or the timeout marker
 Attr_Ack_Status = 'ack_status'
 
 # ################################################################################################################################
@@ -75,7 +75,7 @@ def get_message_type(msg:'HL7Message') -> 'str':
 
 def get_mrn(msg:'HL7Message') -> 'str':
     """ Returns the patient's medical record number - the PID-3 identifier explicitly typed MR,
-    or the first identifier at all when none carries that type. An empty string means
+    or the first identifier at all when none has that type. An empty string means
     the message has no PID segment or no patient identifiers.
     """
 
@@ -209,7 +209,7 @@ def interpret_ack_code(code:'str', control_id:'str'='') -> 'ACKResult':
         out.outcome = details.outcome
         out.classification = details.classification
 
-        # .. a negative acknowledgment carries its code as the application outcome ..
+        # .. a negative acknowledgment has its code as the application outcome ..
         if details.outcome == AuditOutcome.Error:
             out.application_outcome = code
 
@@ -268,7 +268,7 @@ def get_wire_attrs(msh_line:'str') -> 'stranydict':
 
     fields = parse_msh_fields(msh_line)
 
-    # A line too short to carry MSH fields parses to nothing - wire data is external input,
+    # A line too short to contain MSH fields parses to nothing - wire data is external input,
     # e.g. an empty message sent from the Dashboard invoker, so there is nothing to report
     if not fields:
         out = {
@@ -294,7 +294,7 @@ def get_wire_attrs(msh_line:'str') -> 'stranydict':
 
 def get_wire_msa_control_id(message_text:'str') -> 'str':
     """ Returns MSA-2 out of a raw acknowledgment text - the control id of the message
-    being acknowledged. An empty string means the text carries no MSA segment.
+    being acknowledged. An empty string means the text contains no MSA segment.
     """
 
     # The index of MSA-2 within a pipe-delimited MSA segment
@@ -500,7 +500,6 @@ def audit_batch_received(
         attrs={'batch_count': len(messages)},
         bodies={AuditBody.Request: batch_text},
         is_export_payload_active=is_export_payload_active,
-        needs_id=True,
     )
 
     # Lineage links need the parent's id, which the write above returns under any writer that is on -

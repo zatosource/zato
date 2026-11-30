@@ -42,7 +42,7 @@ Retry_After_Header = 'Retry-After'
 
 def get_retry_after(response:'any_') -> 'int':
     """ Returns how many seconds an endpoint asked us to wait before the next attempt,
-    or zero when it did not say. The header carries either a number of seconds or a date.
+    or zero when it did not say. The header contains either a number of seconds or a date.
     """
     value = response.headers.get(Retry_After_Header)
 

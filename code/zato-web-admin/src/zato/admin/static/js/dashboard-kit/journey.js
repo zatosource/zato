@@ -84,7 +84,7 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    // The strip of {steps, variant}, every step carries gapText and isFoldable.
+    // The strip of {steps, variant}, every step has gapText and isFoldable.
     kit.journey.render = function(journey) {
         var config = kit.journey.config;
 

@@ -280,7 +280,7 @@ def wait_until_committed(
 # ################################################################################################################################
 
 def group_assignments(address:'str', group_id:'str', tls:'KafkaTLS | None'=None) -> 'dict[str, list[tuple[str, int]]]':
-    """ The partitions each member of a consumer group holds, by member id - empty when the group has no members.
+    """ The partitions each member of a consumer group is assigned, by member id - empty when the group has no members.
     """
     admin = AdminClient(base_config(address, tls))
     futures = admin.describe_consumer_groups([group_id], request_timeout=ModuleCtx.Admin_Timeout)
@@ -305,7 +305,7 @@ def wait_for_assignment(
     timeout:'float'=ModuleCtx.Assignment_Timeout,
     tls:'KafkaTLS | None'=None,
     ) -> 'None':
-    """ Waits until a consumer group holds every partition of a topic - a channel that has not joined yet
+    """ Waits until a consumer group is assigned every partition of a topic - a channel that has not joined yet
     would miss what a test produces when the channel starts from the latest offset.
     """
     deadline = monotonic() + timeout

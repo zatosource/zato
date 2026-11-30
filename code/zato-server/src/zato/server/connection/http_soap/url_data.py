@@ -18,7 +18,8 @@ from zato.common.ext.future.utils import iteritems
 # Zato
 from zato.common.ext.bunch import Bunch
 from zato.common.api import CONNECTION, HTTP_SOAP, MISC, SEC_DEF_TYPE, ZATO_NONE
-from zato.common.bearer_token_verifier import BearerTokenVerifier, build_verify_config, extract_bearer_token
+from zato.common.bearer_token import extract_bearer_token
+from zato.common.bearer_token_verifier import BearerTokenVerifier, build_verify_config
 from zato.common.broker_message import code_to_name, SECURITY
 from zato.common.crypto.api import is_string_equal
 from zato.common.destination.constants import Channel_Fan_Out_Fields
@@ -228,7 +229,7 @@ class URLData(PyURLData):
             if enforce_auth:
                 msg = '401 Unauthorized path_info:`{}`, cid:`{}`'.format(path_info, cid)
                 error_msg = '401 Unauthorized'
-                logger.error(msg + ' (No header)')
+                logger.warning(msg + ' (No header)')
                 raise Unauthorized(cid, error_msg, None)
             else:
                 return False
@@ -248,7 +249,7 @@ class URLData(PyURLData):
             if enforce_auth:
                 msg = '401 Unauthorized path_info:`{}`, cid:`{}`'.format(path_info, cid)
                 error_msg = '401 Unauthorized'
-                logger.error(msg + ' (Password)')
+                logger.warning(msg + ' (Password)')
                 raise Unauthorized(cid, error_msg, None)
             else:
                 return False
@@ -270,7 +271,7 @@ class URLData(PyURLData):
                 msg_log = 'Unauthorized; path_info:`{}`, cid:`{}`, sec-wall code:`{}`, description:`{}`\n'.format(
                     path_info, cid, result.code, result.description)
                 msg_exc = 'Unauthorized; cid={}'.format(cid)
-                logger.error(msg_log)
+                logger.warning(msg_log)
                 raise Unauthorized(cid, msg_exc, 'Basic realm="{}"'.format(sec_def.realm))
             else:
                 return False
@@ -326,7 +327,7 @@ class URLData(PyURLData):
             if enforce_auth:
                 msg = '401 Unauthorized path_info:`{}`, cid:`{}`'.format(path_info, cid)
                 error_msg = '401 Unauthorized'
-                logger.error(msg + ' ({})'.format(reason))
+                logger.warning(msg + ' ({})'.format(reason))
                 raise Unauthorized(cid, error_msg, None)
             else:
                 return False
@@ -364,7 +365,7 @@ class URLData(PyURLData):
         if enforce_auth:
             msg = '401 Unauthorized path_info:`{}`, cid:`{}`'.format(path_info, cid)
             error_msg = '401 Unauthorized'
-            logger.error(msg + ' (Bearer token)')
+            logger.warning(msg + ' (Bearer token)')
             raise Unauthorized(cid, error_msg, 'Bearer')
         else:
             return False
@@ -393,7 +394,7 @@ class URLData(PyURLData):
             if enforce_auth:
                 msg = '401 Unauthorized path_info:`{}`, cid:`{}`, e:`{}`'.format(path_info, cid, format_exc())
                 error_msg = '401 Unauthorized'
-                logger.error(msg)
+                logger.warning(msg)
                 raise Unauthorized(cid, error_msg, None)
             else:
                 return False
@@ -472,7 +473,7 @@ class URLData(PyURLData):
 
                             # Bearer token definitions keep their inbound verification fields
                             # in opaque attributes, so an edit may introduce keys that the
-                            # definition did not carry before, e.g. an audience added later on.
+                            # definition did not have before, e.g. an audience added later on.
                             elif sec_def_type == SEC_DEF_TYPE.OAUTH:
                                 if key in _oauth_inbound_keys:
                                     sec_def[key] = msg[key]
@@ -685,7 +686,7 @@ class URLData(PyURLData):
         """
         with self.url_sec_lock:
 
-            # As with API keys, the edit carries the definition itself
+            # As with API keys, the edit contains the definition itself
             _ = self._pop_old_sec_def(self.mtls_config, SEC_DEF_TYPE.MTLS, msg.old_name)
 
             self._update_mtls(msg.name, msg)
@@ -783,7 +784,7 @@ class URLData(PyURLData):
         """
         with self.url_sec_lock:
 
-            # A Kerberos definition keeps no secret of its own, so the edit carries all of it
+            # A Kerberos definition keeps no secret of its own, so the edit contains all of it
             _ = self._pop_old_sec_def(self.spnego_config, SEC_DEF_TYPE.SPNEGO, msg.old_name)
 
             self._update_spnego(msg.name, msg)
@@ -998,7 +999,7 @@ class URLData(PyURLData):
 
             channel_item[name] = msg.get(name)
 
-        # REST and SOAP channels carry the queue switch, the retry and DLQ settings and the static queue response,
+        # REST and SOAP channels have the queue switch, the retry and DLQ settings and the static queue response,
         # at their defaults for a channel written before the settings existed
         if channel_item['transport'] in http_soap_inbound_types:
             for name in Delivery_Fields + HTTP_SOAP.Retry.FieldList:
@@ -1028,7 +1029,7 @@ class URLData(PyURLData):
             channel_item['security_name'] = msg['security_name']
 
         # A message that does not mention security groups at all leaves the channel with the ones it
-        # already had - only an explicitly empty list clears them. The message never carries a context
+        # already had - only an explicitly empty list clears them. The message never has a context
         # of its own, so whatever groups apply are turned into one here.
         security_groups = msg.get('security_groups')
 
@@ -1037,8 +1038,9 @@ class URLData(PyURLData):
 
         if security_groups:
             channel_item['security_groups'] = security_groups
-            self.config_manager.server.security_groups_ctx_builder.populate_members()
-            security_groups_ctx = self.config_manager.server.security_groups_ctx_builder.build_ctx(channel_item['id'], security_groups)
+            security_groups_ctx_builder = self.config_manager.server.security_groups_ctx_builder
+            security_groups_ctx_builder.populate_members(self)
+            security_groups_ctx = security_groups_ctx_builder.build_ctx(channel_item['id'], security_groups, self)
             channel_item['security_groups_ctx'] = security_groups_ctx
 
         channel_item['service_impl_name'] = msg.get('impl_name')
@@ -1151,7 +1153,7 @@ class URLData(PyURLData):
 
         if is_queue_rename:
             inbound_type = http_soap_inbound_types[msg['transport']]
-            hold = self.config_manager.hold_outgoing_queue(inbound_type, msg['id'])
+            hold = self.config_manager.hold_outgoing_queue_for_change(inbound_type, msg['id'])
         else:
             inbound_type = ''
             hold = nullcontext()

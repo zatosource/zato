@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # This module is deployed into the server of the live suite through its pickup directory. Its service reports whether
 # an object of a section is present at runtime - in the config maps, the outgoing wrappers, the URL routing,
-# the pub/sub matcher and subscriptions, or in the ODB for the object types the server holds nowhere else.
+# the pub/sub matcher and subscriptions, or in the ODB for the object types the server stores nowhere else.
 
 # stdlib
 from contextlib import closing
@@ -41,7 +41,7 @@ _outgoing_stores = {
 # The sections whose objects are AMQP connectors
 _amqp_sections = ('channel_amqp', 'outgoing_amqp', 'channel_azure_service_bus', 'outgoing_azure_service_bus')
 
-# The sections the server holds in the ODB only, by model
+# The sections the server stores in the ODB only, by model
 _odb_models = {
     'scheduler':    Job,
     'pubsub_topic': PubSubTopic,
@@ -138,14 +138,11 @@ class RuntimePresence(Service):
 # ################################################################################################################################
 
     def _is_in_email_api(self, api:'any_', name:'str') -> 'bool':
-        """ Whether an email API has a connection of the name given, inactive ones included.
+        """ Whether an email API has a connection of the name given, inactive ones included. The connection store
+        is read directly because the API logs a warning for each name it does not have.
         """
-        try:
-            _ = api.get(name, skip_inactive=True)
-        except KeyError:
-            out = False
-        else:
-            out = True
+        connection = api._conn_store.get(name)
+        out = connection is not None
 
         return out
 

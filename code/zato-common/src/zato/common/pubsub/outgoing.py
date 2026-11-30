@@ -13,8 +13,13 @@ from json import dumps
 from logging import getLogger
 from traceback import format_exc
 
+# SQLAlchemy
+from sqlalchemy.exc import DBAPIError
+
 # Zato
 from zato.common.api import HTTP_SOAP, PubSub, URL_TYPE
+from zato.common.db_env.errors import is_transient
+from zato.common.db_env.outage import OutageTracker
 from zato.common.facade import PubSubFacade
 from zato.common.pubsub.delivery import deliver_with_policy, DeliveryExhausted, SendRejected
 from zato.common.pubsub.util import validate_topic_name
@@ -34,6 +39,9 @@ if 0:
 # ################################################################################################################################
 
 logger = getLogger(__name__)
+
+# The messages that cannot be queued while the pub/sub database is unavailable
+_outage = OutageTracker('Outgoing queue')
 
 strpagedict = dict[str, 'OutgoingPage']
 
@@ -276,6 +284,7 @@ def get_outgoing_sub_config(sub_key:'str', topic_name:'str') -> 'stranydict':
         'push_type': PubSub.Push_Type.Service,
         'push_service_name': PubSub.Outgoing.Delivery_Service,
         'rest_push_endpoint_id': None,
+        'push_batch_size': PubSub.Delivery.Push_Batch_Size_Default,
     }
 
     return out
@@ -592,7 +601,7 @@ class OutgoingPublisher:
             envelope = build_envelope(self.conn_type, self.conn_id, conn_name, cid, attempts, request,
                 dlq_rounds=dlq_rounds, dlq_rule_rounds=dlq_rule_rounds)
 
-            # The queue stores the message under the id and the time the envelope carries
+            # The queue stores the message under the id and the time the envelope contains
             msg_id = envelope[Key_Msg_ID]
             kwargs['msg_id'] = msg_id
             kwargs['pub_time'] = envelope[Key_Pub_Time]
@@ -688,11 +697,24 @@ class OutgoingPublisher:
         try:
             result = self.publish_request(cid, attempts, request)
 
+        # The caller receives the error in each case. An unavailable database is one outage of the queueing ..
+        except DBAPIError as e:
+            if is_transient(e):
+                _outage.on_failure(e)
+            else:
+                logger.warning('Could not queue a message for `%s`, cid `%s`, e:`%s`', self.sub_key, cid, format_exc())
+            out.error = str(e)
+
+            return out
+
+        # .. while any other error is logged with its traceback.
         except Exception as e:
             logger.warning('Could not queue a message for `%s`, cid `%s`, e:`%s`', self.sub_key, cid, format_exc())
             out.error = str(e)
 
             return out
+
+        _outage.on_success()
 
         out.is_in_queue = True
         out.msg_id = result.msg_id

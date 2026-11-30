@@ -54,7 +54,7 @@ _Probe_Details_Lexer = 'json'
 # .. the connection's receive timeout is configured in milliseconds and the client takes seconds ..
 _Ms_Per_Second = 1000
 
-# .. the alert settings a connection carries and the names they travel under between the wizard and the backend ..
+# .. the alert settings a connection has and the names they travel under between the wizard and the backend ..
 _alert_type = alert_type_mllp_outgoing
 _alert_field_names = alerts_tab.get_storage_field_names(_alert_type)
 
@@ -92,7 +92,6 @@ class Index(_Index):
         'should_log_messages', 'logging_level',
         'max_msg_size', 'read_buffer_size', 'recv_timeout',
         'start_seq', 'end_seq', 'max_wait_time',
-        'circuit_breaker_threshold_percent', 'circuit_breaker_window_seconds', 'circuit_breaker_reset_seconds',
         'tls_cert_path', 'tls_key_path', 'tls_ca_path',
     ) + generic_attrs + _delivery_field_names
     output_repeated = True
@@ -102,7 +101,7 @@ class Index(_Index):
     def on_before_append_item(self, item:'any_') -> 'any_':
 
         # The retry fields, the queue switch and the DLQ config are opaque attributes - a connection that predates
-        # them carries no values, so the defaults show, with each duration split into a count and a unit
+        # them has no values, so the defaults show, with each duration split into a count and a unit
         delivery_tab.fill_retry_row(item)
         delivery_tab.fill_row(item, item)
         delivery_tab.split_unit_fields(item)
@@ -138,7 +137,6 @@ class _CreateEdit(CreateEdit):
         'should_log_messages', 'logging_level',
         'max_msg_size', 'read_buffer_size', 'recv_timeout',
         'start_seq', 'end_seq', 'max_wait_time',
-        'circuit_breaker_threshold_percent', 'circuit_breaker_window_seconds', 'circuit_breaker_reset_seconds',
         'tls_cert_path', 'tls_key_path', 'tls_ca_path',
     ) + generic_attrs + _delivery_field_names + _alert_field_names
     output_required = 'id', 'name'
@@ -393,7 +391,7 @@ def invoke_action(req:'any_', conn_name:'str') -> 'JsonResponse':
         response = req.zato.client.invoke('zato.generic.connection.invoke', request)
         elapsed_ms = (monotonic() - started_at) * _Ms_Per_Second
 
-        # A failed invocation still carries the details of what went wrong,
+        # A failed invocation still contains the details of what went wrong,
         # which the error branch below turns into a response for the popup
         if not response.ok:
             raise Exception(response.details)

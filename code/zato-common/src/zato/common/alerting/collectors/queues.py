@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The queue delivery producer - one fact per outgoing connection that has a queue or a DLQ, with how many messages
-# wait in the queue and how many the DLQ holds. Both numbers are read off the connection itself rather than the
+# wait in the queue and how many the DLQ contains. Both numbers are read off the connection itself rather than the
 # audit log, the way an MCP gateway's tool count is, so a connection nobody has called within any window is
 # measured all the same and the measure has no window.
 

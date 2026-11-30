@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The full delivery loop - audit events cross the seeded thresholds, the seeded rules
 # load from a real SQL rule store, one sweep runs with real transports, and what each
-# receiver holds afterwards is asserted payload by payload. The plain webhook is an
+# receiver contains afterwards is asserted payload by payload. The plain webhook is an
 # HTTP receiver of its own and email arrives over real SMTP. Slack and Teams deliver
 # through the chat connections behind their transports, so here the transports record
 # the channel and the rendered text - the wire itself belongs to the chat framework
@@ -24,13 +24,10 @@ from datetime import timedelta
 from email.mime.text import MIMEText
 from http.client import OK
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Generator
 from urllib.parse import quote
 
-# The port helper is shared with the rule engine jobs suite
-# and the SMTP receiver with the other zato-common suites.
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'rule_engine_jobs', 'lib')))
+# The port helper and the SMTP receiver are shared with the other zato-common suites.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'lib')))
 
 # pytest
@@ -40,7 +37,7 @@ import pytest
 import requests
 
 # SQLAlchemy
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.engine import Engine
 
 # typing-extensions
@@ -53,10 +50,14 @@ from zato.common.alerting.engine import process_findings, AlertDefaults, AlertTr
 from zato.common.alerting.model import new_finding, new_rule, AlertAction
 from zato.common.alerting.seed import build_ruleset_document, ensure_alerting_definitions
 from zato.common.alerting.sweep import load_alert_rules, run_sweep
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
-from zato.common.rule_engine.sql import create_database_engine, create_schema, RuleSQLBackend
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
+from zato.common.rule_engine.sql import RuleSQLBackend
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
 from zato.common.util.api import utcnow
+from zato.common.test.direct_sql.seed import seed_event
 
 # Test helpers
 from chat_simulators import find_free_port
@@ -89,7 +90,7 @@ _actor = 'test-full-loop'
 _rest_conn_name = 'CRM API'
 _sql_conn_name = 'Billing DB'
 
-# The default email addressing - what the sweep job's extra would carry
+# The default email addressing - what the sweep job's extra would contain
 _addresses = ['ops@example.com']
 _email_from = 'zato@example.com'
 
@@ -250,19 +251,11 @@ def build_transports(smtp_port:'int', recorder:'_ServiceRecorder') -> 'AlertTran
 # ################################################################################################################################
 
 @pytest.fixture
-def rule_database_engine(tmp_path:'Path') -> 'engine_generator':
+def rule_database_engine() -> 'engine_generator':
     """ Creates one isolated test-managed rule engine database.
     """
-    database_path = tmp_path / 'rule-engine.sqlite'
-    database_url = f'sqlite:///{database_path}'
-    connection_options = {'check_same_thread': False}
-    engine = create_database_engine(database_url, connect_args=connection_options)
-
-    create_schema(engine)
-
-    yield engine
-
-    engine.dispose()
+    with zato_database_engine() as engine:
+        yield engine
 
 # ################################################################################################################################
 
@@ -292,7 +285,7 @@ def backend(rule_database_engine:'Engine') -> 'RuleSQLBackend':
         author=_actor,
         comment='The full loop webhook rules',
     )
-    _ = out.versions.publish(definition_id=definition.id, version=definition.current_version, actor=_actor)
+    _ = out.versions.publish(definition_id=definition.id, version=definition.current_version)
 
     return out
 
@@ -334,7 +327,7 @@ def _server_url(server:'any_', path:'str') -> 'str':
 # ################################################################################################################################
 
 def _build_defaults(webhook_server:'any_') -> 'AlertDefaults':
-    """ The deployment-level targets - what the sweep job's extra would carry,
+    """ The deployment-level targets - what the sweep job's extra would contain,
     the plain webhook pointing at its simulated receiver.
     """
     out = AlertDefaults()
@@ -368,11 +361,11 @@ def _seed_events() -> 'None':
 # ################################################################################################################################
 
 def _get_raised_events() -> 'list':
-    """ Every alert-raised event the audit log holds.
+    """ Every alert-raised event the audit log contains.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table).where(event_table.c.event_type == AuditEvent.Alert_Raised)
+    query = select(event_table, event_data).where(event_table.c.event_type == AuditEvent.Alert_Raised)
 
     with engine.connect() as connection:
         out = [dict(row._mapping) for row in connection.execute(query)]
@@ -394,7 +387,7 @@ class TestFullLoop:
         _seed_events()
 
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         recorder = _ServiceRecorder()
@@ -513,7 +506,7 @@ class TestFullLoop:
         _seed_events()
 
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         recorder = _ServiceRecorder()
@@ -568,7 +561,7 @@ class TestFullLoop:
         _seed_events()
 
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         recorder = _ServiceRecorder()
@@ -666,7 +659,7 @@ class TestFullLoop:
         ) -> 'None':
 
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         recorder = _ServiceRecorder()
@@ -678,15 +671,9 @@ class TestFullLoop:
         schedule_name = 'Daily results'
 
         # The schedule's newest arrival, ten minutes back on a five-minute window
-        event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, 'sftp.backups',
+        event_time = now - timedelta(seconds=600)
+        _ = seed_event(audit_log, event_time, AuditSource.File_Outgoing, AuditEvent.Delivered, 'sftp.backups',
             cid='loop-arrival-1', outcome=AuditOutcome.OK, attrs={'schedule': schedule_name})
-
-        statement = update(event_table)
-        statement = statement.where(event_table.c.id == event_id)
-        statement = statement.values(event_time=now - timedelta(seconds=600))
-
-        with engine.begin() as connection:
-            _ = connection.execute(statement)
 
         rules = load_alert_rules(backend)
 

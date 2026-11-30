@@ -93,7 +93,7 @@ def add_attachment_reference(signed_info:'any_', content_id:'str', data:'bytes')
 # ################################################################################################################################
 
 def build_id_index(root:'any_') -> 'anydict':
-    """ Walks a document once and returns every id it carries, as wsu:Id or as a plain Id,
+    """ Walks a document once and returns every id it contains, as wsu:Id or as a plain Id,
     mapped to the list of elements carrying it. One walk replaces the per-reference walk
     a signature with several references would otherwise cost, and keeping the full list
     rather than the first match is what lets a caller reject an ambiguous id.
@@ -102,7 +102,7 @@ def build_id_index(root:'any_') -> 'anydict':
 
     for element in root.iter():
 
-        # An element may carry the same value under both attribute names, which is not
+        # An element may have the same value under both attribute names, which is not
         # a duplicate, so the two are collapsed before being recorded.
         element_ids = set()
 
@@ -275,9 +275,9 @@ def verify_one_reference(reference:'any_', envelope:'any_', part_index:'strpartd
 # ################################################################################################################################
 
 def _has_enveloped_transform(transforms:'any_') -> 'bool':
-    """ Returns True if a ds:Transforms element carries the enveloped-signature transform.
+    """ Returns True if a ds:Transforms element contains the enveloped-signature transform.
     """
-    # A reference may carry no transforms at all.
+    # A reference may have no transforms at all.
     if transforms is None:
         out = False
 
@@ -297,7 +297,7 @@ def _without_signature(element:'any_') -> 'any_':
     """ Returns a copy of an element with its immediate ds:Signature child removed,
     which is how the enveloped-signature transform is applied.
     """
-    # A detached copy is what gets pruned, so the document the caller holds is left as it stands.
+    # A detached copy is what gets pruned, so the document the caller has is left as it stands.
     out = deepcopy(element)
 
     signature = out.find(qname(NS.DS, 'Signature'))

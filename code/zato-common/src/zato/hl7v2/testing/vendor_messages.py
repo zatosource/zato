@@ -174,7 +174,7 @@ def md_path_for(land:'str', filename:'str') -> 'Path':
 
 def md_path_for_vendor_file(filename:'str') -> 'Path':
     """ Returns the full path to a markdown file given its name alone - the name
-    always begins with the name of the land directory that holds it.
+    always begins with the name of the land directory that contains it.
     """
     candidates:'strlist' = []
 

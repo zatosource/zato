@@ -63,7 +63,9 @@ def _run(service:'Service', func:'callable_') -> 'None':
     try:
         response = func()
     except Exception as e:
-        service.logger.warning(format_exc())
+
+        # The error is on the first line of the record, which is the line that the tests mark as expected
+        service.logger.warning('Call failed -> %s\n%s', e, format_exc())
         service.response.payload = {'is_ok': False, 'error': str(e)}
     else:
         service.response.payload = {'is_ok': True, 'response': response}

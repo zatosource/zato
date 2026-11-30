@@ -18,7 +18,7 @@ from zato.common.crypto.api import CryptoManager
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anylist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,8 +65,8 @@ def _open_ide(page:'any_', base_url:'str') -> 'None':
 
 class TestLogStreamingWorkerPinning:
     """ With the service IDE open in two tabs, the dashboard must still serve further requests immediately.
-    Each IDE page starts the log streaming mechanism on load, so if that mechanism pins a worker,
-    two IDE tabs exhaust the two sync gunicorn workers and every other request starves.
+    Each IDE page starts the log streaming mechanism on load, and the Dashboard serves concurrent requests
+    in one process, so the requests of two IDE tabs never hold up any other request.
     """
 
     def test_requests_are_served_while_two_ide_tabs_are_open(
@@ -139,7 +139,7 @@ class TestLogStreamingDelivery:
         server_dir = zato_dashboard['server_dir']
 
         # Console lines rendered by the log streaming mechanism
-        rendered_lines = [] # type: list
+        rendered_lines:'anylist' = []
 
         def _on_console(message:'any_') -> 'None':
             rendered_lines.append(message.text)

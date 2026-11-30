@@ -39,9 +39,6 @@ if 0:
 stderr_sleep_fg = 0.9
 stderr_sleep_bg = 1.2
 
-# How many gunicorn workers the dashboard runs with when the environment does not say otherwise
-_default_dashboard_workers = 2
-
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -298,12 +295,17 @@ Examples:
                     # .. do handle the input now ..
                     return self._handle_deploy_local_zip(deploy)
 
+                # .. deploy local directories ..
+                if os.path.isdir(deploy):
+                    return self._handle_deploy_local_dir(deploy)
+
 # ################################################################################################################################
 
     def _on_server(self, *ignored:'any_') -> 'int': # show_output was an old param, *ignored is safer for dispatch
 
-        from zato.common.util.updates import setup_update_file_logger
-        setup_update_file_logger(component_name='server')
+        from zato.common.util.update_log import setup_update_file_logger
+        env_dir = os.path.dirname(self.component_dir)
+        setup_update_file_logger(env_dir, component_name='server')
 
         # Potentially sets up the deployment of any assets given on input
         extra_options = self._maybe_set_up_deploy()
@@ -329,12 +331,14 @@ Examples:
         # Zato
         from zato.common.json_internal import loads
         from zato.common.util import proc # For start_process
-        from zato.common.util.updates import setup_update_file_logger
+        from zato.common.util.update_log import setup_update_file_logger
 
         # stdlib
         import os
 
-        setup_update_file_logger(component_name='dashboard')
+        env_dir = os.path.dirname(self.component_dir)
+
+        setup_update_file_logger(env_dir, component_name='dashboard')
 
         self.run_check_config() # Keep this: checks basic config and ensures no existing pidfile (important)
 
@@ -367,103 +371,56 @@ Examples:
                 unique_paths.append(p_item)
         final_pythonpath = os.pathsep.join(unique_paths)
 
-        # --- Configuration for Gunicorn ---
-        component_path = self.component_dir # This is ZATO_DASHBOARD_BASE_DIR for the wsgi.py script
+        # The runner reads the address of the Dashboard from web-admin.conf, which is read here for the startup line
+        component_path = self.component_dir
         web_admin_conf_path = os.path.join(component_path, 'config', 'repo', 'web-admin.conf')
 
-        try:
-            with open_r(web_admin_conf_path) as f:
-                conf_content = f.read()
-            web_admin_config = loads(conf_content)
-            host = web_admin_config.get('host', '127.0.0.1')
-            port = web_admin_config.get('port', 8183) # Default Zato web-admin port for Django dev server
-        except Exception as e:
-            self.logger.error(f'Error reading web-admin.conf for Gunicorn: {e}')
-            # Consider exiting with self.SYS_ERROR.CONFIG_ERROR if critical
-            return
+        with open_r(web_admin_conf_path) as f:
+            conf_content = f.read()
 
+        web_admin_config = loads(conf_content)
+        host = web_admin_config['host']
+        port = web_admin_config['port']
         bind_address = f'{host}:{port}'
 
-        # The number of gunicorn workers comes from the environment if it is set there
-        if workers := os.environ.get('Zato_Dashboard_Workers'):
-            workers = int(workers)
-        else:
-            workers = _default_dashboard_workers
-
-        # Gunicorn PID file must match what `zato stop` expects: component_dir/pidfile
-        pid_file = os.path.join(component_path, 'pidfile')
-
-        # Log files for Gunicorn
+        # The runner writes its log, its access log and its pid file in the directory of the Dashboard
         logs_dir = os.path.join(component_path, 'logs')
-        os.makedirs(logs_dir, exist_ok=True) # Ensure logs directory exists
-        access_log = os.path.join(logs_dir, 'gunicorn-access.log')
+        os.makedirs(logs_dir, exist_ok=True)
 
-        if self.args.fg:
-            error_log = '-'
-        else:
-            error_log = os.path.join(logs_dir, 'gunicorn-error.log')
+        process_log = os.path.join(logs_dir, 'web-admin.log')
+        access_log = os.path.join(logs_dir, 'web-admin-access.log')
 
-        # Use the Zato Python interpreter to run Gunicorn
+        # The runner is a module of the Dashboard, started with the Python interpreter of Zato
         zato_python = os.path.join(zato_base_code_dir, 'bin', 'python')
-        gunicorn_executable = zato_python + ' -m gunicorn'
-        wsgi_app_module = 'zato.admin.wsgi:application' # Path to the WSGI app object
+        runner_executable = zato_python + ' -m zato.admin.run'
 
-        gunicorn_args = [
-            wsgi_app_module,
-            '--bind', bind_address,
-            '--workers', str(workers),
-            '--pid', pid_file,
-            '--access-logfile', access_log,
-            '--error-logfile', error_log,
-            '--name', 'zato-dashboard', # Set desired process name
-            '--timeout', '0',
-        ]
-
-        if not self.args.fg:
-            gunicorn_args.append('--daemon')
-
-        # Environment variables for Gunicorn process
-        gunicorn_env_vars = os.environ.copy() # Start with a copy of current environment
-        gunicorn_env_vars['Zato_Dashboard_Base_Dir'] = component_path
-        gunicorn_env_vars['PYTHONPATH'] = final_pythonpath # Set the carefully constructed PYTHONPATH
-
-        # For `proc.start_process`, `extra_cli_options` is a string.
-        gunicorn_extra_cli_options = ' '.join(gunicorn_args)
-
-        if 0:
-            self.logger.debug(f'Gunicorn executable: {gunicorn_executable}')
-            self.logger.debug(f'Gunicorn CLI options: {gunicorn_extra_cli_options}')
-            self.logger.debug(f'Gunicorn working directory (implied by component_path for logs/pid): {component_path}')
-            self.logger.debug(f'Gunicorn Zato_Dashboard_Base_Dir: {gunicorn_env_vars.get("Zato_Dashboard_Base_Dir")}')
-            self.logger.debug(f'Gunicorn PYTHONPATH (inherited): {gunicorn_env_vars.get("PYTHONPATH", "Not explicitly set, inherited")}')
+        # The runner receives the directory of the Dashboard and the paths of the Zato sources
+        runner_env_vars = os.environ.copy()
+        runner_env_vars['Zato_Dashboard_Base_Dir'] = component_path
+        runner_env_vars['PYTHONPATH'] = final_pythonpath
 
         self.logger.info(f'Dashboard started at {bind_address}')
 
-        # `stderr_path` for `proc.start_process` captures Gunicorn's initial bootstrap errors.
-        # Gunicorn's own `--error-logfile` handles its operational errors.
+        # Errors that the runner writes to stderr while it starts are kept in a file of their own
         if self.args.fg:
-            gunicorn_bootstrap_stderr = self.args.stderr_path
+            bootstrap_stderr = self.args.stderr_path
         else:
-            gunicorn_bootstrap_stderr = self.args.stderr_path or os.path.join(logs_dir, 'gunicorn-bootstrap-stderr.log')
+            bootstrap_stderr = self.args.stderr_path or os.path.join(logs_dir, 'web-admin-bootstrap-stderr.log')
 
-        # `on_keyboard_interrupt` in `proc.start_process` gets called if the Zato wrapper (sarge) is interrupted.
-        # Gunicorn, when run in foreground, handles SIGINT itself to gracefully shut down and remove its PID file.
-        # If Gunicorn is daemonized, this Zato-level SIGINT handler isn't for Gunicorn directly.
-        # `self.delete_pidfile` (passed from original start_component) is safe if Gunicorn failed before creating its PID,
-        # or if Gunicorn cleans up its own PID on SIGINT anyway.
+        # An interrupt of the foreground process reaches the runner as well, which drains and deletes its pid file,
+        # and the pid file is deleted here in case the runner stopped before it wrote one
         on_interrupt_handler = self.delete_pidfile
 
         exit_code = proc.start_process(
-            component_name='Dashboard', # Name for Zato's logging
-            executable=gunicorn_executable,
-            run_in_fg=self.args.fg, # Controls if `sarge.run` is blocking/async
-            cli_options=None,       # Not a `python -m module` style invocation for Gunicorn
-            extra_cli_options=gunicorn_extra_cli_options, # Gunicorn's own arguments
+            component_name='Dashboard',
+            executable=runner_executable,
+            run_in_fg=self.args.fg,
+            cli_options=None,
             on_keyboard_interrupt=on_interrupt_handler,
             failed_to_start_err=self.SYS_ERROR.FAILED_TO_START,
-            env_vars=gunicorn_env_vars, # Pass environment to Gunicorn via the new parameter
-            stderr_path=gunicorn_bootstrap_stderr,    # For initial Gunicorn errors
-            stdin_data=self.stdin_data # Pass through stdin configuration
+            env_vars=runner_env_vars,
+            stderr_path=bootstrap_stderr,
+            stdin_data=self.stdin_data
         )
 
         # This logging mimics what start_component would do via start_python_process's caller
@@ -477,19 +434,16 @@ Examples:
                             component_path, exit_code
                         )
                     )
-            # If in foreground, sarge blocks, and OK/error is determined by Gunicorn's actual exit code.
-            # `proc.start_process` already handles logging errors from stderr if `wait_for_error` finds something.
-            # If it's foreground and `proc.start_process` returns, Gunicorn has exited.
-            # An explicit 'OK' might only be for successful daemonization or clean foreground exit.
-            elif exit_code == 0: # Gunicorn exited cleanly in foreground
+            # In the foreground, start_process returns once the runner exited, with the exit code of the runner.
+            elif exit_code == 0:
                 self.logger.info('OK')
-            else: # Gunicorn exited with an error in foreground
+            else:
                 log_msg_parts = [
-                    f'Zato Dashboard `{component_path}` (Gunicorn) running in foreground exited with code {exit_code}.',
+                    f'Zato Dashboard `{component_path}` running in foreground exited with code {exit_code}.',
                     'To check logs, run:',
-                    f'  Error log:         cat {error_log}',
+                    f'  Process log:       cat {process_log}',
                     f'  Access log:        cat {access_log}',
-                    f'  Bootstrap log:     cat {gunicorn_bootstrap_stderr}',
+                    f'  Bootstrap log:     cat {bootstrap_stderr}',
                 ]
                 self.logger.error('\n'.join(log_msg_parts))
 
@@ -504,9 +458,11 @@ Examples:
 
         # Zato
         from zato.common.util.open_ import open_w
-        from zato.common.util.updates import setup_update_file_logger
+        from zato.common.util.update_log import setup_update_file_logger
 
-        setup_update_file_logger(component_name='scheduler')
+        env_dir = os.path.dirname(self.component_dir)
+
+        setup_update_file_logger(env_dir, component_name='scheduler')
 
         pidfile = os.path.join(self.component_dir, 'pidfile')
         exit_code = self.check_pidfile(pidfile)
@@ -564,8 +520,8 @@ Examples:
 
         candidates = [
             os.path.join(bin_dir, '_zato_scheduler'),
-            os.path.join(zato_code_dir, 'zato-rust', 'zato_scheduler_core', 'target', 'release', '_zato_scheduler'),
-            os.path.join(zato_code_dir, 'zato-rust', 'zato_scheduler_core', 'target', 'debug', '_zato_scheduler'),
+            os.path.join(zato_code_dir, 'zato-rust', 'target', 'release', '_zato_scheduler'),
+            os.path.join(zato_code_dir, 'zato-rust', 'target', 'debug', '_zato_scheduler'),
         ]
 
         for path in candidates:

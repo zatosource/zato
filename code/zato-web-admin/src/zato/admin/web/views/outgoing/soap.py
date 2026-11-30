@@ -120,7 +120,7 @@ class Index(_Index):
             item.security_href = _get_security_href(item.sec_type, item.security_name)
 
         # The retry fields are opaque attributes - connections that predate them
-        # carry no values, in which case the shared defaults are displayed.
+        # have no values, in which case the shared defaults are displayed.
         for name, default in _retry_field_defaults.items():
             value = getattr(item, name, None)
             if value is None:
@@ -131,7 +131,7 @@ class Index(_Index):
         delivery_tab.split_unit_fields(item)
 
         # The start date is stored in UTC and displayed in the user's own timezone and format,
-        # and only connections with a scheduler configured carry it at all.
+        # and only connections with a scheduler configured have it at all.
         if scheduler_start_date := getattr(item, 'scheduler_start_date', None):
             item.scheduler_start_date = from_utc_to_user(scheduler_start_date + '+00:00', self.req.zato.user_profile)
 

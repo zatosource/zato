@@ -117,7 +117,7 @@ def resolve_masked_fields(
 # ################################################################################################################################
 
 def _mask(value:'any_', field_names:'strset', depth:'int', counts:'anydict') -> 'None':
-    """ Masks one container in place and descends into the containers it holds.
+    """ Masks one container in place and descends into the containers it contains.
     """
 
     # Every visited container spends one unit of the walk budget ..
@@ -133,7 +133,7 @@ def _mask(value:'any_', field_names:'strset', depth:'int', counts:'anydict') -> 
 
     child_depth = depth + 1
 
-    # A masked key has its whole value replaced, whatever it holds, and is not descended into -
+    # A masked key has its whole value replaced, whatever it contains, and is not descended into -
     # a service may return keys other than strings, which never name a field ..
     if isinstance(value, dict):
         for key, child_value in value.items():

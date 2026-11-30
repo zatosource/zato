@@ -19,7 +19,7 @@ from time import sleep
 from zato.common.test.fhir.common import FHIRHTTPServer, OAuthTokenIssuer, auth_type_basic, auth_type_oauth, token_path
 from zato.common.test.fhir.handler import FHIRRequestHandler
 from zato.common.test.fhir.store import FHIRStore
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,7 +57,7 @@ class FHIRTestServer:
 
         # Connection details for clients
         self.host = '127.0.0.1'
-        self.port = get_free_port()
+        self.port = find_free_port()
 
         # Optional credentials - empty means the server is open. With Basic Auth they are
         # the username and password, with OAuth they are the client ID and client secret.
@@ -74,7 +74,7 @@ class FHIRTestServer:
 
         self.auth_type = auth_type
 
-        # The store that holds all the resources
+        # The store that contains all the resources
         self.store = FHIRStore()
 
         # The HTTP server and its thread, populated in .start

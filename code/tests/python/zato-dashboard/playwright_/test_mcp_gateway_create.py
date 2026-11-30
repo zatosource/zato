@@ -1602,7 +1602,7 @@ class MCPTestAllowListB(Service):
             page.fill('#id_url_path', url_path)
             wizard_page.save_create(page)
 
-        logger.info('[test_mcp_list_pagination] created %d gateways', _gateway_count)
+            print(f'[test_mcp_list_pagination] created gateway {idx + 1} of {_gateway_count} -> {gateway_name}')
 
         # .. reload to get a fresh paginated view, filtered to this test's gateways only,
         # otherwise gateways left over from other tests in this file would add extra pages ..
@@ -1809,7 +1809,7 @@ class MCPTestAllowListB(Service):
     def test_mcp_concurrent_edit_via_ui_and_api(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Creates a gateway via UI, edits its url_path via the API, refreshes the UI page,
         asserts the new url_path is displayed in the table, then edits via UI again
-        to confirm the edit form carries the values the API saved.
+        to confirm the edit form has the values the API saved.
         """
 
         page = logged_in_page

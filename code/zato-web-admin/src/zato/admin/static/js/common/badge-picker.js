@@ -153,7 +153,7 @@ $.fn.zato.badge_picker.attach_events = function(action, config) {
     var assigned_body = picker.find('#badge-zone-assigned-' + action + ' .badge-zone-body');
 
     picker.off('click.badge', '.security-badge').on('click.badge', '.security-badge', function(e) {
-        // A badge may carry controls of its own, e.g. a switch or a select -
+        // A badge may have controls of its own, e.g. a switch or a select -
         // those answer to their own clicks, they never move the badge
         if ($(e.target).is('input, select, textarea, button, label, option')) {
             return;

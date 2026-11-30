@@ -17,7 +17,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -25,9 +24,11 @@ from dataclasses import dataclass, field
 from urllib.request import urlopen
 
 # Zato
-from zato.common.test.pubsub_database import _find_free_port, _directory_mode, _shm_size, connect, get_container_address, \
+from zato.common.test.pubsub_database import _directory_mode, _shm_size, connect, get_container_address, \
      get_container_settings, get_runtime_dir, get_standby_container_name, get_standby_host, ModuleCtx, PubSubDBMode, \
-     PubSubDatabase, start_pubsub_database, stop_pubsub_database
+     PubSubDatabase, start_pubsub_database, stop_database_threads, stop_pubsub_database
+from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 from zato.common.test.pubsub_profile import session_dns
 
 # ################################################################################################################################
@@ -41,6 +42,10 @@ if 0:
 
 # The name under which the standby connects to the primary, which synchronous replication waits for.
 _standby_name = 'standby1'
+
+# The name under which the base backup streams the WAL of the primary. It differs from the name of the standby, because
+# the primary lists the replication connection of the base backup in pg_stat_replication as streaming.
+_base_backup_name = 'standby1_base_backup'
 
 # How long the standby may take to be built and to stream from the primary, in seconds, and how often it is checked.
 _ready_timeout = 300
@@ -57,9 +62,6 @@ _proxy_command_timeout = 10
 
 # The address that the proxy listens on.
 _proxy_host = '127.0.0.1'
-
-# The name under which a container reaches the network of the host.
-_host_gateway_name = 'host.docker.internal'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -148,8 +150,9 @@ def _run_on_primary(database:'ReplicatedDatabase', statements:'strlist') -> 'Non
 
 # ################################################################################################################################
 
-def _get_conninfo(database:'ReplicatedDatabase', host:'str', port:'int') -> 'str':
-    """ Returns how a standby connects to the server it streams from at the given address.
+def _get_conninfo(database:'ReplicatedDatabase', host:'str', port:'int', application_name:'str') -> 'str':
+    """ Returns how a standby, or its base backup, connects under the given name to the server it streams from
+    at the given address.
     """
     primary = database.primary
 
@@ -159,13 +162,13 @@ def _get_conninfo(database:'ReplicatedDatabase', host:'str', port:'int') -> 'str
         ssl_mode = 'require'
 
     out = f'host={host} port={port} user={primary.admin_username} password={primary.admin_password} ' + \
-          f'application_name={_standby_name} sslmode={ssl_mode}'
+          f'application_name={application_name} sslmode={ssl_mode}'
 
     return out
 
 # ################################################################################################################################
 
-def _standby_conninfo(database:'ReplicatedDatabase') -> 'str':
+def _standby_conninfo(database:'ReplicatedDatabase', application_name:'str') -> 'str':
     """ Returns how the standby connects to the primary - through the port the primary publishes on the host,
     or to the address of the primary on the network of the containers in the managed modes.
     """
@@ -176,7 +179,7 @@ def _standby_conninfo(database:'ReplicatedDatabase') -> 'str':
     else:
         host = '127.0.0.1'
 
-    out = _get_conninfo(database, host, primary.port)
+    out = _get_conninfo(database, host, primary.port, application_name)
     return out
 
 # ################################################################################################################################
@@ -192,7 +195,8 @@ def _start_standby(database:'ReplicatedDatabase') -> 'None':
     os.makedirs(database.standby_dir)
     os.chmod(database.standby_dir, 0o700)
 
-    conninfo = _standby_conninfo(database)
+    conninfo = _standby_conninfo(database, _standby_name)
+    base_backup_conninfo = _standby_conninfo(database, _base_backup_name)
     data_dir = '/var/lib/postgresql/data'
 
     replication_settings = [
@@ -209,7 +213,7 @@ def _start_standby(database:'ReplicatedDatabase') -> 'None':
         postgres_command.append(f'-c "{setting}"')
 
     script = ' && '.join([
-        f'pg_basebackup -d "{conninfo}" -D {data_dir} -X stream -c fast -C -S {_standby_name} -R',
+        f'pg_basebackup -d "{base_backup_conninfo}" -D {data_dir} -X stream -c fast -C -S {_standby_name} -R',
         'exec ' + ' '.join(postgres_command),
     ])
 
@@ -233,6 +237,7 @@ def _start_standby(database:'ReplicatedDatabase') -> 'None':
     command.append(ModuleCtx.PostgreSQL_Image)
     command.extend(['-c', script])
 
+    report(f'Starting standby container {database.standby_container} from a base backup of the primary')
     _ = subprocess.run(command, check=True, capture_output=True)
 
     if primary.profile_name:
@@ -246,6 +251,7 @@ def _wait_until_streaming(database:'ReplicatedDatabase', expected_state:'str') -
     """ Waits until the primary reports the standby as streaming in the expected synchronization state.
     """
     deadline = time.monotonic() + _ready_timeout
+    progress = WaitProgress(f'standby {database.standby_container} to stream in the {expected_state} state')
 
     while True:
         connection = _connect_active_admin(database)
@@ -257,11 +263,13 @@ def _wait_until_streaming(database:'ReplicatedDatabase', expected_state:'str') -
         for state, sync_state in rows:
             if state == 'streaming':
                 if sync_state == expected_state:
+                    progress.finish(f'Standby {database.standby_container} streams in the {expected_state} state')
                     return
 
         if time.monotonic() > deadline:
             raise Exception(f'Standby {database.standby_container} is not streaming, rows `{rows}`')
 
+        progress.update()
         time.sleep(_ready_poll_interval)
 
 # ################################################################################################################################
@@ -284,7 +292,7 @@ def _get_primary_address(database:'ReplicatedDatabase') -> 'str':
 def _start_proxy(database:'ReplicatedDatabase') -> 'None':
     """ Starts the TCP proxy in a process of its own, pointed at the primary.
     """
-    database.control_port = _find_free_port()
+    database.control_port = find_free_port()
     database.proxy_log = os.path.join(database.primary.work_dir, 'proxy.log')
 
     upstream_host = _get_primary_address(database)
@@ -297,18 +305,23 @@ def _start_proxy(database:'ReplicatedDatabase') -> 'None':
         '--upstream-port', f'{database.primary.port}',
     ]
 
+    report(f'Starting the TCP proxy on port {database.proxy_port}, pointed at {upstream_host}:{database.primary.port}')
+
     with open(database.proxy_log, 'wb') as log_file:
         database.proxy_process = subprocess.Popen(command, stdout=log_file, stderr=subprocess.STDOUT)
 
     deadline = time.monotonic() + _proxy_ready_timeout
+    progress = WaitProgress(f'the TCP proxy to accept commands on port {database.control_port}')
 
     while True:
         try:
             _ = proxy_command(database, 'release')
+            progress.finish(f'The TCP proxy accepts commands on port {database.control_port}')
             return
         except OSError:
             if time.monotonic() > deadline:
                 raise
+            progress.update()
             time.sleep(_ready_poll_interval)
 
 # ################################################################################################################################
@@ -324,26 +337,23 @@ def proxy_command(database:'ReplicatedDatabase', command:'str') -> 'int':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _make_synchronous(database:'ReplicatedDatabase') -> 'None':
-    """ Makes each commit on the primary wait until the standby has the WAL of its transaction.
+def _require_synchronous_standby(database:'ReplicatedDatabase') -> 'None':
+    """ Makes each commit on the primary wait until the standby has the WAL of its transaction,
+    including the commits issued before the standby streams, which wait until it does.
     """
     _run_on_primary(database, [
         f"alter system set synchronous_standby_names = '{_standby_name}'",
-        "alter system set synchronous_commit = 'on'",
         'select pg_reload_conf()',
     ])
-    _wait_until_streaming(database, 'sync')
 
 # ################################################################################################################################
 
-def _make_asynchronous(database:'ReplicatedDatabase') -> 'None':
-    """ Lets the commits on a promoted primary return while it has no standby, the way a managed service
-    continues on a single server until it builds a new standby.
+def _make_synchronous(database:'ReplicatedDatabase') -> 'None':
+    """ Makes each commit on the primary wait until the standby has the WAL of its transaction
+    and waits until the standby confirms commits synchronously.
     """
-    _run_on_primary(database, [
-        'alter system reset synchronous_standby_names',
-        'select pg_reload_conf()',
-    ])
+    _require_synchronous_standby(database)
+    _wait_until_streaming(database, 'sync')
 
 # ################################################################################################################################
 
@@ -357,16 +367,18 @@ def start_replicated_database(label:'str', mode:'str', is_sync:'bool') -> 'Repli
     out = ReplicatedDatabase(mode=mode, is_sync=is_sync, primary=primary)
 
     # The standby of the managed modes listens on the port of the proxy, which the endpoint keeps after a failover ..
-    out.proxy_port = _find_free_port()
+    out.proxy_port = find_free_port()
 
     if primary.profile_name:
         out.standby_port = out.proxy_port
     else:
-        out.standby_port = _find_free_port()
+        out.standby_port = find_free_port()
 
     # .. the init scripts ran when the primary was created, so replication connections are admitted from here on ..
     script_path = os.path.join(primary.work_dir, 'replication-setup.sh')
     _write_replication_script(script_path, mode)
+
+    report(f'Admitting replication connections on the primary {primary.container_name}')
     _ = subprocess.run(['docker', 'cp', script_path, f'{primary.container_name}:/tmp/replication-setup.sh'],
         check=True, capture_output=True)
     _ = subprocess.run(['docker', 'exec', '-e', 'PGDATA=/var/lib/postgresql/data', primary.container_name,
@@ -386,7 +398,7 @@ def start_replicated_database(label:'str', mode:'str', is_sync:'bool') -> 'Repli
     _start_proxy(out)
 
     out.env = dict(primary.env)
-    out.env['Zato_PubSub_DB_Port'] = f'{out.proxy_port}'
+    out.env['Zato_Database_Port'] = f'{out.proxy_port}'
 
     if primary.profile_name:
         runtime_dir = get_runtime_dir()
@@ -399,6 +411,7 @@ def start_replicated_database(label:'str', mode:'str', is_sync:'bool') -> 'Repli
 def kill_primary(database:'ReplicatedDatabase') -> 'None':
     """ Ends the primary at once, the way a crash of its host would.
     """
+    report(f'Killing the primary {database.primary.container_name}')
     _ = subprocess.run(['docker', 'kill', database.primary.container_name], check=True, capture_output=True)
 
 # ################################################################################################################################
@@ -406,6 +419,7 @@ def kill_primary(database:'ReplicatedDatabase') -> 'None':
 def stop_primary(database:'ReplicatedDatabase') -> 'None':
     """ Shuts the primary down, the way a restart or a maintenance event of the database service does.
     """
+    report(f'Stopping the primary {database.primary.container_name}')
     _ = subprocess.run(['docker', 'stop', database.primary.container_name], check=True, capture_output=True)
 
 # ################################################################################################################################
@@ -416,6 +430,7 @@ def start_primary(database:'ReplicatedDatabase') -> 'None':
     """
     primary = database.primary
 
+    report(f'Starting the primary {primary.container_name} again')
     _ = subprocess.run(['docker', 'start', primary.container_name], check=True, capture_output=True)
 
     if primary.profile_name:
@@ -425,15 +440,18 @@ def start_primary(database:'ReplicatedDatabase') -> 'None':
         _ = proxy_command(database, f'upstream/{address}/{primary.port}')
 
     deadline = time.monotonic() + _ready_timeout
+    progress = WaitProgress(f'the primary {primary.container_name} to accept connections')
 
     while True:
         try:
             connection = connect(primary)
             connection.close()
+            progress.finish(f'The primary {primary.container_name} accepts connections')
             return
         except Exception:
             if time.monotonic() > deadline:
                 raise
+            progress.update()
             time.sleep(_ready_poll_interval)
 
 # ################################################################################################################################
@@ -443,6 +461,8 @@ def promote_standby(database:'ReplicatedDatabase') -> 'float':
     """
     primary = database.primary
     start = time.monotonic()
+
+    report(f'Promoting the standby {database.standby_container}')
 
     connection = connect(primary, host=database.standby_host, port=database.standby_port, is_admin=True)
     connection.autocommit = True
@@ -468,119 +488,9 @@ def promote_standby(database:'ReplicatedDatabase') -> 'float':
         _ = proxy_command(database, f'upstream/{_proxy_host}/{database.standby_port}')
 
     out = time.monotonic() - start
+    report(f'The standby {database.standby_container} was promoted in {out:.1f} s')
+
     return out
-
-# ################################################################################################################################
-
-def _rebuild_primary_as_standby(database:'ReplicatedDatabase') -> 'None':
-    """ Replaces the container of the original primary with a standby of the promoted server, built from a base backup
-    of it into the data directory of the original primary, on the port the original primary publishes on the host.
-    """
-    primary = database.primary
-
-    _ = subprocess.run(['docker', 'rm', '-f', primary.container_name], check=True, capture_output=True)
-
-    data_dir = os.path.join(primary.work_dir, 'data')
-    shutil.rmtree(data_dir)
-    os.makedirs(data_dir)
-    os.chmod(data_dir, 0o700)
-
-    # The promoted server listens on the network of the host, which this container reaches through its gateway ..
-    conninfo = _get_conninfo(database, _host_gateway_name, database.standby_port)
-    container_data_dir = '/var/lib/postgresql/data'
-
-    replication_settings = [
-        'hot_standby=on',
-        f'primary_conninfo={conninfo}',
-        f'primary_slot_name={_standby_name}',
-    ]
-
-    settings = get_container_settings(primary, replication_settings)
-
-    postgres_command = ['postgres', '-D', container_data_dir]
-    for setting in settings:
-        postgres_command.append(f'-c "{setting}"')
-
-    script = ' && '.join([
-        f'pg_basebackup -d "{conninfo}" -D {container_data_dir} -X stream -c fast -C -S {_standby_name} -R',
-        'exec ' + ' '.join(postgres_command),
-    ])
-
-    # .. and it keeps the name, the published port and the data directory of the original primary.
-    command = list(primary.docker_args)
-    command.extend(['--add-host', f'{_host_gateway_name}:host-gateway'])
-    command.extend(['--entrypoint', 'bash'])
-    command.append(ModuleCtx.PostgreSQL_Image)
-    command.extend(['-c', script])
-
-    _ = subprocess.run(command, check=True, capture_output=True)
-
-# ################################################################################################################################
-
-def _rebuild_standby(database:'ReplicatedDatabase') -> 'None':
-    """ Replaces the container of the original standby with a new standby of the original primary.
-    """
-    _ = subprocess.run(['docker', 'rm', '-f', database.standby_container], check=True, capture_output=True)
-    shutil.rmtree(database.standby_dir)
-
-    _start_standby(database)
-
-# ################################################################################################################################
-
-def _promote_original_primary(database:'ReplicatedDatabase') -> 'None':
-    """ Promotes the original primary, rebuilt as a standby, and repoints the proxy at it.
-    """
-    connection = connect(database.primary, is_admin=True)
-    connection.autocommit = True
-    cursor = connection.cursor()
-    cursor.execute('select pg_promote(true, %s)', (_promote_timeout,))
-    row:'any_' = cursor.fetchone()
-    is_promoted = row[0]
-    connection.close()
-
-    if not is_promoted:
-        raise Exception(f'Container {database.primary.container_name} was not promoted')
-
-    database.is_promoted = False
-    _ = proxy_command(database, f'upstream/{_proxy_host}/{database.primary.port}')
-
-# ################################################################################################################################
-
-def switch_primary(database:'ReplicatedDatabase') -> 'float':
-    """ Ends the current primary at once, promotes its standby, repoints the proxy at it and rebuilds the ended server
-    as the standby of the new primary. A failover is followed by a failback at the next call. Returns how long
-    the promotion took, in seconds. The managed modes, whose endpoint follows DNS, are not supported.
-    """
-    start = time.monotonic()
-
-    # The original standby is the primary now, so the original primary is promoted back ..
-    if database.is_promoted:
-        _ = subprocess.run(['docker', 'kill', database.standby_container], check=True, capture_output=True)
-        _promote_original_primary(database)
-
-    # .. or the original primary is the primary, so its standby is promoted ..
-    else:
-        kill_primary(database)
-        _ = promote_standby(database)
-
-    promote_seconds = time.monotonic() - start
-
-    # .. the new primary commits on its own until it has a standby again ..
-    if database.is_sync:
-        _make_asynchronous(database)
-
-    # .. which is built from a base backup of it in place of the server that ended.
-    if database.is_promoted:
-        _rebuild_primary_as_standby(database)
-    else:
-        _rebuild_standby(database)
-
-    _wait_until_streaming(database, 'async')
-
-    if database.is_sync:
-        _make_synchronous(database)
-
-    return promote_seconds
 
 # ################################################################################################################################
 
@@ -604,10 +514,13 @@ def connect_active(database:'ReplicatedDatabase') -> 'any_':
 def stop_replicated_database(database:'ReplicatedDatabase') -> 'None':
     """ Stops the proxy and removes the standby, the primary and their data directories.
     """
+    stop_database_threads()
+
     database.proxy_process.kill()
     _ = database.proxy_process.wait()
 
-    _ = subprocess.run(['docker', 'rm', '-f', database.standby_container], capture_output=True, check=False)
+    report(f'Removing the standby {database.standby_container}')
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', database.standby_container], capture_output=True, check=False)
     stop_pubsub_database(database.primary)
 
 # ################################################################################################################################

@@ -393,7 +393,7 @@ input[type="button"]:focus:not(:active) {
 }
 
 /* The channel select is always on screen and keeps a constant width
-   no matter how many options it holds, so channels loading in
+   no matter how many options it contains, so channels loading in
    never changes anything about the row */
 #invoke-mode-select {
     width: 170px;

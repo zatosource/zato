@@ -28,10 +28,13 @@ sys.path.insert(0, os.path.join(_tests_directory, 'zato-common', 'soap', 'lib'))
 sys.path.insert(0, os.path.join(_tests_directory, 'zato-dashboard', 'playwright_', 'lib'))
 sys.path.insert(0, _this_directory)
 
+# Zato
+from zato.common.test.reservation import reserve_container_name
+
 # local
 from local_docker import deploy_service_file, get_bridge_gateway
 from zato_container import build_image, remove_container, start_container, wait_until_started
-from _outconn_tls import Container_Material_Root, Container_Name, LocalContainer, Service_File_Path, \
+from _outconn_tls import Container_Material_Root, Container_Prefix, LocalContainer, Service_File_Path, \
     wait_for_tls_material_listener
 
 # ################################################################################################################################
@@ -51,24 +54,28 @@ def local_container() -> 'any_':
     """
     host_material_root = tempfile.mkdtemp(prefix='zato-outconn-tls-')
 
+    container = reserve_container_name(Container_Prefix)
+    container_name = container.name
+
     build_image()
-    start_container(Container_Name, {host_material_root: Container_Material_Root})
+    start_container(container_name, {host_material_root: Container_Material_Root})
 
     try:
-        wait_until_started(Container_Name)
+        wait_until_started(container_name)
 
         out = LocalContainer()
-        out.name = Container_Name
-        out.gateway = get_bridge_gateway(Container_Name)
+        out.name = container_name
+        out.gateway = get_bridge_gateway(container_name)
         out.host_material_root = host_material_root
 
         wait_for_tls_material_listener(out)
-        deploy_service_file(Service_File_Path, Container_Name)
+        deploy_service_file(Service_File_Path, container_name)
 
         yield out
 
     finally:
-        remove_container(Container_Name)
+        remove_container(container_name)
+        container.release()
         shutil.rmtree(host_material_root, ignore_errors=True)
 
 # ################################################################################################################################

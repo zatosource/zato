@@ -17,7 +17,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# HL7 v2 marks a value as explicitly deleted with two double quotes - such a value carries no data.
+# HL7 v2 marks a value as explicitly deleted with two double quotes - such a value contains no data.
 Explicit_Null = '""'
 
 # ################################################################################################################################
@@ -51,7 +51,7 @@ class SegmentAccessor:
         if index >= field_count:
             return []
 
-        # Repetitions that carry no data at all are of no interest to any mapper.
+        # Repetitions that contain no data at all are of no interest to any mapper.
         out:'anylist' = []
 
         for repetition in self._fields[index]:
@@ -96,7 +96,7 @@ class SegmentAccessor:
 # ################################################################################################################################
 
     def populated_positions(self) -> 'intset':
-        """ Returns the 1-based positions of all the fields that carry any data.
+        """ Returns the 1-based positions of all the fields that contain any data.
         """
         out:'intset' = set()
 
@@ -173,7 +173,7 @@ def serialize_component(repetition:'anylist', position:'int') -> 'str':
 # ################################################################################################################################
 
 def populated_components(repetition:'anylist') -> 'intset':
-    """ Returns the 1-based positions of all the components of a repetition that carry any data.
+    """ Returns the 1-based positions of all the components of a repetition that contain any data.
     """
 
     # Our response to produce
@@ -192,7 +192,7 @@ def populated_components(repetition:'anylist') -> 'intset':
 # ################################################################################################################################
 
 def _repetition_has_data(repetition:'anylist') -> 'bool':
-    """ Tells whether any component of a repetition carries a non-empty subcomponent.
+    """ Tells whether any component of a repetition has a non-empty subcomponent.
     An explicit null - two double quotes - is a deletion marker, not data.
     """
     # Our response to produce

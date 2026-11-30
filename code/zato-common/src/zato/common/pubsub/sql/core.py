@@ -15,22 +15,26 @@ from time import monotonic
 from gevent import sleep
 from gevent.event import Event
 
-# SQLAlchemy
-from sqlalchemy import bindparam
-
 # Zato
 from zato.common.api import HTTP_SOAP
-from zato.common.audit_log.api import AuditEvent, AuditOutcome, AuditSource
-from zato.common.db_env.common import Type_PostgreSQL, Type_SQLite
+from zato.common.audit_log.api import is_audit_log_enabled
+from zato.common.audit_log.export.state import get_audit_export
 from zato.common.pubsub.sql.clock import get_engine_clock
-from zato.common.pubsub.sql.config import get_pubsub_db_type, get_pubsub_engine
-from zato.common.pubsub.sql.generation import take_over
-from zato.common.pubsub.sql.payload_cache import Max_Payload_Cache_Size, PayloadCache
-from zato.common.pubsub.sql.schema import delivery_table
-from zato.common.pubsub.sql.writes import drop_payloads, new_pending_ack, PubSubWriter
+from zato.common.db_env.database import get_database_engine
+from zato.common.pubsub.sql.fast_path import FastPath
+from zato.common.pubsub.sql.generation import follow_takeover, get_fork_takeover, take_over
+from zato.common.pubsub.sql.payload_cache import Max_Payload_Cache_Size, PayloadCache, PayloadEpoch
+from zato.common.pubsub.sql.payloads import drop_payloads, from_base64, needs_base64, to_base64
+from zato.common.pubsub.sql.pending import new_pending_ack, new_pending_attempts
+from zato.common.pubsub.sql.pulled_messages import new_pulled_message_builder
+from zato.common.pubsub.sql.writes import PubSubWriter
 from zato.common.typing_ import cast_
 from zato.common.util.memory_trim import start_memory_trimmer
 from zato.common.util.time_ import datetime_to_ms
+from zato.common.worker_slot import is_first_start
+
+# Zato - Rust
+from zato_common_core.zato_common_core import SubscriptionList
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -40,9 +44,9 @@ if 0:
     from zato.common.audit_log.api import AuditLog
     from zato.common.crypto.api import CryptoManager
     from zato.common.pubsub.sql.clock import DatabaseClock
-    from zato.common.pubsub.sql.generation import GenerationGuard
-    from zato.common.pubsub.sql.writes import PendingAck
-    from zato.common.typing_ import any_, anydict, intlist, intlistnone, strlist, strset
+    from zato.common.db_env.fence import GenerationGuard
+    from zato.common.pubsub.sql.pending import PendingAck, PendingLease
+    from zato.common.typing_ import any_, anydict, anylist, anytuple, intlist, intlistnone, intset, strlist, strset
 
     # Dummy assignments to satisfy type checkers
     AuditLog = AuditLog
@@ -64,19 +68,9 @@ logger = getLogger(__name__)
 
 _retry = HTTP_SOAP.Retry
 
-# How long back-to-back SQLite calls may hold the event loop before the backend
+# How long back-to-back database calls may hold the event loop before the backend
 # yields it, in seconds - see _yield_after_write.
 _yield_interval_seconds = 0.005
-
-# The object of the audit event that records a takeover of the pub/sub database.
-_takeover_object_name = 'pubsub-database'
-
-# What records one push attempt of a delivery row and returns its number.
-_record_attempt_statement = delivery_table.update()
-_record_attempt_statement = _record_attempt_statement.where(delivery_table.c.id == bindparam('attempt_delivery_id'))
-_record_attempt_statement = _record_attempt_statement.values(attempt=delivery_table.c.attempt + 1)
-_record_attempt_statement = _record_attempt_statement.returning(delivery_table.c.attempt)
-
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -89,13 +83,29 @@ class SQLBackendCore:
     def __init__(
         self,
         *,
-        audit_log:'AuditLog | None' = None,
+        audit_log:'AuditLog',
         crypto_manager:'CryptoManager | None' = None,
         encrypt_at_rest:'bool' = False,
+        subscription_list:'SubscriptionList | None' = None,
+        inactive_topics:'strset | None' = None,
         ) -> 'None':
 
-        # The audit log is injected by the server and is None in backend-only tests.
+        # The audit log that records the operations of the backend in their transactions
         self.audit_log = audit_log
+
+        # The subscriber and topic pairs of the configuration database, which publications and fetches read. A backend outside of a server
+        # has a list that startup never builds, so its publications use the rows of the pub/sub database as they are.
+        if subscription_list is None:
+            subscription_list = SubscriptionList()
+
+        self.subscription_list:'SubscriptionList' = subscription_list
+
+        # The names of the topics of the configuration database that are inactive.
+        # Topics outside the configuration database are never among them.
+        if inactive_topics is None:
+            inactive_topics = set()
+
+        self.inactive_topics = inactive_topics
 
         # Payloads are encrypted before insert and decrypted after select when configured.
         self.crypto_manager = crypto_manager
@@ -108,23 +118,36 @@ class SQLBackendCore:
         # Names of topics whose message payloads leave with the audit export
         self.audit_payload_topics:'strset' = set()
 
+        # Builds the messages that pulls hand out from their leased rows, reading the two sets above on every pull.
+        self._pulled_messages = new_pulled_message_builder(self.audit_disabled_topics, self.audit_payload_topics)
+
         # One wake-up event per subscriber - publish sets them and blocking fetches wait on them.
         self._sub_events:'sub_event_dict' = {}
 
         # When _yield_after_write last let the event loop run.
         self._last_yield = monotonic()
 
-        # Publications and acknowledgements of concurrent callers share their commits.
-        self._writer = PubSubWriter()
-
-        # The generation that this server raised on PostgreSQL, if it took over the database.
+        # The generation that this server raised when it took over the database.
         self.generation_guard:'GenerationGuard | None' = None
 
         # The engine of the pub/sub database, resolved on first access.
         self._engine:'Engine | None' = None
 
         # The payloads of the messages that push delivery read most recently.
-        self.payload_cache = PayloadCache(Max_Payload_Cache_Size)
+        self.payload_cache = PayloadCache(Max_Payload_Cache_Size, PayloadEpoch())
+
+        # The waiting pulls and the idle push greenlets that publications hand their messages over to.
+        self.fast_path = FastPath(
+            subscription_list=subscription_list,
+            payload_cache=self.payload_cache,
+            get_sub_event=self.get_sub_event,
+            on_leased=self._on_leased,
+            build_message=self._build_message_from_row,
+            load_payload=self._load_payload_from_row,
+        )
+
+        # Publications and acknowledgements of concurrent callers share their commits, with their audit events.
+        self._writer = PubSubWriter(audit_log, subscription_list, self.fast_path)
 
         # The memory that a burst of publications and deliveries freed returns to the operating system.
         start_memory_trimmer()
@@ -133,13 +156,13 @@ class SQLBackendCore:
 
     @property
     def engine(self) -> 'Engine':
-        """ The engine of the pub/sub database that the Zato_PubSub_DB_* variables select, resolved on first access.
+        """ The engine of the Zato database that the Zato_Database_* variables select, resolved on first access.
         Every transaction of this backend runs on the one engine that its generation guard is installed on.
         """
         out = self._engine
 
         if out is None:
-            out = get_pubsub_engine()
+            out = get_database_engine()
             self._engine = out
 
         return out
@@ -158,25 +181,26 @@ class SQLBackendCore:
 # ################################################################################################################################
 
     def take_over(self) -> 'None':
-        """ Makes this server the active one on PostgreSQL, whose database a standby server may take over,
-        and guards each subsequent transaction with the generation raised. A SQLite file has only one server.
+        """ Makes this server the active one of its database, which a standby server may take over,
+        and guards each subsequent transaction with the generation raised. A process that an arbiter started follows
+        the takeover that its arbiter ran before the fork. The takeover is recorded in the audit log once per server start,
+        in the transaction that raises the generation.
         """
-        if get_pubsub_db_type() == Type_PostgreSQL:
-            generation_guard = take_over(get_pubsub_engine)
-            self.generation_guard = generation_guard
+        # A worker guards its engine with the generation of its arbiter and never raises it itself ..
+        if fork_guard := get_fork_takeover():
+            generation_guard = follow_takeover(self.engine, fork_guard)
 
-            # Each generation is one higher than the one it replaces, which the audit log records with the takeover.
-            if self.audit_log:
-                generation = generation_guard.generation
-                previous_generation = generation - 1
+        # .. while a server with no arbiter raises it, recording the takeover in its audit log.
+        else:
+            generation_guard = take_over(get_database_engine, self.audit_log.server_name)
 
-                attrs = {
-                    'previous_generation': f'{previous_generation}',
-                    'generation': f'{generation}',
-                }
+        self.generation_guard = generation_guard
 
-                self.audit_log.insert(AuditSource.PubSub, AuditEvent.Takeover, _takeover_object_name,
-                    outcome=AuditOutcome.OK, attrs=attrs)
+        # The recorded takeover leaves with the audit export once per server start.
+        if is_first_start():
+            if takeover_event_id := generation_guard.takeover_event_id:
+                if export := get_audit_export():
+                    export.emit_row(self.engine, takeover_event_id)
 
 # ################################################################################################################################
 
@@ -251,34 +275,40 @@ class SQLBackendCore:
 # ################################################################################################################################
 
     def notify_sub_keys(self, sub_keys:'strlist') -> 'None':
-        """ Wakes up the blocking fetches of all the given subscribers.
+        """ Wakes up the blocking fetches and the waiting pulls of all the given subscribers.
         """
         for sub_key in sub_keys:
             event = self.get_sub_event(sub_key)
             event.set()
 
+        self.fast_path.notify(sub_keys)
+
+# ################################################################################################################################
+
+    def _on_leased(self, lease:'PendingLease') -> 'None':
+        """ Builds the messages of the rows that a pull leased and the audit events of their reception,
+        in the transaction that leases them, so that a reception is recorded if and only if its lease is committed.
+        """
+        # The receptions are recorded only while the audit log is on ..
+        if is_audit_log_enabled():
+            audit_log = self.audit_log
+        else:
+            audit_log = None
+
+        # .. and each leased row becomes its message and the audit event of its reception.
+        self._pulled_messages.build(lease, audit_log, self.crypto_manager)
+
 # ################################################################################################################################
 
     def _yield_after_write(self) -> 'None':
-        """ Lets other greenlets run after a write transaction. SQLite calls block
-        the calling thread, so the backend yields once per interval.
+        """ Lets other greenlets run after a write transaction or after one batch of an administrative operation,
+        once per interval.
         """
         now = monotonic()
 
         if now - self._last_yield >= _yield_interval_seconds:
             self._last_yield = now
             sleep(0)
-
-# ################################################################################################################################
-
-    def _yield_after_batch(self, batch_seconds:'float') -> 'None':
-        """ Lets other greenlets run after one batch of an administrative operation. SQLite has a single writer,
-        so on SQLite the pause lasts as long as the batch did and publications obtain at least half of the write time.
-        """
-        if self.engine.dialect.name == Type_SQLite:
-            sleep(batch_seconds)
-        else:
-            self._yield_after_write()
 
 # ################################################################################################################################
 
@@ -302,9 +332,29 @@ class SQLBackendCore:
 
 # ################################################################################################################################
 
+    def _store_payload(self, data:'str') -> 'anytuple':
+        """ Returns the form in which a payload is written to the database, whether it is encrypted at rest
+        and whether it is stored as Base64.
+        """
+        # A payload encrypted at rest is stored as its token, which contains no NUL character ..
+        if self.encrypt_at_rest:
+            out = self._encrypt_payload(data), True, False
+
+        # .. one holding a NUL character, which text cannot hold, is stored as Base64 ..
+        elif needs_base64(data):
+            out = to_base64(data), False, True
+
+        # .. and any other one is stored as it is.
+        else:
+            out = data, False, False
+
+        return out
+
+# ################################################################################################################################
+
     def _load_payload_from_row(self, row:'any_') -> 'str':
-        """ Returns the payload of one message row, decrypted if it was encrypted at rest.
-        A missing payload reads as ''.
+        """ Returns the payload of one message row, decrypted if it was encrypted at rest
+        and decoded if it was stored as Base64. A missing payload reads as ''.
         """
         payload = row.payload
 
@@ -312,6 +362,8 @@ class SQLBackendCore:
             out = ''
         elif row.payload_encrypted:
             out = self._decrypt_payload(payload)
+        elif row.payload_base64:
+            out = from_base64(payload)
         else:
             out = payload
 
@@ -440,27 +492,36 @@ class SQLBackendCore:
 
     def record_attempt(self, message:'anydict') -> 'bool':
         """ Records the next push attempt of a fetched message before its request is sent and stores its number
-        in the message. On PostgreSQL, the attempt is committed in a transaction of its own, which confirms
-        the generation of this server first, so a server that was replaced sends nothing. On SQLite, which only
-        one server uses, the attempts are counted in memory. Returns False when the message has left
-        the subscriber's queue in the meantime.
+        in the message. The attempt is committed through the writer, in a commit that confirms
+        the generation of this server first, so a server that was replaced sends nothing. Returns False when the message
+        has left the subscriber's queue in the meantime.
         """
-        engine = self.engine
+        delivery_ids = self.record_attempts([message])
 
-        if engine.dialect.name == Type_SQLite:
-            message['delivery_attempt'] += 1
-            return True
+        out = message['delivery_id'] in delivery_ids
+        return out
 
-        parameters = {'attempt_delivery_id': message['delivery_id']}
+# ################################################################################################################################
 
-        with engine.begin() as connection:
-            attempt = connection.execute(_record_attempt_statement, parameters).scalar()
+    def record_attempts(self, messages:'anylist') -> 'intset':
+        """ Records the next push attempt of each message of a batch, in one commit of the writer,
+        under the same terms as record_attempt. Returns the delivery IDs of the messages still in the subscriber's queue.
+        """
+        out:'intset' = set()
 
-        if attempt is None:
-            out = False
-        else:
-            message['delivery_attempt'] = attempt
-            out = True
+        message_by_delivery_id:'anydict' = {}
+
+        for message in messages:
+            message_by_delivery_id[message['delivery_id']] = message
+
+        delivery_ids = list(message_by_delivery_id)
+
+        pending = new_pending_attempts(delivery_ids)
+        self._writer.record_attempts(pending)
+
+        for delivery_id, attempt in pending.attempts.items():
+            message_by_delivery_id[delivery_id]['delivery_attempt'] = attempt
+            out.add(delivery_id)
 
         return out
 

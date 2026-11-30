@@ -30,7 +30,7 @@ if 0:
 # Type aliases
 dictnone = 'stranydict | None'
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 # SCH-6 and ARQ-6, the event reason, are preserved as-is.
 _SCH_Handled = frozenset({1, 2, 7, 8, 9, 10, 11, 12, 16, 20, 25})
 _ARQ_Handled = frozenset({1, 2, 7, 8, 9, 10, 11, 15})
@@ -42,7 +42,7 @@ _AIP_Handled = frozenset({1, 2, 3, 4})
 # Which TQ1 field positions the appointment timing consumes - anything else is preserved as an extension.
 _TQ1_Appointment_Handled = frozenset({1, 6, 7, 8})
 
-# Which components of the TQ1-6 duration quantity carry the amount and its units
+# Which components of the TQ1-6 duration quantity contain the amount and its units
 _TQ1_Duration_Amount_Component = 1
 _TQ1_Duration_Units_Component  = 2
 
@@ -50,12 +50,12 @@ _TQ1_Duration_Units_Component  = 2
 _Enterer_Role_System = 'http://terminology.hl7.org/CodeSystem/provenance-participant-type'
 _Enterer_Role_Code   = 'enterer'
 
-# Which components of the SCH-11 timing quantity carry the start and end times
+# Which components of the SCH-11 timing quantity contain the start and end times
 _SCH_Timing_Start_Component = 4
 _SCH_Timing_End_Component   = 5
 _SCH_Timing_Consumed        = frozenset({_SCH_Timing_Start_Component, _SCH_Timing_End_Component})
 
-# Which components of the ARQ-11 requested range carry the start and end times
+# Which components of the ARQ-11 requested range contain the start and end times
 _ARQ_Range_Start_Component = 1
 _ARQ_Range_End_Component   = 2
 _ARQ_Range_Consumed        = frozenset({_ARQ_Range_Start_Component, _ARQ_Range_End_Component})
@@ -166,7 +166,7 @@ def map_sch(accessor:'SegmentAccessor', context:'ConversionContext', participant
             units_value = accessor.serialize(10)
             preserve_value(out, context, 'SCH', 10, units_value)
 
-    # .. the timing quantity carries the start and end times, whatever else it carries stays preserved whole ..
+    # .. the timing quantity contains the start and end times, whatever else it contains stays preserved whole ..
     start_value = accessor.component(11, _SCH_Timing_Start_Component)
     start_time = context.datetime(start_value, 'SCH', 11)
 
@@ -249,8 +249,8 @@ def map_arq(accessor:'SegmentAccessor', context:'ConversionContext', participant
             units_value = accessor.serialize(10)
             preserve_value(out, context, 'ARQ', 10, units_value)
 
-    # .. the requested date/time range carries the start and end times,
-    # whatever else it carries stays preserved whole ..
+    # .. the requested date/time range contains the start and end times,
+    # whatever else it contains stays preserved whole ..
     start_value = accessor.component(11, _ARQ_Range_Start_Component)
     start_time = context.datetime(start_value, 'ARQ', 11)
 

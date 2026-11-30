@@ -34,7 +34,8 @@ import yaml  # noqa: E402
 import requests  # noqa: E402
 
 # Zato
-from env_helper import create_environment, delete_environment  # noqa: E402
+from zato.common.test.enmasse_.env_helper import create_environment, delete_environment, get_worker_reload_counts, \
+    wait_for_worker_reload  # noqa: E402
 from zato.cli.enmasse.client import get_server_client, get_session_from_server_dir  # noqa: E402
 from zato.cli.enmasse.util.secrets import is_encrypted, Secret_Prefixes  # noqa: E402
 from zato.common.api import GENERIC  # noqa: E402
@@ -42,7 +43,7 @@ from zato.common.crypto.api import CryptoManager  # noqa: E402
 from zato.common.odb.model import APIKeySecurity, GenericConn, HTTPBasicAuth, OAuth, SQLConnectionPool  # noqa: E402
 from zato.common.typing_ import cast_  # noqa: E402
 from zato.common.util.open_ import open_w  # noqa: E402
-from zato.common.util.tcp import get_free_port  # noqa: E402
+from zato.common.test.reservation import find_free_port  # noqa: E402
 from zato.server.service.internal import Listing_Secret_Keys  # noqa: E402
 from zato.server.service.internal.generic.connection import never_returned_keys  # noqa: E402
 
@@ -50,7 +51,7 @@ from zato.server.service.internal.generic.connection import never_returned_keys 
 # ################################################################################################################################
 
 if 0:
-    from env_helper import TestEnvironment
+    from zato.common.test.enmasse_.env_helper import TestEnvironment
     from zato.client import ZatoClient
     from zato.common.typing_ import any_, anydict, anylist, stranydict, strlist
     TestEnvironment = TestEnvironment
@@ -198,6 +199,9 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
             '--verbose', '--missing-wait-time', '1', '--import', '--input', import_path,
         ]
 
+        # The import returns once the config process has reloaded, so the loads of the workers are counted before it ..
+        reload_counts = get_worker_reload_counts(self.environment.server_dir)
+
         try:
             result = subprocess.run(args, capture_output=True, text=True, timeout=ModuleCtx.Enmasse_Timeout)
         finally:
@@ -205,6 +209,9 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
 
         if result.returncode != 0:
             self.fail(f'enmasse failed (exit {result.returncode}):\nstdout: {result.stdout}\nstderr: {result.stderr}')
+
+        # .. and the requests that follow reach workers that have loaded the import too.
+        wait_for_worker_reload(self.environment.server_dir, reload_counts)
 
 # ################################################################################################################################
 
@@ -244,7 +251,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
 
     def _assert_listing_hides(self, service_names:'tuple', request:'anydict', secret_keys:'tuple', *secrets:'str') -> 'None':
         """ Asserts that none of the listing services returns any of the secrets, nor any key a secret is kept under -
-        a listing carries no password in any form, encrypted or not.
+        a listing contains no password in any form, encrypted or not.
         """
         for service_name in service_names:
             response = self.client.invoke(service_name, request)
@@ -524,7 +531,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
 
         # None of these hosts exists - the ports are free ones, so nothing listens on them
         host = '127.0.0.1'
-        amqp_address = f'amqp://{host}:{get_free_port()}//'
+        amqp_address = f'amqp://{host}:{find_free_port()}//'
 
         out:'stranydict' = {
             'security': [
@@ -565,7 +572,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
                 'name': prefix + 'sql',
                 'type': 'mysql',
                 'host': host,
-                'port': get_free_port(),
+                'port': find_free_port(),
                 'db_name': 'enmasse_listing',
                 'username': prefix + 'sql.user',
                 'password': _password(),
@@ -573,21 +580,21 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
             'email_smtp': [{
                 'name': prefix + 'smtp',
                 'host': host,
-                'port': get_free_port(),
+                'port': find_free_port(),
                 'username': prefix + 'smtp.user',
                 'password': _password(),
             }],
             'email_imap': [{
                 'name': prefix + 'imap',
                 'host': host,
-                'port': get_free_port(),
+                'port': find_free_port(),
                 'username': prefix + 'imap.user',
                 'password': _password(),
             }],
             'odoo': [{
                 'name': prefix + 'odoo',
                 'host': host,
-                'port': get_free_port(),
+                'port': find_free_port(),
                 'user': prefix + 'odoo.user',
                 'password': _password(),
                 'database': 'enmasse_listing',
@@ -718,7 +725,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
         pg_container = ModuleCtx.SQL_Container_Prefix + 'postgresql'
         pg_server = start_postgresql(
             container_name=pg_container,
-            port=get_free_port(),
+            port=find_free_port(),
             username=ModuleCtx.SQL_Username,
             password=ModuleCtx.Password_A,
             db_name=ModuleCtx.SQL_DB_Name,
@@ -738,7 +745,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
         mysql_container = ModuleCtx.SQL_Container_Prefix + 'mysql'
         mysql_server = start_mysql(
             container_name=mysql_container,
-            port=get_free_port(),
+            port=find_free_port(),
             username=ModuleCtx.SQL_Username,
             password=ModuleCtx.Password_A,
             db_name=ModuleCtx.SQL_DB_Name,
@@ -930,7 +937,7 @@ class EnmasseSecretRotationLiveTestCase(TestCase):
 
         server = start_mongodb(
             container_name=ModuleCtx.MongoDB_Container_Name,
-            port=get_free_port(),
+            port=find_free_port(),
             username=ModuleCtx.MongoDB_Username,
             password=ModuleCtx.Password_A,
             needs_tls=False,

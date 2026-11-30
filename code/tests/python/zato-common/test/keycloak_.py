@@ -7,28 +7,37 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import shutil
 import subprocess
 import time
+from functools import cache
 from http.client import CONFLICT, CREATED, NO_CONTENT, OK
 from json import dumps
 
 # Requests
 import requests
 
+# Zato
+from zato.common.test.reservation import hold_run_name, PortInUse, run_container, setup_lock, start_on_reserved_port
+from zato.common.test.resources import get_published_port
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, stranydict, strlist, strnone
+    from zato.common.test.reservation import PortReservation
+    from zato.common.typing_ import any_, intnone, stranydict, strlist, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Docker details of the Keycloak instance the live tests run against
-Keycloak_Image          = 'quay.io/keycloak/keycloak:26.4'
-Keycloak_Container_Name = 'zato-test-keycloak'
-Keycloak_Port           = 8480
-Keycloak_Base_URL       = f'http://localhost:{Keycloak_Port}'
+# Docker details of the Keycloak instance the live tests run against - one container per run
+Keycloak_Image            = 'quay.io/keycloak/keycloak:26.4'
+Keycloak_Container_Prefix = 'zato-test-keycloak'
+Keycloak_Port_Purpose     = 'Keycloak HTTP'
+
+# The address that the configuration of a server refers to when Docker is not available to run Keycloak
+Keycloak_Default_Base_URL = 'http://localhost:8080'
 
 # Bootstrap admin credentials for the dev-mode container
 Keycloak_Admin_Username = 'admin'
@@ -42,24 +51,24 @@ Realm_Other = 'zato-test-other'
 Audience_Main  = 'zato-test-audience'
 Audience_Other = 'zato-other-audience'
 
-# The claim the test clients carry and its per-client values
+# The claim the test clients have and its per-client values
 Claim_Department      = 'department'
 Department_Accounting = 'Accounting'
 Department_Sales      = 'Sales'
 
-# A client whose tokens carry the main audience and the Accounting department claim
+# A client whose tokens contain the main audience and the Accounting department claim
 Client_Accounting = 'zato-test-accounting'
 Secret_Accounting = 'zato-test-secret-accounting'
 
-# A client whose tokens carry the main audience and the Sales department claim
+# A client whose tokens contain the main audience and the Sales department claim
 Client_Sales = 'zato-test-sales'
 Secret_Sales = 'zato-test-secret-sales'
 
-# A client whose tokens carry a different audience
+# A client whose tokens contain a different audience
 Client_Wrong_Audience = 'zato-test-wrong-audience'
 Secret_Wrong_Audience = 'zato-test-secret-wrong-audience'
 
-# A client whose tokens carry the main audience but no department claim at all
+# A client whose tokens contain the main audience but no department claim at all
 Client_No_Department = 'zato-test-no-department'
 Secret_No_Department = 'zato-test-secret-no-department'
 
@@ -107,11 +116,16 @@ _readiness_poll_interval = 1.0
 # Timeout for docker commands, in seconds
 _docker_timeout = 120
 
+# The port Keycloak listens on inside its container
+_keycloak_internal_port = 8080
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 def get_issuer(realm:'str'=Realm_Main) -> 'str':
-    out = f'{Keycloak_Base_URL}/realms/{realm}'
+    base_url = get_base_url()
+
+    out = f'{base_url}/realms/{realm}'
     return out
 
 # ################################################################################################################################
@@ -143,40 +157,139 @@ def _run_docker(arguments:'strlist') -> 'any_':
 
 # ################################################################################################################################
 
-def _ensure_container_running() -> 'None':
-    """ Starts the Keycloak container, creating it first if it does not exist at all.
+def _is_docker_available() -> 'bool':
+    """ Whether the docker CLI exists and its daemon answers.
     """
-    # Find out whether the container exists and whether it is running ..
-    result = _run_docker(['inspect', '--format', '{{.State.Running}}', Keycloak_Container_Name])
+    if not shutil.which('docker'):
+        return False
 
-    # .. a non-zero exit code means there is no such container, so create it ..
-    if result.returncode != 0:
-        result = _run_docker([
-            'run', '-d',
-            '--name', Keycloak_Container_Name,
-            '-p', f'{Keycloak_Port}:8080',
+    result = _run_docker(['info'])
+
+    out = result.returncode == 0
+    return out
+
+# ################################################################################################################################
+
+@cache
+def _get_container_name() -> 'str':
+    """ Returns the name of the Keycloak container that every process of one run of make shares.
+    """
+    out = hold_run_name(Keycloak_Container_Prefix)
+    return out
+
+# ################################################################################################################################
+
+def _get_running_port(container_name:'str') -> 'intnone':
+    """ Returns the host port of the Keycloak container if it runs and the host can reach it.
+    Any other container of the name is removed and None is returned.
+    """
+
+    # Our response to produce
+    out = None
+
+    # Find out whether the container exists and whether it is running ..
+    result = _run_docker(['inspect', '--format', '{{.State.Running}}', container_name])
+
+    if result.returncode == 0:
+
+        is_running = result.stdout.strip() == 'true'
+
+        # .. a container that runs is kept if it publishes its port on the host ..
+        if is_running:
+            port_result = _run_docker(['port', container_name, f'{_keycloak_internal_port}/tcp'])
+
+            if port_result.returncode == 0:
+                if port_result.stdout.strip():
+                    out = get_published_port(container_name, _keycloak_internal_port)
+
+        # .. and any other one is replaced.
+        if not out:
+            result = _run_docker(['rm', '--force', '--volumes', container_name])
+
+            if result.returncode != 0:
+                raise Exception(f'Could not remove Keycloak -> {result.stderr}')
+
+    return out
+
+# ################################################################################################################################
+
+def _create_container(container_name:'str') -> 'PortReservation':
+    """ Creates the Keycloak container on a reserved host port and returns the reservation of the port.
+    """
+    def start(port:'int') -> 'None':
+        """ Creates the container with its HTTP listener published on the port.
+        """
+        command = [
+            'docker', 'run', '-d',
+            '--name', container_name,
+            '-p', f'{port}:{_keycloak_internal_port}',
             '-e', f'KC_BOOTSTRAP_ADMIN_USERNAME={Keycloak_Admin_Username}',
             '-e', f'KC_BOOTSTRAP_ADMIN_PASSWORD={Keycloak_Admin_Password}',
             Keycloak_Image,
             'start-dev',
-        ])
+        ]
 
-        if result.returncode != 0:
-            raise Exception(f'Could not start Keycloak -> {result.stderr}')
+        # Docker creates the container before it sets its networking up, so a container whose port is taken
+        # is removed, which lets the next attempt use the same name.
+        try:
+            run_container(command)
+        except PortInUse:
+            _ = _run_docker(['rm', '--force', '--volumes', container_name])
+            raise
 
-    # .. an existing but stopped container only needs to be started again.
-    elif result.stdout.strip() != 'true':
-        result = _run_docker(['start', Keycloak_Container_Name])
+    reserved = start_on_reserved_port(Keycloak_Port_Purpose, start)
 
-        if result.returncode != 0:
-            raise Exception(f'Could not restart Keycloak -> {result.stderr}')
+    out = reserved.reservation
+    return out
 
 # ################################################################################################################################
 
-def _wait_until_ready() -> 'None':
+def _ensure_container_running() -> 'str':
+    """ Makes sure the Keycloak container of this run is running and answering, creating it when it does not run
+    or the host cannot reach it, and returns the address the host reaches it under.
+    """
+    container_name = _get_container_name()
+
+    # The processes of the run that find the container missing at the same time create it one at a time,
+    # so that the first one creates it and the others reuse it.
+    with setup_lock(container_name):
+
+        # A container that runs and is reachable is reused ..
+        if port := _get_running_port(container_name):
+            out = f'http://localhost:{port}'
+            _wait_until_ready(out)
+
+        # .. otherwise a new one is created, and once it answers, Docker has bound its port,
+        # which the container keeps after this process exits.
+        else:
+            reservation = _create_container(container_name)
+            out = f'http://localhost:{reservation.port}'
+            _wait_until_ready(out)
+            reservation.release()
+
+    return out
+
+# ################################################################################################################################
+
+@cache
+def get_base_url() -> 'str':
+    """ Returns the address of the Keycloak container of this run, starting the container when it does not run yet,
+    because the configuration of a server refers to Keycloak before the tests that use it provision it.
+    When Docker is not available, the default address is returned.
+    """
+    if _is_docker_available():
+        out = _ensure_container_running()
+    else:
+        out = Keycloak_Default_Base_URL
+
+    return out
+
+# ################################################################################################################################
+
+def _wait_until_ready(base_url:'str') -> 'None':
     """ Polls the master realm endpoint until Keycloak responds or the timeout expires.
     """
-    readiness_url = f'{Keycloak_Base_URL}/realms/master'
+    readiness_url = f'{base_url}/realms/master'
     deadline = time.monotonic() + _startup_timeout
 
     while time.monotonic() < deadline:
@@ -199,7 +312,8 @@ def _wait_until_ready() -> 'None':
 def _get_admin_token() -> 'str':
     """ Obtains an admin token from the master realm using the bootstrap credentials.
     """
-    token_url = f'{Keycloak_Base_URL}/realms/master/protocol/openid-connect/token'
+    base_url = get_base_url()
+    token_url = f'{base_url}/realms/master/protocol/openid-connect/token'
 
     response = requests.post(token_url, data={
         'grant_type': 'password',
@@ -227,7 +341,8 @@ def _admin_headers(admin_token:'str') -> 'stranydict':
 def _ensure_realm(admin_token:'str', realm:'str') -> 'None':
     """ Creates a realm, ignoring the conflict if it already exists.
     """
-    realms_url = f'{Keycloak_Base_URL}/admin/realms'
+    base_url = get_base_url()
+    realms_url = f'{base_url}/admin/realms'
     headers = _admin_headers(admin_token)
 
     response = requests.post(realms_url, json={
@@ -244,7 +359,8 @@ def _ensure_realm(admin_token:'str', realm:'str') -> 'None':
 def _get_client_internal_id(admin_token:'str', realm:'str', client_id:'str') -> 'strnone':
     """ Returns the internal ID of a client, or None if there is no such client.
     """
-    clients_url = f'{Keycloak_Base_URL}/admin/realms/{realm}/clients'
+    base_url = get_base_url()
+    clients_url = f'{base_url}/admin/realms/{realm}/clients'
     headers = _admin_headers(admin_token)
 
     response = requests.get(clients_url, params={'clientId': client_id}, headers=headers, timeout=_http_timeout)
@@ -267,7 +383,8 @@ def _get_client_internal_id(admin_token:'str', realm:'str', client_id:'str') -> 
 def _add_mapper(admin_token:'str', realm:'str', internal_id:'str', mapper:'stranydict') -> 'None':
     """ Adds a protocol mapper to a client, ignoring the conflict if one of that name already exists.
     """
-    mappers_url = f'{Keycloak_Base_URL}/admin/realms/{realm}/clients/{internal_id}/protocol-mappers/models'
+    base_url = get_base_url()
+    mappers_url = f'{base_url}/admin/realms/{realm}/clients/{internal_id}/protocol-mappers/models'
     headers = _admin_headers(admin_token)
 
     response = requests.post(mappers_url, json=mapper, headers=headers, timeout=_http_timeout)
@@ -303,7 +420,8 @@ def _ensure_client(
         if token_lifespan:
             attributes['access.token.lifespan'] = str(token_lifespan)
 
-        clients_url = f'{Keycloak_Base_URL}/admin/realms/{realm}/clients'
+        base_url = get_base_url()
+        clients_url = f'{base_url}/admin/realms/{realm}/clients'
 
         response = requests.post(clients_url, json={
             'clientId': client_id,
@@ -315,7 +433,8 @@ def _ensure_client(
             'attributes': attributes,
         }, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client_id)
@@ -367,7 +486,8 @@ def _ensure_jwt_client(
     that already exists has its keys replaced - each test run signs with freshly generated keys.
     """
     headers = _admin_headers(admin_token)
-    clients_url = f'{Keycloak_Base_URL}/admin/realms/{realm}/clients'
+    base_url = get_base_url()
+    clients_url = f'{base_url}/admin/realms/{realm}/clients'
 
     # Everything that makes the client a signed JWT one lives in these attributes ..
     attributes = {
@@ -402,7 +522,8 @@ def _ensure_jwt_client(
     else:
         response = requests.post(clients_url, json=representation, headers=headers, timeout=_http_timeout)
 
-        if response.status_code != CREATED:
+        # A conflict means that another process of the run created the same client in the meantime
+        if response.status_code not in (CREATED, CONFLICT):
             raise Exception(f'Could not create client `{client_id}` -> {response.status_code} -> {response.text}')
 
         internal_id = _get_client_internal_id(admin_token, realm, client_id)
@@ -443,7 +564,7 @@ def provision_jwt_client(
 def _provision(admin_token:'str') -> 'None':
     """ Creates the realms and clients the live tests expect. Safe to run repeatedly.
     """
-    # The main realm holds most of the test clients ..
+    # The main realm contains most of the test clients ..
     _ensure_realm(admin_token, Realm_Main)
 
     _ensure_client(admin_token, Realm_Main, Client_Accounting, Secret_Accounting, Audience_Main,
@@ -462,7 +583,7 @@ def _provision(admin_token:'str') -> 'None':
     _ensure_client(admin_token, Realm_Main, Client_Expires_In_Session, Secret_Expires_In_Session, Audience_Main,
         department=Department_Accounting, token_lifespan=In_Session_Token_Lifespan)
 
-    # .. and the second realm exists only so its tokens carry a different issuer.
+    # .. and the second realm exists only so its tokens have a different issuer.
     _ensure_realm(admin_token, Realm_Other)
 
     _ensure_client(admin_token, Realm_Other, Client_Other_Realm, Secret_Other_Realm, Audience_Main)
@@ -474,11 +595,8 @@ def ensure_keycloak() -> 'None':
     """ Brings up a fully provisioned Keycloak - container running, realms and clients in place.
     Safe to call from any number of test suites, all the steps are idempotent.
     """
-    # First, the container itself ..
-    _ensure_container_running()
-
-    # .. then wait for it to accept requests ..
-    _wait_until_ready()
+    # First, the container itself, accepting requests ..
+    _ = get_base_url()
 
     # .. then make sure the realms and clients exist ..
     admin_token = _get_admin_token()
@@ -520,7 +638,8 @@ def rotate_keys(realm:'str'=Realm_Main) -> 'None':
     headers = _admin_headers(admin_token)
 
     # The components API needs the realm's internal ID as the parent ..
-    realm_url = f'{Keycloak_Base_URL}/admin/realms/{realm}'
+    base_url = get_base_url()
+    realm_url = f'{base_url}/admin/realms/{realm}'
     response = requests.get(realm_url, headers=headers, timeout=_http_timeout)
 
     if response.status_code != OK:
@@ -533,7 +652,7 @@ def rotate_keys(realm:'str'=Realm_Main) -> 'None':
     priority = int(time.time())
 
     # .. and a new active RSA key with that priority takes over the signing of new tokens.
-    components_url = f'{Keycloak_Base_URL}/admin/realms/{realm}/components'
+    components_url = f'{base_url}/admin/realms/{realm}/components'
 
     response = requests.post(components_url, json={
         'name': f'rotated-{priority}',

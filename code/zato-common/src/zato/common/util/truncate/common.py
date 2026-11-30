@@ -97,7 +97,7 @@ class ArrayCandidate:
 
 @dataclass(init=False)
 class StringCandidate:
-    """ A string value that graceful trimming may shorten, along with the container that holds it.
+    """ A string value that graceful trimming may shorten, along with the container that contains it.
     """
     path:   str
     parent: any_

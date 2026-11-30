@@ -11,25 +11,26 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # so all callers in a process share one pool.
 
 # stdlib
-import os
+from importlib import import_module
 
 # gevent
 from gevent import get_hub
-from gevent.monkey import get_original, is_module_patched
 
 # SQLAlchemy
 from sqlalchemy import create_engine, text
 from sqlalchemy import event as sa_event
-from sqlalchemy.pool import QueuePool
+from sqlalchemy.engine import Dialect
+from sqlalchemy.pool import NullPool
 
 # Zato
-from zato.common.db_env.common import get_env_values, Type_PostgreSQL, Type_SQLite
+from zato.common.db_env.common import get_env_values
 from zato.common.db_env.connection import build_connect_args_from_values, build_engine_url_from_values, \
-    set_postgresql_keepalive, set_postgresql_no_delay, set_postgresql_session, set_sqlite_pragmas
-from zato.common.db_env.pg8000_copy import install as install_pg8000_copy
-from zato.common.db_env.pg8000_wire import install as install_pg8000_wire
-from zato.common.db_env.sqlite_checkpoint import set_background_checkpoint_limit, WALCheckpointer
-from zato.common.defaults import default_env_base_dir
+    PostgreSQL_Connect_Timeout_Seconds, set_postgresql_keepalive, set_postgresql_no_delay, set_postgresql_read_timeout, \
+    set_postgresql_session, verify_postgresql_server
+from zato.common.db_env.fence import install_fence
+from zato.common.db_env.pg8000_common import Driver_Name as PG8000_Driver_Name
+from zato.common.db_env.write_path import check_write_path, get_write_path, Mechanism, run_in_write_path, write_path
+from zato.common.webapp.dashboard_db import Busy_Timeout_Seconds as Dashboard_Busy_Timeout_Seconds
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -50,7 +51,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All of the pooled connections of a network database are persistent, because an overflow connection is closed
+# All of the pooled connections of the database are persistent, because an overflow connection is closed
 # each time it is returned, and under a steady load each reconnection repeats the authentication handshake
 # and the preparation of statements.
 _network_max_overflow = 0
@@ -58,27 +59,17 @@ _network_max_overflow = 0
 # The PostgreSQL advisory lock under which the schemas are created
 _schema_lock_key = 7_401_852_117_309
 
+# The isolation level of every transaction of the Zato database
+_isolation_level = 'READ COMMITTED'
+
 # Engines are cached per configuration so all callers in a process share one pool
 _engine_cache:'anydict' = {}
 
-# The background checkpointers of the cached SQLite engines that have one, by the same keys
-_checkpointer_cache:'anydict' = {}
+# The module whose import applies the extensions of pg8000, loaded by the first connection of pg8000 in a process
+_pg8000_install_module = 'zato.common.db_env.pg8000_install'
 
-# The connections of PostgreSQL prepare their statements once and exchange bytea values and native types in the binary format,
-# and they insert rows in bulk with COPY.
-install_pg8000_wire()
-install_pg8000_copy()
-
-# SQLite file engines are cached per path and pool mode
-_sqlite_file_engine_cache:'anydict' = {}
-
-# The thread locks under which the writes of this process to one SQLite file run one at a time, by the URL of the file.
-# The busy timeout of SQLite does not queue its waiters, and with a hundred threads writing at once
-# a single thread can wait past the timeout.
-_sqlite_write_locks:'anydict' = {}
-
-# The lock of the threads of the operating system, which the threads of the gevent pool require.
-_allocate_thread_lock = get_original('_thread', 'allocate_lock')
+# The URL of the SQLite database of Dashboard, opened read-only
+_dashboard_reader_url_template = 'sqlite:///file:{}?mode=ro&uri=true'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -99,69 +90,65 @@ class _PasswordFileReader:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def get_sqlite_file_engine(
-    db_path:'str',
-    metadata:'MetaData',
-    *,
-    needs_pool:'bool',
-    needs_background_checkpoint:'bool',
-    ) -> 'Engine':
-    """ Returns an SQLAlchemy engine for a SQLite file and creates its schema if needed.
+def _install_pg8000(dialect:'Dialect', connection_record:'any_', cargs:'any_', cparams:'stranydict') -> 'None':
+    """ Applies the extensions of pg8000 before a connection of pg8000 is opened, whichever engine of the process opens it.
+    """
+    if dialect.driver == PG8000_Driver_Name:
+        _ = import_module(_pg8000_install_module)
+
+# A process that never connects through pg8000 never loads its extensions.
+sa_event.listen(Dialect, 'do_connect', _install_pg8000)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _retain_engine(cache:'anydict', cache_key:'any_', engine:'Engine') -> 'Engine':
+    """ Retains a newly built engine in its cache and returns it, or disposes of it and returns the engine
+    that another caller retained under the same key while this one was being built. The schema creation
+    yields to other greenlets under gevent, so two callers can build an engine for the same key,
+    and only the first one retained is used.
     """
 
-    # Reuse the engine for this file and pool mode ..
-    cache_key = (db_path, needs_pool)
+    # One caller wins the key ..
+    out = cache.setdefault(cache_key, engine)
 
-    if engine := _sqlite_file_engine_cache.get(cache_key):
-        out = engine
-        return out
-
-    # .. create the file's directory ..
-    db_dir = os.path.dirname(db_path)
-    os.makedirs(db_dir, exist_ok=True)
-
-    # .. configure pooling for stores with many short transactions ..
-    connect_args:'stranydict' = {}
-    engine_kwargs:'stranydict' = {}
-
-    if needs_pool:
-        connect_args['check_same_thread'] = False
-        engine_kwargs['poolclass'] = QueuePool
-
-    # .. build the engine and apply the SQLite connection settings ..
-    engine_url = f'sqlite:///{db_path}'
-    out = create_engine(engine_url, connect_args=connect_args, **engine_kwargs)
-    sa_event.listen(out, 'connect', set_sqlite_pragmas)
-
-    # .. a file whose WAL is checkpointed in the background lets its commits append to a longer log ..
-    if needs_background_checkpoint:
-        sa_event.listen(out, 'connect', set_background_checkpoint_limit)
-
-    # .. create the schema ..
-    metadata.create_all(out)
-
-    # .. start the checkpoints of the WAL that the commits no longer run ..
-    if needs_background_checkpoint:
-        checkpointer = WALCheckpointer(out, db_path=db_path)
-        checkpointer.start()
-
-    # .. and retain the engine for subsequent callers.
-    _sqlite_file_engine_cache[cache_key] = out
+    # .. and the engine of any other caller is closed.
+    if out is not engine:
+        engine.dispose()
 
     return out
 
 # ################################################################################################################################
 
-def create_schema(engine:'Engine', metadata:'MetaData') -> 'None':
-    """ Creates the tables of a schema that do not exist yet. On PostgreSQL, the processes that start at the same time,
-    e.g. a server and its cleanup process, create it one after another.
+def dispose_cached_engines() -> 'None':
+    """ Disposes every cached engine of this process.
     """
-    if engine.dialect.name == Type_PostgreSQL:
+    cache_keys = list(_engine_cache)
+
+    for cache_key in cache_keys:
+        engine = _engine_cache.pop(cache_key)
+        engine.dispose()
+
+# ################################################################################################################################
+
+def create_schemas(engine:'Engine', metadata_tuple:'anytuple') -> 'None':
+    """ Creates the tables of each schema that do not exist yet. The processes that start at the same time,
+    e.g. a server and its cleanup process, create them one after another.
+    """
+    with write_path(Mechanism.Schema):
         with engine.begin() as connection:
             _ = connection.execute(text('select pg_advisory_xact_lock(:key)'), {'key': _schema_lock_key})
-            metadata.create_all(connection)
-    else:
-        metadata.create_all(engine)
+
+            for metadata in metadata_tuple:
+                metadata.create_all(connection)
+
+# ################################################################################################################################
+
+def create_schema(engine:'Engine', metadata:'MetaData') -> 'None':
+    """ Creates the tables of one schema that do not exist yet.
+    """
+    metadata_tuple = (metadata,)
+    create_schemas(engine, metadata_tuple)
 
 # ################################################################################################################################
 
@@ -171,7 +158,6 @@ def _get_cache_key(config:'EnvDBConfig') -> 'strtuple':
     values = [config.env_prefix]
 
     for name in (
-        config.env_type,
         config.env_host,
         config.env_port,
         config.env_username,
@@ -185,7 +171,7 @@ def _get_cache_key(config:'EnvDBConfig') -> 'strtuple':
         config.env_ssl_key_file,
         config.env_ssl_verify,
     ):
-        value = os.environ.get(name, '')
+        value = config.get_value(name)
         values.append(value)
 
     out = tuple(values)
@@ -193,11 +179,85 @@ def _get_cache_key(config:'EnvDBConfig') -> 'strtuple':
 
 # ################################################################################################################################
 
+def _install_postgresql_settings(engine:'Engine') -> 'None':
+    """ Makes each new PostgreSQL connection of an engine of Zato read its replies within a bounded time, send its segments
+    without delay, detect an unreachable peer, run its session with the settings of durability and of the statement timeout,
+    and refuse a server under which a commit could be acknowledged before it is durable.
+    """
+    sa_event.listen(engine, 'connect', set_postgresql_read_timeout)
+    sa_event.listen(engine, 'connect', set_postgresql_no_delay)
+    sa_event.listen(engine, 'connect', set_postgresql_keepalive)
+    sa_event.listen(engine, 'connect', set_postgresql_session)
+    sa_event.listen(engine, 'connect', verify_postgresql_server)
+
+# ################################################################################################################################
+
+def _new_engine(values:'stranydict', engine_kwargs:'stranydict') -> 'Engine':
+    """ Builds an SQLAlchemy engine of the Zato database out of a dict of connection values, with the settings
+    of each of its connections.
+    """
+
+    # The URL and the connection arguments come from the connection values ..
+    engine_url   = build_engine_url_from_values(values)
+    connect_args = build_connect_args_from_values(values)
+
+    # .. a new connection is established within a bounded time ..
+    connect_args['timeout'] = PostgreSQL_Connect_Timeout_Seconds
+
+    # .. with the connection arguments of the caller, if it gives any ..
+    if caller_connect_args := engine_kwargs.pop('connect_args', None):
+        connect_args.update(caller_connect_args)
+
+    engine = create_engine(engine_url, connect_args=connect_args, **engine_kwargs)
+
+    # .. each connection receives the limits and the settings of durability ..
+    _install_postgresql_settings(engine)
+
+    # .. and a password kept in a file is read again for each new connection, which lets it be rotated.
+    if password_file := values['password_file']:
+        password_reader = _PasswordFileReader(password_file)
+        sa_event.listen(engine, 'do_connect', password_reader.on_connect)
+
+    return engine
+
+# ################################################################################################################################
+
+def _new_env_engine(config:'EnvDBConfig') -> 'Engine':
+    """ Builds an SQLAlchemy engine for an environment-configured database, with the settings of its connections.
+    """
+
+    # Read the connection values out of the environment ..
+    values = get_env_values(config)
+
+    # .. each transaction runs read committed, and a pooled connection that the server or a load balancer closed
+    # .. in the meantime is replaced when it is checked out instead of failing the first statement sent on it ..
+    engine_kwargs:'stranydict' = {}
+    engine_kwargs['isolation_level'] = _isolation_level
+    engine_kwargs['pool_pre_ping'] = True
+
+    # .. there are enough connections for the database to group their commits into shared flushes ..
+    engine_kwargs['pool_size'] = values['pool_size']
+    engine_kwargs['max_overflow'] = _network_max_overflow
+
+    out = _new_engine(values, engine_kwargs)
+
+    # .. every write runs within one of the mechanisms of the Zato database ..
+    sa_event.listen(out, 'before_cursor_execute', check_write_path)
+
+    # .. each transaction confirms that the server it runs for was not replaced by another one ..
+    install_fence(out)
+
+    # .. and pg8000 sends each row of a multi-row insert as a statement of its own, one round trip per row,
+    # .. which SQLAlchemy replaces with multi-row statements only for the dialects that ask for it.
+    out.dialect.use_insertmanyvalues_wo_returning = True
+
+    return out
+
+# ################################################################################################################################
+
 def get_env_engine(config:'EnvDBConfig') -> 'Engine':
-    """ Returns an SQLAlchemy engine for an environment-configured database,
-    creating the schema if needed. Which database is used comes from the
-    environment variables named after this store's prefix, defaulting
-    to a shared SQLite file.
+    """ Returns an SQLAlchemy engine for an environment-configured database, creating the schema if needed.
+    Which database is used comes from the environment variables named after this store's prefix.
     """
 
     # Reuse a previously built engine if the configuration has not changed ..
@@ -207,76 +267,47 @@ def get_env_engine(config:'EnvDBConfig') -> 'Engine':
         out = engine
         return out
 
-    # .. read the connection values out of the environment ..
-    values  = get_env_values(config)
-    db_type = values['type']
+    # .. build the engine ..
+    out = _new_env_engine(config)
 
-    # .. the environment directory may not exist yet, e.g. in freshly created environments ..
-    if db_type == Type_SQLite:
-        os.makedirs(default_env_base_dir, exist_ok=True)
+    # .. make sure the schemas exist ..
+    create_schemas(out, config.metadata_tuple)
 
-    # .. build the engine itself ..
-    engine_url   = build_engine_url_from_values(values, db_type)
-    connect_args = build_connect_args_from_values(values, db_type)
+    # .. and cache the engine for all future callers, unless another caller cached one first.
+    out = _retain_engine(_engine_cache, cache_key, out)
+    return out
 
-    # .. network databases are pooled by default but file-based SQLite is not,
-    # .. so stores that asked for a pool receive one - the pool hands each connection
-    # .. to one user at a time, which is what the same-thread check is relaxed for ..
-    engine_kwargs:'stranydict' = {}
+# ################################################################################################################################
 
-    if db_type == Type_SQLite and config.needs_pool:
-        engine_kwargs['poolclass'] = QueuePool
-        connect_args['check_same_thread'] = False
+def new_unshared_env_engine(config:'EnvDBConfig') -> 'Engine':
+    """ Returns an engine of an environment-configured database that no other caller receives, which its caller disposes,
+    e.g. the arbiter before it forks the worker and the config process.
+    """
+    out = _new_env_engine(config)
+    return out
 
-    # .. PostgreSQL runs read committed, and a pooled connection that the server or a load balancer closed
-    # .. in the meantime is replaced when it is checked out instead of failing the first statement sent on it ..
-    if db_type != Type_SQLite:
-        engine_kwargs['isolation_level'] = 'READ COMMITTED'
-        engine_kwargs['pool_pre_ping'] = True
+# ################################################################################################################################
 
-        # .. stores with many concurrent small transactions also need enough
-        # .. connections for the database to group their commits into shared flushes ..
-        if config.needs_pool:
-            engine_kwargs['pool_size'] = values['pool_size']
-            engine_kwargs['max_overflow'] = _network_max_overflow
+def new_env_odb_engine(config:'EnvDBConfig', **engine_kwargs:'any_') -> 'Engine':
+    """ Returns an engine of the tables of the configuration database, which reside in the database
+    of an environment-configured store, with the same settings of durability on each of its connections
+    as the engines of that store. Its writes are not subject to the mechanisms of the Zato database.
+    """
+    values = get_env_values(config)
 
-    out = create_engine(engine_url, connect_args=connect_args, **engine_kwargs)
+    out = _new_engine(values, engine_kwargs)
+    return out
 
-    # .. SQLite needs its pragmas applied to every new connection in the pool,
-    # .. and PostgreSQL needs each socket to send its segments without delay ..
-    if db_type == Type_SQLite:
-        sa_event.listen(out, 'connect', set_sqlite_pragmas)
+# ################################################################################################################################
 
-        # .. a store whose WAL is checkpointed in the background lets its commits append to a longer log ..
-        if config.needs_background_checkpoint:
-            sa_event.listen(out, 'connect', set_background_checkpoint_limit)
+def new_dashboard_reader_engine(db_path:'str') -> 'Engine':
+    """ Returns an engine that reads the SQLite database of Dashboard in the given file, which its caller disposes.
+    Each connection opens the file read-only, and a file that does not exist is not created.
+    """
+    engine_url = _dashboard_reader_url_template.format(db_path)
+    connect_args = {'timeout': Dashboard_Busy_Timeout_Seconds}
 
-    elif db_type == Type_PostgreSQL:
-        sa_event.listen(out, 'connect', set_postgresql_no_delay)
-        sa_event.listen(out, 'connect', set_postgresql_keepalive)
-        sa_event.listen(out, 'connect', set_postgresql_session)
-
-        # .. a password kept in a file is read again for each new connection, which lets it be rotated ..
-        if password_file := values['password_file']:
-            password_reader = _PasswordFileReader(password_file)
-            sa_event.listen(out, 'do_connect', password_reader.on_connect)
-
-        # .. pg8000 sends each row of a multi-row insert as a statement of its own, one round trip per row,
-        # .. which SQLAlchemy replaces with multi-row statements only for the dialects that ask for it ..
-        out.dialect.use_insertmanyvalues_wo_returning = True
-
-    # .. make sure the schema exists ..
-    create_schema(out, config.metadata)
-
-    # .. start the checkpoints of the WAL that the commits no longer run ..
-    if db_type == Type_SQLite and config.needs_background_checkpoint:
-        checkpointer = WALCheckpointer(out)
-        checkpointer.start()
-        _checkpointer_cache[cache_key] = checkpointer
-
-    # .. and cache the engine for all future callers.
-    _engine_cache[cache_key] = out
-
+    out = create_engine(engine_url, connect_args=connect_args, poolclass=NullPool)
     return out
 
 # ################################################################################################################################
@@ -287,55 +318,52 @@ def dispose_env_engine(config:'EnvDBConfig') -> 'None':
     """
     cache_key = _get_cache_key(config)
 
-    # The checkpoints of the engine end with it ..
-    if checkpointer := _checkpointer_cache.pop(cache_key, None):
-        checkpointer.stop()
-
-    # .. and an engine that was never built has nothing to close.
+    # An engine that was never built has nothing to close.
     if engine := _engine_cache.pop(cache_key, None):
         engine.dispose()
 
 # ################################################################################################################################
 
-def needs_thread_pool(engine:'Engine') -> 'bool':
-    """ Says whether the database calls of an engine run in the thread pool of the gevent hub. Under gevent,
-    the SQLite driver performs its calls in C without yielding to the event loop, while the drivers of the network
-    databases perform their I/O through the sockets that gevent patched, each bound to the hub of its own thread.
+def get_cached_engine_count() -> 'int':
+    """ Returns how many engines this process keeps for its callers, none of which a process that forks may hold,
+    because a pooled connection inherited by several processes is used by all of them at once.
     """
-    if is_module_patched('threading'):
-        out = engine.dialect.name == Type_SQLite
-    else:
-        out = False
-
+    out = len(_engine_cache)
     return out
 
 # ################################################################################################################################
 
-def _call_under_lock(lock:'any_', func:'callable_', args:'anytuple') -> 'any_':
-    with lock:
-        out = func(*args)
-    return out
-
-# ################################################################################################################################
-
-def call_database(engine:'Engine', func:'callable_', *args:'any_') -> 'any_':
-    """ Runs one blocking database call, in the thread pool of the gevent hub if the engine needs it.
+def call_database(engine:'Engine', func:'callable_', *args:'any_', prepare:'callable_ | None'=None) -> 'any_':
+    """ Runs one blocking database call as the work of the mechanism of its caller or as a serialized write
+    if its caller runs within none. The preparation, if given, runs before the call.
     """
-    if needs_thread_pool(engine):
+    mechanism = get_write_path()
 
-        url = str(engine.url)
+    if mechanism is None:
+        mechanism = Mechanism.Serialized_Write
 
-        if url not in _sqlite_write_locks:
-            _sqlite_write_locks[url] = _allocate_thread_lock()
-
-        write_lock = _sqlite_write_locks[url]
-
+    # The preparation runs in the thread pool of the gevent hub, because it digests and indexes payloads
+    # without the GIL, which would otherwise hold up every greenlet of the hub for as long as it runs.
+    if prepare:
         hub = get_hub()
-        threadpool = hub.threadpool
-        out = threadpool.apply(_call_under_lock, (write_lock, func, args))
-    else:
-        out = func(*args)
+        _ = hub.threadpool.apply(prepare)
 
+    out = run_in_write_path(mechanism, func, args)
+    return out
+
+# ################################################################################################################################
+
+def _execute_in_transaction(engine:'Engine', statement:'any_', *params:'any_') -> 'any_':
+    with engine.begin() as connection:
+        out = connection.execute(statement, *params)
+    return out
+
+# ################################################################################################################################
+
+def execute_write(engine:'Engine', statement:'any_', *params:'any_') -> 'any_':
+    """ Runs one write statement in a transaction of its own.
+    """
+    out = call_database(engine, _execute_in_transaction, engine, statement, *params)
     return out
 
 # ################################################################################################################################

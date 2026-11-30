@@ -16,7 +16,7 @@ from zato.hl7v2.base import HL7Segment
 
 # Z-segments are locally defined by vendors and sites - HL7 reserves the whole
 # Z<letter><letter> namespace and never specifies any of them, so the classes
-# below carry no field descriptors. Values are read and assigned positionally
+# below have no field descriptors. Values are read and assigned positionally
 # (e.g. zds_1), which HL7Segment supports natively, and serialization reproduces
 # the assigned positions verbatim. Every possible ID is defined upfront so that
 # any real-world Z-segment can always be built from Python code. Where the

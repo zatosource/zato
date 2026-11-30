@@ -38,7 +38,7 @@ $.fn.zato.channel.hl7.mllp.config = {
     mllp_port: '',
     mllps_port: '',
 
-    // What each endpoint is called, which button in the popup carries it and the address
+    // What each endpoint is called, which button in the popup has it and the address
     // it hands over, the address filled in once the page knows what name it was reached by
     mllp_label: 'MLLP',
     mllps_label: 'MLLPS',

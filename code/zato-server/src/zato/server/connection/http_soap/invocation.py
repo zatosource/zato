@@ -338,7 +338,7 @@ def maybe_run_callback(
     if not callback_name:
         return
 
-    # Reshape the response first so the greenlet carries the already-mapped result ..
+    # Reshape the response first so the greenlet has the already-mapped result ..
     if response_map := config.get(_invocation.Field_Response_Map):
         map_mode = config.get(_invocation.Field_Response_Map_Mode)
         if not map_mode:

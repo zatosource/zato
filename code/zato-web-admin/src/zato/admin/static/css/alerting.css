@@ -38,7 +38,7 @@
 }
 
 /* ------------------------------------------------------------ */
-/* Alert rules - the listing card holds the ruleset browser       */
+/* Alert rules - the listing card contains the ruleset browser    */
 /* ------------------------------------------------------------ */
 
 /* The card is the column the shared browser stretches in - the browser brings
@@ -136,7 +136,7 @@
     font-size: inherit;
 }
 
-/* One full-height card holds the editor, framed like every other
+/* One full-height card contains the editor, framed like every other
    monitoring screen - the card is the column the editor stretches in */
 .alerting-editor-card {
     flex: 1;

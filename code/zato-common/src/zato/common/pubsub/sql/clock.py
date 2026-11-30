@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from logging import getLogger
-from math import inf
 from threading import Lock
 from time import monotonic
 from weakref import WeakKeyDictionary
@@ -18,10 +17,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 # Zato
-from zato.common.db_env.common import Type_PostgreSQL
-from zato.common.pubsub.sql.config import get_pubsub_engine
+from zato.common.db_env.database import get_database_engine
+from zato.common.db_env.outage import OutageTracker
 from zato.common.typing_ import cast_
-from zato.common.util.time_ import datetime_from_ms, datetime_to_ms, utcnow
+from zato.common.util.time_ import datetime_from_ms
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -55,15 +54,13 @@ _clocks:'clockdict' = WeakKeyDictionary()
 # ################################################################################################################################
 
 class DatabaseClock:
-    """ The time that the expirations, the leases and the retention of pub/sub are measured against. On PostgreSQL,
-    it is the time of the database server, read once per synchronization interval, and on SQLite, it is the time
-    of the host when the clock is created. Between two readings, the monotonic clock of the host advances the time,
-    so that a change of the time of the host moves no expiration, no lease and no retention.
+    """ The time that the expirations, the leases and the retention of pub/sub are measured against. It is the time
+    of the database server, read once per synchronization interval. Between two readings, the monotonic clock of the host
+    advances the time, so that a change of the time of the host moves no expiration, no lease and no retention.
     """
 
     def __init__(self, engine:'Engine') -> 'None':
         self.engine = engine
-        self.is_postgresql = engine.dialect.name == Type_PostgreSQL
 
         # The time of the last reading, in milliseconds since the Unix epoch, and the monotonic time it was taken at.
         self._anchor_ms = 0
@@ -76,15 +73,8 @@ class DatabaseClock:
         # What the callers that arrive during the first reading wait on.
         self._first_reading_lock = Lock()
 
-        # PostgreSQL is read on first use, whereas the time of the host is read once, now.
-        if not self.is_postgresql:
-            now = utcnow()
-            now_ms = datetime_to_ms(now)
-
-            self._anchor_ms = int(now_ms)
-            self._anchor_monotonic = monotonic()
-            self._next_synchronization = inf
-            self._is_synchronized = True
+        # The readings that fail while the database is unavailable, during which the previous reading remains in use
+        self._outage = OutageTracker('Pub/sub clock')
 
 # ################################################################################################################################
 
@@ -102,11 +92,13 @@ class DatabaseClock:
                 finished = monotonic()
 
         # .. in which case the previous reading remains in use, unless there is none yet ..
-        except DBAPIError:
+        except DBAPIError as e:
             if not self._is_synchronized:
                 raise
-            logger.warning('The time of the pub/sub database could not be read, the previous reading remains in use')
+            self._outage.on_failure(e)
             return
+
+        self._outage.on_success()
 
         # .. and the reading belongs to the middle of its round trip.
         round_trip_sum = started + finished
@@ -178,9 +170,9 @@ def get_engine_clock(engine:'Engine') -> 'DatabaseClock':
 # ################################################################################################################################
 
 def get_database_clock() -> 'DatabaseClock':
-    """ The clock of the pub/sub database that the Zato_PubSub_DB_* variables select.
+    """ The clock of the Zato database that the Zato_Database_* variables select.
     """
-    engine = get_pubsub_engine()
+    engine = get_database_engine()
 
     out = get_engine_clock(engine)
     return out

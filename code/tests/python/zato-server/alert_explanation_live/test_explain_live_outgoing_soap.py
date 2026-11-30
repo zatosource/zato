@@ -14,11 +14,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # in test_explain_live_outgoing.
 
 # stdlib
-import os
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -27,6 +26,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 from zato.common.soap.common import FaultCode
 from zato.common.test.client import AdminClient
 
@@ -93,7 +93,7 @@ class TestExplainLiveOutgoingSOAPFaults:
             assert row['application_outcome'] == FaultCode.Receiver, row
 
         # .. the faults fired the faults rule and not the status codes one, because a 500 carrying a fault
-        # is counted as the fault it carries ..
+        # is counted as the fault it contains ..
         explanations = _get_stored_fault_explanations()
         by_rule = {}
 
@@ -173,7 +173,7 @@ _faulting_channel_path = '/explain-live/upstream/faulting'
 # where 1.1 would call the same fault a Server one
 _soap_version = '1.2'
 
-# The connection itself and the operation its calls carry
+# The connection itself and the operation its calls invoke
 _faulting_name = 'explain.live.upstream.faulting'
 _faulting_operation = 'orders'
 _faulting_message = f'<{_faulting_operation} xmlns="{_soap_action}"><order_id>ORD-1</order_id></{_faulting_operation}>'
@@ -295,7 +295,7 @@ def _get_fault_responses() -> 'anylist':
     """
     engine = _server_audit_engine()
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.SOAP_Outgoing).\
         where(event_table.c.object_name == _faulting_name).\
         where(event_table.c.event_type == AuditEvent.Response_Received)
@@ -317,8 +317,7 @@ def _get_stored_fault_explanations() -> 'anylist':
     """ Every explanation the live server stored for the connection, read off its own ODB - the proofs share
     the server, so this one reads the explanations of its own connection alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

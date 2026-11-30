@@ -14,8 +14,11 @@ from zato.common.alerting.engine import build_digest, dispatch_action, process_f
 from zato.common.alerting.model import new_finding, new_rule, AlertAction, AlertSeverity, FindingKind
 from zato.common.alerting.object_config import Email_Connection_Config_Key
 from zato.common.api import Alerting
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditSource
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import loads
+from zato.common.test.expected_records import expected_records
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -124,9 +127,9 @@ def _new_finding(*, severity:'str'=AlertSeverity.Warning) -> 'Finding':
 # ################################################################################################################################
 
 def _count_alert_events() -> 'int':
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table).where(event_table.c.event_type == AuditEvent.Alert_Raised)
+    query = select(event_table, event_data).where(event_table.c.event_type == AuditEvent.Alert_Raised)
 
     with engine.connect() as connection:
         rows = connection.execute(query).fetchall()
@@ -397,7 +400,7 @@ class TestDefaultTargets:
 
         url, payload = recorder.posts[0]
 
-        # The webhook carries the whole structured payload, rendered by its template
+        # The webhook sends the whole structured payload, rendered by its template
         assert url == _webhook_url
         assert payload['rule'] == 'webhook-default'
         assert payload['kind'] == FindingKind.Feed_Silent
@@ -544,9 +547,9 @@ class TestAuditTrail:
 
         _ = process_findings([rule], [_new_finding()], recorder.make(), audit_log, 'cid-trail', utcnow())
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
-        query = select(event_table).where(event_table.c.event_type == AuditEvent.Alert_Raised)
+        query = select(event_table, event_data).where(event_table.c.event_type == AuditEvent.Alert_Raised)
 
         with engine.connect() as connection:
             rows = connection.execute(query).fetchall()
@@ -600,8 +603,9 @@ class TestAuditTrail:
         second_rule = new_rule('slack-support', FindingKind.Feed_Silent,
             action=AlertAction.Slack, action_config={'slack_channel': _slack_channel})
 
-        result = process_findings([first_rule, second_rule], [_new_finding()], recorder.make(),
-            audit_log, 'cid-transport-error', utcnow())
+        with expected_records('zato', ('could not dispatch',)):
+            result = process_findings([first_rule, second_rule], [_new_finding()], recorder.make(),
+                audit_log, 'cid-transport-error', utcnow())
 
         # Only the delivery that succeeded counts as dispatched ..
         assert result.dispatched == [('slack-support', AlertAction.Slack)]

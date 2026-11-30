@@ -67,7 +67,7 @@ class TestDetectorShapes:
     def test_a_jwt_is_replaced(self) -> 'None':
 
         result = _new_result()
-        value = {'note': f'The session carries {_jwt} in its cookie'}
+        value = {'note': f'The session has {_jwt} in its cookie'}
 
         cleaned = remove_secrets(value, result)
 

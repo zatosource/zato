@@ -21,6 +21,7 @@ from zato.common.pubsub.dlq import DLQ_Sub_Key_Prefixes, get_dlq_sub_key, get_dl
     Header_Rule_Rounds, Key_DLQ
 from zato.common.pubsub.outgoing import OutgoingPublisher, register_outgoing_conn_type
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.typing_ import cast_
 from zato.common.util.retry import RetryPolicy
 from zato.common.util.time_ import utcnow
@@ -129,7 +130,7 @@ class _DeliveringServer(_StubServer):
     """ A server whose invoke runs the delivery service, which moves a message whose round failed to the DLQ.
     """
 
-    def invoke(self, service_name:'str', payload:'str', data_format:'str') -> 'None':
+    def invoke(self, service_name:'str', payload:'str', data_format:'str', request_ctx:'any_'=None) -> 'None':
 
         self.invoked.append(service_name)
 
@@ -145,7 +146,7 @@ class _DeliveringServer(_StubServer):
 def _new_server() -> '_DeliveringServer':
     """ A server with the delivery greenlets of one process.
     """
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     server = _DeliveringServer(backend)
     delivery = PushDelivery(_as_server(server), backend)
 
@@ -206,7 +207,7 @@ def _get_forwarded_count(server:'_DeliveringServer') -> 'int':
 # ################################################################################################################################
 
 def _get_dlq_messages(server:'_DeliveringServer') -> 'anylist':
-    """ Every message the DLQ of the connection holds, each as its id and its document.
+    """ Every message in the DLQ of the connection, each as its id and its document.
     """
     dlq_sub_key = _get_dlq_sub_key()
     dlq_topic_name = get_dlq_topic_name(_conn_type, _name_orders)
@@ -224,7 +225,7 @@ def _get_dlq_messages(server:'_DeliveringServer') -> 'anylist':
 # ################################################################################################################################
 
 def _wait_for_one_dlq_message(server:'_DeliveringServer', rounds:'int') -> 'anytuple':
-    """ Blocks until the DLQ holds one message with that many rounds, then returns its id and its document.
+    """ Blocks until the DLQ contains one message with that many rounds, then returns its id and its document.
     """
     found:'anylist' = []
 
@@ -243,7 +244,7 @@ def _wait_for_one_dlq_message(server:'_DeliveringServer', rounds:'int') -> 'anyt
 
         return out
 
-    _wait_until(has_message, f'the DLQ holds one message with {rounds} rounds')
+    _wait_until(has_message, f'the DLQ has one message with {rounds} rounds')
 
     out = found[0]
     return out
@@ -416,7 +417,7 @@ def _run_dlq_deeper_than_a_page_flow() -> 'None':
     dlq_topic_name = get_dlq_topic_name(_conn_type, _name_orders)
     backend.subscribe(dlq_sub_key, dlq_topic_name)
 
-    # The DLQ holds more messages than one page of a browse returns, each due at once ..
+    # The DLQ contains more messages than one page of a browse returns, each due at once ..
     message_count = PubSub.Message.Default_Max_Messages + 5
     moved_time = utcnow().isoformat()
 

@@ -20,6 +20,7 @@ from sqlalchemy import and_, func, select
 # Zato
 from zato.common.alerting.collectors.common import new_fact, Default_Window_Seconds
 from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
 from zato.common.audit_log.file_transfer_run import Run_Status_Interrupted, Run_Status_List_Failed
 
 # ################################################################################################################################
@@ -40,7 +41,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The attr each schedule-level event carries its schedule's name under.
+# The attr each schedule-level event stores its schedule's name under.
 Attr_Schedule = 'schedule'
 
 # How far back a connection's quarantines and failed verifications are counted.
@@ -67,7 +68,7 @@ def collect_file_transfer_facts(
     run_window_seconds_by_object:'strintdict | None' = None,
     ) -> 'dictlist':
     """ The arrival, expectation and run facts of each schedule and the quarantine and verification facts
-    of each connection. The in-window run counts cover run_window_seconds, the window the type's failure rules carry,
+    of each connection. The in-window run counts cover run_window_seconds, the window the type's failure rules have,
     or a schedule's own window when it has one, by schedule name.
     """
 
@@ -106,7 +107,7 @@ def _collect_arrival_facts(engine:'Engine', now:'datetime', arrival_windows:'str
         return out
 
     # When each schedule last handed a file to its service - every delivered event
-    # carries its schedule's name as a searchable attr.
+    # stores its schedule's name as a searchable attr.
     query = select(
         event_attr_table.c.value,
         func.max(event_table.c.event_time),
@@ -263,7 +264,7 @@ def _collect_run_facts(
     is_recent = event_table.c.event_time >= since
     newest_first = event_table.c.id.desc()
 
-    query = select(event_table.c.status, event_table.c.outcome, event_table.c.event_time, event_table.c.data)
+    query = select(event_table.c.status, event_table.c.outcome, event_table.c.event_time, event_data)
     query = query.where(and_(is_source, is_run, is_recent))
     query = query.order_by(newest_first)
 

@@ -29,8 +29,8 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The container that the suite starts and removes
-Container_Name = 'zato-test-outconn-tls'
+# The prefix of the name of the container that the suite starts and removes
+Container_Prefix = 'zato-test-outconn-tls'
 
 # Where the container reads outgoing TLS material from - a host directory is mapped to it
 Container_Material_Root = '/opt/hot-deploy/ssl/outgoing'

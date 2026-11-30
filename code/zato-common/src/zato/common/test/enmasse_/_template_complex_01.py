@@ -36,6 +36,8 @@ quota_tier:
           - is_all_day: true
             limit: 1000
             limit_unit: month
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
 
@@ -48,6 +50,8 @@ quota_tier:
           - is_all_day: true
             limit: 50
             limit_unit: day
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
 
@@ -64,6 +68,8 @@ security:
           - is_all_day: true
             limit: 500
             limit_unit: month
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
 
@@ -209,6 +215,8 @@ channel_rest:
           - is_all_day: true
             limit: 1000
             limit_unit: day
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
     response_cache:
@@ -232,11 +240,20 @@ channel_rest:
           - 10.0.0.0/8
           - 192.168.0.0/16
         time_range:
+          - is_all_day: true
+            limit: 2000
+            limit_unit: hour
+            rate: 10
+            burst: 20
+            disabled: false
+            disallowed: false
           - is_all_day: false
             time_from: '08:00'
             time_to: '17:00'
             limit: 100
             limit_unit: minute
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
       - cidr_list:
@@ -245,6 +262,8 @@ channel_rest:
           - is_all_day: true
             limit: 50
             limit_unit: hour
+            rate: 10
+            burst: 20
             disabled: true
             disallowed: true
 
@@ -296,6 +315,8 @@ channel_soap:
           - is_all_day: true
             limit: 1000
             limit_unit: day
+            rate: 10
+            burst: 20
             disabled: false
             disallowed: false
     response_cache:
@@ -854,6 +875,7 @@ pubsub_subscription:
   - security: enmasse.basic_auth.2
     delivery_type: push
     push_rest_endpoint: enmasse.outgoing.rest.1
+    push_batch_size: 10
     max_retry_time: 48h
     topic_list:
       - enmasse.topic.1

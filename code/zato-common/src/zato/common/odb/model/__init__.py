@@ -15,7 +15,7 @@ from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Index, Integ
 from sqlalchemy.orm import backref, relationship
 
 # Zato
-from zato.common.api import AMQP, MISC, ODOO, SCHEDULER, PARAMS_PRIORITY, URL_PARAMS_PRIORITY
+from zato.common.api import AMQP, MISC, ODOO, PubSub, SCHEDULER, PARAMS_PRIORITY, URL_PARAMS_PRIORITY
 from zato.common.json_internal import json_dumps
 from zato.common.odb.model.base import Base, _JSON
 
@@ -584,7 +584,7 @@ class Job(Base):
     is_active = Column(Boolean(), nullable=False)
     job_type = Column(Enum(SCHEDULER.JOB_TYPE.ONE_TIME, SCHEDULER.JOB_TYPE.INTERVAL_BASED, name='job_type'), nullable=False)
     start_date = Column(DateTime(), nullable=False)
-    extra = Column(String(500), nullable=True)
+    extra = Column(Text(), nullable=True)
 
     # JSON data is here
     opaque1 = Column(_JSON(), nullable=True)
@@ -1101,7 +1101,7 @@ class PubSubPermission(Base):
     )
 
     id = Column(Integer, Sequence('pubsub_permission_id_seq'), primary_key=True)
-    pattern = Column(String(400), nullable=False)
+    pattern = Column(Text, nullable=False)
     access_type = Column(String(20), nullable=False) # publisher, subscriber or publisher-subscriber
     is_active = Column(Boolean, nullable=False, default=True)
     created = Column(DateTime, nullable=False, default=_utcnow)
@@ -1141,6 +1141,9 @@ class PubSubSubscription(Base):
 
     # This is equivalent to service.name but cannot be turned into a foreing key
     push_service_name = Column(String(400), nullable=True)
+
+    # How many messages one push request to a REST endpoint contains
+    push_batch_size = Column(Integer(), nullable=False, server_default=str(PubSub.Delivery.Push_Batch_Size_Default))
 
     # Not used by the DB
     topic_name_list = None

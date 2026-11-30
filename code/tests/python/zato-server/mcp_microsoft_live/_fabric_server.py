@@ -253,7 +253,7 @@ class FabricTestHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 
     def _check_token(self) -> 'bool':
-        """ Confirms the request carries a valid, non-expired bearer token.
+        """ Confirms the request has a valid, non-expired bearer token.
         """
         auth_header = self.headers.get('Authorization', '')
 

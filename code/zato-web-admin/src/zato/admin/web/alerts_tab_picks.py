@@ -114,7 +114,7 @@ live_types:'anydict' = {
 # ################################################################################################################################
 
 def encode_pick_value(encode_kind:'bool', kind:'str', name:'str') -> 'str':
-    """ The value one entry of a select carries.
+    """ The value one entry of a select has.
     """
     if encode_kind:
         out = encode_email_connection(kind, name)

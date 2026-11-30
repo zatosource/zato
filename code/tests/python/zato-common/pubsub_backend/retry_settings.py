@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from common import delete_all_rows, get_message_rows
 from zato.common.api import HTTP_SOAP
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,7 +37,7 @@ _backoff_multiplier = 3
 # ################################################################################################################################
 
 def _assert_carries_settings(message:'anydict') -> 'None':
-    """ A message read back carries exactly the settings its publisher gave.
+    """ A message read back has exactly the settings its publisher gave.
     """
     assert message[_retry.Field_Max_Retries] == _max_retries, message
     assert message[_retry.Field_Sleep_Time] == _sleep_time, message
@@ -59,7 +60,7 @@ def run_retry_settings_scenario() -> 'None':
     """
     delete_all_rows()
 
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     backend.subscribe(_sub_key, _topic)
 
     # One message with settings and one without ..
@@ -74,7 +75,7 @@ def run_retry_settings_scenario() -> 'None':
 
     without_settings = backend.publish(_topic, 'retry-settings-absent')
 
-    # .. the row of the first carries the settings and the row of the second carries nulls ..
+    # .. the row of the first has the settings and the row of the second has nulls ..
     rows = get_message_rows(_topic)
 
     assert len(rows) == 2, rows

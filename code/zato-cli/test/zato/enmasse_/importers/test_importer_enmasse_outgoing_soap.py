@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.outgoing_soap import OutgoingSOAPImporter
@@ -216,7 +216,7 @@ class TestEnmasseOutgoingSOAPFromYAML(TestCase):
         outgoing = self.session.query(HTTPSOAP).filter_by(id=outgoing.id).one()
         opaque = loads(outgoing.opaque1)
 
-        # The updated fields carry their new values ..
+        # The updated fields have their new values ..
         self.assertFalse(opaque['use_mtom'])
         self.assertEqual(opaque['tls_client_cert'], '/opt/zato/certs/rotated-cert.pem')
 

@@ -69,7 +69,7 @@ def register_delivery_handlers() -> 'None':
         retry_policy=get_channel_retry_policy, dlq_settings=get_channel_dlq_settings, page=soap_channel_page,
         direction=Direction_In)
 
-    # An MLLP connection carries the same retry and DLQ fields as the HTTP ones do
+    # An MLLP connection has the same retry and DLQ fields as the HTTP ones do
     register_outgoing_conn_type(OutgoingType.MLLP, locate_mllp, deliver_to_mllp,
         retry_policy=get_http_retry_policy, dlq_settings=get_http_dlq_settings, page=mllp_page)
 

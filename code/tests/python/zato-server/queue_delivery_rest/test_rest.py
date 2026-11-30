@@ -194,7 +194,7 @@ def test_a_permanent_rejection_is_answered_and_never_queued() -> 'None':
 # ################################################################################################################################
 
 def test_the_audit_log_records_the_status_of_each_attempt() -> 'None':
-    """ Each response received from the queue carries its HTTP status in the audit log.
+    """ Each response received from the queue has its HTTP status in the audit log.
     """
     client = get_client()
     receiver = get_receiver(Conn_Orders)

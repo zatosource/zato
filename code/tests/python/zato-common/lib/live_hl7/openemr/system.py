@@ -73,7 +73,6 @@ class OpenEMR(LiveSystem):
     """
 
     name = 'openemr'
-    block_number = 5
     purposes = ('web', 'mariadb')
     password_rules = PasswordRules(8, True, True, True, False)
     images = {

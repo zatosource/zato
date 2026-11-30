@@ -17,6 +17,7 @@ import jwt as pyjwt
 
 # Zato
 from zato.common.api import HL7, OAuth
+from zato.common.test.http_server import ClientDisconnectServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,7 +57,7 @@ token_lifetime = 3600
 # The only grant type the token endpoint implements
 grant_type_client_credentials = 'client_credentials'
 
-# The claims a client assertion must carry, per RFC 7523 and SMART Backend Services
+# The claims a client assertion must include, per RFC 7523 and SMART Backend Services
 assertion_required_claims = ['iss', 'sub', 'aud', 'exp', 'jti']
 
 # How a token request that cannot be authenticated is described, per RFC 6749
@@ -128,7 +129,7 @@ class OAuthTokenIssuer:
     def issue_with_assertion(self, assertion:'str') -> 'tuple[strnone, str]':
         """ Issues a new token if the client assertion verifies, otherwise returns None and the reason it did not.
         The assertion must be signed by the registered key, name this token endpoint as its audience,
-        carry the client ID as both issuer and subject, not be expired and not have been seen before.
+        include the client ID as both issuer and subject, not be expired and not have been seen before.
         """
         # Without a registered key there is nothing to verify the signature with ..
         if not self._public_key_pem:
@@ -182,8 +183,8 @@ class OAuthTokenIssuer:
 # ################################################################################################################################
 # ################################################################################################################################
 
-class FHIRHTTPServer(ThreadingHTTPServer):
-    """ ThreadingHTTPServer subclass that carries the store and the optional authentication configuration.
+class FHIRHTTPServer(ClientDisconnectServer, ThreadingHTTPServer):
+    """ ThreadingHTTPServer subclass that has the store and the optional authentication configuration.
     """
 
     # A deep listen backlog so bursts of concurrent clients connect without resets

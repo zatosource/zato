@@ -306,7 +306,7 @@ def _resolve_security_group_names_to_ids(session:'any_', group_names:'anylist') 
 
 def _get_oauth_capable_bearer_names(session:'any_', group_id_list:'anylist') -> 'anylist':
     """ Returns the names of the bearer token definitions among the members of the given groups
-    that carry both an issuer and an audience, which is what verifying a JWT needs.
+    that have both an issuer and an audience, which is what verifying a JWT needs.
     """
     from zato.common.api import Groups, SEC_DEF_TYPE
     from zato.common.odb.model import GenericObject, OAuth

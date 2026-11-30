@@ -26,18 +26,17 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import GENERIC
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditLog, AuditOutcome, AuditSource, \
-    ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import event_table, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.ext.bunch import Bunch
 from zato.common.file_transfer.api import Default_Verify_How
 from zato.common.pubsub.outgoing import audit_disabled_conn_types, build_envelope, deliver_envelope, Key_Data, \
     OutgoingType
 from zato.common.sftp import SFTPOutput
 from zato.server.connection.file_transfer_base import spool_file_payload, Key_Remote_Path, Key_Spool_Path
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.outgoing_delivery import publishable_generic_types, register_delivery_handlers
-
-# Test support
-from live_sql.env import database_env
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,14 +64,11 @@ _payload = b'code,label\nA1,First\nA2,Second\n'
 # What the failing clients say
 _raised_error = 'The server went away'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # The line an SFTP listing answers with when the remote file is already there -
 # what makes the overwriting write delete it first.
 _existing_file_ls_line = '-rw-------    1 user1    group1         336 Mar  3 11:50 report.csv'
 
-# The listing line the SFTP recorder answers an `ls` of a file it holds with - a regular file of the given size,
+# The listing line the SFTP recorder answers an `ls` of a file it stores with - a regular file of the given size,
 # which is what the verification of a stored file reads the size off
 _ls_line = '-rw-r--r--    1 user1    group1    {size} Mar  3 11:50 {name}'
 
@@ -83,27 +79,20 @@ _ftp_modify_fact = '20260820103000'
 # ################################################################################################################################
 
 @contextmanager
-def _audit_db_env(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database for the duration of a test.
+def _audit_db_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database for the duration of a test.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     out:'anylist' = []
@@ -154,7 +143,7 @@ class _SFTPClientRecorder:
 # ################################################################################################################################
 
 class _SFTPExistingFileClient(_SFTPClientRecorder):
-    """ An SFTP server whose remote path already holds a file - e.g. what a partial upload
+    """ An SFTP server whose remote path already contains a file - e.g. what a partial upload
     of an earlier attempt left behind.
     """
 
@@ -202,7 +191,7 @@ class _SFTPWrapper:
 
 class _SMBClientRecorder:
     """ Stands in for the SMB client - it remembers what it was told to write and reports the size
-    of what it holds, which is what the verification of the store reads.
+    of what it stores, which is what the verification of the store reads.
     """
 
     def __init__(self) -> 'None':
@@ -252,7 +241,7 @@ class _SMBWrapper:
 
 class _FTPClientRecorder:
     """ Stands in for the FTP client - it remembers what it was told to write and reports the size
-    of what it holds, which is what the verification of the store reads.
+    of what it stores, which is what the verification of the store reads.
     """
 
     def __init__(self) -> 'None':
@@ -307,7 +296,7 @@ class _FTPWrapper:
 # ################################################################################################################################
 
 def _new_server(conn_type_attr:'str', wrapper:'any_') -> 'MagicMock':
-    """ A server whose configuration holds one file transfer connection of the given kind.
+    """ A server whose configuration has one file transfer connection of the given kind.
     """
     item = Bunch()
     item.id = _conn_id
@@ -373,11 +362,11 @@ def test_the_file_types_use_the_generic_rename_and_delete_machinery() -> 'None':
 
 # ################################################################################################################################
 
-def test_a_queued_file_reaches_the_sftp_connection_and_the_spool_goes_away(tmp_path:'any_') -> 'None':
+def test_a_queued_file_reaches_the_sftp_connection_and_the_spool_goes_away() -> 'None':
     """ A delivered file was written to the remote path, its spool file is gone
     and the write left its own audit event.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -416,11 +405,11 @@ def test_a_queued_file_reaches_the_sftp_connection_and_the_spool_goes_away(tmp_p
 
 # ################################################################################################################################
 
-def test_a_failed_sftp_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') -> 'None':
+def test_a_failed_sftp_delivery_keeps_the_spool_for_the_retry() -> 'None':
     """ A delivery the server refused raises, which keeps the message queued, and the spool
     file stays in place so the retry has the same bytes to send.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -452,11 +441,11 @@ def test_a_failed_sftp_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') -
 
 # ################################################################################################################################
 
-def test_an_sftp_retry_overwrites_what_a_partial_upload_left(tmp_path:'any_') -> 'None':
+def test_an_sftp_retry_overwrites_what_a_partial_upload_left() -> 'None':
     """ A remote path already holding a file - e.g. half of an earlier attempt - is deleted
     before the write, so a retry starts clean.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -483,11 +472,11 @@ def test_an_sftp_retry_overwrites_what_a_partial_upload_left(tmp_path:'any_') ->
 
 # ################################################################################################################################
 
-def test_a_queued_file_reaches_the_smb_connection_and_the_spool_goes_away(tmp_path:'any_') -> 'None':
+def test_a_queued_file_reaches_the_smb_connection_and_the_spool_goes_away() -> 'None':
     """ A delivered file was written to the share, its spool file is gone
     and the write left its own audit event.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -516,11 +505,11 @@ def test_a_queued_file_reaches_the_smb_connection_and_the_spool_goes_away(tmp_pa
 
 # ################################################################################################################################
 
-def test_a_failed_smb_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') -> 'None':
+def test_a_failed_smb_delivery_keeps_the_spool_for_the_retry() -> 'None':
     """ A delivery the share refused raises, which keeps the message queued, and the spool
     file stays in place so the retry has the same bytes to send.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -550,11 +539,11 @@ def test_a_failed_smb_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') ->
 
 # ################################################################################################################################
 
-def test_a_queued_file_reaches_the_ftp_connection_and_the_spool_goes_away(tmp_path:'any_') -> 'None':
+def test_a_queued_file_reaches_the_ftp_connection_and_the_spool_goes_away() -> 'None':
     """ A delivered file was written to the server, its spool file is gone
     and the write left its own audit event.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -585,11 +574,11 @@ def test_a_queued_file_reaches_the_ftp_connection_and_the_spool_goes_away(tmp_pa
 
 # ################################################################################################################################
 
-def test_a_failed_ftp_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') -> 'None':
+def test_a_failed_ftp_delivery_keeps_the_spool_for_the_retry() -> 'None':
     """ A delivery the server refused raises, which keeps the message queued, and the spool
     file stays in place so the retry has the same bytes to send.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 
@@ -622,11 +611,11 @@ def test_a_failed_ftp_delivery_keeps_the_spool_for_the_retry(tmp_path:'any_') ->
 
 # ################################################################################################################################
 
-def test_a_connection_that_is_gone_raises(tmp_path:'any_') -> 'None':
+def test_a_connection_that_is_gone_raises() -> 'None':
     """ A connection that was deleted is no longer anywhere to be found, so a message
     naming it is an error rather than something quietly dropped.
     """
-    with _audit_db_env(tmp_path):
+    with _audit_db_env():
 
         register_delivery_handlers()
 

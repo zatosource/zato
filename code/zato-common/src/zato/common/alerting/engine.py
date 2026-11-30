@@ -32,7 +32,8 @@ from zato.common.alerting.rendering import render_alert_template, Template_Diges
     Template_Email_Body, Template_Email_Subject, Template_Slack, Template_Teams, Template_Webhook
 from zato.common.alerting.store import raise_alert, render_alert_message
 from zato.common.api import Alerting
-from zato.common.audit_log.api import AuditEvent, get_audit_engine
+from zato.common.audit_log.api import AuditEvent
+from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import dumps
 from zato.common.typing_ import list_field
 from zato.common.util.api import pluralize
@@ -210,7 +211,7 @@ def build_alert_payload(
     explanation:'stranydict | None' = None,
     ) -> 'stranydict':
     """ Builds the structured payload the invoke-service and publish-to-topic actions
-    carry - everything an automated remediation needs to act on the alert, the rule's
+    send - everything an automated remediation needs to act on the alert, the rule's
     own action configuration included, and the LLM's explanation when there is one.
     """
     if explanation is None:
@@ -551,7 +552,7 @@ def process_findings(
     notification only - the alert is already raised and in the audit trail,
     and the findings after it are dispatched as usual.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     if defaults is None:
         defaults = AlertDefaults()

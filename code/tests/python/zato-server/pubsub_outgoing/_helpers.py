@@ -133,7 +133,7 @@ def delete_connection(client:'AdminClient', conn_name:'str') -> 'int':
 # ################################################################################################################################
 
 def get_queues(client:'AdminClient') -> 'anylist':
-    """ Every queue that stands in front of an outgoing connection, each with the topics it holds.
+    """ Every queue that stands in front of an outgoing connection, each with the topics it contains.
     """
     response = client.invoke(_get_queues_service, {})
     response = as_dict(response)

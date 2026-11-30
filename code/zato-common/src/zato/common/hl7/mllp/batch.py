@@ -45,7 +45,7 @@ logger = getLogger(__name__)
 # What the sender is told when a batch matched no channel
 _No_Channel_Error_Text = 'No matching channel for this batch'
 
-# What the sender is told when its batch holds no message at all
+# What the sender is told when its batch contains no message at all
 _No_Message_Error_Text = 'Batch contains no MSH segment'
 
 # ################################################################################################################################

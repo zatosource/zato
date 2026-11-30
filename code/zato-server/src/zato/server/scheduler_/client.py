@@ -13,8 +13,12 @@ import os
 import time
 from uuid import uuid4
 
+# gevent
+from gevent import sleep
+
 # redis
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
 # requests
 import requests
@@ -41,7 +45,7 @@ logger = logging.getLogger(__name__)
 # The scheduler's HTTP query API binds on this port unless the environment overrides it
 _scheduler_http_port = os.environ.get('Zato_Scheduler_HTTP_Port', '35100')
 
-# All scheduler stream keys carry this per-environment prefix so that multiple Zato environments
+# All scheduler stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The Rust scheduler binary reads the same variable.
 _stream_prefix = os.environ.get('Zato_Scheduler_Stream_Prefix', 'zato:scheduler')
 
@@ -52,10 +56,16 @@ class ModuleCtx:
     Fire_Stream = f'{_stream_prefix}:stream:fire'
     Timeout_Stream = f'{_stream_prefix}:stream:timeout'
     Request_Stream = f'{_stream_prefix}:stream:request'
+
+    # The counter that numbers every reload and every job command, so the scheduler orders them against each other
+    Sequence_Key = f'{_stream_prefix}:sequence'
     Consumer_Group = 'server'
     Consumer_Name = 'server-0'
     Http_Base = f'http://127.0.0.1:{_scheduler_http_port}'
     Reply_Timeout = 1.0
+
+    # How long a completion waits before it is sent again to a Redis that could not be reached, in seconds
+    Unreachable_Retry_Interval = 1.0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -89,7 +99,7 @@ class SchedulerClient:
         """ Returns a new Redis connection using the same config as this client.
 
         The connection is used for blocking stream reads (XREADGROUP with block=...), so it must not
-        carry any socket timeout - otherwise the socket aborts the read at the timeout boundary
+        have any socket timeout - otherwise the socket aborts the read at the timeout boundary
         instead of letting the server end the block, which surfaces as spurious TimeoutError warnings.
         """
         return Redis(
@@ -176,20 +186,37 @@ class SchedulerClient:
 
 # ################################################################################################################################
 
+    def _draw_sequence(self) -> 'int':
+        """ Returns the next number of the counter that numbers every reload and every job command.
+        """
+        out = self.redis.incr(ModuleCtx.Sequence_Key)
+        return out
+
+# ################################################################################################################################
+
     def create_job(self, job_id:'int', job_data:'anydict') -> 'None':
+        """ Sends the creation of a job, which the caller committed to the ODB before.
+        """
         job_data['id'] = job_id
-        _ = self.invoke('create_job', {'job_id': job_id, 'job_data': job_data})
+        sequence = self._draw_sequence()
+        _ = self.invoke('create_job', {'job_id': job_id, 'job_data': job_data, 'sequence': sequence})
 
 # ################################################################################################################################
 
     def edit_job(self, job_id:'int', job_data:'anydict') -> 'None':
+        """ Sends the edit of a job, which the caller committed to the ODB before.
+        """
         job_data['id'] = job_id
-        _ = self.invoke('edit_job', {'job_id': job_id, 'job_data': job_data})
+        sequence = self._draw_sequence()
+        _ = self.invoke('edit_job', {'job_id': job_id, 'job_data': job_data, 'sequence': sequence})
 
 # ################################################################################################################################
 
     def delete_job(self, job_id:'int') -> 'None':
-        _ = self.invoke('delete_job', {'job_id': job_id})
+        """ Sends the deletion of a job, which the caller committed to the ODB before.
+        """
+        sequence = self._draw_sequence()
+        _ = self.invoke('delete_job', {'job_id': job_id, 'sequence': sequence})
 
 # ################################################################################################################################
 
@@ -202,20 +229,46 @@ class SchedulerClient:
 # ################################################################################################################################
 
     def mark_complete(self, job_id:'int', outcome:'str', duration_ms:'int', current_run:'int', error:'str') -> 'None':
-        _ = self.invoke('mark_complete', {
+        """ Sends the completion of a run, again until Redis accepts it, because the scheduler keeps a run
+        whose completion it never receives in flight, and the job does not fire while it is.
+        """
+        payload = {
             'job_id': job_id,
             'outcome': outcome,
             'duration_ms': duration_ms,
             'current_run': current_run,
             'error': error,
-        })
+        }
+
+        is_unreachable = False
+
+        while True:
+            try:
+                _ = self.invoke('mark_complete', payload)
+            except (RedisConnectionError, RedisTimeoutError) as e:
+
+                # An outage is reported once, not on each attempt
+                if not is_unreachable:
+                    logger.warning('Completion of job_id=%s run=%s not sent, retrying every %ss: %s',
+                        job_id, current_run, ModuleCtx.Unreachable_Retry_Interval, e)
+                    is_unreachable = True
+
+                sleep(ModuleCtx.Unreachable_Retry_Interval)
+            else:
+                if is_unreachable:
+                    logger.info('Completion of job_id=%s run=%s sent after Redis became reachable again', job_id, current_run)
+                return
 
 # ################################################################################################################################
 
-    def reload(self, odb_adapter:'any_', run_state:'SchedulerRunState') -> 'None':
+    def reload(self, odb_adapter:'any_', run_state:'SchedulerRunState', *, needs_reply:'bool') -> 'None':
         """ Loads all jobs from ODB via the adapter and sends them to the scheduler, each with the run state
-        that the common database holds for it, so the scheduler continues the runs of any server before this one.
+        that the Zato database stores for it, so the scheduler continues the runs of any server before this one.
+        With needs_reply, returns once the scheduler acknowledges the reload or the reply timeout elapses.
         """
+        # The number is drawn before the ODB read, so a job command drawn later reflects a change this read may not see
+        sequence = self._draw_sequence()
+
         raw_jobs = odb_adapter.get_scheduler_jobs()
 
         job_names:'strset' = set()
@@ -239,7 +292,7 @@ class SchedulerClient:
 
             jobs.append(job)
 
-        _ = self.invoke('reload', {'jobs': jobs}, needs_reply=True)
+        _ = self.invoke('reload', {'jobs': jobs, 'sequence': sequence}, needs_reply=needs_reply)
 
 # ################################################################################################################################
 

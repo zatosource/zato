@@ -6,21 +6,22 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from threading import enumerate as enumerate_threads
+
 # gevent
 from gevent import joinall, sleep, spawn, Timeout
 from gevent.event import Event
-
-# pytest
-import pytest
 
 # SQLAlchemy
 from sqlalchemy import text
 
 # Zato
-from support import Backend_PostgreSQL, Object_Name, read_rows, record_statements, Server_Name
-from zato.common.audit_log import retention_runner
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
-from zato.common.audit_log.buffer import PendingEvent
+from support import Object_Name, read_rows, record_statements, Server_Name
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource, ModuleCtx
+from zato.common.audit_log.retention_runner import stop_retention_runner
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.pending import PendingEvent
 from zato.common.audit_log.search_index import PostgreSQL_Pending_List_Limit_KB
 from zato.common.audit_log.search_index_merge import get_search_index_merger
 from zato.common.db_env.commit_queue import CommitQueue
@@ -30,19 +31,18 @@ from zato.common.db_env.commit_ticket import CommitTicket
 # ################################################################################################################################
 
 if 0:
-    from datetime import datetime
+    from pytest import MonkeyPatch
     from sqlalchemy.engine import Engine
-    from zato.common.audit_log.buffer import pending_event_list
-    from zato.common.typing_ import any_, anylist, callable_, intlist, intnone
+    from zato.common.audit_log.pending import pending_event_list
+    from zato.common.typing_ import anylist, intlist, intnone, strlist
 
-    any_ = any_
     anylist = anylist
-    callable_ = callable_
-    datetime = datetime
     Engine = Engine
     intlist = intlist
     intnone = intnone
+    MonkeyPatch = MonkeyPatch
     pending_event_list = pending_event_list
+    strlist = strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -52,6 +52,9 @@ _caller_count = 64
 
 # How many events each commit of the queue tests writes at most
 _max_events = 5
+
+# How many events each caller of the event list tests writes together
+_event_list_size = 3
 
 # How much of a commit's capacity an event of the queue tests takes, unless a test says otherwise
 _event_weight = 1
@@ -65,20 +68,26 @@ _commit_time = 0.01
 # How long a test waits for a background step at most, in seconds
 _wait_timeout = 10
 
-# How many inserts make the writer request a retention run
-_retention_check_interval = 1000
+# The interval between retention runs with which the first commit requests a run, in seconds
+_retention_interval_seconds = '0'
+
+# How many events the retention test inserts
+_retention_event_count = 10
+
+# The name of the thread that the retention runs in
+_retention_thread_name = 'audit-log-retention'
 
 # The message of the exception a failing commit raises
 _error_message = 'Test error message'
 
-# The trigram indexes of PostgreSQL the merger covers
-_index_names = ('idx_event_search', 'idx_event_attr_search_value')
+# The word and trigram indexes of PostgreSQL the merger covers
+_index_names = ('idx_event_search', 'idx_event_payload_search', 'idx_event_attr_search_value')
 
 # The storage options of the indexes given
 _reloptions_query = text('select relname, reloptions from pg_class where relname = any(:index_names)')
 
-# The statements that write one event with one attribute, the same on each database, as their verbs and tables
-_single_statements = [('INSERT', 'event'), ('INSERT', 'event_attr')]
+# The statements that write one event with a payload and one attribute, the same on each database, as their verbs and tables
+_single_statements = [('SELECT', 'event_payload'), ('INSERT', 'event_payload'), ('INSERT', 'event'), ('INSERT', 'event_attr')]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -94,8 +103,38 @@ def _insert(audit_log:'AuditLog', index:'int') -> 'intnone':
 
 # ################################################################################################################################
 
+def _insert_failing(audit_log:'AuditLog', index:'int') -> 'Exception':
+    """ Writes one event whose commit is to fail and returns the exception raised, which a greenlet would print
+    if it ended with it.
+    """
+    try:
+        _ = _insert(audit_log, index)
+    except Exception as e:
+        return e
+
+    raise Exception(f'Event {index} was written although its commit was to fail')
+
+# ################################################################################################################################
+
+def _write_event_list(audit_log:'AuditLog', index:'int') -> 'pending_event_list':
+    """ Writes several events of one operation together, each with a cid of its own.
+    """
+    out:'pending_event_list' = []
+
+    for position in range(_event_list_size):
+        pending = audit_log.new_pending_event(AuditSource.REST_Channel, AuditEvent.Message_Received, Object_Name,
+            cid=f'cid-{index}-{position}', msg_id=f'msg-{index}-{position}', outcome=AuditOutcome.OK,
+            data=f'Order {index} from John Smith')
+        out.append(pending)
+
+    audit_log.write_pending(out)
+
+    return out
+
+# ################################################################################################################################
+
 def _new_pending(index:'int') -> 'PendingEvent':
-    """ An event of the queue tests, which only carries its position.
+    """ An event of the queue tests, which only has its position.
     """
     out = PendingEvent()
     out.values = {'cid': f'cid-{index}'}
@@ -158,7 +197,7 @@ def test_concurrent_callers_receive_their_own_ids(audit_backend:'str') -> 'None'
     """ Concurrent callers share commits, and each of them receives the id of the row of its own event.
     """
     audit_log = AuditLog(Server_Name)
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     # Warm up the engine so that its pool and the schema exist before the callers start
     _ = _insert(audit_log, -1)
@@ -190,11 +229,48 @@ def test_concurrent_callers_receive_their_own_ids(audit_backend:'str') -> 'None'
 
 # ################################################################################################################################
 
+def test_concurrent_event_lists_share_commits(audit_backend:'str') -> 'None':
+    """ Concurrent callers that write several events each share commits with one another, and each event receives
+    the id of its own row.
+    """
+    audit_log = AuditLog(Server_Name)
+    engine = get_database_engine()
+
+    # Warm up the engine so that its pool and the schema exist before the callers start
+    _ = _insert(audit_log, -1)
+
+    with record_statements(engine) as recorder:
+
+        greenlets:'anylist' = []
+
+        for index in range(_caller_count):
+            greenlet = spawn(_write_event_list, audit_log, index)
+            greenlets.append(greenlet)
+
+        _ = joinall(greenlets, raise_error=True)
+
+    # Each event received the id of the row with its own cid ..
+    cid_by_id:'anylist' = []
+
+    for row in read_rows(event_table):
+        cid_by_id.append((row['id'], row['cid']))
+
+    cid_by_event_id = dict(cid_by_id)
+
+    for greenlet in greenlets:
+        for pending in greenlet.value:
+            assert cid_by_event_id[pending.event_id] == pending.values['cid']
+
+    # .. and the callers shared far fewer commits than there were of them.
+    assert recorder.commit_count < _caller_count // 4
+
+# ################################################################################################################################
+
 def test_isolated_insert_is_one_transaction(audit_backend:'str') -> 'None':
     """ A caller with no concurrent callers commits its event at once, in a transaction of its own.
     """
     audit_log = AuditLog(Server_Name)
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     _ = _insert(audit_log, -1)
 
@@ -220,13 +296,23 @@ def test_failing_commit_raises_in_each_caller(audit_backend:'str') -> 'None':
     greenlets:'anylist' = []
 
     for index in range(_caller_count):
-        greenlet = spawn(_insert, audit_log, index)
+        greenlet = spawn(_insert_failing, audit_log, index)
         greenlets.append(greenlet)
 
-    _ = joinall(greenlets)
+    _ = joinall(greenlets, raise_error=True)
+
+    # Each caller receives an exception object of its own, caused by the exception of the commit.
+    exceptions:'anylist' = []
 
     for greenlet in greenlets:
-        assert str(greenlet.exception) == _error_message
+        exception = greenlet.value
+        assert str(exception) == _error_message
+        assert str(exception.__cause__) == _error_message
+
+        for other in exceptions:
+            assert exception is not other
+
+        exceptions.append(exception)
 
     # The queue is not left waiting for a commit that failed.
     audit_log.is_failing = False
@@ -239,44 +325,26 @@ def test_failing_commit_raises_in_each_caller(audit_backend:'str') -> 'None':
 
 # ################################################################################################################################
 
-def test_needs_id_under_buffered_mode(audit_backend:'str') -> 'None':
-    """ A caller that needs the id of its event receives it from a buffered writer as well.
-    """
-    audit_log = AuditLog(Server_Name, flush_max_size=500, flush_max_wait_ms=60_000)
-
-    event_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Message_Received, Object_Name,
-        cid='cid-needs-id', msg_id='msg-needs-id', outcome=AuditOutcome.OK, needs_id=True)
-
-    rows = read_rows(event_table)
-
-    assert len(rows) == 1
-    assert rows[0]['id'] == event_id
-    assert rows[0]['cid'] == 'cid-needs-id'
-
-# ################################################################################################################################
-
 def test_search_indexes_are_merged(audit_backend:'str') -> 'None':
-    """ A process that writes events to PostgreSQL merges the event and attribute indexes,
-    whose pending lists have the same limit, and no merger runs on SQLite.
+    """ A process that writes events to PostgreSQL merges the event and attribute indexes, along with the indexes
+    of other tables registered with the merger, and the pending lists of the audit log indexes have the same limit.
     """
     audit_log = AuditLog(Server_Name)
     _ = _insert(audit_log, 0)
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
     merger = get_search_index_merger(engine)
 
-    if audit_backend != Backend_PostgreSQL:
-        assert merger is None
-        return
+    # The indexes of the audit log come first, followed by the indexes of other tables registered with the merger.
+    audit_index_count = len(_index_names)
+    assert merger.index_names[:audit_index_count] == _index_names
 
-    assert merger is not None
-    assert merger.index_names == _index_names
     assert merger._thread.is_alive()
 
     # The pending lists can be merged ..
     merger.merge()
 
-    # .. and both indexes have the same limit on them.
+    # .. and all the indexes have the same limit on them.
     index_names = list(_index_names)
 
     with engine.connect() as connection:
@@ -292,41 +360,33 @@ def test_search_indexes_are_merged(audit_backend:'str') -> 'None':
 
 # ################################################################################################################################
 
-def test_retention_runs_outside_the_write(audit_backend:'str', monkeypatch:'pytest.MonkeyPatch') -> 'None':
-    """ The insert that crosses the retention count returns while the retention it requested is still running.
+def test_retention_runs_outside_the_write(audit_backend:'str', monkeypatch:'MonkeyPatch') -> 'None':
+    """ The commit after the retention interval hands the retention to the thread of the runner
+    and returns without running it in the write.
     """
-    started_event = Event()
-    release_event = Event()
-    finished_event = Event()
 
-    def run_retention(engine:'Engine', now:'datetime') -> 'None':
-        started_event.set()
-        _ = release_event.wait(_wait_timeout)
-        finished_event.set()
+    # No run of an earlier test is still in progress
+    stop_retention_runner()
 
-    # The retention runs in the greenlet of the runner rather than in the thread pool of SQLite,
-    # so that it can wait for the events of this test.
-    def call_database(engine:'Engine', func:'callable_', *args:'any_') -> 'any_':
-        out = func(*args)
-        return out
+    monkeypatch.setenv(ModuleCtx.Env_Retention_Interval_Seconds, _retention_interval_seconds)
+    audit_log = AuditLog(Server_Name)
 
-    monkeypatch.setattr(retention_runner, 'run_retention', run_retention)
-    monkeypatch.setattr(retention_runner, 'call_database', call_database)
-
-    audit_log = AuditLog(Server_Name, flush_max_size=_retention_check_interval, flush_max_wait_ms=60_000)
-
-    for index in range(_retention_check_interval):
+    for index in range(_retention_event_count):
         _ = _insert(audit_log, index)
 
-    # The insert that wrote the batch returned before the retention completed ..
-    assert not finished_event.is_set()
-    assert len(read_rows(event_table)) == _retention_check_interval
+    # The commit after the interval started the thread of the runner ..
+    thread_names:'strlist' = []
 
-    # .. which runs in the background.
-    assert started_event.wait(_wait_timeout)
+    for thread in enumerate_threads():
+        thread_names.append(thread.name)
 
-    release_event.set()
-    assert finished_event.wait(_wait_timeout)
+    assert _retention_thread_name in thread_names
+
+    # .. the retention removed none of the events, none of which has expired ..
+    assert len(read_rows(event_table)) == _retention_event_count
+
+    # .. and the runner completes the run in progress before it stops.
+    stop_retention_runner()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -365,13 +425,13 @@ class TestCommitQueue:
         for index, pending in enumerate(pending_events):
             assert pending.event_id == index + 1
 
-    def test_urgent_events_go_first_in_batches_of_their_own(self) -> 'None':
+    def test_urgent_events_go_first_and_share_the_commit(self) -> 'None':
         writer = _QueueWriter()
         writer.release_event = Event()
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
 
-        # The first caller holds the commit ..
+        # The first caller occupies the commit ..
         greenlets:'anylist' = [spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)]
         sleep(0)
 
@@ -386,13 +446,14 @@ class TestCommitQueue:
 
         sleep(0)
 
-        # .. and once the first commit completes, the urgent events go first in a commit that holds no other events,
-        # .. and each heavy one goes in a commit of its own, because two of them exceed the maximum weight.
+        # .. and once the first commit completes, the urgent events go first, in a commit that the first heavy event
+        # .. shares with them up to the maximum weight, and each of the other heavy ones goes in a commit of its own,
+        # .. because two of them exceed the maximum weight.
         writer.release_event.set()
         _ = joinall(greenlets, raise_error=True)
 
         assert writer.written_cids == ['cid-0', 'cid-4', 'cid-5', 'cid-1', 'cid-2', 'cid-3']
-        assert writer.batch_sizes == [1, 2, 1, 1, 1]
+        assert writer.batch_sizes == [1, 3, 1, 1]
 
     def test_urgent_lane_does_not_wait_for_other_commits(self) -> 'None':
         writer = _QueueWriter()
@@ -401,7 +462,7 @@ class TestCommitQueue:
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events, max_urgent_in_flight=1)
 
-        # The first caller holds the only regular commit ..
+        # The first caller occupies the only regular commit ..
         first = spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)
         sleep(0)
 
@@ -441,13 +502,36 @@ class TestCommitQueue:
 
         assert queue._take_batch(True) == [urgent]
 
-        # .. while without a reserved lane, the regular lane takes the urgent event first and the other one next.
+        # .. while without a reserved lane, the regular lane takes the urgent event first and the other one
+        # .. in the same commit.
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
 
         queue._waiting.extend([other, urgent])
 
-        assert queue._take_batch(False) == [urgent]
-        assert queue._take_batch(False) == [other]
+        assert queue._take_batch(False) == [urgent, other]
+        assert queue._waiting == []
+
+    def test_heavy_event_is_not_held_back_by_urgent_ones(self) -> 'None':
+        writer = _QueueWriter()
+        queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
+
+        # A heavy event that is not urgent waits first, and urgent ones wait behind it ..
+        heavy = CommitTicket(_new_pending(0), _max_events, False)
+        first_urgent = CommitTicket(_new_pending(1), _event_weight, True)
+        second_urgent = CommitTicket(_new_pending(2), _event_weight, True)
+        queue._waiting.extend([heavy, first_urgent, second_urgent])
+
+        # .. the next commit takes the heavy one alone, because no urgent event fits next to it ..
+        assert queue._take_batch(False) == [heavy]
+
+        # .. and a heavy event that waits behind urgent ones is committed once it is the oldest one waiting.
+        another_heavy = CommitTicket(_new_pending(3), _max_events, False)
+        third_urgent = CommitTicket(_new_pending(4), _event_weight, True)
+        queue._waiting.extend([another_heavy, third_urgent])
+
+        assert queue._take_batch(False) == [first_urgent, second_urgent, third_urgent]
+        assert queue._take_batch(False) == [another_heavy]
+        assert queue._waiting == []
 
     def test_abandoned_waiter_is_not_written(self) -> 'None':
         writer = _QueueWriter()
@@ -455,21 +539,27 @@ class TestCommitQueue:
 
         queue = CommitQueue(write_batch=writer.write_batch, max_weight=_max_events)
 
-        # The first caller holds the commit ..
+        # The first caller occupies the commit ..
         first = spawn(queue.write, _new_pending(0), weight=_event_weight, is_urgent=False)
         sleep(0)
 
         # .. a second one stops waiting before its event is taken ..
-        def write_with_timeout() -> 'None':
+        def write_with_timeout() -> 'Timeout':
             pending = _new_pending(1)
 
-            with Timeout(_commit_time):
-                queue.write(pending, weight=_event_weight, is_urgent=False)
+            # The timeout is returned rather than raised, which a greenlet would print if it ended with it
+            try:
+                with Timeout(_commit_time):
+                    queue.write(pending, weight=_event_weight, is_urgent=False)
+            except Timeout as e:
+                return e
+
+            raise Exception('Event 1 was written although its caller stopped waiting')
 
         abandoned = spawn(write_with_timeout)
         _ = abandoned.join()
 
-        assert isinstance(abandoned.exception, Timeout)
+        assert isinstance(abandoned.value, Timeout)
 
         # .. a third one waits ..
         third = spawn(queue.write, _new_pending(2), weight=_event_weight, is_urgent=False)

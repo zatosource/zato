@@ -246,11 +246,11 @@ class TestRESTOutconnDeclarative:
         marker = rand_string()
         url_path = '/test/declarative/invoke/' + rand_string()
 
-        # The response carries a nested payload that the response map extracts
+        # The response contains a nested payload that the response map extracts
         server_response = {'payload': {'marker': marker, 'user_id': 42}, 'noise': 'dropped by the map'}
         http_test_server.set_response(url_path, body=json.dumps(server_response))
 
-        # Create the connection - the profile carries everything an invocation needs ..
+        # Create the connection - the profile contains everything an invocation needs ..
         _ = create_declarative_outconn(
             page, base_url, name, http_test_server.address,
             {'url_path': url_path, 'data_format': 'json'},
@@ -312,7 +312,7 @@ class TestRESTOutconnDeclarative:
         name = _Test_Name_Prefix + 'path-params'
         token = rand_string()
 
-        # The URL path carries a placeholder that the profile's path params fill in
+        # The URL path contains a placeholder that the profile's path params fill in
         url_path = '/test/declarative/path/{region}/' + token
         resolved_path = '/test/declarative/path/emea/' + token
 

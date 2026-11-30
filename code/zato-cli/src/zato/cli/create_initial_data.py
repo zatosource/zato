@@ -10,12 +10,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-from copy import deepcopy
 from json import dumps
 from uuid import uuid4
 
 # Zato
-from zato.cli import common_odb_opts, ZatoCommand
+from zato.cli import ZatoCommand
 from zato.common.const import ServiceConst
 
 # ################################################################################################################################
@@ -23,10 +22,10 @@ from zato.common.const import ServiceConst
 class Create(ZatoCommand):
     """ Creates the initial data in the ODB
     """
-    opts = deepcopy(common_odb_opts)
-
-    opts.append({'name':'--secret-key', 'help':'Secret key that the server will use for encryption and decryption'})
-    opts.append({'name':'--admin-invoke-password', 'help':'Password for config API clients to connect to the server with'})
+    opts = [
+        {'name':'--secret-key', 'help':'Secret key that the server will use for encryption and decryption'},
+        {'name':'--admin-invoke-password', 'help':'Password for config API clients to connect to the server with'},
+    ]
 
 # ################################################################################################################################
 
@@ -42,7 +41,7 @@ class Create(ZatoCommand):
         from zato.common.api import IDEDeploy
         from zato.common.odb.model import HTTPBasicAuth, Service
 
-        engine = self._get_engine(args)
+        engine = self._get_engine()
         session = self._get_session(engine)
 
         with session.no_autoflush:
@@ -314,7 +313,7 @@ class Create(ZatoCommand):
 
             session.add(connection)
 
-        # SMTP has a table of its own - it carries no password until a person sets one, the same
+        # SMTP has a table of its own - it has no password until a person sets one, the same
         # as a connection created from the dashboard, because a password on its own, with no
         # username next to it, would make the connection log in to a server that asks for no login.
         smtp_conn = SMTP()
@@ -357,7 +356,7 @@ class Create(ZatoCommand):
         get_messages_service = Service(None, 'pubsub.rest.get-messages', True, get_messages_impl, True)
         session.add(get_messages_service)
 
-        ack_messages_impl = 'zato.server.service.internal.pubsub.rest.AckMessages'
+        ack_messages_impl = 'zato.server.service.internal.pubsub.rest_ack.AckMessages'
         ack_messages_service = Service(None, 'pubsub.rest.ack-messages', True, ack_messages_impl, True)
         session.add(ack_messages_service)
 

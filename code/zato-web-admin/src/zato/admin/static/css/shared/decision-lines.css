@@ -270,7 +270,7 @@
 }
 
 /* A panel is appended to document.body, so a page's own reset of the
-   formalize.css focus glow never reaches what a panel holds */
+   formalize.css focus glow never reaches what a panel contains */
 .decision-pick-panel input:focus,
 .decision-pick-panel select:focus,
 .decision-pick-panel textarea:focus,
@@ -383,7 +383,7 @@
     flex: 1;
 }
 
-/* The filter row is built by the badge picker, so its controls carry no
+/* The filter row is built by the badge picker, so its controls have no
    field styling of their own - here they take the same box the fields of a
    micro-form take, instead of the grey bevel formalize.css gives them */
 .decision-pick-panel .badge-picker-filter input[type="text"],

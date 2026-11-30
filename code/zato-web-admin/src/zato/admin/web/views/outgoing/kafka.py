@@ -71,7 +71,7 @@ class Index(_Index):
         if 'security_id' in item:
             item.sec_type = item.auth_type
 
-        # The Producer tab's fields are opaque attributes - a connection that predates them carries no values, so the defaults
+        # The Producer tab's fields are opaque attributes - a connection that predates them has no values, so the defaults
         # show, and each stored number is split into a count and a unit
         kafka_producer_tab.fill_row(item)
 

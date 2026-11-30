@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 # pytest
 import pytest
@@ -18,8 +19,8 @@ from sqlalchemy import BigInteger, Boolean, Column, DateTime, Double, event as s
 
 # Zato
 from zato.common.db_env.common import UTC_DateTime
+from zato.common.db_env.pg8000_common import Max_Inline_Size
 from zato.common.db_env.pg8000_copy import copy_rows, encode_rows, get_copy_plan
-from zato.common.db_env.pg8000_wire import Max_Inline_Size
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -63,7 +64,7 @@ _target_table = Table('copy_target', _metadata,
 _value_columns = ('event_id', 'attempt', 'priority', 'kind', 'data', 'content', 'is_final', 'score', 'created_at',
     'local_time', 'event_time', 'amount')
 
-# Numbers a NUMERIC(20, 6) column holds - integers, fractions, values on and off the boundaries of
+# Numbers a NUMERIC(20, 6) column stores - integers, fractions, values on and off the boundaries of
 # its base 10000 digits, and values with more decimal places than the column keeps.
 _amounts = [0, 1, -1, 10_000, 100_000_000, 0.0001, 0.000001, 1.5, -0.5, 0.1, 123456789.123456, -98765.4321,
     99999999999999.99, 0.1234567, 7.0000005, 2_147_483_648]
@@ -223,6 +224,17 @@ class TestCopyRows:
 
         for copied_row, inserted_row in zip(copied, inserted):
             assert copied_row['amount'] == inserted_row['amount'], inserted_row['amount']
+
+    def test_numeric_nan(self, engine:'Engine', target_table:'Table') -> 'None':
+        rows:'dictlist' = [{'amount': float('nan')}, {'amount': Decimal('NaN')}]
+
+        with engine.begin() as connection:
+            copy_rows(connection, target_table, rows)
+
+        with engine.connect() as connection:
+            nan_count = connection.exec_driver_sql("select count(*) from copy_target where amount = 'NaN'::numeric").scalar()
+
+        assert nan_count == 2
 
     def test_rollback(self, engine:'Engine', target_table:'Table') -> 'None':
         rows = _new_rows()

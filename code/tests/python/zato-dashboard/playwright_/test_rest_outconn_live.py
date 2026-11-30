@@ -49,7 +49,7 @@ _Propagation_Timeout = 20
 _Propagation_Poll_Interval = 0.5
 
 # Log patterns produced when TLS validation rejects the self-signed certificate
-_TLS_Failure_Log_Patterns = ('certificate verify failed', 'SSLError', 'Max retries exceeded', 'CERTIFICATE_VERIFY_FAILED')
+_TLS_Failure_Log_Patterns = ('invalid peer certificate', 'SSLError', 'Max retries exceeded')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -281,7 +281,7 @@ class TestRESTOutconnLive:
 
             time.sleep(_Propagation_Poll_Interval)
 
-        assert 'certificate verify failed' in error_text, \
+        assert 'invalid peer certificate' in error_text, \
             f'Expected a TLS verification error, got: "{error_text}"'
 
 # ################################################################################################################################

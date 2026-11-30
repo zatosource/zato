@@ -23,6 +23,7 @@ from lxml.etree import QName, SubElement, tostring as etree_tostring
 # Zato
 from zato.common.soap.common import Content_Type, FaultCode, SOAPVersion
 from zato.common.soap.envelope import build_envelope, build_fault, get_body, get_version, parse_envelope, to_bytes
+from zato.common.test.http_server import ClientDisconnectServer
 
 # Test support
 from queue_delivery.receiver import RecordedRequest, RecordingReceiver
@@ -40,7 +41,7 @@ logger = logging.getLogger('zato.test.queue_delivery_soap.receiver')
 
 _shutdown_timeout_seconds = 5
 
-# What a refused invocation is answered with - a Receiver fault, which SOAP 1.2 carries on a 500
+# What a refused invocation is answered with - a Receiver fault, which SOAP 1.2 sends on a 500
 Fault_Reason = 'Service unavailable'
 
 # The element a response envelope answers an operation with and what it says
@@ -77,7 +78,7 @@ class SOAPRecordedRequest(RecordedRequest):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 
@@ -87,7 +88,7 @@ class _ReceiverHTTPServer(HTTPServer):
 # ################################################################################################################################
 
 def _operation_element(envelope_bytes:'bytes') -> 'tuple[str, str, any_]':
-    """ The version of an envelope and the name and element of the one operation its body carries.
+    """ The version of an envelope and the name and element of the one operation its body contains.
     """
     envelope = parse_envelope(envelope_bytes)
     version = get_version(envelope)
@@ -155,7 +156,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
         parts = urlsplit(self.path)
 
-        # A delivery carries an envelope, whose operation element is what is recorded, a ping carries nothing
+        # A delivery contains an envelope, whose operation element is what is recorded, a ping contains nothing
         if raw_body:
             version, operation, operation_element = _operation_element(raw_body)
             body = etree_tostring(operation_element, encoding='unicode')
@@ -257,7 +258,8 @@ class SOAPRecordingReceiver(RecordingReceiver[SOAPRecordedRequest]):
 
         self._server = server
 
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        # The name is the same after a restart, so a receiver that a test stops and starts again leaves no new thread
+        thread = threading.Thread(target=server.serve_forever, name=f'soap-endpoint-{self.port}', daemon=True)
         thread.start()
 
         self._thread = thread

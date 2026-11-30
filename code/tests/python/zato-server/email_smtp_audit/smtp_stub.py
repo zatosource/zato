@@ -11,13 +11,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # it and the environment that points the audit log at a throwaway database.
 
 # stdlib
-import os
 from contextlib import contextmanager
 
 # Zato
-from live_sql.env import database_env
-from zato.common.audit_log.api import AuditLog, ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import AuditLog
 from zato.common.ext.bunch import Bunch
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.email import SMTPConnection
 
 # ################################################################################################################################
@@ -41,24 +40,14 @@ Connection_Name = 'test.smtp.audit'
 # What the raising transport raises with
 Raised_Error = 'The SMTP server went away'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 @contextmanager
-def smtp_audit_env(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database for the duration of a test.
+def smtp_audit_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database for the duration of a test.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################

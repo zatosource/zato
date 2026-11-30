@@ -141,7 +141,7 @@ drawing.wirePanning = function() {
         isPressed = false;
         host.classList.remove('message-flow-panning');
 
-        // The pull's parting speed carries the canvas on
+        // The pull's parting speed keeps the canvas moving
         if (hasDragged) {
             glideFrame = window.requestAnimationFrame(glideStep);
         }
@@ -299,7 +299,7 @@ drawing.resubmit = function(action) {
 
 // A branch under the pointer stays lit while the rest of the room dims. A click
 // on a node selects it - the amber border - opens its exchange under the drawing
-// and holds its branch lit until the node is clicked again or the empty canvas is.
+// and keeps its branch lit until the node is clicked again or the empty canvas is.
 drawing.wireDrawing = function(svg) {
     var detail = $.fn.zato.message_flow.detail;
 
@@ -415,7 +415,7 @@ drawing.wireDrawing = function(svg) {
         var mapNode = nodes[mapNodeIndex];
         var mapNodeKey = mapNode.getAttribute('data-exchange-key');
 
-        // The root carries no exchange key and is in no walk
+        // The root has no exchange key and is in no walk
         if (mapNodeKey !== null) {
             nodeByKey[mapNodeKey] = mapNode;
         }
@@ -424,7 +424,7 @@ drawing.wireDrawing = function(svg) {
     // The whole way from the root to one node wears the selection amber with
     // it - every connector from the node back to the hub, and every node the
     // way came by wears the selection border too, the root included, though
-    // only the picked node holds the selection itself. The key names the
+    // only the picked node has the selection itself. The key names the
     // node, and no key lights nothing.
     var setConnectorCurrent = function(key, isOn) {
         var wayKey = key;
@@ -656,8 +656,8 @@ drawing.wireDrawing = function(svg) {
         }
     };
 
-    // Clicks the node whose exchange holds the event and brings the pane's tabs to that
-    // very event, false when no node holds it.
+    // Clicks the node whose exchange contains the event and brings the pane's tabs to that
+    // very event, false when no node contains it.
     drawing.selectEvent = function(eventId) {
         var wanted = String(eventId);
 

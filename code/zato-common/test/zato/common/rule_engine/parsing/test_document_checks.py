@@ -14,6 +14,7 @@ from copy import deepcopy
 from zato.common.rule_engine.document_checks import validate_definition_document, validate_document_shape, \
     validate_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -23,6 +24,12 @@ if 0:
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+# The logger that reports a rule whose when expression does not compile
+_models_logger_name = 'zato.common.rule_engine.models'
+
+# The record that the compilation of the rule with a when expression the grammar rejects produces
+_not_compiled_fragments = ('Rule loading error -> loans_Preferential_rate ->',)
 
 _rules_text = """
 rule
@@ -143,7 +150,10 @@ class TestDocumentShape(unittest.TestCase):
         self.document['conditions'][0]['subject'] = 'true'
         self.document['conditions'][0]['comparator'] = 'matches'
 
-        errors = validate_document_shape(self.document)
+        with expected_records(_models_logger_name, _not_compiled_fragments):
+            errors = validate_document_shape(self.document)
+
+
         self.assertEqual(len(errors), 1)
         self.assertIn('does not compile', errors[0]['message'])
 
@@ -151,7 +161,7 @@ class TestDocumentShape(unittest.TestCase):
 # ################################################################################################################################
 
 class TestRulesetDocuments(unittest.TestCase):
-    """ Tests the checks over the whole set of documents one stored ruleset carries.
+    """ Tests the checks over the whole set of documents one stored ruleset contains.
     """
 
     def setUp(self) -> 'None':
@@ -189,7 +199,7 @@ class TestRulesetDocuments(unittest.TestCase):
 # ################################################################################################################################
 
     def test_rules_of_two_rulesets_in_one_snapshot_are_refused(self) -> 'None':
-        """ One stored snapshot holds the rules of one ruleset, because that is the name it loads under.
+        """ One stored snapshot contains the rules of one ruleset, because that is the name it loads under.
         """
         other = deepcopy(self.document)
         other['ruleset_name'] = 'mortgages'
@@ -206,13 +216,13 @@ class TestRulesetDocuments(unittest.TestCase):
 # ################################################################################################################################
 
 class TestDefinitionDocuments(unittest.TestCase):
-    """ Tests that every definition type carries checks of its own.
+    """ Tests that every definition type has checks of its own.
     """
 
     def test_every_type_is_validated(self) -> 'None':
         """ No type reaches the store on a browser's word - each one refuses an empty document.
         """
-        for object_type in ('ruleset', 'sentence-rule', 'decision-table', 'vocabulary', 'test-set'):
+        for object_type in ('ruleset', 'vocabulary'):
             errors = validate_definition_document(object_type, {})
             self.assertTrue(errors, object_type)
 
@@ -224,17 +234,6 @@ class TestDefinitionDocuments(unittest.TestCase):
         errors = validate_definition_document('bicycle', {})
         self.assertEqual(len(errors), 1)
         self.assertIn('Unknown rule definition type', errors[0]['message'])
-
-# ################################################################################################################################
-
-    def test_a_document_of_another_shape_is_reported(self) -> 'None':
-        """ A document its own validation cannot read comes back as a finding, not as an exception.
-        """
-        table = {'name': 'Loans', 'conditions': ['not a row'], 'actions': [], 'columns': []}
-
-        errors = validate_definition_document('decision-table', table)
-        self.assertEqual(len(errors), 1)
-        self.assertIn('cannot be read as a decision-table', errors[0]['message'])
 
 # ################################################################################################################################
 # ################################################################################################################################

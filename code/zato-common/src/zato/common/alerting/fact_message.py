@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The one readable line an alert carries about the fact that raised it - which rule fired on which object
+# The one readable line an alert has about the fact that raised it - which rule fired on which object
 # and what the measures were at that moment. Only the measures that are non-zero speak, each with the window
 # it was taken over when the windows differ per measure, and a connection's health check speaks of checks
 # where its traffic speaks of calls.

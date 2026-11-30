@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import sys
+from logging import WARNING
 from unittest import main, TestCase
 
 # Make the shared test helpers importable
@@ -16,7 +17,7 @@ _enmasse_tests_dir = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -49,6 +50,10 @@ class ModuleCtx:
     Env_Var_Reference = 'Zato_Enmasse_Env.' + Env_Var_Private_Key
     Missing = EnvVariable.Missing_Value_Prefix + Env_Var_Private_Key
 
+    # The logger that reports an unset variable and the beginning of its message
+    Env_Logger_Name = 'zato.cli.enmasse.util.common'
+    Env_Unset_Message = f'Environment variable `{Env_Var_Private_Key}` is not set'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -67,13 +72,18 @@ class TestEnmassePrivateKeyJWT(TestCase):
         self.key_a = generate_rsa_private_key_pem()
         self.key_b = generate_rsa_private_key_pem()
 
-        _ = os.environ.pop(ModuleCtx.Env_Var, None)
+        # Each test starts with the variable unset, and the value that the suite set is restored afterwards.
+        self.suite_env_value = os.environ.pop(ModuleCtx.Env_Var, None)
 
 # ################################################################################################################################
 
     def tearDown(self) -> 'None':
         self.session.close()
         _ = os.environ.pop(ModuleCtx.Env_Var, None)
+
+        if self.suite_env_value is not None:
+            os.environ[ModuleCtx.Env_Var] = self.suite_env_value
+
         cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
@@ -103,6 +113,18 @@ class TestEnmassePrivateKeyJWT(TestCase):
     def _sync(self, definition:'anydict') -> 'tuple':
         created, updated = self.importer.sync_from_yaml({'security': [definition]}, self.session)
         out = created, updated
+        return out
+
+# ################################################################################################################################
+
+    def _sync_with_variable_unset(self, definition:'anydict') -> 'tuple':
+        """ Runs an import while the key's environment variable is unset and confirms that the importer warns about it.
+        """
+        with self.assertLogs(ModuleCtx.Env_Logger_Name, WARNING) as captured:
+            out = self._sync(definition)
+
+        self.assertIn(ModuleCtx.Env_Unset_Message, captured.output[0])
+
         return out
 
 # ################################################################################################################################
@@ -141,7 +163,7 @@ class TestEnmassePrivateKeyJWT(TestCase):
         self.assertEqual(opaque['scopes'], ModuleCtx.Scopes)
         self.assertEqual(opaque['auth_server_url'], ModuleCtx.Auth_Endpoint)
 
-        # The password column still carries an encrypted value even though the definition never sends it
+        # The password column still has an encrypted value even though the definition never sends it
         self.assertTrue(is_encrypted(row.password))
 
 # ################################################################################################################################
@@ -167,7 +189,7 @@ class TestEnmassePrivateKeyJWT(TestCase):
         self._assert_stored_key(self._get_row(), self.key_b)
 
         # .. a placeholder for an unset environment variable is no update and B stays ..
-        _, updated = self._sync(self._definition(ModuleCtx.Env_Var_Reference))
+        _, updated = self._sync_with_variable_unset(self._definition(ModuleCtx.Env_Var_Reference))
         self.assertNotIn('security', updated)
         self._assert_stored_key(self._get_row(), self.key_b)
 
@@ -193,7 +215,7 @@ class TestEnmassePrivateKeyJWT(TestCase):
 
         del os.environ[ModuleCtx.Env_Var]
 
-        _, updated = self._sync(self._definition(ModuleCtx.Env_Var_Reference))
+        _, updated = self._sync_with_variable_unset(self._definition(ModuleCtx.Env_Var_Reference))
         self.assertNotIn('security', updated)
         self._assert_stored_key(self._get_row(), self.key_a)
 
@@ -203,10 +225,10 @@ class TestEnmassePrivateKeyJWT(TestCase):
         """ A definition created while its variable is unset stores the placeholder, the same as a password does,
         so the next import with the variable set replaces it with the real key.
         """
-        created, _ = self._sync(self._definition(ModuleCtx.Env_Var_Reference))
+        created, _ = self._sync_with_variable_unset(self._definition(ModuleCtx.Env_Var_Reference))
         self.assertEqual(len(created['security']), 1)
 
-        # The placeholder carries a unique suffix after the variable's name
+        # The placeholder has a unique suffix after the variable's name
         stored = load_opaque(self._get_row().opaque1)['private_key']
         self.assertTrue(is_encrypted(stored), 'Private key is not encrypted')
         decrypted = decrypt_secret(self.session, stored)

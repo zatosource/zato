@@ -7,23 +7,20 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # What a row of the listing says about resubmitting - whether it was already sent again,
-# and whether it carries anything to send again at all.
+# and whether it contains anything to send again at all.
 
 # stdlib
-import os
 from contextlib import contextmanager
 
 # Zato
 from zato.admin.web.views.audit_log.query import _mark_resubmittable, _mark_resubmitted
 from zato.admin.web.views.audit_log.resubmit import resubmit
-from zato.common.audit_log.api import get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource, \
-    ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.request_context import Key_Payload, Key_Payload_Kind, Key_Redacted, Payload_Kind_Described
 from zato.common.ext.bunch import Bunch
 from zato.common.json_internal import dumps, loads
-
-# Test support
-from live_sql.env import database_env
+from zato.common.test.zato_database import zato_database_engine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,9 +41,6 @@ if 0:
 _server_name = 'test-resubmit-marker-server'
 _connection_name = 'test.resubmit.marker.conn'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # What a call that can be repeated recorded
 _stored_call = dumps({Key_Payload: '{"order": 1}', 'method': 'POST', 'address': 'https://crm.example.com/orders'})
 
@@ -54,17 +48,10 @@ _stored_call = dumps({Key_Payload: '{"order": 1}', 'method': 'POST', 'address': 
 # ################################################################################################################################
 
 @contextmanager
-def _audit_log(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database and hands back a log writing to it.
+def _audit_log() -> 'envgen':
+    """ Points the audit log at a new PostgreSQL database and hands back a log writing to it.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details_config = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details_config):
+    with zato_database_engine():
         yield AuditLog(_server_name)
 
 # ################################################################################################################################
@@ -86,7 +73,7 @@ def _new_row(event_id:'int', cid:'str', data:'str'='') -> 'anydict':
 def _mark(rows:'anylist') -> 'None':
     """ Runs the resubmitted marker over a page of REST outgoing rows.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         _mark_resubmitted(connection, AuditSource.REST_Outgoing, rows)
@@ -96,8 +83,8 @@ def _mark(rows:'anylist') -> 'None':
 
 class TestResubmittedMarker:
 
-    def test_a_successful_attempt_badges_the_row_it_repeated(self, tmp_path:'any_') -> 'None':
-        with _audit_log(tmp_path) as audit_log:
+    def test_a_successful_attempt_badges_the_row_it_repeated(self) -> 'None':
+        with _audit_log() as audit_log:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-ok', outcome=AuditOutcome.Error, data=_stored_call)
@@ -112,8 +99,8 @@ class TestResubmittedMarker:
 
 # ################################################################################################################################
 
-    def test_a_failed_attempt_leaves_the_row_unbadged(self, tmp_path:'any_') -> 'None':
-        with _audit_log(tmp_path) as audit_log:
+    def test_a_failed_attempt_leaves_the_row_unbadged(self) -> 'None':
+        with _audit_log() as audit_log:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-error', outcome=AuditOutcome.Error, data=_stored_call)
@@ -130,8 +117,8 @@ class TestResubmittedMarker:
 
 # ################################################################################################################################
 
-    def test_a_row_nothing_repeated_is_unbadged(self, tmp_path:'any_') -> 'None':
-        with _audit_log(tmp_path) as audit_log:
+    def test_a_row_nothing_repeated_is_unbadged(self) -> 'None':
+        with _audit_log() as audit_log:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-alone', outcome=AuditOutcome.Error, data=_stored_call)
@@ -146,8 +133,8 @@ class TestResubmittedMarker:
 
 class TestMissingRow:
 
-    def test_a_row_that_is_gone_answers_that_it_was_not_found(self, tmp_path:'any_') -> 'None':
-        with _audit_log(tmp_path):
+    def test_a_row_that_is_gone_answers_that_it_was_not_found(self) -> 'None':
+        with _audit_log():
 
             request = Bunch()
             request.method = 'POST'

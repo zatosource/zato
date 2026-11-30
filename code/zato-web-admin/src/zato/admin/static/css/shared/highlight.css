@@ -83,7 +83,7 @@
 }
 
 /* The overlay paints the colors behind the transparent text
-   and never catches the mouse. Its font comes from whatever holds it,
+   and never catches the mouse. Its font comes from whatever contains it,
    since it has to be the very font of the textarea it sits behind. */
 .highlight-backdrop {
     position: absolute;

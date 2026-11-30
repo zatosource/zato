@@ -8,14 +8,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-from http.client import BAD_REQUEST, CONFLICT, FORBIDDEN, METHOD_NOT_ALLOWED, NOT_FOUND, OK, SERVICE_UNAVAILABLE
+from http.client import BAD_REQUEST, CONFLICT, FORBIDDEN, METHOD_NOT_ALLOWED, NOT_FOUND, OK
 
 # Zato
 from zato.common.json_internal import dumps, loads
 from zato.common.rule_engine.ingestion import Outcome
 from zato.common.rule_engine.invocation import InvocationStatus, is_ruleset_allowed, Message_Unknown_Ruleset, \
     parse_ruleset_path
-from zato.common.rule_engine.sql.errors import DecisionBufferFullError
 from zato.server.rule_engine_api import get_backend, get_invoker
 from zato.server.service.internal import AdminService
 
@@ -44,7 +43,6 @@ _invoke_method = 'POST'
 _message_needs_authentication = 'This API requires authentication'
 _message_needs_post           = 'Rulesets are invoked with POST'
 _message_needs_json_object    = 'The request body has to be a JSON object'
-_message_log_saturated        = 'The decision log cannot accept work right now, retry shortly'
 
 # How each non-OK invocation status maps to an HTTP status code.
 _status_code_map = {
@@ -63,8 +61,7 @@ class RuleEngineAPIInvoke(AdminService):
 
     The channel it serves ends in `/{ruleset}`, so one URL space covers every published ruleset -
     `POST /api/rules/payments.discounts` runs the live version and appending `/versions/3` pins one.
-    Which rulesets a caller may run is decided by the object's grants, and every evaluation lands
-    in the decision log together with the calling system's name.
+    Which rulesets a caller may run is decided by the object's grants.
     """
 
     name = 'zato.rule-engine.api.invoke'
@@ -98,7 +95,7 @@ class RuleEngineAPIInvoke(AdminService):
         if result.status != InvocationStatus.OK:
             status_code = _status_code_map[result.status]
 
-            # .. input validation failures carry the validator's own domain-term errors ..
+            # .. input validation failures include the validator's own domain-term errors ..
             if result.errors:
                 body = {
                     'ruleset': result.ruleset,
@@ -107,28 +104,26 @@ class RuleEngineAPIInvoke(AdminService):
                 }
                 self._set_response(status_code, body)
 
-            # .. and everything else carries its one readable message.
+            # .. and everything else has its one readable message.
             else:
                 self._set_error(status_code, result.ruleset, result.message)
 
             return
 
-        # .. a completed evaluation always carries the decision the log now holds.
+        # .. a completed evaluation always has its decision.
         decision = result.decision
         assert decision is not None
 
         body = {
             'ruleset':     result.ruleset,
             'version':     result.version,
-            'decision_id': decision['decision_id'],
             'outcome':     decision['outcome'],
             'outputs':     decision['actual'],
             'messages':    decision['fired'],
             'duration_ms': decision['duration_ms'],
         }
 
-        # An input the rules could not evaluate is the caller's error - the decision
-        # is in the log either way, under the same decision id the response carries.
+        # An input the rules could not evaluate is the caller's error.
         if decision['outcome'] == Outcome.Error:
             body['error'] = decision['error']
             self._set_response(BAD_REQUEST, body)
@@ -209,18 +204,9 @@ class RuleEngineAPIInvoke(AdminService):
             self._set_error(BAD_REQUEST, parsed.name, _message_needs_json_object)
             return
 
-        # .. run the ruleset, logging the decision under the calling system's name ..
+        # .. run the ruleset ..
         invoker = get_invoker()
-
-        try:
-            result = invoker.invoke(parsed.name, data, parsed.version, caller=channel_security.name)
-
-        # .. a saturated decision log refuses work rather than dropping decisions silently.
-        except DecisionBufferFullError:
-            logger.warning(
-                'Rule engine API `%s` refused ruleset `%s`, the decision buffer is full', self.channel.name, parsed.name)
-            self._set_error(SERVICE_UNAVAILABLE, parsed.name, _message_log_saturated)
-            return
+        result = invoker.invoke(parsed.name, data, parsed.version)
 
         # .. and turn the outcome into the response.
         self._set_result(result)

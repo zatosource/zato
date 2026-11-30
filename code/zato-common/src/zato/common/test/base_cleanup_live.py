@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
-import sqlite3
 import subprocess
 import sys
 import time
@@ -19,9 +18,9 @@ import unittest
 from sqlalchemy import text
 
 # Zato
-from zato.common.db_env.common import Type_PostgreSQL
-from zato.common.pubsub.sql.config import get_pubsub_db_path, get_pubsub_engine
+from zato.common.db_env.database import get_database_engine
 from zato.common.test import pubsub_db
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 
 # local
 from zato.common.test.client import PublishClient, PullClient
@@ -31,7 +30,6 @@ from zato.common.test.config_pubsub_push import TestConfig
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.engine import Engine
     from zato.common.typing_ import strlist, strstrdict
 
 # ################################################################################################################################
@@ -84,13 +82,14 @@ class BaseCleanupLiveTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
-    def publish_messages(self, topic_name:'str', count:'int', expiration:'int') -> 'strlist':
-        """ Publishes the requested number of messages and returns their msg_ids.
+    def publish_messages(self, topic_name:'str', count:'int', expiration:'int', pub_time:'str'='') -> 'strlist':
+        """ Publishes the requested number of messages, at the publication time given or at the current one,
+        and returns their msg_ids.
         """
         out:'strlist' = []
 
         for _ in range(count):
-            result = self.publisher.publish(topic_name, 'cleanup test payload', expiration=expiration)
+            result = self.publisher.publish(topic_name, 'cleanup test payload', expiration=expiration, pub_time=pub_time)
             msg_id = result['msg_id']
             out.append(msg_id)
 
@@ -101,7 +100,7 @@ class BaseCleanupLiveTestCase(unittest.TestCase):
 
     def _run_cleanup_once(self, extra_env:'strstrdict | None'=None) -> 'None':
         """ Runs the cleanup subprocess in --once mode against the shared pub/sub database.
-        Zato_PubSub_DB_Path is inherited from this test process's environment,
+        The Zato_Database_* variables are inherited from this test process's environment,
         and extra_env adds the settings that one test needs.
         """
         env = dict(os.environ)
@@ -117,48 +116,13 @@ class BaseCleanupLiveTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def _run_cleanup_while_locked(self, lock_seconds:'float') -> 'str':
-        """ Runs the cleanup subprocess in --once mode while another connection holds the write lock
-        of the shared pub/sub database for the given time, and returns what the subprocess logged.
+        """ Runs the cleanup subprocess in --once mode while another connection has a share lock of the delivery table
+        for the given time, which the deletes of the cleanup process wait for while the reads of the server continue,
+        terminates the connection of the cleanup process while it waits, which postpones its sweep until the lock
+        is released, and returns what the subprocess logged.
         """
-        engine = get_pubsub_engine()
+        engine = get_database_engine()
 
-        if engine.dialect.name == Type_PostgreSQL:
-            output = self._run_cleanup_while_locked_postgresql(engine, lock_seconds)
-        else:
-            output = self._run_cleanup_while_locked_sqlite(lock_seconds)
-
-        return output
-
-# ################################################################################################################################
-
-    def _run_cleanup_while_locked_sqlite(self, lock_seconds:'float') -> 'str':
-        """ Holds the write lock of the SQLite file for longer than the busy timeout of the cleanup process,
-        which postpones its sweep until the lock is released.
-        """
-        db_path = get_pubsub_db_path()
-
-        lock_connection = sqlite3.connect(db_path, isolation_level=None)
-        _ = lock_connection.execute('begin immediate')
-
-        process = subprocess.Popen(_cleanup_command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-
-        # The lock is held while the cleanup process runs ..
-        time.sleep(lock_seconds)
-
-        # .. and released, after which the sweep may complete.
-        _ = lock_connection.execute('rollback')
-        lock_connection.close()
-
-        output = self._wait_for_cleanup(process)
-        return output
-
-# ################################################################################################################################
-
-    def _run_cleanup_while_locked_postgresql(self, engine:'Engine', lock_seconds:'float') -> 'str':
-        """ Holds a share lock of the delivery table of PostgreSQL, which the deletes of the cleanup process wait for
-        while the reads of the server continue, and terminates the connection of the cleanup process while it waits,
-        which postpones its sweep until the lock is released.
-        """
         with engine.connect() as lock_connection:
 
             lock_transaction = lock_connection.begin()
@@ -204,7 +168,15 @@ class BaseCleanupLiveTestCase(unittest.TestCase):
         """ Waits for the cleanup process to complete and returns what it logged.
         """
         output, _ = process.communicate(timeout=30)
-        logger.info('Cleanup process exited -> returncode:%d, output:%s', process.returncode, output)
+
+        # The process outlasts an outage of the database that the test provokes, which it logs as warnings
+        marked_lines:'strlist' = []
+
+        for line in output.splitlines():
+            marked_lines.append(f'{Expected_Record_Marker} {line}')
+
+        marked_output = '\n'.join(marked_lines)
+        logger.info('Cleanup process exited -> returncode:%d, output:\n%s', process.returncode, marked_output)
 
         self.assertEqual(process.returncode, 0, output)
 

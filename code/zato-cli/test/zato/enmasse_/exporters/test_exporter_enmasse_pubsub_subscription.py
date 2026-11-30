@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.exporters.pubsub_subscription import PubSubSubscriptionExporter
@@ -198,7 +198,7 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                 topic_list_missing_msg = f'Required field topic_list missing in subscription {security_name}'
                 self.assertIn('topic_list', subscription, topic_list_missing_msg)
 
-                subscription_topic_list = set(subscription['topic_list']) # type: ignore
+                subscription_topic_list = {topic['name'] for topic in subscription['topic_list']} # type: ignore
                 expected_topic_list = set(expected['topic_list'])
                 topic_list_incorrect_msg = f'Field topic_list has incorrect value in subscription {security_name}'
 
@@ -229,7 +229,8 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                         self.assertEqual(subscription_push_service, expected_push_service, push_service_incorrect_msg)
 
                 # Verify no unexpected fields
-                allowed_fields = {'security', 'delivery_type', 'topic_list', 'push_rest_endpoint', 'push_service', 'max_retry_time'}
+                allowed_fields = {'security', 'delivery_type', 'topic_list', 'push_rest_endpoint', 'push_service', 'max_retry_time',
+                    'is_delivery_active', 'is_pub_active', 'push_batch_size'}
                 subscription_fields = subscription
                 for field in subscription_fields:
                     unexpected_field_msg = f'Unexpected field {field} in subscription {security_name}'
@@ -250,12 +251,15 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                 auth1_delivery_type = auth1_sub['delivery_type'] # type: ignore
                 self.assertEqual(auth1_delivery_type, 'pull')
 
-                auth1_topic_list = set(auth1_sub['topic_list']) # type: ignore
+                auth1_topic_list = {topic['name'] for topic in auth1_sub['topic_list']} # type: ignore
                 expected_auth1_topics = {'enmasse.topic.1', 'enmasse.topic.2'}
                 self.assertEqual(auth1_topic_list, expected_auth1_topics)
 
                 self.assertNotIn('push_rest_endpoint', auth1_sub)
                 self.assertNotIn('push_service', auth1_sub)
+
+                # A pull subscription has no number of messages per push request
+                self.assertNotIn('push_batch_size', auth1_sub)
 
             # Check enmasse.basic_auth.2 subscription
             auth2_security_name = 'enmasse.basic_auth.2'
@@ -266,7 +270,7 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                 auth2_delivery_type = auth2_sub['delivery_type'] # type: ignore
                 self.assertEqual(auth2_delivery_type, 'push')
 
-                auth2_topic_list = auth2_sub['topic_list'] # type: ignore
+                auth2_topic_list = [topic['name'] for topic in auth2_sub['topic_list']] # type: ignore
                 expected_auth2_topics = ['enmasse.topic.1']
                 self.assertEqual(auth2_topic_list, expected_auth2_topics)
 
@@ -278,6 +282,10 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
 
                 self.assertNotIn('push_service', auth2_sub)
 
+                # The REST push subscription exports the number of messages per push request of its definition
+                auth2_push_batch_size = auth2_sub['push_batch_size'] # type: ignore
+                self.assertEqual(auth2_push_batch_size, 10)
+
             # Check enmasse.basic_auth.3 subscription
             auth3_security_name = 'enmasse.basic_auth.3'
             auth3_in_exported = auth3_security_name in exported_by_security
@@ -287,7 +295,7 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                 auth3_delivery_type = auth3_sub['delivery_type'] # type: ignore
                 self.assertEqual(auth3_delivery_type, 'push')
 
-                auth3_topic_list = auth3_sub['topic_list'] # type: ignore
+                auth3_topic_list = [topic['name'] for topic in auth3_sub['topic_list']] # type: ignore
                 expected_auth3_topics = ['enmasse.topic.3']
                 self.assertEqual(auth3_topic_list, expected_auth3_topics)
 
@@ -298,6 +306,9 @@ class TestEnmassePubSubSubscriptionExporter(TestCase):
                 self.assertEqual(auth3_push_service, expected_auth3_service)
 
                 self.assertNotIn('push_rest_endpoint', auth3_sub)
+
+                # A service push subscription has no number of messages per push request
+                self.assertNotIn('push_batch_size', auth3_sub)
 
         else:
             logger.warning('No pubsub subscription definitions found in test YAML template')

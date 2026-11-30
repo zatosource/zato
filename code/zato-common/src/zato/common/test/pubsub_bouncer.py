@@ -15,6 +15,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import subprocess
 
+# Zato
+from zato.common.test.progress import report
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -44,6 +47,7 @@ def _ensure_image() -> 'None':
 
     if result.returncode != 0:
         dockerfile = _bouncer_dockerfile.encode('utf8')
+        report(f'Building the image {_bouncer_image}')
         _ = subprocess.run(['docker', 'build', '-t', _bouncer_image, '-'], input=dockerfile, capture_output=True, check=True)
 
 # ################################################################################################################################
@@ -109,6 +113,7 @@ def start_bouncer(container_name:'str', work_dir:'str', certs_dir:'str', address
         config_path,
     ]
 
+    report(f'Starting PgBouncer container {container_name} in front of {address}:{port}')
     _ = subprocess.run(command, check=True, capture_output=True)
 
 # ################################################################################################################################

@@ -18,7 +18,7 @@ from zato.common.odb.model import WSSecurity
 from zato.common.odb.query import wss_list
 from zato.common.soap.security.wss import Mode, No_X509_Operation_Message
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
-from zato.server.service import Boolean
+from zato.server.service import Boolean, Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 
 # ################################################################################################################################
@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The mode-specific details every definition may carry - they all travel as opaque attributes.
+# The mode-specific details every definition may have - they all travel as opaque attributes.
 _mode_fields = (
 
     # UsernameToken - whether the password goes out in digest form.
@@ -135,6 +135,7 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new WS-Security definition.
     """
+    changes_config = True
     input = 'name', 'is_active', 'username', 'mode', *_mode_fields
     output = 'id', 'name'
 
@@ -193,7 +194,8 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates a WS-Security definition.
     """
-    input = 'name', 'is_active', 'username', 'mode', '-id', *_mode_fields
+    changes_config = True
+    input = 'name', 'is_active', 'username', 'mode', Int('-id'), *_mode_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -277,7 +279,8 @@ class ChangePassword(ChangePasswordBase):
 class Delete(AdminService):
     """ Deletes a WS-Security definition.
     """
-    input = 'id',
+    changes_config = True
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

@@ -275,7 +275,7 @@ class TestRESTChannelAuditLog:
         assert response_cid == request_cid, \
             f'Expected one shared CID, got: "{response_cid}" and "{request_cid}"'
 
-        # .. and separate invocations carry separate CIDs.
+        # .. and separate invocations have separate CIDs.
         oldest_cid = get_row_cid(page, rows[3])
         assert response_cid != oldest_cid, f'Expected distinct CIDs across invocations, got: "{response_cid}" twice'
 
@@ -356,12 +356,12 @@ class TestRESTChannelAuditLog:
         row_count = len(rows)
         assert row_count == 2, f'Expected 2 audit log rows, got {row_count}'
 
-        # .. the row itself carries no payload - the message is read in the pane ..
+        # .. the row itself has no payload - the message is read in the pane ..
         request_row = rows[1]
         main_text = get_row_main_text(request_row)
         assert 'test-order-1' not in main_text, f'Expected no payload on the row, got: "{main_text}"'
 
-        # .. while the overlay behind the request's CID holds the payload in full.
+        # .. while the overlay behind the request's CID contains the payload in full.
         editor_value = open_cid_overlay(page, request_row)
         assert editor_value == long_payload, \
             f'Expected the complete payload in the overlay, got: "{editor_value}"'
@@ -414,7 +414,7 @@ class TestRESTChannelAuditLog:
         outcome = get_row_outcome(page, rows[1])
         assert outcome == _Outcome_OK, f'Expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-        # .. while the response carries the error outcome.
+        # .. while the response has the error outcome.
         event_label = get_row_event(rows[0])
         assert event_label == _Event_Response_Sent_Label, \
             f'Expected event "{_Event_Response_Sent_Label}", got: "{event_label}"'

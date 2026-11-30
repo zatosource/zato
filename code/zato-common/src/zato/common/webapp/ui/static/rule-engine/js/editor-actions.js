@@ -21,7 +21,7 @@ editorView.openMenu = function(anchor, title, items, isMulti) {
 
     var menu = document.createElement('div');
 
-    // The menu hangs off the floating root, outside the container, so it carries the scope class itself
+    // The menu hangs off the floating root, outside the container, so it has the scope class itself
     menu.className = 'rule-editor editor-completion-menu';
 
     var titleElement = document.createElement('div');
@@ -401,10 +401,6 @@ editorView.openRule = function(ruleKey) {
     this.render();
 };
 
-editorView.openTests = function() {
-    window.location.href = editorModel.config.testsUrl + '?ruleset=' + editorModel.definitionId;
-};
-
 // ////////////////////////////////////////////////////////////////////////
 
 // Each rule walks its own history - the stacks hold JSON snapshots of the
@@ -492,7 +488,7 @@ editorView.save = function(button) {
 // ////////////////////////////////////////////////////////////////////////
 
 // What each data-action attribute in the editor's markup runs when clicked - the markup itself
-// carries no inline handlers, so the editor works under a CSP that bans inline scripts
+// has no inline handlers, so the editor works under a CSP that bans inline scripts
 editorView.dispatch = function(event, target) {
     var action = target.getAttribute('data-action');
     var listName = target.getAttribute('data-list');
@@ -519,7 +515,6 @@ editorView.dispatch = function(event, target) {
     if (action === 'apply-fix') { this.applyFix(itemIndex); }
     if (action === 'set-view') { this.setView(target.getAttribute('data-view')); }
     if (action === 'open-rule-menu') { this.openRuleMenu(synthetic); }
-    if (action === 'open-tests') { this.openTests(); }
     if (action === 'save') { this.save(target); }
 };
 

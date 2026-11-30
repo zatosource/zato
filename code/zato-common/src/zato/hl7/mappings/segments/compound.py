@@ -66,7 +66,7 @@ def _component_quantity(
         preserve_value(medication, context, 'RXC', amount_position, serialized)
         return None
 
-    # .. a number the float cannot carry exactly keeps its digits as an extension ..
+    # .. a number the float cannot represent exactly keeps its digits as an extension ..
     if not number.is_exact:
         preserve_inexact_number(medication, context, 'RXC', amount_position, amount)
 

@@ -2,12 +2,12 @@
 //
 // The page is rendered by zato/outgoing/hl7/mllp-wizard.html. The generic
 // machinery - the step strip, the name badge, the footer and the save -
-// comes from the wizard kit, configured here. This file holds only what
+// comes from the wizard kit, configured here. This file contains only what
 // is MLLP's own: the required fields, the help texts, the wizard-wide
 // overview and the two mounts of the live check. The micro-forms live in
 // forms.js and the summaries plus the review step in review.js.
 //
-// One page serves both create and edit. On edit the Django form carries
+// One page serves both create and edit. On edit the Django form has
 // the edit- prefix its endpoint reads its input under, and the wizard
 // follows it through the kit's fieldPrefix, so nothing here knows which
 // of the two actions is under way.
@@ -70,7 +70,7 @@ wizard.config_own = {
     createAction: 'create',
     editAction: 'edit',
 
-    // The fields the live check carries with it - what it takes to open a
+    // The fields the live check sends with it - what it takes to open a
     // connection to an endpoint, with the TLS handshake when TLS is on
     probeFields: [
         'address',
@@ -299,7 +299,7 @@ wizard.helpDescriptions = function() {
         }
     }
 
-    // The page title carries the wizard-wide overview
+    // The page title shows the wizard-wide overview
     out['mllp-outconn-wizard-title'] = wizard.titleHelp();
 
     // The summary links of step 1, each standing for the popover behind it ..
@@ -343,10 +343,6 @@ wizard.helpDescriptions = function() {
     for(var fieldName in deliveryHelp) {
         out[wizard.forms.inputId(fieldName)] = deliveryHelp[fieldName];
     }
-
-    out['mllp-outconn-wizard-edit-send-limit'] = 'How much may go wrong before the platform stops sending - once ' +
-        'the given share of sends within the window fails, sending stops for the given time rather than ' +
-        'queueing up work for an endpoint that is down. One trial message then decides whether it resumes.';
 
     // .. the Alerts line and, within its popover, the lines of the Alerts tab ..
     out['mllp-outconn-wizard-edit-alerts'] = 'When the platform sends an email about this connection - after how many ' +

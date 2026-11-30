@@ -56,7 +56,7 @@ pub const DEFAULT_SEND_TIMEOUT: u64 = 5;
 /// A boolean flag as serialized by the various config sources.
 ///
 /// The ODB stores flags like `ssl` as `null` for connections that have never
-/// touched the toggle, while dashboard broker messages carry an empty string
+/// touched the toggle, while dashboard broker messages contain an empty string
 /// for an unchecked toggle and a real boolean for a checked one.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -114,7 +114,7 @@ fn deserialize_nullable_string<'de, D: Deserializer<'de>>(deserializer: D) -> Re
 
 /// A count or size as serialized by the various config sources.
 ///
-/// Enmasse and the ODB carry real numbers, while dashboard forms may carry
+/// Enmasse and the ODB store real numbers, while dashboard forms may send
 /// the same value as text, and an untouched field arrives as `null` or an empty string.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -143,8 +143,8 @@ fn deserialize_optional_u64<'de, D: Deserializer<'de>>(deserializer: D) -> Resul
 
 /// A list of topics as serialized by the various config sources.
 ///
-/// Enmasse carries a real list, while the dashboard textarea carries one topic per line
-/// and configs predating the list carry a single `topic` string.
+/// Enmasse sends a real list, while the dashboard textarea contains one topic per line
+/// and configs predating the list have a single `topic` string.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum TopicsValue {
@@ -175,7 +175,7 @@ fn deserialize_topics<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<
 
     let out = match parsed {
         Some(TopicsValue::List(items)) => {
-            // A list may still carry blank entries, e.g. from a trailing newline in a form.
+            // A list may still contain blank entries, e.g. from a trailing newline in a form.
             let joined = items.join("\n");
             split_topics(&joined)
         }
@@ -298,7 +298,7 @@ impl ChannelConfig {
             return self.topics.iter().map(String::as_str).collect();
         }
 
-        // A config predating the list carries one topic, and an empty one carries none.
+        // A config predating the list has one topic, and an empty one has none.
         if self.topic.is_empty() {
             Vec::new()
         } else {
@@ -534,7 +534,7 @@ impl SendOutcome {
 
 // ################################################################################################################################
 
-/// Holds all registered channel and outgoing connection configurations.
+/// Stores all registered channel and outgoing connection configurations.
 #[derive(Default)]
 pub struct BridgeState {
     /// Consumer connections keyed by connection name.
@@ -640,7 +640,7 @@ impl BridgeShared {
 
         // The publisher thread is gone only at shutdown, when nobody waits for the reply anyway.
         if self.reply_sender.send(event).is_err() {
-            tracing::warn!("Reply publisher is gone, dropping reply for correlation_id={correlation_id}");
+            tracing::info!("Reply publisher is gone, dropping reply for correlation_id={correlation_id}");
         }
     }
 

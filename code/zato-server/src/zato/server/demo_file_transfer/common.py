@@ -63,7 +63,7 @@ Default_Root = '/tmp/zato-demo-file-transfer'
 # Nobody but the user the server runs as may look into the demo's directories
 _root_mode = 0o700
 
-# The YAML holds passwords, so it is readable to its owner only
+# The YAML contains passwords, so it is readable to its owner only
 _yaml_mode = 0o600
 
 # Hot deploy picks the services file up on its own, so the import waits for the services

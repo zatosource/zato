@@ -163,7 +163,7 @@ def check_security_group(page:'Page', dialog_id:'str', group_name:'str', should_
     # .. the block with the checkboxes starts out collapsed ..
     _ensure_block_visible(page, dialog_id, 'api-client-groups-options-block', f'{container} input[type="checkbox"]')
 
-    # .. find the row whose link carries the group name and toggle its checkbox.
+    # .. find the row whose link contains the group name and toggle its checkbox.
     checkbox_selector = f'{container} tr:has(a:text-is("{group_name}")) input[type="checkbox"]'
     page.set_checked(checkbox_selector, should_check)
 

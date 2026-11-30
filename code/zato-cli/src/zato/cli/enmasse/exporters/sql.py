@@ -74,7 +74,7 @@ class SQLExporter:
 
         for row in sql_connections:
 
-            # The basic fields every connection carries ..
+            # The basic fields every connection has ..
             engine = row['engine']
             connection_type = get_type_from_engine(engine)
 
@@ -88,11 +88,10 @@ class SQLExporter:
             }
 
             # .. the extra options are stored as one newline-separated string
-            # .. while YAML files carry them as a list ..
+            # .. while YAML files store them as a list ..
             extra = row['extra']
 
             if extra:
-                extra = extra.decode('utf8')
                 if extra.strip():
                     item['extra'] = extra.splitlines()
 
@@ -106,7 +105,7 @@ class SQLExporter:
             # .. the timeout, the SSL/TLS configuration and the audit level are kept in the opaque attributes ..
             opaque = parse_instance_opaque_attr(row)
 
-            # .. the timeout travels only if the definition carries one ..
+            # .. the timeout travels only if the definition has one ..
             if timeout := opaque.get('timeout'):
                 item['timeout'] = timeout
 

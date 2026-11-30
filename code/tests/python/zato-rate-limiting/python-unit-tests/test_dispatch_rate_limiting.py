@@ -29,7 +29,7 @@ if 0:
 # A stand-in file descriptor number for the client socket, socket.fromfd and os.close are mocked so it is never used for real IO
 test_socket_fd = 123
 
-# The correlation ID every dispatched request carries
+# The correlation ID every dispatched request has
 _test_cid = 'K05TZ0HBKTN0QGPJ3MSGEZYGXVX0'
 
 # ################################################################################################################################

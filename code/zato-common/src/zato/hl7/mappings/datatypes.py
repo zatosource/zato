@@ -79,7 +79,7 @@ def hd_to_system(
         out = configured_system
         return out
 
-    # .. an authority whose registry depends on who holds the identifier
+    # .. an authority whose registry depends on who has the identifier
     # .. resolves through the caller's holder-specific map ..
     if authority_systems:
         if holder_system := authority_systems.get(namespace):
@@ -295,7 +295,7 @@ def xad_to_address(repetition:'anylist', config:'FHIRMappingConfig') -> 'dictnon
 
 def xtn_to_contact_points(repetition:'anylist', config:'FHIRMappingConfig', default_use:'strnone' = None) -> 'anylist':
     """ Converts an XTN - extended telecommunication number - repetition to a list of FHIR ContactPoints.
-    One repetition can carry both a telephone number and an email address, each becomes its own point.
+    One repetition can contain both a telephone number and an email address, each becomes its own point.
     """
 
     # Our response to produce
@@ -381,7 +381,7 @@ def xtn_to_contact_points(repetition:'anylist', config:'FHIRMappingConfig', defa
         if parts:
             phone_value = ' '.join(parts)
 
-    # XTN-12 carries the unformatted number - it is used when no other component produced one.
+    # XTN-12 contains the unformatted number - it is used when no other component produced one.
     if not phone_value:
         phone_value = component_value(repetition, 12)
 

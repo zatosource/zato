@@ -245,7 +245,7 @@
         no_button.textContent = ui_config.clear_confirm_no_label;
         no_button.addEventListener('click', close_confirm);
 
-        // .. the row that holds both buttons ..
+        // .. the row that contains both buttons ..
         var button_row = document.createElement('div');
         button_row.className = 'response-caching-confirm-buttons';
         button_row.appendChild(yes_button);

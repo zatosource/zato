@@ -14,7 +14,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import pytest
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -30,8 +29,11 @@ from zato.cli.enmasse.importers.outgoing_soap import OutgoingSOAPImporter
 from zato.cli.enmasse.util.secrets import Session_Key_Crypto_Manager
 from zato.common.api import HTTP_SOAP
 from zato.common.crypto.api import ServerCryptoManager
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, HTTPSOAP, IntervalBasedJob, Job, \
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, HTTPSOAP, IntervalBasedJob, Job, \
     SecurityBase, Service, SMTP
+from zato.common.test.config_database import config_database_engine
+from zato.common.test.direct_sql.seed import seed_config_objects
+from zato.server.generic.api.channel_hl7_mllp import get_listener_bounds
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -46,6 +48,17 @@ if 0:
 
 # The service the channels invoke
 _service_name = 'enmasse.is_active.service'
+
+class _ChannelMLLPImporter(ChannelMLLPImporter):
+    """ Judges the channels against the bounds that the server's own listener lookup returns,
+    because no server runs for these tests to be asked for them.
+    """
+    def get_listener_bounds(self, session:'any_') -> 'anydict':
+        out = get_listener_bounds()
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
 
 # Each type under test - the importer class, the name of its sync method, the smallest definition it accepts
 # and the model its rows are of
@@ -62,7 +75,7 @@ _types = {
          'soap_action': 'urn:enmasse', 'soap_version': '1.1'}, HTTPSOAP),
     'outgoing_fhir': (OutgoingFHIRImporter, 'sync_definitions',
         {'name': 'enmasse.is_active.outgoing.fhir', 'address': 'https://fhir.example.com/r4'}, GenericConn),
-    'channel_mllp': (ChannelMLLPImporter, 'sync_definitions',
+    'channel_mllp': (_ChannelMLLPImporter, 'sync_definitions',
         {'name': 'enmasse.is_active.channel.mllp', 'service': _service_name}, GenericConn),
     'outgoing_mllp': (OutgoingMLLPImporter, 'sync_definitions',
         {'name': 'enmasse.is_active.outgoing.mllp', 'address': 'lab.example.com:2575'}, GenericConn),
@@ -76,11 +89,9 @@ _types = {
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding the service the channels invoke
+    """ A real ODB session over a new PostgreSQL database holding the service the channels invoke
     and the service a health check job dispatches to, carrying the crypto manager the importers encrypt secrets with.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -92,24 +103,23 @@ def session() -> 'any_':
         Job.__table__,
         IntervalBasedJob.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    # The LLM definition carries an API key the importer encrypts through the session's crypto manager
-    session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
+        # The LLM definition has an API key the importer encrypts through the session's crypto manager
+        session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
 
-    session.add(Service(None, _service_name, True, 'enmasse.is_active.Service', False))
-    session.add(Service(None, HTTP_SOAP.HealthCheck.Dispatch_Service, True,
-        'zato.server.service.internal.connection.HealthCheckRun', True))
+        seed_config_objects(session, [Service(None, _service_name, True, 'enmasse.is_active.Service', False)])
+        seed_config_objects(session, [Service(None, HTTP_SOAP.HealthCheck.Dispatch_Service, True,
+            'zato.server.service.internal.connection.HealthCheckRun', True)])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 

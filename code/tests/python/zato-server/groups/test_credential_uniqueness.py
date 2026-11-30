@@ -147,8 +147,8 @@ class APIKeyIndexTestCase(TestCase):
 # ################################################################################################################################
 
     def test_two_context_objects_index_the_same_key_differently(self) -> 'None':
-        # Each context object derives its own index key, so what one holds an API key under
-        # says nothing about what another one holds it under.
+        # Each context object derives its own index key, so what one stores an API key under
+        # says nothing about what another one stores it under.
         first = _make_ctx()
         second = _make_ctx()
 
@@ -169,7 +169,7 @@ class BasicAuthUniquenessTestCase(TestCase):
     """ One username belongs to one definition within a channel's groups.
 
     Credentials are looked up by username, so two definitions sharing one would land under the same
-    entry - and since each carries its own password, whichever of them was stored last would decide
+    entry - and since each has its own password, whichever of them was stored last would decide
     which password opens the channel for that username.
     """
 

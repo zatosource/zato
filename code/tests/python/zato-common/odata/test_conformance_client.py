@@ -304,7 +304,7 @@ class TestV2Payloads:
 # ################################################################################################################################
 
 class TestETagHandling:
-    """ Sections 8.2.4 and 11.4.1.1 - the ETag a response carries goes back in If-Match,
+    """ Sections 8.2.4 and 11.4.1.1 - the ETag a response includes goes back in If-Match,
     and a stale one is rejected with 412.
     """
 

@@ -6,19 +6,16 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -245,7 +242,6 @@ class TestBasicAuthInteraction:
 
         # .. wait for the dialog to close ..
         _ = page.wait_for_selector('#create-div', state='hidden', timeout=10000)
-        time.sleep(0.5)
 
         # .. count how many rows have this name - should be exactly 1 ..
         matching_rows = page.query_selector_all(f'#data-table tbody tr:has(td:text-is("{name}"))')

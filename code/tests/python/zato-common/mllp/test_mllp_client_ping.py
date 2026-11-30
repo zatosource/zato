@@ -15,7 +15,7 @@ import pytest
 
 # Zato
 from zato.common.hl7.mllp.client import HL7MLLPClient
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,7 +43,7 @@ class _Listener:
     """
 
     def __init__(self) -> 'None':
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.received = b''
         self.was_accepted = False
 
@@ -106,7 +106,7 @@ class TestClientPing:
 
     def test_a_ping_fails_when_nothing_listens(self) -> 'None':
 
-        client = _build_client(_Host, get_free_port())
+        client = _build_client(_Host, find_free_port())
 
         with pytest.raises(ConnectionRefusedError):
             client.ping()
@@ -115,7 +115,7 @@ class TestClientPing:
 
     def test_a_ping_fails_on_a_host_that_does_not_resolve(self) -> 'None':
 
-        client = _build_client(_Unresolvable_Host, get_free_port())
+        client = _build_client(_Unresolvable_Host, find_free_port())
 
         with pytest.raises(socket.gaierror):
             client.ping()

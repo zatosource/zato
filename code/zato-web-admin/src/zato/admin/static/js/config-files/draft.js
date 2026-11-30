@@ -6,7 +6,7 @@
 // back brings the typing back with it, and so does opening the page again.
 //
 // A draft is only kept for as long as it says something the file on disk does not. Typing a
-// file back to what it holds drops the draft, and so does saving it, since there is then
+// file back to what it contains drops the draft, and so does saving it, since there is then
 // nothing left unsaved. A file the server no longer reports, or one whose content on disk has
 // caught up with what was typed, is dropped when the page starts.
 
@@ -49,7 +49,7 @@ draft.state = {
 // ////////////////////////////////////////////////////////////////////////
 
 // The drafts of this browser, less the ones there is no longer anything to say about - a file
-// that is gone, and a file that now holds on disk what was typed into it.
+// that is gone, and a file that now contains on disk what was typed into it.
 draft.init = function() {
 
     var stored = draft.read();
@@ -89,8 +89,8 @@ draft.init = function() {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the file holds on screen - what was typed into it while it was last open, or what it
-// holds on disk when nothing was.
+// What the file contains on screen - what was typed into it while it was last open, or what it
+// contains on disk when nothing was.
 draft.get = function(table) {
 
     var out = draft.state.contentByPath[table.path];
@@ -112,7 +112,7 @@ draft.has = function(table) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What has just been typed into the file, kept for as long as it is not what the file holds.
+// What has just been typed into the file, kept for as long as it is not what the file has.
 draft.remember = function(table, content) {
 
     if(content === table.content) {

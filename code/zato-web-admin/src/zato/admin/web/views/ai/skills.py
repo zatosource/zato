@@ -120,7 +120,7 @@ class SkillsDefinition(Definition):
 # ################################################################################################################################
 
     def get_file_list(self, directory_list:'strlist') -> 'anylist':
-        """ One entry per skill - every subdirectory that holds a SKILL.md file,
+        """ One entry per skill - every subdirectory that contains a SKILL.md file,
         under the directory's own name.
         """
         out:'anylist' = []

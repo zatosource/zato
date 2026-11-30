@@ -16,7 +16,10 @@ from gevent import sleep
 from common import delete_all_rows, get_delivery_rows, get_message_rows
 from zato.common.api import DATA_FORMAT, PubSub
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
-from zato.server.base.parallel.delivery import PushDelivery
+from zato.common.test.audit_log_ import new_test_audit_log
+from zato.common.test.expected_records import expected_records
+from zato.server.base.parallel.delivery import logger as delivery_logger, PushDelivery
+from zato.server.base.parallel.delivery_message import logger as delivery_message_logger
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,6 +56,9 @@ _short_expiration_seconds = 1
 # The sleep a publisher asks for between its two attempts, in seconds.
 _publisher_sleep_time = 1
 
+# How many retries the message edited during its round allows, more than the test needs before the edit.
+_edit_max_retries = 100
+
 # The sleep a message without settings gets before its first retry, in seconds, and how much
 # more than that the retry may take - the policy's jitter plus the greenlet's own overhead.
 _default_sleep_time = PubSub.Delivery.Default_Sleep_Time
@@ -63,7 +69,7 @@ _slack_seconds = 0.5
 # ################################################################################################################################
 
 class _StubConfigManager:
-    """ Carries the push subscriptions the way the server's config manager does.
+    """ Stores the push subscriptions the way the server's config manager does.
     """
     def __init__(self) -> 'None':
         self._push_subs:'anydict' = {}
@@ -80,7 +86,7 @@ class _StubServer:
         self.attempt_times:'anylist' = []
         self.fail_count = 0
 
-    def invoke(self, service_name:'str', payload:'any_', data_format:'str') -> 'None':
+    def invoke(self, service_name:'str', payload:'any_', data_format:'str', request_ctx:'any_'=None) -> 'None':
 
         self.attempt_times.append(monotonic())
 
@@ -114,7 +120,7 @@ def _assert_gap_within(gap:'float', expected:'float') -> 'None':
 # ################################################################################################################################
 
 def _wait_until(condition:'callable_', description:'str') -> 'None':
-    """ Polls until the condition holds, failing loudly if it does not in time.
+    """ Polls until the condition is met, failing loudly if it does not in time.
     """
     deadline = monotonic() + _wait_timeout_seconds
 
@@ -138,12 +144,12 @@ def run_push_delivery_scenario() -> 'None':
     """
     delete_all_rows()
 
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     server = _StubServer()
     delivery = PushDelivery(server, backend) # type: ignore[arg-type]
 
     # The delivery is stopped however the scenario ends - a failure before its own stop would otherwise leave
-    # a greenlet behind that keeps fetching from a database the process has since moved away from.
+    # a greenlet behind that keeps claiming from a database the process has since moved away from.
     try:
         _run_push_delivery_flow(backend, server, delivery)
     finally:
@@ -178,7 +184,7 @@ def _run_push_delivery_flow(backend:'SQLPubSubBackend', server:'_StubServer', de
     # .. every delivery invoked the configured service with the published payload ..
     assert server.invoked[0] == (_service_name, 'push-drain-0', DATA_FORMAT.JSON), server.invoked[0]
 
-    # .. new publications wake the blocking fetch up and are delivered live ..
+    # .. new publications wake the waiting greenlet up and are delivered live ..
     for index in range(_live_message_count):
         _ = backend.publish(_topic, f'push-live-{index}')
 
@@ -216,9 +222,9 @@ def _run_push_delivery_flow(backend:'SQLPubSubBackend', server:'_StubServer', de
     server.fail_count = 1
     attempts_so_far = len(server.attempt_times)
 
-    _ = backend.publish(_topic, 'push-given-up', max_retries=0)
-
-    _wait_until(lambda: not get_delivery_rows(_sub_key), 'the given-up message leaves the push queue')
+    with expected_records(delivery_logger.name), expected_records(delivery_message_logger.name):
+        _ = backend.publish(_topic, 'push-given-up', max_retries=0)
+        _wait_until(lambda: not get_delivery_rows(_sub_key), 'the given-up message leaves the push queue')
 
     assert len(server.invoked) == delivered_so_far, server.invoked[-1]
     assert len(server.attempt_times) == attempts_so_far + 1, len(server.attempt_times)
@@ -229,6 +235,23 @@ def _run_push_delivery_flow(backend:'SQLPubSubBackend', server:'_StubServer', de
 
     _wait_until(lambda: len(server.invoked) == delivered_so_far, 'the message after the given-up one is delivered')
     assert server.invoked[-1] == (_service_name, 'push-after-given-up', DATA_FORMAT.JSON), server.invoked[-1]
+
+    # .. a message edited between two attempts of its round is sent with the payload of the edit ..
+    server.fail_count = _fail_until_expired
+    attempts_so_far = len(server.attempt_times)
+
+    edited_msg_id = backend.publish(_topic, 'push-before-edit', max_retries=_edit_max_retries,
+        retry_sleep_time=_publisher_sleep_time).msg_id
+
+    _wait_until(lambda: len(server.attempt_times) > attempts_so_far, 'the first attempt of the edited message fails')
+
+    assert backend.update_message(_topic, edited_msg_id, 'push-after-edit')
+    server.fail_count = 0
+
+    delivered_so_far += 1
+
+    _wait_until(lambda: len(server.invoked) == delivered_so_far, 'the edited message is delivered')
+    assert server.invoked[-1] == (_service_name, 'push-after-edit', DATA_FORMAT.JSON), server.invoked[-1]
 
     # .. a message that keeps failing expires for the push subscriber and leaves
     # .. its queue, while the second subscriber - a pull one with no push greenlet -
@@ -245,7 +268,7 @@ def _run_push_delivery_flow(backend:'SQLPubSubBackend', server:'_StubServer', de
     # .. the expired message was never delivered ..
     assert len(server.invoked) == delivered_so_far, server.invoked[-1]
 
-    # .. yet the pull subscriber still holds it, payload included.
+    # .. yet the pull subscriber still has it, payload included.
     pull_rows = get_delivery_rows(_sub_key_pull)
     assert len(pull_rows) == 1, pull_rows
 

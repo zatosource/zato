@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
@@ -233,7 +233,7 @@ class TestEnmasseSecurity(TestCase):
 # ################################################################################################################################
 
     def _get_wss_defs_from_yaml(self) -> 'anylist':
-        """ Returns all the WS-Security definitions the YAML template holds.
+        """ Returns all the WS-Security definitions the YAML template contains.
         """
 
         # Our response to produce
@@ -334,7 +334,7 @@ class TestEnmasseSecurity(TestCase):
         _, _ = self.security_importer.sync_security_definitions(wss_defs, self.session)
 
         # Build an update for the X.509 definition that changes the username
-        # and carries none of the PEM file paths the definition already holds.
+        # and has none of the PEM file paths the definition already stores.
         original = cast_('stranydict', None)
 
         for item in wss_defs:

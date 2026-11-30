@@ -22,7 +22,7 @@ _ack_application_error = (
     'MSA|AE|MSG000001\r'
 )
 
-# A response that should have been an acknowledgment but carries no MSA at all
+# A response that should have been an acknowledgment but has no MSA at all
 _response_without_msa = (
     'MSH|^~\\&|LAB_SYSTEM|CENTRAL_LAB|HIS|GENERAL_HOSPITAL|20260115103005||ADT^A01^ADT_A01|MSG000009|P|2.9\r'
     'EVN|A01|20260115103005\r'

@@ -45,7 +45,7 @@ class Part:
     # (compression, then encryption) and parse steps reverse it.
     data: bytes = b''
 
-    # The MIME type of the original, unprocessed payload - a protocol may carry it
+    # The MIME type of the original, unprocessed payload - a protocol may include it
     # in a part property so the receiver can restore it.
     mime_type: str = 'application/xml'
 
@@ -198,7 +198,7 @@ def build_related(
 
 def _normalize_content_id(value:'str') -> 'str':
     """ Returns a Content-ID without the angle brackets a header wraps it in and without the
-    cid: prefix a reference to it carries, so the two forms compare equal.
+    cid: prefix a reference to it has, so the two forms compare equal.
     """
     out = value.strip()
 

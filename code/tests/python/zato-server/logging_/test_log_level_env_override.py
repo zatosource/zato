@@ -91,7 +91,7 @@ class TestLogLevelEnvOverride:
         # .. lowered every logger's level, including the root logger the service logger inherits from.
         contents = conftest.wait_for_log_content(zato_server['server_dir'], 'server.log', _debug_marker)
 
-        # .. and the line must carry the DEBUG level.
+        # .. and the line must have the DEBUG level.
         for line in contents.splitlines():
             if _debug_marker in line:
                 assert ' - DEBUG - ' in line, f'Expected a DEBUG line, got: {line}'
@@ -124,7 +124,7 @@ class TestLogLevelEnvOverride:
         # .. the HTTP layer's own access log must confirm the requests were processed ..
         _ = conftest.wait_for_log_content(zato_server['server_dir'], 'access.log', _channel_url_path)
 
-        # .. yet server.log must carry no INFO line from zato_rest for this channel
+        # .. yet server.log must contain no INFO line from zato_rest for this channel
         # .. because Zato_Log_Level_REST=WARN silenced them, winning over the global DEBUG.
         contents = conftest.read_log_file(zato_server['server_dir'], 'server.log')
 

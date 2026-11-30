@@ -16,7 +16,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -33,8 +32,10 @@ from zato.cli.enmasse.importers.smb import SMBImporter
 from zato.cli.enmasse.util import FileWriter
 from zato.common.alerting.object_config import Alerts_Key
 from zato.common.api import EMAIL, GENERIC
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, HTTPSOAP, SecurityBase, Service, SMTP
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, HTTPSOAP, SecurityBase, Service, SMTP
+from zato.common.test.config_database import config_database_engine
 from zato.common.typing_ import cast_
+from zato.common.test.direct_sql.seed import seed_config_objects
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -128,11 +129,9 @@ def yaml_config() -> 'stranydict':
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding
+    """ A real ODB session over a new PostgreSQL database holding
     the generic connection tables and the SMTP connection the alerts mappings name.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -142,40 +141,39 @@ def session() -> 'any_':
         SecurityBase.__table__,
         HTTPSOAP.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    service = Service(None, _service_name, True, 'enmasse.alerts.export.Service', False)
-    session.add(service)
+        service = Service(None, _service_name, True, 'enmasse.alerts.export.Service', False)
+        seed_config_objects(session, [service])
 
-    smtp = cast_('any_', SMTP())
-    smtp.name = _smtp_name
-    smtp.is_active = True
-    smtp.host = 'smtp.example.com'
-    smtp.port = 587
-    smtp.timeout = 30
-    smtp.is_debug = False
-    smtp.mode = EMAIL.SMTP.MODE.STARTTLS
-    smtp.ping_address = 'ping@example.com'
-    session.add(smtp)
+        smtp = cast_('any_', SMTP())
+        smtp.name = _smtp_name
+        smtp.is_active = True
+        smtp.host = 'smtp.example.com'
+        smtp.port = 587
+        smtp.timeout = 30
+        smtp.is_debug = False
+        smtp.mode = EMAIL.SMTP.MODE.STARTTLS
+        smtp.ping_address = 'ping@example.com'
+        seed_config_objects(session, [smtp])
 
-    llm = cast_('any_', GenericConn())
-    llm.name = _llm_name
-    llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
-    llm.is_active = True
-    llm.is_internal = False
-    llm.is_channel = False
-    llm.is_outconn = True
-    session.add(llm)
+        llm = cast_('any_', GenericConn())
+        llm.name = _llm_name
+        llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
+        llm.is_active = True
+        llm.is_internal = False
+        llm.is_channel = False
+        llm.is_outconn = True
+        seed_config_objects(session, [llm])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -292,7 +290,7 @@ class TestAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A connection that moved nothing carries no alerts key at all.
+        """ A connection that moved nothing has no alerts key at all.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
         item = _by_name(exported['sftp'])['enmasse.alerts.export.sftp.3']
@@ -357,7 +355,7 @@ class TestChannelAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A REST channel's alerts mapping carries what the channel was configured away from, in field order,
+        """ A REST channel's alerts mapping contains what the channel was configured away from, in field order,
         durations in seconds, and the flat storage names never reach the file.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
@@ -386,7 +384,7 @@ class TestChannelAlertsExport:
         importer:'EnmasseYAMLImporter',
         exporter:'EnmasseYAMLExporter',
     ) -> 'None':
-        """ A REST channel that moved nothing carries no alerts key, whatever else it carries.
+        """ A REST channel that moved nothing has no alerts key, whatever else it has.
         """
         exported = _import_and_export(yaml_config, session, importer, exporter)
         item = _by_name(exported['channel_rest'])['enmasse.alerts.export.channel.2']

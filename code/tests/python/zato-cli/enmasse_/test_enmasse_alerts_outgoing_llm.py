@@ -22,7 +22,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -33,8 +32,10 @@ from zato.cli.enmasse.importers.llm import LLMImporter
 from zato.cli.enmasse.util import FileWriter
 from zato.common.alerting.object_config import Alerts_Key, storage_name
 from zato.common.api import EMAIL, GENERIC
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, SecurityBase, SMTP
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, SecurityBase, SMTP
+from zato.common.test.config_database import config_database_engine
 from zato.common.typing_ import cast_
+from zato.common.test.direct_sql.seed import seed_config_objects
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -114,11 +115,9 @@ def yaml_config() -> 'stranydict':
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding the SMTP and LLM connections
+    """ A real ODB session over a new PostgreSQL database holding the SMTP and LLM connections
     the alerts mappings name.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -126,39 +125,38 @@ def session() -> 'any_':
         SMTP.__table__,
         SecurityBase.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    smtp = cast_('any_', SMTP())
-    smtp.name = _smtp_name
-    smtp.is_active = True
-    smtp.host = 'smtp.example.com'
-    smtp.port = 587
-    smtp.timeout = 30
-    smtp.is_debug = False
-    smtp.mode = EMAIL.SMTP.MODE.STARTTLS
-    smtp.ping_address = 'ping@example.com'
-    session.add(smtp)
+        smtp = cast_('any_', SMTP())
+        smtp.name = _smtp_name
+        smtp.is_active = True
+        smtp.host = 'smtp.example.com'
+        smtp.port = 587
+        smtp.timeout = 30
+        smtp.is_debug = False
+        smtp.mode = EMAIL.SMTP.MODE.STARTTLS
+        smtp.ping_address = 'ping@example.com'
+        seed_config_objects(session, [smtp])
 
-    explainer = cast_('any_', GenericConn())
-    explainer.name = _explainer_name
-    explainer.type_ = _llm_type
-    explainer.is_active = True
-    explainer.is_internal = False
-    explainer.is_channel = False
-    explainer.is_outconn = True
-    explainer.address = 'http://ollama.internal:11434/v1'
-    explainer.opaque1 = '{"model": "llama3.1"}'
-    session.add(explainer)
+        explainer = cast_('any_', GenericConn())
+        explainer.name = _explainer_name
+        explainer.type_ = _llm_type
+        explainer.is_active = True
+        explainer.is_internal = False
+        explainer.is_channel = False
+        explainer.is_outconn = True
+        explainer.address = 'http://ollama.internal:11434/v1'
+        explainer.opaque1 = '{"model": "llama3.1"}'
+        seed_config_objects(session, [explainer])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -434,13 +432,13 @@ class TestOutgoingLLMAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A connection that moved nothing carries no alerts key, only what is its own
+        # A connection that moved nothing has no alerts key, only what is its own
         item = _by_name(exported)[_conn_name_2]
         assert Alerts_Key not in item
         assert item['model'] == _model_2
         assert item['max_tokens'] == 2048
 
-        # The one that explains, created with no settings at all, carries no mapping either
+        # The one that explains, created with no settings at all, has no mapping either
         item = _by_name(exported)[_explainer_name]
         assert Alerts_Key not in item
 

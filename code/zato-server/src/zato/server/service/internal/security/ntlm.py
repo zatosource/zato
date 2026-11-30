@@ -16,6 +16,7 @@ from zato.common.api import query_parameters, SEC_DEF_TYPE
 from zato.common.broker_message import SECURITY
 from zato.common.odb.model import NTLM
 from zato.common.odb.query import ntlm_list
+from zato.server.service import Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 
 # ################################################################################################################################
@@ -49,6 +50,7 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new NTLM definition.
     """
+    changes_config = True
     input = 'name', 'is_active', 'username'
     output = 'id', 'name'
 
@@ -96,7 +98,8 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates an NTLM definition.
     """
-    input = 'id', 'name', 'is_active', 'username'
+    changes_config = True
+    input = Int('id'), 'name', 'is_active', 'username'
     output = 'id', 'name'
 
     def handle(self):
@@ -156,7 +159,8 @@ class ChangePassword(ChangePasswordBase):
 class Delete(AdminService):
     """ Deletes an NTLM definition.
     """
-    input = 'id',
+    changes_config = True
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

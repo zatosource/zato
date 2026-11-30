@@ -114,7 +114,7 @@ div.page_prompt a.common.delivery-action-disabled:hover {
     vertical-align: middle;
 }
 
-/* A block box rather than an inline one, so the cell holds the checkbox alone and
+/* A block box rather than an inline one, so the cell contains the checkbox alone and
    centres it exactly - an inline checkbox sits on the text baseline instead.
    formalize.css nudges every checkbox 3px down through position and top, which
    is undone here, otherwise the box lands 3px below the middle of its cell. */

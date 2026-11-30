@@ -35,7 +35,7 @@ if 0:
 # in ones and shown as a fractional count with a unit of thousands, millions or billions, a size backed by
 # a rule default counted in bytes and shown as a fractional count with a unit of kilobytes, megabytes or gigabytes,
 # a toggle backed by the active flags of whole rules, a ruleset toggle backed by one key every rule
-# document of the ruleset carries, a JSON list of time slots kept per object and backed by no rule,
+# document of the ruleset has, a JSON list of time slots kept per object and backed by no rule,
 # or a text backed by a rule default that is a string, e.g. the status codes a connection alerts on.
 Kind_Number         = 'number'
 Kind_Duration       = 'duration'
@@ -89,8 +89,8 @@ _file_transfer_measures = [Measure_Error_Rate, Measure_Latency, Measure_File_Run
 # ################################################################################################################################
 
 # The fields of each type, in their screen order. A number field names the rules
-# whose defaults it is tied to - the first rule that holds the default answers a read,
-# every rule that holds it takes a write, which is how a threshold shared by a warning
+# whose defaults it is tied to - the first rule that has the default answers a read,
+# every rule that has it takes a write, which is how a threshold shared by a warning
 # rule and its error sibling stays consistent. A duration field is a number of seconds
 # the screen shows as a count with a unit. A toggle field names the rules
 # whose active flags it reads and writes whole, and a ruleset toggle names the

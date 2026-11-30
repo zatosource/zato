@@ -85,8 +85,8 @@ _soap_method = 'POST'
 def _to_utf8(envelope_bytes:'bytes', content_type:'str') -> 'bytes':
     """ Returns the envelope bytes in the encoding an XML parser will read them as.
 
-    A document that carries its own XML declaration says what encoding it is in, and the parser
-    reads that, so the bytes are already right. A document that carries none is assumed by the
+    A document that has its own XML declaration says what encoding it is in, and the parser
+    reads that, so the bytes are already right. A document that has none is assumed by the
     parser to be UTF-8, and for XML over HTTP the charset on the transport is what actually decides,
     so a response declaring one of those has to be transcoded or every non-ASCII character in it
     comes out wrong.
@@ -136,7 +136,7 @@ class SOAPClient:
 
         # TLS verification belongs to a connection's configuration, so a client built by hand,
         # e.g. one in a test, need not spell it out - it is filled in here because the resolver
-        # this client's requests go through expects every configuration to carry it.
+        # this client's requests go through expects every configuration to have it.
         if 'validate_tls' not in config:
             config['validate_tls'] = Default_Validate_TLS
 
@@ -148,7 +148,7 @@ class SOAPClient:
         self.security         = config.get('security')
         self.use_ws_addressing = config.get('use_ws_addressing', False)
         self.use_mtom          = config.get('use_mtom', False)
-        # A connection that configures no body credentials carries an empty mapping rather than an
+        # A connection that configures no body credentials has an empty mapping rather than an
         # unset one. The two mean the same thing to every reader here, all of which test the mapping
         # for being empty before going near what is in it.
         body_credentials = config.get('body_credentials')
@@ -223,7 +223,7 @@ class SOAPClient:
 
     def _inject_soap_headers(self, envelope:'any_', soap_headers:'stranydict') -> 'None':
         """ Injects custom header elements into the envelope's soap:Header. A name in Clark
-        notation, {namespace}Name, carries its own namespace, a plain name has none.
+        notation, {namespace}Name, includes its own namespace, a plain name has none.
         """
         header = get_header(envelope)
 
@@ -296,7 +296,7 @@ class SOAPClient:
         """
         headers = {'Content-Type': content_type}
 
-        # SOAP 1.1 carries the action in its own header, always quoted.
+        # SOAP 1.1 sends the action in its own header, always quoted.
         if self.soap_version == SOAPVersion.V11:
             headers[SOAP_Action_Header] = f'"{self.soap_action}"'
 
@@ -331,7 +331,7 @@ class SOAPClient:
         """
         content_type = response.headers.get('Content-Type', '')
 
-        # An error status that does not carry a SOAP message is a transport-level failure, and
+        # An error status that does not contain a SOAP message is a transport-level failure, and
         # saying so is what the caller needs - handing a proxy's HTML error page to an XML parser
         # only turns a plain 502 into an lxml syntax error about an unexpected `<`.
         self._check_content_type(response, content_type)
@@ -343,7 +343,7 @@ class SOAPClient:
         # A fault surfaces as the one SOAPFault exception before anything else is read.
         raise_for_fault(envelope)
 
-        # A fault is the only thing an error status is allowed to carry. Having got this far the
+        # A fault is the only thing an error status is allowed to contain. Having got this far the
         # response is a well-formed envelope that is not a fault, so the peer is reporting a failure
         # in a way its own binding does not allow, and treating it as a successful reply would hand
         # the caller a body the peer never meant as an answer.
@@ -367,7 +367,7 @@ class SOAPClient:
 # ################################################################################################################################
 
     def _check_content_type(self, response:'any_', content_type:'str') -> 'None':
-        """ Checks that an error response actually carries a SOAP message before it is parsed as one.
+        """ Checks that an error response actually contains a SOAP message before it is parsed as one.
 
         A successful response is parsed whatever it is labelled, because peers do mislabel replies
         that are perfectly good envelopes and refusing those would break working exchanges. An error
@@ -429,7 +429,7 @@ class SOAPClient:
         Returns the raw requests response.
 
         The envelope is handed over as well as the body because the record is made from it rather
-        than from what goes on the wire - the wire carries the credentials and the record must not.
+        than from what goes on the wire - the wire transmits the credentials and the record must not.
         """
 
         # The request is recorded with every credential in it masked, with the row naming which
@@ -515,7 +515,7 @@ class SOAPClient:
         cid:'str'='',
         ) -> 'any_':
         """ Sends an ebXML Message Service 2.0 message and returns the synchronous acknowledgment the receiver
-        responds with - the envelope carries the message header, a request for that acknowledgment and,
+        responds with - the envelope contains the message header, a request for that acknowledgment and,
         optionally, one XMLDSig signature over the envelope and the payloads, which travel as MIME parts.
 
         Returns the acknowledgment's EbXMLInfo, whose attachments are the reply's own payload parts.

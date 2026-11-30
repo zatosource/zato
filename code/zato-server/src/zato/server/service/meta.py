@@ -98,7 +98,7 @@ def get_columns_to_visit(columns, is_required):
 # ################################################################################################################################
 
 def as_optional_elem(elem):
-    """ Returns an optional version of an I/O element - an IOElem carries its own required flag,
+    """ Returns an optional version of an I/O element - an IOElem has its own required flag,
     which is set from the name it was built with, so it needs to be rebuilt rather than prefixed.
     """
     if isinstance(elem, str):
@@ -373,6 +373,7 @@ class CreateEditMeta(AdminServiceMeta):
         cls.output = io['output']
         cls._io_output_required = io['output_required']
         cls.handle = CreateEditMeta.handle(attrs)
+        cls.changes_config = True
         super(CreateEditMeta, cls).__init__(cls)
 
     @staticmethod
@@ -511,6 +512,7 @@ class DeleteMeta(AdminServiceMeta):
         cls.input = io['input']
         cls.output = io['output']
         cls.handle = DeleteMeta.handle(attrs)
+        cls.changes_config = True
         super(DeleteMeta, cls).__init__(cls)
 
     @staticmethod
@@ -600,7 +602,7 @@ class DeleteMeta(AdminServiceMeta):
 class PingMeta(AdminServiceMeta):
     def __init__(cls, name, bases, attrs):
         attrs = update_attrs(cls, name, attrs)
-        io = PingMeta.get_io(attrs=attrs, name=name, input_required=['id'], output_optional=['info', 'id'])
+        io = PingMeta.get_io(attrs=attrs, name=name, input_required=[IntIO('id')], output_optional=['info', 'id'])
         cls.input = io['input']
         cls.output = io['output']
         cls.handle = PingMeta.handle(attrs)

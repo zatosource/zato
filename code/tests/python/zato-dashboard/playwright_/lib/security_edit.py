@@ -75,7 +75,7 @@ def remove_security_group_members(page:'Page', base_url:'str', group_name:'str',
 
     for member_name in member_names:
 
-        # Wait for the member to be among the assigned ones, the badges carry their names in lowercase ..
+        # Wait for the member to be among the assigned ones, the badges show their names in lowercase ..
         badge_selector = f'#badge-zone-assigned-edit .badge-zone-body .security-badge[data-name="{member_name.lower()}"]'
         badge:'any_' = page.wait_for_selector(badge_selector, state='visible', timeout=_Badge_Load_Timeout_MS)
 

@@ -83,7 +83,7 @@ invoker.init = function() {
 // ////////////////////////////////////////////////////////////////////////
 
 // The table the value is looked up in, once it has been named. The value goes with the table it
-// belonged to, unless the table now named holds a key of that name as well, and a target that
+// belonged to, unless the table now named has a key of that name as well, and a target that
 // has become the source itself goes too - a value going back where it came from is no
 // translation at all.
 invoker.readSource = function() {
@@ -155,7 +155,7 @@ invoker.refreshCopy = function() {
 
 // The column as the file it belongs to has it - a code list has neither a source nor
 // a target, so those fields are not there for one, and the fields start on the first
-// value the file holds. A target is asked for rather than assumed, so it starts empty.
+// value the file contains. A target is asked for rather than assumed, so it starts empty.
 invoker.render = function(table) {
 
     var first = parse.getFirstEntry(table.content);
@@ -266,7 +266,7 @@ invoker.translate = function() {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the drawing is of - the table the value came in from, what the file holds for it,
+// What the drawing is of - the table the value came in from, what the file has for it,
 // and what is on the other side, which is the target when one was asked about and every
 // other table of the file when none was.
 invoker.buildModel = function(content, fromName, code, found) {
@@ -327,7 +327,7 @@ invoker.readSourceEntries = function(content, fromName, code) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Every line of the file that holds the value, whichever table it is under - what the value
+// Every line of the file that contains the value, whichever table it is under - what the value
 // itself stands for, as against one code standing for the one line it came off.
 invoker.readSpreadLines = function(spread) {
 

@@ -10,72 +10,71 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from typing import Any, Callable
 
 # SQLAlchemy
-from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 # typing-extensions
 from typing_extensions import TypeAlias
 
-# Local
-from .schema import metadata
+# Zato
+from zato.common.db_env.engine import call_database
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 any_:TypeAlias = Any
-SessionFactory:TypeAlias = Callable[[], Session]
+anytuple:TypeAlias = tuple[Any, ...]
+callable_:TypeAlias = Callable[..., Any]
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _enable_foreign_keys(connection:'any_', connection_record:'any_') -> 'None':
-    """ Enables referential integrity for one SQLite connection.
+class SessionFactory:
+    """ Opens the sessions of the rule engine, whose loaded values remain readable after a transaction commits,
+    and runs each write transaction as a serialized write of the Zato database.
     """
-    _ = connection_record
 
-    # Apply the connection-local setting ..
-    cursor = connection.cursor()
-    cursor.execute('PRAGMA foreign_keys=ON')
-
-    # .. and release the temporary cursor.
-    cursor.close()
+    def __init__(self, engine:'Engine') -> 'None':
+        self.engine = engine
+        self._sessionmaker = sessionmaker(bind=engine, expire_on_commit=False)
 
 # ################################################################################################################################
 
-def create_database_engine(database_url:'str', **options:'any_') -> 'Engine':
-    """ Creates an SQLAlchemy engine and enables referential integrity for SQLite connections.
-    """
-    # Build the caller-configured engine ..
-    out = create_engine(database_url, **options)
+    def __call__(self) -> 'Session':
+        out = self._sessionmaker()
+        return out
 
-    # .. and ensure SQLite enforces the same foreign keys as server databases.
-    if out.dialect.name == 'sqlite':
-        event.listen(out, 'connect', _enable_foreign_keys)
+# ################################################################################################################################
 
-    return out
+    def write(self, func:'callable_', *args:'any_') -> 'any_':
+        """ Runs func with a session and the given arguments in one write transaction and returns what func returns.
+        """
+        out = call_database(self.engine, self._run_write, func, args)
+        return out
 
+# ################################################################################################################################
+
+    def _run_write(self, func:'callable_', args:'anytuple') -> 'any_':
+        session = self._sessionmaker()
+
+        try:
+            with session.begin():
+                out = func(session, *args)
+
+        # The session is released whether the transaction committed or not
+        finally:
+            session.close()
+
+        return out
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 def create_session_factory(engine:'Engine') -> 'SessionFactory':
-    """ Creates sessions whose loaded values remain readable after a transaction commits.
+    """ Creates the session factory of the rule engine over an engine.
     """
-    out = sessionmaker(bind=engine, expire_on_commit=False)
+    out = SessionFactory(engine)
     return out
-
-# ################################################################################################################################
-
-def create_schema(engine:'Engine') -> 'None':
-    """ Creates the rule-engine tables.
-    """
-    metadata.create_all(engine)
-
-# ################################################################################################################################
-
-def drop_schema(engine:'Engine') -> 'None':
-    """ Drops the rule-engine tables.
-    """
-    metadata.drop_all(engine)
 
 # ################################################################################################################################
 # ################################################################################################################################

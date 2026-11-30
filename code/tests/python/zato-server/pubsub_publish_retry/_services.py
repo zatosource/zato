@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This file is hot-deployed into a test Zato server by conftest.py. It holds the service that publishes
+# This file is hot-deployed into a test Zato server by conftest.py. It contains the service that publishes
 # with retry settings, the target those publications are pushed to, and the services the tests
 # steer and observe the target with.
 

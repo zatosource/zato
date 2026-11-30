@@ -124,7 +124,7 @@ def names(kafka_suite:'ClusterSuite') -> 'Names':
 # ################################################################################################################################
 
 def _send_to_dlq(kafka_suite:'ClusterSuite', conn_name:'str', topic:'str', receiver:'str') -> 'anydict':
-    """ Produces a message the receiver refuses and returns what the DLQ holds of it.
+    """ Produces a message the receiver refuses and returns what the DLQ stores of it.
     """
     before = {elem['msg_id'] for elem in kafka_suite.dlq(conn_name)['messages']}
     kafka_suite.set_behaviour(receiver, fail_always=True)
@@ -145,7 +145,7 @@ def _send_to_dlq(kafka_suite:'ClusterSuite', conn_name:'str', topic:'str', recei
 
 def _rounds_of(kafka_suite:'ClusterSuite', conn_name:'str', payload:'str') -> 'int':
     """ How many times the rule has put one message back so far - minus one when the message is not there any more.
-    A retry that fails again files the message under a new id, so it is found by what it carries.
+    A retry that fails again files the message under a new id, so it is found by what it contains.
     """
     for elem in kafka_suite.dlq(conn_name)['messages']:
         if elem['document'][Key_Request][Key_Data] == payload:
@@ -157,6 +157,7 @@ def _rounds_of(kafka_suite:'ClusterSuite', conn_name:'str', payload:'str') -> 'i
 # ################################################################################################################################
 # ################################################################################################################################
 
+@pytest.mark.bridge_errors_expected
 def test_a_dlq_message_survives_its_instance_and_a_retry_without_a_leader_fails_counts_a_round_and_stays(
     kafka_suite:'ClusterSuite',
     names:'Names',
@@ -182,7 +183,7 @@ def test_a_dlq_message_survives_its_instance_and_a_retry_without_a_leader_fails_
     cluster.stop_instance(leader)
     assert cluster.leader_of(names.topic_retry, 0) == -1
 
-    # .. the DLQ still holds the message ..
+    # .. the DLQ still contains the message ..
     assert _rounds_of(kafka_suite, conn_name, payload) == 0
 
     # .. a retry the service turns down counts a round and the message stays ..
@@ -212,6 +213,7 @@ def test_a_dlq_message_survives_its_instance_and_a_retry_without_a_leader_fails_
 
 # ################################################################################################################################
 
+@pytest.mark.bridge_errors_expected
 def test_a_forward_from_the_dlq_publishes_while_every_instance_is_down(kafka_suite:'ClusterSuite', names:'Names') -> 'None':
     """ The DLQ and the topic a forward goes to are pub/sub topics, so with Kafka down altogether the forward still happens.
     """

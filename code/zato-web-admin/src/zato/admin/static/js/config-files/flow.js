@@ -1,7 +1,7 @@
 // Config files kit - the answer for a mapping set, drawn rather than written.
 //
-// A mapping set holds a table per party, so its answer reads as a story down the middle of
-// the column: the table the value came in from maps it to what the file holds, and that
+// A mapping set contains a table per party, so its answer reads as a story down the middle of
+// the column: the table the value came in from maps it to what the file contains, and that
 // maps on to the codes of the table on the other side - the same thing happening twice,
 // which is why every drop of it says the one word. The codes of one table stand together
 // inside a dashed group of its own, so a value that several codes of the same table map to
@@ -30,8 +30,8 @@ var flow = tables.flow;
 flow.config = {
 
     // The width a drawing of short names comes to, which is about what the column it goes
-    // into holds, and how much of it is kept clear around the drawing. A longer name than
-    // that width holds grows the whole drawing, up to as many times the room it started
+    // into can contain, and how much of it is kept clear around the drawing. A longer name than
+    // that width can contain grows the whole drawing, up to as many times the room it started
     // with as the limit says.
     width: 210,
     padding: 10,
@@ -407,7 +407,7 @@ flow.addTargetGroups = function(cursor, model) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// One table - its name over the codes it holds the value under, all of them inside a box
+// One table - its name over the codes it stores the value under, all of them inside a box
 // of its own.
 flow.addGroup = function(cursor, group) {
 
@@ -535,7 +535,7 @@ flow.buildChips = function(group) {
         return out;
     }
 
-    // One chip per line the table holds the value on, each of them pointing back at its own
+    // One chip per line the table has the value on, each of them pointing back at its own
     // line - two lines that say the same thing are two chips that point at one line each
     for(var entryIdx = 0; entryIdx < group.entryList.length; entryIdx++) {
 
@@ -550,7 +550,7 @@ flow.buildChips = function(group) {
 // ////////////////////////////////////////////////////////////////////////
 
 // A chip is as wide as the text it ends up carrying and as tall as the lines that text runs
-// on to, and it carries both the lines of the file it stands for and the whole of what it
+// on to, and it has both the lines of the file it stands for and the whole of what it
 // says - a name that runs on over several lines is still copied as the one name.
 flow.buildChip = function(text, className, textClass, charWidth, lineList) {
 
@@ -612,8 +612,8 @@ flow.addRow = function(svg, row, top) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the file holds for the code, which is the one thing in the drawing that stands on
-// its own rather than inside a table - and it stands for every line of the file that holds
+// What the file contains for the code, which is the one thing in the drawing that stands on
+// its own rather than inside a table - and it stands for every line of the file that contains
 // it rather than for one of them.
 flow.addValue = function(cursor, value, lineList) {
 
@@ -694,7 +694,7 @@ flow.addTextLines = function(svg, x, baseline, textLineList, className, lineHeig
 // ////////////////////////////////////////////////////////////////////////
 
 // The lines of the file a shape of the drawing stands for, put onto the shape itself - one
-// for a code, every line that holds the value for the value. That is all trace.js has to
+// for a code, every line that contains the value for the value. That is all trace.js has to
 // read to point at them, so what is pointed at is the very thing that was drawn.
 flow.mark = function(element, lineList) {
 

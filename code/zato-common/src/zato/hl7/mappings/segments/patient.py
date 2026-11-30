@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _PID_Handled = frozenset({
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29, 30,
 })
@@ -44,7 +44,7 @@ _Mother_Relationship_Code = 'MTH'
 # The type of the link from the patient to the mother's RelatedPerson
 Mother_Link_Type = 'seealso'
 
-# The identifier type code a driver's license number carries
+# The identifier type code a driver's license number has
 _Drivers_License_Type = 'DL'
 
 # The values an HL7 yes/no indicator may take
@@ -70,7 +70,7 @@ def _add_cdc_extension(
     patient:'Patient',
     ) -> 'bool':
     """ Builds a US Core race or ethnicity extension from a CDC-coded CWE field.
-    Returns True only when every populated repetition carries the CDC vocabulary,
+    Returns True only when every populated repetition has the CDC vocabulary,
     otherwise the whole field stays with the caller to preserve as-is.
     """
     repetitions = accessor.repetitions(position)
@@ -229,7 +229,7 @@ def map_pid(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Patient
         if identifier := cx_to_identifier(repetition, config):
             identifiers.append(identifier)
 
-    # .. the social security number - the field carries a bare value with no authority,
+    # .. the social security number - the field contains a bare value with no authority,
     # .. so the identifier gets the SS type code and no system of its own ..
     ssn = accessor.value(19)
     if ssn:
@@ -240,7 +240,7 @@ def map_pid(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Patient
         identifiers.append(ssn_identifier)
 
     # .. and the driver's license number - a populated assigning authority or type code
-    # .. means the slot holds a whole CX identifier instead.
+    # .. means the slot contains a whole CX identifier instead.
     license_repetition = accessor.first(20)
     drivers_license = component_value(license_repetition, 1)
 

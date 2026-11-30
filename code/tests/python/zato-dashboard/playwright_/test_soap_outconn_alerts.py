@@ -108,7 +108,7 @@ class TestSOAPOutconnAlerts:
         tab_names = _tab_names(page, 'create')
         assert tab_names[:3] == _Create_Tab_Order, tab_names
 
-        # .. and it carries the faults line right after the status codes.
+        # .. and it has the faults line right after the status codes.
         switch_to_tab(page, _Page_Prefix, 'create', Tab_Alerts)
 
         line_names = _line_names(page, 'create')
@@ -214,7 +214,7 @@ class TestSOAPOutconnAlerts:
         assert _Edited_Consecutive_Failures in summary_text(page, _Page_Prefix, 'edit', Line_Failures_In_A_Row)
         assert _Edited_Status_Codes in summary_text(page, _Page_Prefix, 'edit', _Line_Status_Codes)
 
-        # .. and the Main tab still holds the connection's own fields ..
+        # .. and the Main tab still contains the connection's own fields ..
         switch_to_tab(page, _Page_Prefix, 'edit', Tab_Main)
 
         assert page.input_value('#id_edit-name') == name

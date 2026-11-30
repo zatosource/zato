@@ -17,7 +17,7 @@
     // Initializes one resizer.
     // resizerConfig:
     //   container:      the flex container holding both panels
-    //   first:          the panel whose size carries the split - it receives the explicit size
+    //   first:          the panel whose size defines the split - it receives the explicit size
     //   handles:        the edge handle elements, one per draggable border
     //   storageKey:     browser storage key the split percentage is kept under
     //   defaultPercent: the split used when browser storage has nothing saved

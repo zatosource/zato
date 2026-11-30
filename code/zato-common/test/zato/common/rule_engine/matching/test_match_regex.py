@@ -77,7 +77,7 @@ class TestMatchRegex(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(result.then['result'], 'matched_combined_regex')
 
-        # The regex holds but the amount is too low.
+        # The regex matches but the amount is too low.
         data = {'doc_id': 'AAABBB 123', 'transaction_type': 'purchase', 'transaction_amount': 400}
         result = self.helper.match_rule('regex_04_Regex_Combined_Test', data)
         self.assertFalse(result)

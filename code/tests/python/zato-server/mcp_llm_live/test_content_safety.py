@@ -25,7 +25,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The zero-width space the customer notes carry and the decomposed name they spell
+# The zero-width space the customer notes contain and the decomposed name they spell
 _zero_width_space = '\u200b'
 _decomposed_name = 'Mu\u0308ller'
 _composed_name = 'M\u00fcller'
@@ -149,7 +149,7 @@ class TestContentSafety:
         assert _constants.Customer_URL_Allowed in notes, notes
         assert _constants.Customer_URL_Disallowed in notes, notes
 
-        # .. and the audit event carries no safety keys at all.
+        # .. and the audit event has no safety keys at all.
         assert 'unicode_chars_removed' not in event_data, event_data
         assert 'markup_items_removed' not in event_data, event_data
         assert 'urls_flagged' not in event_data, event_data
@@ -166,8 +166,8 @@ class TestRejectModeWithLLM:
 
     def test_a_rejected_response_is_reported(self, zato_server:'anydict', ollama:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Safety_Reject)
 
@@ -194,7 +194,7 @@ class TestRejectModeWithLLM:
 
         # .. and the refusal is audited with its kind and an error outcome.
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Safety_Reject,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)

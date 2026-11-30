@@ -33,7 +33,7 @@ class TestBPOBloodProductOrder:
         bundle = convert(MSH_OMB, PID, orc, bpo)
         service_request = one_resource(bundle, 'ServiceRequest')
 
-        # A blood product order carries its own category.
+        # A blood product order has its own category.
         assert service_request['category'] == [{'text': 'Blood product'}]
 
         # The universal service identifier is the requested product.

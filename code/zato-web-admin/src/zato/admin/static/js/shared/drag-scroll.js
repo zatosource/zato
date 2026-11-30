@@ -2,15 +2,15 @@
 // the way a sheet of paper on a desk is moved, rather than only by its scrollbar.
 //
 // The content goes with the pointer, and the quicker the pointer travels the further it
-// carries - a slow drag places the content exactly, a quick one covers a long file in one
+// moves - a slow drag places the content exactly, a quick one covers a long file in one
 // go. Letting go throws what is left of that speed, which then dies away under friction,
 // so the box comes to rest instead of stopping dead. A pointer brought to rest before it
 // is let go throws nothing, since the speed is read over the moment just gone rather than
 // off the last two positions.
 //
 // It is built on the Pointer Events API, so a mouse and a finger share the one code path,
-// and the box is captured for the length of the drag, so leaving the box mid-drag carries
-// on rather than stopping.
+// and the box is captured for the length of the drag, so leaving the box mid-drag continues
+// the drag rather than stopping.
 //
 // options:
 //   element  - the box that scrolls
@@ -166,7 +166,7 @@ $.fn.zato.drag_scroll.attach = function(options) {
         element.releasePointerCapture(event.originalEvent.pointerId);
         element.classList.remove(config.activeClass);
 
-        // Let go while still moving, so what is left of that movement carries on
+        // Let go while still moving, so what is left of that movement continues
         if(Math.abs(state.speed) > config.stopSpeed) {
             state.lastMs = window.performance.now();
             state.frame = window.requestAnimationFrame(fling);

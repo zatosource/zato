@@ -35,7 +35,7 @@ if 0:
 # ################################################################################################################################
 
 class CaptureRequestService(CorpusService):
-    """ Stores what its request objects carry so the caller's side can assert on them.
+    """ Stores what its request objects contain so the caller's side can assert on them.
     """
     _Service__service_name = 'orders.capture-request'
     _Service__service_impl_name = 'orders.api.CaptureRequestService'

@@ -43,7 +43,7 @@ def test_row_committed_late_is_applied_through_the_overlap(
     late_changed_at = checkpoint + timedelta(minutes=1)
     newer_changed_at = checkpoint + timedelta(minutes=3)
 
-    # A second session logs a change and holds it open.
+    # A second session logs a change and keeps it open.
     late_session = FacilityDatabase(schema)
 
     try:

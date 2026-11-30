@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 from http.client import FOUND, OK, UNAUTHORIZED
 
+# pytest
+import pytest
+
 from api_portal_lib import Admin_Username, Portal_Login_Path, Portal_Path, Spec_JSON_Path
 
 # ################################################################################################################################
@@ -62,6 +65,7 @@ class TestAPIPortalSecurityBadCredentials:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors('Unauthorized: /openapi.json')
     def test_bad_credentials(self, playwright_browser:'any_', zato_dashboard:'anydict') -> 'None':
         """ Submits the sign-in form with a wrong password and with a nonexistent user,
         then confirms the cookies those attempts left grant no access.

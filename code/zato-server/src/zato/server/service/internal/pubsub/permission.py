@@ -16,6 +16,7 @@ from zato.common.odb.query import pubsub_permission_list, pubsub_subscriptions_b
 from zato.common.pubsub.util import get_permissions_for_sec_base
 from zato.common.typing_ import cast_
 from zato.common.util.sql import set_instance_opaque_attrs
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -66,7 +67,8 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new pub/sub permission.
     """
-    input = 'sec_base_id', 'pattern', 'access_type'
+    changes_config = True
+    input = Int('sec_base_id'), 'pattern', 'access_type'
     output = 'id', 'security'
 
     def handle(self):
@@ -129,7 +131,8 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates an existing pub/sub permission.
     """
-    input = 'id', 'sec_base_id', 'pattern', 'access_type'
+    changes_config = True
+    input = Int('id'), Int('sec_base_id'), 'pattern', 'access_type'
     output = 'id', 'security'
 
     def handle(self):
@@ -271,7 +274,8 @@ class Delete(AdminService):
     """ Deletes a pub/sub permission and cascade-deletes any subscriptions
     that no longer have a matching permission remaining.
     """
-    input = 'id',
+    changes_config = True
+    input = Int('id'),
 
     def handle(self) -> 'None':
         with closing(self.odb.session()) as session:

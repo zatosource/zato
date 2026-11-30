@@ -26,7 +26,7 @@ _frontmatter_marker = '---'
 # one subdirectory per skill
 skills_directory_name = 'skills'
 
-# The one file each skill directory holds
+# The one file each skill directory contains
 skill_file_name = 'SKILL.md'
 
 # The starter skill a new environment comes with - it spells out the format a skill is written in
@@ -75,7 +75,7 @@ class SkillDocument:
 # ################################################################################################################################
 
 def parse_skill_document(data:'str') -> 'SkillDocument':
-    """ Parses one SKILL.md document - the frontmatter carries the name and description,
+    """ Parses one SKILL.md document - the frontmatter contains the name and description,
     everything after it is the instructions.
     """
 
@@ -131,7 +131,7 @@ def get_skills_directory(repo_location:'str') -> 'str':
 
 def get_skill_name_list(repo_location:'str') -> 'strlist':
     """ The names of all the user-authored skills - every subdirectory of the skills
-    directory that holds a SKILL.md file, sorted by name.
+    directory that contains a SKILL.md file, sorted by name.
     """
     out:'strlist' = []
     skills_directory = get_skills_directory(repo_location)

@@ -127,7 +127,7 @@ def _invoke_until_header(
     expected_value:'str',
     ) -> 'anydict':
     """ Keeps invoking a connection until the test server records a request whose header
-    carries the expected value, an empty value meaning the header must be absent. This covers
+    has the expected value, an empty value meaning the header must be absent. This covers
     the propagation delay of security changes. Returns the last recorded request, letting
     the caller assert on it themselves.
     """
@@ -474,7 +474,7 @@ class TestRESTOutconnSecurity:
 
     def test_transition_none_to_basic_auth(
         self, logged_in_page:'Page', zato_dashboard:'anydict', http_test_server:'HTTPTestServer') -> 'None':
-        """ Creates an open connection, confirms its requests carry no Authorization header,
+        """ Creates an open connection, confirms its requests have no Authorization header,
         then assigns Basic Auth via edit and verifies the header appears at the test server.
         """
 
@@ -494,7 +494,7 @@ class TestRESTOutconnSecurity:
 
         _ = ping_outconn_until_success(page, outconn_name)
 
-        # .. requests carry no Authorization header ..
+        # .. requests have no Authorization header ..
         request = _invoke_and_get_request(page, http_test_server, outconn_id)
         assert 'Authorization' not in request['headers'], f'Expected no Authorization header, got: {request}'
 
@@ -514,7 +514,7 @@ class TestRESTOutconnSecurity:
 
     def test_transition_basic_auth_to_none(
         self, logged_in_page:'Page', zato_dashboard:'anydict', http_test_server:'HTTPTestServer') -> 'None':
-        """ Creates a Basic Auth connection, confirms its requests carry the Authorization header,
+        """ Creates a Basic Auth connection, confirms its requests include the Authorization header,
         then removes the definition via edit and verifies the header disappears.
         """
 
@@ -535,7 +535,7 @@ class TestRESTOutconnSecurity:
 
         _ = ping_outconn_until_success(page, outconn_name)
 
-        # .. requests carry the Authorization header ..
+        # .. requests include the Authorization header ..
         expected_header = _build_basic_auth_header(definition['username'], definition['password'])
         request = _invoke_and_get_request(page, http_test_server, outconn_id)
 
@@ -580,7 +580,7 @@ class TestRESTOutconnSecurity:
         header_first = _build_basic_auth_header(definition_first['username'], definition_first['password'])
         header_second = _build_basic_auth_header(definition_second['username'], definition_second['password'])
 
-        # .. requests carry the first credentials ..
+        # .. requests include the first credentials ..
         request = _invoke_and_get_request(page, http_test_server, outconn_id)
         assert request['headers']['Authorization'] == header_first, \
             f'Expected Authorization "{header_first}", got: {request}'
@@ -590,7 +590,7 @@ class TestRESTOutconnSecurity:
             'security': f'Basic Auth/{definition_second["name"]}',
         })
 
-        # .. and requests carry the second credentials once the change propagates.
+        # .. and requests include the second credentials once the change propagates.
         request = _invoke_until_header(page, http_test_server, outconn_id, 'Authorization', header_second)
         assert request['headers']['Authorization'] == header_second, \
             f'Expected Authorization "{header_second}", got: {request}'

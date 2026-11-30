@@ -132,7 +132,7 @@ def _write_mapping_entry(
     value:'any_',
     content_indent:'int',
     ) -> 'None':
-    """ Writes one key of a mapping and whatever it holds. A nested mapping and a list of them
+    """ Writes one key of a mapping and whatever it contains. A nested mapping and a list of them
     are written out as YAML structures of their own, no matter how deep they go - written as the
     text they happen to render as they would read back as that text rather than as what they are.
     """
@@ -223,14 +223,14 @@ def _write_list_field(file_handle:'any_', element:'str', field_name:'str', value
 # ################################################################################################################################
 
 def _get_first_field(fields:'strlist | strtuple', item:'anydict') -> 'str':
-    """ Returns the first scalar field of the canonical order that the item carries.
+    """ Returns the first scalar field of the canonical order that the item has.
     """
     for field in fields:
         if ':' not in field:
             if field in item:
                 return field
 
-    raise Exception(f'Item carries none of the fields {fields} -> {item}')
+    raise Exception(f'Item has none of the fields {fields} -> {item}')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -300,7 +300,7 @@ class FileWriter:
                         continue
 
                     # .. custom connector sections build their field order from the fields
-                    # their items actually carry ..
+                    # their items actually have ..
                     if element.startswith(ModuleCtx.Custom_Key_Prefix):
                         fields = get_custom_object_order(section)
                     else:
@@ -309,7 +309,7 @@ class FileWriter:
                     # .. and each item of the section is written out field by field.
                     for item in section:
 
-                        # The first field the item carries gets the dash prefix, e.g. a pub/sub subscription
+                        # The first field the item has gets the dash prefix, e.g. a pub/sub subscription
                         # of a service has no security key ..
                         first_field = _get_first_field(fields, item)
                         first_value = item[first_field]

@@ -12,7 +12,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # failures for down, 10 percent errors over five minutes, 5 seconds for HTTP
 # latency, 7 days for certificates, twice the interval for missed scheduled work.
 
-# This module holds the rules that are not about one connection type - the
+# This module contains the rules that are not about one connection type - the
 # cross-type measures, the channels and the scheduler. The per-connection-type
 # rules live in rules_connections.py.
 

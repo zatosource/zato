@@ -12,6 +12,9 @@ import time
 from base64 import b64encode
 from http.client import FORBIDDEN, OK
 
+# pytest
+import pytest
+
 # local
 import _agent
 import _audit
@@ -109,10 +112,11 @@ class TestBasicAuth:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Basic_Auth, _constants.Record_No_Credentials)
     def test_rejected_credentials_never_reach_a_tool(self, zato_server:'anydict') -> 'None':
 
         marker_path = zato_server['marker_path']
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
 
         username, password = zato_server['basic_auth']
 
@@ -124,7 +128,7 @@ class TestBasicAuth:
         ]
 
         invocations_before = len(_markers.read_invocations(marker_path))
-        min_id = _audit.last_event_id(audit_db_path)
+        min_id = _audit.last_event_id(database_env)
 
         for client in rejected_clients:
 
@@ -137,7 +141,7 @@ class TestBasicAuth:
 
         # .. and each rejection is audited with an error outcome and an empty caller identity.
         events = _audit.wait_for_events(
-            audit_db_path, len(rejected_clients),
+            database_env, len(rejected_clients),
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.Auth_Failed,
             min_id=min_id)
@@ -148,15 +152,16 @@ class TestBasicAuth:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Basic_Auth)
     def test_a_rejected_username_renders_on_one_log_line(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
         server_log_path = zato_server['server_log_path']
 
-        min_id = _audit.last_event_id(audit_db_path)
+        min_id = _audit.last_event_id(database_env)
         log_offset = os.path.getsize(server_log_path)
 
-        # The username of the failing credentials carries line breaks and a distinctive trailer ..
+        # The username of the failing credentials contains line breaks and a distinctive trailer ..
         trailer = 'crm.note.' + rand_string()
         username = f'test.llm.user\r\n{trailer}'
 
@@ -167,7 +172,7 @@ class TestBasicAuth:
 
         # .. the rejection is audited ..
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.Auth_Failed,
             min_id=min_id)
@@ -201,7 +206,7 @@ class TestBasicAuth:
 
         assert response.status_code == FORBIDDEN, response.text
 
-        # .. and the refusal's log line carries the origin on the same line.
+        # .. and the refusal's log line contains the origin on the same line.
         new_log_text = _helpers.read_new_log_text(server_log_path, log_offset)
         assert 'rejected origin' in new_log_text, new_log_text
 
@@ -235,6 +240,7 @@ class TestAPIKey:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_API_Key)
     def test_wrong_key_is_rejected(self, zato_server:'anydict') -> 'None':
 
         client = _helpers.make_client(zato_server, _constants.Path_Main, auth=None)
@@ -268,6 +274,7 @@ class TestStaticBearerToken:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Bearer)
     def test_wrong_token_is_rejected(self, zato_server:'anydict') -> 'None':
 
         client = _helpers.make_client(zato_server, _constants.Path_Main, auth=None)
@@ -298,6 +305,7 @@ class TestKeycloakBearerToken:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Bearer)
     def test_garbage_token_is_rejected(self, zato_server:'anydict', keycloak:'None') -> 'None':
 
         client = _helpers.make_client(zato_server, _constants.Path_Main, auth=None)
@@ -308,6 +316,7 @@ class TestKeycloakBearerToken:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Bearer)
     def test_expired_token_is_rejected(self, zato_server:'anydict', keycloak:'None') -> 'None':
 
         token = keycloak_.get_token(keycloak_.Client_Short_Lived, keycloak_.Secret_Short_Lived)
@@ -332,12 +341,13 @@ class TestMalformedAuthorizationHeaders:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Malformed_Basic_Auth, _constants.Record_Invalid_Basic_Auth, _constants.Record_No_Credentials)
     def test_each_malformed_header_is_refused_cleanly(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
         marker_path = zato_server['marker_path']
 
-        min_id = _audit.last_event_id(audit_db_path)
+        min_id = _audit.last_event_id(database_env)
         invocations_before = len(_markers.read_invocations(marker_path))
 
         client = _helpers.make_client(zato_server, _constants.Path_Main, auth=None)
@@ -356,7 +366,7 @@ class TestMalformedAuthorizationHeaders:
 
         # .. and each refusal is audited as an auth failure with an empty caller identity.
         events = _audit.wait_for_events(
-            audit_db_path, len(_malformed_authorization_headers),
+            database_env, len(_malformed_authorization_headers),
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.Auth_Failed,
             min_id=min_id)
@@ -394,42 +404,43 @@ class TestCredentialSecrecy:
         not in the server log, not in any audit row, not in the recorded service payload.
         """
 
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
 
         # Both calls are audited - the successful tools/call and the rejected authentication ..
         _ = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
 
         _ = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.Auth_Failed,
             min_id=min_id)
 
-        # .. the server log carries no trace of the secret ..
+        # .. the server log contains no trace of the secret ..
         new_log_text = _helpers.read_new_log_text(zato_server['server_log_path'], log_offset)
         assert secret not in new_log_text, new_log_text
 
         # .. neither does any audit row, including each row's data document ..
-        events = _audit.read_events(audit_db_path, min_id=min_id)
+        events = _audit.read_events(database_env, min_id=min_id)
         events_text = repr(events)
         assert secret not in events_text, events_text
 
-        # .. and the payload the invoked service received holds the tool arguments only.
+        # .. and the payload the invoked service received contains the tool arguments only.
         payload_text = _markers.read_payload_text(zato_server['payload_path'], payload_offset)
         assert _constants.Order_ID in payload_text, payload_text
         assert secret not in payload_text, payload_text
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Basic_Auth)
     def test_the_basic_password_never_appears(self, zato_server:'anydict') -> 'None':
 
         username, password = zato_server['basic_auth']
 
-        min_id = _audit.last_event_id(zato_server['audit_db_path'])
+        min_id = _audit.last_event_id(zato_server['database_env'])
         log_offset = os.path.getsize(zato_server['server_log_path'])
         payload_offset = self._payload_offset(zato_server['payload_path'])
 
@@ -448,11 +459,12 @@ class TestCredentialSecrecy:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_API_Key)
     def test_the_api_key_never_appears(self, zato_server:'anydict') -> 'None':
 
         apikey_value = zato_server['apikey_value']
 
-        min_id = _audit.last_event_id(zato_server['audit_db_path'])
+        min_id = _audit.last_event_id(zato_server['database_env'])
         log_offset = os.path.getsize(zato_server['server_log_path'])
         payload_offset = self._payload_offset(zato_server['payload_path'])
 
@@ -474,11 +486,12 @@ class TestCredentialSecrecy:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Bearer)
     def test_the_static_bearer_token_never_appears(self, zato_server:'anydict') -> 'None':
 
         token = zato_server['bearer_static_token']
 
-        min_id = _audit.last_event_id(zato_server['audit_db_path'])
+        min_id = _audit.last_event_id(zato_server['database_env'])
         log_offset = os.path.getsize(zato_server['server_log_path'])
         payload_offset = self._payload_offset(zato_server['payload_path'])
 
@@ -500,11 +513,12 @@ class TestCredentialSecrecy:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Invalid_Bearer)
     def test_a_keycloak_token_never_appears(self, zato_server:'anydict', keycloak:'None') -> 'None':
 
         token = keycloak_.get_token(keycloak_.Client_Accounting, keycloak_.Secret_Accounting)
 
-        min_id = _audit.last_event_id(zato_server['audit_db_path'])
+        min_id = _audit.last_event_id(zato_server['database_env'])
         log_offset = os.path.getsize(zato_server['server_log_path'])
         payload_offset = self._payload_offset(zato_server['payload_path'])
 
@@ -533,6 +547,7 @@ class TestGroupMembershipChanges:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_No_Credentials)
     def test_removing_a_definition_from_the_group_takes_effect_live(self, zato_server:'anydict') -> 'None':
 
         server_directory = zato_server['server_directory']
@@ -576,8 +591,8 @@ class TestCallerIdentityInAuditEvents:
 
     def test_events_name_the_definition_of_each_credential_type(self, zato_server:'anydict', keycloak:'None') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         arguments = {'order_id': _constants.Order_ID}
 
@@ -610,7 +625,7 @@ class TestCallerIdentityInAuditEvents:
 
         # Four calls, four events, each carrying its own caller identity and tool name
         events = _audit.wait_for_events(
-            audit_db_path, 4,
+            database_env, 4,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)

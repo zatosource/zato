@@ -364,7 +364,7 @@ class TestStoredAndDescribedForms:
         assert 'options' not in described[0]
         assert described[0]['connection'] == _mllp_connection
 
-        # .. while the second carries the one it was given.
+        # .. while the second has the one it was given.
         assert described[1]['options'] == {'method': 'PUT'}
 
 # ################################################################################################################################

@@ -227,7 +227,7 @@ class SaveMutualExclusivityTestCase(unittest.TestCase):
         return service, mock_item
 
     def test_both_tier_and_rules_rejected(self):
-        """ A definition cannot carry both a tier reference and its own rules.
+        """ A definition cannot have both a tier reference and its own rules.
         """
         rules = _make_rule_dicts()
         service, _ = self._make_save_service({'id': '20', 'rules_json': dumps(rules), 'quota_tier': '100'})

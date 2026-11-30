@@ -20,7 +20,7 @@ class ProcessFiles(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity and the full schedule in its extra data,
+        # The scheduler job stores the connection's identity and the full schedule in its extra data,
         # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
         process_files(self, self.request.payload)
 

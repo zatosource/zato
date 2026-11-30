@@ -37,7 +37,7 @@ def _component_to_grid_node(component:'stranydict') -> 'stranydict':
     """ Turns one component's display node into a grid leaf.
     """
 
-    # An unnamed component already carries its wire reference as the label
+    # An unnamed component already has its wire reference as the label
     if component['name']:
         name = '{} {}'.format(component['reference'], component['label'])
     else:

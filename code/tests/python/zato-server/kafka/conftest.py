@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import sys
 import tempfile
+from functools import partial
 
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'zato-common', 'lib')))
@@ -21,7 +22,7 @@ import pytest
 from live_environment.parts import missing_requirements, Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
 from live_kafka.bridge import local_requirements, start_bridge_parts
-from live_kafka.containers import start_kafka, stop_container
+from live_kafka.containers import start_kafka, stop_kafka
 from live_kafka.suite import KafkaSuite, ModuleCtx
 
 # ################################################################################################################################
@@ -53,12 +54,13 @@ def kafka_suite() -> 'iterator_':
     try:
         # .. the broker ..
         kafka = start_kafka()
-        parts.add('kafka', lambda: stop_container(kafka.container_name))
+        stop = partial(stop_kafka, kafka)
+        parts.add('kafka', stop)
 
         # .. Redis and the bridge ..
         bridge = start_bridge_parts()
-        parts.add('redis-server', bridge.redis.stop)
-        parts.add('queue bridge', lambda: bridge.bridge.stop())
+        parts.add('redis-server', bridge.stop_redis)
+        parts.add('queue bridge', bridge.stop_bridge)
 
         # .. the server pointed at the same Redis ..
         directory = tempfile.mkdtemp(prefix='zato_kafka_')
@@ -66,14 +68,10 @@ def kafka_suite() -> 'iterator_':
         parts.add('zato environment', zato.stop)
         zato.create()
 
-        # The server gets a pub/sub database of its own, so nothing of an earlier session's DLQs is restored into it
+        # The server gets a Zato database of its own, so nothing of an earlier session's DLQs is restored into it
         environment = dict(bridge.server_environment)
-        environment[ModuleCtx.PubSub_DB_Path_Variable] = os.path.join(directory, ModuleCtx.PubSub_DB_File_Name)
 
         zato.start(environment)
-
-        # The tests read the audit log the server writes
-        os.environ[ModuleCtx.Audit_DB_Variable] = zato.audit_db_path
 
         # .. the services the tests drive ..
         zato.deploy(ModuleCtx.Shared_Services_File.name, ModuleCtx.Shared_Services_File.read_text())

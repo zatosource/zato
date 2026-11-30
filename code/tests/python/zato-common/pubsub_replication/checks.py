@@ -9,12 +9,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # The checks that the replication suites run against whichever server is the primary at the end of a test.
 
 # stdlib
-import sqlite3
 from collections import Counter
 from time import monotonic
 
 # Zato
-from zato.common.test.pubsub_database import PubSubDBMode
 from zato.common.test.pubsub_replication import connect_active
 
 # local
@@ -25,26 +23,14 @@ from workload import Pull_Sub_Key, Pull_Topic, Push_Sub_Key, Push_Topic
 
 if 0:
     from zato.common.test.pubsub_replication import ReplicatedDatabase
-    from zato.common.typing_ import any_, anydict, strlist
+    from zato.common.typing_ import anydict, strlist
     from workload import Workload
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _connect(database:'ReplicatedDatabase') -> 'any_':
-    """ Opens a connection to the SQLite file of the test or to whichever PostgreSQL server is the primary now.
-    """
-    if database.mode == PubSubDBMode.SQLite:
-        out = sqlite3.connect(database.env['Zato_PubSub_DB_Path'])
-    else:
-        out = connect_active(database)
-
-    return out
-
-# ################################################################################################################################
-
 def _fetch_all(database:'ReplicatedDatabase', query:'str') -> 'list':
-    connection = _connect(database)
+    connection = connect_active(database)
 
     try:
         cursor = connection.cursor()
@@ -85,26 +71,8 @@ def pending_msg_ids(database:'ReplicatedDatabase', sub_key:'str') -> 'set[str]':
 # ################################################################################################################################
 
 def read_generation(database:'ReplicatedDatabase') -> 'int':
-    rows = _fetch_all(database, 'select generation from pubsub_active where id = 1')
+    rows = _fetch_all(database, 'select generation from zato_active where id = 1')
     out = rows[0][0]
-    return out
-
-# ################################################################################################################################
-
-def raise_generation(database:'ReplicatedDatabase') -> 'int':
-    """ Raises the generation the way the startup of another server does and returns the new value.
-    """
-    connection = _connect(database)
-
-    try:
-        cursor = connection.cursor()
-        cursor.execute('update pubsub_active set generation = generation + 1 where id = 1 returning generation')
-        row = cursor.fetchone()
-        connection.commit()
-    finally:
-        connection.close()
-
-    out = row[0]
     return out
 
 # ################################################################################################################################
@@ -131,8 +99,7 @@ def check_delivery(database:'ReplicatedDatabase', workload:'Workload', restore_t
     # Every acknowledged publication that the database did not lose exists on the primary, once, since msg_id is unique ..
     lost = acknowledged - stored
 
-    # .. a message was handed out to the partner twice only if the partner's acknowledgement of it failed,
-    # .. or, with asynchronous replication, if the standby never received the acknowledgement ..
+    # .. a message was handed out to the partner twice only if the partner's acknowledgement of it failed ..
     pulled_counts = Counter(workload.pulled)
     duplicate_pulls:'strlist' = []
 
@@ -142,8 +109,7 @@ def check_delivery(database:'ReplicatedDatabase', workload:'Workload', restore_t
 
     unexpected_duplicates = set(duplicate_pulls) - workload.failed_ack_msg_ids
 
-    if database.is_sync:
-        assert not unexpected_duplicates, f'Pulled more than once: {sorted(unexpected_duplicates)[:10]}'
+    assert not unexpected_duplicates, f'Pulled more than once: {sorted(unexpected_duplicates)[:10]}'
 
     # .. every pull publication reached the partner, including those of pulls whose response was lost ..
     not_pulled = workload.acknowledged_on(Pull_Topic) - lost - set(workload.pulled)

@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The alert the templates render - the message and the audit log link every transport carries
+# The alert the templates render - the message and the audit log link every transport includes
 _message = '[3x] REST outgoing connection billing.api is failing - 3 failures in a row in the last 5 minutes'
 _link = 'https://dashboard.example.com/zato/audit-log/?object=billing.api'
 
@@ -80,7 +80,7 @@ def _explained_context() -> 'stranydict':
 
 @pytest.fixture
 def template_dir(tmp_path:'Path') -> 'str':
-    """ The templates as one server holds them - the shipped directory copied
+    """ The templates as one server stores them - the shipped directory copied
     whole to the server's own location, exactly the way create_server.py copies it.
     """
     out = os.path.join(tmp_path, Template_Dir_Name)

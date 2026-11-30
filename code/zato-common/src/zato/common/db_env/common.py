@@ -6,12 +6,13 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# Environment-configured SQLAlchemy engines for the audit log. This package builds
-# and caches an engine selected through the Zato_Audit_Log_DB_* variables.
+# Environment-configured SQLAlchemy engines. This package builds and caches the engine of the Zato database,
+# which the Zato_Database_* variables select.
 
 # stdlib
 import os
 from datetime import timezone
+from logging import getLogger
 
 # SQLAlchemy
 from sqlalchemy import DateTime, LargeBinary, String
@@ -20,8 +21,7 @@ from sqlalchemy.sql.functions import FunctionElement
 from sqlalchemy.types import TypeDecorator
 
 # Zato
-from zato.common.defaults import default_env_base_dir
-from zato.common.util.api import as_bool
+from zato.common.util.eval_ import as_bool
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,10 +32,14 @@ if 0:
     from sqlalchemy.engine import Dialect
     from sqlalchemy.sql.compiler import SQLCompiler
     from sqlalchemy.types import TypeEngine
-    from zato.common.typing_ import any_, stranydict
+    from zato.common.typing_ import any_, anytuple, stranydict, strlist, strset, strtuple
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
+    anytuple = anytuple
+    strlist = strlist
+    strset = strset
+    strtuple = strtuple
     datetime = datetime
     Dialect = Dialect
     MetaData = MetaData
@@ -45,12 +49,13 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Recognized database types
-Type_SQLite     = 'sqlite'
-Type_PostgreSQL = 'postgresql'
+logger = getLogger(__name__)
 
-# What is used when the type variable is not set
-Default_Type = Type_SQLite
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The SQLAlchemy dialect name of the Zato database
+Type_PostgreSQL = 'postgresql'
 
 # SSL is off unless requested explicitly
 Default_SSL = False
@@ -70,18 +75,16 @@ Default_Pool_Size = 80
 # Binary content, raw bytes on every database.
 Binary_Type = LargeBinary()
 
-# The hour a timestamp falls in, in the form YYYY-MM-DDTHH, as Python and each database format it.
+# The hour a timestamp falls in, in the form YYYY-MM-DDTHH, as Python and PostgreSQL format it.
 Hour_Period_Format = '%Y-%m-%dT%H'
-_sqlite_hour_format = '%Y-%m-%dT%H'
 _postgresql_hour_format = 'YYYY-MM-DD"T"HH24'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class UTC_DateTime(TypeDecorator):
-    """ A point in time in UTC. It accepts timezone-aware datetimes, keeps them in UTC and returns them timezone-aware
-    in UTC on every database. PostgreSQL stores a timestamp with a time zone and SQLite stores the text form
-    SQLAlchemy defines for its DATETIME type.
+    """ A point in time in UTC. It accepts timezone-aware datetimes, stores them as a timestamp with a time zone
+    and returns them timezone-aware in UTC.
     """
     impl = DateTime
     cache_ok = True
@@ -100,13 +103,8 @@ class UTC_DateTime(TypeDecorator):
         if value is None:
             return None
 
-        # .. every value is stored in UTC ..
+        # .. and every value is stored in UTC.
         out = value.astimezone(timezone.utc)
-
-        # .. and SQLite, whose type has no time zone, receives it without one.
-        if dialect.name != Type_PostgreSQL:
-            out = out.replace(tzinfo=None)
-
         return out
 
 # ################################################################################################################################
@@ -117,21 +115,15 @@ class UTC_DateTime(TypeDecorator):
         if value is None:
             return None
 
-        # .. PostgreSQL returns the time in the time zone of the session ..
-        if dialect.name == Type_PostgreSQL:
-            out = value.astimezone(timezone.utc)
-
-        # .. while SQLite returns it in UTC without a time zone.
-        else:
-            out = value.replace(tzinfo=timezone.utc)
-
+        # .. and PostgreSQL returns the time in the time zone of the session, which is converted to UTC.
+        out = value.astimezone(timezone.utc)
         return out
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class _HourPeriod(FunctionElement):
-    """ The hour a timestamp column falls in, as the text YYYY-MM-DDTHH, compiled to the date function of each database.
+    """ The hour a timestamp column falls in, as the text YYYY-MM-DDTHH, compiled to the date function of PostgreSQL.
     """
     type = String()
     name = 'hour_period'
@@ -157,14 +149,6 @@ def to_hour_period(value:'datetime') -> 'str':
 
 # ################################################################################################################################
 
-@compiles(_HourPeriod, Type_SQLite)
-def compile_hour_period_sqlite(element:'_HourPeriod', compiler:'SQLCompiler', **kwargs:'any_') -> 'str':
-    column = compiler.process(element.clauses, **kwargs)
-    out = f"strftime('{_sqlite_hour_format}', {column})"
-    return out
-
-# ################################################################################################################################
-
 @compiles(_HourPeriod, Type_PostgreSQL)
 def compile_hour_period_postgresql(element:'_HourPeriod', compiler:'SQLCompiler', **kwargs:'any_') -> 'str':
     column = compiler.process(element.clauses, **kwargs)
@@ -174,36 +158,86 @@ def compile_hour_period_postgresql(element:'_HourPeriod', compiler:'SQLCompiler'
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The aliases that this process has already reported in its log, either as used or as ignored
+_reported_alias_names:'strset' = set()
+
+# ################################################################################################################################
+
+def _get_alias_value(name:'str', alias_names:'strtuple') -> 'str':
+    """ Returns the value of the first alias of an environment variable that is set, or an empty string if none is set.
+    Each alias that is used or ignored is reported once per process.
+    """
+
+    # Our response to produce
+    out = ''
+
+    # The alias that provides the value
+    used_alias_name = ''
+
+    for alias_name in alias_names:
+
+        # Aliases that are not set are skipped ..
+        if not (value := os.environ.get(alias_name, '')):
+            continue
+
+        # .. the first alias that is set provides the value ..
+        if not used_alias_name:
+            used_alias_name = alias_name
+            out = value
+
+            if alias_name not in _reported_alias_names:
+                _reported_alias_names.add(alias_name)
+                logger.info('Environment variable %s not set, using %s', name, alias_name)
+
+        # .. and each later alias with a different value is ignored.
+        elif value != out:
+            if alias_name not in _reported_alias_names:
+                _reported_alias_names.add(alias_name)
+                logger.warning('Environment variable %s ignored, its value differs from %s, which %s is read from',
+                    alias_name, used_alias_name, name)
+
+    return out
+
+# ################################################################################################################################
+
+def get_env_value(name:'str', alias_names:'strtuple') -> 'str':
+    """ Returns the value of an environment variable or, if it is not set, the value of the first of its aliases
+    that is set, or an empty string if none of them is set.
+    """
+
+    # The variable set under its own name takes precedence over all of its aliases ..
+    if value := os.environ.get(name, ''):
+        out = value
+
+    # .. otherwise, the aliases are read in their order.
+    else:
+        out = _get_alias_value(name, alias_names)
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class EnvDBConfig:
     """ Describes one environment-configured database - the environment variables
-    selecting it, its default SQLite file name and the schema it needs.
+    selecting it and the schemas it needs.
     """
 
     def __init__(
         self,
         *,
         env_prefix:'str',
-        sqlite_file_name:'str',
-        metadata:'MetaData',
-        needs_pool:'bool' = False,
-        needs_background_checkpoint:'bool' = False,
+        alias_env_prefixes:'strtuple',
+        metadata_tuple:'anytuple',
         ) -> 'None':
 
         self.env_prefix = env_prefix
-        self.sqlite_file_name = sqlite_file_name
-        self.metadata = metadata
 
-        # Whether SQLite connections are pooled - SQLAlchemy's default for file-based SQLite
-        # is no pooling at all, which makes every transaction open and close the database file,
-        # and each close checkpoints the WAL, costing more than ten milliseconds. Stores with
-        # many small transactions, such as pub/sub, need a real pool instead.
-        self.needs_pool = needs_pool
-
-        # Whether the WAL of a SQLite database is checkpointed in a thread of its own rather than by the commits
-        self.needs_background_checkpoint = needs_background_checkpoint
+        # The prefixes under which each variable is read, in this order, when it is not set under env_prefix
+        self.alias_env_prefixes = alias_env_prefixes
+        self.metadata_tuple = metadata_tuple
 
         # The full names of the environment variables selecting and configuring the database
-        self.env_type     = f'{env_prefix}Type'
         self.env_host     = f'{env_prefix}Host'
         self.env_port     = f'{env_prefix}Port'
         self.env_username = f'{env_prefix}Username'
@@ -226,10 +260,20 @@ class EnvDBConfig:
 
 # ################################################################################################################################
 
-    def get_sqlite_path(self) -> 'str':
-        """ Returns the full path to the default SQLite file of this database.
+    def get_value(self, name:'str') -> 'str':
+        """ Returns the value of one of the environment variables of this database, given by its full name,
+        or of the same variable under the first of the alias prefixes that is set.
         """
-        out = os.path.join(default_env_base_dir, self.sqlite_file_name)
+        suffix = name.removeprefix(self.env_prefix)
+        alias_names:'strlist' = []
+
+        for prefix in self.alias_env_prefixes:
+            alias_name = f'{prefix}{suffix}'
+            alias_names.append(alias_name)
+
+        alias_names_tuple = tuple(alias_names)
+
+        out = get_env_value(name, alias_names_tuple)
         return out
 
 # ################################################################################################################################
@@ -243,49 +287,38 @@ def get_env_values(config:'EnvDBConfig') -> 'stranydict':
     # Our response to produce
     out:'stranydict' = {}
 
-    # The type has a well-known default ..
-    if db_type := os.environ.get(config.env_type, ''):
-        out['type'] = db_type
-    else:
-        out['type'] = Default_Type
-
-    # .. the SQLite file path defaults to this store's shared file ..
-    if name := os.environ.get(config.env_name, ''):
-        out['name'] = name
-    elif out['type'] == Type_SQLite:
-        out['name'] = config.get_sqlite_path()
-    else:
-        out['name'] = ''
+    # The database is given by its name ..
+    out['name'] = config.get_value(config.env_name)
 
     # .. the network location and credentials are empty unless given ..
-    out['host']     = os.environ.get(config.env_host, '')
-    out['port']     = os.environ.get(config.env_port, '')
-    out['username'] = os.environ.get(config.env_username, '')
-    out['password'] = os.environ.get(config.env_password, '')
-    out['password_file'] = os.environ.get(config.env_password_file, '')
+    out['host']     = config.get_value(config.env_host)
+    out['port']     = config.get_value(config.env_port)
+    out['username'] = config.get_value(config.env_username)
+    out['password'] = config.get_value(config.env_password)
+    out['password_file'] = config.get_value(config.env_password_file)
 
     # .. SSL is off unless requested explicitly ..
-    if ssl_enabled := os.environ.get(config.env_ssl, ''):
+    if ssl_enabled := config.get_value(config.env_ssl):
         out['ssl'] = as_bool(ssl_enabled)
     else:
         out['ssl'] = Default_SSL
 
     # .. the server certificate is verified by default when SSL is on ..
-    if verify := os.environ.get(config.env_ssl_verify, ''):
+    if verify := config.get_value(config.env_ssl_verify):
         out['ssl_verify'] = as_bool(verify)
     else:
         out['ssl_verify'] = Default_SSL_Verify
 
     # .. the pool of a network database has its default size unless given ..
-    if pool_size := os.environ.get(config.env_pool_size, ''):
+    if pool_size := config.get_value(config.env_pool_size):
         out['pool_size'] = int(pool_size)
     else:
         out['pool_size'] = Default_Pool_Size
 
     # .. and the certificate paths are empty unless given.
-    out['ssl_ca_file']   = os.environ.get(config.env_ssl_ca_file, '')
-    out['ssl_cert_file'] = os.environ.get(config.env_ssl_cert_file, '')
-    out['ssl_key_file']  = os.environ.get(config.env_ssl_key_file, '')
+    out['ssl_ca_file']   = config.get_value(config.env_ssl_ca_file)
+    out['ssl_cert_file'] = config.get_value(config.env_ssl_cert_file)
+    out['ssl_key_file']  = config.get_value(config.env_ssl_key_file)
 
     return out
 

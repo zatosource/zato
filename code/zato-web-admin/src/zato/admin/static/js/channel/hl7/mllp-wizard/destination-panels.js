@@ -4,7 +4,7 @@
 // control the security groups and the MCP gateways use - available on the
 // left, the ones messages go to on the right, moved by a click or dragged
 // across with the marquee and the ghost the picker draws. A destination
-// badge carries the switch pausing it and the options its kind has.
+// badge has the switch pausing it and the options its kind has.
 //
 // The service and the reply panels are lists of one pick each, filtered by
 // typing, and both read their choices from the rendered Django form, which
@@ -35,7 +35,7 @@ panels.config = {
 
     widths: {
 
-        // Two zones side by side, and a row of the right one carries a name,
+        // Two zones side by side, and a row of the right one has a name,
         // a kind and the options of that kind - this is what fits all three
         // without the name having to give way on the first connection
         destinations: 980,
@@ -44,7 +44,7 @@ panels.config = {
     },
 
     // How narrow the corners may drag a panel - for the destinations that
-    // is the width where a row still holds its options and its switch whole
+    // is the width where a row still contains its options and its switch whole
     minWidths: {
         destinations: 700,
         service: 340,
@@ -417,7 +417,7 @@ panels._filterBadge = function(badge, textWords, typeValue) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The assigned zone read back into the state, in the order it holds. A destination is
+// The assigned zone read back into the state, in its own order. A destination is
 // addressed by its connection's name alone, so of two connections of one name picked
 // under different kinds, the one picked first is the one that stays.
 panels._readPicker = function() {

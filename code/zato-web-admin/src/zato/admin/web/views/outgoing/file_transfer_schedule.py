@@ -7,17 +7,18 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from http.client import OK
+from http.client import BAD_REQUEST, OK
 from logging import getLogger
 from traceback import format_exc
 from urllib.parse import quote, urlencode
 
 # Django
-from django.http import HttpResponse, HttpResponseServerError
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseServerError
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
 # Zato
+from zato.admin.middleware import HeadersEnrichedException
 from zato.admin.web import from_user_to_utc, from_utc_to_user
 from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
@@ -109,7 +110,7 @@ def get_schedules_by_conn_id(req:'any_', conn_id:'str') -> 'dictlist':
 # ################################################################################################################################
 
 def get_schedules(item:'any_') -> 'dictlist':
-    """ Returns the schedules a connection list item carries in its opaque attributes.
+    """ Returns the schedules a connection list item stores in its opaque attributes.
     """
     out = getattr(item, _scheduler.Schedules_Field, None)
 
@@ -540,6 +541,19 @@ def _schedule_action(req:'any_', service_name:'str', request:'stranydict') -> 'H
         else:
             raise Exception(response.details)
 
+    # A schedule the server refuses is a request that was understood, so the reason goes back as a client error ..
+    except HeadersEnrichedException as e:
+        if e.status_code == BAD_REQUEST:
+            out = HttpResponseBadRequest(str(e).encode('utf8'))
+            return out
+
+        message = 'Caught an exception, e:`{}`'.format(format_exc())
+        logger.error(message)
+
+        out = HttpResponseServerError(message.encode('utf8'))
+        return out
+
+    # .. while any other failure is a server error.
     except Exception:
         message = 'Caught an exception, e:`{}`'.format(format_exc())
         logger.error(message)

@@ -51,7 +51,7 @@ class TestConcurrentInitialize:
 
     def test_concurrent_tools_call_and_initialize(self, client:'MCPClient') -> 'None':
         """ Runs tools/call and initialize requests in parallel on the same gateway.
-        Per the MCP spec, only initialize responses carry the Mcp-Session-Id header
+        Per the MCP spec, only initialize responses include the Mcp-Session-Id header
         and each initialize produces its own unique session ID.
         """
 
@@ -105,7 +105,7 @@ class TestConcurrentInitialize:
         for result in results:
             assert result['status_code'] == OK, f'Request failed: {result}'
 
-        # .. per the spec, only initialize responses carry the session header ..
+        # .. per the spec, only initialize responses include the session header ..
         created_session_ids:'anylist' = []
 
         for result in results:

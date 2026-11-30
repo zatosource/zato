@@ -254,7 +254,7 @@ class TestFabricJobs:
         result = _invoke(fabric_live, 'test.fabric.wait-for-job',
             workspace_id=workspace_id, item_id=notebook_id, job_id=job_id, timeout=ModuleCtx.Job_Wait_Seconds)
 
-        # .. and the error carries the job's final status, which is not one of the running ones.
+        # .. and the error contains the job's final status, which is not one of the running ones.
         assert 'Fabric job ended with' in result['error']
         assert 'InProgress' not in result['error']
         assert 'NotStarted' not in result['error']
@@ -472,9 +472,9 @@ class TestFabricSecurity:
 # ################################################################################################################################
 
     def test_token_refresh_after_invalidation(self, fabric_live:'FabricLiveEnvironment') -> 'None':
-        """ When the token a connection holds is invalid, the next call obtains a new one and succeeds.
+        """ When the token a connection has is invalid, the next call obtains a new one and succeeds.
         """
-        # First, make a call so the connection holds a token ..
+        # First, make a call so the connection has a token ..
         result = _invoke(fabric_live, 'test.fabric.list-workspaces')
         assert 'value' in result
 

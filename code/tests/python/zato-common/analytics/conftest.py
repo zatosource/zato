@@ -18,6 +18,7 @@ import pytest
 
 # Zato
 from live_sql.containers import start_postgresql, stop_container
+from zato.common.test.reservation import reserve_container_name, start_on_reserved_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,12 +34,11 @@ if 0:
 
 class ModuleCtx:
 
-    # The host port the container listens on - distinct from the audit log test suite's
-    # so both suites can run at the same time.
-    PostgreSQL_Port = 25442
+    # The purpose of the host port the container listens on
+    PostgreSQL_Port_Purpose = 'analytics-postgresql'
 
-    # The name of the container so a stale one can be removed
-    PostgreSQL_Container = 'zato-analytics-test-postgresql'
+    # The prefix of the name of the container so a stale one can be removed
+    PostgreSQL_Container_Prefix = 'zato-analytics-test-postgresql'
 
     # The database credentials of the container
     Username = 'zato_analytics'
@@ -50,19 +50,29 @@ class ModuleCtx:
 
 @pytest.fixture(scope='session')
 def postgresql_server() -> 'servergen':
-    """ A plain PostgreSQL server started on demand in a container, holding the audit log.
+    """ A plain PostgreSQL server started on demand in a container, holding the Zato database.
     """
-    server = start_postgresql(
-        container_name=ModuleCtx.PostgreSQL_Container,
-        port=ModuleCtx.PostgreSQL_Port,
-        username=ModuleCtx.Username,
-        password=ModuleCtx.Password,
-        db_name=ModuleCtx.DB_Name,
-        needs_ssl=False,
-    )
+    container = reserve_container_name(ModuleCtx.PostgreSQL_Container_Prefix)
+
+    def start(port:'int') -> 'DatabaseServer':
+        out = start_postgresql(
+            container_name=container.name,
+            port=port,
+            username=ModuleCtx.Username,
+            password=ModuleCtx.Password,
+            db_name=ModuleCtx.DB_Name,
+            needs_ssl=False,
+        )
+        return out
+
+    reserved = start_on_reserved_port(ModuleCtx.PostgreSQL_Port_Purpose, start)
+
+    server:'DatabaseServer' = reserved.result
     yield server
 
     stop_container(server.container_name)
+    reserved.reservation.release()
+    container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

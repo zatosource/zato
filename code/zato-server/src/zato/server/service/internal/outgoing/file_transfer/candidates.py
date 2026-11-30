@@ -85,7 +85,7 @@ def get_candidates(schedule:'stranydict', entries:'anylist') -> 'Selection':
     is_marker_mode = schedule['ready_how'] == _scheduler.ReadyHow.Marker
     marker_suffix = schedule['marker_suffix']
 
-    # Everything the directory holds, for the marker lookups below
+    # Everything the directory contains, for the marker lookups below
     names:'strlist' = []
 
     for entry in entries:

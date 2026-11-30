@@ -77,7 +77,7 @@ def collect_llm_token_facts(
     ) -> 'dictlist':
     """ Measures the tokens every outgoing LLM connection used within the window - the sum of the numeric
     input_tokens and output_tokens attributes of its calls, into `input_token_count`, `output_token_count`
-    and their total `token_count`, one fact per connection whose calls used any. A failed call carries no
+    and their total `token_count`, one fact per connection whose calls used any. A failed call has no
     usage and adds nothing, so a connection that only failed gets no fact here.
     """
 

@@ -14,7 +14,9 @@ import pytest
 
 # Zato
 from zato.common.api import FileTransfer
+from zato.common.test.expected_records import expected_records
 from zato.common.test.file_transfer_harness.base import FileTransferScheduleTestBase
+from zato.common.test.smb_ import Server_Logger_Name as SMB_Server_Logger_Name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,6 +38,9 @@ _idle_time = 10
 
 # A secret that the server will not accept
 _secret_that_is_refused = 'Not.The.Secret.The.Server.Knows'
+
+# The part of the record of the local SMB server about a connection to a share it does not have
+_unknown_share_record = 'SMB2_TREE_CONNECT not found'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -89,10 +94,12 @@ class TestSMBOnly(FileTransferScheduleTestBase):
 
         schedule = harness.create_schedule(conn, schedule_name, without_the_share)
 
-        try:
-            harness.run_once(conn, schedule)
-        except Exception:
-            pass
+        # The local SMB server logs the connection to a share it does not have as an error of its own
+        with expected_records(SMB_Server_Logger_Name, (_unknown_share_record,)):
+            try:
+                harness.run_once(conn, schedule)
+            except Exception:
+                pass
 
         # A directory nobody can resolve delivers nothing and takes nothing away
         assert harness.delivered(schedule_name) == []
@@ -143,7 +150,7 @@ class TestSMBOnly(FileTransferScheduleTestBase):
         assert harness.delivered(schedule_name) == []
         assert harness.exists(directory, 'invoice.txt')
 
-        # .. and once the connection carries the secret the server knows, the file goes through.
+        # .. and once the connection has the secret the server knows, the file goes through.
         harness.client.edit_conn(conn.id, conn.name)
         harness.run(conn, schedule)
 

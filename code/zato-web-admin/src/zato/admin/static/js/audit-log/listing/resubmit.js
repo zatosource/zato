@@ -16,7 +16,7 @@ listing.openResubmitConfirm = function(rowModel, $row, warning) {
     var config = listing.config;
 
     // The row's own action link is the anchor - a narrow list may have dropped the
-    // action cell, in which case the pane head carries the same link, the pane
+    // action cell, in which case the pane head has the same link, the pane
     // already holding this event by now
     var $link = $row.find('.audit-log-resubmit-link');
 
@@ -154,7 +154,7 @@ listing.runPendingAction = function() {
     var rowModel = listing.modelById(listing.pendingAction);
 
     // The event may sit on a later page or outside the current window -
-    // the action keeps waiting for a page that holds it
+    // the action keeps waiting for a page that contains it
     if (rowModel === null) {
         return;
     }

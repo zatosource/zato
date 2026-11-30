@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _IN1_Handled = frozenset({1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 15, 16, 17, 18, 19, 36, 43})
 _FT1_Handled = frozenset({1, 2, 3, 4, 6, 7, 10, 20})
 
@@ -70,7 +70,7 @@ def _map_insured(
             coding = {'system': relationship['system'], 'code': relationship['code']}
             out.relationship = [{'coding': [coding]}]
 
-    # .. the date of birth carries over when it reads as a date, otherwise it is preserved as-is ..
+    # .. the date of birth is kept when it reads as a date, otherwise it is preserved as-is ..
     birth_date = accessor.value(18)
     birth = context.date(birth_date, 'IN1', 18)
 
@@ -269,7 +269,7 @@ def map_in1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Coverag
 # ################################################################################################################################
 
 def apply_in2(accessor:'SegmentAccessor', context:'ConversionContext', coverage:'Coverage') -> 'None':
-    """ Preserves everything IN2 - additional insurance data - carries on the Coverage.
+    """ Preserves everything IN2 - additional insurance data - contains on the Coverage.
     """
     preserve_unmapped(accessor, No_Consumed_Fields, coverage, context)
 
@@ -299,7 +299,7 @@ def map_ft1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'ChargeI
         out.status = Default_Charge_Status
 
         if type_code:
-            # The slot can carry a full coded value, so all its components survive.
+            # The slot can contain a full coded value, so all its components survive.
             serialized_type = accessor.serialize(6)
             preserve_value(out, context, 'FT1', 6, serialized_type)
 
@@ -333,8 +333,8 @@ def map_ft1(accessor:'SegmentAccessor', context:'ConversionContext') -> 'ChargeI
     elif transaction_value:
         preserve_value(out, context, 'FT1', 4, transaction_value)
 
-    # .. the transaction quantity carries over when it is a number, keeping its digits
-    # .. as an extension when the float cannot carry them exactly ..
+    # .. the transaction quantity is kept when it is a number, keeping its digits
+    # .. as an extension when the float cannot store them exactly ..
     quantity = accessor.value(10)
 
     if quantity:

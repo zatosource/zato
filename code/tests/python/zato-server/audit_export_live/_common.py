@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import sqlite3
 import time
 from http.client import OK
 from json import loads
@@ -17,13 +16,17 @@ from typing import NamedTuple
 # requests
 import requests
 
+# SQLAlchemy
+from sqlalchemy import select
+
 # Zato
 from zato.common.api import MCP
-from zato.common.audit_log.common import AuditSource
+from zato.common.audit_log.api import event_attr_table, event_table
+from zato.common.audit_log.common import AuditSource, get_event_column
 from zato.common.audit_log.export.config import ModuleCtx as ExportCtx
-from zato.common.util.time_ import parse_utc
 
 # Test support
+from live_environment.audit import new_database_engine
 from live_otel.containers import OTelCollector
 
 # ################################################################################################################################
@@ -31,7 +34,7 @@ from live_otel.containers import OTelCollector
 
 if 0:
     from live_environment.quickstart import ZatoEnvironment
-    from zato.common.typing_ import anydict, anydictnone, callable_, dictlist, strlist, strnone, strstrdict
+    from zato.common.typing_ import anydict, anydictnone, anylist, callable_, dictlist, strlist, strnone, strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -68,7 +71,7 @@ class ModuleCtx:
     # The service every gateway and channel exposes
     Echo_Service = 'demo.echo'
 
-    # The quota tier created through the API, which writes a config event, and the rules it carries
+    # The quota tier created through the API, which writes a config event, and the rules it contains
     Tier_Name  = 'test.audit.export.tier'
     Tier_Rules = [{
         'cidr_list': ['10.0.0.0/8'],
@@ -271,7 +274,7 @@ class AuditExportEnvironment(NamedTuple):
     rest_url: 'str'
     rest_payload_url: 'str'
     api_key: 'str'
-    audit_db_path: 'str'
+    database_env: 'strstrdict'
     server_log_path: 'str'
 
 # ################################################################################################################################
@@ -281,9 +284,6 @@ class AuditExportEnvironment(NamedTuple):
 _event_columns = ('id', 'cid', 'cid_sequence', 'source', 'event_type', 'object_name', 'msg_id', 'correl_id', 'ext_client_id',
     'pub_time', 'event_time', 'server_name', 'endpoint', 'sub_key', 'size', 'priority', 'outcome',
     'application_outcome', 'classification', 'status', 'duration_ms', 'data')
-
-# The timestamp columns, which SQLite keeps as text in UTC without an offset
-_time_columns = ('pub_time', 'event_time')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -310,7 +310,7 @@ def build_export_environment(collector:'OTelCollector', *, protocol:'str', sourc
 
 def wait_for_tools(gateway_url:'str', api_key:'str') -> 'None':
     """ Waits until the gateway secured with the key lists the demo service, which is the moment every
-    gateway's tool registry holds the services the start deployed.
+    gateway's tool registry contains the services the start deployed.
     """
     deadline = time.monotonic() + ModuleCtx.Tools_Timeout
     caller = api_key_caller(gateway_url, api_key)
@@ -334,60 +334,62 @@ def wait_for_tools(gateway_url:'str', api_key:'str') -> 'None':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def read_events(audit_db_path:'str', source:'str', object_name:'str', min_id:'int'=0) -> 'dictlist':
-    """ Reads the audit events of one object out of the live server's audit database, newer than the given
+def read_events(database_env:'strstrdict', source:'str', object_name:'str', min_id:'int'=0) -> 'dictlist':
+    """ Reads the audit events of one object out of the live server's Zato database, newer than the given
     row id, oldest first, each with its attributes attached and, when it is JSON, its data document parsed.
     """
+    columns:'anylist' = []
 
-    # An empty result before the server ever wrote an event - the file does not exist yet
-    if not os.path.isfile(audit_db_path):
-        return []
+    for name in _event_columns:
+        column = get_event_column(name)
+        columns.append(column)
 
-    column_list = ', '.join(_event_columns)
-    query = f'select {column_list} from event where source = ? and object_name = ? and id > ? order by id'
-    attr_query = 'select name, value, value_number from event_attr where event_id = ?'
+    query = select(*columns)
+    query = query.where(event_table.c.source == source)
+    query = query.where(event_table.c.object_name == object_name)
+    query = query.where(event_table.c.id > min_id)
+    query = query.order_by(event_table.c.id)
 
-    connection = sqlite3.connect(audit_db_path)
+    engine = new_database_engine(database_env)
+
+    out = []
 
     try:
-        cursor = connection.execute(query, (source, object_name, min_id))
-        db_rows = cursor.fetchall()
+        with engine.connect() as connection:
+            db_rows = connection.execute(query).fetchall()
 
-        out = []
+            for db_row in db_rows:
+                row:'anydict' = dict(db_row._mapping)
 
-        for db_row in db_rows:
-            row:'anydict' = dict(zip(_event_columns, db_row))
+                try:
+                    row['document'] = loads(row['data'])
+                except ValueError:
+                    row['document'] = None
 
-            for name in _time_columns:
-                if (value := row[name]) is not None:
-                    row[name] = parse_utc(value)
+                attr_query = select(event_attr_table.c.name, event_attr_table.c.value, event_attr_table.c.value_number)
+                attr_query = attr_query.where(event_attr_table.c.event_id == row['id'])
 
-            try:
-                row['document'] = loads(row['data'])
-            except ValueError:
-                row['document'] = None
+                attrs:'anydict' = {}
+                for name, value, value_number in connection.execute(attr_query).fetchall():
+                    if value_number is not None:
+                        attrs[name] = value_number
+                    else:
+                        attrs[name] = value
 
-            attrs:'anydict' = {}
-            for name, value, value_number in connection.execute(attr_query, (row['id'],)).fetchall():
-                if value_number is not None:
-                    attrs[name] = value_number
-                else:
-                    attrs[name] = value
-
-            row['attrs'] = attrs
-            out.append(row)
+                row['attrs'] = attrs
+                out.append(row)
 
     finally:
-        connection.close()
+        engine.dispose()
 
     return out
 
 # ################################################################################################################################
 
-def last_event_id(audit_db_path:'str', source:'str', object_name:'str') -> 'int':
+def last_event_id(database_env:'strstrdict', source:'str', object_name:'str') -> 'int':
     """ The id of the newest event of an object, zero before any was written - what a test reads events after.
     """
-    events = read_events(audit_db_path, source, object_name)
+    events = read_events(database_env, source, object_name)
 
     if events:
         last = events[-1]
@@ -399,31 +401,43 @@ def last_event_id(audit_db_path:'str', source:'str', object_name:'str') -> 'int'
 
 # ################################################################################################################################
 
-def wait_for_event(audit_db_path:'str', source:'str', object_name:'str', min_id:'int', is_wanted:'callable_') -> 'anydict':
+def wait_for_event(
+    database_env:'strstrdict',
+    source:'str',
+    object_name:'str',
+    min_id:'int',
+    is_wanted:'callable_',
+    ) -> 'anydict':
     """ Waits for the first event newer than the given id that the predicate accepts and returns it.
     """
     deadline = time.monotonic() + ModuleCtx.Audit_Timeout
 
     while time.monotonic() < deadline:
 
-        for event in read_events(audit_db_path, source, object_name, min_id):
+        for event in read_events(database_env, source, object_name, min_id):
             if is_wanted(event):
                 return event
 
         time.sleep(ModuleCtx.Audit_Poll_Interval)
 
-    events = read_events(audit_db_path, source, object_name, min_id)
+    events = read_events(database_env, source, object_name, min_id)
     raise Exception(f'No matching audit event of `{object_name}` within {ModuleCtx.Audit_Timeout}s, got: {events}')
 
 # ################################################################################################################################
 
-def wait_for_event_of_type(audit_db_path:'str', source:'str', object_name:'str', min_id:'int', event_type:'str') -> 'anydict':
+def wait_for_event_of_type(
+    database_env:'strstrdict',
+    source:'str',
+    object_name:'str',
+    min_id:'int',
+    event_type:'str',
+    ) -> 'anydict':
 
     def _is_wanted(event:'anydict') -> 'bool':
         out = event['event_type'] == event_type
         return out
 
-    out = wait_for_event(audit_db_path, source, object_name, min_id, _is_wanted)
+    out = wait_for_event(database_env, source, object_name, min_id, _is_wanted)
     return out
 
 # ################################################################################################################################
@@ -446,7 +460,7 @@ def count_lines(log_path:'str', text:'str') -> 'int':
 # ################################################################################################################################
 
 def wait_for_line(log_path:'str', text:'str', timeout:'float') -> 'None':
-    """ Waits until the server's log holds a line with the text.
+    """ Waits until the server's log contains a line with the text.
     """
     deadline = time.monotonic() + timeout
 

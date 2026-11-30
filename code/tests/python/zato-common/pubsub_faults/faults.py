@@ -20,6 +20,7 @@ from gevent import sleep, spawn
 
 # Zato
 from container import Container
+from zato.common.db_env import connection as db_connection
 from zato.common.test.pubsub_database import connect
 
 # ################################################################################################################################
@@ -32,9 +33,25 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+# How long a connection of pub/sub takes to fail once the network stops answering, in seconds - an idle connection
+# through its unanswered keepalive probes and a busy one through the timeout of its unacknowledged data.
+_ms_per_second = 1000
+
+Dead_Connection_Seconds = max(
+    db_connection._keepalive_idle_seconds + db_connection._keepalive_interval_seconds * db_connection._keepalive_count,
+    db_connection._user_timeout_ms // _ms_per_second,
+)
+
 # The severity levels of item 15.2 - the percentage of a resource taken away, the last one being its total loss.
 Total_Loss = 100
 Severity_Levels = [10, 20, 50, 90, Total_Loss]
+
+# The levels of a resource whose lighter shortages do not alter the behavior of pub/sub - a shortage that leaves
+# a tenth of the resource and its total loss.
+High_Severity_Levels = [90, Total_Loss]
+
+# The levels of a fault whose partial extent and total loss are each a behavior of their own.
+Partial_And_Total_Levels = [50, Total_Loss]
 
 # The smallest limits that io.max is set to, which a total loss of the disk uses as well.
 _min_bytes_per_second = 4096
@@ -81,6 +98,9 @@ Duty_Cycles = [(1, 0.2), (60, 5)]
 # Where a freezing script in the container records its process identifier.
 _freeze_pid_file = '/tmp/zato-pubsub-test-freeze.pid'
 
+# The state that /proc/<pid>/status reports for a process that SIGSTOP stopped.
+_stopped_state = 'T (stopped)'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -90,8 +110,17 @@ class Fault:
     """
     name = ''
 
-    # The shortest time that the fault lasts once applied, in seconds.
+    # The shortest time that the fault lasts once applied, in seconds, for a fault whose subject takes this long
+    # to occur, such as the detection of a connection that the network stopped answering.
     min_duration = 0
+
+# ################################################################################################################################
+
+    def is_complete(self) -> 'bool':
+        """ Whether everything that the fault does after it is applied has taken place, which the run waits for
+        before it observes the traffic under the fault.
+        """
+        return True
 
 # ################################################################################################################################
 
@@ -204,13 +233,14 @@ class DiskFault(Fault):
 # ################################################################################################################################
 
 class CPUFault(Fault):
-    """ Item 15.7 - cpu.max limits the container to a share of the CPU time it used in the baseline,
-    and a total loss freezes all of its processes.
+    """ Item 15.7 - cpu.max limits the container to a share of the CPU time that the baseline container used
+    in the baseline, and a total loss freezes all of its processes.
     """
     name = 'cpu'
 
-    def __init__(self, container:'Container') -> 'None':
+    def __init__(self, container:'Container', baseline_container:'Container') -> 'None':
         self.container = container
+        self.baseline_container = baseline_container
         self.baseline_cpus = 0.0
         self._baseline_started = 0.0
         self._baseline_usage = 0
@@ -219,13 +249,13 @@ class CPUFault(Fault):
 
     def start_baseline(self) -> 'None':
         self._baseline_started = monotonic()
-        self._baseline_usage = self.container.read_cpu_usage_usec()
+        self._baseline_usage = self.baseline_container.read_cpu_usage_usec()
 
 # ################################################################################################################################
 
     def end_baseline(self) -> 'None':
         elapsed = monotonic() - self._baseline_started
-        used_usec = self.container.read_cpu_usage_usec() - self._baseline_usage
+        used_usec = self.baseline_container.read_cpu_usage_usec() - self._baseline_usage
         used_seconds = used_usec / _usec_per_second
 
         self.baseline_cpus = used_seconds / elapsed
@@ -275,9 +305,13 @@ class MemoryFault(Fault):
 
     def apply(self, level:'int') -> 'None':
 
-        # The OOM killer ends a backend and never the postmaster, which would take the container with it ..
+        # The reclaim takes only the page cache, since memory moved to the swap file of the host is read back
+        # one page at a time for minutes after the fault ends ..
+        self.container.write_cgroup('memory.swap.max', '0')
+
+        # .. the OOM killer ends a backend and never the postmaster, which would take the container with it ..
         if level == Total_Loss:
-            self.container.protect_from_oom_killer()
+            self.container.prefer_children_for_oom_killer()
             kills_before = self.container.read_oom_kills()
 
             limit = self.baseline_bytes // 2
@@ -304,6 +338,7 @@ class MemoryFault(Fault):
     def remove(self) -> 'None':
         self.container.write_cgroup('memory.high', 'max')
         self.container.write_cgroup('memory.max', 'max')
+        self.container.write_cgroup('memory.swap.max', 'max')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -353,6 +388,10 @@ class PacketFault(Fault):
 
     def apply(self, level:'int') -> 'None':
         parameters = _get_netem_parameters(self.kind, level)
+
+        # A total loss lasts until the connections of pub/sub fail, which is what it exercises
+        if level == Total_Loss:
+            self.min_duration = Dead_Connection_Seconds
 
         script = '; '.join([
             'set -e',
@@ -425,6 +464,9 @@ class FreezeFault(Fault):
         self.frozen_seconds = frozen_seconds
         self.get_cleanup_pid = get_cleanup_pid
 
+        # The first period begins frozen, so the fault lasts at least until the process resumes from it
+        self.min_duration = frozen_seconds
+
         target_name = target.replace(' ', '-')
         self.name = f'freeze-{target_name}-{frozen_seconds:g}s-every-{period_seconds:g}s'
 
@@ -478,10 +520,13 @@ class FreezeFault(Fault):
             self._greenlets = []
             os.kill(self.pid, signal.SIGCONT)
 
-        # A backend that the fault froze may have ended in the meantime, which is why its resumption may fail.
+        # A backend that the fault froze may have ended in the meantime, which is why its resumption may fail,
+        # but a process that still exists must not remain stopped.
         else:
-            script = f'kill $(cat {_freeze_pid_file}) 2>/dev/null; kill -CONT {self.pid} 2>/dev/null; true'
-            _ = self.container.execute(script)
+            script = f'kill $(cat {_freeze_pid_file}) 2>/dev/null; kill -CONT {self.pid} 2>/dev/null; ' + \
+                f'grep "^State:" /proc/{self.pid}/status 2>/dev/null; true'
+            state = self.container.execute(script)
+            assert _stopped_state not in state, f'Process {self.pid} of type `{self.target}` remains stopped: {state}'
 
         self.pid = 0
 

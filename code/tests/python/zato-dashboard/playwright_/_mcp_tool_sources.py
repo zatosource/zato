@@ -151,7 +151,7 @@ def get_tool_source_keys(page:'Page') -> 'strlist':
 
 def get_tool_source_count(page:'Page', source_key:'str') -> 'str':
     """ What one source's row of the tree says about its assigned count -
-    an empty string while the source holds no picks.
+    an empty string while the source has no picks.
     """
     row = tool_source_selector(source_key)
 

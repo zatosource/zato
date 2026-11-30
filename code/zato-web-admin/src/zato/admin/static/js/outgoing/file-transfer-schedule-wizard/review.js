@@ -1,7 +1,7 @@
 // File transfer schedule wizard - the line summaries and the review step.
 //
-// Each decision line carries a one-line summary of what its popover
-// currently holds, recomputed from the form each time a popover closes or
+// Each decision line has a one-line summary of what its popover
+// currently contains, recomputed from the form each time a popover closes or
 // a segment is picked. The review step says the same things again,
 // grouped, each group linking back to the step its answers came from.
 

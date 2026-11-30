@@ -21,7 +21,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.exporters.outgoing_soap import OutgoingSOAPExporter
@@ -76,14 +76,14 @@ _connection_def = {
     'health_check_run_unit': 'minutes',
 }
 
-# The names of the row-based fields the connection above carries
+# The names of the row-based fields the connection above has
 _row_field_names = ('request_message', 'request_soap_headers')
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class TestEnmasseOutgoingSOAPDeclarativeExport(TestCase):
-    """ Tests that exporting an outgoing SOAP connection carries all its declarative invocation,
+    """ Tests that exporting an outgoing SOAP connection retains all its declarative invocation,
     callback, scheduler and health check fields, both in the exported dict and in the written YAML file.
     """
 
@@ -161,7 +161,7 @@ class TestEnmasseOutgoingSOAPDeclarativeExport(TestCase):
         else:
             self.fail('Connection `{}` not found in export'.format(_connection_def['name']))
 
-        # The in-memory dict carries every declarative field ..
+        # The in-memory dict contains every declarative field ..
         self._assert_declarative_fields(conn)
 
         # .. and so does the YAML file the file writer produces.

@@ -13,7 +13,7 @@ from django.views.static import serve as static_serve
 
 # Zato
 from zato.admin import settings
-from zato.admin.web.views import account, config_db, datadog, demo_config, destinations, env_repo, env_variables, \
+from zato.admin.web.views import account, datadog, demo_config, destinations, env_repo, env_variables, \
     grafana_cloud, highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, log_streaming, logging_, \
     main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, ssl_config, updates
 from zato.admin.web.views.channel import amqp_ as channel_amqp
@@ -511,6 +511,8 @@ urlpatterns += [
     url(r'^zato/outgoing/amqp/edit/$', login_required(out_amqp.edit), {'subtype': 'amqp'}, name='out-amqp-edit'),
     url(r'^zato/outgoing/amqp/delete/(?P<id>.*)/$',
         login_required(out_amqp.Delete('amqp')), name='out-amqp-delete'),
+    url(r'^zato/outgoing/amqp/ping/(?P<id>.*)/$',
+        login_required(out_amqp.ping), name='out-amqp-ping'),
 
     url(r'^zato/outgoing/amqp/invoke/action/(?P<conn_name>.*)/$',
         login_required(out_amqp.invoke_action), name='out-amqp-invoke-action'),
@@ -1817,20 +1819,6 @@ urlpatterns += [
 
 urlpatterns += [
 
-    # Settings - Config DB
-
-    url(r'^zato/config-db/sql/$',
-        login_required(config_db.sql_index), name='config-db-sql'),
-    url(r'^zato/config-db/sql/test$',
-        login_required(config_db.sql_test), name='config-db-sql-test'),
-    url(r'^zato/config-db/sql/save$',
-        login_required(config_db.sql_save), name='config-db-sql-save'),
-]
-# ################################################################################################################################
-# ################################################################################################################################
-
-urlpatterns += [
-
     # System - Demo config
 
     url(r'^zato/demo-config/$',
@@ -1892,8 +1880,7 @@ urlpatterns += [
 urlpatterns += [
     url(r'^static/(?P<path>.*)$', static_serve, {'document_root': settings.MEDIA_ROOT}),
 
-    # The shared UI assets from zato-common - the rule editor component among them - served
-    # from the same tree the rule engine dashboard serves them from, so there is one copy
+    # The shared UI assets from zato-common, the rule editor component among them
     url(r'^shared-ui/(?P<path>.*)$', static_serve, {'document_root': settings.SHARED_UI_ROOT}),
 
     # The icon browsers ask for at the root path on their own

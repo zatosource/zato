@@ -23,13 +23,13 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The customer record carries exactly these null fields - two at the top level and one nested
+# The customer record contains exactly these null fields - two at the top level and one nested
 _null_field_count = 3
 
 # What a stripped base64 blob is replaced with
 _base64_marker_prefix = '[binary content removed:'
 
-# The whitespace run the customer notes carry when no stage collapses it
+# The whitespace run the customer notes contain when no stage collapses it
 _notes_raw_run = 'Alpha    Beta'
 
 # The same words once the collapse has run
@@ -123,7 +123,7 @@ class TestCompaction:
         assert _notes_raw_run in data['notes'], data['notes']
         assert 'base64' in data['avatar'], data['avatar']
 
-        # .. and the audit event carries no compaction keys at all.
+        # .. and the audit event has no compaction keys at all.
         assert 'nulls_removed' not in event_data, event_data
         assert 'whitespace_chars_removed' not in event_data, event_data
         assert 'base64_blobs_removed' not in event_data, event_data

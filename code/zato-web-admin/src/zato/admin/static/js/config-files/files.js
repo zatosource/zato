@@ -112,7 +112,7 @@ files.buildFreeName = function() {
 // ////////////////////////////////////////////////////////////////////////
 
 // The name on the file's own row becomes the field the new one is typed into -
-// Enter is the answer and Escape leaves the file as it was called. The field carries what the file
+// Enter is the answer and Escape leaves the file as it was called. The field contains what the file
 // is called on disk, suffix included, so a file that came in as one kind of file is renamed into
 // another by typing the suffix it should have had.
 files.startRename = function(table) {
@@ -240,7 +240,7 @@ files.moveTable = function(table, name, fileName, onDone, onFail) {
         tables.draft.rename(previousPath, table);
         tables.edit.rename(previousPath, table);
 
-        // The file being read carries its new name into the heading and the address, while a file
+        // The file being read shows its new name in the heading and the address, while a file
         // renamed from its own menu only changes the line it is on
         if(isCurrent) {
             tables.select(name);
@@ -256,7 +256,7 @@ files.moveTable = function(table, name, fileName, onDone, onFail) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What the file is called on disk after a rename - the text as typed when it carries a suffix of
+// What the file is called on disk after a rename - the text as typed when it has a suffix of
 // its own, and the suffix the file already had when it does not.
 files.buildFileName = function(typed, previousFileName) {
 
@@ -315,7 +315,7 @@ files.remove = function(table) {
         files.dropTable(table);
 
         // Deleting a file is one more thing the page did, and the one thing on the row that
-        // carries the whole file with it
+        // removes the whole file
         tables.stream.rememberRemove(table, content, draft, caret);
 
         tables.setStatus('Deleted ' + table.path);

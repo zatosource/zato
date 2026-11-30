@@ -78,7 +78,7 @@ class ClaudeClient(LLMClient):
             raise LLMError(f'Claude request to `{url}` failed with HTTP {response.status_code} ({self.name})', response.text,
                 response.status_code, response.reason)
 
-        # .. the answer's text is spread across content blocks, only the textual ones carry it ..
+        # .. the answer's text is spread across content blocks, only the textual ones contain it ..
         data = response.json()
         text_parts = []
 

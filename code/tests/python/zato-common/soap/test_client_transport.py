@@ -36,6 +36,7 @@ from zato.common.soap.ebxml import EbXMLInfo
 from zato.common.soap.envelope import attach_body, build_envelope
 from zato.common.soap.message import SOAPMessage
 from zato.common.soap.security.wss import Mode
+from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import cast_
 from zato.common.util.xml_.mime_ import new_content_id, Part
 from zato.common.util.xml_.xmlsec import canonicalize_inclusive, decode_base64, digest_bytes
@@ -308,7 +309,7 @@ class TestEbXML:
         assert reply.attachments[1].data == second_payload
 
     def test_a_bare_acknowledgment_has_no_attachments(self, soap_server:'any_'):
-        """ A reply that carries no payloads leaves the attachments empty rather than absent, so a
+        """ A reply that has no payloads leaves the attachments empty rather than absent, so a
         caller can loop over them without first asking whether there are any.
         """
         soap_server.configure('/ebxml-bare-ack', ebxml=True)
@@ -418,7 +419,7 @@ class TestTransport:
 class TestAuditMasking:
     """ What the audit log is allowed to keep. A record outlives the request and is read by more
     people than the request was made for, so a credential written into one is a credential stored
-    in plaintext for as long as the log is kept - while the wire still has to carry the real thing.
+    in plaintext for as long as the log is kept - while the wire still has to transmit the real thing.
     """
 
     def test_username_token_password_is_masked(self, soap_server:'any_'):
@@ -611,7 +612,10 @@ class TestResponseCharset:
 
         config = {'address': soap_server.url('/bad-charset'), 'soap_version': SOAPVersion.V12}
         client = SOAPClient(config)
-        response = client.invoke('op', _cdc_message())
+
+        with expected_records('zato', ('Ignoring unknown response charset',)):
+            response = client.invoke('op', _cdc_message())
+
         client.close()
 
         assert response.opResponse.status == 'ok'

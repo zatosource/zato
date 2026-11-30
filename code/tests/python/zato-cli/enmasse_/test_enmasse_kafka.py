@@ -20,7 +20,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -32,7 +31,8 @@ from zato.cli.enmasse.util import FileWriter
 from zato.cli.enmasse.util.secrets import decrypt_secret, Session_Key_Crypto_Manager
 from zato.common.api import HTTP_SOAP, KAFKA, SEC_DEF_TYPE
 from zato.common.crypto.api import ServerCryptoManager
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, SecurityBase, Service, SMTP
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, SecurityBase, Service, SMTP
+from zato.common.test.config_database import config_database_engine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,7 +56,7 @@ _dlq = HTTP_SOAP.DLQ
 _security_name = 'enmasse.kafka.basic'
 _security_id = 1234
 
-# One connection of each kind moves every field away from its default, the other carries only what it must
+# One connection of each kind moves every field away from its default, the other has only what it must
 _channel_name_1 = 'enmasse.kafka.channel.1'
 _channel_name_2 = 'enmasse.kafka.channel.2'
 _outgoing_name_1 = 'enmasse.kafka.outgoing.1'
@@ -164,11 +164,9 @@ def yaml_config() -> 'stranydict':
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database carrying the crypto manager
+    """ A real ODB session over a new PostgreSQL database carrying the crypto manager
     the generic importer encrypts secrets with.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -177,19 +175,18 @@ def session() -> 'any_':
         Service.__table__,
         SecurityBase.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
+        session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -708,7 +705,7 @@ class TestKafkaExport:
         assert item[_consumer.Field_Dedup_Header] == 'msg-id'
         assert item[_consumer.Field_Dedup_TTL] == 3600
 
-        # A rule carries only the keys it sets
+        # A rule contains only the keys it sets
         assert item[_consumer.Field_Routing] == [
             {_routing.Key_Topic: 'invoices', _routing.Key_Service: 'enmasse.kafka.invoices'},
             {_routing.Key_Header_Name: 'kind', _routing.Key_Header_Value: 'urgent', _routing.Key_Service: 'enmasse.kafka.urgent'},

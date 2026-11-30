@@ -72,7 +72,7 @@ def _agent(type_code:'str', who:'stranydict') -> 'stranydict':
 def add_order_provenance(orc_accessor:'SegmentAccessor', service_request:'any_', context:'ConversionContext') -> 'None':
     """ Builds the Provenance an ORC attests to - who entered the order, who verified it and where it was
     entered - and adds it to the bundle pointing at the ServiceRequest, which must be in the bundle already.
-    The recorded time is the transaction time, or the message time when the ORC carries none - with
+    The recorded time is the transaction time, or the message time when the ORC has none - with
     neither there is no valid Provenance and the fields are preserved on the request.
     """
 
@@ -81,13 +81,13 @@ def add_order_provenance(orc_accessor:'SegmentAccessor', service_request:'any_',
 
     config = context.config
 
-    # Nothing to attest to when none of the provenance fields carries data ..
+    # Nothing to attest to when none of the provenance fields contains data ..
     populated = orc_accessor.populated_positions()
 
     if populated.isdisjoint(_ORC_Provenance_Fields):
         return
 
-    # .. the recorded time is the transaction time, or the message time when the ORC carries none ..
+    # .. the recorded time is the transaction time, or the message time when the ORC has none ..
     transaction_value = orc_accessor.value(9)
     recorded = dtm_to_instant(transaction_value, config)
 
@@ -141,7 +141,7 @@ def add_order_provenance(orc_accessor:'SegmentAccessor', service_request:'any_',
 # ################################################################################################################################
 
 def _prt_telecoms(accessor:'SegmentAccessor', context:'ConversionContext') -> 'anylist':
-    """ Collects the contact points a PRT carries for its participant.
+    """ Collects the contact points a PRT contains for its participant.
     """
     config = context.config
 
@@ -236,7 +236,7 @@ def _attach_person(
     role_repetition = accessor.first(_PRT_Role)
     role = cwe_to_codeable_concept(role_repetition, config)
 
-    # An Encounter participant carries the role along ..
+    # An Encounter participant includes the role ..
     if resource_type == 'Encounter':
         participant:'stranydict' = {'individual': reference}
 

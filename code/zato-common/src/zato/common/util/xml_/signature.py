@@ -72,7 +72,7 @@ def verify_signature_value(signature:'any_', chain:'certificate_list') -> 'None'
     signature_method = signed_info.find(qname(NS.DS, 'SignatureMethod'))
     algorithm = signature_method.get('Algorithm')
 
-    # The canonicalization of SignedInfo may carry its own PrefixList.
+    # The canonicalization of SignedInfo may have its own PrefixList.
     canonicalization_method = signed_info.find(qname(NS.DS, 'CanonicalizationMethod'))
     canonical = canonicalize_for_reference(signed_info, canonicalization_method)
 

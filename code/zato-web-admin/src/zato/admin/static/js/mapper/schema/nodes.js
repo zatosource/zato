@@ -9,7 +9,7 @@
     zato.mapper.schema = {};
 
 // ////////////////////////////////////////////////////////////////////////
-// Node constructors - every node carries the same fixed set of keys
+// Node constructors - every node has the same fixed set of keys
 // for its kind so serialization stays deterministic.
 // ////////////////////////////////////////////////////////////////////////
 

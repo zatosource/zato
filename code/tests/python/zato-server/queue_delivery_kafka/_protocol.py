@@ -33,7 +33,7 @@ Api_Versions = 18
 Max_Produce_Version = 7
 Max_Metadata_Version = 8
 
-# Versions of a request whose header carries tagged fields - a version request from this one on
+# Versions of a request whose header has tagged fields - a version request from this one on
 Api_Versions_Flexible_From = 3
 
 # A nullable string or array that is not there
@@ -233,7 +233,7 @@ class RequestHeader:
 # ################################################################################################################################
 
 def read_request_header(payload:'bytes') -> 'RequestHeader':
-    """ Reads a request's header - the kind of request, its version and the id its answer will carry. Only a version
+    """ Reads a request's header - the kind of request, its version and the id its answer will have. Only a version
     request can be of a version whose header has tagged fields, since every other kind is held below that.
     """
     reader = Reader(payload)
@@ -279,7 +279,7 @@ class ProducedRecord:
 
 @dataclass
 class ProduceRequest:
-    """ A produce request as far as the endpoint reads it - what it carries and what it needs to be answered.
+    """ A produce request as far as the endpoint reads it - what it contains and what it needs to be answered.
     """
     acks: int
     records: 'list[ProducedRecord]'
@@ -290,7 +290,7 @@ class ProduceRequest:
 # ################################################################################################################################
 
 def read_produce_request(payload:'bytes', body_position:'int') -> 'ProduceRequest':
-    """ Reads the records a produce request carries.
+    """ Reads the records a produce request contains.
     """
     reader = Reader(payload, body_position)
 

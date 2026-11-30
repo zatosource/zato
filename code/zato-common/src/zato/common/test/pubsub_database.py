@@ -6,14 +6,14 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The pub/sub database of a test session - the SQLite file of its environment, or a PostgreSQL container started
-# for the session, with or without TLS, whose data directory is under the runtime directory of the tests.
+# The pub/sub database of a test session - a PostgreSQL container started for the session, with or without TLS,
+# whose data directory is under the runtime directory of the tests.
 # The managed modes run the container under the profile of Amazon RDS or of Azure Database for PostgreSQL.
+# The local mode runs a primary and its synchronous standby from the local build of PostgreSQL, outside of any container.
 
 # stdlib
 import os
 import shutil
-import socket
 import ssl
 import subprocess
 import time
@@ -24,12 +24,18 @@ from dataclasses import dataclass, field
 import pg8000.dbapi
 
 # Zato
+from zato.common.audit_log.retention_runner import stop_retention_runner
+from zato.common.audit_log.search_index_merge import stop_search_index_merger
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.pubsub_bouncer import Bouncer_Port, start_bouncer
+from zato.common.test.local_postgresql import get_cluster_env, LocalCluster, start_local_cluster, stop_local_cluster
 from zato.common.test.pubsub_certs import Chain_Plain, generate_certificates
+from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 from zato.common.test.pubsub_network import add_round_trip_time
 from zato.common.test.pubsub_profile import get_host_name, get_profile_settings, Instance_Port, Managed_Profiles, \
      session_dns, write_roles_script
+from zato.common.test.sql_conformance.disk import get_disk_dir, verify_disk_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,12 +48,12 @@ if 0:
 # ################################################################################################################################
 
 class PubSubDBMode:
-    SQLite           = 'sqlite'
     PostgreSQL       = 'postgresql'
     PostgreSQL_TLS   = 'postgresql-tls'
     PostgreSQL_MTLS  = 'postgresql-mtls'
     PostgreSQL_RDS   = 'postgresql-rds'
     PostgreSQL_Azure = 'postgresql-azure'
+    PostgreSQL_Local = 'postgresql-local'
 
 # The managed modes and the names of their profiles.
 _managed_modes = {
@@ -55,15 +61,7 @@ _managed_modes = {
     PubSubDBMode.PostgreSQL_Azure: 'azure',
 }
 
-# The modes with a PostgreSQL container and those of them that require TLS.
-_postgresql_modes = {
-    PubSubDBMode.PostgreSQL,
-    PubSubDBMode.PostgreSQL_TLS,
-    PubSubDBMode.PostgreSQL_MTLS,
-    PubSubDBMode.PostgreSQL_RDS,
-    PubSubDBMode.PostgreSQL_Azure,
-}
-
+# The modes that require TLS.
 _tls_modes = {
     PubSubDBMode.PostgreSQL_TLS,
     PubSubDBMode.PostgreSQL_MTLS,
@@ -79,14 +77,18 @@ class ModuleCtx:
     # The environment variable naming the directory under which the runtime data of the tests is kept
     Env_Runtime_Dir = 'Zato_Test_Runtime_Dir'
 
-    # Where the runtime data is kept unless the environment says otherwise
-    Default_Runtime_Dir = '/tmp/zato-pubsub-test'
+    # The name of the directory on a disk in which the runtime data is kept unless the environment names another one
+    Runtime_Dir_Name = 'pubsub-test'
 
     # The image of the PostgreSQL containers
-    PostgreSQL_Image = 'postgres:16'
+    PostgreSQL_Image = 'postgres:18'
 
     # The image of the previous minor version, which a minor version upgrade starts from
-    Previous_Minor_Image = 'postgres:16.14'
+    Previous_Minor_Image = 'postgres:18.6'
+
+    # Where each container keeps its data. The images of PostgreSQL 18 and later refuse a mount at this path
+    # unless PGDATA names it.
+    Container_Data_Dir = '/var/lib/postgresql/data'
 
     # The credentials and the database of the containers
     Username = 'zato_pubsub'
@@ -104,9 +106,17 @@ class ModuleCtx:
     Env_Bouncer = 'Zato_Test_PubSub_DB_Bouncer'
     Env_Round_Trip_Ms = 'Zato_Test_PubSub_DB_Round_Trip_Ms'
 
+    # The environment variable that, set to the value below, makes the initialization of each container write
+    # the WAL segments that the tests reuse, which the performance suites of pub/sub set
+    Env_Prepare_WAL = 'Zato_Test_PubSub_DB_Prepare_WAL'
+    Prepare_WAL_On  = 'on'
+
 # How long a container may take to accept connections, in seconds, and how often it is checked.
 _ready_timeout = 120
 _ready_poll_interval = 0.5
+
+# How long a connection waits for each response of the database, in seconds.
+_connection_timeout = 10
 
 # The directories that the database server in the container reads, which runs under the same user as the tests.
 _directory_mode = 0o755
@@ -116,7 +126,8 @@ _name_suffix_length = 8
 
 # The settings of the PostgreSQL containers. The WAL is sized for the write volume of pub/sub and compressed,
 # backends hand their writes to the kernel every 256 kB, a vacuum reuses a buffer of its ring only after the WAL
-# of its page is flushed, and autovacuum is sized for tables in which every row is inserted, updated and deleted.
+# of its page is flushed, autovacuum is sized for tables in which every row is inserted, updated and deleted,
+# and a commit waits up to 1 ms before its WAL flush while at least 2 other transactions are active, so that their commits share it.
 _postgresql_settings = [
     'max_connections=300',
     'shared_buffers=2GB',
@@ -126,6 +137,8 @@ _postgresql_settings = [
     'wal_compression=lz4',
     'checkpoint_timeout=15min',
     'checkpoint_completion_target=0.9',
+    'commit_delay=1000',
+    'commit_siblings=2',
     'backend_flush_after=256kB',
     'vacuum_buffer_usage_limit=256MB',
     'autovacuum_max_workers=6',
@@ -135,6 +148,11 @@ _postgresql_settings = [
     'shared_preload_libraries=pg_stat_statements',
     'pg_stat_statements.track=all',
 ]
+
+# How many WAL segments of 16 MB the initialization of a container writes before its first start. The shutdown checkpoint
+# of the initialization recycles them, within min_wal_size, so that the tests write into recycled segments, as a database
+# in steady state does, instead of creating and zero-filling a segment on each switch.
+_wal_segments_prepared = 192
 
 # The diagnostics of the containers, which change nothing in how the database writes or commits.
 _postgresql_diagnostics = [
@@ -172,6 +190,7 @@ class PubSubDatabase:
     docker_args: 'strlist' = field(default_factory=list)
     settings: 'strlist' = field(default_factory=list)
     env: 'strstrdict' = field(default_factory=dict)
+    local_cluster: 'LocalCluster | None' = None
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -182,14 +201,8 @@ def get_db_mode() -> 'str':
     if mode := os.environ.get(ModuleCtx.Env_Mode, ''):
         out = mode
     else:
-        out = PubSubDBMode.SQLite
+        out = PubSubDBMode.PostgreSQL
 
-    return out
-
-# ################################################################################################################################
-
-def is_postgresql_mode(mode:'str') -> 'bool':
-    out = mode in _postgresql_modes
     return out
 
 # ################################################################################################################################
@@ -216,23 +229,15 @@ def get_suite_modes(default_modes:'strlist') -> 'strlist':
 # ################################################################################################################################
 
 def get_runtime_dir() -> 'str':
-    """ Returns the directory under which the runtime data of the tests is kept, creating it if needed.
+    """ Returns the directory under which the runtime data of the tests is kept, creating it if needed. The data
+    includes the files of the databases of the tests, so the directory is on a file system that reaches a disk.
     """
     if runtime_dir := os.environ.get(ModuleCtx.Env_Runtime_Dir, ''):
         out = runtime_dir
+        os.makedirs(out, exist_ok=True)
+        verify_disk_dir(out)
     else:
-        out = ModuleCtx.Default_Runtime_Dir
-
-    os.makedirs(out, exist_ok=True)
-
-    return out
-
-# ################################################################################################################################
-
-def _find_free_port() -> 'int':
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        out = tcp_socket.getsockname()[1]
+        out = get_disk_dir(ModuleCtx.Runtime_Dir_Name)
 
     return out
 
@@ -262,7 +267,7 @@ def get_database_address(database:'PubSubDatabase') -> 'str':
 
 # ################################################################################################################################
 
-def _write_tls_setup_script(path:'str', needs_client_cert:'bool') -> 'None':
+def write_tls_setup_script(path:'str', needs_client_cert:'bool') -> 'None':
     """ Writes the init script that turns TLS on inside the container and accepts TCP connections over TLS only,
     with a client certificate verified against the CA when the mode requires one.
     """
@@ -300,24 +305,34 @@ def build_ssl_context(database:'PubSubDatabase') -> 'ssl.SSLContext':
     """
     env = database.env
 
-    out = ssl.create_default_context(cafile=env['Zato_PubSub_DB_SSL_CA_File'])
+    out = ssl.create_default_context(cafile=env['Zato_Database_SSL_CA_File'])
 
-    if cert_file := env.get('Zato_PubSub_DB_SSL_Cert_File'):
-        out.load_cert_chain(cert_file, env['Zato_PubSub_DB_SSL_Key_File'])
+    if cert_file := env.get('Zato_Database_SSL_Cert_File'):
+        out.load_cert_chain(cert_file, env['Zato_Database_SSL_Key_File'])
 
     return out
 
 # ################################################################################################################################
 
-def connect(database:'PubSubDatabase', host:'str'='', port:'int'=0, is_admin:'bool'=False) -> 'pg8000.dbapi.Connection':
+def connect(
+    database:'PubSubDatabase',
+    host:'str'='',
+    port:'int'=0,
+    is_admin:'bool'=False,
+    timeout:'int'=_connection_timeout,
+    db_name:'str'='',
+    ) -> 'pg8000.dbapi.Connection':
     """ Opens a pg8000 connection to the database of a session, outside of any engine, under the pub/sub role
-    or under the superuser of the container.
+    or under the superuser of the container, to the given database of the server or to the database of the session.
     """
     if not host:
         host = database.host
 
     if not port:
         port = database.port
+
+    if not db_name:
+        db_name = ModuleCtx.DB_Name
 
     if database.mode in _tls_modes:
         ssl_context = build_ssl_context(database)
@@ -331,8 +346,8 @@ def connect(database:'PubSubDatabase', host:'str'='', port:'int'=0, is_admin:'bo
         username = ModuleCtx.Username
         password = database.password
 
-    out = pg8000.dbapi.connect(user=username, password=password, host=host, port=port, database=ModuleCtx.DB_Name,
-        ssl_context=ssl_context, timeout=10)
+    out = pg8000.dbapi.connect(user=username, password=password, host=host, port=port, database=db_name,
+        ssl_context=ssl_context, timeout=timeout)
 
     return out
 
@@ -342,15 +357,18 @@ def _wait_until_ready(database:'PubSubDatabase', host:'str'='', port:'int'=0) ->
     """ Waits until the database of a container accepts connections from the host.
     """
     deadline = time.monotonic() + _ready_timeout
+    progress = WaitProgress(f'container {database.container_name} to accept connections')
 
     while True:
         try:
             connection = connect(database, host, port)
             connection.close()
+            progress.finish(f'Container {database.container_name} accepts connections')
             return
         except Exception:
             if time.monotonic() > deadline:
                 raise
+            progress.update()
             time.sleep(_ready_poll_interval)
 
 # ################################################################################################################################
@@ -364,7 +382,7 @@ def remove_stale_containers() -> 'None':
     container_ids = result.stdout.split()
 
     if container_ids:
-        _ = subprocess.run(['docker', 'rm', '-f', *container_ids], capture_output=True, check=False)
+        _ = subprocess.run(['docker', 'rm', '-f', '-v', *container_ids], capture_output=True, check=False)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -391,10 +409,40 @@ def _prepare_database(database:'PubSubDatabase', label:'str') -> 'None':
 
     # .. while the other modes publish their port on the host and connect under the superuser of the container.
     else:
-        database.port = _find_free_port()
+        database.port = find_free_port()
         database.container_name = f'{ModuleCtx.Container_Prefix}{label}-{database.port}'
         database.admin_username = ModuleCtx.Username
         database.admin_password = database.password
+
+# ################################################################################################################################
+
+def _prepares_wal() -> 'bool':
+    """ Returns whether the initialization of each container writes the WAL segments that the tests reuse.
+    """
+    out = os.environ.get(ModuleCtx.Env_Prepare_WAL) == ModuleCtx.Prepare_WAL_On
+    return out
+
+# ################################################################################################################################
+
+def _write_wal_script(path:'str') -> 'None':
+    """ Writes the init script that fills the given number of WAL segments, each with one logical message
+    followed by a switch to the next segment.
+    """
+    statements = [
+        'do $$',
+        'begin',
+        f'    for segment in 1..{_wal_segments_prepared} loop',
+        "        perform pg_logical_emit_message(false, 'zato.test.wal-prepare', '');",
+        '        perform pg_switch_wal();',
+        '    end loop;',
+        'end $$;',
+        '',
+    ]
+
+    script = '\n'.join(statements)
+
+    with open(path, 'w') as script_file:
+        _ = script_file.write(script)
 
 # ################################################################################################################################
 
@@ -458,11 +506,12 @@ def _register_names(database:'PubSubDatabase') -> 'None':
 
 def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | None'=None,
     extra_docker_args:'strlist | None'=None, image:'str'='') -> 'PubSubDatabase':
-    """ Starts the pub/sub database of a session in the given mode. SQLite needs nothing started.
+    """ Starts the pub/sub database of a session in the given mode.
     """
     out = PubSubDatabase(mode=mode)
 
-    if not is_postgresql_mode(mode):
+    if mode == PubSubDBMode.PostgreSQL_Local:
+        _start_local_database(out, extra_settings)
         return out
 
     if not image:
@@ -488,7 +537,8 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
         '--name', out.container_name,
         '--user', f'{os.getuid()}:{os.getgid()}',
         '--shm-size', _shm_size,
-        '-v', f'{data_dir}:/var/lib/postgresql/data',
+        '-v', f'{data_dir}:{ModuleCtx.Container_Data_Dir}',
+        '-e', f'PGDATA={ModuleCtx.Container_Data_Dir}',
     ]
 
     # .. a managed mode creates the pub/sub role and its database under the superuser of the container ..
@@ -512,6 +562,12 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
         command.extend(['-e', 'POSTGRES_DB=' + ModuleCtx.DB_Name])
         command.extend(['-p', f'{out.port}:5432'])
 
+    # .. the initialization of a performance run writes the WAL segments that the tests reuse ..
+    if _prepares_wal():
+        wal_script = os.path.join(out.work_dir, 'wal-prepare.sql')
+        _write_wal_script(wal_script)
+        command.extend(['-v', f'{wal_script}:/docker-entrypoint-initdb.d/9-wal-prepare.sql:ro'])
+
     # .. the TLS modes accept TCP connections over TLS only ..
     if mode in _tls_modes:
         host_names = _get_host_names(out)
@@ -519,7 +575,7 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
 
         setup_script = os.path.join(certs_dir, 'tls-setup.sh')
         needs_client_cert = mode == PubSubDBMode.PostgreSQL_MTLS
-        _write_tls_setup_script(setup_script, needs_client_cert)
+        write_tls_setup_script(setup_script, needs_client_cert)
 
         command.extend(['-v', f'{certs_dir}:/certs-in:ro'])
         command.extend(['-v', f'{setup_script}:/docker-entrypoint-initdb.d/tls-setup.sh:ro'])
@@ -542,28 +598,27 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
 
     # .. the environment of the server and of the test process point at the container ..
     out.env = {
-        'Zato_PubSub_DB_Type': 'postgresql',
-        'Zato_PubSub_DB_Host': host,
-        'Zato_PubSub_DB_Port': f'{out.port}',
-        'Zato_PubSub_DB_Username': ModuleCtx.Username,
-        'Zato_PubSub_DB_Password': out.password,
-        'Zato_PubSub_DB_Name': ModuleCtx.DB_Name,
+        'Zato_Database_Host': host,
+        'Zato_Database_Port': f'{out.port}',
+        'Zato_Database_Username': ModuleCtx.Username,
+        'Zato_Database_Password': out.password,
+        'Zato_Database_Name': ModuleCtx.DB_Name,
     }
 
     if mode in _tls_modes:
-        out.env['Zato_PubSub_DB_SSL'] = 'true'
-        out.env['Zato_PubSub_DB_SSL_CA_File'] = os.path.join(certs_dir, 'ca.crt')
+        out.env['Zato_Database_SSL'] = 'true'
+        out.env['Zato_Database_SSL_CA_File'] = os.path.join(certs_dir, 'ca.crt')
 
     if mode == PubSubDBMode.PostgreSQL_MTLS:
-        out.env['Zato_PubSub_DB_SSL_Cert_File'] = os.path.join(certs_dir, 'client.crt')
-        out.env['Zato_PubSub_DB_SSL_Key_File'] = os.path.join(certs_dir, 'client.key')
+        out.env['Zato_Database_SSL_Cert_File'] = os.path.join(certs_dir, 'client.crt')
+        out.env['Zato_Database_SSL_Key_File'] = os.path.join(certs_dir, 'client.key')
 
     if out.profile_name:
         dns_env = session_dns.get_env()
         out.env.update(dns_env)
 
         profile = Managed_Profiles[out.profile_name]
-        out.env['Zato_PubSub_DB_Pool_Size'] = f'{profile.pool_size}'
+        out.env['Zato_Database_Pool_Size'] = f'{profile.pool_size}'
 
     # .. the container is ready once it accepts them ..
     _wait_until_ready(out)
@@ -574,7 +629,42 @@ def start_pubsub_database(label:'str', mode:'str', extra_settings:'strlist | Non
     if out.profile_name:
         if os.environ.get(ModuleCtx.Env_Bouncer, ''):
             _start_bouncer(out)
-            out.env['Zato_PubSub_DB_Port'] = f'{Bouncer_Port}'
+            out.env['Zato_Database_Port'] = f'{Bouncer_Port}'
+
+    return out
+
+# ################################################################################################################################
+
+def _start_local_database(
+    database:'PubSubDatabase',
+    extra_settings:'strlist | None',
+    extra_listen_addresses:'strlist | None' = None,
+    client_subnets:'strlist | None' = None,
+    ) -> 'None':
+    """ Starts the local cluster of a database, with the settings of the containers, and points the database at its primary.
+    """
+    database.password = 'pubsub.' + CryptoManager.generate_hex_string()
+    settings = get_container_settings(database, extra_settings)
+
+    cluster = start_local_cluster(ModuleCtx.Username, database.password, ModuleCtx.DB_Name, settings,
+        extra_listen_addresses, client_subnets)
+
+    database.local_cluster = cluster
+    database.host = '127.0.0.1'
+    database.port = cluster.primary.port
+    database.admin_username = ModuleCtx.Username
+    database.admin_password = database.password
+    database.settings = settings
+    database.env = get_cluster_env(cluster)
+
+# ################################################################################################################################
+
+def start_reachable_local_database(extra_listen_addresses:'strlist', client_subnets:'strlist') -> 'PubSubDatabase':
+    """ Starts the pub/sub database of a session on the local cluster, which also listens on the given addresses
+    and admits the clients of the given subnets.
+    """
+    out = PubSubDatabase(mode=PubSubDBMode.PostgreSQL_Local)
+    _start_local_database(out, None, extra_listen_addresses, client_subnets)
 
     return out
 
@@ -589,6 +679,11 @@ def _run_container(database:'PubSubDatabase', image:'str') -> 'None':
 
     for setting in database.settings:
         command.extend(['-c', setting])
+
+    if _prepares_wal():
+        report(f'Starting container {database.container_name} from {image}, {_wal_segments_prepared} WAL segments prepared')
+    else:
+        report(f'Starting container {database.container_name} from {image}')
 
     _ = subprocess.run(command, check=True, capture_output=True)
 
@@ -608,7 +703,7 @@ def _start_bouncer(database:'PubSubDatabase') -> 'None':
     database.bouncer_container = f'{database.container_name}-bouncer'
     address = get_container_address(database.container_name)
 
-    _ = subprocess.run(['docker', 'rm', '-f', database.bouncer_container], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', database.bouncer_container], capture_output=True, check=False)
 
     start_bouncer(database.bouncer_container, database.work_dir, database.certs_dir, address, database.port,
         ModuleCtx.DB_Name, ModuleCtx.Username, database.password)
@@ -631,9 +726,11 @@ def replace_container(database:'PubSubDatabase', image:'str'='', extra_settings:
     if not image:
         image = ModuleCtx.PostgreSQL_Image
 
+    report(f'Replacing container {database.container_name}, with {downtime_seconds} s of downtime')
+
     _ = subprocess.run(['docker', 'stop', database.container_name], check=True, capture_output=True)
     time.sleep(downtime_seconds)
-    _ = subprocess.run(['docker', 'rm', '-f', database.container_name], check=True, capture_output=True)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', database.container_name], check=True, capture_output=True)
 
     if extra_settings:
         database.settings = database.settings + extra_settings
@@ -648,9 +745,34 @@ def replace_container(database:'PubSubDatabase', image:'str'='', extra_settings:
 
 # ################################################################################################################################
 
+def stop_container(database:'PubSubDatabase') -> 'None':
+    """ Stops the container of a database gracefully, with its data left in place.
+    """
+    report(f'Stopping container {database.container_name}')
+    _ = subprocess.run(['docker', 'stop', database.container_name], check=True, capture_output=True)
+
+# ################################################################################################################################
+
+def kill_container(database:'PubSubDatabase') -> 'None':
+    """ Kills the container of a database with SIGKILL, with its data left in place.
+    """
+    report(f'Killing container {database.container_name}')
+    _ = subprocess.run(['docker', 'kill', '--signal', 'KILL', database.container_name], check=True, capture_output=True)
+
+# ################################################################################################################################
+
+def start_container(database:'PubSubDatabase') -> 'None':
+    """ Starts the stopped container of a database again, on the same data, and waits until it accepts connections.
+    """
+    report(f'Starting container {database.container_name} again')
+    _ = subprocess.run(['docker', 'start', database.container_name], check=True, capture_output=True)
+    _wait_until_ready(database)
+
+# ################################################################################################################################
+
 @contextmanager
 def pubsub_db_env(env:'strstrdict') -> 'Iterator[None]':
-    """ Points the Zato_PubSub_DB_* variables at one database for the duration of a test.
+    """ Points the Zato_Database_* variables at one database for the duration of a test.
     """
     old_values:'anydict' = {}
 
@@ -669,16 +791,30 @@ def pubsub_db_env(env:'strstrdict') -> 'Iterator[None]':
 
 # ################################################################################################################################
 
-def stop_pubsub_database(database:'PubSubDatabase') -> 'None':
-    """ Removes the container of a session together with its data directory.
+def stop_database_threads() -> 'None':
+    """ Stops the threads of this process that use a database in the background, the merger of the search indexes
+    and the retention runner of the audit log, so that neither reports a database that a test stops as unavailable.
+    Each of them starts again with the next write that needs it.
     """
-    if not database.container_name:
+    stop_search_index_merger()
+    stop_retention_runner()
+
+# ################################################################################################################################
+
+def stop_pubsub_database(database:'PubSubDatabase') -> 'None':
+    """ Removes the container or the local cluster of a session together with its data directory.
+    """
+    stop_database_threads()
+
+    if database.local_cluster:
+        stop_local_cluster(database.local_cluster)
         return
 
     if database.bouncer_container:
-        _ = subprocess.run(['docker', 'rm', '-f', database.bouncer_container], capture_output=True, check=False)
+        _ = subprocess.run(['docker', 'rm', '-f', '-v', database.bouncer_container], capture_output=True, check=False)
 
-    _ = subprocess.run(['docker', 'rm', '-f', database.container_name], capture_output=True, check=False)
+    report(f'Removing container {database.container_name}')
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', database.container_name], capture_output=True, check=False)
     shutil.rmtree(database.work_dir, ignore_errors=True)
 
 # ################################################################################################################################

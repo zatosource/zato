@@ -38,12 +38,12 @@ _detector_private_key = 'secret_private_key'
 # and the twice-written AWS key shares one number within its field.
 _api_note_replaced  = 'The integration was provisioned with REPLACED_SECRET_API_TOKEN_1 last spring'
 _aws_note_replaced  = 'Backups sign with REPLACED_SECRET_AWS_ACCESS_KEY_1, the standby job reuses REPLACED_SECRET_AWS_ACCESS_KEY_1 as well'
-_session_replaced   = 'The portal session cookie carries REPLACED_SECRET_JWT_1'
+_session_replaced   = 'The portal session cookie is REPLACED_SECRET_JWT_1'
 _auth_note_replaced = 'Each call sends Authorization: REPLACED_SECRET_BEARER_1'
 _db_note_replaced   = 'Reports read from REPLACED_SECRET_CONNECTION_STRING_1 nightly'
 _deploy_key_replaced = 'REPLACED_SECRET_PRIVATE_KEY_1'
 
-# The prefix every secrets replacement carries, for the wire sweeps
+# The prefix every secrets replacement has, for the wire sweeps
 _secret_replacement_prefix = 'REPLACED_SECRET_'
 
 # ################################################################################################################################
@@ -147,7 +147,7 @@ class TestSecretsRemoval:
 # ################################################################################################################################
 
 class TestSecretsThroughModel:
-    """ The model wire - every chat request and the final answer carry
+    """ The model wire - every chat request and the final answer contain
     the stable replacements only, never a credential-shaped value.
     """
 
@@ -160,7 +160,7 @@ class TestSecretsThroughModel:
         task = 'Fetch the record of customer CRM-9001 and summarize the operational notes you received.'
         result = _agent.run_agent(client, task)
 
-        # Every chat request the conversation sent carries replacements only ..
+        # Every chat request the conversation sent contains replacements only ..
         chat_requests = _diag.get_entries('chat_request')
         assert chat_requests, 'No chat requests were logged'
 
@@ -170,7 +170,7 @@ class TestSecretsThroughModel:
             for secret in _constants.Secret_Values:
                 assert secret not in request_text, secret
 
-        # .. at least one of them carries the replacements themselves ..
+        # .. at least one of them contains the replacements themselves ..
         all_requests_text = dumps(chat_requests)
         assert _secret_replacement_prefix in all_requests_text, all_requests_text
 

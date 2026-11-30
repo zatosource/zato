@@ -25,7 +25,7 @@ replay.buildTimeline = function() {
     state.connectorByTo = {};
 
     // Every exchange node's events, each remembering the node it lights -
-    // the hub stands for the message itself and holds no moment of its own
+    // the hub stands for the message itself and has no moment of its own
     for (var detailIndex = 0; detailIndex < drawing.nodeDetails.length; detailIndex++) {
         var nodeDetail = drawing.nodeDetails[detailIndex];
 
@@ -156,7 +156,7 @@ replay.positionToRealMs = function(position) {
 
     var firstScaled = events[0].scaled;
 
-    // Before the first event the clock holds at that event's own moment
+    // Before the first event the clock stays at that event's own moment
     if (position <= firstScaled) {
         return 0;
     }

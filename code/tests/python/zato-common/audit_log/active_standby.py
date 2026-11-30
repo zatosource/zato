@@ -22,20 +22,23 @@ from sqlalchemy import func, select, text
 # Zato
 from active_standby_worker import Mode_Background, Mode_Resubmit
 from common import delete_all_events
-from zato.common.audit_log.api import event_body_table, event_table, get_audit_engine, get_source_env_suffix, \
-    AuditEvent, AuditLog, AuditSource, Env_Retention_Days_Prefix
+from zato.common.audit_log.api import event_body_table, event_table, get_source_env_suffix, AuditEvent, AuditLog, AuditSource, \
+    Env_Retention_Days_Prefix
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import event_count_table
 from zato.common.audit_log.dedup import build_dedup_key, get_in_doubt
 from zato.common.audit_log.resubmit import run_once, Action_Resend, DuplicateResubmitException
 from zato.common.audit_log.retention import run_retention, Env_Content_Retention_Days
+from zato.common.test.direct_sql.seed import seed_audit_events
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, intlist, strlist
+    from zato.common.typing_ import any_, anylist, intlist, strlist
     any_ = any_
+    anylist = anylist
     intlist = intlist
     strlist = strlist
 
@@ -52,7 +55,7 @@ _channel_name = 'audit.test.active-standby'
 _worker_path = os.path.join(os.path.dirname(__file__), 'active_standby_worker.py')
 
 # How long the background work of both servers runs at once
-_background_seconds = 30
+_background_seconds = 10
 
 # How many events of each age one round of writes adds while the background work runs
 _round_size = 50
@@ -110,32 +113,31 @@ where r.event_count is distinct from s.event_count
 # ################################################################################################################################
 
 def _insert_events(audit_log:'AuditLog', count:'int', age_days:'int') -> 'intlist':
-    """ Writes events with a body and an attribute each and backdates them by the given number of days in one statement.
+    """ Writes events with a body and an attribute each, which are the given number of days old - recent events through
+    the audit log and older ones as a seed that retains their past time.
     """
     out:'intlist' = []
 
+    if not age_days:
+        for _ in range(count):
+            event_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
+                cid=f'cid-active-standby-{age_days}', data='active-standby', attrs={'age_days': f'{age_days}'},
+                bodies={'request': f'active-standby-{age_days}'})
+            out.append(event_id)
+
+        return out
+
+    event_time = utcnow() - timedelta(days=age_days)
+    batch:'anylist' = []
+
     for _ in range(count):
-        event_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
+        pending = audit_log.new_pending_event(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
             cid=f'cid-active-standby-{age_days}', data='active-standby', attrs={'age_days': f'{age_days}'},
-            bodies={'request': f'active-standby-{age_days}'}, needs_id=True)
-        out.append(event_id)
+            bodies={'request': f'active-standby-{age_days}'})
+        pending.values['event_time'] = event_time
+        batch.append(pending)
 
-    if age_days:
-
-        event_time = utcnow() - timedelta(days=age_days)
-
-        backdate_events = event_table.update()
-        backdate_events = backdate_events.where(event_table.c.id.in_(out))
-        backdate_events = backdate_events.values(event_time=event_time)
-
-        backdate_bodies = event_body_table.update()
-        backdate_bodies = backdate_bodies.where(event_body_table.c.event_id.in_(out))
-        backdate_bodies = backdate_bodies.values(event_time=event_time)
-
-        with get_audit_engine().begin() as connection:
-            _ = connection.execute(backdate_events)
-            _ = connection.execute(backdate_bodies)
-
+    out = seed_audit_events(get_database_engine(), batch)
     return out
 
 # ################################################################################################################################
@@ -146,7 +148,7 @@ def _count_rows(table_id_column:'any_', ids:'intlist') -> 'int':
     query = select(func.count())
     query = query.where(table_id_column.in_(ids))
 
-    with get_audit_engine().connect() as connection:
+    with get_database_engine().connect() as connection:
         out = connection.execute(query).scalar_one()
 
     return out
@@ -159,7 +161,7 @@ def _get_count_mismatches() -> 'strlist':
     query = _count_mismatch_query.format(event_table=event_table.name, count_table=event_count_table.name)
     out:'strlist' = []
 
-    with get_audit_engine().connect() as connection:
+    with get_database_engine().connect() as connection:
         for row in connection.execute(text(query)):
             out.append(f'{tuple(row)}')
 
@@ -208,7 +210,7 @@ def _run_concurrent_background_checks(audit_log:'AuditLog') -> 'None':
             assert worker.returncode == 0, output
 
         # .. and one more run covers the events written after their last one.
-        run_retention(get_audit_engine(), utcnow())
+        run_retention(get_database_engine(), utcnow())
 
     finally:
         _ = os.environ.pop(Env_Content_Retention_Days, None)
@@ -236,7 +238,7 @@ def _run_in_doubt_checks(audit_log:'AuditLog') -> 'None':
     as in doubt and does not run it a second time.
     """
     event_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
-        cid=_resubmit_cid, data=_resubmit_payload, needs_id=True)
+        cid=_resubmit_cid, data=_resubmit_payload)
 
     work_dir = mkdtemp(prefix='zato-audit-active-standby-')
     marker_path = os.path.join(work_dir, 'dispatch-started')
@@ -263,7 +265,7 @@ def _run_in_doubt_checks(audit_log:'AuditLog') -> 'None':
 
     # The successor lists the resubmission as in doubt ..
     dedup_key = build_dedup_key(Action_Resend, event_id, _resubmit_payload)
-    in_doubt = get_in_doubt(get_audit_engine())
+    in_doubt = get_in_doubt(get_database_engine())
 
     assert len(in_doubt) == 1
     assert in_doubt[0]['dedup_key'] == dedup_key

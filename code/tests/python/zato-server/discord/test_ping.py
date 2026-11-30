@@ -6,6 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from http.client import UNAUTHORIZED
+
 # Test support
 from conftest import ModuleCtx
 
@@ -14,6 +17,12 @@ from conftest import ModuleCtx
 
 if 0:
     from conftest import DiscordSuite
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The server record of the ping whose token the simulator refuses
+Record_Refused_Token = f'Discord error ({ModuleCtx.Conn_Name}) -> GET users/@me: {UNAUTHORIZED}'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,6 +52,7 @@ class TestPing:
         """ The simulator refuses the token for the duration of the test and the ping reports the 401.
         """
         discord.simulator.token = 'another-token'
+        discord.zato.expect_records(Record_Refused_Token)
 
         try:
             response = discord.ping()

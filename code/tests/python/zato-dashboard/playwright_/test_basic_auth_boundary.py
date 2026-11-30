@@ -11,14 +11,15 @@ import time
 
 # Zato
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
+    any_ = any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,8 +35,10 @@ def _create_definition(page:'Page', name:'str') -> 'dict':
     """ Creates a basic auth definition via the UI with a given name.
     """
 
-    username = 'user.' + name
-    realm = 'realm.' + name
+    # The username and realm do not derive from the name, which may already take the full length of their columns
+    suffix = CryptoManager.generate_hex_string()
+    username = 'user.' + suffix
+    realm = 'realm.' + suffix
     password = 'password.' + CryptoManager.generate_hex_string()
 
     # Open the create dialog ..
@@ -71,7 +74,8 @@ def _create_definition_with_realm(page:'Page', name:'str', realm:'str') -> 'dict
     """ Creates a basic auth definition via the UI with a given name and realm.
     """
 
-    username = 'user.' + name
+    # The username does not derive from the name, which may already take the full length of its column
+    username = 'user.' + CryptoManager.generate_hex_string()
     password = 'password.' + CryptoManager.generate_hex_string()
 
     # Open the create dialog ..
@@ -238,7 +242,6 @@ class TestBasicAuthBoundary:
 
         page.click('#create-div input[type="submit"]')
         _ = page.wait_for_selector('#create-div', state='hidden', timeout=10000)
-        time.sleep(0.5)
 
         # .. reload so Django template escaping applies ..
         _ = page.goto(f'{base_url}{_Page_Url_Pattern}')
@@ -262,7 +265,7 @@ class TestBasicAuthBoundary:
         """
 
         result = page.evaluate(js_find, name)
-        assert result is not None, f'Row with special chars name should be present after reload'
+        assert result is not None, 'Row with special chars name should be present after reload'
 
         cell_text = result['text']
         cell_html = result['html']
@@ -293,7 +296,7 @@ class TestBasicAuthBoundary:
 
         # .. verify the row is present with correct text.
         row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{name}"))')
-        assert row is not None, f'Row with unicode name should be present'
+        assert row is not None, 'Row with unicode name should be present'
 
         cells = row.query_selector_all('td')
         cell_text = cells[2].inner_text().strip()

@@ -96,7 +96,7 @@ def get_certificate_info(paths:'SSLPaths') -> 'CertificateInfo | None':
 
     pem = _read_file(paths.lego_pem)
 
-    # The file also holds the private key and possibly the issuer's certificate, and the first certificate is the server's.
+    # The file also has the private key and possibly the issuer's certificate, and the first certificate is the server's.
     certificates = x509.load_pem_x509_certificates(pem.encode())
     certificate = certificates[0]
 

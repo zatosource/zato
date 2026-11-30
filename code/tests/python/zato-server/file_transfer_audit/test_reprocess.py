@@ -22,7 +22,8 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import FileTransfer
-from zato.common.audit_log.api import event_link_table, get_audit_engine, AuditEvent, AuditSource
+from zato.common.audit_log.api import event_link_table, AuditEvent, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.resubmit import source_resubmit_actions, is_event_type_resubmittable
 from zato.common.ext.bunch import Bunch
 from zato.common.file_transfer.api import Default_Encoding, Encoding
@@ -123,7 +124,7 @@ def _run_one_schedule(
 def _get_parents(event_id:'int') -> 'intlist':
     """ The ids of the events one event names as its parents.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_link_table.c.parent_event_id)
     query = query.where(event_link_table.c.child_event_id == event_id)
@@ -158,7 +159,7 @@ def test_a_reprocess_reinvokes_the_service_with_the_archived_bytes(tmp_path:'any
     """ A reprocess hands the archived bytes to the schedule's target service again
     and leaves the new attempt as its own event linked to the original one.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         _run_one_schedule(tmp_path, should_store_content=True)
 
@@ -200,7 +201,7 @@ def test_a_reprocess_reads_the_text_in_the_encoding_of_the_original_delivery(tmp
     """ The encoding the schedule read the file in is part of the delivery event,
     so a reprocess hands the file over with the same encoding.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         _run_one_schedule(tmp_path, should_store_content=True, file_content=sample_bytes(encoding), encoding=encoding)
 
@@ -226,7 +227,7 @@ def test_a_failed_reprocess_is_recorded_too(tmp_path:'any_') -> 'None':
     """ A reprocess whose target service is still down comes back as a report
     with the error inside, and the failed attempt is on record with the same links.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         _run_one_schedule(tmp_path, should_store_content=True)
 
@@ -250,9 +251,9 @@ def test_a_failed_reprocess_is_recorded_too(tmp_path:'any_') -> 'None':
 
 def test_an_event_without_stored_content_refuses(tmp_path:'any_') -> 'None':
     """ When the read event stored no bytes, there is nothing to hand to the service again
-    and the report carries the error saying so.
+    and the report contains the error saying so.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         _run_one_schedule(tmp_path, should_store_content=False)
 
@@ -272,7 +273,7 @@ def test_an_event_without_stored_content_refuses(tmp_path:'any_') -> 'None':
 def test_only_deliveries_can_be_reprocessed(tmp_path:'any_') -> 'None':
     """ A run summary is not a file hand-over - asking to reprocess one refuses.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         _run_one_schedule(tmp_path, should_store_content=True)
 

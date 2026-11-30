@@ -11,16 +11,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # environment that points the audit log at a throwaway database.
 
 # stdlib
-import os
 from base64 import b64encode
 from contextlib import contextmanager
 from io import BytesIO
 
 # Zato
-from live_sql.env import database_env
-from zato.common.audit_log.api import AuditLog, ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import AuditLog
 from zato.common.ext.bunch import Bunch
 from zato.common.ext.imbox.parser import Struct
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.email import GenericIMAPConnection
 
 # ################################################################################################################################
@@ -46,31 +45,21 @@ Message_UID = b'4211'
 
 # What the fabricated message says
 Subject = 'Lab results ready'
-Body_Text = 'The body of the message the mailbox holds'
+Body_Text = 'The body of the message in the mailbox'
 
 # The file that travels with it
 Attachment_Name = 'results.pdf'
 Attachment_Type = 'application/pdf'
 Attachment_Content = b'%PDF-1.4 lab results'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 @contextmanager
-def imap_audit_env(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database for the duration of a test.
+def imap_audit_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database for the duration of a test.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################

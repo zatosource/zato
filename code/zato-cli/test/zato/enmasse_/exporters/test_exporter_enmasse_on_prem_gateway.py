@@ -18,7 +18,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -43,7 +43,7 @@ _Section = 'on_prem_gateway'
 # The prefix the fixture's own gateways go by
 _Name_Prefix = 'enmasse.'
 
-# Everything an exported gateway carries
+# Everything an exported gateway contains
 _Exported_Keys = ['hosts', 'is_active', 'is_key_reset_required', 'name']
 
 _Default_Is_Key_Reset_Required = On_Prem_Gateway.Default.Is_Key_Reset_Required

@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import MagicMock
 
 # Zato
+from zato.common.broker_message import Server as BrokerMessageServer
 from zato.common.facade import PubSubFacade, _service_name_to_topic, _service_topic_prefix, _service_sub_key_prefix
 from zato.common.pubsub.sql.backend import PublishResult
 
@@ -46,9 +47,6 @@ class TestPubSubFacadePublish(unittest.TestCase):
         self.server.config_manager._service_topic_cache = set()
         self.server.config_manager._service_topic_lock = threading.RLock()
         self.server.config_manager._push_subs = {}
-
-        # .. all topics in these tests use the built-in backend ..
-        self.server.config_manager.get_pubsub_topic_backend.return_value = None
 
         # .. the service store knows about two services ..
         self.server.service_store.name_to_impl_name = {
@@ -149,6 +147,19 @@ class TestPubSubFacadePublish(unittest.TestCase):
 
 # ################################################################################################################################
 
+    def test_service_topic_relayed_to_other_processes(self) -> 'None':
+        """ The first publish to a service relays the new service topic to the other processes of the server, once.
+        """
+        _ = self.facade.publish('my.api.customer.new', 'first message')
+        _ = self.facade.publish('my.api.customer.new', 'second message')
+
+        self.server.config_dispatcher.relay_only.assert_called_once_with({
+            'action': BrokerMessageServer.Service_Topic_Created.value,
+            'service_name': 'my.api.customer.new',
+        })
+
+# ################################################################################################################################
+
     def test_two_different_services_get_separate_subscriptions(self) -> 'None':
         """ Publishing to two different services creates separate subscriptions.
         """
@@ -215,7 +226,6 @@ class TestPubSubFacadePublishInputModel(unittest.TestCase):
         self.server.config_manager._service_topic_cache = set()
         self.server.config_manager._service_topic_lock = threading.RLock()
         self.server.config_manager._push_subs = {}
-        self.server.config_manager.get_pubsub_topic_backend.return_value = None
         self.server.service_store.name_to_impl_name = {
             'my.typed.service': 'my_typed_service.MyTypedService',
         }

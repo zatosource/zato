@@ -44,6 +44,7 @@ class ModuleCtx:
     Marker_Started   = 'Invoking command'
     Marker_Import    = '--import'
     Marker_Completed = 'Enmasse stderr'
+    Marker_Failed    = 'Enmasse import failed'
 
     # What the enmasse output contains when an import ended well and when it did not
     Import_OK    = 'Enmasse OK'
@@ -51,6 +52,11 @@ class ModuleCtx:
 
     # The relative location of the server's log
     Log_Path = os.path.join('logs', 'server.log')
+
+    # What the server logs when a deletion removes the endpoint of a REST channel from its OpenAPI document,
+    # and when a GET request names a URL path that no channel serves
+    Record_Endpoint_Removed = 'OpenAPI breaking change: endpoint removed: POST {}'
+    Record_URL_Not_Found    = 'URL not found `{}`'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -110,7 +116,7 @@ class Pickup:
 # ################################################################################################################################
 
     def _count_markers(self, text:'str') -> 'tuple[int, int]':
-        """ How many pickup imports the log says started and how many completed.
+        """ How many pickup imports the log says started and how many completed, successfully or not.
         """
         started = 0
         completed = 0
@@ -118,7 +124,7 @@ class Pickup:
         for line in text.splitlines():
             if ModuleCtx.Marker_Started in line and ModuleCtx.Marker_Import in line:
                 started += 1
-            elif ModuleCtx.Marker_Completed in line:
+            elif ModuleCtx.Marker_Completed in line or ModuleCtx.Marker_Failed in line:
                 completed += 1
 
         out = started, completed
@@ -126,13 +132,17 @@ class Pickup:
 
 # ################################################################################################################################
 
-    def place(self, label:'str', config:'anydict') -> 'str':
+    def place(self, label:'str', config:'anydict', *, is_refused:'bool'=False) -> 'str':
         """ Writes a config under a unique name into the pickup directory, waits for the import the server runs for it
-        to complete and returns what the server logged in the meantime.
+        to complete and returns what the server logged in the meantime. The failure that the server logs
+        for a file the test expects to be refused is marked as provoked deliberately.
         """
         self.counter += 1
         file_name = f'enmasse-{self.counter:03}-{label}.yaml'
         path = os.path.join(self.environment.pickup_directory, file_name)
+
+        if is_refused:
+            self.environment.expect_records(file_name)
 
         # What the log held before the file was placed is where the new segment starts ..
         log_before = self._read_log()
@@ -153,6 +163,24 @@ class Pickup:
 
         out = self._read_log()[offset:]
         return out
+
+# ################################################################################################################################
+
+    def expect_endpoint_removed(self, url_path:'str') -> 'None':
+        """ Marks the breaking change that the server reports when a deletion removes the endpoint of a REST channel
+        from its OpenAPI document as provoked deliberately.
+        """
+        record = ModuleCtx.Record_Endpoint_Removed.format(url_path)
+        self.environment.expect_records(record)
+
+# ################################################################################################################################
+
+    def expect_url_not_found(self, url_path:'str') -> 'None':
+        """ Marks the record that the server writes for a GET request to a URL path no channel serves
+        as provoked deliberately.
+        """
+        record = ModuleCtx.Record_URL_Not_Found.format(url_path)
+        self.environment.expect_records(record)
 
 # ################################################################################################################################
 # ################################################################################################################################

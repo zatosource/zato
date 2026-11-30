@@ -71,7 +71,7 @@ _rest_invoker_method = {}
 for _method in Known_Methods:
     _rest_invoker_method[_method] = _method.lower()
 
-# The methods that carry what is being delivered in their request body
+# The methods that send what is being delivered in their request body
 _rest_methods_with_body = ('POST', 'PUT', 'PATCH')
 
 # What every HL7 v2 message opens with - the mark by which the FHIR adapter
@@ -177,14 +177,14 @@ def send_recorded(connections:'DestinationConnections', source:'str', connection
     payload:'any_', cid:'str') -> 'HopSendResult':
     """ Repeats one call an outgoing REST or SOAP connection recorded on its own behalf, made to
     the address the call resolved to, with the query string, the caller's headers and the method
-    the row carries.
+    the row has.
     """
     facade = _recorded_facade[source]
     invoker = getattr(connections, facade)[connection]
 
     conn = invoker.conn
 
-    # A row written before the address was stored carries none, and a templated connection cannot
+    # A row written before the address was stored has none, and a templated connection cannot
     # have one rebuilt without the path parameters the call was made with.
     address = details.get(Key_Address, '')
 
@@ -219,7 +219,7 @@ def _send_rest(connections:'DestinationConnections', entry:'DestinationEntry', p
     invoker = connections.rest[entry.connection]
     function = getattr(invoker, _rest_invoker_method[method])
 
-    # A method with a body carries what is being delivered ..
+    # A method with a body sends what is being delivered ..
     if method in _rest_methods_with_body:
         response = function(payload, needs_audit=False)
 
@@ -283,7 +283,7 @@ def _send_fhir(connections:'DestinationConnections', entry:'DestinationEntry', p
 
     if isinstance(payload, str):
 
-        # A read carries no body at all, so there is nothing to parse.
+        # A read has no body at all, so there is nothing to parse.
         if not payload:
             payload = None
 

@@ -136,7 +136,7 @@ class TestRESTChannelSecurity:
         assert response.status_code == UNAUTHORIZED, \
             f'Expected UNAUTHORIZED with invalid credentials, got {response.status_code}'
 
-        # .. the 401 carries a Basic challenge ..
+        # .. the 401 includes a Basic challenge ..
         www_authenticate = response.headers['WWW-Authenticate']
         assert www_authenticate.startswith('Basic realm='), f'Expected a Basic challenge, got: {www_authenticate}'
 

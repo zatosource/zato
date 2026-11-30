@@ -47,7 +47,7 @@ strconfigdict = dict[str, 'FHIRMappingConfig']
 # The bundle type produced when the config file does not say otherwise
 Default_Bundle_Type = 'transaction'
 
-# The timezone offset applied to DTM values that carry none of their own
+# The timezone offset applied to DTM values that have none of their own
 Default_Timezone = '+00:00'
 
 # Where Z-segment data goes when the config file does not define its own base URL
@@ -89,7 +89,7 @@ Land_Identifier_Systems = {
     'FINESS':             'https://finess.esante.gouv.fr',
 }
 
-# Authorities whose registry depends on who holds the identifier
+# Authorities whose registry depends on who has the identifier
 Practitioner_Authority_Systems = {
     'VEKTIS': 'http://fhir.nl/fhir/NamingSystem/agb-z',
 }
@@ -265,7 +265,7 @@ def _validate_sections(parsed:'any_', file_path:'str') -> 'None':
                     allowed = list(allowed_keys)
                     raise Exception(f'Unknown key `{key}` in `[{section_name}]` in `{file_path}`, allowed: {allowed}')
 
-        # .. sections built of subsections may not carry loose keys of their own.
+        # .. sections built of subsections may not have loose keys of their own.
         else:
             if section.scalars:
                 first_key = section.scalars[0]
@@ -456,7 +456,7 @@ def _build_config(parsed:'any_', file_path:'str') -> 'FHIRMappingConfig':
             system = subsection['system']
             out.identifier_systems[authority] = system
 
-    # .. each codes subsection carries per-code overrides for one vocabulary map, which must exist ..
+    # .. each codes subsection contains per-code overrides for one vocabulary map, which must exist ..
     if codes_section := parsed.get('codes'):
         map_names = vocabulary_map_names()
 

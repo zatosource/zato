@@ -31,7 +31,7 @@
 
     /* ------------------------------------------------------------ */
 
-    /* Config carries `host` - a function returning the element the wheel is
+    /* Config has `host` - a function returning the element the wheel is
        listened on and the drawing's svg lives in - `storage_key`, and an
        optional `log(name, details)` callback. */
     ns.draw_zoom.create = function(config) {

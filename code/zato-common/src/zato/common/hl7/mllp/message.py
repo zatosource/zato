@@ -166,7 +166,7 @@ def handle_message(
             msh_line = message_text[:first_cr]
 
         # .. a channel with deduplication on answers a control id it has already seen
-        # .. without invoking anything - only a matched route carries a deduplicator ..
+        # .. without invoking anything - only a matched route has a deduplicator ..
         if matched_route:
             if settings.deduplicator:
 

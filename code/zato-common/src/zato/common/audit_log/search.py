@@ -10,13 +10,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # functions that return pages of events, shared by the Dashboard and by services.
 
 # SQLAlchemy
-from sqlalchemy import func, or_, select, union
+from sqlalchemy import and_, func, or_, select, union
 
 # Zato
-from zato.common.audit_log.common import event_attr_table, event_table, source_attr_names, Status_Outstanding
+from zato.common.audit_log.common import event_attr_table, event_payload_table, event_table, get_event_column, \
+    has_correl_id, source_attr_names, Status_Outstanding
 from zato.common.audit_log.query import outstanding_conditions, source_outstanding
-from zato.common.audit_log.search_index import narrow_attr_search, narrow_event_search, search_columns
-from zato.common.db_env.common import Type_PostgreSQL
+from zato.common.audit_log.search_index import id_search_columns, match_event_search, payload_search_columns, search_columns
+
+# Zato - Rust
+from zato_common_core.zato_common_core import extract_search_text
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,7 +47,7 @@ if 0:
 # The first page of results
 Default_Page = 1
 
-# How many events one page of results holds
+# How many events one page of results contains
 Default_Page_Size = 50
 
 # The columns a search returns for each event.
@@ -80,7 +83,6 @@ def as_list(value:'strorlist') -> 'anylist':
 # ################################################################################################################################
 
 def build_search_conditions(
-    dialect_name:'str',
     sources:'anylist' = [],
     object_names:'anylist' = [],
     outcomes:'anylist' = [],
@@ -137,26 +139,49 @@ def build_search_conditions(
     if time_to:
         out.append(event_table.c.event_time < time_to)
 
-    # The free-text search covers several columns, matching wildcards literally
+    # The free-text search covers several columns ..
     if query:
         escaped = _escape_like(query)
         pattern = f'%{escaped}%'
 
-        like_parts:'anylist' = []
+        # .. through the words of the query, which the native text index of the database matches ..
+        search_words = extract_search_text(query).split()
 
-        for column_name in search_columns:
-            column = event_table.c[column_name]
-            is_like_pattern = column.like(pattern, escape='\\')
+        if search_words:
+            any_column_match = match_event_search(event_table, event_payload_table, search_words)
 
-            like_parts.append(is_like_pattern)
+        # .. and a query without a word of three characters is matched by LIKE, in any case, with wildcards matched literally,
+        # in the searched columns of the event or in the words of its payload.
+        else:
+            like_parts:'anylist' = []
 
-        # The native text index of the database finds the candidate rows and LIKE confirms them.
-        any_column_like = or_(*like_parts)
-        any_column_like = narrow_event_search(dialect_name, event_table, query, pattern, any_column_like)
+            for column_name in search_columns + id_search_columns:
+                column = event_table.c[column_name]
+                is_like_pattern = column.ilike(pattern, escape='\\')
 
-        matching_parts:'anylist' = [any_column_like]
+                like_parts.append(is_like_pattern)
 
-        # Sources with searchable attributes also search through them, with the attr-to-cid
+            for column_name in payload_search_columns:
+                column = event_payload_table.c[column_name]
+                is_matching_payload = column.ilike(pattern, escape='\\')
+
+                matching_payload_ids = select(event_payload_table.c.id)
+                matching_payload_ids = matching_payload_ids.where(is_matching_payload)
+
+                is_like_pattern = event_table.c.payload_id.in_(matching_payload_ids)
+                like_parts.append(is_like_pattern)
+
+            any_column_match = or_(*like_parts)
+
+        matching_parts:'anylist' = [any_column_match]
+
+        # A query that is a whole message or correlation identifier matches it through the index of that identifier,
+        # and a query of whitespace only is not an identifier, because events without a message identifier store an empty one ..
+        if identifier := query.strip():
+            matching_parts.append(event_table.c.msg_id == identifier)
+            matching_parts.append(and_(has_correl_id, event_table.c.correl_id == identifier))
+
+        # .. and sources with searchable attributes also search through them, with the attr-to-cid
         # shape - the cids of the events whose attr matches, then every event on those cids,
         # so a search by an MRN returns the whole trace the MRN appears in. With several
         # sources picked, their attrs are searched together.
@@ -170,7 +195,6 @@ def build_search_conditions(
 
             is_wanted_attr = event_attr_table.c.name.in_(attr_names)
             is_matching_attr = event_attr_table.c.value.like(pattern, escape='\\')
-            is_matching_attr = narrow_attr_search(dialect_name, event_attr_table, query, is_matching_attr)
 
             attr_event_ids = select(event_attr_table.c.event_id)
             attr_event_ids = attr_event_ids.where(is_wanted_attr)
@@ -182,25 +206,21 @@ def build_search_conditions(
             is_matching_cid = event_table.c.cid.in_(matching_cids)
             matching_parts.append(is_matching_cid)
 
-        # PostgreSQL reads an OR of the two parts with a scan of the whole table, so there each part
+        # PostgreSQL reads an OR of the two parts with a scan of the whole table, so each part
         # selects its ids through its own index and the event matches when its id is in their union.
         if len(matching_parts) > 1:
-            if dialect_name == Type_PostgreSQL:
-                matching_ids:'anylist' = []
+            matching_ids:'anylist' = []
 
-                for part in matching_parts:
-                    part_ids = select(event_table.c.id)
-                    part_ids = part_ids.where(part)
-                    matching_ids.append(part_ids)
+            for part in matching_parts:
+                part_ids = select(event_table.c.id)
+                part_ids = part_ids.where(part)
+                matching_ids.append(part_ids)
 
-                all_matching_ids = union(*matching_ids)
-                any_matching_part = event_table.c.id.in_(all_matching_ids)
-
-            else:
-                any_matching_part = or_(*matching_parts)
+            all_matching_ids = union(*matching_ids)
+            any_matching_part = event_table.c.id.in_(all_matching_ids)
 
         else:
-            any_matching_part = any_column_like
+            any_matching_part = any_column_match
 
         out.append(any_matching_part)
 
@@ -210,7 +230,7 @@ def build_search_conditions(
         one_source = sources[0]
 
         # A source whose events are single rows updated in place has no exchange
-        # to pair - open there means the row still carries its in-progress outcome ..
+        # to pair - open there means the row still has its in-progress outcome ..
         if outstanding.open_outcome:
             out.append(event_table.c.outcome == outstanding.open_outcome)
 
@@ -269,7 +289,6 @@ def search_events(
 
     # .. so everything the filters narrow the log down to ..
     conditions = build_search_conditions(
-        engine.dialect.name,
         sources=sources,
         object_names=object_names,
         outcomes=outcomes,
@@ -280,11 +299,11 @@ def search_events(
         event_types=event_types,
     )
 
-    # .. read as the columns every result row carries ..
+    # .. read as the columns every result row has ..
     columns:'anylist' = []
 
     for column_name in result_columns:
-        column = event_table.c[column_name]
+        column = get_event_column(column_name)
         columns.append(column)
 
     statement = select(*columns)

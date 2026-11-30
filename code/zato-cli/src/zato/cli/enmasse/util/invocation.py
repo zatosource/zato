@@ -73,7 +73,7 @@ Invocation_Common_Fields = (
     _invocation.Field_Start_Date,
 ) + Health_Check_Fields
 
-# Everything an outgoing REST connection carries
+# Everything an outgoing REST connection has
 Invocation_Fields_REST = (
     _invocation.Field_Request_Method,
     _invocation.Field_Request_Query_String,
@@ -83,7 +83,7 @@ Invocation_Fields_REST = (
     _invocation.Field_Request_Data_Mode,
 ) + Invocation_Common_Fields
 
-# Everything an outgoing SOAP connection carries
+# Everything an outgoing SOAP connection has
 Invocation_Fields_SOAP = (
     _invocation.Field_Request_Operation,
     _invocation.Field_Request_Message,
@@ -120,7 +120,7 @@ Invocation_Order_Fields_SOAP = _as_order_fields(Invocation_Fields_SOAP)
 
 def as_row_list(value:'any_') -> 'any_':
     """ Normalizes a row-based invocation field to a list of rows - the Dashboard stores them
-    in the database as JSON strings while YAML files carry them as lists of mappings.
+    in the database as JSON strings while YAML files store them as lists of mappings.
     """
 
     # Our response to produce
@@ -161,7 +161,7 @@ def export_retry_fields(exported_conn:'anydict', opaque:'anydict') -> 'None':
     """
     for field_name, default in Retry_Field_Defaults.items():
 
-        # Connections that predate the retry config carry no values at all
+        # Connections that predate the retry config have no values at all
         value = opaque.get(field_name)
         if value is None:
             continue

@@ -103,7 +103,7 @@ class TestPID:
         assert mrn_identifier['value'] == '12345'
         assert mrn_identifier['system'] == 'urn:zato:hl7v2:authority:MYHOSP'
 
-        # The field carries a bare value with no authority, so the identifier
+        # The field contains a bare value with no authority, so the identifier
         # has the SS type code and no system of its own.
         assert ssn_identifier['value'] == '987-65-4320'
         assert 'system' not in ssn_identifier

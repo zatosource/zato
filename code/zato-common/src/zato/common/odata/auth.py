@@ -46,7 +46,7 @@ _csrf_token_header = 'X-CSRF-Token'
 # What to send in that header to ask for a new token.
 _csrf_fetch_value = 'Fetch'
 
-# What a rejection carries in that header when the token is missing or stale.
+# What a rejection sends in that header when the token is missing or stale.
 _csrf_required_value = 'required'
 
 # ################################################################################################################################

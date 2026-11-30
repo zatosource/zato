@@ -17,7 +17,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -102,7 +102,7 @@ class TestEnmasseChannelKafkaExport(TestCase):
             if 'address' in yaml_def:
                 self.assertEqual(exported_def['address'], yaml_def['address'])
 
-        # Only the second connection carries a security definition.
+        # Only the second connection has a security definition.
         self.assertEqual(exported_by_name['enmasse.kafka.channel.2']['security'], 'enmasse.basic_auth.1')
         self.assertEqual(exported_by_name['enmasse.kafka.channel.2']['sasl_mechanism'], 'SCRAM-SHA-512')
         self.assertNotIn('security', exported_by_name['enmasse.kafka.channel.1'])
@@ -177,7 +177,7 @@ class TestEnmasseOutgoingKafkaExport(TestCase):
             if 'address' in yaml_def:
                 self.assertEqual(exported_def['address'], yaml_def['address'])
 
-        # Only the second connection carries a security definition.
+        # Only the second connection has a security definition.
         self.assertEqual(exported_by_name['enmasse.kafka.outgoing.2']['security'], 'enmasse.bearer_token.1')
         self.assertEqual(exported_by_name['enmasse.kafka.outgoing.2']['sasl_mechanism'], 'OAUTHBEARER')
         self.assertNotIn('security', exported_by_name['enmasse.kafka.outgoing.1'])

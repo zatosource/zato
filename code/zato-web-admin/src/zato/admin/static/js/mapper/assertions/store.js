@@ -19,7 +19,7 @@
 
         var artifact = zato.mapper.store.newArtifact();
 
-        checkEqual('new artifact carries the current format version', artifact.version, zato.mapper.config.artifactVersion);
+        checkEqual('new artifact has the current format version', artifact.version, zato.mapper.config.artifactVersion);
         checkEqual('new artifact has the default name', artifact.name, zato.mapper.config.defaultName);
         check('new artifact has no source schema tree', artifact.source_schema.root === null);
         check('new artifact has no target schema tree', artifact.target_schema.root === null);

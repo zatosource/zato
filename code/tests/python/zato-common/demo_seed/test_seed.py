@@ -9,15 +9,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import datetime, timedelta, timezone
 from json import loads
-from time import monotonic
+from time import process_time
 
 # SQLAlchemy
-from sqlalchemy import select
+from sqlalchemy import event as sqlalchemy_event, select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, \
-    get_audit_engine, AuditBody, AuditEvent, AuditLink, AuditOutcome, AuditSource
-from zato.common.audit_log.common import alert_table, event_dedup_table
+from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, AuditBody, AuditEvent, \
+    AuditLink, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.common import alert_table, event_data, event_dedup_table
 from zato.common.audit_log.reports import Range_Week
 from zato.common.audit_log.usage import get_usage
 from zato.common.demo.seed import get_demo_rule_defs, purge_demo_data, seed_demo_data, \
@@ -43,11 +44,13 @@ _server_name = 'test-demo-seed-server'
 # A fixed moment the assertions hinge on - a midday, so the day's curve has hours behind it
 _now = datetime(2026, 7, 15, 12, 30, 0, tzinfo=timezone.utc)
 
-# How long one default-size run may take end to end - a week of 1200 messages
-# per day is about 8,500 messages and their events. The writes land in one bulk
-# transaction, so nearly all of this budget covers content generation, with ample
-# headroom for slow CI machines
-_max_seed_seconds = 15.0
+# How much CPU time of this process one default-size run may use - a week of 1200 messages
+# per day is about 8,500 messages and their events. The budget covers content generation
+# and the client side of the bulk transaction.
+_max_seed_cpu_seconds = 15.0
+
+# How many transactions one run commits
+_seed_commit_count = 1
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -65,7 +68,7 @@ def _small_config() -> 'SeedConfig':
 # ################################################################################################################################
 
 def _run_seed() -> 'any_':
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     out = seed_demo_data(engine, server_name=_server_name, now=_now, config=_small_config())
     return out
@@ -73,9 +76,9 @@ def _run_seed() -> 'any_':
 # ################################################################################################################################
 
 def _get_events(**where:'any_') -> 'anylist':
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    statement = select(event_table)
+    statement = select(event_table, event_data)
 
     for name, value in where.items():
         statement = statement.where(event_table.c[name] == value)
@@ -91,7 +94,7 @@ def _get_events(**where:'any_') -> 'anylist':
 def _get_request_bodies(object_name:'str') -> 'anylist':
     """ The stored message bodies of everything one channel received.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     events = _get_events(event_type=AuditEvent.Message_Received, object_name=object_name)
     event_ids = [event['id'] for event in events]
@@ -134,7 +137,7 @@ class TestSeedContents:
         assert result.alert_count == 3
         assert result.rule_names == [rule_def['name'] for rule_def in get_demo_rule_defs()]
 
-        # The ledger holds one reprocess claim per resubmit chain,
+        # The ledger contains one reprocess claim per resubmit chain,
         # a completed resend and an in-doubt one
         assert result.resubmit_count > 0
         assert result.dedup_count == result.resubmit_count + 2
@@ -168,7 +171,7 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_no_event_lands_on_a_whole_second(self) -> 'None':
-        """ Every event carries the fraction of a second it happened on - a data set
+        """ Every event has the fraction of a second it happened on - a data set
         whose moments all sit on a whole second reads as made up.
         """
         _ = _run_seed()
@@ -180,12 +183,12 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_no_body_carries_a_made_up_msh7(self) -> 'None':
-        """ No stored message body carries a fixed whole-second MSH-7 -
-        every acknowledgment and batch header holds its own moment.
+        """ No stored message body contains a fixed whole-second MSH-7 -
+        every acknowledgment and batch header has its own moment.
         """
         _ = _run_seed()
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         with engine.connect() as connection:
             rows = connection.execute(select(event_body_table.c.data)).fetchall()
@@ -242,7 +245,7 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_the_lab_burst_is_visible(self) -> 'None':
-        """ The previous day's burst window holds far more lab failures
+        """ The previous day's burst window contains far more lab failures
         than the rest of the week combined.
         """
         _ = _run_seed()
@@ -328,7 +331,7 @@ class TestSeedContents:
 
         parent_id = parent_events[0]['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         statement = select(event_link_table).where(event_link_table.c.parent_event_id == parent_id)
         statement = statement.where(event_link_table.c.link_type == AuditLink.Batch_Item_Of)
@@ -352,7 +355,7 @@ class TestSeedContents:
         # Every chain has its first hop, and every few chains a second one
         assert len(chain_events) >= result.resubmit_count
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         for event in chain_events:
 
@@ -385,7 +388,7 @@ class TestSeedContents:
         """
         _ = _run_seed()
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         with engine.connect() as connection:
             rows = connection.execute(select(alert_table)).fetchall()
@@ -401,12 +404,12 @@ class TestSeedContents:
 # ################################################################################################################################
 
     def test_the_dedup_ledger_has_an_in_doubt_entry(self) -> 'None':
-        """ The ledger holds one completed claim per resubmit chain, each with
+        """ The ledger contains one completed claim per resubmit chain, each with
         its actor, a completed resend and one claim still in doubt.
         """
         result = _run_seed()
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         with engine.connect() as connection:
             rows = connection.execute(select(event_dedup_table)).fetchall()
@@ -444,7 +447,7 @@ class TestSeedContents:
 
     def test_the_fhir_pairs_are_present(self) -> 'None':
         """ Every FHIR request has its response on the same cid, some of them refused,
-        and a save carries the resource it wrote.
+        and a save contains the resource it wrote.
         """
         _ = _run_seed()
 
@@ -512,11 +515,11 @@ class TestSeedBehaviour:
         """
         _ = _run_seed()
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         purge_demo_data(engine)
 
         with engine.connect() as connection:
-            events = connection.execute(select(event_table)).fetchall()
+            events = connection.execute(select(event_table, event_data)).fetchall()
             alerts = connection.execute(select(alert_table)).fetchall()
             dedups = connection.execute(select(event_dedup_table)).fetchall()
 
@@ -531,16 +534,35 @@ class TestSeedBehaviour:
         in one bulk transaction, so the import stays fast enough to sit behind
         a button in the UI.
         """
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
-        start = monotonic()
-        result = seed_demo_data(engine, server_name=_server_name, now=_now)
-        elapsed = monotonic() - start
+        # Every commit on the engine during the run is recorded ..
+        commits:'anylist' = []
 
-        # The run really was the full-size one
+        def on_commit(connection:'any_') -> 'None':
+            commits.append(connection)
+
+        sqlalchemy_event.listen(engine, 'commit', on_commit)
+
+        # .. the CPU time of the process is measured, which a stall of the host does not add to ..
+        try:
+            start = process_time()
+            result = seed_demo_data(engine, server_name=_server_name, now=_now)
+            cpu_seconds = process_time() - start
+        finally:
+            sqlalchemy_event.remove(engine, 'commit', on_commit)
+
+        commit_count = len(commits)
+
+        # .. the run really was the full-size one ..
         assert result.event_count > result.message_count * 2
 
-        assert elapsed < _max_seed_seconds, f'Seed took {elapsed:.2f}s, expected under {_max_seed_seconds}s'
+        # .. all of it landed in a single transaction ..
+        assert commit_count == _seed_commit_count, f'Seed committed {commit_count} times, expected {_seed_commit_count}'
+
+        # .. and generating and writing it stayed within the CPU budget.
+        assert cpu_seconds < _max_seed_cpu_seconds, \
+            f'Seed used {cpu_seconds:.2f}s of CPU time, expected under {_max_seed_cpu_seconds}s'
 
 # ################################################################################################################################
 # ################################################################################################################################

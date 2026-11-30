@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import socket
 import subprocess
 import sys
 import tempfile
@@ -22,16 +21,20 @@ sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 
 # Zato
+from zato.common.api import PubSub
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.reservation import find_free_port
 from zato.common.test.process_util import kill_process_tree
 from zato.common.util.config import get_config_object, update_config_file
 from zato.common.typing_ import cast_
+from zato.common.test.zato_database import use_process_database
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -54,13 +57,8 @@ _COVERAGE_SOURCE = os.path.join(
 _server_proc = None
 _tmpdir = None
 
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+# Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
+_expected_server_records:'strlist' = []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -179,11 +177,14 @@ def _generate_coverage_report(cov_data_dir:'any_', coveragerc_path:'any_'):
 def zato_server(request:'any_'):
     global _server_proc, _tmpdir
 
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
+
     use_coverage = request.config.getoption('--with-coverage')
 
     t0 = time.monotonic()
 
-    port = _find_free_port()
+    port = find_free_port()
     _tmpdir = tempfile.mkdtemp(prefix='zato_test_')
 
     # 1) Create quickstart (with a clean env to avoid stale COVERAGE_PROCESS_START interference)
@@ -207,8 +208,11 @@ def zato_server(request:'any_'):
     server_dir = os.path.join(_tmpdir, 'server1')
     repo_location = os.path.join(server_dir, 'config', 'repo')
 
+    # .. and to the Redis database of the tests, whose keys, unlike those of the default database,
+    # .. are not deleted by a quickstart that a test process running at the same time creates.
     config = cast_('any_', get_config_object(repo_location, 'server.conf'))
-    config['main']['port'] = str(port)
+    config['main']['bind'] = f'0.0.0.0:{port}'
+    config['redis']['db'] = PubSub.Test_Redis_DB
     update_config_file(config, repo_location, 'server.conf')
 
     # Add SQLite to sql.conf so SQL ping tests can use a file-based database
@@ -226,7 +230,7 @@ def zato_server(request:'any_'):
         coveragerc_path, cov_data_dir = _setup_coverage(_tmpdir)
 
     # 4) Start the server in foreground mode
-    broker_port = _find_free_port()
+    broker_port = find_free_port()
 
     env = os.environ.copy()
     env['Zato_Config_Bind_Port'] = str(port)
@@ -253,7 +257,10 @@ def zato_server(request:'any_'):
         for line in iter(cast_('any_', _server_proc).stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - t3
-            print(f'[SERVER {elapsed:6.1f}s] {text}')
+            if any(record in text for record in _expected_server_records):
+                print(f'[SERVER {elapsed:6.1f}s] {Expected_Record_Marker} {text}')
+            else:
+                print(f'[SERVER {elapsed:6.1f}s] {text}')
 
     _stdout_thread = threading.Thread(target=_stream_server_output, daemon=True)
     _stdout_thread.start()
@@ -276,6 +283,7 @@ def zato_server(request:'any_'):
         'password': _PASSWORD,
         'server_dir': server_dir,
         'tmpdir': _tmpdir,
+        'expected_server_records': _expected_server_records,
     }
 
     # 6) Teardown: stop server, optionally generate coverage report
@@ -288,6 +296,27 @@ def zato_server(request:'any_'):
     if _tmpdir and os.path.isdir(_tmpdir):
         shutil.rmtree(_tmpdir, ignore_errors=True)
     _tmpdir = None
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.fixture(scope='session')
+def amqp_address() -> 'any_':
+    """ The address of a private RabbitMQ node on a random port, started only for the tests that request it.
+    """
+
+    # The import binds subprocess.Popen through sarge, so it must follow the gevent monkey-patching
+    # that other test packages in the same run apply during collection.
+    from zato.common.test.rabbitmq_ import RabbitMQProcess
+
+    # Start the node with its data in a temporary directory ..
+    broker = RabbitMQProcess()
+    broker.start()
+
+    yield f'amqp://127.0.0.1:{broker.amqp_port}'
+
+    # .. and stop it and remove the directory on teardown.
+    broker.stop()
 
 # ################################################################################################################################
 # ################################################################################################################################

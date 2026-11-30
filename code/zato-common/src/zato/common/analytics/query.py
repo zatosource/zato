@@ -622,7 +622,7 @@ def get_channel(now:'datetime', time_range:'str', channel:'str') -> 'stranydict'
     out = _get_screen_data(now, time_range, channel, None, False, 0)
     out['name'] = channel
 
-    # Which audit source this channel's events carry, for the drill-down links
+    # Which audit source this channel's events have, for the drill-down links
     source = ''
 
     for row in out['rows']:

@@ -12,11 +12,14 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from functools import partial
 
+# Zato
+from zato.common.test.reservation import forget_name, reserve_name
+
 # Live containers
 from live_containers.ready import ContainerExited, wait_until
 
 # Live HL7
-from live_hl7.compose import ComposeStack, ensure_volume, remove_volume
+from live_hl7.compose import ComposeStack, ensure_volume, get_network_name, remove_volume
 from live_hl7.credentials import password_for
 from live_hl7.registry import get_group, get_system
 from live_hl7.state import has_state, read_kept_digest, read_state, remove_state, write_kept_digest, write_state
@@ -37,7 +40,7 @@ handle_list = list[Handle]
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Every compose project of ours starts with this
+# Every compose project of ours starts with this, followed by the name of the system and a reserved suffix
 Project_Prefix = 'zato-hl7'
 
 # A process variable with this prefix adds what follows it, under that name, to the compose environment of the
@@ -52,9 +55,13 @@ Fresh_Wanted = '1'
 # ################################################################################################################################
 
 def _project_name(system:'LiveSystem') -> 'str':
-    """ Each system has one fixed project.
+    """ Reserves the name of a new project of the system. The state file of the system records the name,
+    and a stop of the system removes its reservation.
     """
-    out = f'{Project_Prefix}-{system.name}'
+    prefix = f'{Project_Prefix}-{system.name}'
+    reservation = reserve_name(prefix)
+
+    out = reservation.name
     return out
 
 # ################################################################################################################################
@@ -73,6 +80,7 @@ def _build_handle(system:'LiveSystem', ports:'strintdict', extra_environment:'st
     """
     password = password_for(system.password_rules)
     project_name = _project_name(system)
+    network_name = get_network_name()
     environment = system.environment(ports, password)
     environment.update(extra_environment)
     compose_path = system.compose_path()
@@ -85,7 +93,7 @@ def _build_handle(system:'LiveSystem', ports:'strintdict', extra_environment:'st
     out.password      = password
     out.started_at    = _now()
     out.environment   = extra_environment
-    out.stack         = ComposeStack(project_name, compose_path, environment)
+    out.stack         = ComposeStack(project_name, compose_path, environment, network_name)
 
     return out
 
@@ -95,6 +103,7 @@ def _state_data(handle:'Handle') -> 'stranydict':
     out:'stranydict' = {
         'system':       handle.system,
         'project_name': handle.project_name,
+        'network_name': handle.stack.network_name,
         'ports':        handle.ports,
         'images':       handle.images,
         'started_at':   handle.started_at,
@@ -189,12 +198,13 @@ def start(system_name:'str', *, extra_environment:'strstrdict | None'=None) -> '
     system = get_system(system_name)
     plan = system.port_plan()
 
-    # The system sits on its fixed block of ports ..
-    ports = plan.standalone()
-    handle = _build_handle(system, ports, extra_environment)
+    # Anything a previous start of the same system left behind goes away first ..
+    if has_state(system_name):
+        stop(system_name)
 
-    # .. anything a previous run of the same project left behind goes away first ..
-    handle.stack.stop()
+    # .. the system sits on ports reserved for it ..
+    ports = plan.reserve()
+    handle = _build_handle(system, ports, extra_environment)
 
     # .. the system renders and fetches what its compose file mounts ..
     system.prepare(handle)
@@ -250,7 +260,7 @@ def attach(system_name:'str') -> 'Handle':
     out.password      = password
     out.started_at    = state['started_at']
     out.environment   = extra_environment
-    out.stack         = ComposeStack(state['project_name'], compose_path, environment)
+    out.stack         = ComposeStack(state['project_name'], compose_path, environment, state['network_name'])
 
     return out
 
@@ -261,6 +271,8 @@ def stop(system_name:'str') -> 'None':
     """
     handle = attach(system_name)
     handle.stack.stop()
+
+    forget_name(handle.project_name)
 
     remove_state(system_name)
     print(f'{system_name} stopped', flush=True)
@@ -278,11 +290,15 @@ def logs(system_name:'str', service:'str'='') -> 'str':
 # ################################################################################################################################
 
 def describe(system_name:'str') -> 'str':
-    """ What a system is and where it listens.
+    """ What a system is and, when it runs, where it listens.
     """
     system = get_system(system_name)
-    plan = system.port_plan()
-    ports = plan.standalone()
+
+    if has_state(system_name):
+        state = read_state(system_name)
+        ports = state['ports']
+    else:
+        ports = {}
 
     out = system.describe(ports)
     return out

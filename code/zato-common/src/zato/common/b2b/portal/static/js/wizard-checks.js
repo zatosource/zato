@@ -27,7 +27,7 @@ checks.config = {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// A field required only while a list holds a given value follows that list, any other field follows its own flag.
+// A field required only while a list has a given value follows that list, any other field follows its own flag.
 checks.isRequired = function(spec, state) {
 
     if (spec.required_when.length) {

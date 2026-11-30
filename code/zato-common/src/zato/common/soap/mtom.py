@@ -28,7 +28,7 @@ _xop_content_type = 'application/xop+xml'
 
 # What the type parameter of an incoming multipart/related may name as its root part - an XOP
 # package for MTOM, or a bare envelope of either SOAP version for SOAP with Attachments. The
-# values are the bare media types, since the type parameter carries no charset.
+# values are the bare media types, since the type parameter has no charset.
 Accepted_Root_Types = {
     _xop_content_type,
     Content_Type[SOAPVersion.V11].split(';')[0],

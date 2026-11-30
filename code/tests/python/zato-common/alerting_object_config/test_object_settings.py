@@ -11,7 +11,6 @@ from contextlib import contextmanager
 from datetime import datetime
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -28,8 +27,10 @@ from zato.common.alerting.object_settings import build_rule_values, build_window
 from zato.common.api import CONNECTION, FileTransfer, GENERIC, URL_TYPE
 from zato.common.audit_log.api import AuditSource
 from zato.common.json_internal import dumps
-from zato.common.odb.model import Base, GenericConn, HTTPSOAP
+from zato.common.odb.model import GenericConn, GenericConnDef, HTTPSOAP, SecurityBase, Service
+from zato.common.test.config_database import config_database_engine
 from zato.common.typing_ import cast_
+from zato.common.test.direct_sql.seed import seed_config_objects
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -66,7 +67,7 @@ _default_depth = 3
 _deep_threshold = 4
 _deeper_threshold = 6
 
-# The schedules the SFTP connection carries
+# The schedules the SFTP connection has
 _schedule_name = 'Daily results'
 _other_schedule_name = 'Weekly summary'
 
@@ -86,23 +87,23 @@ _soap_outgoing_name = 'crm.soap'
 
 @contextmanager
 def _session() -> 'sessiongen':
-    """ An in-memory SQLite database with the generic connection and HTTP channel tables.
+    """ A new PostgreSQL database of its own with the generic connection and HTTP channel tables and the tables they refer to.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
+        SecurityBase.__table__,
+        Service.__table__,
+        GenericConnDef.__table__,
         GenericConn.__table__,
         HTTPSOAP.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -118,7 +119,7 @@ def _add_connection(session:'SASession', name:'str', conn_type:'str', opaque:'st
     item.is_outconn = True
     item.opaque1 = dumps(opaque)
 
-    session.add(item)
+    seed_config_objects(session, [item])
     session.commit()
 
 # ################################################################################################################################
@@ -142,13 +143,13 @@ def _add_http_soap(
     item.soap_action = ''
     item.opaque1 = dumps(opaque)
 
-    session.add(item)
+    seed_config_objects(session, [item])
     session.commit()
 
 # ################################################################################################################################
 
 def _new_schedule(name:'str') -> 'stranydict':
-    """ The fields a stored schedule always carries.
+    """ The fields a stored schedule always has.
     """
     out = {
         'id': name,
@@ -353,7 +354,7 @@ class TestLoadObjectSettings:
         by_rest = settings[alert_type_rest]
         by_soap = settings[alert_type_soap]
 
-        # Each outgoing connection carries its settings under the type of its transport, the channel under its own type
+        # Each outgoing connection stores its settings under the type of its transport, the channel under its own type
         assert list(by_rest) == [_rest_outgoing_name]
         assert list(by_soap) == [_soap_outgoing_name]
         assert list(settings[alert_type_channels]) == [_rest_channel_name]

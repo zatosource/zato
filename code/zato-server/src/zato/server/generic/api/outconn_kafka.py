@@ -47,7 +47,7 @@ _use_queue_field = HTTP_SOAP.Queue.Field_Use_Queue
 _audit_log_field = 'is_audit_log_active'
 _audit_log_default = True
 
-# What the bridge's description of an error carries when the error was the client's own, e.g. a timeout, rather than
+# What the bridge's description of an error contains when the error was the client's own, e.g. a timeout, rather than
 # an answer of the Kafka instances - an answer is kept with the rejection, so a caller can tell the two apart
 _local_error_marker = '(Local: '
 
@@ -303,7 +303,7 @@ class OutconnKafkaWrapper:
 # ################################################################################################################################
 
     def send_from_queue(self, cid:'str', request:'stranydict') -> 'SendOutcome':
-        """ Makes one attempt to deliver a message the queue holds.
+        """ Makes one attempt to deliver a message the queue contains.
         """
         out = self.send_once(request, cid)
         return out

@@ -98,7 +98,7 @@ def insert_audit_event(
         data = dumps(details)
 
     # .. the source depends on the connection's transport, and on whether this is
-    # .. the connection's own health check rather than the traffic it carries ..
+    # .. the connection's own health check rather than the traffic it transmits ..
     source = get_audit_source(wrapper.config['transport'], is_health_check)
 
     # .. now, write out the event.

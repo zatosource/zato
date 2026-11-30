@@ -63,7 +63,7 @@ search.terms = function(text) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Whether a field's name holds every term, no terms matching every field.
+// Whether a field's name contains every term, no terms matching every field.
 search.matches = function(fieldName, terms) {
 
     var nameLower = fieldName.toLowerCase();

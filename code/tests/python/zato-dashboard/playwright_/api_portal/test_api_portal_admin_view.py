@@ -11,8 +11,12 @@ import logging
 from http.client import OK
 from json import dumps, loads
 
-from api_portal_lib import portal_login, relay_invoke, spec_paths, wait_for_spec, \
-    Admin_Username, Path_Prestarted, Path_Typed, Typed_Expected_Response, Typed_Request
+# Zato
+from zato.common.crypto.api import CryptoManager
+from zato.common.test.playwright_pubsub import create_basic_auth
+
+from api_portal_lib import portal_login, edit_channel_by_name, relay_invoke, spec_paths, wait_for_spec, \
+    Admin_Username, Path_Prestarted, Path_Typed, Service_Typed, Typed_Expected_Response, Typed_Request
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -25,6 +29,8 @@ if 0:
 # ################################################################################################################################
 
 logger = logging.getLogger(__name__)
+
+_Test_Name_Prefix = 'test.openapi.adminview.' + CryptoManager.generate_hex_string(32) + '.'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -41,13 +47,22 @@ class TestAPIPortalAdminView:
         cover both a secured and an open endpoint.
         """
         page = logged_in_page
+        base_url = zato_dashboard['dashboard_url']
         portal_url = zato_dashboard['portal_url']
         password = zato_dashboard['password']
 
-        # Sign in to the portal with the environment's admin credentials ..
+        # Activate the typed channel and secure it with a definition other than the admin's ..
+        definition = create_basic_auth(page, base_url, _Test_Name_Prefix, 'typed')
+
+        _ = edit_channel_by_name(page, base_url, Service_Typed, {
+            'is_active': True,
+            'security': f'Basic Auth/{definition["name"]}',
+        })
+
+        # .. sign in to the portal with the environment's admin credentials ..
         portal_login(page, portal_url, Admin_Username, password)
 
-        # .. the admin document carries every active endpoint - the secured typed one
+        # .. the admin document contains every active endpoint - the secured typed one
         # and the open prestarted one alike ..
         def has_all_active_paths(spec:'anydict') -> 'bool':
             out = {Path_Typed, Path_Prestarted} <= spec_paths(spec)

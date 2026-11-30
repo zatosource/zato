@@ -13,11 +13,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # the server's own databases and received by a real SMTP receiver.
 
 # stdlib
-import os
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -26,6 +25,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, Off, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 from zato.common.hl7.mllp.reply import Rejection_Ack_Code
 from zato.common.test.client import AdminClient
 
@@ -236,15 +236,15 @@ def _send_through(client:'AdminClient', message:'str') -> 'anydict':
     deadline = time() + _wrapper_wait_timeout
 
     while True:
-        try:
-            out = _unwrap(client.invoke(LiveServer.mllp_send_service, payload))
-        except Exception:
-            if time() < deadline:
-                sleep(_wrapper_wait_step)
-                continue
-            raise
-        else:
+        out = _unwrap(client.invoke(LiveServer.mllp_send_service, payload))
+
+        if out['is_present']:
             return out
+
+        if time() >= deadline:
+            raise Exception(f'Connection `{_conn_name}` absent from the server after {_wrapper_wait_timeout}s')
+
+        sleep(_wrapper_wait_step)
 
 # ################################################################################################################################
 
@@ -279,7 +279,7 @@ def _get_acks_received() -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.MLLP_Outgoing).\
         where(event_table.c.object_name == _conn_name).\
         where(event_table.c.event_type == AuditEvent.Ack_Received).\
@@ -296,8 +296,7 @@ def _get_stored_explanations() -> 'anylist':
     """ Every explanation the live server stored for the connection, read off its own ODB - the proofs share the
     server, so this one reads the explanations of its own connection alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

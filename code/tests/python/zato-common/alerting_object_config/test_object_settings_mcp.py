@@ -11,7 +11,6 @@ from contextlib import contextmanager
 from datetime import datetime
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -20,8 +19,10 @@ from zato.common.alerting.object_config import alert_type_channels, alert_type_l
 from zato.common.alerting.object_settings import get_muted_rule_names, get_silence_expected_names, load_object_settings
 from zato.common.api import GENERIC
 from zato.common.json_internal import dumps
-from zato.common.odb.model import Base, GenericConn, HTTPSOAP
+from zato.common.odb.model import GenericConn, GenericConnDef, HTTPSOAP, SecurityBase, Service
+from zato.common.test.config_database import config_database_engine
 from zato.common.typing_ import cast_
+from zato.common.test.direct_sql.seed import seed_config_objects
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -58,25 +59,25 @@ _silence_rule_name = 'Gateway_Silent'
 
 @contextmanager
 def _session() -> 'sessiongen':
-    """ An in-memory SQLite database with the tables the settings are read from.
+    """ A new PostgreSQL database of its own with the tables the settings are read from.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
+        SecurityBase.__table__,
+        Service.__table__,
+        GenericConnDef.__table__,
         GenericConn.__table__,
         HTTPSOAP.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -92,7 +93,7 @@ def _add_gateway(session:'SASession', opaque:'stranydict') -> 'None':
     item.is_outconn = False
     item.opaque1 = dumps(opaque)
 
-    session.add(item)
+    seed_config_objects(session, [item])
     session.commit()
 
 # ################################################################################################################################

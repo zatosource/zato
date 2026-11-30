@@ -32,11 +32,11 @@ _all_ack_codes = _accepted_codes | _rejected_no_retry_codes | _rejected_retry_co
 # ################################################################################################################################
 # ################################################################################################################################
 
-# What an MSH segment carries when it does not say otherwise. A segment that named no encoding
+# What an MSH segment contains when it does not say otherwise. A segment that named no encoding
 # characters would leave the acknowledgment unreadable, so the standard ones stand in for them.
 Default_Encoding_Characters = '^~\\&'
 
-# How many bits a control id of our own is made of. MSH-10 holds twenty characters in the oldest
+# How many bits a control id of our own is made of. MSH-10 allows twenty characters in the oldest
 # version still in the field, and the sixteen hex characters these bits come to sit inside that.
 Control_Id_Bits = 64
 

@@ -13,9 +13,10 @@ from unittest.mock import MagicMock
 # Zato
 from zato.common.api import SEC_DEF_TYPE
 from zato.common.ext.bunch import Bunch
+from zato.common.test.expected_records import expected_records
 from zato.common.typing_ import cast_
 from zato.server.connection.http_soap import Unauthorized
-from zato.server.connection.http_soap.url_data import URLData
+from zato.server.connection.http_soap.url_data import logger as url_data_logger, URLData
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -127,7 +128,7 @@ def _make_apikey_definition(name:'str') -> 'Bunch':
 
 class SecretCarryingEditTestCase(TestCase):
     """ An edit of a definition whose secret does not travel with the edit itself, so it comes from
-    what the server holds already - and an edit for a name the server holds nothing under is one
+    what the server has already - and an edit for a name the server has nothing under is one
     the handler has to answer for rather than stop half way through.
     """
 
@@ -147,6 +148,7 @@ class SecretCarryingEditTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(url_data_logger.name)
     def test_an_edit_of_something_never_cached_is_refused(self) -> 'None':
         url_data = _make_url_data()
 
@@ -157,6 +159,7 @@ class SecretCarryingEditTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(url_data_logger.name)
     def test_an_edit_of_something_never_cached_leaves_the_rest_alone(self) -> 'None':
         url_data = _make_url_data()
 
@@ -187,7 +190,7 @@ class SecretCarryingEditTestCase(TestCase):
 
 class APIKeyEditTestCase(TestCase):
     """ An edit of an API key, which the edit service publishes with the header but without the key itself,
-    so the key comes from what the server holds already.
+    so the key comes from what the server has already.
     """
 
 # ################################################################################################################################
@@ -233,6 +236,7 @@ class APIKeyEditTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(url_data_logger.name)
     def test_an_edit_of_something_never_cached_is_refused(self) -> 'None':
         url_data = _make_url_data()
 
@@ -309,6 +313,7 @@ class InactiveDefinitionTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(url_data_logger.name)
     def test_a_key_deactivated_by_an_edit_is_refused(self) -> 'None':
         url_data = self._make_secured_url_data()
         self._edit(url_data, False)
@@ -342,6 +347,7 @@ class InactiveDefinitionTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(url_data_logger.name)
     def test_an_inactive_basic_auth_definition_is_refused(self) -> 'None':
         url_data = _make_url_data()
 

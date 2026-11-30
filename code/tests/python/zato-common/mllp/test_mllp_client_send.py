@@ -18,9 +18,8 @@ import pytest
 # Zato
 from zato.common.ext.bunch import Bunch
 from zato.common.hl7.exception import HL7Exception
-from zato.common.hl7.mllp.circuit_breaker import CircuitBreaker
 from zato.common.hl7.mllp.client import HL7MLLPClient
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 from zato.server.generic.api.outconn_hl7_mllp import _HL7MLLPConnection
 
 # ################################################################################################################################
@@ -98,7 +97,7 @@ class _ReceivingSystem:
     """
 
     def __init__(self, answer:'callable_') -> 'None':
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.frame = b''
         self._answer = answer
 
@@ -206,7 +205,7 @@ def _build_connection(port:'int') -> '_HL7MLLPConnection':
     config.tls_cert_path = ''
     config.tls_key_path = ''
 
-    out = _HL7MLLPConnection(config, None, CircuitBreaker())
+    out = _HL7MLLPConnection(config, None)
     return out
 
 # ################################################################################################################################
@@ -214,7 +213,7 @@ def _build_connection(port:'int') -> '_HL7MLLPConnection':
 
 class TestClientSend:
     """ One send through the client Zato's outgoing MLLP connections use - how long the acknowledgment is waited
-    for, what the result says of the acknowledgment and what the wire carries.
+    for, what the result says of the acknowledgment and what the wire transmits.
     """
 
     def test_an_acknowledgment_arriving_in_pieces_is_held_to_one_deadline(self) -> 'None':
@@ -324,7 +323,7 @@ class TestClientSend:
 
         assert result.is_accepted
 
-        # The log carries the message as framed and the acknowledgment with its framing removed
+        # The log contains the message as framed and the acknowledgment with its framing removed
         ack = _build_ack(receiving_system.frame, 'AA')
         ack_body = ack[len(_Start_Sequence):-len(_End_Sequence)]
 

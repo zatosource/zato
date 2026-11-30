@@ -70,7 +70,7 @@ class NHIDetector(Detector):
 
     def validate(self, candidate:'str') -> 'bool':
 
-        # The sixth character tells the formats apart - only the all-digit one carries a published checksum ..
+        # The sixth character tells the formats apart - only the all-digit one has a published checksum ..
         sixth = candidate[5]
         is_checksummed = sixth.isdigit()
 

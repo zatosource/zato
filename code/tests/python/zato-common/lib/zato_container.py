@@ -11,6 +11,10 @@ import os
 import subprocess
 import time
 
+# Zato
+from zato.common.test.progress import report, WaitProgress
+from zato_links.finder import get_link_directories
+
 # local
 from local_docker import run_command
 
@@ -18,7 +22,7 @@ from local_docker import run_command
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import strlist, strstrdict
+    from zato.common.typing_ import strlist, strstrdict, strtuple
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -71,6 +75,9 @@ def get_docker_repository_directory() -> 'str':
 def build_image() -> 'None':
     """ Builds the image, which takes only as long as the layers that changed since the previous build.
     """
+    report(f'Building the image {Image_Name}')
+    start_time = time.monotonic()
+
     _ = run_command([
         'docker', 'build', '--quiet',
         '--tag', Image_Name,
@@ -80,18 +87,22 @@ def build_image() -> 'None':
         _image_directory,
     ], _build_timeout)
 
+    elapsed = time.monotonic() - start_time
+    report(f'The image {Image_Name} was built in {elapsed:.1f} s')
+
 # ################################################################################################################################
 
 def remove_container(container_name:'str') -> 'None':
     """ Removes the container with all its processes, if it exists.
     """
-    _ = subprocess.run(['docker', 'rm', '--force', container_name], capture_output=True, text=True)
+    _ = subprocess.run(['docker', 'rm', '--force', '--volumes', container_name], capture_output=True, text=True)
 
 # ################################################################################################################################
 
-def start_container(container_name:'str', mounts:'strstrdict') -> 'None':
+def start_container(container_name:'str', mounts:'strstrdict', run_options:'strtuple'=()) -> 'None':
     """ Starts a container that runs the repository through the Docker repository's entrypoint,
-    with each host directory of the mounts mapped to the container directory that it names.
+    with each host directory of the mounts mapped to the container directory that it names,
+    and with the options of docker run that the caller adds, such as the limits of the container.
     """
     docker_repository_directory = get_docker_repository_directory()
 
@@ -105,6 +116,12 @@ def start_container(container_name:'str', mounts:'strstrdict') -> 'None':
         '--volume', f'{Repository_Directory}:{Repository_Directory}:ro',
     ]
 
+    # Each linked repository is mounted at its own path, which the links of the repository point to
+    link_directories = get_link_directories()
+
+    for link_directory in link_directories:
+        command.extend(['--volume', f'{link_directory}:{link_directory}:ro'])
+
     for file_name, container_path in _docker_repository_files.items():
         host_path = os.path.join(docker_repository_directory, file_name)
         command.extend(['--volume', f'{host_path}:{container_path}:ro'])
@@ -112,8 +129,11 @@ def start_container(container_name:'str', mounts:'strstrdict') -> 'None':
     for host_directory, container_directory in mounts.items():
         command.extend(['--mount', f'type=bind,source={host_directory},target={container_directory}'])
 
+    command.extend(run_options)
+
     command.append(Image_Name)
 
+    report(f'Starting container {container_name} from {Image_Name}')
     _ = run_command(command)
 
 # ################################################################################################################################
@@ -123,6 +143,7 @@ def wait_until_started(container_name:'str') -> 'None':
     and fails with the container's output if the container stops or the time runs out.
     """
     deadline = time.monotonic() + Start_Timeout
+    progress = WaitProgress(f'container {container_name} to start every component')
 
     while True:
         result = subprocess.run(['docker', 'logs', container_name], capture_output=True, text=True)
@@ -130,6 +151,7 @@ def wait_until_started(container_name:'str') -> 'None':
 
         # Stop as soon as the entrypoint is done ..
         if _ready_text in output:
+            progress.finish(f'Container {container_name} started every component')
             return
 
         # .. or fail if the container is gone ..
@@ -141,6 +163,7 @@ def wait_until_started(container_name:'str') -> 'None':
         if time.monotonic() >= deadline:
             raise Exception(f'Container `{container_name}` did not start within {Start_Timeout}s, output:\n{output}')
 
+        progress.update()
         time.sleep(_start_poll_interval)
 
 # ################################################################################################################################

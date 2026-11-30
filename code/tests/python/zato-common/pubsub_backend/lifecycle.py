@@ -14,6 +14,7 @@ from time import sleep
 # Zato
 from common import delete_all_rows, get_delivery_rows, get_message_rows
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.pubsub.sql.config import ModuleCtx
 
 # ################################################################################################################################
@@ -78,7 +79,7 @@ def _run_publish_fetch_ack_flow(backend:'SQLPubSubBackend') -> 'None':
     # .. non-string payloads were serialized to JSON on publish ..
     assert messages[1]['data'] == json.dumps(dict_data)
 
-    # .. every message carries the full metadata set ..
+    # .. every message has the full metadata set ..
     high_priority = messages[0]
 
     assert high_priority['topic_name'] == _topic
@@ -212,7 +213,7 @@ def _run_fetch_limits_flow(backend:'SQLPubSubBackend') -> 'None':
 # ################################################################################################################################
 
 def _run_rest_formatting_flow(backend:'SQLPubSubBackend') -> 'None':
-    """ The REST pull leases the messages it hands over, and the formatting parses JSON payloads
+    """ The REST pull leases the messages it hands over, and the formatting keeps the stored payload text
     and fills in the meta envelope.
     """
     delete_all_rows()
@@ -228,8 +229,8 @@ def _run_rest_formatting_flow(backend:'SQLPubSubBackend') -> 'None':
     assert len(formatted) == 1
     entry = formatted[0]
 
-    # JSON payloads come back parsed ..
-    assert entry['data'] == dict_data
+    # The payload is the text that the database stored ..
+    assert entry['data'] == json.dumps(dict_data)
 
     # .. with the meta envelope fully filled in ..
     meta = entry['meta']
@@ -305,7 +306,7 @@ def run_lifecycle_scenario() -> 'None':
     """ The message lifecycle every backend must support - publish, fetch, acknowledge,
     expiration, fetch limits, the REST formatting and pull leases.
     """
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
 
     _run_publish_fetch_ack_flow(backend)
     _run_expiration_flow(backend)

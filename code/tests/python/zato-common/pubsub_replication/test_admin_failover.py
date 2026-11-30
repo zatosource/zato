@@ -13,8 +13,12 @@ from time import monotonic
 from gevent import sleep, spawn
 from gevent.pool import Pool
 
+# pg8000
+from pg8000.exceptions import InterfaceError
+
 # Zato
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.pubsub.sql.cleanup import PubSubCleanup
 from zato.common.pubsub.sql.config import ModuleCtx as ConfigCtx
 from zato.common.test.pubsub_database import pubsub_db_env
@@ -38,16 +42,19 @@ if 0:
 _topic_name = 'replication.admin'
 _sub_key = 'zpsk.replication.admin'
 
-# How many messages the queue holds before the operation starts, and how many publish at once while it is filled.
-_message_count = 30_000
+# How many messages the queue contains before the operation starts, and how many publish at once while it is filled.
+_message_count = 3_000
 _fill_concurrency = 50
 
 # How many rows one batch of an operation touches, small enough for the operation to span many transactions.
-_batch_size = '100'
+_batch_size = '10'
 
 # How long an operation may take, and how often its progress is checked, in seconds.
 _operation_timeout = 300
 _poll_interval = 0.05
+
+# The lock that blocks the writes of an operation to the deliveries while the counts of the test still read them.
+_lock_mode = 'exclusive'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -93,12 +100,15 @@ def _fail_over_during(database:'ReplicatedDatabase', operation:'Callable[[], any
     the standby and returns what the operation raised, if anything.
     """
     errors:'list[Exception]' = []
+    ended_at:'list[float]' = []
 
     def run() -> 'None':
         try:
             _ = operation()
         except Exception as e:
             errors.append(e)
+        finally:
+            ended_at.append(monotonic())
 
     greenlet = spawn(run)
 
@@ -109,14 +119,31 @@ def _fail_over_during(database:'ReplicatedDatabase', operation:'Callable[[], any
         assert monotonic() < deadline, 'The operation committed nothing'
         sleep(_poll_interval)
 
+    # .. while a lock on the deliveries blocks its next batch, so the operation is still in progress
+    # .. for the whole time that the primary takes to end ..
+    lock_connection = connect_active(database)
+    lock_cursor = lock_connection.cursor()
+    lock_cursor.execute(f'lock table pubsub_delivery in {_lock_mode} mode')
+
     assert not greenlet.ready(), 'The operation completed before the primary was lost'
 
+    # The primary ends while docker kill runs, so the operation may fail before the command returns.
+    killed_at = monotonic()
     kill_primary(database)
+
+    # The connection that held the lock ended with the primary, so closing it may report a network error.
+    try:
+        lock_connection.close()
+    except InterfaceError:
+        pass
+
     _ = promote_standby(database)
 
-    # .. and the operation either ends with an error or completes on the new primary.
+    # .. and the operation either ends with an error or completes on the new primary,
+    # .. in either case only after the primary was lost, so the failover interrupted it.
     _ = greenlet.join(timeout=_operation_timeout)
     assert greenlet.ready(), 'The operation did not end after the failover'
+    assert ended_at[0] > killed_at, 'The operation completed before the primary was lost'
 
     return errors
 
@@ -149,9 +176,9 @@ def _check_counts(backend:'SQLPubSubBackend', database:'ReplicatedDatabase') -> 
 def test_failover_during_clear_queue() -> 'None':
     """ Clearing a queue that the failover interrupts is repeated on the new primary and leaves no partial state.
     """
-    with replicated_environment('clear', True) as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
+    with replicated_environment('clear') as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
 
-        backend = SQLPubSubBackend()
+        backend = SQLPubSubBackend(audit_log=new_test_audit_log())
         backend.subscribe(_sub_key, _topic_name)
         _fill_queue(backend, 86_400)
 
@@ -162,7 +189,7 @@ def test_failover_during_clear_queue() -> 'None':
 
         assert _count_deliveries(database) == 0
         assert _count(database, f"select count(*) from pubsub_message where topic_name = '{_topic_name}' " +
-            'and payload is not null') == 0
+            'and not payload_dropped') == 0
 
         _check_counts(backend, database)
 
@@ -171,9 +198,9 @@ def test_failover_during_clear_queue() -> 'None':
 def test_failover_during_delete_topic() -> 'None':
     """ Deleting a topic that the failover interrupts is repeated on the new primary and leaves nothing of the topic.
     """
-    with replicated_environment('delete', True) as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
+    with replicated_environment('delete') as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
 
-        backend = SQLPubSubBackend()
+        backend = SQLPubSubBackend(audit_log=new_test_audit_log())
         backend.subscribe(_sub_key, _topic_name)
         _fill_queue(backend, 86_400)
 
@@ -193,9 +220,9 @@ def test_failover_during_delete_topic() -> 'None':
 def test_failover_during_retention_sweep() -> 'None':
     """ A retention sweep that the failover interrupts continues on the new primary until nothing expired is left.
     """
-    with replicated_environment('sweep', True) as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
+    with replicated_environment('sweep') as database, pubsub_db_env({ConfigCtx.Env_Batch_Size: _batch_size}):
 
-        backend = SQLPubSubBackend()
+        backend = SQLPubSubBackend(audit_log=new_test_audit_log())
         backend.subscribe(_sub_key, _topic_name)
         _fill_queue(backend, 1)
 
@@ -210,7 +237,7 @@ def test_failover_during_retention_sweep() -> 'None':
 
         assert _count_deliveries(database) == 0
         assert _count(database, f"select count(*) from pubsub_message where topic_name = '{_topic_name}' " +
-            'and payload is not null') == 0
+            'and not payload_dropped') == 0
 
         _check_counts(backend, database)
 

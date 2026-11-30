@@ -17,7 +17,6 @@ from zato.common.util.open_ import open_r
 
 # SQLAlchemy
 from sqlalchemy.orm import sessionmaker, scoped_session
-from sqlalchemy import create_engine
 
 # YAML
 import yaml
@@ -26,10 +25,11 @@ import yaml
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, strlist
 
     # Add dummy assignments to satisfy type checkers
     any_ = any_
+    strlist = strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -37,8 +37,7 @@ if 0:
 # These are placeholders that the 'zato start' command overwrites through the star import below.
 log_config:'any_' = None
 config_dir:'any_' = None
-DATABASES:'any_' = None
-db_type:'any_' = None
+DATABASES:'any_' = {}
 
 # Zato Django plugin configuration
 ZATO_URL = os.environ.get('ZATO_URL', 'http://localhost:17010/zato/api/invoke/django/{}')
@@ -48,8 +47,9 @@ ZATO_PASSWORD = os.environ.get('Zato_Django_Password') or os.environ.get('Zato_P
 # Zato
 from zato.common.api import TRACE1
 from zato.common.crypto.api import CryptoManager
-from zato.common.settings_db import SettingsDB
+from zato.common.db_env.database import new_odb_engine
 from zato.common.util.eval_ import as_bool
+from zato.common.webapp.dashboard_db import Django_Engine, get_django_database
 # Star import is how these settings are pulled into Django's settings module.
 from zato.admin.zato_settings import * # noqa: F403
 
@@ -87,6 +87,11 @@ if log_config:
         try:
             logging_config = yaml.load(f, yaml.FullLoader)
             logging_config = apply_logging_env_overrides(logging_config)
+
+            # Django creates django.request before the settings are read, and a disabled logger stays disabled
+            # through Django's own configuration, which would drop the traceback of every request that fails.
+            logging_config['disable_existing_loggers'] = False
+
             logging.config.dictConfig(logging_config)
         except ValueError:
             # This will be raised by 'zato quickstart' but we can ignore it
@@ -101,10 +106,13 @@ attach_service_context_filter()
 
 # Session timeout
 if _session_timeout := os.environ.get(_session_timeout_env_key):
-    SESSION_COOKIE_AGE = int(_session_timeout)
+    _session_cookie_age = int(_session_timeout)
 else:
-    SESSION_COOKIE_AGE = _session_timeout_default
+    _session_cookie_age = _session_timeout_default
 
+SESSION_COOKIE_AGE = _session_cookie_age
+
+SESSION_ENGINE = 'zato.admin.web.session_store'
 SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
@@ -120,23 +128,25 @@ USE_I18N = True
 
 # Debug mode is off unless explicitly requested.
 if _debug := os.environ.get(_debug_env_key):
-    DEBUG = as_bool(_debug)
+    _is_debug = as_bool(_debug)
 else:
-    DEBUG = False
+    _is_debug = False
+
+DEBUG = _is_debug
 
 csrf_trusted_origins = os.environ.get(_csrf_env_key_dashboard)
 
 if not csrf_trusted_origins:
     csrf_trusted_origins = os.environ.get(_csrf_env_key_django)
 
-if csrf_trusted_origins:
+_csrf_trusted_origins:'strlist' = []
 
-    CSRF_TRUSTED_ORIGINS = []
+if csrf_trusted_origins:
 
     for origin in csrf_trusted_origins.split(','):
         origin = origin.strip()
         if origin:
-            CSRF_TRUSTED_ORIGINS.append(origin)
+            _csrf_trusted_origins.append(origin)
 
 else:
     ssl_subject = os.environ.get('Zato_SSL_Subject', _default_ssl_subject)
@@ -154,10 +164,10 @@ else:
     dashboard_port = os.environ.get('Zato_Port_Dashboard', _default_dashboard_port)
     dashboard_ssl_port = os.environ.get('Zato_Port_Dashboard_SSL', _default_dashboard_ssl_port)
 
-    CSRF_TRUSTED_ORIGINS = [
-        f'http://{common_name}:{dashboard_port}',
-        f'https://{common_name}:{dashboard_ssl_port}'
-    ]
+    _csrf_trusted_origins.append(f'http://{common_name}:{dashboard_port}')
+    _csrf_trusted_origins.append(f'https://{common_name}:{dashboard_ssl_port}')
+
+CSRF_TRUSTED_ORIGINS = _csrf_trusted_origins
 
 # The host names under which the shared HTTPS port serves the Dashboard are trusted as well
 for dashboard_host_name in get_dashboard_host_names(dict(os.environ)):
@@ -167,12 +177,12 @@ APPEND_SLASH = True
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
-# Absolute path to the directory that holds media.
+# Absolute path to the directory that contains media.
 # Example: '/home/media/media.lawrence.com/'
 MEDIA_ROOT = os.path.join(os.path.dirname(__file__), 'static')
 
-# Where the shared UI assets from zato-common live - the rule editor component among them -
-# served under /shared-ui/ so web-admin and the rule engine dashboard load one codebase
+# Where the shared UI assets from zato-common live, the rule editor component among them,
+# served under /shared-ui/
 import zato.common.webapp.ui as _webapp_ui
 SHARED_UI_ROOT = os.path.join(os.path.dirname(_webapp_ui.__file__), 'static')
 
@@ -257,48 +267,29 @@ AUTHENTICATION_BACKENDS = (
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/'
 
-# The values below, e.g. db_type and DATABASES, are injected by the 'zato start' command,
-# which reads them from the web-admin.conf file.
+# DATABASES is injected by the 'zato start' command, which reads the configuration from the web-admin.conf file.
+# The Django tables of the Dashboard reside in its own SQLite database in its configuration directory.
 
 if DATABASES:
 
-    db_data = DATABASES['default']
-    db_data['ENGINE'] = 'django.db.backends.sqlite3'
-    db_data['db_type'] = db_type
+    DATABASES['default'] = get_django_database(config_dir)
 
-    DATABASE_ENGINE  = db_data['ENGINE']
-    DATABASE_NAME    = db_data['NAME']
-    DATABASE_OPTIONS = db_data.get('OPTIONS')
-
-    # SQLAlchemy setup for web admin's database.
+    # SQLAlchemy setup for the configuration database
     SASession = scoped_session(sessionmaker())
 
-    engine = create_engine(f'sqlite:///{DATABASE_NAME}')
+    engine = new_odb_engine()
     SASession.configure(bind=engine)
-
-    # Settings DB
-    _settings_db_path = os.path.join(config_dir, 'config', 'repo', 'settings.db')
-    _settings_db_session = scoped_session(sessionmaker())
-    _settings_db_engine = create_engine(f'sqlite:///{_settings_db_path}')
-    _settings_db_session.configure(bind=_settings_db_engine)
-
-    settings_db = SettingsDB(_settings_db_path, _settings_db_session)
 
 else:
     ADMIN_INVOKE_NAME     = _standalone_value
     ADMIN_INVOKE_PASSWORD = _standalone_value
-    DATABASES             = {}
 
     DATABASES['default'] = {}
-    DATABASES['default']['ENGINE'] = 'django.db.backends.sqlite3'
+    DATABASES['default']['ENGINE'] = Django_Engine
 
     os.environ['DJANGO_SETTINGS_MODULE'] = 'zato.admin.settings'
 
-    DATABASE_ENGINE = DATABASES['default']['ENGINE']
-    DATABASE_NAME   = _standalone_value
-    SECRET_KEY      = CryptoManager.generate_secret(as_str=True)
-
-    settings_db = None
+    SECRET_KEY = CryptoManager.generate_secret(as_str=True)
 
 # ################################################################################################################################
 # ################################################################################################################################

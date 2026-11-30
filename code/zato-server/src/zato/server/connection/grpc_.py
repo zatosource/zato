@@ -22,13 +22,13 @@ from google.protobuf.message_factory import GetMessageClass
 from zato.common.api import SEC_DEF_TYPE
 from zato.common.exception import BadRequest, Conflict, Forbidden, InternalServerError, NotFound, ServiceUnavailable, \
     TooManyRequests, Unauthorized
+from zato.server.connection.grpc_facade import GRPCFacade as GRPCFacade
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, stranydict
-    from zato.server.base.config_manager import ConfigManager
+    from zato.common.typing_ import any_, stranydict
     from zato.server.base.parallel import ParallelServer
     from zato.server.generic.api.outconn_grpc import OutconnGRPCWrapper
 
@@ -61,13 +61,13 @@ def exception_from_rpc_error(error:'grpc.RpcError', cid:'str') -> 'Exception':
     """ Turns a gRPC error into the matching Zato exception, keyed on the error's status code.
     """
 
-    # A failed call is also a grpc.Call, which is what carries the code and the details.
+    # A failed call is also a grpc.Call, which is what contains the code and the details.
     code = error.code()       # type: ignore
     details = error.details() # type: ignore
 
     message = f'gRPC error {code.name} -> {details}'
 
-    # Authentication errors carry a challenge, hence the dedicated branch ..
+    # Authentication errors include a challenge, hence the dedicated branch ..
     if code is StatusCode.UNAUTHENTICATED:
         out = Unauthorized(cid, message, _auth_challenge)
 
@@ -255,32 +255,6 @@ class GRPCInvoker:
 
     def __getattr__(self, method_name:'str') -> '_GRPCMethodProxy':
         out = _GRPCMethodProxy(self._wrapper, method_name, self._cid)
-        return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class GRPCFacade:
-    """ Provides dict-like access to gRPC outgoing connections from services via self.grpc.
-    """
-    cid: 'str'
-    _outconn_grpc: 'anydict'
-
-    def init(self, cid:'str', config_manager:'ConfigManager') -> 'None':
-        self.cid = cid
-        self._outconn_grpc = config_manager.outconn_grpc
-
-# ################################################################################################################################
-
-    def __getitem__(self, name:'str') -> 'GRPCInvoker':
-
-        # This will raise a KeyError if there is no such connection
-        item = self._outconn_grpc[name]
-
-        # The wrapper holds the underlying channel and stub
-        wrapper = item['conn']
-
-        out = GRPCInvoker(wrapper, self.cid)
         return out
 
 # ################################################################################################################################

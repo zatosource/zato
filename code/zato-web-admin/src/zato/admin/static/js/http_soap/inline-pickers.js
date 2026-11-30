@@ -19,7 +19,7 @@ $.fn.zato.http_soap.inline.build_menu_button = function(label) {
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// The filter and the single-pick list every choice panel holds. Each visible row stands
+// The filter and the single-pick list every choice panel contains. Each visible row stands
 // for one option, the picked one wearing the dot, and clicking any of them answers the panel.
 $.fn.zato.http_soap.inline._build_pick_body = function(content, options, current, filter_placeholder, on_pick) {
 
@@ -438,7 +438,7 @@ $.fn.zato.http_soap.inline.init_security_menus = function() {
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// The filter and the two zones the groups panel holds, the same markup the channel's
+// The filter and the two zones the groups panel contains, the same markup the channel's
 // own edit form renders - the badge picker wires itself up to the ids derived from
 // the action, so the panel only has to put them on the page.
 $.fn.zato.http_soap.inline._build_groups_body = function(content) {
@@ -466,7 +466,7 @@ $.fn.zato.http_soap.inline._build_groups_body = function(content) {
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// The ids of the groups the assigned zone holds, sorted so two reads compare as one
+// The ids of the groups the assigned zone contains, sorted so two reads compare as one
 $.fn.zato.http_soap.inline._read_groups = function() {
 
     var inline = $.fn.zato.http_soap.inline;
@@ -480,7 +480,7 @@ $.fn.zato.http_soap.inline._read_groups = function() {
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // What the whole security cell of a channel now says of itself - the definition's
-// name, the groups beneath it, or the invitation when the row holds neither
+// name, the groups beneath it, or the invitation when the row has neither
 $.fn.zato.http_soap.inline.write_channel_security_cell = function(link, saved) {
 
     var inline = $.fn.zato.http_soap.inline;
@@ -621,7 +621,7 @@ $.fn.zato.http_soap.inline._open_security_menu = function(link, items) {
 
         inline._build_groups_body(holder);
 
-        // The list already says which of the groups the channel holds
+        // The list already says which of the groups the channel has
         $.fn.zato.badge_picker.init(inline.config.groups_element_action, items, {
             is_assigned: function(item) {
                 return item.is_assigned;

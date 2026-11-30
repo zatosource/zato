@@ -80,7 +80,7 @@
 // The element contract - ids derived from idPrefix, all required:
 //
 //      #<idPrefix>              - the card, also the help badge's div
-//      #<idPrefix>-steps        - the step strip, tabs carry .wizard-step
+//      #<idPrefix>-steps        - the step strip, tabs have .wizard-step
 //                                 and a data-step attribute
 //      #<idPrefix>-step-body-N  - one body per step, N counted from 0
 //      #<idPrefix>-name-badge   - the header badge mirroring the name
@@ -765,7 +765,7 @@ kit.core.setup = function(wizard, config) {
     // What the shared validator is pointed at, it asking every required field it finds
     // inside. A create is one walk ending in one save, so the whole form answers for it -
     // an edit is a page per step, each saved from where it is, so only the step on screen
-    // is asked and a field another step holds is left to the save made there.
+    // is asked and a field of another step is left to the save made there.
     wizard._requiredScope = function() {
 
         if(wizard.state.isEdit) {
@@ -812,7 +812,7 @@ kit.core.setup = function(wizard, config) {
     // pointed at the saved row so that page highlights it.
     wizard._redirectAfterSave = function(savedId) {
 
-        // A list URL that carries a query string of its own takes the highlight as one more parameter ..
+        // A list URL that has a query string of its own takes the highlight as one more parameter ..
         var hasQueryString = wizard.state.listUrl.indexOf('?') !== -1;
         var separator = hasQueryString ? '&' : '?';
 

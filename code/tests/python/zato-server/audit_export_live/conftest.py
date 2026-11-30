@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import sys
 import tempfile
+from functools import partial
 
 _this_directory = os.path.dirname(__file__)
 
@@ -23,12 +24,13 @@ import pytest  # noqa: E402
 # Zato
 from zato.common.audit_log.export.config import ModuleCtx as ExportCtx  # noqa: E402
 from zato.common.crypto.api import CryptoManager  # noqa: E402
+from zato.common.test.reservation import reserve_container_name  # noqa: E402
 from zato.common.util.mcp_oauth import Server_Address_Env_Key  # noqa: E402
 
 # Live environment
 from live_environment.parts import Parts, tear_down  # noqa: E402
 from live_environment.quickstart import Host, ZatoEnvironment  # noqa: E402
-from live_otel.containers import remove_container, start_collector  # noqa: E402
+from live_otel.containers import remove_container, start_collector, ModuleCtx as OTelCtx  # noqa: E402
 
 # Zato - test helpers
 import keycloak_  # noqa: E402
@@ -159,8 +161,12 @@ def audit_export_live() -> 'iterator_':
     try:
         keycloak_.ensure_keycloak()
 
-        collector = start_collector()
-        parts.add('OpenTelemetry Collector', remove_container)
+        container = reserve_container_name(OTelCtx.Container_Prefix)
+        parts.add('OpenTelemetry Collector container name', container.release)
+
+        collector = start_collector(container.name)
+        remove_collector = partial(remove_container, container.name)
+        parts.add('OpenTelemetry Collector', remove_collector)
 
         directory = tempfile.mkdtemp(prefix='zato_audit_export_live_')
         zato = ZatoEnvironment(directory, password_prefix='test.audit.export')
@@ -190,7 +196,7 @@ def audit_export_live() -> 'iterator_':
             rest_url=server_address + ModuleCtx.REST_Channel_Path,
             rest_payload_url=server_address + ModuleCtx.REST_Payload_Channel_Path,
             api_key=api_key,
-            audit_db_path=zato.audit_db_path,
+            database_env=zato.database_env,
             server_log_path=os.path.join(zato.server_directory, 'logs', 'server.log'),
         )
         yield out

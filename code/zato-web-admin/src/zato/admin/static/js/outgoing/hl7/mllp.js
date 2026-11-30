@@ -2,7 +2,7 @@
 // HL7 MLLP outgoing connections - the list page.
 //
 // Creating and editing a connection happen in the wizard, on a page of its
-// own, so this file only holds what the table itself needs. The per-field
+// own, so this file contains only what the table itself needs. The per-field
 // help texts the wizard also uses live in mllp-descriptions.js.
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -30,7 +30,7 @@ $.fn.zato.outgoing.hl7.mllp.config = {
     pendingUrl: '/zato/outgoing/hl7/mllp/pending/{0}/',
     deleteSuccess: 'HL7 MLLP outgoing connection `{0}` deleted',
     deleteConfirm: 'Are you sure you want to delete HL7 MLLP outgoing connection `{0}`?',
-    deleteConfirmPending: ' Its queue holds {0} and its DLQ {1}, all of which are deleted with it.',
+    deleteConfirmPending: ' Its queue has {0} and its DLQ {1}, all of which are deleted with it.',
     messageOne: '1 message',
     messageMany: '{0} messages'
 };

@@ -4,7 +4,7 @@
 // payload, entirely in the browser. Evaluation order is defined:
 // top-level rows in list order, then scopes in list order with their
 // child rows per element, conditions always before expressions.
-// Errors never wipe anything - each failing row carries its own error
+// Errors never wipe anything - each failing row has its own error
 // with the input it saw, and every other row still evaluates.
 
 (function($) {

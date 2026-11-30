@@ -85,8 +85,6 @@ $.namespace('zato.cloud.microsoft_power_automate');
 $.namespace('zato.cloud.salesforce');
 $.namespace('zato.common');
 $.namespace('zato.common.security');
-$.namespace('zato.config_db');
-$.namespace('zato.config_db.sql');
 $.namespace('zato.config_files');
 $.namespace('zato.config_files.combo');
 $.namespace('zato.config_files.convert');
@@ -448,7 +446,7 @@ $.fn.zato.data_table.center_column_names = [
 
 // Applies inline centering to each column from center_column_names. It runs on page load
 // and again after a row is created or edited, because rows built in JavaScript
-// would otherwise lack the inline style that the initially rendered rows carry.
+// would otherwise lack the inline style that the initially rendered rows have.
 $.fn.zato.data_table.center_columns = function() {
 
     var table = $('#data-table');
@@ -457,7 +455,7 @@ $.fn.zato.data_table.center_columns = function() {
     header_row.find('th').each(function(col_index) {
         var header_cell = $(this);
 
-        // Sortable headers carry their name in a link, the others in the cell itself
+        // Sortable headers have their name in a link, the others in the cell itself
         var header_link = header_cell.find('a');
         var header_text = (header_link.length ? header_link : header_cell).text().trim();
 
@@ -504,7 +502,7 @@ $.fn.zato.data_table.set_dialog_title = function(div, title) {
 
 $.fn.zato.data_table.row_updated = function(id) {
 
-    // Only one row carries the highlight at a time - marking this row takes it away
+    // Only one row has the highlight at a time - marking this row takes it away
     // from whichever row was highlighted before.
     $('#data-table tr.updated').removeClass('updated');
 
@@ -563,7 +561,7 @@ $.fn.zato.data_table.parse = function() {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// A tablesorter textExtraction function - cells that carry a data-sort-value attribute
+// A tablesorter textExtraction function - cells that have a data-sort-value attribute
 // sort by that value instead of their visible text, e.g. "time ago" cells sort by their numeric age.
 $.fn.zato.data_table.text_extraction = function(node) {
     var sort_value = node.getAttribute('data-sort-value');
@@ -1041,7 +1039,7 @@ $.fn.zato.data_table.edit = function(action, title, id, remove_multirow) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// Opens the page's create form when the URL carries create=1, e.g. when another page
+// Opens the page's create form when the URL contains create=1, e.g. when another page
 // links here so that a missing definition can be created right away.
 $.fn.zato.data_table.maybe_open_create_form = function(create_func) {
 
@@ -1551,7 +1549,7 @@ $.fn.zato.new_remove_icon_config = {
     stroke_width: '2.5'
 };
 
-// Builds the icon a remove badge carries. Callers used to write a lowercase x, which is a letter
+// Builds the icon a remove badge shows. Callers used to write a lowercase x, which is a letter
 // standing in for a pictogram - the stylesheet even carried a bottom padding to correct for where
 // that letter's ink sits inside its em box. The icon is lucide's own x, built as elements rather
 // than fetched, so a screen that has no lucide script of its own still gets it.
@@ -2705,7 +2703,7 @@ $.fn.zato.time_ago.update_cell = function(cell, iso_utc, duration_ms) {
 
         new_text = $.fn.zato.time_ago.humanize(age_seconds);
 
-        // A cell may carry a title and an age label of its own, e.g. when columns of two kinds share one page.
+        // A cell may have a title and an age label of its own, e.g. when columns of two kinds share one page.
         var title = cell.attr('data-time-ago-title');
         if(!title) {
             title = config.tooltip_title;
@@ -2855,7 +2853,7 @@ $.fn.zato.time_ago.mark_just_run = function(id) {
 
 $.fn.zato.time_ago.init = function(container_selector) {
 
-    // The column header carries one shared indicator slot for all the cells below it - the countdown
+    // The column header has one shared indicator slot for all the cells below it - the countdown
     // and the spinner live in that one slot and swap places, so the spinner shows up exactly
     // where the countdown text was, never next to it ..
     var config = $.fn.zato.time_ago.config;
@@ -3341,10 +3339,10 @@ $.fn.zato.inline_edit.submit = function(opts) {
         }
     }
 
-    // .. and make sure every select carries the row's actual value. A select resets
+    // .. and make sure every select has the row's actual value. A select resets
     // to its first option when populate hands it a value missing from its choices,
     // e.g. internal zato.* services are never on the service list - such values get
-    // a temporary option injected so the request carries what the row really uses ..
+    // a temporary option injected so the request contains what the row really uses ..
     form.find('option.zato-inline-edit-injected').remove();
     form.find('select').each(function() {
         var select = $(this);
@@ -3357,7 +3355,7 @@ $.fn.zato.inline_edit.submit = function(opts) {
 
         var field_name = select_name.substring(name_prefix.length);
 
-        // Overridden fields already carry the value this action wants.
+        // Overridden fields already have the value this action wants.
         if(field_name in opts.overrides) {
             return;
         }
@@ -3465,7 +3463,7 @@ $.fn.zato.inline_edit.toggle_active = function(id, link_elem, opts) {
 //   title          - the header text, which is also the drag handle
 //   rows           - a list of {name, label, value} - one field per entry,
 //                    the label above an input prefilled with value. A row may
-//                    also carry unique: {entity_type, attr_name, filter} - its
+//                    also have unique: {entity_type, attr_name, filter} - its
 //                    input then validates live through the shared uniqueness
 //                    check, with the checkmark the full-page forms show
 //   input_type     - optional, the type of all the inputs, e.g. number, defaults to text
@@ -3502,7 +3500,7 @@ $.fn.zato.inline_edit.form_tippy = function(opts) {
         input_type = 'text';
     }
 
-    // .. the body holds one field per row, the label above its input,
+    // .. the body contains one field per row, the label above its input,
     // the same layout the micro-forms lay their pages out in ..
     var body = $('<div class="micro-form-body"></div>');
     container.append(body);
@@ -3530,7 +3528,7 @@ $.fn.zato.inline_edit.form_tippy = function(opts) {
         field.append(input);
 
         // A row checked for uniqueness validates as the reader types, with
-        // the same checkmark the full-page forms show. The id carries the
+        // the same checkmark the full-page forms show. The id contains the
         // edit- marker the shared validator recognizes edit fields by, and
         // the original value keeps the untouched field from reading as taken.
         if(row.unique) {
@@ -4409,14 +4407,14 @@ $.fn.zato.unique_taken_msg = 'Already taken';
 // Builds the POST payload for a uniqueness check of a single field.
 $.fn.zato.build_unique_check_data = function(entity_type, attr_name, value, filter) {
 
-    // The base payload always carries the entity, attribute and value being checked ..
+    // The base payload always contains the entity, attribute and value being checked ..
     var data = {
         'entity_type': entity_type,
         'attr_name': attr_name,
         'value': value
     };
 
-    // .. when the filter is a function, call it at check time so the payload carries
+    // .. when the filter is a function, call it at check time so the payload contains
     // .. the current values of related form fields ..
     if(typeof filter === 'function') {
         $.extend(data, filter());
@@ -4503,7 +4501,7 @@ $.fn.zato.render_unique_indicator = function(field, value, exists, attr_name, ta
     indicator.css('left', (field_left + input_padding_left + text_width + 7) + 'px');
 
     // The middle of the input itself, not of the wrapper - a wrapper that also
-    // holds the field's label, like the inline forms' rows, is taller than the
+    // contains the field's label, like the inline forms' rows, is taller than the
     // input and its own middle sits below it
     indicator.css('top', (field.position().top + field.outerHeight() / 2) + 'px');
 }
@@ -4544,24 +4542,27 @@ $.fn.zato.validate_unique = function(field_id, entity_type, attr_name, filter, o
         url = $.fn.zato.data_table.default_unique_check_url;
     }
 
-    var timer = null;
     var is_edit = field_id.indexOf('edit-') !== -1;
 
-    // Remember this field so the submit handler can re-check it synchronously on OK.
-    $.fn.zato.data_table._unique_checks[field_id] = {
+    // Remember this field so the submit handler can re-check it synchronously on OK
+    // and cancel the live check still waiting for its delay.
+    var check = {
         'entity_type': entity_type,
         'attr_name': attr_name,
         'filter': filter,
         'is_edit': is_edit,
-        'url': url
+        'url': url,
+        'timer': null
     };
+    $.fn.zato.data_table._unique_checks[field_id] = check;
 
     field.on('input', function() {
         field.siblings('.zato-unique-indicator').css('opacity', '0');
         setTimeout(function() { field.siblings('.zato-unique-indicator').remove(); }, 200);
 
-        if(timer) {
-            clearTimeout(timer);
+        if(check.timer) {
+            clearTimeout(check.timer);
+            check.timer = null;
         }
 
         var value = $.fn.zato.get_unique_check_value(field, is_edit);
@@ -4569,7 +4570,8 @@ $.fn.zato.validate_unique = function(field_id, entity_type, attr_name, filter, o
             return;
         }
 
-        timer = setTimeout(function() {
+        check.timer = setTimeout(function() {
+            check.timer = null;
 
             var data = $.fn.zato.build_unique_check_data(entity_type, attr_name, value, filter);
 
@@ -4619,6 +4621,13 @@ $.fn.zato.validate_unique_on_submit = function(form) {
 
         var check = $.fn.zato.data_table._unique_checks[field_id];
 
+        // The check below supersedes the live one still waiting for its delay ..
+        if(check.timer) {
+            clearTimeout(check.timer);
+            check.timer = null;
+        }
+
+        // .. and is the only one made for the value submitted.
         var value = $.fn.zato.get_unique_check_value(field, check.is_edit);
         if(!value) {
             continue;
@@ -4741,7 +4750,7 @@ $.fn.zato.validate_unique_on_submit = function(form) {
         $(container_selector).find('input[type="checkbox"]').each(function() {
             var $cb = $(this);
 
-            // The data-id attribute carries the server-side object id, which is what the server
+            // The data-id attribute contains the server-side object id, which is what the server
             // keys its own list by - the DOM element id is only a page-local artifact.
             var id = $cb.attr('data-id');
             var name_cell = $cb.closest('tr').find('a');

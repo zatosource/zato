@@ -14,9 +14,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import timedelta
 
-# SQLAlchemy
-from sqlalchemy import update
-
 # Zato
 from zato.common.alerting.engine import AlertDefaults, AlertTransports
 from zato.common.alerting.object_config import alert_type_mllp_outgoing, get_defaults as get_object_defaults, \
@@ -24,11 +21,13 @@ from zato.common.alerting.object_config import alert_type_mllp_outgoing, get_def
 from zato.common.alerting.seed.rules_mllp import mllp_channel_rules, mllp_outgoing_rules
 from zato.common.alerting.sweep import run_sweep
 from zato.common.api import Alerting
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditLog, AuditSource
+from zato.common.audit_log.api import AuditLog, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.hl7.audit import audit_ack_received, audit_message_sent, ACKStatus
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
 from zato.common.util.api import utcnow
+from zato.common.test.direct_sql.seed import SeedAuditLog
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -70,7 +69,7 @@ _addresses = ['ops@example.com']
 # The connection the settings route the explanations through
 _llm_name = 'ops.llm'
 
-# The message the sent rows carry as their body and what a remote system says when it rejects one
+# The message the sent rows have as their body and what a remote system says when it rejects one
 _message_text = 'MSH|^~\\&|ZATO|ZATO|LAB|LAB_SYSTEM|20260914||ORU^R01|MSG-1|P|2.5\rPID|||123'
 _reject_text = 'Unknown patient'
 
@@ -134,11 +133,15 @@ def _load_rules() -> 'rule_engine_rule_list':
 def _seed_message(audit_log:'AuditLog', engine:'Engine', now:'datetime', cid:'str', ack_code:'str', *,
     object_name:'str'=_conn_name, seconds_back:'int'=0, duration_ms:'int'=20) -> 'None':
     """ Stores the message sent and the acknowledgment received, or the timeout marker, that one message of an
-    outgoing connection leaves behind, moved back in time if asked to.
+    outgoing connection leaves behind, dated in the past if asked to.
     """
+    # A call in the past is seeded with its event time from the start
+    if seconds_back:
+        audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=seconds_back))
+
     attrs = {'msg_type': 'ORU^R01', 'mrn': '123', 'facility': 'ZATO'}
 
-    message_id = audit_message_sent(audit_log, object_name, _message_text, cid=cid, msg_id=cid, attrs=attrs,
+    _ = audit_message_sent(audit_log, object_name, _message_text, cid=cid, msg_id=cid, attrs=attrs,
         endpoint=_address)
 
     if ack_code in (ACKStatus.Timeout, ACKStatus.Application_Accept, ACKStatus.Commit_Accept):
@@ -146,18 +149,8 @@ def _seed_message(audit_log:'AuditLog', engine:'Engine', now:'datetime', cid:'st
     else:
         error_text = _reject_text
 
-    ack_id = audit_ack_received(audit_log, object_name, ack_code, cid=cid, msg_id=cid, duration_ms=duration_ms,
+    _ = audit_ack_received(audit_log, object_name, ack_code, cid=cid, msg_id=cid, duration_ms=duration_ms,
         error_text=error_text)
-
-    if seconds_back:
-        event_time = now - timedelta(seconds=seconds_back)
-
-        statement = update(event_table)
-        statement = statement.where(event_table.c.id.in_([message_id, ack_id]))
-        statement = statement.values(event_time=event_time)
-
-        with engine.begin() as connection:
-            _ = connection.execute(statement)
 
 # ################################################################################################################################
 
@@ -230,7 +223,7 @@ class TestNegativeAcks:
 
     def test_the_rules_default_codes_count_every_negative_ack(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Two rejects and one application error out of thirty-six messages - under the error rate's tenth,
@@ -253,7 +246,7 @@ class TestNegativeAcks:
 
     def test_the_connections_own_codes_stand_in_for_the_rules_default(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Three application errors and nothing else negative
@@ -281,7 +274,7 @@ class TestNegativeAcks:
 
     def test_three_rejects_fire_on_a_connection_naming_the_rejects(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_failures(audit_log, engine, now, 'rej', 3, 'AR')
@@ -299,7 +292,7 @@ class TestNegativeAcks:
 
     def test_the_connections_own_threshold_stands_in_for_the_rules_default(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_failures(audit_log, engine, now, 'thr', 1, 'AR')
@@ -320,7 +313,7 @@ class TestNegativeAcks:
 
     def test_the_acks_window_of_the_connection_applies_to_the_acks_alone(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Three rejects half an hour back - outside the rule's five minutes, inside the connection's own hour
@@ -342,7 +335,7 @@ class TestNegativeAcks:
 
     def test_the_connections_own_llm_connection_rides_in_the_outcome(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_failures(audit_log, engine, now, 'llm', 3, 'CR')
@@ -371,7 +364,7 @@ class TestConnectionFailures:
 
     def test_three_timeouts_are_connection_failures_and_not_negative_acks(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_failures(audit_log, engine, now, 'to', 3, ACKStatus.Timeout)
@@ -390,7 +383,7 @@ class TestConnectionFailures:
 
     def test_the_connections_own_threshold_and_window_apply_to_the_failures(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Two timeouts half an hour back - under the rule's three and outside its five minutes
@@ -415,7 +408,7 @@ class TestTheOtherRules:
 
     def test_a_connection_with_alerts_off_is_skipped_while_another_still_raises(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_failures(audit_log, engine, now, 'off-a', 5, 'AR')
@@ -436,7 +429,7 @@ class TestTheOtherRules:
 
     def test_a_streak_of_failures_is_a_connection_down(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_message(audit_log, engine, now, 'streak-0', 'AA')
@@ -453,7 +446,7 @@ class TestTheOtherRules:
 
     def test_slow_acknowledgments_are_slow_responses(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_message(audit_log, engine, now, 'slow-1', 'AA', duration_ms=6000)

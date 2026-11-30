@@ -14,6 +14,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from json import loads
 from logging import getLogger
 
 # SQLAlchemy
@@ -21,7 +22,9 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import FileTransfer
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditLog
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditLog
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.ext.bunch import Bunch
 from zato.common.file_transfer.api import Default_Verify_How
 from zato.common.typing_ import cast_
@@ -48,8 +51,11 @@ Connection_Name = 'test.smb.schedule'
 Schedule_Name = 'Daily results'
 Target_Service = 'my.results.handler'
 
-# The run's own cid, what the dispatch service would carry
+# The run's own cid, what the dispatch service would have
 Run_Cid = 'cid-schedule-run-1'
+
+# The logger of the dispatch service stub, which the schedule logs each failed delivery to
+Service_Logger_Name = 'test-file-transfer-schedule'
 
 # The directory the schedule polls, relative to the local base directory
 Directory = 'share/incoming'
@@ -60,6 +66,12 @@ File_Content = b'code,label\nA1,First\nA2,Second\n'
 
 # What the failing target service says
 Service_Error = 'The target system is down'
+
+# What the remote end says when a file cannot be acked
+Ack_Error = 'The remote end is unreachable'
+
+# What the remote end says when a claim cannot be released
+Release_Error = 'The remote end is unreachable during the release'
 
 # How many bytes at a time the local client reads a file in, small enough for a test file to take several chunks
 Read_Chunk_Size = 7
@@ -148,9 +160,70 @@ class ClaimRefusingClient(LocalDirectoryClient):
 
 # ################################################################################################################################
 
+class ClaimObservingClient(LocalDirectoryClient):
+    """ A directory that reads the committed data of the run's row at the moment a file is renamed to its claim name.
+    """
+
+    def __init__(self, base_dir:'str') -> 'None':
+        super().__init__(base_dir)
+        self.data_at_claim:'anylist' = []
+
+    def rename(self, from_path:'str', to_path:'str') -> 'None':
+
+        if to_path.endswith(_scheduler.Claim_Suffix):
+            for event in get_events():
+                if event['event_type'] == AuditEvent.Run_Completed:
+                    data = loads(event['data'])
+                    self.data_at_claim.append(data)
+
+        super().rename(from_path, to_path)
+
+# ################################################################################################################################
+
+class ReleaseRefusingClient(LocalDirectoryClient):
+    """ A directory whose remote end becomes unreachable while a claimed file is renamed back to its original name -
+    the first such rename fails, and every later one succeeds.
+    """
+
+    def __init__(self, base_dir:'str') -> 'None':
+        super().__init__(base_dir)
+        self.is_reachable = False
+
+    def rename(self, from_path:'str', to_path:'str') -> 'None':
+
+        is_release = from_path.endswith(_scheduler.Claim_Suffix)
+
+        if is_release:
+            if not self.is_reachable:
+                self.is_reachable = True
+                raise Exception(Release_Error)
+
+        super().rename(from_path, to_path)
+
+# ################################################################################################################################
+
+class AckRefusingClient(LocalDirectoryClient):
+    """ A directory whose remote end becomes unreachable after a file is delivered and before it is acked -
+    the first creation of a directory fails, and every later one succeeds.
+    """
+
+    def __init__(self, base_dir:'str') -> 'None':
+        super().__init__(base_dir)
+        self.is_reachable = False
+
+    def makedirs(self, remote_path:'str', exist_ok:'bool') -> 'None':
+
+        if not self.is_reachable:
+            self.is_reachable = True
+            raise Exception(Ack_Error)
+
+        super().makedirs(remote_path, exist_ok)
+
+# ################################################################################################################################
+
 class WrapperStub:
     """ Stands in for the connection wrapper - it hands over the local-directory client
-    and carries the audit writer and the content storage flag the real one carries.
+    and has the audit writer and the content storage flag the real one has.
     """
 
     def __init__(self, client:'LocalDirectoryClient', *, should_store_content:'bool') -> 'None':
@@ -161,6 +234,7 @@ class WrapperStub:
 
         self.config = Bunch()
         self.config.name = Connection_Name
+        self.config.is_active = True
 
     @contextmanager
     def client(self, *, should_block:'bool', block_timeout:'int') -> 'any_':
@@ -176,7 +250,7 @@ class ServiceStub:
 
     def __init__(self, conn:'SMBConnection') -> 'None':
         self.cid = Run_Cid
-        self.logger = getLogger('test-file-transfer-schedule')
+        self.logger = getLogger(Service_Logger_Name)
         self.smb = {Connection_Name: conn}
         self.invoked:'anylist' = []
         self.contents:'anylist' = []
@@ -223,6 +297,24 @@ class FailingServiceStub(ServiceStub):
         raise Exception(Service_Error)
 
 # ################################################################################################################################
+
+class FailingOnceServiceStub(ServiceStub):
+    """ A dispatch service whose target service is down for the first invocation only.
+    """
+
+    def __init__(self, conn:'SMBConnection') -> 'None':
+        super().__init__(conn)
+        self.is_up = False
+
+    def invoke(self, service_name:'str', item:'any_', cid:'str'='') -> 'None':
+
+        if not self.is_up:
+            self.is_up = True
+            raise Exception(Service_Error)
+
+        super().invoke(service_name, item, cid)
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 def new_environment(
@@ -264,7 +356,7 @@ def new_environment(
 # ################################################################################################################################
 
 def new_schedule(**overrides:'any_') -> 'stranydict':
-    """ A schedule of the shape the dispatch context carries, with sensible test defaults.
+    """ A schedule of the shape the dispatch context has, with sensible test defaults.
     """
     out:'stranydict' = {
         'name': Schedule_Name,
@@ -284,11 +376,11 @@ def new_schedule(**overrides:'any_') -> 'stranydict':
 # ################################################################################################################################
 
 def get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     out:'anylist' = []
@@ -305,7 +397,7 @@ def get_events() -> 'anylist':
 def get_attrs(event_id:'int') -> 'stranydict':
     """ The searchable attributes of one event, by name.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value)
     query = query.where(event_attr_table.c.event_id == event_id)

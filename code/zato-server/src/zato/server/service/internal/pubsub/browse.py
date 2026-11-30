@@ -122,7 +122,7 @@ class _BrowseService(AdminService):
 # ################################################################################################################################
 
     def _get_documents(self, kind:'str', conn_type:'str', conn_id:'int', conn_name:'str') -> 'anylist':
-        """ Every message the queue or the DLQ holds, oldest first, each as its id where it is now and its document.
+        """ Every message the queue or the DLQ contains, oldest first, each as its id where it is now and its document.
         """
         topic_name, sub_key = self._get_names(kind, conn_type, conn_id, conn_name)
         backend = self.server.pubsub_backend
@@ -145,7 +145,7 @@ class _BrowseService(AdminService):
 # ################################################################################################################################
 
     def _load_document(self, kind:'str', conn_type:'str', conn_id:'int', conn_name:'str', msg_id:'str') -> 'stranydict':
-        """ One message the queue or the DLQ holds.
+        """ One message the queue or the DLQ contains.
         """
         topic_name, _ = self._get_names(kind, conn_type, conn_id, conn_name)
         details = self.server.pubsub_backend.get_message_details(topic_name, msg_id)
@@ -160,7 +160,7 @@ class _BrowseService(AdminService):
 # ################################################################################################################################
 
 class GetMessageList(_BrowseService):
-    """ One page of the messages an outgoing connection's queue or DLQ holds.
+    """ One page of the messages an outgoing connection's queue or DLQ contains.
     """
     name  = 'zato.pubsub.outgoing.get-message-list'
     input = 'conn_type', Int('conn_id'), 'kind', '-query', Int('-cur_page'), Int('-page_size')
@@ -178,15 +178,7 @@ class GetMessageList(_BrowseService):
         conn_name, wrapper = self._get_conn(conn_type, conn_id)
         page = get_page_description(conn_type)
 
-        # A queue on an external pub/sub backend cannot be browsed.
         conn_has_queue = has_queue(conn_type)
-
-        if conn_has_queue:
-            topic_name = get_outgoing_topic_name(conn_type, conn_name)
-            topic_backend = self.server.config_manager.get_pubsub_topic_backend(topic_name)
-            is_queue_browsable = topic_backend is None
-        else:
-            is_queue_browsable = False
 
         documents = self._get_documents(kind, conn_type, conn_id, conn_name)
 
@@ -234,7 +226,6 @@ class GetMessageList(_BrowseService):
         self.response.payload = {
             'conn_name': conn_name,
             'has_queue': conn_has_queue,
-            'is_queue_browsable': is_queue_browsable,
             'queue_depth': queue_depth,
             'dlq_depth': dlq_depth,
             'dlq_settings': dlq_settings,
@@ -345,7 +336,7 @@ class MessageAction(_BrowseService):
 
     def _act_on_dlq(self, sub_key:'str', action:'str', msg_id_list:'strlist') -> 'int':
         """ Runs one DLQ service on each message named and returns how many it ran on - a message the DLQ no longer
-        holds raises out of its service, so every message the loop completes was acted on.
+        contains raises out of its service, so every message the loop completes was acted on.
         """
         service_name = _dlq_action_services[action]
 
@@ -400,7 +391,7 @@ class UpdateMessage(_BrowseService):
         topic_name, _ = self._get_names(kind, conn_type, conn_id, conn_name)
 
         # A message in the DLQ has no delivery to hold, one in the queue does - its delivery would otherwise
-        # go on with the body it already holds rather than the one written here.
+        # go on with the body it already has rather than the one written here.
         if kind == Kind_DLQ:
             was_updated = self._update(kind, conn_type, conn_id, conn_name, topic_name, msg_id, input.data)
         else:

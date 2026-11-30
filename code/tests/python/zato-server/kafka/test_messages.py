@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# What a message carries both ways - keys, headers and metadata, several topics on one channel, routing,
+# What a message contains both ways - keys, headers and metadata, several topics on one channel, routing,
 # tombstones and the commit that keeps a delivered message from coming back.
 
 # stdlib
@@ -265,7 +265,7 @@ def test_a_delivered_message_is_committed_and_not_delivered_again(kafka_suite:'K
     channel_id = kafka_suite.connection(names.channel_tombstones)['id']
     assert kafka_suite.pending_count(channel_id) == 0
 
-    # The topic holds the message once, so does the receiver, and nothing else arrives.
+    # The topic contains the message once, so does the receiver, and nothing else arrives.
     on_topic = read_topic(kafka_suite.address, names.topic_tombstones, committed, timeout=5)
     assert [elem for elem in on_topic if elem.value == payload.encode('utf8')] == [on_topic[landed.offset]]
 

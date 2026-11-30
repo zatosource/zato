@@ -197,7 +197,7 @@ def _wait_for_queue_error(hie:'HIEEnvironment', control_id:'str') -> 'str':
 
 def _is_channel_closed(port:'int') -> 'bool':
     """ True when the channel behind one of the exchange's ports closes a connection at once - an open channel
-    holds it and waits for a message. Docker publishes the port whether or not anything in the container listens
+    keeps it open and waits for a message. Docker publishes the port whether or not anything in the container listens
     on it, so a channel that is off shows as a connection accepted and closed at once, with nothing said.
     """
     test_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -379,7 +379,7 @@ def test_disabled_channel(hie:'HIEEnvironment') -> 'None':
 
 def test_merge_is_logged_and_forwarded(hie:'HIEEnvironment') -> 'None':
     """ Facility B merges two records - the exchange routes the merge to the record and the registry, the front
-    door hands it to the record's queue, which files it as one it has no handler for, and the transaction log holds
+    door hands it to the record's queue, which files it as one it has no handler for, and the transaction log contains
     the whole message.
     """
     surviving = new_patient('Brown', 'Michael', '19790522', 'M')
@@ -408,7 +408,7 @@ def test_merge_is_logged_and_forwarded(hie:'HIEEnvironment') -> 'None':
     archived = _archived_control_ids(hie.openmrs)
     assert control_id not in archived
 
-    # .. and the exchange holds the message as the facility sent it, segment by segment.
+    # .. and the exchange stores the message as the facility sent it, segment by segment.
     transaction = _wait_for_route(hie, hie.channels.national_adt, control_id, Registry_Route)
     body = transaction['request']['body']
 

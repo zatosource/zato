@@ -27,7 +27,7 @@ if 0:
 # ################################################################################################################################
 
 def _get_gateway_allow_list(req:'any_', gateway_id:'str', config_key:'str') -> 'strset':
-    """ The names one gateway's allow list of the given key holds right now.
+    """ The names one gateway's allow list of the given key contains right now.
     """
 
     out:'strset' = set()
@@ -54,7 +54,7 @@ def _get_gateway_allow_list(req:'any_', gateway_id:'str', config_key:'str') -> '
 # ################################################################################################################################
 
 def _connection_list_response(req:'any_', source_key:'str', config_key:'str') -> 'HttpResponse':
-    """ One source's connections as the badge picker's JSON - each item carries
+    """ One source's connections as the badge picker's JSON - each item includes
     whether the gateway being edited, if any, already exposes it.
     """
 

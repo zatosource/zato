@@ -18,7 +18,7 @@
 // being through it rather than on it. Once it is up it follows the cursor from line to line with
 // no wait at all, and it goes the moment the cursor is off the strip.
 //
-// A line that names a section is a line that holds others, so copying it takes the
+// A line that names a section is a line that contains others, so copying it takes the
 // whole section - its name and everything under it down to the next name of the same
 // depth or above it. What that comes to is washed over in the file itself while the
 // cursor is on the number, so what a press would take is read before it is taken - the
@@ -191,7 +191,7 @@ gutter.refresh = function() {
         gutter.build(lineCount);
     }
 
-    // The file reads differently now, so what was worked out off it no longer holds
+    // The file reads differently now, so what was worked out off it is no longer valid
     gutter.state.blockLine = 0;
     gutter.followScroll();
 };
@@ -452,7 +452,7 @@ gutter.markRow = function(row) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What a press on one line would take, or null when that line holds nothing at all.
+// What a press on one line would take, or null when that line contains nothing at all.
 gutter.readBlock = function(lineIdx) {
 
     var lineList = gutter.getLineList();

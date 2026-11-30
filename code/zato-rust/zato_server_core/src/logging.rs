@@ -1,15 +1,20 @@
 //! Rotating file loggers for Zato REST summary and access logs.
 //!
-//! Each writer rotates on overflow: the current file becomes `.log.1`, the previous `.log.1` becomes `.log.2`.
+//! A writer with a size limit rotates on overflow: the current file becomes `.log.1`, the previous `.log.1` becomes `.log.2`.
+//! In a server that an arbiter started, the worker and the config process open their writers without a limit,
+//! the arbiter renames the files, and [`reopen_logs`] opens them under their paths again on the command of the arbiter.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use chrono::Local;
+use jiff::ZonedDateTime;
 use parking_lot::Mutex;
 use pyo3::prelude::*;
+
+/// Local time of a log line, in the format of the Python `logging` module, with milliseconds after a comma.
+const LOG_TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S,%3f";
 
 /// Rotating file writer that keeps at most two backup files (`.log.1` and `.log.2`).
 pub struct LogWriter {
@@ -69,6 +74,18 @@ impl LogWriter {
         self.written += line.len() as u64;
         Ok(())
     }
+
+    /// Opens the file under its path again, after the arbiter renamed it, so the next line is appended to the file
+    /// under the path, and resumes from that file's current size.
+    pub fn reopen(&mut self) -> std::io::Result<()> {
+        let file = Self::open(&self.path)?;
+        let written = file.metadata()?.len();
+
+        // .. the renamed file is closed only once its replacement is open.
+        self.file = file;
+        self.written = written;
+        Ok(())
+    }
 }
 
 /// Fields needed to format a REST summary log line.
@@ -91,7 +108,7 @@ pub struct RestLogEntry<'entry> {
 ///
 /// Includes timestamp, PID, CID, status, timing and response size.
 pub fn format_rest_line(entry: &RestLogEntry<'_>) -> String {
-    let now = Local::now();
+    let now = ZonedDateTime::now();
     let pid = entry.pid;
     let cid = entry.cid;
     let status_code = entry.status_code;
@@ -100,7 +117,7 @@ pub fn format_rest_line(entry: &RestLogEntry<'_>) -> String {
     let response_size = entry.response_size;
     format!(
         "{} - INFO - {pid}:Dummy - zato_rest:0 - REST cha \u{2190} cid={cid}; {status_code} time=0:{delta_sec:02}.{delta_usec:06}; len={response_size}\n",
-        now.format("%Y-%m-%d %H:%M:%S,%3f"),
+        now.strftime(LOG_TIMESTAMP_FORMAT),
     )
 }
 
@@ -134,7 +151,7 @@ pub struct AccessLogEntry<'entry> {
 
 /// Formats a Zato access log line in combined log format.
 pub fn format_access_line(entry: &AccessLogEntry<'_>) -> String {
-    let now = Local::now();
+    let now = ZonedDateTime::now();
     let pid = entry.pid;
     let remote_ip = entry.remote_ip;
     let cid = entry.cid;
@@ -150,7 +167,7 @@ pub fn format_access_line(entry: &AccessLogEntry<'_>) -> String {
     format!(
         "{} - INFO - {pid}:Dummy - zato_access_log:0 - \
         {remote_ip} {cid}/{resp_time} \"{channel_name}\" [{req_timestamp}] \"{method} {path} {http_version}\" {status_code} {response_size} \"-\" \"{user_agent}\"\n",
-        now.format("%Y-%m-%d %H:%M:%S,%3f"),
+        now.strftime(LOG_TIMESTAMP_FORMAT),
     )
 }
 
@@ -194,12 +211,51 @@ pub fn init_access_log(path: &str, max_bytes: u64) -> PyResult<()> {
     init_writer(&ACCESS_WRITER, path, max_bytes)
 }
 
+/// Python-callable reopen of the REST summary and access log writers, which a process runs on the command of the arbiter.
+///
+/// Each writer is reopened under its lock, so no line is split across the renamed file and the new one.
+/// A writer that was not initialized in this process is skipped.
+#[pyfunction]
+pub fn reopen_logs() -> PyResult<()> {
+    for cell in [&REST_WRITER, &ACCESS_WRITER] {
+        if let Some(writer_lock) = cell.get() {
+            // The lock is held from the close of the renamed file to the open of the new one
+            let mut writer = writer_lock.lock();
+            writer
+                .reopen()
+                .map_err(|err| pyo3::exceptions::PyIOError::new_err(err.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Writes a formatted REST summary line. Silently drops errors (logging must not crash the server).
 pub fn log_rest_summary(entry: &RestLogEntry<'_>) {
     let Some(writer_lock) = REST_WRITER.get() else { return };
     let mut writer = writer_lock.lock();
     let line = format_rest_line(entry);
     let _io_result = writer.write_line(line.as_bytes());
+}
+
+/// Writes a line of an outgoing REST invocation to the REST log, formatted as the Python `zato_rest` logger formats it.
+///
+/// Returns whether the writer was initialized, so a caller in a process without it logs through Python instead.
+/// Errors are dropped, because logging must not fail an invocation.
+#[pyfunction]
+pub fn log_rest_line(message: &str) -> bool {
+    let Some(writer_lock) = REST_WRITER.get() else { return false };
+
+    let pid = std::process::id();
+    let now = ZonedDateTime::now();
+    let line = format!(
+        "{} - INFO - {pid}:Dummy - zato_rest:0 - {message}\n",
+        now.strftime(LOG_TIMESTAMP_FORMAT)
+    );
+
+    let mut writer = writer_lock.lock();
+    let _io_result = writer.write_line(line.as_bytes());
+
+    true
 }
 
 /// Writes a formatted access log line. Silently drops errors (logging must not crash the server).

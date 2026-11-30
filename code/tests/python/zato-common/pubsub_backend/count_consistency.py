@@ -6,17 +6,23 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from datetime import timedelta
+
 # SQLAlchemy
 from sqlalchemy import select
 
 # Zato
 from common import delete_all_rows
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
+from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.pubsub.sql.cleanup import PubSubCleanup
-from zato.common.pubsub.sql.config import get_pubsub_engine
+from zato.common.db_env.database import get_database_engine
 from zato.common.pubsub.sql.counts import Milliseconds_Per_Minute, No_Publisher
+from zato.common.pubsub.sql.publication import build_publication
 from zato.common.pubsub.sql.schema import delivery_table, message_table, publish_count_table, queue_count_table, \
     topic_count_table
+from zato.common.util.time_ import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -41,8 +47,12 @@ _sub_key_3 = 'zpsk.test.counts.3'
 _publisher_1 = 'alice'
 _publisher_2 = 'bob'
 
-# How far back the moved messages are published, in milliseconds.
+# How far back the earlier messages are published, in milliseconds.
 _moved_back_ms = 3 * Milliseconds_Per_Minute
+
+# The time of publication of the messages whose counts are expected literally, and the minute that it falls in
+_literal_pub_time_iso = '2026-03-01T10:15:30.250000+00:00'
+_literal_minute_ms = 1772360100000
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -50,7 +60,7 @@ _moved_back_ms = 3 * Milliseconds_Per_Minute
 def _read_rows(table:'Table') -> 'anylist':
     """ Reads all the rows of one table.
     """
-    engine = get_pubsub_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         out = connection.execute(select(table)).fetchall()
@@ -99,8 +109,7 @@ def _get_raw_counts() -> 'tuple[anydict, anydict, anydict]':
 # ################################################################################################################################
 
 def _get_stored_counts() -> 'tuple[anydict, anydict, anydict]':
-    """ Reads the count tables, adding up the rows of each key - one on SQLite, any number of change rows
-    on PostgreSQL - and leaving out the keys that dropped to zero.
+    """ Reads the count tables, adding up the change rows of each key and leaving out the keys that dropped to zero.
     """
     queue_sums:'anydict' = {}
     topic_sums:'anydict' = {}
@@ -148,22 +157,15 @@ def _assert_counts_match(backend:'SQLPubSubBackend', step:'str') -> 'None':
 
 # ################################################################################################################################
 
-def _move_back(msg_ids:'strlist') -> 'None':
-    """ Moves the publication time of the given messages a few minutes back and makes one of them anonymous.
+def _publish_earlier(backend:'SQLPubSubBackend', topic_name:'str') -> 'None':
+    """ Publishes two messages at an earlier publication time, of which the first one has no publisher.
     """
-    engine = get_pubsub_engine()
+    now = utcnow()
+    pub_time = now - timedelta(milliseconds=_moved_back_ms)
+    pub_time_iso = pub_time.isoformat()
 
-    with engine.begin() as connection:
-        for index, msg_id in enumerate(msg_ids):
-
-            update_statement = message_table.update()
-            update_statement = update_statement.where(message_table.c.msg_id == msg_id)
-            update_statement = update_statement.values(pub_time_ms=message_table.c.pub_time_ms - _moved_back_ms)
-
-            if index == 0:
-                update_statement = update_statement.values(publisher=None)
-
-            _ = connection.execute(update_statement)
+    _ = backend.publish(topic_name, 'counts-earlier-0', publisher=None, pub_time=pub_time_iso)
+    _ = backend.publish(topic_name, 'counts-earlier-1', publisher=_publisher_1, pub_time=pub_time_iso)
 
 # ################################################################################################################################
 
@@ -180,12 +182,104 @@ def _publish(backend:'SQLPubSubBackend', topic_name:'str', count:'int', publishe
 
 # ################################################################################################################################
 
-def run_count_consistency_scenario() -> 'None':
-    """ The queue, topic and publication counts agree with the rows after every kind of change to them.
+def _assert_stored_counts(step:'str', queue_counts:'anydict', topic_counts:'anydict', publish_counts:'anydict') -> 'None':
+    """ The count tables hold exactly the given counts.
+    """
+    stored_queue_counts, stored_topic_counts, stored_publish_counts = _get_stored_counts()
+
+    assert stored_queue_counts == queue_counts, (step, stored_queue_counts, queue_counts)
+    assert stored_topic_counts == topic_counts, (step, stored_topic_counts, topic_counts)
+    assert stored_publish_counts == publish_counts, (step, stored_publish_counts, publish_counts)
+
+# ################################################################################################################################
+
+def _get_msg_ids(messages:'anylist', topic_name:'str') -> 'strlist':
+    """ Returns the identifiers of the messages of one topic among the messages of a pull.
+    """
+    out:'strlist' = []
+
+    for message in messages:
+        if message['topic_name'] == topic_name:
+            out.append(message['msg_id'])
+
+    return out
+
+# ################################################################################################################################
+
+def _run_literal_counts() -> 'None':
+    """ The count tables hold the literal counts after each kind of write of the pub/sub commits.
     """
     delete_all_rows()
 
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
+
+    backend.subscribe(_sub_key_1, _topic_1)
+    backend.subscribe(_sub_key_2, _topic_1)
+    backend.subscribe(_sub_key_1, _topic_2)
+
+    # Publications with and without a publisher ..
+    first = backend.publish(_topic_1, 'counts-literal-0', publisher=_publisher_1, pub_time=_literal_pub_time_iso)
+    second = backend.publish(_topic_1, 'counts-literal-1', publisher=_publisher_1, pub_time=_literal_pub_time_iso)
+    _ = backend.publish(_topic_2, 'counts-literal-2', pub_time=_literal_pub_time_iso)
+
+    queue_counts = {(_sub_key_1, _topic_1): 2, (_sub_key_2, _topic_1): 2, (_sub_key_1, _topic_2): 1}
+    topic_counts = {_topic_1: 2, _topic_2: 1}
+    publish_counts = {(_topic_1, _literal_minute_ms, _publisher_1): 2, (_topic_2, _literal_minute_ms, No_Publisher): 1}
+
+    _assert_stored_counts('publish', queue_counts, topic_counts, publish_counts)
+
+    # .. an acknowledgement ..
+    _ = backend.ack_messages(_sub_key_1, [first.msg_id])
+
+    queue_counts[_sub_key_1, _topic_1] = 1
+    _assert_stored_counts('ack', queue_counts, topic_counts, publish_counts)
+
+    # .. a pull, which leases what it hands out and changes no count ..
+    messages = backend.pull_messages(_sub_key_1)
+
+    assert _get_msg_ids(messages, _topic_1) == [second.msg_id]
+    _assert_stored_counts('pull', queue_counts, topic_counts, publish_counts)
+
+    # .. a fenced acknowledgement with a receipt of its own publisher ..
+    topic_2_msg_ids = _get_msg_ids(messages, _topic_2)
+    consumed = [(topic_2_msg_ids[0], 1)]
+
+    receipt = build_publication(backend, _topic_1, 'counts-literal-receipt', publisher=_publisher_2,
+        pub_time=_literal_pub_time_iso)
+
+    _ = backend.ack_pulled_with_publications(_sub_key_1, consumed, [receipt])
+
+    del queue_counts[_sub_key_1, _topic_2]
+    queue_counts[_sub_key_1, _topic_1] = 2
+    queue_counts[_sub_key_2, _topic_1] = 3
+    topic_counts[_topic_1] = 3
+    publish_counts[_topic_1, _literal_minute_ms, _publisher_2] = 1
+
+    _assert_stored_counts('fenced-ack', queue_counts, topic_counts, publish_counts)
+
+    # .. push attempts, which change no count ..
+    fetched = backend.fetch_messages(_sub_key_2)
+    _ = backend.record_attempts(fetched)
+
+    _assert_stored_counts('attempts', queue_counts, topic_counts, publish_counts)
+
+    # .. and the acknowledgement of every message of a queue, whose fully delivered messages remain as traces.
+    fetched_msg_ids = _get_msg_ids(fetched, _topic_1)
+    _ = backend.ack_messages(_sub_key_2, fetched_msg_ids)
+
+    del queue_counts[_sub_key_2, _topic_1]
+    _assert_stored_counts('ack-all', queue_counts, topic_counts, publish_counts)
+
+# ################################################################################################################################
+
+def run_count_consistency_scenario() -> 'None':
+    """ The queue, topic and publication counts agree with the rows after every kind of change to them,
+    and they hold the literal counts of each kind of write.
+    """
+    _run_literal_counts()
+    delete_all_rows()
+
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     _assert_counts_match(backend, 'empty')
 
     backend.subscribe(_sub_key_1, _topic_1)
@@ -207,9 +301,9 @@ def run_count_consistency_scenario() -> 'None':
     _ = backend.ack_message(_sub_key_2, topic_2_msg_ids[0])
     _assert_counts_match(backend, 'ack')
 
-    # .. a change of the publication time and of the publisher ..
-    _move_back(topic_1_msg_ids[2:4])
-    _assert_counts_match(backend, 'move-back')
+    # .. publications at an earlier time, with and without a publisher ..
+    _publish_earlier(backend, _topic_1)
+    _assert_counts_match(backend, 'publish-earlier')
 
     # .. a queue cleared ..
     _ = backend.clear_queue(_sub_key_3)

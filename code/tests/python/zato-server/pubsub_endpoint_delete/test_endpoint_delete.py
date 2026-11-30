@@ -261,6 +261,7 @@ class TestEndpointDelete:
             'delivery_type': 'push',
             'push_type': 'rest',
             'rest_push_endpoint_id': endpoint_id,
+            'push_batch_size': 1,
             'is_pub_active': True,
             'is_delivery_active': True,
         })
@@ -294,7 +295,7 @@ class TestEndpointDelete:
 
     def test_05_queue_state_removed(self, zato_server:'any_') -> 'None':
         """ Create a push subscription, delete the endpoint: the subscriber
-        disappears from the topic and holds no delivery rows.
+        disappears from the topic and has no delivery rows.
         Proves GAP 28 fix: the whole queue is removed when the endpoint is deleted.
         """
         from zato.common.test.config_pubsub_endpoint_delete import TestConfig
@@ -333,6 +334,7 @@ class TestEndpointDelete:
             'delivery_type': 'push',
             'push_type': 'rest',
             'rest_push_endpoint_id': endpoint_id,
+            'push_batch_size': 1,
             'is_pub_active': True,
             'is_delivery_active': True,
         })

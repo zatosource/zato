@@ -21,18 +21,11 @@ from zato.common.ext.bunch import Bunch
 # six
 from six import string_types
 
-# SQLAlchemy
-from sqlalchemy import create_engine
-
 # Zato
 from zato.common.api import CHANNEL, DATA_FORMAT
 from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
 from zato.common.json_internal import loads
 from zato.common.marshal_.api import MarshalAPI
-from zato.common.odb import model
-from zato.common.odb.model import SMTP
-from zato.common.odb.api import SessionWrapper, SQLConnectionPool
-from zato.common.odb.query import email_smtp_list
 from zato.common.py23_ import maxint
 from zato.common.typing_ import cast_
 from zato.common.util.api import is_port_taken, new_cid
@@ -50,9 +43,7 @@ from zato.common.py23_.past.builtins import basestring, cmp, xrange
 if 0:
     from zato.common.odb.api import ODBManager
     from zato.common.typing_ import any_, anydict, anylist, intnone, strnone
-    from zato.common.util.search import SearchResults
     ODBManager = ODBManager
-    SearchResults = SearchResults
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -551,79 +542,6 @@ class ServiceTestCase(TestCase):
 
     def wrap_force_type(self, elem):
         return IOElemWrapper(elem)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class ODBTestCase(TestCase):
-
-    def setUp(self):
-        engine_url = 'sqlite:///:memory:'
-        pool_name = 'ODBTestCase.pool'
-
-        config = {
-            'engine': 'sqlite',
-            'sqlite_path': ':memory:',
-            'fs_sql_config': {
-                'engine': {
-                    'ping_query': 'SELECT 1'
-                }
-            }
-        }
-
-        # Create a standalone engine ..
-        self.engine = create_engine(engine_url)
-
-        # .. all ODB objects for that engine..
-        model.Base.metadata.create_all(self.engine)
-
-        # .. an SQL pool too ..
-        self.pool = SQLConnectionPool(pool_name, config, config)
-
-        # .. a session wrapper on top of everything ..
-        self.session_wrapper = SessionWrapper()
-        self.session_wrapper.init_session(pool_name, config, self.pool)
-
-        # .. and all ODB objects for that wrapper's engine too ..
-        model.Base.metadata.create_all(self.session_wrapper.pool.engine)
-
-        # Unrelated to the above, used in individual tests
-        self.ODBTestModelClass = SMTP
-
-    def tearDown(self):
-        model.Base.metadata.drop_all(self.engine)
-        self.ODBTestModelClass = None
-
-    def get_session(self):
-        return self.session_wrapper.session()
-
-    def get_sample_odb_orm_result(self, is_list):
-        # type: (bool) -> object
-
-        item = self.ODBTestModelClass()
-        item.name = test_odb_data.name
-        item.is_active = test_odb_data.is_active
-        item.host = test_odb_data.smtp_host
-        item.port = test_odb_data.smtp_port
-        item.timeout = test_odb_data.smtp_timeout
-        item.is_debug = test_odb_data.smtp_is_debug
-        item.mode = test_odb_data.smtp_mode
-        item.ping_address = test_odb_data.smtp_ping_address
-
-        session = self.session_wrapper._session
-
-        session.add(item)
-        session.commit()
-
-        session = self.session_wrapper._session
-
-        result = email_smtp_list(session) # type: tuple
-        result = result[0] # type: SearchResults
-
-        # This is a one-element tuple of SMTP ORM objects
-        result = result.result # type: tuple
-
-        return result if is_list else result[0]
 
 # ################################################################################################################################
 # ################################################################################################################################

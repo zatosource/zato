@@ -23,7 +23,9 @@ from zato.admin.web.views.audit_log.columns import _data_preview_length, _defaul
 from zato.admin.web.views.audit_log.query import hydrate_rows, normalize_row
 from zato.admin.web.views.audit_log.trace import attach_trace_lines
 from zato.common.audit_log.activity import count_by_bucket, get_match_window
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditSource
+from zato.common.audit_log.api import event_table, AuditSource
+from zato.common.audit_log.common import get_event_column
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.flow import get_flow_ids, resolve_seed
 from zato.common.audit_log.listing import count_matching, event_conditions, new_search_filters
 from zato.common.util.time_ import parse_utc
@@ -80,9 +82,9 @@ def poll(req:'any_') -> 'HttpResponse':
     if page < _default_page:
         page = _default_page
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    where_conditions = event_conditions(engine.dialect.name, filters)
+    where_conditions = event_conditions(filters)
 
     rows:'anylist' = []
     updated:'anylist' = []
@@ -91,7 +93,7 @@ def poll(req:'any_') -> 'HttpResponse':
     select_columns:'anylist' = []
 
     for column_name in _row_columns:
-        column = event_table.c[column_name]
+        column = get_event_column(column_name)
         select_columns.append(column)
 
     # Outstanding items are shown oldest first - the longest-waiting exchange is the most
@@ -140,11 +142,11 @@ def poll(req:'any_') -> 'HttpResponse':
         # Everything else the frontend reads off a row - this source's own extra columns, its
         # attrs, a preview of a payload kept elsewhere, the lineage, the message bodies there
         # are to read and the resubmitted marker - is merged in here, a query per set of rows
-        # rather than one per row. The rows still carry their full data documents because
+        # rather than one per row. The rows still include their full data documents because
         # the per-source enrichment reads columns out of them, e.g. a file transfer's counts.
         hydrate_rows(connection, rows)
 
-        # The watched rows the page no longer holds are read on their own.
+        # The watched rows the page no longer contains are read on their own.
         page_ids = set()
 
         for row in rows:
@@ -251,7 +253,7 @@ def strip(req:'any_') -> 'HttpResponse':
     if bucket_count < _strip_min_buckets:
         bucket_count = _strip_min_buckets
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     buckets:'anylist' = []
 
@@ -309,7 +311,7 @@ def _read_flow_rows(connection:'any_', seed_id:'int') -> 'anylist':
     select_columns:'anylist' = []
 
     for column_name in _flow_columns:
-        column = event_table.c[column_name]
+        column = get_event_column(column_name)
         select_columns.append(column)
 
     # A flow reads the way the list does, newest first, and two events of one moment are told
@@ -336,7 +338,7 @@ def _read_flow_rows(connection:'any_', seed_id:'int') -> 'anylist':
     for db_row in flow_result:
         row_values = zip(_flow_columns, db_row)
 
-        # A line of a flow carries two keys no column of the event table has
+        # A line of a flow contains two keys no column of the event table has
         row:'anydict' = dict(row_values)
 
         normalize_row(row)
@@ -383,7 +385,7 @@ def flow(req:'any_') -> 'HttpResponse':
     body = json.loads(req.body)
     seed_id = body['id']
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         rows = _read_flow_rows(connection, seed_id)
@@ -410,7 +412,7 @@ def journey(req:'any_') -> 'HttpResponse':
 
     rows:'anylist' = []
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
 

@@ -46,7 +46,7 @@ def collect_error_rate_facts(
     object_name:'str' = '',
     ) -> 'dictlist':
     """ Measures the share of error outcomes within the window, one row of measures
-    per (source, object) pair that had any traffic at all. A pair whose window holds
+    per (source, object) pair that had any traffic at all. A pair whose window contains
     failures also reports its newest failing event, so an alert about the failures
     can point straight at the message that failed.
 
@@ -152,7 +152,7 @@ def collect_consecutive_failure_facts(
 
     The count runs per event type and the object reports the highest one, because sources
     write paired events - a request that always leaves with an OK outcome and a response
-    that carries the real one - and counting across types would let the OK halves of failed
+    that has the real one - and counting across types would let the OK halves of failed
     calls hide an unbroken run of failures. A gateway is read off its tool calls alone, so its
     rejected credentials and throttled callers never count as its backend failing.
     """
@@ -255,7 +255,7 @@ def collect_latency_facts(
     object_name:'str' = '',
     ) -> 'dictlist':
     """ Measures the average duration of completed calls within the window, one row
-    of measures per (source, object) pair. Only events that carry a duration count -
+    of measures per (source, object) pair. Only events that have a duration count -
     a request-sent event has none and would drag the average down to nothing - and a source
     with a response event type is averaged over that type alone, so an MCP gateway's
     initialize and tools/list rows never dilute the duration of its tool calls. A send that no
@@ -310,7 +310,7 @@ def collect_auth_failure_facts(
     source:'str' = '',
     object_name:'str' = '',
     ) -> 'dictlist':
-    """ Measures how many authentication failures the window holds, one row of measures
+    """ Measures how many authentication failures the window contains, one row of measures
     per (source, object) pair. Authentication failing is its own event type because
     its remedy is credentials, not networking, so it gets its own measure too.
     """

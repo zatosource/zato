@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 from urllib.request import urlopen
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -21,6 +22,7 @@ import pytest
 
 # Zato
 from zato.common.test.conftest_base_pubsub import create_zato_server_fixture
+from zato.common.test.reservation import PortInUse, start_on_reserved_port
 
 # Local test helpers
 from _config import TestConfig
@@ -31,8 +33,32 @@ from _imap_test_server import IMAPTestServer
 
 if 0:
     import logging
+    from io import TextIOWrapper
     from zato.common.test.conftest_base_pubsub import SessionState
     from zato.common.typing_ import any_, anydict
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ModuleCtx:
+
+    # The purpose under which the HTTP port of the scheduler is reserved
+    Scheduler_Port_Purpose = 'imap-scheduler-http'
+
+    # What the scheduler logs before it exits when its HTTP port is taken
+    Scheduler_Port_Taken_Error = 'Cannot bind HTTP query API'
+
+    # The file that the output of the scheduler goes to
+    Scheduler_Log_Path = '/tmp/zato-imap-scheduler-test-scheduler.log'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class SchedulerProcess(NamedTuple):
+    """ A running scheduler and the file that its output goes to.
+    """
+    process: 'subprocess.Popen[bytes]'
+    log_file: 'TextIOWrapper'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -218,22 +244,26 @@ def imap_test_server() -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _is_scheduler_port_taken() -> 'bool':
+    """ Returns whether the output of the scheduler reports that its HTTP port was taken.
+    """
+    with open(ModuleCtx.Scheduler_Log_Path) as log_file:
+        output = log_file.read()
+
+    out = ModuleCtx.Scheduler_Port_Taken_Error in output
+    return out
+
+# ################################################################################################################################
+
 @pytest.fixture(scope='session')
 def scheduler_process(zato_server:'any_') -> 'any_':
-    """ Makes sure the Rust scheduler binary runs for tests whose schedules the scheduler itself is to fire, starting one if none is running.
+    """ Starts the Rust scheduler binary on a reserved HTTP port for tests whose schedules the scheduler itself is to fire.
     It depends on the server fixture so that it starts only after quickstart wiped the Redis keys.
     """
 
-    # Perhaps one is already running on this machine, e.g. from a development environment
-    existing = subprocess.run(['pgrep', '-f', '_zato_scheduler'], capture_output=True)
-
-    if existing.returncode == 0:
-        yield None
-        return
-
-    # There is none so we start our own, the same way zato start <scheduler-dir> does it
+    # The scheduler starts the same way zato start <scheduler-dir> does it
     zato_base = os.environ['ZATO_TEST_BASE_DIR']
-    binary = os.path.join(zato_base, 'code', 'zato-rust', 'zato_scheduler_core', 'target', 'release', '_zato_scheduler')
+    binary = os.path.join(zato_base, 'code', 'bin', '_zato_scheduler')
 
     environment = os.environ.copy()
     _ = environment.setdefault('Zato_Scheduler_Redis_Host', 'localhost')
@@ -241,28 +271,48 @@ def scheduler_process(zato_server:'any_') -> 'any_':
     _ = environment.setdefault('Zato_Scheduler_Redis_Password', '')
     _ = environment.setdefault('Zato_Scheduler_Log_Level', 'info')
 
-    log_file = open('/tmp/zato-imap-scheduler-test-scheduler.log', 'w')
+    def start(port:'int') -> 'SchedulerProcess':
 
-    process = subprocess.Popen([binary], env=environment, stdout=log_file, stderr=subprocess.STDOUT)
+        environment['Zato_Scheduler_HTTP_Port'] = str(port)
+        metrics_url = f'http://127.0.0.1:{port}/metrics'
 
-    # Wait until the scheduler's HTTP API is up, which means it is also consuming its command stream
-    deadline = time.monotonic() + 30
+        log_file = open(ModuleCtx.Scheduler_Log_Path, 'w')
 
-    while time.monotonic() < deadline:
-        try:
-            with urlopen('http://127.0.0.1:35100/metrics', timeout=1) as response:
-                _ = response.read()
-        except Exception:
-            time.sleep(0.5)
-            continue
-        else:
-            break
+        process = subprocess.Popen([binary], env=environment, stdout=log_file, stderr=subprocess.STDOUT)
 
-    yield process
+        # Wait until the scheduler's HTTP API is up, which means it is also consuming its command stream
+        deadline = time.monotonic() + 30
 
-    process.kill()
-    _ = process.wait()
-    log_file.close()
+        while time.monotonic() < deadline:
+
+            # A scheduler whose HTTP port is taken exits at once and is started again on another port.
+            if process.poll() is not None:
+                if _is_scheduler_port_taken():
+                    log_file.close()
+                    raise PortInUse(f'The scheduler could not bind port {port}')
+
+            try:
+                with urlopen(metrics_url, timeout=1) as response:
+                    _ = response.read()
+            except Exception:
+                time.sleep(0.5)
+                continue
+            else:
+                break
+
+        out = SchedulerProcess(process, log_file)
+        return out
+
+    started = start_on_reserved_port(ModuleCtx.Scheduler_Port_Purpose, start)
+    scheduler = started.result
+
+    yield scheduler.process
+
+    scheduler.process.kill()
+    _ = scheduler.process.wait()
+    scheduler.log_file.close()
+
+    started.reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

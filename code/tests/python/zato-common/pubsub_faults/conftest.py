@@ -13,31 +13,32 @@ _ = monkey.patch_all()
 # stdlib
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
 _here = os.path.dirname(__file__)
-_stability_dir = os.path.abspath(os.path.join(_here, '..', 'pubsub_stability'))
-_perf_dir = os.path.abspath(os.path.join(_here, '..', 'pubsub_backend_perf'))
-_lib_dir = os.path.abspath(os.path.join(_here, '..', 'lib'))
-
-sys.path.insert(0, _lib_dir)
-sys.path.insert(0, _perf_dir)
-sys.path.insert(0, _stability_dir)
 sys.path.insert(0, _here)
 
 # pytest
 import pytest
 
 # Zato
-from capture import limit_captured_logs
 from container import Container, get_disk_device
-from process import ProcessEnvironment
-from tools import build_fsfault
-from toxiproxy import Toxiproxy, Toxiproxy_Host
-from zato.common.pubsub.sql.config import get_pubsub_engine, ModuleCtx
-from zato.common.test.pubsub_database import get_database_address, get_db_mode, get_runtime_dir, is_postgresql_mode, \
-    PubSubDatabase, pubsub_db_env, start_pubsub_database, stop_pubsub_database
+from fault_server import get_fault_fixture_arguments, Server_Config
+from process import get_process_env, new_scope, ProcessEnvironment
+from pubsub_rest.capture import limit_captured_logs
+from pubsub_rest.server import PubSubServer
+from supervisor import ContainerSupervisor
+from tools import get_fsfault_docker_args
+from toxiproxy import Database_Proxy, Toxiproxy, Toxiproxy_Host
+from wal import reserve_wal_segments
+from zato.common.test.conftest_base_pubsub import create_zato_server_fixture
+from zato.common.db_env.database import get_database_engine
+from zato.common.db_env.fence import ModuleCtx as FenceCtx
+from zato.common.pubsub.sql.config import ModuleCtx
+from zato.common.test.pubsub_database import get_database_address, get_db_mode, get_runtime_dir, PubSubDatabase, \
+    pubsub_db_env, start_pubsub_database, stop_pubsub_database
 from zato.common.test.pubsub_profile import session_dns
 from zato.common.test.pubsub_replication import ReplicatedDatabase, start_replicated_database, stop_replicated_database
 
@@ -47,9 +48,11 @@ from zato.common.test.pubsub_replication import ReplicatedDatabase, start_replic
 if 0:
     from collections.abc import Generator
 
+    from process_faults import Scope
     from zato.common.typing_ import strstrdict
 
     nonegen        = Generator[None, None, None]
+    scopegen       = Generator['Scope', None, None]
     databasegen    = Generator['FaultDatabase', None, None]
     environmentgen = Generator[ProcessEnvironment, None, None]
     streamgen      = Generator[Toxiproxy, None, None]
@@ -62,18 +65,21 @@ if 0:
 # How many fully delivered messages each topic keeps during the runs, which bounds the tables.
 _delivered_max_messages = '10000'
 
-# Where the container of PostgreSQL sees the library of the file system faults and the directory of its control file.
-_container_fsfault_path = '/zato-fault/fsfault.so'
-_container_control_dir = '/zato-fault/control'
+# The server of each test.
+_server = PubSubServer('pubsub-faults')
 
-# The proxy of Toxiproxy on the link from the server to PostgreSQL.
-Database_Proxy = 'postgresql'
+# The name of the control file of the faults of the PostgreSQL container.
+_database_control_name = 'postgresql'
+
+# The name of the copy of the log of each database container, which outlives the container, after its role
+# and the name of the container, which is unique to the test process that started it.
+_container_log_copy_name = 'pubsub-faults-{}-{}.txt'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class FaultDatabase:
-    """ The PostgreSQL container that the faults of one module apply to, with the disk that holds its data.
+    """ The PostgreSQL container that the faults of one module apply to, with the disk that stores its data.
     """
 
     def __init__(self, database:'PubSubDatabase') -> 'None':
@@ -98,13 +104,13 @@ def fault_database() -> 'databasegen':
     with the generation file and the retention of the run.
     """
     mode = get_db_mode()
-    assert is_postgresql_mode(mode), f'The faults apply to a PostgreSQL container and the mode is `{mode}`'
 
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-faults-', dir=get_runtime_dir())
     database = start_pubsub_database('faults', mode)
+    reserve_wal_segments(database)
 
     env = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
     env.update(database.env)
@@ -112,8 +118,9 @@ def fault_database() -> 'databasegen':
     try:
         with pubsub_db_env(env):
             yield FaultDatabase(database)
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
+        _copy_container_log(database.container_name, 'database')
         stop_pubsub_database(database)
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -125,13 +132,12 @@ def standby_database() -> 'databasegen':
     waits for the standby. The server reaches the primary through the proxy of the replication.
     """
     mode = get_db_mode()
-    assert is_postgresql_mode(mode), f'The synchronous standby is a PostgreSQL container and the mode is `{mode}`'
 
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-standby-faults-', dir=get_runtime_dir())
     replicated = start_replicated_database('faults-standby', mode, is_sync=True)
 
     env = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
     env.update(replicated.env)
@@ -143,7 +149,7 @@ def standby_database() -> 'databasegen':
     try:
         with pubsub_db_env(env):
             yield standby
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
         stop_replicated_database(replicated)
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -155,13 +161,12 @@ def failover_database() -> 'replicatedgen':
     """ A primary with a synchronous standby for one failover, after which the standby is the only database left.
     """
     mode = get_db_mode()
-    assert is_postgresql_mode(mode), f'The failover is between PostgreSQL containers and the mode is `{mode}`'
 
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-failover-faults-', dir=get_runtime_dir())
     replicated = start_replicated_database('faults-failover', mode, is_sync=True)
 
     env = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
     env.update(replicated.env)
@@ -169,41 +174,49 @@ def failover_database() -> 'replicatedgen':
     try:
         with pubsub_db_env(env):
             yield replicated
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
+        _copy_container_log(replicated.primary.container_name, 'failover-primary')
+        _copy_container_log(replicated.standby_container, 'failover-standby')
         stop_replicated_database(replicated)
         shutil.rmtree(work_dir, ignore_errors=True)
 
 # ################################################################################################################################
 
+def _copy_container_log(container_name:'str', role:'str') -> 'None':
+    """ Copies the log of a database container, with its slow statements, checkpoints and autovacuum runs,
+    to the temporary directory, where it remains after the container is removed.
+    """
+    path = os.path.join(tempfile.gettempdir(), _container_log_copy_name.format(role, container_name))
+
+    with open(path, 'wb') as log_file:
+        _ = subprocess.run(['docker', 'logs', container_name], stdout=log_file, stderr=subprocess.STDOUT, check=True)
+
+# ################################################################################################################################
+
 @pytest.fixture(scope='module')
 def endpoint_work_dir() -> 'strgen':
-    """ The pub/sub database of the push endpoints in the mode that Zato_Test_PubSub_DB_Mode selects,
-    a SQLite file or a PostgreSQL container, and the directory of the run.
+    """ The PostgreSQL container of the push endpoints in the mode that Zato_Test_PubSub_DB_Mode selects,
+    and the directory of the run.
     """
     mode = get_db_mode()
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-endpoints-', dir=get_runtime_dir())
 
+    database = start_pubsub_database('endpoints', mode)
+    reserve_wal_segments(database)
+
     env:'strstrdict' = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
-
-    database = None
-
-    if is_postgresql_mode(mode):
-        database = start_pubsub_database('endpoints', mode)
-        env.update(database.env)
-    else:
-        env[ModuleCtx.Env_Path] = os.path.join(work_dir, 'pubsub.db')
+    env.update(database.env)
 
     try:
         with pubsub_db_env(env):
             yield work_dir
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
-        if database:
-            stop_pubsub_database(database)
+        stop_pubsub_database(database)
         shutil.rmtree(work_dir, ignore_errors=True)
 
 # ################################################################################################################################
@@ -213,10 +226,10 @@ def stream_database() -> 'streamgen':
     """ The PostgreSQL container of the stream faults, which the server reaches through a proxy of Toxiproxy.
     """
     mode = get_db_mode()
-    assert is_postgresql_mode(mode), f'The stream faults apply to the link to PostgreSQL and the mode is `{mode}`'
 
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-stream-faults-', dir=get_runtime_dir())
     database = start_pubsub_database('stream-faults', mode)
+    reserve_wal_segments(database)
 
     toxiproxy = Toxiproxy('database')
     toxiproxy.start()
@@ -231,15 +244,15 @@ def stream_database() -> 'streamgen':
             session_dns.register(runtime_dir, database.endpoint, Toxiproxy_Host)
 
         env = {
-            ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+            FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
             ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
         }
         env.update(database.env)
-        env['Zato_PubSub_DB_Port'] = f'{listen_port}'
+        env['Zato_Database_Port'] = f'{listen_port}'
 
         with pubsub_db_env(env):
             yield toxiproxy
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
 
     finally:
         toxiproxy.stop()
@@ -250,45 +263,67 @@ def stream_database() -> 'streamgen':
 
 @pytest.fixture(scope='module')
 def process_environment() -> 'environmentgen':
-    """ The database of the faults of single processes in the mode that Zato_Test_PubSub_DB_Mode selects -
-    a SQLite file or a PostgreSQL container whose processes preload the library of the file system faults.
+    """ The PostgreSQL container of the faults of single processes in the mode that Zato_Test_PubSub_DB_Mode selects,
+    whose processes preload the library of the file system faults.
     """
     mode = get_db_mode()
     work_dir = tempfile.mkdtemp(prefix='zato-pubsub-process-faults-', dir=get_runtime_dir())
 
+    control_dir = os.path.join(work_dir, 'fsfault-control')
+    os.makedirs(control_dir)
+
+    docker_args = get_fsfault_docker_args(work_dir, control_dir, _database_control_name)
+
+    database = start_pubsub_database('process-faults', mode, extra_docker_args=docker_args)
+    reserve_wal_segments(database)
+
+    # PostgreSQL exits when its crash recovery fails under a file system fault, and the supervisor starts it again
+    supervisor = ContainerSupervisor(database.container_name)
+    supervisor.start()
+
     env:'strstrdict' = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
-
-    database = None
-
-    if is_postgresql_mode(mode):
-        control_dir = os.path.join(work_dir, 'fsfault-control')
-        os.makedirs(control_dir)
-
-        fsfault_path = build_fsfault()
-
-        docker_args = [
-            '-v', f'{fsfault_path}:{_container_fsfault_path}:ro',
-            '-v', f'{control_dir}:{_container_control_dir}:ro',
-            '-e', f'LD_PRELOAD={_container_fsfault_path}',
-            '-e', f'ZATO_FSFAULT_CONTROL={_container_control_dir}/postgresql',
-        ]
-
-        database = start_pubsub_database('process-faults', mode, extra_docker_args=docker_args)
-        env.update(database.env)
-
-    else:
-        env[ModuleCtx.Env_Path] = os.path.join(work_dir, 'pubsub.db')
+    env.update(database.env)
 
     try:
         with pubsub_db_env(env):
             yield ProcessEnvironment(work_dir, database)
     finally:
-        if database:
-            stop_pubsub_database(database)
+        supervisor.stop()
+        stop_pubsub_database(database)
         shutil.rmtree(work_dir, ignore_errors=True)
+
+# ################################################################################################################################
+
+@pytest.fixture
+def server_scope(process_environment:'ProcessEnvironment') -> 'scopegen':
+    """ The cgroup that the server of one test of a single server runs in, together with its cleanup process,
+    both of them with the libraries of the faults preloaded.
+    """
+    scope = new_scope()
+
+    Server_Config.server_env = get_process_env(process_environment)
+    Server_Config.command_prefix = scope.get_command_prefix()
+    Server_Config.scope = scope
+
+    try:
+        yield scope
+    finally:
+        Server_Config.reset()
+        scope.stop()
+
+# ################################################################################################################################
+
+# The server of one test, against the database that the fixtures requested before it select.
+zato_server = create_zato_server_fixture(**get_fault_fixture_arguments(_server, Server_Config))
+
+# ################################################################################################################################
+
+@pytest.fixture
+def server(zato_server:'None') -> 'PubSubServer':
+    return _server
 
 # ################################################################################################################################
 # ################################################################################################################################

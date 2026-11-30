@@ -12,7 +12,6 @@ import os
 import subprocess
 import tempfile
 import time
-from base64 import b64encode
 
 # PyYAML
 import yaml
@@ -20,6 +19,9 @@ import yaml
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
+
+# Test suite
+from _test_util import is_connection_present
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -211,13 +213,9 @@ def test_redeploy_module_keeps_definitions(zato_server:'stranydict') -> 'None':
     with open(deployed_path, 'rb') as module_file:
         module_content = module_file.read()
 
-    # .. and deploy it once again through the same service that handles hot-deployment.
-    payload = b64encode(module_content).decode('utf8')
-
-    _ = client.invoke('zato.hot-deploy.create', {
-        'payload': payload,
-        'payload_name': deployed_path,
-    })
+    # .. and write it once again to the pickup directory, which the listener deploys.
+    module_name = os.path.basename(deployed_path)
+    zato_server['pickup_listener'].deploy(module_name, module_content)
 
     # The type was updated rather than registered anew ..
     def _is_updated() -> 'bool':
@@ -260,14 +258,10 @@ def test_delete_definition(zato_server:'stranydict') -> 'None':
 
     _ = client.delete('zato.generic.connection.delete', id=_TestState.conn_id)
 
-    # The definition disappears from the container, so invoking the service starts to fail.
+    # The definition disappears from the container that services access.
     def _is_gone() -> 'bool':
-        try:
-            _ = client.invoke(_service_name, {'customer_id': _customer_id})
-        except Exception:
-            return True
-        else:
-            return False
+        out = not is_connection_present(zato_server, 'crm', _conn_name)
+        return out
 
     _ = _wait_for(_is_gone, f'connection {_conn_name} to be deleted')
 

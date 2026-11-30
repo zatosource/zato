@@ -115,9 +115,9 @@ $.fn.zato.security.oauth.field_descriptions = {
         'which is what most providers expect - Auth0 needs its tenant URL with a trailing slash here.',
     'id_certificate': 'The PEM certificate registered with the auth server, for providers that find the key ' +
         'by its thumbprint rather than its kid, such as Entra ID.',
-    'id_client_id_field': 'The field name that carries the client ID in token requests, client_id by default. ' +
+    'id_client_id_field': 'The field name of the client ID in token requests, client_id by default. ' +
         'Change it if your server expects a different one.',
-    'id_client_secret_field': 'The field name that carries the client secret in token requests, ' +
+    'id_client_secret_field': 'The field name of the client secret in token requests, ' +
         'client_secret by default.',
     'id_grant_type': 'The OAuth grant type to request, client_credentials by default.',
     'id_extra_fields': 'Additional key=value pairs to include in token requests, one per line, ' +
@@ -137,13 +137,13 @@ $.fn.zato.security.oauth.field_descriptions = {
         'update it here whenever it changes.',
 
     // Inbound verification section
-    'id_issuer': 'The issuer inbound JWTs must carry in their iss claim. ' +
+    'id_issuer': 'The issuer inbound JWTs must have in their iss claim. ' +
         'If empty, it is derived from the auth. endpoint.',
     'id_jwks_url': 'Where to fetch the signing keys from. ' +
         'If empty, the issuer\'s well-known discovery document is used.',
-    'id_audience': 'The audience inbound JWTs must carry in their aud claim. ' +
+    'id_audience': 'The audience inbound JWTs must have in their aud claim. ' +
         'Required for this definition to accept inbound JWTs at all.',
-    'id_claims': 'Additional claim=value pairs, one per line, that inbound JWTs must carry, ' +
+    'id_claims': 'Additional claim=value pairs, one per line, that inbound JWTs must have, ' +
         'e.g. department=Accounting.',
     'id_identity_claim': 'The claim whose value names the person behind an inbound JWT, ' +
         'e.g. preferred_username, email, oid or sub. Sessions, rate limits and the audit log ' +
@@ -213,7 +213,7 @@ $.fn.zato.security.oauth.edit = function(id) {
         $('#id_edit-scopes').val(instance.scopes);
         $('#id_edit-data_format').val(instance.data_format);
 
-        // Definitions created before private key JWT existed carry no method of their own
+        // Definitions created before private key JWT existed have no method of their own
         var client_auth_method = instance.client_auth_method;
         if(!client_auth_method) {
             client_auth_method = $.fn.zato.security.oauth.config.client_auth_method_default;
@@ -355,7 +355,7 @@ $.fn.zato.security.oauth._get_token_parse = function(jqXHR) {
         };
     }
 
-    // A body that was not JSON at all carries no details of its own
+    // A body that was not JSON at all has no details of its own
     var details_body = '';
     var status_code = jqXHR.status;
 

@@ -176,6 +176,7 @@ class Delete(_WrapperBase):
 # ################################################################################################################################
 
 class ChangePassword(_WrapperBase):
+    changes_config = True
     name = 'zato.generic.rest-wrapper.change-password'
     _wrapper_impl_suffix = 'edit'
     _uses_name = False
@@ -185,8 +186,8 @@ class ChangePassword(_WrapperBase):
         # Reusable
         request = self.request.raw
 
-        # This must always exist
-        id = request['id']
+        # This must always exist, and the Dashboard sends it as a string
+        id = int(request['id'])
 
         # This is optional
         password = request.get('password') or ''

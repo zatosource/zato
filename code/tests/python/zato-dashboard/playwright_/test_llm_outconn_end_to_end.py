@@ -156,7 +156,7 @@ class TestLLMOutconnEndToEnd:
         edit_llm_outconn(page, outconn_id, {'name': name, 'model': 'gpt-4o'})
         _ = wait_for_llm_outconn_row(page, name)
 
-        # .. and keep invoking until the request carries the new model - the edit
+        # .. and keep invoking until the request contains the new model - the edit
         # propagates to the server's connection pool in the background.
         deadline = time.monotonic() + _Propagation_Timeout
 
@@ -181,7 +181,7 @@ class TestLLMOutconnEndToEnd:
     @pytest.mark.expect_log_errors(*_Expected_Log_Patterns)
     def test_chat_keeps_history(
         self, logged_in_page:'Page', zato_dashboard:'anydict', llm_test_server:'any_') -> 'None':
-        """ Two chat calls under the same chat id make the second request carry
+        """ Two chat calls under the same chat id make the second request send
         the whole first turn along - the history lives in Redis on the server.
         """
 
@@ -204,7 +204,7 @@ class TestLLMOutconnEndToEnd:
         result1 = _invoke_with_retry(page, base_url, name, 'First question', chat_id=chat_id)
         assert result1['text'] == 'reply-1'
 
-        # .. the second turn, which must carry the whole first turn along.
+        # .. the second turn, which must send the whole first turn along.
         llm_test_server.configure('/v1/chat/completions', reply_text='reply-2')
         result2 = _invoke_with_retry(page, base_url, name, 'Second question', chat_id=chat_id)
         assert result2['text'] == 'reply-2'

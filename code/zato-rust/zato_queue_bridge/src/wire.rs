@@ -45,7 +45,7 @@ const BASE64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq
 /// Keeps only the six bits one base64 character encodes.
 const SIX_BIT_MASK: u32 = 0x3F;
 
-/// Keeps only the eight bits one decoded byte holds.
+/// Keeps only the eight bits one decoded byte contains.
 const BYTE_MASK: u32 = 0xFF;
 
 /// Number of input bytes encoded by one group of four base64 characters.
@@ -126,7 +126,7 @@ pub fn base64_decode(encoded: &str) -> Vec<u8> {
             }
         }
 
-        // A single character carries too few bits to yield a byte, so such a group is dropped.
+        // A single character contains too few bits to yield a byte, so such a group is dropped.
         if count >= 2 {
             // A partial group is left-aligned first, so its bits sit where a full group's would.
             let shift = (4 - count) * 6;

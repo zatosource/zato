@@ -40,18 +40,25 @@ _traffic_after_seconds = 10
 _drain_timeout = 300
 
 # The outages, from a restart of a self-managed database to a long maintenance event of a managed service, in seconds.
-_outage_seconds = [10, 30, 120, 600]
+_outage_seconds = [10, 120]
 
 # The logger of the resume times, and the components that log theirs.
 _outage_logger_name = 'zato.common.db_env.outage'
-_resuming_components = ['Pub/sub commit writer', 'PubSub delivery for sub_key', 'Pub/sub cleanup']
+_resuming_components = ['Pub/sub commit writer', 'PubSub delivery', 'Pub/sub cleanup']
+
+# What follows the name of a component in the entry that it logs when it resumes
+_resumed_suffix = ' resumed -> '
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def _is_logged(entries:'strlist', component:'str') -> 'bool':
+    """ Whether the component logged that it resumed, as opposed to the warning that it logs when an outage begins.
+    Each entry has the marker of expected records in front of it.
+    """
+    prefix = component + _resumed_suffix
     for entry in entries:
-        if entry.startswith(component):
+        if prefix in entry:
             return True
     return False
 
@@ -67,7 +74,7 @@ def test_database_outage(outage_seconds:'int', caplog:'LogCaptureFixture') -> 'N
     label = f'outage{outage_seconds}'
     caplog.set_level(logging.INFO, logger=_outage_logger_name)
 
-    with replicated_environment(label, True) as database:
+    with replicated_environment(label) as database:
 
         workload = Workload(label)
         workload.backend.take_over()

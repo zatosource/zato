@@ -170,7 +170,7 @@ class TestApplyUrlPolicy:
         assert cleaned == {'links': expected}
         assert result.urls_flagged == 2
 
-        # Both findings share one path, so the sample holds it once while the count says two.
+        # Both findings share one path, so the sample contains it once while the count says two.
         signal = result.signals[Kind_Url]
 
         assert signal.count == 2

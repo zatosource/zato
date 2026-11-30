@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # A TCP proxy between the processes of a test and a database, run as a process of its own. It stands for the endpoint
 # of a managed database service or a virtual IP address, which a failover moves to another server. A control endpoint
-# repoints it, ends its connections, refuses new ones, delays the data, or holds the data of open connections.
+# repoints it, ends its connections, refuses new ones, delays the data, or retains the data of open connections.
 
 # gevent
 from gevent import monkey
@@ -24,8 +24,10 @@ from logging import basicConfig, getLogger, INFO
 # gevent
 from gevent import sleep, spawn
 from gevent.event import Event
-from gevent.pywsgi import WSGIServer
 from gevent.server import StreamServer
+
+# Zato
+from zato.common.test.http_server import NoDelayWSGIServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -128,6 +130,11 @@ class Proxy:
             client_socket.close()
             return
 
+        # Each chunk is forwarded as soon as it is read. Otherwise, the Nagle algorithm retains every chunk after the first
+        # of a response until the peer acknowledges the previous one, which a delayed acknowledgment postpones by up to 40 ms.
+        client_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        upstream_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
         connection = _Connection(client_socket, upstream_socket)
         self.connections.add(connection)
 
@@ -211,7 +218,7 @@ def main() -> 'None':
 
     proxy = Proxy(args.upstream_host, args.upstream_port)
 
-    control_server = WSGIServer((_host, args.control_port), proxy.control, log=None)
+    control_server = NoDelayWSGIServer((_host, args.control_port), proxy.control, log=None)
     control_server.start()
 
     logger.info('Proxy on port %s to %s:%s, control on port %s', args.listen_port, args.upstream_host, args.upstream_port,

@@ -4,7 +4,7 @@
 
 /* The list takes all the room it is given bar the last few pixels of it, which are left for the
    scrollbar to stand in - a row's own frame is no thing to meet a scrollbar with. It begins where
-   the list begins, so nothing on this screen holds a row away from the edge it is read from. */
+   the list begins, so nothing on this screen keeps a row away from the edge it is read from. */
 
 .audit-log-list-table {
     width: calc(100% - var(--audit-log-list-end-gap));
@@ -126,7 +126,7 @@
 }
 
 /* Two events of one exchange land within the same second of each other, so the second is not
-   what tells them apart - the cell holds the whole fraction the event was written down with,
+   what tells them apart - the cell contains the whole fraction the event was written down with,
    which is the same count of digits on every row */
 
 /* Wide enough for the longest day word a 30-day retention window can name - "2 weeks ago" -
@@ -148,14 +148,14 @@
 }
 
 /* Wide enough for the REQ and REP tags, and kept at that width on the rows
-   that carry no tag at all */
+   that have no tag at all */
 
 .audit-log-cell-role {
     width: 40px;
 }
 
 /* Wide enough for a Resubmit link with the resubmitted marker after it, and kept at that
-   width whatever a row carries, so no row widens the column for everyone else. The link is
+   width whatever a row contains, so no row widens the column for everyone else. The link is
    glued to the right edge, away from the badges of the cell before it, so every Resubmit
    stands at the same x down the whole list. */
 
@@ -177,7 +177,7 @@
    time is one row tall whatever it is holding.
 
    It is the one cell that asks for everything, which is what a table hands its leftover room to,
-   and it gives none of that back to what it holds - a cell sized by its tags would size the
+   and it gives none of that back to what it contains - a cell sized by its tags would size the
    column for every row by the widest of them. Each row's tags narrow within it on their own, the
    longest of them the most, down to the least width a tag keeps. */
 
@@ -281,7 +281,7 @@
 
    No width appears below. Which columns the row has room for is measured on the page - the
    columns are as wide as the data makes them, so a number written down here could only ever be
-   a guess at when the room runs out. The list carries one class per column it is leaving out. */
+   a guess at when the room runs out. The list has one class per column it is leaving out. */
 
 /* Resubmitting an event is the pane's business once the row is this tight */
 

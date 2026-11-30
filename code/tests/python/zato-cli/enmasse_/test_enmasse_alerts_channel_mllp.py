@@ -22,7 +22,6 @@ import pytest
 import yaml
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -33,8 +32,11 @@ from zato.cli.enmasse.importers.channel_mllp import ChannelMLLPImporter
 from zato.cli.enmasse.util import FileWriter
 from zato.common.alerting.object_config import Alerts_Key, storage_name
 from zato.common.api import EMAIL, GENERIC
-from zato.common.odb.model import Base, GenericConn, GenericConnDef, GenericObject, SecurityBase, Service, SMTP
+from zato.common.odb.model import GenericConn, GenericConnDef, GenericObject, SecurityBase, Service, SMTP
+from zato.common.test.config_database import config_database_engine
 from zato.common.typing_ import cast_
+from zato.common.test.direct_sql.seed import seed_config_objects
+from zato.server.generic.api.channel_hl7_mllp import get_listener_bounds
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -98,11 +100,9 @@ def yaml_config() -> 'stranydict':
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database holding the SMTP and LLM connections
+    """ A real ODB session over a new PostgreSQL database holding the SMTP and LLM connections
     the alerts mappings name.
     """
-    engine = create_engine('sqlite://')
-
     tables = [
         GenericConnDef.__table__,
         GenericConn.__table__,
@@ -111,43 +111,52 @@ def session() -> 'any_':
         Service.__table__,
         SecurityBase.__table__,
     ]
-    Base.metadata.create_all(engine, tables=tables)
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    smtp = cast_('any_', SMTP())
-    smtp.name = _smtp_name
-    smtp.is_active = True
-    smtp.host = 'smtp.example.com'
-    smtp.port = 587
-    smtp.timeout = 30
-    smtp.is_debug = False
-    smtp.mode = EMAIL.SMTP.MODE.STARTTLS
-    smtp.ping_address = 'ping@example.com'
-    session.add(smtp)
+        smtp = cast_('any_', SMTP())
+        smtp.name = _smtp_name
+        smtp.is_active = True
+        smtp.host = 'smtp.example.com'
+        smtp.port = 587
+        smtp.timeout = 30
+        smtp.is_debug = False
+        smtp.mode = EMAIL.SMTP.MODE.STARTTLS
+        smtp.ping_address = 'ping@example.com'
+        seed_config_objects(session, [smtp])
 
-    llm = cast_('any_', GenericConn())
-    llm.name = _llm_name
-    llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
-    llm.is_active = True
-    llm.is_internal = False
-    llm.is_channel = False
-    llm.is_outconn = True
-    session.add(llm)
+        llm = cast_('any_', GenericConn())
+        llm.name = _llm_name
+        llm.type_ = GENERIC.CONNECTION.TYPE.OUTCONN_LLM
+        llm.is_active = True
+        llm.is_internal = False
+        llm.is_channel = False
+        llm.is_outconn = True
+        seed_config_objects(session, [llm])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
+
+# ################################################################################################################################
+
+class _ChannelMLLPImporter(ChannelMLLPImporter):
+    """ Judges the channels against the bounds that the server's own listener lookup returns,
+    because no server runs for these tests to be asked for them.
+    """
+    def get_listener_bounds(self, session:'any_') -> 'anydict':
+        out = get_listener_bounds()
+        return out
 
 # ################################################################################################################################
 
 @pytest.fixture
 def mllp_importer() -> 'ChannelMLLPImporter':
-    out = ChannelMLLPImporter(EnmasseYAMLImporter())
+    out = _ChannelMLLPImporter(EnmasseYAMLImporter())
     return out
 
 # ################################################################################################################################
@@ -377,7 +386,7 @@ class TestChannelMLLPAlertsExport:
         for key in item:
             assert not key.startswith('alert_')
 
-        # A channel that moved nothing carries no alerts key
+        # A channel that moved nothing has no alerts key
         item = _by_name(exported)[_channel_name_2]
         assert Alerts_Key not in item
         assert item['is_audit_log_active'] is False

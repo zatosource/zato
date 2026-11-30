@@ -14,7 +14,8 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import CHANNEL, DATA_FORMAT, URL_TYPE
-from zato.common.audit_log.api import event_attr_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_attr_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.resubmit import source_resubmit_actions, is_event_type_resubmittable
 from zato.common.ext.bunch import Bunch
 from zato.common.typing_ import cast_
@@ -60,7 +61,7 @@ Reprocess_Error = 'The target service is still down'
 # ################################################################################################################################
 
 class ServerStub:
-    """ Stands in for the server the reprocess service runs on - it holds the channels
+    """ Stands in for the server the reprocess service runs on - it has the channels
     live requests are dispatched through and remembers what their services were invoked with.
     """
 
@@ -132,7 +133,7 @@ def _run_reprocess(event_id:'int', server:'ServerStub', *, actor:'str'='') -> 's
 def _get_attributes(event_id:'int') -> 'stranydict':
     """ The searchable attributes of one event, by name.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value)
     query = query.where(event_attr_table.c.event_id == event_id)
@@ -165,11 +166,11 @@ def test_the_catalog_offers_reprocess_for_both_channel_kinds() -> 'None':
 
 # ################################################################################################################################
 
-def test_a_rest_request_reaches_the_channel_service_with_the_channel_data_format(tmp_path:'any_') -> 'None':
+def test_a_rest_request_reaches_the_channel_service_with_the_channel_data_format() -> 'None':
     """ A reprocess hands the raw body to the REST channel's service in the channel's data format
     and leaves the new attempt as its own event under the channel, linked to the original one.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         original_id = _seed_original_request(AuditSource.REST_Channel, REST_Channel_Name, REST_Service, REST_Body)
 
@@ -219,11 +220,11 @@ def test_a_rest_request_reaches_the_channel_service_with_the_channel_data_format
 
 # ################################################################################################################################
 
-def test_a_soap_request_reaches_the_channel_service_as_xml(tmp_path:'any_') -> 'None':
+def test_a_soap_request_reaches_the_channel_service_as_xml() -> 'None':
     """ A SOAP channel's envelope is not JSON - it is read raw and reaches the service as XML,
     recorded under the SOAP channel source.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         original_id = _seed_original_request(AuditSource.SOAP_Channel, SOAP_Channel_Name, SOAP_Service, SOAP_Body)
 
@@ -254,11 +255,11 @@ def test_a_soap_request_reaches_the_channel_service_as_xml(tmp_path:'any_') -> '
 
 # ################################################################################################################################
 
-def test_a_failed_reprocess_is_recorded_too(tmp_path:'any_') -> 'None':
+def test_a_failed_reprocess_is_recorded_too() -> 'None':
     """ A reprocess whose service is still down comes back as a report with the error inside,
     and the failed attempt is on record with the same links and the error as its status.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         original_id = _seed_original_request(AuditSource.REST_Channel, REST_Channel_Name, REST_Service, REST_Body)
 
@@ -297,10 +298,10 @@ def test_a_failed_reprocess_is_recorded_too(tmp_path:'any_') -> 'None':
 
 # ################################################################################################################################
 
-def test_a_channel_that_no_longer_exists_refuses(tmp_path:'any_') -> 'None':
+def test_a_channel_that_no_longer_exists_refuses() -> 'None':
     """ A request of a channel that was deleted since cannot reach a service and the report says so.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         original_id = _seed_original_request(AuditSource.REST_Channel, 'audit.test.gone.channel', REST_Service, REST_Body)
 
@@ -317,10 +318,10 @@ def test_a_channel_that_no_longer_exists_refuses(tmp_path:'any_') -> 'None':
 
 # ################################################################################################################################
 
-def test_only_received_requests_can_be_reprocessed(tmp_path:'any_') -> 'None':
+def test_only_received_requests_can_be_reprocessed() -> 'None':
     """ A response the channel sent is not a request - asking to run one again refuses.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         audit_log = AuditLog(Server_Name)
         response_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, REST_Channel_Name,

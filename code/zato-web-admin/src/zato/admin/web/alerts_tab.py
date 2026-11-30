@@ -38,7 +38,7 @@ if 0:
 # ################################################################################################################################
 
 # The lines of every alert type - the ones alerts_tab_lines.py builds, the LLM and MCP ones built from them
-# in modules of their own and the queue delivery ones the outgoing connections carry on top of their own
+# in modules of their own and the queue delivery ones the outgoing connections have on top of their own
 type_lines:'anydict' = dict(shared_type_lines)
 type_lines[alert_type_llm] = llm_lines()
 type_lines[alert_type_mcp] = mcp_lines()
@@ -53,7 +53,7 @@ _unit_kinds:'anydict' = {
 }
 
 # The kinds of field that accept a fraction - seconds such as 7.5, amounts such as 2.5 millions and sizes such as
-# 1.5 gigabytes - and the step their number inputs carry so the browser takes the fraction
+# 1.5 gigabytes - and the step their number inputs have so the browser takes the fraction
 fractional_kinds = [config_map.Kind_Seconds, config_map.Kind_Amount, config_map.Kind_Size]
 Fractional_Step = 'any'
 
@@ -98,7 +98,7 @@ def get_page_lines(alert_type:'str') -> 'anylist':
 # ################################################################################################################################
 
 def get_line_unit_field_names(line:'anydict') -> 'strlist':
-    """ The unit selects of one line - the ones its fields carry of their own, then the one after its last number.
+    """ The unit selects of one line - the ones its fields have of their own, then the one after its last number.
     """
     out:'strlist' = []
 

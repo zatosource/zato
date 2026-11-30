@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Exactly once under failure - the leader stores a message but cannot confirm it, because the topic wants every
 # instance in sync and one of them is frozen, so the confirmation does not come, Kafka reports the attempt as timed
 # out with the message already in its log, and the connection sends again. With exactly once on, Kafka knows the
-# second copy for what it is and the topic holds the message once. With exactly once off, the topic holds it twice.
+# second copy for what it is and the topic contains the message once. With exactly once off, the topic contains it twice.
 
 # stdlib
 import threading
@@ -38,7 +38,7 @@ Broker_Request_Timeout = 30.0
 
 # The frozen instance is thawed this long after the send started - past the timeout above, so the attempt Kafka had
 # already stored has been reported as failed and the connection has sent again by then
-Thaw_After = Broker_Request_Timeout + 10.0
+Thaw_After = Broker_Request_Timeout + 5.0
 
 # How long one send may take - the whole episode, the second attempt included, has to fit in it
 Send_Timeout = 90
@@ -141,6 +141,7 @@ def _count_on_topic(kafka_suite:'ClusterSuite', topic:'str', payload:'str') -> '
 # ################################################################################################################################
 # ################################################################################################################################
 
+@pytest.mark.bridge_errors_expected
 def test_with_exactly_once_on_a_message_stored_but_not_confirmed_is_on_the_topic_once(
     kafka_suite:'ClusterSuite',
     names:'Names',
@@ -158,6 +159,7 @@ def test_with_exactly_once_on_a_message_stored_but_not_confirmed_is_on_the_topic
 
 # ################################################################################################################################
 
+@pytest.mark.bridge_errors_expected
 def test_with_exactly_once_off_the_same_message_is_on_the_topic_twice(
     kafka_suite:'ClusterSuite',
     names:'Names',

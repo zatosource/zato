@@ -38,7 +38,7 @@ if 0:
 # How fast the feed runs unless configured otherwise
 Default_Rate_Per_Minute = 600
 
-# What fraction of messages carries the failure marker unless configured otherwise
+# What fraction of messages has the failure marker unless configured otherwise
 Default_Error_Ratio = 0.0
 
 # The MSH-3 sending application marking a message as an injected failure -
@@ -51,7 +51,7 @@ Default_Seed = 12345
 # The prefix of every control id the feed assigns
 Control_Id_Prefix = 'FEED'
 
-# How many seconds one minute holds - used when converting the rate to an interval
+# How many seconds one minute has - used when converting the rate to an interval
 _seconds_per_minute = 60.0
 
 # ################################################################################################################################
@@ -86,7 +86,7 @@ class FeedConfig:
     # How many messages the feed sends per minute
     rate_per_minute:'int' = Default_Rate_Per_Minute
 
-    # What fraction of messages carries the failure marker, 0.0 to 1.0
+    # What fraction of messages has the failure marker, 0.0 to 1.0
     error_ratio:'float' = Default_Error_Ratio
 
     # The MSH-3 value marking a message as an injected failure
@@ -124,7 +124,7 @@ class FeedItem:
     # everything but their control id, so a consumer can cache per-template work
     template_key:'int' = 0
 
-    # Whether this message carries the injected-failure marker
+    # Whether this message has the injected-failure marker
     is_error:'bool' = False
 
 # ################################################################################################################################
@@ -141,7 +141,7 @@ class FeedRunResult:
     # How many of them carried the injected-failure marker
     error_injected_count:'int' = 0
 
-    # How long each send took, in milliseconds, in send order. It carries no default because
+    # How long each send took, in milliseconds, in send order. It has no default because
     # a dataclass built with init=False never runs its field factories - the run assigns it.
     durations_ms:'anylist'
 

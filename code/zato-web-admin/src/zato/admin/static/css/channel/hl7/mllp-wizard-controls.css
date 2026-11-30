@@ -1,7 +1,7 @@
 /*
  * HL7 MLLP channel wizard - the controls only this wizard has: the
  * tolerance grid, the head above the REST security rows, what a
- * destination badge carries inside the picker and the headings of the
+ * destination badge contains inside the picker and the headings of the
  * Alerts popover. The badges themselves come from multi-select.css, the
  * decision lines and their panels from shared/decision-lines.css, the
  * popovers from shared/micro-forms.css, the rest of the card chrome from
@@ -97,7 +97,7 @@
     white-space: nowrap;
 }
 
-/* The kind reads in front of the name and holds one width for all of them,
+/* The kind reads in front of the name and keeps one width for all of them,
    the width of the longest kind there is, so the names line up down the
    zone instead of starting wherever the kind before them ended */
 .wizard-destination-kind {

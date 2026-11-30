@@ -15,6 +15,7 @@ from zato.cli.enmasse.util.secrets import encrypt_secret, ensure_encrypted, is_u
 from zato.common.crypto.api import CryptoManager
 from zato.common.odb.model import SQLConnectionPool, to_json
 from zato.common.odb.query import out_sql_list
+from zato.common.typing_ import cast_
 from zato.common.util.sql import set_instance_opaque_attrs
 
 # ################################################################################################################################
@@ -41,8 +42,8 @@ logger = logging.getLogger(__name__)
 # What a new connection is unless its definition says otherwise.
 _default_is_active = True
 
-# What the extra column stores when a definition carries no extra options.
-_empty_extra = b''
+# What the extra column stores when a definition has no extra options.
+_empty_extra = ''
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -113,13 +114,13 @@ class SQLImporter:
 
     def create_sql_definition(self, sql_definition:'anydict', session:'SASession') -> 'SQLConnectionPool':
 
-        out = SQLConnectionPool()
+        out:'any_' = SQLConnectionPool()
 
         # .. the user-friendly type maps to the engine name the column stores ..
         connection_type = sql_definition['type']
         engine = get_engine_from_type(connection_type)
 
-        # .. the basic fields every definition carries ..
+        # .. the basic fields every definition has ..
         out.name      = sql_definition['name']
         out.is_active = sql_definition.get('is_active', _default_is_active)
         out.engine    = engine
@@ -131,8 +132,7 @@ class SQLImporter:
 
         # .. the 'extra' options are a YAML list, joined into the newline-separated string the column stores ..
         if extra := sql_definition.get('extra'):
-            extra = '\n'.join(extra)
-            out.extra = extra.encode('utf8')
+            out.extra = '\n'.join(extra)
         else:
             out.extra = _empty_extra
 
@@ -140,13 +140,13 @@ class SQLImporter:
         # and whichever it is, it is stored encrypted ..
         password = sql_definition.get('password')
         if not is_usable_secret(password):
-            password = CryptoManager.generate_password(to_str=True)
+            password = cast_('str', CryptoManager.generate_password(to_str=True))
         out.password = encrypt_secret(session, password)
 
         # .. payloads leave with the audit export only if the YAML definition says so ..
         sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
 
-        # .. whatever else the definition carries goes to the opaque attributes ..
+        # .. whatever else the definition contains goes to the opaque attributes ..
         set_instance_opaque_attrs(out, sql_definition)
 
         # .. and the flush gives the new connection its ID.
@@ -168,7 +168,7 @@ class SQLImporter:
         query = query.filter_by(id=sql_id)
         out = query.one()
 
-        # The plain columns are assigned directly, one by one, if the definition carries them ..
+        # The plain columns are assigned directly, one by one, if the definition contains them ..
         if 'name' in sql_definition:
             out.name = sql_definition['name']
 
@@ -205,13 +205,12 @@ class SQLImporter:
 
         # .. the 'extra' options are a YAML list, joined into the newline-separated string the column stores ..
         if 'extra' in sql_definition:
-            extra = '\n'.join(sql_definition['extra'])
-            out.extra = extra.encode('utf8')
+            out.extra = '\n'.join(sql_definition['extra'])
 
         # .. payloads leave with the audit export only if the YAML definition says so ..
         sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
 
-        # .. and whatever else the definition carries goes to the opaque attributes.
+        # .. and whatever else the definition contains goes to the opaque attributes.
         set_instance_opaque_attrs(out, sql_definition)
 
         session.add(out)
@@ -261,9 +260,7 @@ class SQLImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing SQL connection pool definitions: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

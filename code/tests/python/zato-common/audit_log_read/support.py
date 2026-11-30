@@ -7,29 +7,45 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from random import Random
 
 # SQLAlchemy
-from sqlalchemy import select
+from sqlalchemy import MetaData, select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, \
-    get_audit_engine, AuditEvent, AuditOutcome, AuditSource
-from zato.common.audit_log.common import event_count_table, event_dedup_table, event_open_table, Status_Outstanding
+from live_sql.containers import create_postgresql_database, drop_postgresql_database
+from live_sql.env import database_env
+from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table, AuditEvent, \
+    AuditOutcome, AuditSource, metadata as audit_metadata
+from zato.common.crypto.api import CryptoManager
+from zato.common.db_env.database import database_config, dispose_database_engine, get_database_engine, \
+    new_unshared_database_engine
+from zato.common.audit_log.common import event_count_table, event_dedup_table, event_open_table, event_payload_table, \
+    Status_Outstanding
 from zato.common.audit_log.event_count import compact_event_counts, count_key_columns
 from zato.common.audit_log.listing import new_search_filters
-from zato.common.audit_log.sqlite_writes import env_config
-from zato.common.db_env import dispose_env_engine
-from zato.common.db_env.engine import call_database
+from zato.common.audit_log.search_index import register_search_indexes
+from zato.common.audit_log.writes import execute_audit_write
+from zato.common.db_env.engine import call_database, create_schemas
+from zato.common.test.direct_sql.reset import reset_table_rows
+from zato.common.test.direct_sql.seed import seed_event_rows
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Iterator
+    from live_sql.containers import DatabaseServer
+    from sqlalchemy.engine import Connection, Engine
     from zato.common.audit_log.listing import SearchFilters
     from zato.common.typing_ import any_, anydict, anylist, anyset, anytuple, callable_, intlist, intset, stranydict
 
+    Connection = Connection
+    DatabaseServer = DatabaseServer
+    Engine = Engine
+    Iterator = Iterator
     SearchFilters = SearchFilters
     any_ = any_
     callable_ = callable_
@@ -44,8 +60,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The backends every test of this directory runs against
-Backend_SQLite     = 'sqlite'
+# The backend every test of this directory runs against
 Backend_PostgreSQL = 'postgresql'
 
 # The server all the test events are written under
@@ -79,20 +94,23 @@ _msg_id_count = 400
 # The most rows one insert statement writes, so that preparing one statement does not block the event loop
 _rows_per_statement = 500
 
-# The triggers, tables and indexes that serve the reads, as an existing database created before them lacks them
-_trigger_prefixes = ('event_count', 'event_open_mllp_outgoing')
-_trigger_kinds = ('insert', 'update', 'delete')
+# The tables and the indexes that serve the reads, which a database created before them lacks,
+# and the triggers of the tables, which their creation creates
 _read_tables = ('event_count', 'event_open')
 _ordered_indexes = ('idx_event_time', 'idx_event_source_time', 'idx_event_outcome_time')
+
+# The prefix of the name of a database of the previous version
+_previous_postgresql_prefix = 'zato_previous_'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def run_blocking(func:'callable_', *args:'any_') -> 'any_':
-    """ Runs a function that makes blocking database calls, in the thread pool of the gevent hub when the database needs it,
-    so that a long run of statements does not block the event loop.
+    """ Runs a function that makes blocking database calls through call_database, so that a long run of statements
+    does not block the event loop. The function makes its calls on connections of its own and never through
+    call_database itself.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     out = call_database(engine, func, *args)
     return out
@@ -103,16 +121,11 @@ def delete_all_rows() -> 'None':
     """ Starts a test from empty tables because the PostgreSQL container is shared by all the tests.
     The event counts and the open exchanges are emptied last, after the triggers wrote what deleting the events changes.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
+    tables = [event_attr_table, event_body_table, event_link_table, event_dedup_table, event_table, event_count_table,
+        event_open_table, event_payload_table]
 
-    with engine.begin() as connection:
-        _ = connection.execute(event_attr_table.delete())
-        _ = connection.execute(event_body_table.delete())
-        _ = connection.execute(event_link_table.delete())
-        _ = connection.execute(event_dedup_table.delete())
-        _ = connection.execute(event_table.delete())
-        _ = connection.execute(event_count_table.delete())
-        _ = connection.execute(event_open_table.delete())
+    reset_table_rows(engine, tables)
 
 # ################################################################################################################################
 
@@ -188,24 +201,33 @@ def new_event_rows(rng:'Random', count:'int', first_index:'int') -> 'anylist':
 # ################################################################################################################################
 
 def insert_rows(rows:'anylist') -> 'None':
-    """ Inserts event rows in one transaction, in statements of at most _rows_per_statement rows each.
+    """ Seeds event rows, with their payloads, in one transaction.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
+    insert_rows_into(engine, rows)
 
-    with engine.begin() as connection:
-        for start in range(0, len(rows), _rows_per_statement):
-            end = start + _rows_per_statement
-            statement_rows = rows[start:end]
+# ################################################################################################################################
 
-            _ = connection.execute(event_table.insert(), statement_rows)
+def insert_rows_into(engine:'Engine', rows:'anylist') -> 'None':
+    """ Seeds event rows, with their payloads, in one transaction of a given engine.
+    """
+    seed_event_rows(engine, rows)
 
 # ################################################################################################################################
 
 def read_event_ids() -> 'intlist':
     """ The ids of all the events, in their order.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
+    out = read_event_ids_of(engine)
+    return out
+
+# ################################################################################################################################
+
+def read_event_ids_of(engine:'Engine') -> 'intlist':
+    """ The ids of all the events of the database of a given engine, in their order.
+    """
     query = select(event_table.c.id)
     query = query.order_by(event_table.c.id)
 
@@ -221,7 +243,7 @@ def read_event_ids() -> 'intlist':
 def read_events() -> 'anylist':
     """ The columns of all the events that the event counts and the open exchanges are kept from, one dict per event.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     columns:'anylist' = [
         event_table.c.id,
@@ -282,7 +304,7 @@ def expected_counts(events:'anylist') -> 'anydict':
 def read_count_rows() -> 'anylist':
     """ All the rows of the event counts, one dict per row.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_count_table)
 
@@ -363,9 +385,9 @@ def expected_open_ids(events:'anylist') -> 'intset':
 # ################################################################################################################################
 
 def read_open_ids() -> 'intlist':
-    """ The event ids the table of open exchanges holds, duplicates included.
+    """ The event ids the table of open exchanges contains, duplicates included.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_open_table.c.event_id)
 
@@ -378,36 +400,73 @@ def read_open_ids() -> 'intlist':
 
 # ################################################################################################################################
 
-def drop_read_schema(backend:'str') -> 'None':
-    """ Turns the database into one created before the event counts and the open exchanges existed.
+def _previous_metadata() -> 'MetaData':
+    """ Returns the schema of the audit log of the version that preceded the event counts and the open exchanges,
+    with the text indexes that the creation of its tables creates.
     """
-    engine = get_audit_engine()
+    out = MetaData()
 
-    with engine.begin() as connection:
+    for table in audit_metadata.sorted_tables:
 
-        for prefix in _trigger_prefixes:
-            for kind in _trigger_kinds:
-                name = f'{prefix}_{kind}'
+        if table.name in _read_tables:
+            continue
 
-                if backend == Backend_PostgreSQL:
-                    _ = connection.exec_driver_sql(f'DROP TRIGGER {name} ON event')
-                    _ = connection.exec_driver_sql(f'DROP FUNCTION {name}')
-                else:
-                    _ = connection.exec_driver_sql(f'DROP TRIGGER {name}')
+        previous_table = table.to_metadata(out)
 
-        for name in _read_tables:
-            _ = connection.exec_driver_sql(f'DROP TABLE {name}')
+        for index in list(previous_table.indexes):
+            if index.name in _ordered_indexes:
+                previous_table.indexes.remove(index)
 
-        for name in _ordered_indexes:
-            _ = connection.exec_driver_sql(f'DROP INDEX {name}')
+    # A copy of a table has no hooks of the creation of the original
+    previous_event_table = out.tables[event_table.name]
+    previous_payload_table = out.tables[event_payload_table.name]
+    previous_attr_table = out.tables[event_attr_table.name]
+
+    register_search_indexes(previous_event_table, previous_payload_table, previous_attr_table)
+
+    return out
+
+# ################################################################################################################################
+
+@contextmanager
+def previous_version_database(server:'DatabaseServer') -> 'Iterator[Engine]':
+    """ Points the Zato database at an empty database of its own, creates in it the audit log of the version
+    that preceded the event counts and the open exchanges, through the schema creation of the product, and yields
+    an engine of it that creates no schema of its own.
+    """
+    db_name = _previous_postgresql_prefix + CryptoManager.generate_hex_string()
+
+    details = dict(server.details)
+    details['name'] = db_name
+
+    create_postgresql_database(server, db_name)
+
+    with database_env(details):
+
+        engine = new_unshared_database_engine()
+        previous_metadata = _previous_metadata()
+        _ = call_database(engine, create_schemas, engine, (previous_metadata,))
+
+        try:
+            yield engine
+        finally:
+            engine.dispose()
+            dispose_database_engine()
+
+    drop_postgresql_database(server, db_name)
 
 # ################################################################################################################################
 
 def reopen_database() -> 'None':
     """ Opens the database anew, the way a server starting up does, which creates what the schema lacks.
+    The schema is created through an engine of its own, and the caller of the next blocking call
+    opens the shared engine again in the main thread.
     """
-    dispose_env_engine(env_config)
-    _ = get_audit_engine()
+    dispose_database_engine()
+
+    engine = new_unshared_database_engine()
+    create_schemas(engine, database_config.metadata_tuple)
+    engine.dispose()
 
 # ################################################################################################################################
 
@@ -416,7 +475,7 @@ def populate(rng:'Random', event_count:'int') -> 'None':
     updated in place and deleted before and after a compaction. Two thirds of the events are written
     before the compaction and one third after it.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     first_count = event_count * 2 // 3
     later_count = event_count - first_count
@@ -425,7 +484,7 @@ def populate(rng:'Random', event_count:'int') -> 'None':
     rows = new_event_rows(rng, first_count, 0)
     insert_rows(rows)
 
-    ids = read_event_ids()
+    ids = run_blocking(read_event_ids)
     changed_ids = rng.sample(ids, first_count // 10)
     deleted_ids = rng.sample(ids, first_count // 15)
 
@@ -435,18 +494,17 @@ def populate(rng:'Random', event_count:'int') -> 'None':
     update = event_table.update().where(is_changed).values(outcome=AuditOutcome.Error, status='closed')
     delete = event_table.delete().where(is_deleted)
 
-    with engine.begin() as connection:
-        _ = connection.execute(update)
-        _ = connection.execute(delete)
+    _ = execute_audit_write(engine, update)
+    _ = execute_audit_write(engine, delete)
 
     # .. their counts are compacted ..
-    _ = compact_event_counts(engine, event_count_table, 0)
+    _ = run_blocking(compact_event_counts, engine, event_count_table, 0)
 
     # .. and more events are written, changed and deleted after that.
     rows = new_event_rows(rng, later_count, event_count)
     insert_rows(rows)
 
-    ids = read_event_ids()
+    ids = run_blocking(read_event_ids)
     changed_ids = rng.sample(ids, later_count // 7)
     deleted_ids = rng.sample(ids, later_count // 15)
 
@@ -457,9 +515,8 @@ def populate(rng:'Random', event_count:'int') -> 'None':
         event_type=AuditEvent.Ack_Received)
     delete = event_table.delete().where(is_deleted)
 
-    with engine.begin() as connection:
-        _ = connection.execute(update)
-        _ = connection.execute(delete)
+    _ = execute_audit_write(engine, update)
+    _ = execute_audit_write(engine, delete)
 
 # ################################################################################################################################
 
@@ -524,9 +581,11 @@ def count_filter_sets() -> 'anylist':
 # ################################################################################################################################
 
 def event_filter_sets() -> 'anylist':
-    """ The filters the searches that only the events answer are run with - a free-text query and the outstanding filter.
+    """ The filters the searches that only the events answer are run with - a free-text query that the words
+    of the event types match, one that a whole message id matches, and the outstanding filter.
     """
     out:'anylist' = [
+        {'query': 'ack'},
         {'query': 'msg.1'},
         {'sources': [AuditSource.MLLP_Outgoing], 'status': Status_Outstanding},
     ]

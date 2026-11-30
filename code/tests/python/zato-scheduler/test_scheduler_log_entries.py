@@ -141,7 +141,7 @@ class TestSchedulerLogEntries:
 
         assert captured, f'No entry with `{_log_marker}` among: {entries}'
 
-        # .. captured entries carry the level of the original log record ..
+        # .. captured entries retain the level of the original log record ..
         first_captured = captured[0]
         assert first_captured['level'] == 'INFO'
         assert first_captured['timestamp_iso']

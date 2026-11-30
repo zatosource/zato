@@ -9,6 +9,22 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # ################################################################################################################################
 # ################################################################################################################################
 
+class OutcomeUnknown(Exception):
+    """ Raised when the connection to the remote end fails after a request was sent and before its response arrived,
+    which means that the remote end may have performed the request.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class FileRejected(Exception):
+    """ Raised by the target service of a file transfer schedule to refuse a file. The file is moved to the quarantine
+    directory of the schedule without further attempts and the reason is logged without a traceback.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class VerifyHow:
     """ The ways a connection checks a stored file.
     """

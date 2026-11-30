@@ -79,7 +79,7 @@ _Summary_Panel_Selector = '#audit-log-pane-panel-summary .audit-log-pane-summary
 _PII_Land_Label = 'International'
 
 # One email and three valid-checksum IMEIs in mixed written forms - what the echo
-# response carries so PII removal has one singular and one plural count to report
+# response contains so PII removal has one singular and one plural count to report
 _PII_Email        = 'renata.brixen@example.com'
 _PII_IMEI_Compact = '490154203237518'
 _PII_IMEI_Dashed  = '35-209900-176148-1'
@@ -142,7 +142,7 @@ def _create_pii_gateway(page:'Page', base_url:'str', gateway_name:'str', url_pat
     wizard_page.assign_badge(page, 'security', definition_name)
 
     # .. turn PII removal on through its section on step 2 - the international land
-    # holds the email and IMEI detectors, and validation keeps broken checksums alone ..
+    # contains the email and IMEI detectors, and validation keeps broken checksums alone ..
     wizard_page.go_to_step(page, 1)
     masking_page.open_pii_popover(page)
 
@@ -363,7 +363,7 @@ class TestMCPAuditLog:
         _wait_until_authenticated(mcp_url, auth)
 
         # .. echo a record carrying one email and three IMEIs in mixed written forms,
-        # so the audit event carries one singular and one plural count ..
+        # so the audit event has one singular and one plural count ..
         arguments = {
             'email': _PII_Email,
             'device_main': _PII_IMEI_Compact,
@@ -391,7 +391,7 @@ class TestMCPAuditLog:
         assert event_label == _Event_Tools_Call_Label, \
             f'Expected event "{_Event_Tools_Call_Label}", got: "{event_label}"'
 
-        # .. its detail pane's Summary tab holds the trace lines ..
+        # .. its detail pane's Summary tab contains the trace lines ..
         tools_call_row.click()
 
         _ = page.wait_for_selector(_Summary_Tab_Selector, state='visible', timeout=_UI_Timeout)

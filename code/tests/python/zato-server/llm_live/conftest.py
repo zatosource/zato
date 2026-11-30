@@ -20,6 +20,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 # pytest
 import pytest
 
+# Zato
+from zato.common.test.zato_database import use_process_database
+
 # local
 import ollama_containers as containers
 
@@ -85,11 +88,11 @@ def ollama() -> 'any_':
     if not containers.is_docker_available():
         pytest.skip('Docker is not available')
 
-    containers.ensure_ollama()
+    ollama_instance = containers.ensure_ollama()
     containers.ensure_model()
 
     out = {
-        'openai_url': containers.Ollama_OpenAI_URL,
+        'openai_url': ollama_instance.openai_url,
         'model': containers.Model_Name,
     }
 
@@ -116,6 +119,15 @@ def redis_server() -> 'anydictgen':
 
     process.terminate()
     _ = process.wait(timeout=5)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.fixture(scope='session', autouse=True)
+def zato_database() -> 'None':
+    """ Points this process at a PostgreSQL database of its own, which the audit log of the wrappers writes to.
+    """
+    _ = use_process_database()
 
 # ################################################################################################################################
 # ################################################################################################################################

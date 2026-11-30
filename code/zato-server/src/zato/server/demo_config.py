@@ -743,7 +743,7 @@ def save_demo_config(server:'ParallelServer', states:'strbooldict') -> 'stranydi
 
     for set_name in Set_Names:
 
-        # A request may carry only some of the sets - the rest is left alone,
+        # A request may include only some of the sets - the rest is left alone,
         # which is what lets sliders move independently at the same time
         if set_name not in states:
             continue
@@ -807,7 +807,7 @@ def save_demo_config(server:'ParallelServer', states:'strbooldict') -> 'stranydi
 # ################################################################################################################################
 
 def is_environment_empty(server:'ParallelServer') -> 'bool':
-    """ Whether the environment holds no user-defined objects - nothing beyond what a new
+    """ Whether the environment contains no user-defined objects - nothing beyond what a new
     environment is created with.
     """
     with closing(server.odb.session()) as session:
@@ -947,7 +947,7 @@ def import_demo_config_on_first_start(server:'ParallelServer') -> 'None':
         logger.debug('Demo config: user services found, skipping the first-start import')
         return
 
-    # .. neither is one that already holds anything user-defined ..
+    # .. neither is one that already contains anything user-defined ..
     elif not is_environment_empty(server):
         logger.debug('Demo config: skipping the first-start import')
         return

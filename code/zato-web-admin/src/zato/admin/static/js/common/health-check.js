@@ -20,7 +20,7 @@ $.fn.zato.health_check.populate = function(action, item) {
     var suffix = action === 'edit' ? 'edit-' : '';
     var config = $.fn.zato.health_check.config;
 
-    // The data table cells always carry these fields, empty for connections without a health check
+    // The data table cells always have these fields, empty for connections without a health check
     var runUnit = item.health_check_run_unit;
     if(!runUnit) {
         runUnit = config.defaultRunUnit;

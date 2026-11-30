@@ -92,7 +92,7 @@ class TestSubscriberInput(unittest.TestCase):
 # ################################################################################################################################
 
     def test_text_event_is_input_as_it_is(self) -> 'None':
-        """ Text published to a service reaches the subscriber's input unchanged, and raw holds the same text.
+        """ Text published to a service reaches the subscriber's input unchanged, and raw contains the same text.
         """
         text = 'Order ORD-001 completed'
 

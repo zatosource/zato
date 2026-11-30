@@ -142,7 +142,7 @@ class TestFindChannelConflict:
 
     def test_a_group_is_security_of_its_own(self) -> 'None':
 
-        # A channel protected by a group alone carries no definition id, and neither does an
+        # A channel protected by a group alone has no definition id, and neither does an
         # unprotected one - what tells them apart is the group.
         existing = [make_item('channel.1', '/api/{id}', _group_secured)]
         assert find('/api/{other_id}', _unsecured, existing) == 'channel.1'

@@ -188,7 +188,7 @@ class TestRulesParser(unittest.TestCase):
         text = """
         # A leading comment before the rule.
         rule
-            Comment_check # The rule name line can carry a comment too.
+            Comment_check # The rule name line can have a comment too.
         when
             amount is more than 100 # Only large amounts qualify.
         then

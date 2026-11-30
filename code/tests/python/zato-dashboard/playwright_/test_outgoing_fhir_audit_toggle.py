@@ -56,7 +56,7 @@ class TestOutgoingFHIRAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a connection created with the default carries it into the edit dialog and the listing.
+        # .. and a connection created with the default keeps it in the edit dialog and the listing.
         name = _Test_Name_Prefix + 'defaults'
         create_fhir_connection(page, name, _Address)
         conn_id = get_fhir_conn_id(page, name)

@@ -29,13 +29,18 @@ from zato.common.json_internal import dumps, loads
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 
 # Zato
+from zato.common.test.conftest_base_pubsub import find_free_port as _find_free_port
 from zato.common.test.process_util import kill_process_tree
+from zato.common.test.zato_database import isolated_database_env
+
+# Playwright helpers
+from process_output import ModuleCtx as Process_Output_Ctx, stream_output
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, strlist, strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,6 +61,9 @@ _Kill_Timeout        = 5
 # them all even if Ctrl-C arrives in the middle of setup, before the fixture's own teardown runs.
 _processes_to_kill:'list' = []
 
+# The fragments of the records that the current test expects in the output of the processes
+_expected_records:'strlist' = []
+
 def _cleanup_at_exit() -> 'None':
     for process in _processes_to_kill:
         kill_process_tree(process)
@@ -65,23 +73,10 @@ _ = atexit.register(_cleanup_at_exit)
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _find_free_port() -> 'int':
-    """ Binds to an ephemeral port and returns its number.
-    """
-    import socket
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        out = tcp_socket.getsockname()[1]
-
-    return out
-
-# ################################################################################################################################
-
 def _kill_process(process:'any_') -> 'None':
     """ Kills a subprocess and all its descendants via its process group - the components
     are launched through wrapper scripts and shells, so terminating the direct child alone
-    would leave the actual server or gunicorn workers running.
+    would leave the actual server or the Dashboard runner running.
     """
     kill_process_tree(process)
 
@@ -129,12 +124,10 @@ def _wait_for_http(url:'str') -> 'None':
 # ################################################################################################################################
 
 def _stream_output(process:'any_', label:'str', time_reference:'float') -> 'None':
-    """ Streams subprocess stdout to the test console with timing information.
+    """ Streams subprocess stdout to the test console with timing information, marking the records
+    that the current test declared as expected.
     """
-    for line in iter(process.stdout.readline, b''):
-        text = line.decode('utf-8', errors='replace').rstrip()
-        elapsed = time.monotonic() - time_reference
-        logger.debug(f'[{label} {elapsed:6.1f}s] {text}')
+    stream_output(process, label, time_reference, Process_Output_Ctx.No_Ready_Marker, threading.Event(), _expected_records)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -145,6 +138,16 @@ def zato_dashboard() -> 'any_':
     a dedicated Redis and the Rust scheduler binary, so scheduled jobs really fire during tests.
     This overrides the fixture of the same name from the parent directory's conftest
     for the tests in this directory.
+    """
+    # The Zato database of the environment is a new PostgreSQL database, which every process of the environment
+    # selects through the Zato_Database_* variables of this process.
+    with isolated_database_env() as database_env:
+        yield from _run_zato_dashboard(database_env)
+
+# ################################################################################################################################
+
+def _run_zato_dashboard(database_env:'strstrdict') -> 'any_':
+    """ Creates and starts the environment of zato_dashboard, yields its details and stops it afterwards.
     """
     time_start = time.monotonic()
 
@@ -261,12 +264,6 @@ def zato_dashboard() -> 'any_':
     server_env.update(scheduler_env_config)
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
-    # The pub/sub database lives inside this test server's own directory, so that the server does not
-    # share a file, and a schema from an earlier checkout, with any other environment on this machine.
-    # Tests that read the database directly find it through the fixture below.
-    pubsub_db_path = os.path.join(server_dir, 'pubsub.db')
-    server_env['Zato_PubSub_DB_Path'] = pubsub_db_path
-
     server_process = subprocess.Popen(
         [_Zato_Bin, 'start', server_dir, '--fg'],
         env=server_env,
@@ -349,13 +346,14 @@ def zato_dashboard() -> 'any_':
         raise
 
     yield {
+        'expected_records': _expected_records,
         'host': host,
         'server_port': server_port,
         'dashboard_port': dashboard_port,
         'dashboard_url': f'http://{host}:{dashboard_port}',
         'password': _Password,
         'server_dir': server_dir,
-        'pubsub_db_path': pubsub_db_path,
+        'database_env': database_env,
         'dashboard_dir': dashboard_dir,
         'temporary_dir': temporary_dir,
         'server_process': server_process,

@@ -16,7 +16,7 @@
 /* ------------------------------------------------------------ */
 
 /* Each row is an element name, an optional position and a remove link. The row is built in
-   JavaScript, which used to carry its own inline widths and put non-breaking spaces between
+   JavaScript, which used to have its own inline widths and put non-breaking spaces between
    the three of them - both of those belong here. */
 
 .body-credential-row {

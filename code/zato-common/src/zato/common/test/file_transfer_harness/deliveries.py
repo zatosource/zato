@@ -28,7 +28,7 @@ Service_Slow_Store = 'file-transfer-scheduler-test.slow-store'
 Service_Echo_Item = 'file-transfer-scheduler-test.echo-item'
 Service_Store_Text = 'file-transfer-scheduler-test.store-text'
 
-# A file whose name holds this is the one that Service_Fail_Selected refuses to accept
+# A file whose name contains this is the one that Service_Fail_Selected refuses to accept
 Failing_File_Token = 'refused'
 
 # How long Service_Slow_Store spends on one file, in seconds - long enough for the next fire

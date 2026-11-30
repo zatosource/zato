@@ -36,11 +36,11 @@ Service_Schedule = 'zato.outgoing.file-transfer.schedule'
 # fire events will never produce one, no matter how long the suite runs.
 Start_Date_Never = '2099-01-01T00:00:00'
 
-# A generic connection type that carries no file transfer schedules, used by the tests that check
+# A generic connection type that has no file transfer schedules, used by the tests that check
 # what happens when a schedule names a connection of the wrong kind.
 Foreign_Conn_Type = GENERIC.CONNECTION.TYPE.OUTCONN_LDAP
 
-# What an LDAP connection needs on top of the fields every generic connection carries - the server
+# What an LDAP connection needs on top of the fields every generic connection has - the server
 # normalizes each of these when the connection is created and none of them has a default there.
 Foreign_Conn_Fields = {
     'server_list': 'ldap://127.0.0.1:389',
@@ -171,12 +171,13 @@ class ScheduleClient:
 # ################################################################################################################################
 
     def create_foreign_conn(self, name:'str') -> 'int':
-        """ Creates a generic connection that is not a file transfer one, returning its ID.
+        """ Creates an inactive generic connection that is not a file transfer one, returning its ID.
+        Being inactive, it is never connected to its server.
         """
         request:'anydict' = {
             'name': name,
             'type_': Foreign_Conn_Type,
-            'is_active': True,
+            'is_active': False,
             'is_internal': False,
             'is_channel': False,
             'is_outgoing': True,
@@ -210,7 +211,7 @@ class ScheduleClient:
 # ################################################################################################################################
 
     def job_name(self, conn_name:'str', schedule_name:'str') -> 'str':
-        """ The name the auto-created job of one schedule carries.
+        """ The name the auto-created job of one schedule has.
         """
         prefix = _scheduler.Job_Prefix[self.adapter.conn_type]
 
@@ -309,7 +310,7 @@ class ScheduleClient:
         request = self.schedule_request(conn_id, name, directory, **extra)
         request['id'] = schedule_id
 
-        # An edit that does not name the switch must not carry one, otherwise it is not the unrelated
+        # An edit that does not name the switch must not include one, otherwise it is not the unrelated
         # edit the tests mean by it - the schedule keeps whatever it and its job already agree on.
         if 'is_active' not in extra:
             _ = request.pop('is_active')
@@ -337,7 +338,7 @@ class ScheduleClient:
 # ################################################################################################################################
 
     def get_schedule(self, conn_id:'int', schedule_id:'str') -> 'anydict | None':
-        """ Returns one schedule entry of a connection, or None when the connection does not carry it.
+        """ Returns one schedule entry of a connection, or None when the connection does not have it.
         """
         schedules = self.get_schedules(conn_id)
 
@@ -353,7 +354,7 @@ class ScheduleClient:
 # ################################################################################################################################
 
     def get_schedule_by_name(self, conn_id:'int', name:'str') -> 'anydict | None':
-        """ Returns one schedule entry of a connection by the name it carries, or None when there is
+        """ Returns one schedule entry of a connection by the name it has, or None when there is
         no such entry - a name is a label, so this is the only way to look one up without its id.
         """
         schedules = self.get_schedules(conn_id)
@@ -370,19 +371,19 @@ class ScheduleClient:
 # ################################################################################################################################
 
     def require_schedule(self, conn_id:'int', schedule_id:'str') -> 'anydict':
-        """ Returns one schedule entry of a connection, failing the test when the connection does not carry it.
+        """ Returns one schedule entry of a connection, failing the test when the connection does not have it.
         """
         out = self.get_schedule(conn_id, schedule_id)
 
         if out is None:
-            raise AssertionError(f'Connection `{conn_id}` does not carry a schedule with id `{schedule_id}`')
+            raise AssertionError(f'Connection `{conn_id}` has no schedule with id `{schedule_id}`')
 
         return out
 
 # ################################################################################################################################
 
     def create_and_get_schedule(self, conn_id:'int', name:'str', directory:'str', **extra:'any_') -> 'anydict':
-        """ Creates one schedule and hands back the stored entry, which is what a fire event carries.
+        """ Creates one schedule and hands back the stored entry, which is what a fire event contains.
         """
         response = self.create_schedule(conn_id, name, directory, **extra)
         schedule_id = response['id']

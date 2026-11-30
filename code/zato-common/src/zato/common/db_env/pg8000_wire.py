@@ -7,62 +7,57 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The functions below change how the connections of pg8000 use the extended query protocol of PostgreSQL.
-# Each statement is prepared once per connection and executed by its name afterwards, bytea parameters are sent
-# in the binary format, the rows of a result are decoded by zato_pg_wire, which receives the columns of its native
-# types in the binary format, the messages of each round trip leave in one send and their replies are parsed out
-# of the bytes that each read of the socket returns, and the begin of each transaction travels to the server together
-# with the first statement of the transaction.
+# Each statement is prepared once per connection and executed by its name afterwards, its Bind message is encoded
+# by zato_pg_wire, bytea parameters and the array parameters of zato_pg_wire are sent in the binary format,
+# the rows of a result are decoded by zato_pg_wire, which receives the columns of its native types in the binary format,
+# the messages of each round trip leave in one send and zato_pg_wire parses their replies out of the bytes that each read
+# of the socket returns, and the begin of each transaction travels to the server together with the first statement
+# of the transaction. Within deferred_replies, a statement
+# travels to the server together with the next statement whose reply is read, as pg8000_deferred describes.
 
 # stdlib
 from collections import OrderedDict
 from functools import lru_cache
 from itertools import count
-from struct import Struct
 from typing import NamedTuple
 
 # pg8000
-from pg8000 import converters, core, legacy
+from pg8000 import converters, core, dbapi, legacy
 from pg8000.converters import make_params
-from pg8000.core import BIND, CLOSE, EXECUTE_MSG, H_pack, i_pack, NULL_BYTE, READY_FOR_QUERY, STATEMENT, SYNC_MSG
+from pg8000.core import CLOSE, COMMAND_COMPLETE, i_pack, NULL_BYTE, READY_FOR_QUERY, STATEMENT, SYNC_MSG
 from pg8000.dbapi import convert_paramstyle
 from pg8000.exceptions import DatabaseError, InterfaceError
 
 # zato_pg_wire
-from zato_pg_wire.zato_pg_wire import RowDecoder
+from zato_pg_wire.zato_pg_wire import ArrayParameter, encode_bind, encode_bind_execute, read_replies, RowDecoder
 
 # Zato
+from zato.common.db_env.pg8000_common import Max_Inline_Size, transaction_lock_timeout_ms
+from zato.common.db_env.pg8000_deferred import can_defer_reply, confirm_checks, defer_reply, forget_stale_statement, \
+     in_transaction, raises_deferred_errors, read_deferred
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist, anylistnone, anytuple, intlist
+    from zato.common.typing_ import any_, anydict, anylist, anylistnone, anytuple, callable_, intlist
     any_ = any_
     anydict = anydict
     anylist = anylist
     anylistnone = anylistnone
     anytuple = anytuple
+    callable_ = callable_
     intlist = intlist
 
 # ################################################################################################################################
 # ################################################################################################################################
-
-# A value at least this large is written to the socket as it is, rather than copied into the buffer of its message.
-Max_Inline_Size = 65536
 
 # How many prepared statements each connection keeps.
 Max_Statements = 512
 
 # How many statement texts the conversion of their placeholders is kept for.
 _max_statement_texts = 2048
-
-# The format codes of the extended query protocol.
-_text_format   = 0
-_binary_format = 1
-
-# The length of a value that is NULL.
-_null_length = i_pack(-1)
 
 # The size of the length in the header of each message.
 _length_size = 4
@@ -76,31 +71,19 @@ _statement_prefix = 'zato_'
 # The Python types that are sent as bytea.
 _binary_types = (bytes, bytearray, memoryview)
 
-# The format codes of a parameter as they are sent in a Bind message.
-_text_format_bin   = H_pack(_text_format)
-_binary_format_bin = H_pack(_binary_format)
-
-# The SQLSTATE codes of a prepared statement the server no longer has, or whose result changed with the schema.
-_stale_statement_codes = {'26000', '0A000'}
-
 # A statement whose result has no columns has no result format codes.
 _no_result_formats:'intlist' = []
 
 # How many bytes one read from the socket of a connection may return at most.
 _read_size = 65536
 
-# The size of the header of each message from the server, its code and its length.
-_header_size = 5
-
-# Reads the code and the length of a message from its header.
-ci_unpack_from = Struct('!ci').unpack_from
-
-# The statement with which pg8000 opens each transaction of a connection that does not commit automatically.
+# The statement with which pg8000 opens each transaction of a connection that does not commit automatically,
+# and the same statement followed by the lock timeout of the transaction, in one simple query.
 _begin_statement = 'begin transaction'
+_begin_lock_timeout_statement = 'begin transaction; set local lock_timeout = {}'
 
-# The handlers of pg8000 that the connections use for the statements they do not prepare themselves.
+# The initializer of pg8000 that the initializer of the connections calls first.
 _core_init = core.CoreConnection.__init__
-_core_handle_data_row = core.CoreConnection.handle_DATA_ROW
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -119,7 +102,7 @@ class PreparedStatement(NamedTuple):
 
 class SocketWire:
     """ The socket of a connection after its startup, collecting the messages written to it until they are flushed
-    in one send, and returning from each read whatever the socket holds, without the buffered file of pg8000 in between.
+    in one send, and returning from each read whatever the socket has, without the buffered file of pg8000 in between.
     """
     __slots__ = ('_socket', '_buffer', 'read1')
 
@@ -140,9 +123,12 @@ class SocketWire:
             self._buffer.extend(data)
 
     def flush(self) -> 'None':
+
+        # The buffer sent is replaced rather than cleared, because a frame of an earlier send may still export it.
         if self._buffer:
-            self._socket.sendall(self._buffer)
-            self._buffer.clear()
+            buffer = self._buffer
+            self._buffer = bytearray()
+            self._socket.sendall(buffer)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -153,6 +139,10 @@ class DecodedContext(core.Context):
     def __init__(self, statement:'str', stream:'any_', prepared:'PreparedStatement') -> 'None':
         super().__init__(statement, stream, prepared.columns, prepared.input_funcs)
         self.decoder = prepared.decoder
+
+        # Whether the reply was not read yet, and what checks the number of rows of the reply once it is read
+        self.zato_is_pending = False
+        self.zato_check:'callable_ | None' = None
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -165,12 +155,21 @@ def _keep_bytes(value:'any_') -> 'bytes':
 
 # ################################################################################################################################
 
+def _keep_array(value:'ArrayParameter') -> 'ArrayParameter':
+    """ Keeps an array parameter as it is, encoded already in the binary format.
+    """
+    return value
+
+# ################################################################################################################################
+
 def _init(self:'any_', *args:'any_', **kwargs:'any_') -> 'None':
     """ Gives a new connection its cache of prepared statements and the counter that names them.
     """
     self._zato_statements = OrderedDict()
     self._zato_statement_ids = count()
     self._zato_pending_begin = None
+    self._zato_defers_replies = False
+    self._zato_deferred = []
     self._zato_received = b''
     self._zato_received_pos = 0
 
@@ -189,15 +188,10 @@ def _init(self:'any_', *args:'any_', **kwargs:'any_') -> 'None':
 
 # ################################################################################################################################
 
-def _write_message(self:'any_', code:'bytes', parts:'anylist', length:'int') -> 'None':
-    """ Writes one message to the socket of a connection, its header first and then each of its parts as they are.
+def _write_parts(self:'any_', parts:'anylist') -> 'None':
+    """ Writes the parts of one message to the socket of a connection as they are.
     """
-    message_length = length + _length_size
-    header = code + i_pack(message_length)
-
     try:
-        core._write(self._sock, header)
-
         for part in parts:
             core._write(self._sock, part)
 
@@ -215,10 +209,13 @@ def _write_message(self:'any_', code:'bytes', parts:'anylist', length:'int') -> 
 # ################################################################################################################################
 
 def _send_message(self:'any_', code:'bytes', data:'bytes') -> 'None':
-    """ Writes one message without copying its data into a buffer of its own.
+    """ Writes one message, its header first and then its data, without copying the data into a buffer of its own.
     """
     data_length = len(data)
-    _write_message(self, code, [data], data_length)
+    message_length = data_length + _length_size
+    header = code + i_pack(message_length)
+
+    _write_parts(self, [header, data])
 
 # ################################################################################################################################
 
@@ -241,7 +238,7 @@ def _read(sock:'any_', size:'int') -> 'bytes':
 # ################################################################################################################################
 
 def _receive(self:'any_', needed:'int') -> 'None':
-    """ Reads from the socket of a connection until its buffer holds at least the number of unread bytes given.
+    """ Reads from the socket of a connection until its buffer contains at least the number of unread bytes given.
     Each read returns whatever the socket has, so the replies to several messages arrive in one call.
     """
     # The bytes not read yet are kept ..
@@ -275,35 +272,38 @@ def _receive(self:'any_', needed:'int') -> 'None':
 # ################################################################################################################################
 
 def _handle_messages(self:'any_', context:'any_') -> 'None':
-    """ Handles the messages of the server up to and including the one that reports it is ready for the next query,
-    parsing them out of the bytes that each read of the socket returned.
+    """ Handles the messages of the server up to and including the one that reports it is ready for the next query.
+    zato_pg_wire parses them out of the bytes that each read of the socket returned, decodes the rows of a prepared
+    statement and collects the tags of completed statements, and it stops at any other message, which pg8000 handles.
     """
     message_types = self.message_types
+    command_complete = message_types[COMMAND_COMPLETE]
+
+    # Only a prepared statement that returns rows has a decoder, and the rows of any other statement are read by pg8000.
+    decoder = context.decoder if isinstance(context, DecodedContext) else None
     code = None
 
     while code != READY_FOR_QUERY:
 
-        # The header of the next message gives its code and length ..
-        if len(self._zato_received) - self._zato_received_pos < _header_size:
-            _receive(self, _header_size)
+        rows, tags, position, needed, code, data = read_replies(self._zato_received, self._zato_received_pos, decoder)
+        self._zato_received_pos = position
 
-        received = self._zato_received
-        pos = self._zato_received_pos
-        code, data_len = ci_unpack_from(received, pos)
+        # The rows and tags parsed are handed over in the order of their messages, and a statement with a decoder
+        # has a list of rows ..
+        if decoder is not None:
+            context_rows = cast_('anylist', context.rows)
+            context_rows.extend(rows)
 
-        # .. and its data follows the header.
-        message_end = pos + 1 + data_len
+        for tag in tags:
+            command_complete(tag, context)
 
-        if len(received) < message_end:
-            _receive(self, 1 + data_len)
-            received = self._zato_received
-            pos = 0
-            message_end = 1 + data_len
+        # .. a message that is not complete yet is read from the socket ..
+        if needed:
+            _receive(self, needed)
 
-        data = received[pos + _header_size:message_end]
-        self._zato_received_pos = message_end
-
-        message_types[code](data, context)
+        # .. and the message at which the parse stopped goes to its handler.
+        else:
+            message_types[code](data, context)
 
     if context.error is not None:
         raise context.error
@@ -313,14 +313,24 @@ def _handle_messages(self:'any_', context:'any_') -> 'None':
 def _execute_simple(self:'any_', statement:'str') -> 'any_':
     """ Executes one statement in the simple query protocol. The begin of a transaction is written to the socket
     without waiting for its reply, which is read together with the reply of the statement that follows it,
-    so that the two travel to the server in one round trip.
+    so that the two travel to the server in one round trip. A begin within lock_timeout_begin also sets
+    the lock timeout of the transaction in the same simple query, whose replies end with one ReadyForQuery.
     """
     context = core.Context(statement)
-    self.send_QUERY(statement)
 
     if statement == _begin_statement:
+
+        # A begin within lock_timeout_begin includes the lock timeout ..
+        if (lock_timeout_ms := transaction_lock_timeout_ms.get()) is not None:
+            statement = _begin_lock_timeout_statement.format(lock_timeout_ms)
+
+        # .. and the reply is read with that of the statement that follows.
+        self.send_QUERY(statement)
         self._zato_pending_begin = context
+
     else:
+        confirm_checks(self, statement)
+        self.send_QUERY(statement)
         core._flush(self._sock)
         _read_replies(self, context)
 
@@ -329,21 +339,20 @@ def _execute_simple(self:'any_', statement:'str') -> 'any_':
 # ################################################################################################################################
 
 def _read_replies(self:'any_', context:'any_') -> 'None':
-    """ Reads the reply to a pending begin, if one was written before the statement, and then the reply to the statement.
+    """ Reads the reply to a pending begin, if one was written before the statement, then the replies to the statements
+    sent before it without their replies being read, and then the reply to the statement. Every reply is read before
+    the first error among them is raised, so that the socket has no reply of a statement sent before.
     """
-    begin_context = self._zato_pending_begin
+    first_error = read_deferred(self, None)
 
-    if begin_context is not None:
-        self._zato_pending_begin = None
+    if not raises_deferred_errors(context.statement):
+        first_error = None
 
-        # A begin that failed still leaves the reply to the statement on the socket, which is read before the error is raised.
-        try:
-            self.handle_messages(begin_context)
-        except DatabaseError:
-            self.handle_messages(context)
-            raise
-
-    self.handle_messages(context)
+    try:
+        self.handle_messages(context)
+    finally:
+        if first_error is not None:
+            raise first_error
 
 # ################################################################################################################################
 
@@ -354,64 +363,10 @@ def _send_bind(
     result_formats:'intlist' = _no_result_formats,
     ) -> 'None':
     """ Sends a Bind message in which bytea parameters are binary and the columns of the result have the formats given.
-    Large parameters are written to the socket as they are.
+    The connection encodes text in UTF-8, as zato_pg_wire does.
     """
-    # The portal is unnamed and each parameter has a format code of its own ..
-    head = bytearray(NULL_BYTE + statement_name_bin)
-    param_count = H_pack(len(params))
-    head.extend(param_count)
-
-    for value in params:
-        if isinstance(value, bytes):
-            head.extend(_binary_format_bin)
-        else:
-            head.extend(_text_format_bin)
-
-    head.extend(param_count)
-
-    # .. each value follows its length ..
-    parts:'anylist' = [head]
-    current = head
-
-    for value in params:
-
-        if value is None:
-            current.extend(_null_length)
-
-        elif isinstance(value, bytes):
-            value_length = len(value)
-            length_bin = i_pack(value_length)
-            current.extend(length_bin)
-
-            # .. a large bytea value becomes a part of the message of its own ..
-            if value_length < Max_Inline_Size:
-                current.extend(value)
-            else:
-                parts.append(value)
-                current = bytearray()
-                parts.append(current)
-
-        # .. any other value is text ..
-        else:
-            data = value.encode(self._client_encoding)
-            length_bin = i_pack(len(data))
-            current.extend(length_bin)
-            current.extend(data)
-
-    # .. and each column of the result has a format code too.
-    format_count = H_pack(len(result_formats))
-    current.extend(format_count)
-
-    for result_format in result_formats:
-        format_bin = H_pack(result_format)
-        current.extend(format_bin)
-
-    length = 0
-
-    for part in parts:
-        length += len(part)
-
-    _write_message(self, BIND, parts, length)
+    message = encode_bind(statement_name_bin, params, result_formats)
+    _write_parts(self, [message])
 
 # ################################################################################################################################
 
@@ -475,42 +430,33 @@ def _execute_unnamed(self:'any_', statement:'str', vals:'anytuple'=(), oids:'any
         prepared = _prepare(self, statement, oids)
         statements[key] = prepared
 
-    # .. and it is bound and executed in one round trip.
     context = DecodedContext(statement, stream, prepared)
     params = make_params(self.py_types, vals)
+    is_deferred = can_defer_reply(self, stream)
 
-    self.send_BIND(prepared.name_bin, params, prepared.result_formats)
-    core._write(self._sock, EXECUTE_MSG)
-    core._write(self._sock, SYNC_MSG)
-    core._flush(self._sock)
+    # .. a statement whose reply is read at once is sent only once the checked replies before it are confirmed ..
+    if not is_deferred:
+        confirm_checks(self, statement)
 
-    try:
-        _read_replies(self, context)
+    # .. it is bound and executed ..
+    message = encode_bind_execute(prepared.name_bin, params, prepared.result_formats)
+    _write_parts(self, [message])
 
-    # A statement the server no longer has, or whose result changed with the schema, is prepared anew next time.
-    except DatabaseError as e:
-        error = e.args[0]
-        if error['C'] in _stale_statement_codes:
-            del statements[key]
-        raise
+    # .. a statement whose reply can wait leaves it to be read later ..
+    if is_deferred:
+        defer_reply(self, context, key)
+
+    # .. and any other one is sent and its reply is read in one round trip.
+    else:
+        core._flush(self._sock)
+
+        try:
+            _read_replies(self, context)
+        except DatabaseError as e:
+            forget_stale_statement(self, key, e)
+            raise
 
     return context
-
-# ################################################################################################################################
-
-def _handle_data_row(self:'any_', data:'bytes', context:'any_') -> 'None':
-    """ Reads one row of a result, with the decoder of its prepared statement if it has one.
-    """
-    # Only a statement that returns rows receives them, so it has a decoder and a list of rows.
-    if isinstance(context, DecodedContext):
-        decoder = cast_('RowDecoder', context.decoder)
-        rows = cast_('anylist', context.rows)
-
-        row = decoder.decode(data)
-        rows.append(row)
-
-    else:
-        _core_handle_data_row(self, data, context)
 
 # ################################################################################################################################
 
@@ -546,6 +492,8 @@ def install() -> 'None':
     for python_type in _binary_types:
         py_types[python_type] = _keep_bytes
 
+    py_types[ArrayParameter] = _keep_array
+
     # .. the connections use the functions of this module ..
     connection_class:'any_' = core.CoreConnection
 
@@ -555,7 +503,13 @@ def install() -> 'None':
     connection_class.execute_simple = _execute_simple
     connection_class.handle_messages = _handle_messages
     connection_class.execute_unnamed = _execute_unnamed
-    connection_class.handle_DATA_ROW = _handle_data_row
+
+    # .. a connection whose begin is still unread is in its transaction already, so that no second begin follows it ..
+    legacy_class:'any_' = legacy.Connection
+    dbapi_class:'any_' = dbapi.Connection
+
+    legacy_class._in_transaction = property(in_transaction)
+    dbapi_class._in_transaction = property(in_transaction)
 
     # .. and so do the module-level functions that read the socket and convert placeholders.
     core._read = _read

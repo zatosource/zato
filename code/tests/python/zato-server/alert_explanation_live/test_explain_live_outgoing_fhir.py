@@ -15,12 +15,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # suite's own scheduler every second, and reads the pair each check writes under the connection's health source.
 
 # stdlib
-import os
 from json import loads
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -29,6 +28,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting, GENERIC, HL7
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 from zato.common.test.client import AdminClient
 
 # Test helpers
@@ -99,7 +99,7 @@ class TestExplainLiveOutgoingFHIROutcomes:
             assert LiveServer.outcome_text in row['data'], row
 
         # .. the outcomes fired the outcomes rule and not the status codes one, because a 500 carrying
-        # an OperationOutcome is counted as the issue code it carries ..
+        # an OperationOutcome is counted as the issue code it contains ..
         explanations = _get_stored_outcome_explanations(AuditSource.FHIR, _outcome_name)
         by_rule = {}
 
@@ -261,7 +261,7 @@ _status_server_error_line = '500 Internal Server Error'
 _outcome_group = _status_server_error_line + _status_separator + LiveServer.outcome_code
 
 # The channels of the live server the connections call - open to everyone, in front of the service that answers
-# with OperationOutcomes. The upstream's base path is what the connections carry as their address, the Patient
+# with OperationOutcomes. The upstream's base path is what the connections have as their address, the Patient
 # channel answers the reads of the first proof and the CapabilityStatement channel the pings of the second.
 _upstream_path = '/explain-live/upstream/fhir'
 _patient_channel_name = 'explain.live.upstream.fhir.patient.channel'
@@ -419,7 +419,7 @@ def _get_outcome_responses(source:'str', name:'str') -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == source).\
         where(event_table.c.object_name == name).\
         where(event_table.c.event_type == AuditEvent.Response_Received).\
@@ -464,8 +464,7 @@ def _get_stored_outcome_explanations(source:'str', name:'str') -> 'anylist':
     """ Every explanation the live server stored for the connection under the source, read off its own ODB -
     the proofs share the server, so each one reads the explanations of its own connection alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

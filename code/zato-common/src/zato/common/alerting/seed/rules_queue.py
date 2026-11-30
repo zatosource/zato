@@ -32,9 +32,9 @@ _queue_rules_template = """
 rule
     {dlq_rule}
 docs
-    {a_connection} whose DLQ holds a message raises an error email alert.
+    {a_connection} whose DLQ contains a message raises an error email alert.
     A message reaches the DLQ once every attempt to deliver it from the queue has failed, and it stays there until somebody
-    retries or discards it, so the alert stays open for as long as the DLQ holds anything. The depth is read off the connection
+    retries or discards it, so the alert stays open for as long as the DLQ is not empty. The depth is read off the connection
     itself rather than the audit log.
 defaults
     {dlq_default} = {dlq_value}
@@ -48,7 +48,7 @@ then
 rule
     {backlog_rule}
 docs
-    {a_connection} whose queue holds a thousand messages waiting to be delivered raises a warning email alert.
+    {a_connection} whose queue contains a thousand messages waiting to be delivered raises a warning email alert.
     Messages wait in the queue while the receiving system turns them down or is not there, so a queue this deep is a
     system that has been unavailable for a while. The depth is read off the connection itself rather than the audit log.
 defaults
@@ -65,7 +65,7 @@ then
 # ################################################################################################################################
 
 def build_queue_rules(source:'str', a_connection:'str') -> 'str':
-    """ The two queue delivery rules of one kind of outgoing connection - the source is what its facts carry
+    """ The two queue delivery rules of one kind of outgoing connection - the source is what its facts contain
     and a_connection is how its docs open, e.g. `A REST outgoing connection`.
     """
     out = _queue_rules_template.format(

@@ -351,7 +351,7 @@ class MCPEndpoint(AdminService):
             self.response.payload = payload
 
             # .. one audit event per request, when this gateway has its audit log on - a DELETE
-            # has no JSON-RPC method, it audits under its own marker and carries no request body.
+            # has no JSON-RPC method, it audits under its own marker and has no request body.
             if is_audit_log_active:
                 self._insert_audit_event(
                     wrapper, Method_Session_Delete, None, session_id, remote_address,

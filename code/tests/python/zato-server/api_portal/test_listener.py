@@ -12,6 +12,7 @@ from unittest import main, TestCase
 from unittest.mock import MagicMock, patch
 
 # Zato
+from zato.common.test.expected_records import expected_records
 from zato.server.api_portal.listener import _handle_sign_in, handle_message, is_expired, ModuleCtx
 
 # ################################################################################################################################
@@ -132,6 +133,7 @@ class HandleMessageTestCase(TestCase):
 
 # ################################################################################################################################
 
+    @expected_records('zato.server.api_portal.listener')
     def test_a_failing_command_replies_with_an_error(self) -> 'None':
         now = time()
         fields = _make_fields(now + _deadline_offset)

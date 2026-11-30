@@ -108,10 +108,10 @@ Version_By_Media_Type = {
 # labelled, and a body of that kind is not worth handing to an XML parser.
 SOAP_Media_Types = set(Version_By_Media_Type) | {'multipart/related'}
 
-# The Content-Type parameter SOAP 1.2 carries its action in. 1.1 uses a header of its own instead.
+# The Content-Type parameter SOAP 1.2 sends its action in. 1.1 uses a header of its own instead.
 Action_Parameter = 'action'
 
-# The header SOAP 1.1 carries its action in. 1.2 uses a Content-Type parameter instead.
+# The header SOAP 1.1 sends its action in. 1.2 uses a Content-Type parameter instead.
 SOAP_Action_Header = 'SOAPAction'
 
 # ################################################################################################################################
@@ -171,7 +171,7 @@ class SOAPException(Exception):
 # ################################################################################################################################
 
 class SOAPMustUnderstandException(SOAPException):
-    """ Raised when an incoming message carries a header block marked mustUnderstand, targeted at
+    """ Raised when an incoming message contains a header block marked mustUnderstand, targeted at
     this node, that this node does not implement. It surfaces as a MustUnderstand fault.
     """
 
@@ -191,7 +191,7 @@ class SOAPAddressingException(SOAPException):
     """ Raised when the WS-Addressing headers of an incoming message do not hold up - a required
     block is missing, or one is present more times than the specification allows.
 
-    It carries the fault subcodes WS-Addressing defines for the case, in Clark notation and
+    It contains the fault subcodes WS-Addressing defines for the case, in Clark notation and
     outermost first, because a bare Sender fault does not tell the sender which of its headers to
     correct and the subcode is the whole point of the specification defining them.
     """

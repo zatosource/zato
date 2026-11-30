@@ -89,7 +89,7 @@ class FHIRStore:
         """ Appends a new version of a resource under the given key. Must be called under self._lock.
         """
 
-        # Each stored version carries its own metadata, as the spec requires ..
+        # Each stored version has its own metadata, as the spec requires ..
         meta = resource.setdefault('meta', {})
         meta['versionId'] = version_id
         meta['lastUpdated'] = utc_now_instant()

@@ -26,7 +26,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The traceback a failed resubmit carries in its report - the last line is the exception itself
+# The traceback a failed resubmit has in its report - the last line is the exception itself
 _traceback_text = (
     'Traceback (most recent call last):\n'
     '  File "/home/user/project/audit_log.py", line 464, in handle\n'

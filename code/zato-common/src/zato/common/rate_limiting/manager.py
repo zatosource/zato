@@ -82,7 +82,7 @@ class RateLimitingManager:
     def remove_channel(self, channel_id:'int') -> 'None':
         """ Removes rate-limiting config for a channel.
         """
-        self._channel_matchers.pop(channel_id, None)
+        _ = self._channel_matchers.pop(channel_id, None)
 
 # ################################################################################################################################
 
@@ -151,7 +151,7 @@ class RateLimitingManager:
     def remove_sec_def(self, sec_def_id:'int') -> 'None':
         """ Removes rate-limiting config for a security definition.
         """
-        self._sec_def_matchers.pop(sec_def_id, None)
+        _ = self._sec_def_matchers.pop(sec_def_id, None)
 
 # ################################################################################################################################
 

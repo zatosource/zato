@@ -5,6 +5,8 @@ $.fn.zato.http_soap.gateway_trigger_service = 'helpers.service-gateway';
 $.fn.zato.http_soap.gateway_fade_duration = 100;
 $.fn.zato.http_soap.previous_url_path = {'': '', 'edit-': ''};
 $.fn.zato.http_soap.needs_random_prefix = false;
+$.fn.zato.http_soap.soap_transport = 'soap';
+$.fn.zato.http_soap.soap_request_mode = 'ace/mode/xml';
 
 // /////////////////////////////////////////////////////////////////////////////
 
@@ -209,9 +211,9 @@ $.fn.zato.http_soap.field_descriptions = {
         'which would make them bigger and slower to transfer.',
 
     'id_url_params_pri': 'Whether parameters from the query string or from the URL path win ' +
-        'when both carry the same name.',
+        'when both have the same name.',
     'id_params_pri': 'Whether parameters from the URL or from the message body win ' +
-        'when both carry the same name.',
+        'when both have the same name.',
     'id_method': 'HTTP method required for incoming requests. Leave empty to accept any method.',
     'id_http_accept': 'Accept header required for incoming requests. Leave the default to accept any content.',
     'id_data_format': 'Format of the messages exchanged, e.g. JSON. With a format selected, payloads are parsed ' +
@@ -303,7 +305,7 @@ $.fn.zato.http_soap.init_how_it_works = function(action) {
         return;
     }
 
-    // The Delivery tab's lines are described wherever the page carries the tab
+    // The Delivery tab's lines are described wherever the page has the tab
     if($.fn.zato.http_soap.has_delivery_tab()) {
         descriptions = $.extend(descriptions, $.fn.zato.delivery_tab.descriptions());
     }
@@ -466,15 +468,24 @@ $.fn.zato.http_soap.invoke = function(id) {
     }
 
     var connection = $(document).getUrlParam('connection');
+    var transport = $(document).getUrlParam('transport');
     var history_key = 'zato.invoke-history.' + (connection === 'channel' ? 'channel' : 'outconn') + '.' + id;
 
-    $.fn.zato.invoker.open_overlay({
+    var overlayConfig = {
         id: id,
         name: item.name,
         connection: connection,
         history_key: history_key,
         get_invoke_url_func: $.fn.zato.http_soap.get_invoke_url
-    });
+    };
+
+    // A SOAP channel takes a complete envelope, without the method and the parameters of a REST request
+    if(transport === $.fn.zato.http_soap.soap_transport) {
+        overlayConfig.show_more_options = false;
+        overlayConfig.request_mode = $.fn.zato.http_soap.soap_request_mode;
+    }
+
+    $.fn.zato.invoker.open_overlay(overlayConfig);
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

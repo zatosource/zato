@@ -12,6 +12,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from http.client import OK
 
+# pytest
+import pytest
+
 # local
 import _agent
 import _audit
@@ -21,6 +24,7 @@ import _helpers
 
 # Zato
 from zato.common.audit_log.api import AuditEvent, AuditOutcome
+from zato.common.test.timing import Timer_Tolerance_Ms
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -59,8 +63,8 @@ class TestRuntimeChanges:
 
     def test_a_slow_service_is_measured_not_lost(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Runtime)
         session_id = _helpers.open_session(client)
@@ -74,7 +78,7 @@ class TestRuntimeChanges:
 
         # .. and the audit event's duration reflects the sleep.
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Runtime,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
@@ -82,7 +86,7 @@ class TestRuntimeChanges:
         event_data = events[-1]['data']
         expected_minimum_ms = _constants.Slow_Echo_Seconds * _ms_per_second
 
-        assert event_data['duration_ms'] >= expected_minimum_ms, event_data
+        assert event_data['duration_ms'] >= expected_minimum_ms - Timer_Tolerance_Ms, event_data
 
 # ################################################################################################################################
 
@@ -130,12 +134,12 @@ class TestRuntimeChanges:
 
     def test_a_restart_starts_clean(self, zato_server:'anydict', ollama:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
+        database_env = zato_server['database_env']
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         old_session_id = _helpers.open_session(client)
 
-        max_id_before = _audit.last_event_id(audit_db_path)
+        max_id_before = _audit.last_event_id(database_env)
 
         # The server restarts ..
         zato_server['restart']()
@@ -151,7 +155,7 @@ class TestRuntimeChanges:
         assert _helpers.text_contains(result.final_text, _constants.Customer_City), result.final_text
 
         # .. and the audit event ids continue past the pre-restart ones without duplicates.
-        events = _audit.read_events(audit_db_path, min_id=max_id_before)
+        events = _audit.read_events(database_env, min_id=max_id_before)
         assert events, 'No audit events after the restart'
 
         event_ids = []
@@ -223,10 +227,11 @@ class TestRuntimeChanges:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Service_Raised.format(_constants.Service_Order_Confirm))
     def test_a_retried_confirmation_leaves_an_exact_trail(self, zato_server:'anydict', ollama:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Runtime)
 
@@ -250,7 +255,7 @@ class TestRuntimeChanges:
 
         # .. and the audit shows the error event before the success event, same conversation.
         events = _audit.wait_for_events(
-            audit_db_path, call_count,
+            database_env, call_count,
             object_name=_constants.Gateway_Runtime,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)

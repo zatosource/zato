@@ -14,7 +14,9 @@ from sqlalchemy import select
 
 # Zato
 from zato.common.api import PubSub
-from zato.common.audit_log.api import event_table, get_audit_engine
+from zato.common.audit_log.api import event_table
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.test.client import AdminClient
 
 # ################################################################################################################################
@@ -194,11 +196,11 @@ def wait_for_empty_queue(
 # ################################################################################################################################
 
 def get_audit_events(msg_id:'str', event_type:'strnone'=None) -> 'anylist':
-    """ The events the audit log holds about one message, oldest first.
+    """ The events in the audit log about one message, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.where(event_table.c.msg_id == msg_id)
 
     if event_type:

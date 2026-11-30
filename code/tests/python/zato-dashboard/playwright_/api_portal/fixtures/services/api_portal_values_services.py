@@ -33,7 +33,7 @@ class Order(Model):
 # ################################################################################################################################
 
 class ValuesOrders(Service):
-    """ A service whose responses carry values that only Zato's own JSON serialization handles -
+    """ A service whose responses contain values that only Zato's own JSON serialization handles -
     a date and a decimal number in a dict for GET, and a list of models with dates for POST.
     """
     name = 'api.test.openapi.values.orders'

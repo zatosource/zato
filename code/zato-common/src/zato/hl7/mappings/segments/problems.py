@@ -31,7 +31,7 @@ if 0:
 # Type aliases
 dictnone = 'stranydict | None'
 
-# Which field positions the mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions the mapper consumes - anything else that contains data is preserved as an extension.
 _PRB_Handled = frozenset({1, 2, 3, 4, 7, 9, 13, 14, 16, 17})
 
 # The PRB-1 action codes from table HL70287 - a deleted problem was entered in error,

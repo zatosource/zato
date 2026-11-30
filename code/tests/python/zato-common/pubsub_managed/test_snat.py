@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import pytest
 
 # Zato
-from faults import get_label, Severity_Levels
+from faults import get_label, Partial_And_Total_Levels
 from managed_faults import SNATFault
 from run import FaultRun
 from zato.common.test.pubsub_profile import Managed_Profiles
@@ -19,6 +19,7 @@ from zato.common.test.pubsub_profile import Managed_Profiles
 # ################################################################################################################################
 
 if 0:
+    from pubsub_rest.server import PubSubServer
     from conftest import ManagedDatabase
 
 # ################################################################################################################################
@@ -34,8 +35,8 @@ _syn_packets_per_connection = 7
 # ################################################################################################################################
 # ################################################################################################################################
 
-@pytest.mark.parametrize('level', Severity_Levels)
-def test_snat_exhaustion(managed_database:'ManagedDatabase', level:'int') -> 'None':
+@pytest.mark.parametrize('level', Partial_And_Total_Levels)
+def test_snat_exhaustion(managed_database:'ManagedDatabase', server:'PubSubServer', level:'int') -> 'None':
     """ A share of the new connections is refused or delayed while the existing connections continue,
     and the pools open at most the connections that they hold, rather than opening them in a loop.
     """
@@ -45,7 +46,7 @@ def test_snat_exhaustion(managed_database:'ManagedDatabase', level:'int') -> 'No
     fault = SNATFault(database.container_name)
     label = get_label(fault.name, level)
 
-    run = FaultRun(label)
+    run = FaultRun(server, label)
     run.run(fault, level)
     run.check()
 

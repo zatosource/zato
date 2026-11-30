@@ -44,7 +44,7 @@
         checkEqual('an ISO date is tagged with a date hint', fieldByName(root, 'created').node.format, 'date');
         checkEqual('an ISO datetime is tagged with a datetime hint', fieldByName(root, 'updated').node.format, 'datetime');
         checkEqual('an ISO time is tagged with a time hint', fieldByName(root, 'cutoff').node.format, 'time');
-        checkEqual('a plain string carries no format hint', fieldByName(root, 'customer').node.format, '');
+        checkEqual('a plain string has no format hint', fieldByName(root, 'customer').node.format, '');
 
         checkEqual('a nested object recurses', fieldByName(root, 'address').node.kind, 'object');
 

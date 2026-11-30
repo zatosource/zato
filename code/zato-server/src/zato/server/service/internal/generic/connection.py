@@ -34,6 +34,7 @@ from zato.common.typing_ import cast_
 from zato.common.util.api import asbool, parse_simple_type
 from zato.common.util.delivery_config import apply_delivery_defaults, Delivery_Int_Fields, validate_delivery_fields
 from zato.common.util.sql import parse_instance_opaque_attr
+from zato.common.util.tcp import parse_address
 from zato.common.util.gateway import on_mcp_gateway_create_edit, on_mcp_gateway_delete
 from zato.common.util.rule_engine_api import on_rule_engine_api_create_edit, on_rule_engine_api_delete
 from zato.server.config_audit import get_model_snapshot, record_service_config_change
@@ -77,7 +78,7 @@ extra_delete_attrs = ['type_']
 
 _health_check = HTTP_SOAP.HealthCheck
 
-# The generic connection types that carry a health check job, each with the connection type its job links back to
+# The generic connection types that have a health check job, each with the connection type its job links back to
 _health_check_link_types = {
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_FHIR: SchedulerLink.ConnType.FHIR_Outgoing,
 }
@@ -114,8 +115,16 @@ def on_kafka_create_edit(service:'Service', data:'Bunch', model:'any_', old_name
 # ################################################################################################################################
 
 def on_mllp_outgoing_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
-    """ Checks that an HL7 MLLP outgoing connection's client certificate comes with a CA bundle.
+    """ Checks that an HL7 MLLP outgoing connection's address names a host and a port
+    and that its client certificate comes with a CA bundle.
     """
+    address = data['address']
+
+    try:
+        _ = parse_address(address)
+    except ValueError:
+        raise BadRequest(service.cid, f'HL7 MLLP outgoing connection address `{address}` is not in the form host:port')
+
     try:
         validate_mllp_client_paths(data)
     except HL7Exception as e:
@@ -123,7 +132,7 @@ def on_mllp_outgoing_create_edit(service:'Service', data:'Bunch', model:'any_', 
 
 # ################################################################################################################################
 
-# The generic connection types that carry the queue switch and the DLQ settings
+# The generic connection types that have the queue switch and the DLQ settings
 _delivery_settings_types = (
     COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA,
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP,
@@ -157,7 +166,8 @@ hook = {
 # ################################################################################################################################
 
 def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-    """ Called before delete commit. Cleans up the HTTPSOAP channel for MCP and Rule engine API connections.
+    """ Called before delete commit. Cleans up the HTTPSOAP channel for MCP and Rule engine API connections
+    and deletes the scheduler jobs linked to the connection.
     """
     if instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP:
         on_mcp_gateway_delete(service, attrs._meta_session, instance.name)
@@ -165,15 +175,9 @@ def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_
     elif instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_RULE_ENGINE:
         on_rule_engine_api_delete(service, instance.name)
 
-# ################################################################################################################################
-
-def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-    """ Called after delete commit. The deletion lands in the audit trail
-    with what the connection looked like when it was removed.
-    """
-
-    # File transfer schedules go away with their connection - each one has a linked scheduler job
-    # that would otherwise keep firing against a connection that no longer exists ..
+    # The linked scheduler jobs are deleted before the deletion of the connection is published to the servers,
+    # because a job that fires after the servers removed the connection fails with no such connection.
+    # The file transfer schedules go away with their connection ..
     if instance.type_ in FileTransfer.ConnTypeList:
         delete_connection_jobs(service, instance)
 
@@ -182,7 +186,14 @@ def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_')
         opaque = parse_instance_opaque_attr(instance)
         delete_health_check_job(service, opaque.get(_health_check.Field_Job_ID))
 
-    # .. and the REST channel backing an HL7 MLLP one, which is deleted here, once, rather than by the
+# ################################################################################################################################
+
+def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
+    """ Called after delete commit. The deletion lands in the audit trail
+    with what the connection looked like when it was removed.
+    """
+
+    # The REST channel backing an HL7 MLLP one is deleted here, once, rather than by the
     # teardown of the channel's wrapper - the same teardown an edit runs, which keeps that channel.
     if instance.type_ == COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_HL7_MLLP:
         opaque = parse_instance_opaque_attr(instance)
@@ -253,6 +264,9 @@ skip_simple_type = {
     # arrive as an integer and encryption works only with text.
     'secret',
 
+    # Discord IDs are snowflakes, all-digit text with more digits than a JavaScript number represents exactly
+    'default_channel_id',
+
     # Kafka fields that are text even when they look like a number, a boolean or JSON - acks of `1` or `0`
     # are what Kafka calls these settings, not a count or a flag
     'topic',
@@ -289,6 +303,10 @@ for _alert_type in set(conn_type_to_alert_type.values()):
 # retry and DLQ counts, because they travel as opaque attributes rather than as columns of their own,
 # so nothing else says they are numbers.
 int_attrs = ['pool_size', 'ping_interval', 'pings_missed_threshold', 'socket_read_timeout', 'socket_write_timeout']
+
+# The id of the edited connection arrives in the raw request too, so an id of one reaches this point as True,
+# and so do the id of its connection definition and the id of a security definition sent without a type prefix
+int_attrs.extend(['id', 'conn_def_id', 'security_id'])
 int_attrs = int_attrs + list(MLLP_Channel_Int_Names) + list(MLLP_Outgoing_Int_Names) + list(FHIR_Outgoing_Int_Names)
 
 # The Kafka integer fields
@@ -298,11 +316,20 @@ int_attrs = int_attrs + [
     HTTP_SOAP.Retry.Field_Sleep_Time,
     HTTP_SOAP.Retry.Field_Backoff_Threshold,
     HTTP_SOAP.Retry.Field_Backoff_Multiplier,
+    HTTP_SOAP.HealthCheck.Field_Job_ID,
 ]
+
+# The integer columns of a generic connection that may hold no value, which the database stores as NULL,
+# and to which the clients that send back what the list service returned send an empty string.
+nullable_int_columns = ('cache_expiry', 'port', 'timeout', 'pool_size', 'conn_def_id')
 
 # ################################################################################################################################
 
 def ensure_ints(data:'strdict') -> 'None':
+
+    for name in nullable_int_columns:
+        if name in data and data[name] == '':
+            data[name] = None
 
     for name in int_attrs:
         value = data.get(name)
@@ -326,6 +353,7 @@ def ensure_ints(data:'strdict') -> 'None':
 class _CreateEdit(_BaseService):
     """ Creates a new or updates an existing generic connection in ODB.
     """
+    changes_config = True
     is_create: 'bool'
     is_edit:   'bool'
 
@@ -473,7 +501,7 @@ class _CreateEdit(_BaseService):
                 before_snapshot = get_model_snapshot(model)
 
                 # File transfer schedules are managed on their own screen so an edit of the connection
-                # itself must not lose them - the connection's edit form does not carry them.
+                # itself must not lose them - the connection's edit form does not include them.
                 if data.get('type_') in FileTransfer.ConnTypeList:
                     model_opaque = parse_instance_opaque_attr(model)
                     if stored_schedules := model_opaque.get(FileTransfer.Scheduler.Schedules_Field):
@@ -481,7 +509,7 @@ class _CreateEdit(_BaseService):
                         conn.opaque[FileTransfer.Scheduler.Schedules_Field] = stored_schedules
 
                 # A connection that alerts keeps the alert settings the edit did not send, and its health check
-                # job ID must not be lost to an edit that does not carry it, e.g. one that enmasse runs.
+                # job ID must not be lost to an edit that does not include it, e.g. one that enmasse runs.
                 if data.type_ in conn_type_to_alert_type:
                     model_opaque = parse_instance_opaque_attr(model)
                     self._apply_alert_settings(data, conn, model_opaque)
@@ -494,7 +522,7 @@ class _CreateEdit(_BaseService):
                             conn.opaque[_health_check.Field_Job_ID] = previous_job_id
 
                 # The audit export's payload flag is set through enmasse only and has no field in the Dashboard,
-                # so an edit that does not carry it keeps what was stored.
+                # so an edit that does not include it keeps what was stored.
                 if _audit_export_payload_field not in data:
                     model_opaque = parse_instance_opaque_attr(model)
                     if stored_payload_flag := model_opaque.get(_audit_export_payload_field):
@@ -534,7 +562,7 @@ class _CreateEdit(_BaseService):
                     secret = cast_('str', secret)
                 conn.secret = secret
 
-                # The config event published below carries the secret the same way an edit's event does,
+                # The config event published below contains the secret the same way an edit's event does,
                 # otherwise the connection wrapper would be built without one until the first edit.
                 data['secret'] = secret
 

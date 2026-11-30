@@ -52,9 +52,6 @@ def parse_extra(extra:'any_') -> 'stranydict':
     """ The sweep job's extra as a dict - the column is user-editable free text,
     so anything that is not a JSON object simply means nothing was configured.
     """
-    if isinstance(extra, bytes):
-        extra = extra.decode('utf8')
-
     if not extra:
         return {}
 
@@ -71,8 +68,8 @@ def parse_extra(extra:'any_') -> 'stranydict':
 # ################################################################################################################################
 
 def read_notification_config(extra:'any_') -> 'stranydict':
-    """ The notification values the extra holds, every screen key present -
-    a key the extra does not carry reads as an empty string.
+    """ The notification values the extra contains, every screen key present -
+    a key the extra does not contain reads as an empty string.
     """
     parsed = parse_extra(extra)
 
@@ -91,7 +88,7 @@ def read_notification_config(extra:'any_') -> 'stranydict':
 
 def set_notification_config(session:'any_', values:'stranydict') -> 'bool':
     """ Writes the given notification values into the sweep job's extra, merging
-    with whatever other keys the extra already carries - the commit stays with
+    with whatever other keys the extra already contains - the commit stays with
     the caller. Returns whether the row actually changed.
     """
     job = session.query(Job).\
@@ -122,12 +119,9 @@ def set_notification_config(session:'any_', values:'stranydict') -> 'bool':
 
     current_extra = job.extra
 
-    # The column is nullable, so a job that never carried an extra holds None
+    # The column is nullable, so a job that never carried an extra has None
     if current_extra is None:
         current_extra = ''
-
-    if isinstance(current_extra, bytes):
-        current_extra = current_extra.decode('utf8')
 
     # The same text means nothing to store
     if current_extra == new_extra:

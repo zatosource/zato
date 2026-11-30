@@ -327,7 +327,7 @@ class TestEmailIMAPAuditLog:
             outcome = get_row_outcome(page, row)
             assert outcome == _Outcome_OK, f'Row {row_index}: expected outcome "{_Outcome_OK}", got: "{outcome}"'
 
-            # .. and received events carry the message summary while marked-seen events carry no data.
+            # .. and received events contain the message summary while marked-seen events contain no data.
             if expected_body:
                 open_data(page, row)
                 wait_for_payload_text(page, expected_body)
@@ -425,7 +425,7 @@ class TestEmailIMAPAuditLog:
         assert second_read_received_cid == second_read_seen_cid, \
             f'Expected one shared CID within a read, got: "{second_read_received_cid}" and "{second_read_seen_cid}"'
 
-        # .. and separate reads carry separate CIDs.
+        # .. and separate reads have separate CIDs.
         assert first_read_received_cid != second_read_received_cid, \
             f'Expected distinct CIDs across reads, got: "{first_read_received_cid}" twice'
 
@@ -464,7 +464,7 @@ class TestEmailIMAPAuditLog:
         assert row_count == 6, f'Expected 6 audit log rows, got {row_count}'
 
         # .. the search runs over the stored message summaries, so one body keeps only
-        # .. the matching received event - marked-seen events carry no data to match ..
+        # .. the matching received event - marked-seen events contain no data to match ..
         search(page, 'invoice-paid')
         wait_for_row_count(page, 1, diagnostics)
 
@@ -526,12 +526,12 @@ class TestEmailIMAPAuditLog:
         row_count = len(rows)
         assert row_count == 2, f'Expected 2 audit log rows, got {row_count}'
 
-        # .. the row itself carries no message body - the summary is read in the pane ..
+        # .. the row itself has no message body - the summary is read in the pane ..
         received_row = rows[1]
         main_text = get_row_main_text(received_row)
         assert 'test-product-0' not in main_text, f'Expected no message body on the row, got: "{main_text}"'
 
-        # .. while the overlay behind the received event's CID holds the summary in full.
+        # .. while the overlay behind the received event's CID contains the summary in full.
         editor_value = open_cid_overlay(page, received_row)
 
         for token in tokens:
@@ -575,7 +575,7 @@ class TestEmailIMAPAuditLog:
         row_count = len(rows)
         assert row_count == 1, f'Expected 1 audit log row, got {row_count}'
 
-        # .. and it carries the error outcome together with the traceback.
+        # .. and it has the error outcome together with the traceback.
         event_label = get_row_event(rows[0])
         assert event_label == _Event_Message_Received_Label, \
             f'Expected event "{_Event_Message_Received_Label}", got: "{event_label}"'
@@ -642,7 +642,7 @@ class TestEmailIMAPAuditLog:
         assert first_deleted_cid == second_deleted_cid, \
             f'Expected one shared CID for both deletions, got: "{first_deleted_cid}" and "{second_deleted_cid}"'
 
-        # .. while the earlier read carries its own, separate CID.
+        # .. while the earlier read has its own, separate CID.
         second_received_cid = get_row_cid(page, rows[2])
         first_received_cid = get_row_cid(page, rows[3])
         assert first_received_cid == second_received_cid, \

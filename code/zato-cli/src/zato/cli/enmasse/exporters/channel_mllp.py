@@ -67,9 +67,9 @@ class ChannelMLLPExporter:
 # ################################################################################################################################
 
     def _describe_destinations(self, channel_name:'str', destinations:'any_') -> 'any_':
-        """ Returns a channel's destination list in the form YAML holds it, which is a list of its
+        """ Returns a channel's destination list in the form YAML stores it, which is a list of its
         own. A list that cannot be read is exported as it stands, because an export saying what a
-        channel actually holds is better than one quietly leaving its destinations out.
+        channel actually has is better than one quietly leaving its destinations out.
         """
         try:
             entries = parse_entries(destinations)

@@ -40,7 +40,7 @@ class ToolSource(NamedTuple):
     what it is called and how its connections are listed.
     """
 
-    # The source's own key - the wizard's hidden inputs and the tree rows carry it
+    # The source's own key - the wizard's hidden inputs and the tree rows contain it
     key: str
 
     # The opaque-config key the gateway stores this source's allow list under
@@ -76,7 +76,7 @@ Tool_Source_List = [
     ToolSource('es', 'es_connections', 'Elasticsearch', 'Elasticsearch', _group_search),
 ]
 
-# The connection sources alone - everything the table holds except the services
+# The connection sources alone - everything the table contains except the services
 Connection_Source_List = []
 
 for _source in Tool_Source_List:

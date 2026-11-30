@@ -35,12 +35,13 @@ import pytest
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.process_util import kill_process_tree
 from zato.common.typing_ import cast_
+from zato.common.test.zato_database import use_process_database
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anylist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -89,7 +90,7 @@ def _find_free_port() -> 'int':
 def _kill_process(process:'subprocess.Popen | None') -> 'None':
     """ Kills a subprocess and all its descendants via its process group - the components
     are launched through wrapper scripts and shells, so terminating the direct child alone
-    would leave the actual server or gunicorn workers running.
+    would leave the actual server or the Dashboard runner running.
     """
     kill_process_tree(process)
 
@@ -177,6 +178,9 @@ def zato_server() -> 'any_':
     """ Session-scoped fixture that creates a quickstart environment and starts its server,
     with this suite's fixture services deploying from pickup during boot.
     """
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
+
     time_start = time.monotonic()
 
     # Allocate dynamic ports ..
@@ -463,7 +467,7 @@ def check_no_log_errors(zato_server:'anydict', billing_config:'anydict', request
 
     # Record the current size of each log file before the test runs ..
     log_dir = os.path.join(server_dir, 'logs')
-    offsets = {} # type: dict
+    offsets:'anydict' = {}
 
     log_files = glob.glob(os.path.join(log_dir, '*.log'))
     for log_file in log_files:
@@ -473,7 +477,7 @@ def check_no_log_errors(zato_server:'anydict', billing_config:'anydict', request
     yield
 
     # .. after the test, scan for new ERROR or WARNING lines ..
-    problems = [] # type: list
+    problems:'anylist' = []
 
     for log_file, offset in offsets.items():
 

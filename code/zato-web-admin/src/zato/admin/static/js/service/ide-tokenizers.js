@@ -39,7 +39,7 @@ $.fn.zato.ide.tokenizers.config = {
     // One EDIFACT segment taken apart - leading whitespace, the tag and the rest
     "edifact_segment_pattern": /^(\s*)([A-Z]{3})([\s\S]*)$/,
 
-    // How many service characters a full UNA advice carries after its tag
+    // How many service characters a full UNA advice has after its tag
     "edifact_una_length": 6,
 
     // The header line of HL7's pretty text - the message type and its control id
@@ -293,7 +293,7 @@ $.fn.zato.ide.tokenizers.edifact_to_html = function(text) {
     let out = "";
     let rest = text;
 
-    // The UNA advice carries the very separators everything else uses,
+    // The UNA advice contains the very separators everything else uses,
     // so its service characters render as one literal
     if(rest.startsWith("UNA")) {
 

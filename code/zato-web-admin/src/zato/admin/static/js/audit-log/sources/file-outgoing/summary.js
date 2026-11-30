@@ -67,7 +67,7 @@ fileOutgoing.ledgerEntry = function(record) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// Whether the host still holds the event the summary was asked for.
+// Whether the host still has the event the summary was asked for.
 fileOutgoing.isHostAttached = function($host) {
     return $host.closest('body').length > 0;
 };
@@ -88,7 +88,7 @@ fileOutgoing.renderRunError = function(rowModel, $host, variant) {
     var listing = $.fn.zato.audit_log.listing;
     var row = rowModel.raw;
 
-    // A directory that is not there is the whole of the error, the row itself carries none.
+    // A directory that is not there is the whole of the error, the row itself has none.
     var errorLine = fileOutgoing.errorSummary(row.error);
 
     if (row.status === config.noDirectoryStatus) {

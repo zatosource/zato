@@ -240,7 +240,7 @@ $.fn.zato.envRepo.handleCopyKey = function() {
 
     navigator.clipboard.writeText(text).then(function() {
 
-        // One element holds one tooltip at a time, and the one from a moment ago may still be on screen.
+        // One element has one tooltip at a time, and the one from a moment ago may still be on screen.
         if(icon._tippy) {
             icon._tippy.destroy();
         }
@@ -369,7 +369,7 @@ $.fn.zato.envRepo.appendLine = function(text, kind) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Each status carries all the lines of its request so far, only the ones not shown yet go to the panel,
+// Each status contains all the lines of its request so far, only the ones not shown yet go to the panel,
 // and its message goes there once, when it changes.
 $.fn.zato.envRepo.appendStatus = function(status) {
 

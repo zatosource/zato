@@ -123,7 +123,7 @@ class TestXTN:
 # ################################################################################################################################
 
     def test_telephone_and_email_in_one_repetition(self, default_config:'any_') -> 'None':
-        # One repetition can carry a phone in XTN-1 and an email in XTN-4 -
+        # One repetition can have a phone in XTN-1 and an email in XTN-4 -
         # both become their own contact points.
         out = xtn_to_contact_points(rep('070-5553241^PRN^PH^b.miller@example.com'), default_config)
 

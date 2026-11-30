@@ -200,7 +200,7 @@ _actor = 'test.alerting'
 _channels_ruleset_name = 'alerts_channels'
 _common_ruleset_name = 'alerts_common'
 
-# What the common ruleset holds while the test runs - a version with no rules at all is refused when it is loaded,
+# What the common ruleset contains while the test runs - a version with no rules at all is refused when it is loaded,
 # so the ruleset keeps one rule, about an object that never exists, which is as quiet as no rule.
 _quiet_rule_text = """
 rule
@@ -232,7 +232,7 @@ def _publish_documents(ruleset_name, documents, comment):
     )
     version = record.version
 
-    _ = backend.versions.publish(definition_id=definition.id, version=version, actor=_actor)
+    _ = backend.versions.publish(definition_id=definition.id, version=version)
 
     return version
 
@@ -531,6 +531,72 @@ class TestHL7MLLPInspect(Service):
 
         out = json.dumps({'messages': messages})
         self.response.payload = out
+
+# ################################################################################################################################
+# ################################################################################################################################
+'''
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+audit_counts_service_source = '''\
+# -*- coding: utf-8 -*-
+
+"""
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
+
+Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
+"""
+
+# stdlib
+import json
+
+# SQLAlchemy
+from sqlalchemy import func, select, text
+
+# Zato
+from zato.common.audit_log.common import AuditEvent, AuditOutcome, event_table
+from zato.common.db_env.database import get_database_engine
+from zato.server.service import Service
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class TestHL7AuditCounts(Service):
+    """ Returns how many events the audit log contains - in total, received messages, acknowledgments and negative
+    acknowledgments - and the size of the Zato database in bytes. Invoked via REST by the volume tests.
+    """
+    name = 'test.hl7.audit-counts'
+
+    def _count(self, connection, *conditions):
+        query = select(func.count()).select_from(event_table)
+
+        for condition in conditions:
+            query = query.where(condition)
+
+        out = connection.execute(query).scalar_one()
+        return out
+
+    def _get_database_size(self, connection):
+        out = connection.execute(text('select pg_database_size(current_database())')).scalar_one()
+        return out
+
+    def handle(self):
+
+        engine = get_database_engine()
+        event_type = event_table.c.event_type
+
+        with engine.connect() as connection:
+            out = {
+                'events': self._count(connection),
+                'received': self._count(connection, event_type == AuditEvent.Message_Received),
+                'acks': self._count(connection, event_type == AuditEvent.Ack_Sent),
+                'error_acks': self._count(connection, event_type == AuditEvent.Ack_Sent,
+                    event_table.c.outcome == AuditOutcome.Error),
+                'database_size': self._get_database_size(connection),
+            }
+
+        self.response.payload = json.dumps(out)
 
 # ################################################################################################################################
 # ################################################################################################################################

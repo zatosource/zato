@@ -23,6 +23,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.reservation import reserve_container_name, reserve_network_name
 
 # Test support
 from live_containers.ready import ContainerExited, StartupFailed, wait_until
@@ -32,6 +33,7 @@ from live_environment.quickstart import find_free_port, Host
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.reservation import NameReservation
     from zato.common.typing_ import any_, anydict, strlist
 
 # ################################################################################################################################
@@ -43,10 +45,10 @@ class ModuleCtx:
     ES_Image     = 'docker.elastic.co/elasticsearch/elasticsearch:9.5.4'
     Kibana_Image = 'docker.elastic.co/kibana/kibana:9.5.4'
 
-    # The network the two containers talk over and their names, so a stale run's can be removed
-    Network          = 'zato-elastic-demo'
-    ES_Container     = 'zato-elastic-demo-elasticsearch'
-    Kibana_Container = 'zato-elastic-demo-kibana'
+    # The prefixes of the names of the network of the two containers and of the containers, so stale ones can be removed
+    Network_Prefix          = 'zato-elastic-demo'
+    ES_Container_Prefix     = 'zato-elastic-demo-elasticsearch'
+    Kibana_Container_Prefix = 'zato-elastic-demo-kibana'
 
     # The ports inside the containers
     ES_Port     = 9200
@@ -132,6 +134,37 @@ class ElasticStack(NamedTuple):
     dataset: 'str'
 
 # ################################################################################################################################
+
+class StackNames(NamedTuple):
+    """ The reserved names of the network and of the containers of one stack.
+    """
+    network: 'NameReservation'
+    es_container: 'NameReservation'
+    kibana_container: 'NameReservation'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def reserve_stack_names() -> 'StackNames':
+    """ Reserves the names of the network and of the containers of a new stack.
+    """
+    network = reserve_network_name(ModuleCtx.Network_Prefix)
+    es_container = reserve_container_name(ModuleCtx.ES_Container_Prefix)
+    kibana_container = reserve_container_name(ModuleCtx.Kibana_Container_Prefix)
+
+    out = StackNames(network=network, es_container=es_container, kibana_container=kibana_container)
+    return out
+
+# ################################################################################################################################
+
+def release_stack_names(names:'StackNames') -> 'None':
+    """ Releases the names of a stack whose network and containers were removed.
+    """
+    names.kibana_container.release()
+    names.es_container.release()
+    names.network.release()
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 def _run(arguments:'strlist') -> 'any_':
@@ -163,12 +196,12 @@ def _pull(image:'str') -> 'None':
 
 # ################################################################################################################################
 
-def remove_stack() -> 'None':
+def remove_stack(names:'StackNames') -> 'None':
     """ Removes both containers and their network, whatever state a previous run left them in.
     """
-    _ = _run(['rm', '-f', ModuleCtx.Kibana_Container])
-    _ = _run(['rm', '-f', ModuleCtx.ES_Container])
-    _ = _run(['network', 'rm', ModuleCtx.Network])
+    _ = _run(['rm', '-f', '-v', names.kibana_container.name])
+    _ = _run(['rm', '-f', '-v', names.es_container.name])
+    _ = _run(['network', 'rm', names.network.name])
 
 # ################################################################################################################################
 
@@ -184,15 +217,17 @@ def _check_running(container_name:'str') -> 'None':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _start_elasticsearch(port:'int', password:'str') -> 'None':
+def _start_elasticsearch(names:'StackNames', port:'int', password:'str') -> 'None':
     """ One node with security on and plain HTTP, so a person signs in and the server sends an API key.
     """
-    print(f'Starting Elasticsearch container {ModuleCtx.ES_Container} on port {port}', flush=True)
+    container_name = names.es_container.name
+
+    print(f'Starting Elasticsearch container {container_name} on port {port}', flush=True)
 
     command = [
         'run', '-d',
-        '--name', ModuleCtx.ES_Container,
-        '--network', ModuleCtx.Network,
+        '--name', container_name,
+        '--network', names.network.name,
         '-p', f'{Host}:{port}:{ModuleCtx.ES_Port}',
         '-e', 'discovery.type=single-node',
         '-e', 'xpack.security.enabled=true',
@@ -205,14 +240,14 @@ def _start_elasticsearch(port:'int', password:'str') -> 'None':
         ModuleCtx.ES_Image,
     ]
 
-    _run_or_raise(command, f'start `{ModuleCtx.ES_Container}`')
+    _run_or_raise(command, f'start `{container_name}`')
 
 # ################################################################################################################################
 
-def _is_es_ready(es_url:'str', auth:'any_') -> 'bool':
+def _is_es_ready(container_name:'str', es_url:'str', auth:'any_') -> 'bool':
     """ One attempt at the cluster health, which answers once the node accepts writes.
     """
-    _check_running(ModuleCtx.ES_Container)
+    _check_running(container_name)
 
     response = requests.get(f'{es_url}/_cluster/health', auth=auth, timeout=ModuleCtx.HTTP_Timeout)
 
@@ -236,7 +271,7 @@ def _set_kibana_password(es_url:'str', auth:'any_', password:'str') -> 'None':
 # ################################################################################################################################
 
 def _create_api_key(es_url:'str', auth:'any_') -> 'str':
-    """ An API key that may write into log data streams and nothing else, in the form an Authorization header carries.
+    """ An API key that may write into log data streams and nothing else, in the form an Authorization header contains.
     """
     request:'anydict' = {
         'name': ModuleCtx.API_Key_Name,
@@ -290,19 +325,21 @@ def _new_encryption_key() -> 'str':
 
 # ################################################################################################################################
 
-def _start_kibana(port:'int', kibana_password:'str') -> 'str':
+def _start_kibana(names:'StackNames', port:'int', kibana_password:'str') -> 'str':
     """ Kibana connecting to the node over the network by its container name, answering with its address.
     """
-    print(f'Starting Kibana container {ModuleCtx.Kibana_Container} on port {port}', flush=True)
+    container_name = names.kibana_container.name
+
+    print(f'Starting Kibana container {container_name} on port {port}', flush=True)
 
     kibana_url = f'http://{Host}:{port}'
 
     command = [
         'run', '-d',
-        '--name', ModuleCtx.Kibana_Container,
-        '--network', ModuleCtx.Network,
+        '--name', container_name,
+        '--network', names.network.name,
         '-p', f'{Host}:{port}:{ModuleCtx.Kibana_Port}',
-        '-e', f'ELASTICSEARCH_HOSTS=http://{ModuleCtx.ES_Container}:{ModuleCtx.ES_Port}',
+        '-e', f'ELASTICSEARCH_HOSTS=http://{names.es_container.name}:{ModuleCtx.ES_Port}',
         '-e', f'ELASTICSEARCH_USERNAME={ModuleCtx.Kibana_User}',
         '-e', f'ELASTICSEARCH_PASSWORD={kibana_password}',
         '-e', f'SERVER_PUBLICBASEURL={kibana_url}',
@@ -312,17 +349,17 @@ def _start_kibana(port:'int', kibana_password:'str') -> 'str':
         ModuleCtx.Kibana_Image,
     ]
 
-    _run_or_raise(command, f'start `{ModuleCtx.Kibana_Container}`')
+    _run_or_raise(command, f'start `{container_name}`')
 
     out = kibana_url
     return out
 
 # ################################################################################################################################
 
-def _is_kibana_ready(kibana_url:'str', auth:'any_') -> 'bool':
+def _is_kibana_ready(container_name:'str', kibana_url:'str', auth:'any_') -> 'bool':
     """ One attempt at Kibana's status, which is available once it serves its applications.
     """
-    _check_running(ModuleCtx.Kibana_Container)
+    _check_running(container_name)
 
     response = requests.get(f'{kibana_url}/api/status', auth=auth, timeout=ModuleCtx.HTTP_Timeout)
 
@@ -379,15 +416,19 @@ def _build_discover_url(kibana_url:'str') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def start_stack() -> 'ElasticStack':
+def start_stack(names:'StackNames') -> 'ElasticStack':
     """ Starts Elasticsearch and Kibana on host ports nothing else uses, creates the API key and the data view,
     and waits until both answer and the OTLP endpoint accepts the key.
     """
     _pull(ModuleCtx.ES_Image)
     _pull(ModuleCtx.Kibana_Image)
 
-    remove_stack()
-    _run_or_raise(['network', 'create', ModuleCtx.Network], f'create network `{ModuleCtx.Network}`')
+    network_name = names.network.name
+    es_container_name = names.es_container.name
+    kibana_container_name = names.kibana_container.name
+
+    remove_stack(names)
+    _run_or_raise(['network', 'create', network_name], f'create network `{network_name}`')
 
     password = ModuleCtx.Superuser_Password
     kibana_password = 'kibana.' + CryptoManager.generate_hex_string()
@@ -399,8 +440,8 @@ def start_stack() -> 'ElasticStack':
     es_url = f'http://{Host}:{es_port}'
 
     # Elasticsearch comes first, Kibana cannot start without it ..
-    _start_elasticsearch(es_port, password)
-    wait_until(partial(_is_es_ready, es_url, auth), f'Elasticsearch in `{ModuleCtx.ES_Container}`')
+    _start_elasticsearch(names, es_port, password)
+    wait_until(partial(_is_es_ready, es_container_name, es_url, auth), f'Elasticsearch in `{es_container_name}`')
     print(f'Elasticsearch is ready at {es_url}', flush=True)
 
     # .. the server's key and the endpoint it sends to are checked before anything else depends on them ..
@@ -412,9 +453,9 @@ def start_stack() -> 'ElasticStack':
 
     # .. and Kibana follows with its own user and the data view people open.
     _set_kibana_password(es_url, auth, kibana_password)
-    kibana_url = _start_kibana(kibana_port, kibana_password)
+    kibana_url = _start_kibana(names, kibana_port, kibana_password)
 
-    wait_until(partial(_is_kibana_ready, kibana_url, auth), f'Kibana in `{ModuleCtx.Kibana_Container}`')
+    wait_until(partial(_is_kibana_ready, kibana_container_name, kibana_url, auth), f'Kibana in `{kibana_container_name}`')
     _create_data_view(kibana_url, auth)
     print(f'Kibana is ready at {kibana_url}', flush=True)
 

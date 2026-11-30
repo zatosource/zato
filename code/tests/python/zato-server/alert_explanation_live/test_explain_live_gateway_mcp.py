@@ -13,7 +13,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # own databases and received by a real SMTP receiver.
 
 # stdlib
-import os
 from http.client import OK
 from json import dumps
 
@@ -21,7 +20,7 @@ from json import dumps
 import requests
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -30,6 +29,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
+from zato.common.audit_log.common import event_data
 
 # Test helpers
 from live_config import LiveServer
@@ -138,7 +138,7 @@ class TestExplainLiveGatewayMCP:
 
         _assert_sound_explanation(by_rule[_invalid_calls_rule], _invalid_words)
 
-        # .. the repeated calls name the session and the tool the fact carries, the six calls as the evidence ..
+        # .. the repeated calls name the session and the tool the fact contains, the six calls as the evidence ..
         repeated_evidence = by_rule[_repeated_calls_rule]['evidence']
 
         assert f'repeat_call_tool = {_tool_name}' in repeated_evidence
@@ -196,7 +196,7 @@ _repeat_calls_threshold = 5
 _invalid_calls_rule = 'Invalid_Tool_Calls'
 _repeated_calls_rule = 'Repeated_Calls'
 
-# What every MCP request carries and how long one may take, in seconds
+# What every MCP request includes and how long one may take, in seconds
 _content_type = 'application/json'
 _accept = 'application/json, text/event-stream'
 _protocol_version = '2025-06-18'
@@ -356,7 +356,7 @@ def _get_tool_calls() -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.MCP).\
         where(event_table.c.object_name == _gateway_name).\
         where(event_table.c.event_type == AuditEvent.MCP_Tools_Call).\
@@ -373,8 +373,7 @@ def _get_stored_explanations() -> 'anylist':
     """ Every explanation the live server stored for the gateway, read off its own ODB - the proofs share the
     server, so this one reads the explanations of its own gateway alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

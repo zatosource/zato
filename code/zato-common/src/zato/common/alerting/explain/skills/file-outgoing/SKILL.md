@@ -54,7 +54,7 @@ Disk and quota errors - the error text mentions no space or quota exceeded. The 
 is full - transfers will succeed again once space is made, and repeating them then is safe.
 
 Partial transfers - failures mid-transfer, e.g. connection reset during a write. Whether
-the remote side holds a partial file matters - say so, because repeating the transfer
+the remote side has a partial file matters - say so, because repeating the transfer
 should overwrite it cleanly only if the remote side allows it.
 
 Schedule problems - the alert is about runs that failed, were interrupted or could not list

@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# What an outgoing e-mail is recorded as - the keys of the document a message-sent row carries,
+# What an outgoing e-mail is recorded as - the keys of the document a message-sent row has,
 # shared by the connection that writes it and by the resend that reads it back.
 
 # ################################################################################################################################

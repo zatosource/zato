@@ -22,7 +22,7 @@ from pyftpdlib.servers import ThreadedFTPServer
 
 # Zato
 from zato.common.demo.file_transfer_server import write_self_signed_certificate
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,7 +62,7 @@ class FTPTestServer:
 
         # Connection details for clients
         self.host = '127.0.0.1'
-        self.port = get_free_port()
+        self.port = find_free_port()
         self.username = _default_username
         self.password = _default_password
         self.use_ssl = use_ssl

@@ -209,7 +209,7 @@ drawing.linkExchanges = function(exchanges, models) {
 
         later.parentKey = earlier.key;
 
-        // The connector carries the relation's word alone - how long after the
+        // The connector has the relation's word alone - how long after the
         // flow began each exchange spoke is on the exchange's own footer
         later.connectorLabel = word;
 

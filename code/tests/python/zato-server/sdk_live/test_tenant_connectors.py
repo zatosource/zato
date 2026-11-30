@@ -59,7 +59,7 @@ def test_tenant_clients_use_their_own_credentials(zato_server:'stranydict') -> '
     """
     client = get_client(zato_server)
 
-    # Each tenant's reply carries the key that tenant's client was built with,
+    # Each tenant's reply contains the key that tenant's client was built with,
     # proving that the overrides reached create_client.
     for tenant_key in (_tenant_key_1, _tenant_key_2):
         response = client.invoke(_service_name, {'customer_id': _customer_id, 'api_key': tenant_key})

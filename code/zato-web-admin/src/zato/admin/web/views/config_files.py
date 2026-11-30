@@ -62,7 +62,7 @@ def to_directory(path:'str') -> 'str':
 
 class Definition:
     """ What one screen built on the config files kit provides - where its files live,
-    what each of them holds, and which template draws it. A screen subclasses this and
+    what each of them contains, and which template draws it. A screen subclasses this and
     hands its instance to the two kit views below.
     """
     template_name = ''
@@ -79,7 +79,7 @@ class Definition:
 # ################################################################################################################################
 
     def build_content_info(self, file_name:'str', content:'str') -> 'ContentInfo':
-        """ What a file holds - the kind of file it is and how much there is in it.
+        """ What a file contains - the kind of file it is and how much there is in it.
         """
         raise Exception('build_content_info must be given by a subclass')
 
@@ -163,7 +163,7 @@ class Definition:
 # ################################################################################################################################
 
     def get_file_list(self, directory_list:'strlist') -> 'anylist':
-        """ Every file the screen works with in the directories given, with what each of them holds.
+        """ Every file the screen works with in the directories given, with what each of them contains.
         """
         out:'anylist' = []
 
@@ -306,7 +306,7 @@ def build_index_response(req:'any_', definition:'Definition') -> 'TemplateRespon
 # ################################################################################################################################
 
 def handle_persist(req:'any_', definition:'Definition') -> 'HttpResponse':
-    """ Carries out one change that the page has made to a file.
+    """ Applies one change that the page has made to a file.
     """
     action_handler = {
         'save': definition.save,

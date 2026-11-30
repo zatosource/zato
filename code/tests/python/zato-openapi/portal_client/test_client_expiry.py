@@ -162,7 +162,7 @@ class ClientStreamRetentionTestCase(TestCase):
 # ################################################################################################################################
 
     def _make_client(self, correlation_id:'str') -> 'tuple[APIPortalClient, MagicMockType]':
-        """ Returns a client over a mocked Redis connection, whose reply stream holds a reply to another request
+        """ Returns a client over a mocked Redis connection, whose reply stream contains a reply to another request
         followed by a reply with the given correlation ID.
         """
         redis_conn = MagicMock()

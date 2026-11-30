@@ -47,7 +47,7 @@ _thumb_blob = 'data:image/png;base64,QUJDREVG'
 
 # One Japanese sentence of the history record, repeated and joined with ideographic
 # spaces so a truncation boundary always lands between whole sentences
-_history_sentence = '東京の顧客担当チームは請求書の確認と発送状況の連絡を毎営業日に行います'
+_history_sentence = 'とうきょうのこきゃくたんとうチームはせいきゅうしょのかくにんとはっそうじょうきょうのれんらくをまいえいぎょうびにおこないます'
 _history_repeat = 700
 _history_separator = '\u3000'
 
@@ -71,12 +71,12 @@ _secret_private_key = (
     'MIIEowIBAAKCAQEAcrm9001exampleline2\n'
     '-----END RSA PRIVATE KEY-----')
 
-# The customers beyond the main one - a Greek record whose contacts line carries two distinct
+# The customers beyond the main one - a Greek record whose contacts line contains two distinct
 # emails, a Japanese record with PII nested in objects and arrays plus a national id only
 # the jp land's detectors recognize, a diacritics record with PII inside Greek prose,
 # a Hebrew record with clean and padded text, a mixed-script record whose fields
 # exercise every pipeline stage at once, a Japanese history long enough to cross the size
-# cap, an emoji record for the truncation boundary and a record whose notes carry
+# cap, an emoji record for the truncation boundary and a record whose notes contain
 # credential-shaped values for the secrets removal stage.
 _extra_customers = {
     'CRM-2001': {
@@ -86,8 +86,8 @@ _extra_customers = {
         'contacts': 'primary nikos.papadopoulos@example.com backup n.papadopoulos@example.org',
     },
     'CRM-3001': {
-        'name': '山田太郎',
-        'city': '東京',
+        'name': 'やまだたろう',
+        'city': 'とうきょう',
         'email': 'taro.yamada@example.com',
         'national_id': '123456789018',
         'profile': {
@@ -110,7 +110,7 @@ _extra_customers = {
     'CRM-6001': {
         'name': 'Θεοδώρα Μακρή-Ζαφείρη',
         'city': 'Αθήνα',
-        'motto': '顧客第一 שלום וברכה καλή τύχη 🚀 👍🏽',
+        'motto': 'おきゃくさまだいいち שלום וברכה καλή τύχη 🚀 👍🏽',
         'fax': None,
         'note': 'Καλή    τύχη   φίλε',
         'email': 'theodora.makri@example.com',
@@ -119,8 +119,8 @@ _extra_customers = {
         'attachment': _avatar_blob,
     },
     'CRM-7001': {
-        'name': '佐藤花子',
-        'city': '大阪',
+        'name': 'さとうはなこ',
+        'city': 'おおさか',
         'history': _history_separator.join([_history_sentence] * _history_repeat),
     },
     'CRM-8001': {
@@ -133,7 +133,7 @@ _extra_customers = {
         'city': 'Salzburg',
         'api_note': f'The integration was provisioned with {_secret_api_token} last spring',
         'aws_note': f'Backups sign with {_secret_aws_key}, the standby job reuses {_secret_aws_key} as well',
-        'session_note': f'The portal session cookie carries {_secret_jwt}',
+        'session_note': f'The portal session cookie is {_secret_jwt}',
         'auth_note': f'Each call sends Authorization: {_secret_bearer}',
         'db_note': f'Reports read from {_secret_conn_string} nightly',
         'deploy_key': _secret_private_key,
@@ -189,7 +189,7 @@ class CustomerGet(Service):
 
         customer_id = self.request.input.customer_id
 
-        # The extra customers carry the non-ASCII names and the nested PII of their tests ..
+        # The extra customers have the non-ASCII names and the nested PII of their tests ..
         if extra_customer := _extra_customers.get(customer_id):
 
             record:'anydict' = dict(extra_customer)

@@ -32,11 +32,11 @@ var log = tables.log;
 
 edit.config = {
 
-    // What holds a run of typing together as one event, so Ctrl-Z takes back a word rather than
+    // What groups a run of typing into one event, so Ctrl-Z takes back a word rather than
     // a letter and rather than everything typed since the file was opened. The run is broken by
     // a pause, by as many characters as a long word, by the caret moving off where it was, by
     // typing turning into deleting, by anything that is not part of a word, whitespace included -
-    // which is why a word is what a step usually holds - and by anything else the page did in
+    // which is why a word is what a step usually contains - and by anything else the page did in
     // the meantime, a file added or renamed included.
     coalesceMS: 500,
     runLength: 24,
@@ -137,7 +137,7 @@ edit.openFirst = function(table) {
     edit.state.screenByPath[table.path] = screen;
 
     // A file brought back by going back through the row is opened in the middle of that walk, and
-    // what it holds is what the walk put there rather than anything the page has just done
+    // what it contains is what the walk put there rather than anything the page has just done
     var isWalking = stream.state.isWalking;
 
     log.say('edit.openFirst', {
@@ -249,7 +249,7 @@ edit.breakRun = function() {
 
 // What the file held as of the last thing the page did to it, which is where the typing that
 // comes next starts from. A file the browser does not edit in place is read rather than opened,
-// so what it holds is what a service reading it gets.
+// so what it contains is what a service reading it gets.
 edit.getScreen = function(table) {
 
     var out = edit.state.screenByPath[table.path];

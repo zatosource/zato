@@ -10,66 +10,33 @@ is enriched with before it reaches the browser.
 """
 
 # SQLAlchemy
-from sqlalchemy import and_, func, or_, select, String
-from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.sql.functions import FunctionElement
+from sqlalchemy import and_, func, or_, select
 
 # Zato
 from zato.admin.web.views.audit_log.columns import _data_preview_length, _row_numeric_columns, _row_time_columns, \
     _source_attr_columns, _source_body_preview
 from zato.admin.web.views.audit_log.sources import _source_resubmit, _source_row_enrich
 from zato.common.audit_log.api import event_attr_table, event_body_table, event_link_table, event_table
-from zato.common.audit_log.common import AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.common import AuditEvent, AuditOutcome, AuditSource, has_correl_id
 from zato.common.audit_log.request_context import Key_Payload, Key_Payload_Kind, Key_Redacted, Payload_Kind_Described
 from zato.common.audit_log.resubmit import Resend_Hop_Service
 from zato.common.audit_log.service import Attribute_Channel
-from zato.common.db_env.common import Type_SQLite
 from zato.common.json_internal import loads
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.sql.compiler import SQLCompiler
     from zato.common.typing_ import any_, anydict, anylist
     any_ = any_
     anydict = anydict
     anylist = anylist
-    SQLCompiler = SQLCompiler
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 # The attribute a delivered file's checksum is stored under.
 _checksum_attr = 'checksum'
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class _NotIndexed(FunctionElement):
-    """ A text column whose condition the database does not use to choose an index.
-    """
-    type = String()
-    name = 'not_indexed'
-    inherit_cache = True
-
-# ################################################################################################################################
-
-@compiles(_NotIndexed)
-def compile_not_indexed(element:'_NotIndexed', compiler:'SQLCompiler', **kwargs:'any_') -> 'str':
-    out = compiler.process(element.clauses, **kwargs)
-    return out
-
-# ################################################################################################################################
-
-@compiles(_NotIndexed, Type_SQLite)
-def compile_not_indexed_sqlite(element:'_NotIndexed', compiler:'SQLCompiler', **kwargs:'any_') -> 'str':
-
-    # SQLite does not use a condition on a column under the unary plus operator to constrain an index.
-    column = compiler.process(element.clauses, **kwargs)
-    out = '+' + column
-
-    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -133,15 +100,15 @@ def hydrate_rows(connection:'any_', rows:'anylist') -> 'None':
         # .. a payload kept outside the event row is previewed the same way ..
         _attach_body_previews(connection, source, source_rows)
 
-        # .. a file transfer row carries how many deliveries share its checksum ..
+        # .. a file transfer row includes how many deliveries share its checksum ..
         if source == AuditSource.File_Outgoing:
             _attach_checksum_counts(connection, source_rows)
 
-        # .. a service row carries the fields of its notes ..
+        # .. a service row includes the fields of its notes ..
         if source == AuditSource.Service:
             _attach_note_fields(connection, source_rows)
 
-        # .. and a row can only carry the resubmitted marker, or offer the action, on a source
+        # .. and a row can only have the resubmitted marker, or offer the action, on a source
         # that has resubmits at all.
         if source in _source_resubmit:
             _mark_resubmitted(connection, source, source_rows)
@@ -224,7 +191,7 @@ def _attach_body_kinds(connection:'any_', rows:'anylist') -> 'None':
         row = row_by_event_id[event_id]
 
         # One event stores one body of each kind, yet a retried delivery may have stored
-        # its own, so the kind is named once no matter how many rows carry it.
+        # its own, so the kind is named once no matter how many rows have it.
         if kind not in row['body_kinds']:
             row['body_kinds'].append(kind)
 
@@ -254,15 +221,11 @@ def _mark_resubmitted(connection:'any_', source:'str', rows:'anylist') -> 'None'
 
     is_resubmit_of_row = event_table.c.correl_id.in_(cids)
 
-    # SQLite has no statistics to tell that the correlation ids select far fewer rows than the source
-    # or the outcome do, so only the correlation ids are left to choose its index by.
-    unindexed_source = _NotIndexed(event_table.c.source)
-    unindexed_outcome = _NotIndexed(event_table.c.outcome)
-
     conditions = and_(
-        unindexed_source == source,
+        event_table.c.source == source,
+        has_correl_id,
         is_resubmit_of_row,
-        unindexed_outcome == AuditOutcome.OK,
+        event_table.c.outcome == AuditOutcome.OK,
     )
 
     statement = select(event_table.c.correl_id).where(conditions)
@@ -283,7 +246,7 @@ def _mark_resubmitted(connection:'any_', source:'str', rows:'anylist') -> 'None'
 # ################################################################################################################################
 
 def _carries_a_repeatable_call(data:'str') -> 'bool':
-    """ Whether one row's stored document holds the call a per-hop resend would repeat. A row with
+    """ Whether one row's stored document contains the call a per-hop resend would repeat. A row with
     no body at all is no such call, and neither is one whose body was recorded by description nor
     one recorded without its credentials, which the resend refuses the same way.
     """

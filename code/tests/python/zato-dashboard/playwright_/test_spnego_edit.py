@@ -6,19 +6,16 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -106,7 +103,7 @@ class TestSPNEGOEdit:
         # .. open the edit dialog ..
         _click_edit_for_row(page, defn['name'])
 
-        # .. verify each field holds the created value.
+        # .. verify each field contains the created value.
         field_map = {
             '#id_edit-name': defn['name'],
             '#id_edit-principal': defn['principal'],
@@ -149,13 +146,12 @@ class TestSPNEGOEdit:
         # .. submit and wait for the dialog to close ..
         page.click('#edit-div input[type="submit"]')
         _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-        time.sleep(0.3)
 
         # .. the old name is gone ..
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
         assert old_row is None, f'Old name "{defn["name"]}" should be gone after edit'
 
-        # .. and the new row holds the new values.
+        # .. and the new row contains the new values.
         new_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')
         assert new_row is not None, f'Edited name "{edited_name}" should be present'
 

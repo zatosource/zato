@@ -77,7 +77,7 @@ class ODataError(ODataException):
 # ################################################################################################################################
 
 def parse_error(status_code:'int', data:'anydict') -> 'ODataError':
-    """ Builds an ODataError out of the JSON error payload of either version. V4 carries
+    """ Builds an ODataError out of the JSON error payload of either version. V4 has
     {'error': {'code', 'message', 'details'}} with a string message, V2 nests the message
     as {'lang', 'value'}, and both shapes surface as the same exception.
     """
@@ -140,7 +140,7 @@ def extract_next_link(data:'anydict', odata_version:'str') -> 'strnone':
     if odata_version == ODataVersion.V2:
         payload = data['d']
 
-        # Only the verbose V2 format can carry a next link at all.
+        # Only the verbose V2 format can contain a next link at all.
         if isinstance(payload, dict):
             out = payload.get('__next')
         else:

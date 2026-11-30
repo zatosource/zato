@@ -117,7 +117,7 @@ class UserConfigFile(Bunch):
 # ################################################################################################################################
 
     def zato_reload(self, data:'anydict') -> 'None':
-        """ Replaces what the file holds while the file itself stays in place.
+        """ Replaces what the file contains while the file itself stays in place.
         """
         sections = _wrap_sections(self.zato_file_name, data)
 
@@ -158,7 +158,7 @@ class UserConfigFile(Bunch):
         if code not in section:
             return None
 
-        # .. what it means here is what that key holds ..
+        # .. what it means here is what that key contains ..
         value = section[code]
 
         # .. a list to check it against makes sure this file cannot quietly produce

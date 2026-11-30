@@ -17,6 +17,7 @@ from zato.common.odb.model import HTTPSOAP
 from zato.common.rate_limiting.cidr import SlottedCIDRRule
 from zato.server.connection.http_soap.response_cache import get_default_config as get_default_response_cache_config, \
     parse_config as parse_response_cache_config, purge_channel as purge_response_cache
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -29,12 +30,13 @@ if 0:
 # ################################################################################################################################
 
 class RateLimitingSave(AdminService):
+    changes_config = True
 
     name = 'zato.http-soap.rate-limiting.save'
-    input = 'id', '-rules_json', '-quota_tier'
+    input = Int('id'), '-rules_json', '-quota_tier'
 
     def _save_opaque(self, channel_id:'int', to_set:'str', value:'any_', to_remove:'str') -> 'None':
-        """ Sets one opaque key and removes the other - a channel either references a tier or carries its own rules.
+        """ Sets one opaque key and removes the other - a channel either references a tier or has its own rules.
         """
         with closing(self.odb.session()) as session:
 
@@ -57,13 +59,13 @@ class RateLimitingSave(AdminService):
     def handle(self) -> 'None':
 
         input = self.request.input
-        channel_id = int(input['id'])
+        channel_id = input['id']
         rules_json = input.rules_json
         quota_tier = input.quota_tier
 
         self.logger.info('RateLimitingSave; channel_id:%s, rules_json:%s, quota_tier:%s', channel_id, rules_json, quota_tier)
 
-        # A channel either references a tier or carries its own rules, never both ..
+        # A channel either references a tier or has its own rules, never both ..
         if quota_tier:
             if rules_json:
                 rule_dicts:'anylist' = loads(rules_json)
@@ -120,11 +122,11 @@ class RateLimitingSave(AdminService):
 class RateLimitingGet(AdminService):
 
     name = 'zato.http-soap.rate-limiting.get'
-    input = 'id'
+    input = Int('id')
 
     def handle(self):
 
-        channel_id = int(self.request.input['id'])
+        channel_id = self.request.input['id']
 
         with closing(self.odb.session()) as session:
 
@@ -148,11 +150,11 @@ class RateLimitingGet(AdminService):
 class RateLimitingClearCounters(AdminService):
 
     name = 'zato.http-soap.rate-limiting.clear-counters'
-    input = 'id', 'rule_index'
+    input = Int('id'), 'rule_index'
 
     def handle(self):
 
-        channel_id = int(self.request.input['id'])
+        channel_id = self.request.input['id']
         rule_index = int(self.request.input['rule_index'])
         key_prefix = f'rest{channel_id}:'
 
@@ -165,11 +167,11 @@ class ResponseCacheGet(AdminService):
     """ Returns the response caching configuration of a REST or SOAP channel, merged with defaults.
     """
     name = 'zato.http-soap.response-cache.get'
-    input = 'id'
+    input = Int('id')
 
     def handle(self) -> 'None':
 
-        channel_id = int(self.request.input['id'])
+        channel_id = self.request.input['id']
 
         with closing(self.odb.session()) as session:
 
@@ -196,13 +198,14 @@ class ResponseCacheGet(AdminService):
 class ResponseCacheSave(AdminService):
     """ Saves the response caching configuration of a REST or SOAP channel and broadcasts the change.
     """
+    changes_config = True
     name = 'zato.http-soap.response-cache.save'
-    input = 'id', 'config_json'
+    input = Int('id'), 'config_json'
 
     def handle(self) -> 'None':
 
         input = self.request.input
-        channel_id = int(input['id'])
+        channel_id = input['id']
         config_json = input['config_json']
 
         self.logger.info('ResponseCacheSave; channel_id:%s, config_json:%s', channel_id, config_json)
@@ -251,11 +254,11 @@ class ResponseCacheClear(AdminService):
     """ Deletes all the cached responses of a REST or SOAP channel.
     """
     name = 'zato.http-soap.response-cache.clear'
-    input = 'id'
+    input = Int('id')
 
     def handle(self) -> 'None':
 
-        channel_id = int(self.request.input['id'])
+        channel_id = self.request.input['id']
         purge_response_cache(self.cache, channel_id)
 
 # ################################################################################################################################

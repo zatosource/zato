@@ -204,7 +204,7 @@ class TestValidation:
             _ = load_mapping_config(file_path)
 
     def test_override_unknown_target_rejected(self, tmp_path:'any_'):
-        # `outpatient` is not a code any of the map's systems holds.
+        # `outpatient` is not a code any of the map's systems contains.
         file_path = _write_config(tmp_path, '[codes]\n[[patient_class]]\nP=outpatient\n')
 
         with pytest.raises(Exception, match='targets unknown code `outpatient`'):

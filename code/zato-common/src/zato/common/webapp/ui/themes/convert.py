@@ -10,15 +10,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 #
 # Sources live in themes-in/: each <slug>.json is a theme in the VS Code
 # color theme format (JSONC, a colors map keyed by workbench color ids),
-# and each themes-in/overrides/<slug>.json carries the theme's origin and
+# and each themes-in/overrides/<slug>.json stores the theme's origin and
 # license metadata plus optional pins of our tokens, applied last. Our own
 # palettes, Zato Dark and Zato Light, are just such source files too - one
 # kind of source for everything.
 #
 # For every theme the converter emits static/webapp/css/themes/<slug>.css
 # with the full token set scoped by [data-theme="<slug>"] - the dashboard
-# carries the attribute on its html element, a host page that embeds one
-# of the shared components carries it on the component's container - plus
+# has the attribute on its html element, a host page that embeds one
+# of the shared components has it on the component's container - plus
 # static/webapp/js/themes-index.js (the list the settings panel shows) and
 # templates/webapp/themes.html (the link tags webapp/base.html includes).
 #
@@ -127,7 +127,7 @@ def convert_one(theme_path:'str', overrides_dir:'str') -> 'anydict':
     slug = os.path.splitext(file_name)[0]
     theme = load_theme(theme_path)
 
-    # Every theme carries an overrides file, even one pinning nothing:
+    # Every theme has an overrides file, even one pinning nothing:
     # that is where its origin and license are recorded.
     overrides_path = os.path.join(overrides_dir, slug + '.json')
     if not os.path.exists(overrides_path):
@@ -147,7 +147,7 @@ def convert_one(theme_path:'str', overrides_dir:'str') -> 'anydict':
     if theme_type is None:
 
         # Some sources, VS Code's own high contrast files among them,
-        # carry no type at all: the overrides meta must say it then.
+        # have no type at all: the overrides meta must say it then.
         theme_type = meta.get('type')
 
     if theme_type not in ('dark', 'light'):

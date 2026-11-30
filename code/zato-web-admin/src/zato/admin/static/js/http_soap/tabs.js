@@ -1,5 +1,5 @@
 // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// The tabs of a channel's and an outgoing connection's create and edit forms - which page kind carries which strip,
+// The tabs of a channel's and an outgoing connection's create and edit forms - which page kind has which strip,
 // the scheduler's date pickers, the request parameter rows, the callback widgets and the Alerts tab's bindings.
 // /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -74,16 +74,16 @@ $.fn.zato.http_soap.is_soap_channel = function() {
     return connection === 'channel' && transport === 'soap';
 }
 
-// A channel of either transport and an outgoing REST connection carry the Alerts tab -
-// the Django side decides, the page carries its answer in the tab's config element
+// A channel of either transport and an outgoing REST connection have the Alerts tab -
+// the Django side decides, the page stores its answer in the tab's config element
 $.fn.zato.http_soap.has_alerts_tab = function() {
     var configElement = document.getElementById('http-soap-alerts-tab-config');
     var out = configElement !== null;
     return out;
 }
 
-// An outgoing REST connection and a channel of either transport carry the Delivery tab -
-// the Django side decides, the page carries its answer in the tab's config element
+// An outgoing REST connection and a channel of either transport have the Delivery tab -
+// the Django side decides, the page stores its answer in the tab's config element
 $.fn.zato.http_soap.has_delivery_tab = function() {
     var configElement = document.getElementById('delivery-tab-config');
     var out = configElement !== null;

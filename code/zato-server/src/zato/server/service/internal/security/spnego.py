@@ -16,6 +16,7 @@ from zato.common.broker_message import SECURITY
 from zato.common.odb.model import SPNEGOSecurity
 from zato.common.odb.query import spnego_list
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -28,7 +29,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The definition-specific details every definition may carry - they all travel as opaque attributes.
+# The definition-specific details every definition may have - they all travel as opaque attributes.
 _spnego_fields = (
 
     # The client principal and the path to the keytab file mounted into the container.
@@ -64,6 +65,7 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new Kerberos (SPNEGO) definition.
     """
+    changes_config = True
     input = 'name', 'is_active', *_spnego_fields
     output = 'id', 'name'
 
@@ -115,7 +117,8 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates a Kerberos (SPNEGO) definition.
     """
-    input = 'name', 'is_active', '-id', *_spnego_fields
+    changes_config = True
+    input = 'name', 'is_active', Int('-id'), *_spnego_fields
     output = 'id', 'name'
 
     def handle(self):
@@ -179,7 +182,8 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes a Kerberos (SPNEGO) definition.
     """
-    input = 'id',
+    changes_config = True
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

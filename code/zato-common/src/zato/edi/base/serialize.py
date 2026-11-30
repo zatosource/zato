@@ -42,7 +42,7 @@ segment_override_dict = dict[int, 'EDISegment']
 # ################################################################################################################################
 
 def _is_segment_modified(segment:'EDISegment') -> 'bool':
-    """ Tells whether a segment holds any assignment - directly on one of its elements,
+    """ Tells whether a segment has any assignment - directly on one of its elements,
     or inside one of the composite instances its reads have cached.
     """
 
@@ -64,19 +64,19 @@ def _is_segment_modified(segment:'EDISegment') -> 'bool':
 
 def _collect_modified_segments(container:'any_', out:'segment_override_dict') -> 'None':
     """ Maps the identity of each modified segment's raw wire segment to the typed instance
-    that holds the assignments. The container is a message or a group, and groups nest,
+    that has the assignments. The container is a message or a group, and groups nest,
     so the walk recurses through repeatable lists.
     """
     for value in container.__dict__.values():
 
-        # A typed segment wrapping wire data carries assignments to merge in.
+        # A typed segment wrapping wire data has assignments to merge in.
         if isinstance(value, EDISegment):
             if value._raw_segment is not None:
                 if _is_segment_modified(value):
                     raw_segment_id = id(value._raw_segment)
                     out[raw_segment_id] = value
 
-        # A repeatable list holds segments or groups.
+        # A repeatable list contains segments or groups.
         elif isinstance(value, list):
             for item in value:
                 if isinstance(item, EDISegment):

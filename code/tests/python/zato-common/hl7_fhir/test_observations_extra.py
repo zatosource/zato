@@ -97,7 +97,7 @@ class TestOBXExtraFields:
         organization = organization_named(bundle, 'Acme Lab')
         organization_url = full_url_of(bundle, organization)
 
-        # The organization is a performer and carries the address along.
+        # The organization is a performer and includes the address.
         assert {'reference': organization_url} in observation['performer']
 
         assert organization['identifier'] == [{'value': 'ACME01'}]

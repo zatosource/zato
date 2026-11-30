@@ -37,7 +37,7 @@ Ack_Accepted = 'AA'
 # The acknowledgment code the listener answers a sender the channel turned away with
 Ack_Rejected = 'AR'
 
-# A control id no other message of this run carries, which is how a test tells the message it sent
+# A control id no other message of this run has, which is how a test tells the message it sent
 # from every other one that reached the same service. It is the one the server itself sends with.
 new_control_id = new_control_id
 
@@ -130,7 +130,7 @@ def find_recorded(messages_file:'str', control_id:'str') -> 'list':
 
 def assert_ack_echoes_message(ack:'bytes', control_id:'str', expected_code:'str') -> 'None':
     """ Checks that the acknowledgment is an answer to this message rather than to any other - it
-    carries the code expected of it, it refers back to the control id the message was sent under,
+    has the code expected of it, it refers back to the control id the message was sent under,
     and its own header names as sender what the message named as receiver.
     """
     ack_text = ack.decode('utf8')

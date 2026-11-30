@@ -455,7 +455,7 @@ class MongoDBTestHandler(socketserver.BaseRequestHandler):
         reply_document = _command_hello(self.server, body)
         reply_document_bytes = bson_encode(reply_document)
 
-        # An OP_REPLY carries its flags, cursor id, starting position and document count
+        # An OP_REPLY contains its flags, cursor id, starting position and document count
         reply_body = pack('<iqii', 0, 0, 0, 1) + reply_document_bytes
 
         reply_length = ModuleCtx.Header_Length + len(reply_body)
@@ -494,7 +494,7 @@ class MongoDBTestHandler(socketserver.BaseRequestHandler):
                 body.update(bson_decode(document_bytes))
                 offset += document_length
 
-            # .. a sequence carries its size, its field name and then the documents,
+            # .. a sequence contains its size, its field name and then the documents,
             # .. and it lands in the body under that field name, e.g. documents or updates.
             else:
                 section_size = unpack_from('<i', payload, offset)[0]

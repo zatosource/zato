@@ -7,15 +7,18 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from datetime import timedelta
 from http import HTTPStatus
 from logging import getLogger
 
 # Django
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.sessions.models import Session
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import resolve_url
 from django.template.response import TemplateResponse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme as is_safe_url
 
 # Zato
@@ -25,24 +28,42 @@ from zato.admin.web.util import get_user_profile
 from zato.admin.web.views import method_allowed
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
+
+    # Dummy assignments to satisfy type checkers
+    any_ = any_
+
+# ################################################################################################################################
 
 logger = getLogger(__name__)
 
 # ################################################################################################################################
 
+class ModuleCtx:
+
+    # The minimum interval between two saves of a session by its keepalive, in seconds, equal to the keepalive interval
+    # of a page. Each page sends its first keepalive on the first move of the mouse, and the save of a session commits
+    # to the SQLite database of the Dashboard, which blocks the other requests of the process until the commit completes.
+    Session_Refresh_Interval = 60
+
+# ################################################################################################################################
+
 @method_allowed('GET')
-def index_redirect(req):
+def index_redirect(req:'any_') -> 'any_':
     return HttpResponseRedirect('/zato')
 
 # ################################################################################################################################
 
 @method_allowed('GET')
-def index(req):
+def index(req:'any_') -> 'any_':
     return TemplateResponse(req, 'zato/index.html')
 
 # ################################################################################################################################
 
-def get_login_response(req, needs_post_form_data, has_errors):
+def get_login_response(req:'any_', needs_post_form_data:'bool', has_errors:'any_') -> 'any_':
 
     form = AuthenticationForm(req.POST if needs_post_form_data else None)
 
@@ -54,7 +75,7 @@ def get_login_response(req, needs_post_form_data, has_errors):
 
 # ################################################################################################################################
 
-def login(req):
+def login(req:'any_') -> 'any_':
 
     logger.info('Login request received')
 
@@ -112,7 +133,7 @@ def login(req):
                 if user_profile.timezone in (None, ''):
                     logger.info('Timezone is None or empty, setting to %s for user %s', browser_timezone, username)
                     user_profile.timezone = browser_timezone
-                    user_profile.save()
+                    _ = user_profile.save()
                     logger.info('Timezone saved to database: %s for user %s', browser_timezone, username)
                 else:
                     logger.info('Timezone already set to %r, not overwriting for user %s', user_profile.timezone, username)
@@ -136,14 +157,23 @@ def login(req):
 
 @login_required
 @method_allowed('GET')
-def session_keepalive(req):
-    req.session.modified = True
+def session_keepalive(req:'any_') -> 'any_':
+
+    # The session was last saved one full expiry age before its expiry date ..
+    session = Session.objects.get(session_key=req.session.session_key)
+    saved_at = session.expire_date - timedelta(seconds=req.session.get_expiry_age())
+    since_saved = timezone.now() - saved_at
+
+    # .. and it is saved again, which extends its expiry, only once the refresh interval has passed since then.
+    if since_saved.total_seconds() >= ModuleCtx.Session_Refresh_Interval:
+        req.session.modified = True
+
     return HttpResponse(status=HTTPStatus.NO_CONTENT)
 
 # ################################################################################################################################
 
 @method_allowed('GET')
-def logout(req):
+def logout(req:'any_') -> 'any_':
     django_logout(req)
     return index_redirect(req)
 

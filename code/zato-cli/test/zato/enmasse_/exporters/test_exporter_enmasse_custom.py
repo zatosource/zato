@@ -20,7 +20,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -128,14 +128,14 @@ class TestEnmasseCustomConnectorsExport(TestCase):
         self.assertEqual(crm_1['port'], 9950)
         self.assertEqual(crm_1['api_key'], 'enmasse-api-key-1')
 
-        # The billing type carries its own fields
+        # The billing type has its own fields
         billing_by_name = {item['name']: item for item in exported['custom_billing']}
         billing_1 = billing_by_name['enmasse.custom.billing.1']
 
         self.assertEqual(billing_1['address'], 'https://billing.example.com')
         self.assertTrue(billing_1['is_sandbox'])
 
-        # No exported value carries an encryption prefix - encrypted material never leaves the database
+        # No exported value has an encryption prefix - encrypted material never leaves the database
         for items in (exported['custom_crm'], exported['custom_billing']):
             for item in items:
                 for value in item.values():

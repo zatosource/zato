@@ -81,7 +81,7 @@ def test_a_save_is_the_resource_posted_under_its_type() -> 'None':
 # ################################################################################################################################
 
 def test_a_read_is_a_get_of_the_resource() -> 'None':
-    """ A read arrives as a GET of the resource's own path and carries no body.
+    """ A read arrives as a GET of the resource's own path and has no body.
     """
     client = get_client()
 
@@ -184,7 +184,7 @@ def test_the_switch_off_retries_a_direct_save_under_the_connections_policy() -> 
     client = get_client()
     receiver = get_receiver(Conn_Orders)
 
-    # The orders connection carries the retries, its switch goes off for this one test
+    # The orders connection has the retries, its switch goes off for this one test
     _ = edit_connection(client, _orders_conn, {_queue.Field_Use_Queue: False})
 
     try:
@@ -237,7 +237,7 @@ def test_no_retries_means_one_direct_attempt() -> 'None':
 # ################################################################################################################################
 
 def test_the_audit_log_records_the_status_and_the_issue_code_of_each_attempt() -> 'None':
-    """ Each response received from the queue carries its HTTP status and, for an OperationOutcome, the code of its issue.
+    """ Each response received from the queue has its HTTP status and, for an OperationOutcome, the code of its issue.
     """
     client = get_client()
     receiver = get_receiver(Conn_Orders)

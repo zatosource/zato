@@ -21,15 +21,22 @@ from gevent.lock import RLock
 
 # redis
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
 # requests
 import requests
+
+# Zato
+from zato.common.db_env.outage import OutageTracker
+from zato.common.queue_bridge import QueueBridgeStreams
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, floatnone, intnone, strdict, strdictnone, strnone
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, floatnone, intnone, stranydict, strdict, \
+        strdictnone, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -40,16 +47,17 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 
 class ModuleCtx:
-    Command_Stream = 'zato:queue_bridge:stream:command'
-    Reply_Stream = 'zato:queue_bridge:stream:reply'
-    Request_Stream = 'zato:queue_bridge:stream:request'
+    Command_Stream = QueueBridgeStreams.Command
+    Reply_Stream = QueueBridgeStreams.Reply
+    Request_Stream = QueueBridgeStreams.Request
 
     # The prefix of a channel's recv stream, the channel's id follows
-    Recv_Stream_Prefix = 'zato:queue_bridge:stream:recv:'
+    Recv_Stream_Prefix = QueueBridgeStreams.Recv_Prefix
 
     Consumer_Group = 'server'
     Consumer_Name = 'server-0'
-    Http_Base = 'http://127.0.0.1:35111'
+    # The variable with the port of the queue bridge's HTTP query API on 127.0.0.1
+    Port_Variable = 'Zato_Queue_Bridge_Port'
 
     # How long a command's reply is waited for by default, in seconds
     Reply_Timeout = 1.0
@@ -82,6 +90,13 @@ def get_recv_stream(channel_id:'int') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
+class QueueBridgeNotConfigured(Exception):
+    """ Raised when the environment of the server does not name the port of the queue bridge.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class QueueBridgeClient:
     """ The server's side of the queue bridge binary.
 
@@ -90,6 +105,13 @@ class QueueBridgeClient:
     """
 
     def __init__(self, redis_conn:'Redis | None'=None) -> 'None':
+
+        # The bridge binds its HTTP query API on the port of the same variable, without which there is no bridge to reach
+        if not (http_port := os.environ.get(ModuleCtx.Port_Variable)):
+            raise QueueBridgeNotConfigured(f'Environment variable `{ModuleCtx.Port_Variable}` is not set')
+
+        self.http_base = f'http://127.0.0.1:{http_port}'
+
         if redis_conn:
             self.redis = redis_conn
         else:
@@ -119,7 +141,7 @@ class QueueBridgeClient:
         """ Returns a new Redis connection using the same config as this client.
 
         The connection is used for blocking stream reads (XREADGROUP with block=...), so it must not
-        carry any socket timeout - otherwise the socket aborts the read at the timeout boundary
+        have any socket timeout - otherwise the socket aborts the read at the timeout boundary
         instead of letting the server end the block, which surfaces as spurious TimeoutError warnings.
         """
         return Redis(
@@ -155,15 +177,19 @@ class QueueBridgeClient:
         """
         logger.info('Queue bridge reply reader entering')
 
+        outage = OutageTracker('Queue bridge reply reader')
+
         while True:
             try:
-                result = self._reply_redis.xreadgroup(
+                result = cast_('anylist', self._reply_redis.xreadgroup(
                     groupname=ModuleCtx.Consumer_Group,
                     consumername=ModuleCtx.Consumer_Name,
                     streams={ModuleCtx.Reply_Stream: '>'},
                     count=100,
                     block=ModuleCtx.Reply_Block_Ms,
-                )
+                ))
+
+                outage.on_success()
 
                 if not result:
                     continue
@@ -175,13 +201,19 @@ class QueueBridgeClient:
 
             except Exception as exc:
 
-                # A missing group is created again.
+                # A missing group, e.g. after Redis restarted without its data, is created again ..
                 if 'NOGROUP' in str(exc):
-                    logger.warning('Recreating queue bridge reply group: %s', exc)
+                    logger.info('Recreating queue bridge reply group: %s', exc)
                     try:
                         self._ensure_reply_group()
                     except Exception:
                         pass
+
+                # .. a Redis that is unavailable is one outage of the reader, which reads again once Redis returns ..
+                elif isinstance(exc, (RedisConnectionError, RedisTimeoutError)):
+                    outage.on_failure(exc)
+
+                # .. and any other error is logged with its traceback.
                 else:
                     logger.warning('Error in queue bridge reply reader: %s', format_exc())
 
@@ -258,7 +290,7 @@ class QueueBridgeClient:
 
     def _http_get(self, path:'str', params:'anydict | None'=None) -> 'any_':
         """ Sends a GET request to the queue bridge's HTTP API. """
-        url = f'{ModuleCtx.Http_Base}{path}'
+        url = f'{self.http_base}{path}'
         response = requests.get(url, params=params, timeout=10.0)
         response.raise_for_status()
         return response.json()
@@ -276,13 +308,15 @@ class QueueBridgeClient:
 
 # ################################################################################################################################
 
-    def reload(self, channels:'anylist | None'=None, outgoing:'anylist | None'=None) -> 'None':
-        """ Sends the full connection config to the queue bridge. """
+    def reload(self, *, channels:'anylist', outgoing:'anylist', needs_reply:'bool') -> 'None':
+        """ Sends the full connection config to the queue bridge. With needs_reply, returns once the queue bridge
+        acknowledges the reload or the reply timeout elapses.
+        """
         payload = {
-            'channels': channels if channels is not None else [],
-            'outgoing': outgoing if outgoing is not None else [],
+            'channels': channels,
+            'outgoing': outgoing,
         }
-        _ = self.invoke('reload', payload, needs_reply=True)
+        _ = self.invoke('reload', payload, needs_reply=needs_reply)
 
 # ################################################################################################################################
 
@@ -348,12 +382,12 @@ class QueueBridgeClient:
         send_timeout:'floatnone'=None,
         ) -> 'anydict':
         """ Sends a message through a named outgoing connection, returns reply dict. The reply of a send that went through
-        carries the partition and offset the message landed at.
+        contains the partition and offset the message landed at.
         """
         if headers is None:
             headers = {}
 
-        payload = {
+        payload:'stranydict' = {
             'conn_name': conn_name,
             'data': b64encode(data).decode('ascii'),
             'headers': headers,

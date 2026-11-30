@@ -36,7 +36,7 @@ _invocation = HTTP_SOAP.Invocation
 _health_check = HTTP_SOAP.HealthCheck
 
 # How many compiled JSONata expressions and parsed row sets are kept. Both are keyed by
-# configuration text rather than by anything a request carries, so the number of distinct keys is
+# configuration text rather than by anything a request contains, so the number of distinct keys is
 # the number of configured connections - these limits are a ceiling, not a working size.
 Compiled_Expression_Cache_Size = 1024
 Parsed_Rows_Cache_Size = 1024

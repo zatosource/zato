@@ -20,6 +20,12 @@ from conftest import wait_for_port_closed, wait_for_port_open
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 _start_sequence   = b'\x0b'
 _end_sequence     = b'\x1c\x0d'
 _socket_timeout   = 5.0
@@ -31,6 +37,10 @@ _generic_service_name    = 'zato.generic.connection'
 
 # MSH-3 value routing messages to the error channel
 _error_sender_application = 'ErrApp'
+
+# The error channel, and what the server logs for each message whose service on it raised
+_error_channel_name   = 'test-mllp-wire-error'
+_error_channel_record = f'Service callback error for message on channel `{_error_channel_name}`'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -380,16 +390,22 @@ class TestMLLPChannelWire:
 
 # ################################################################################################################################
 
-    def test_08_service_error_returns_ar_ack(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_08_service_error_returns_ar_ack(
+        self,
+        zato_client:'object',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ Creates a channel routing MSH-3 to the error service and verifies an AR ACK is returned -
         a service that fails is a transient failure the sender may retry, AE being kept for a
         service that says the message itself cannot be processed.
         """
+        expected_server_records.append(_error_channel_record)
 
         # Create a channel that matches messages from the error sender application ..
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            name='test-mllp-wire-error',
+            name=_error_channel_name,
             type_=_connection_type_channel,
             is_active=True,
             is_internal=False,
@@ -399,7 +415,7 @@ class TestMLLPChannelWire:
             msh3_sending_app=_error_sender_application,
             pool_size=1,
 
-            # This test asserts the ERR segment carries the error details
+            # This test asserts the ERR segment contains the error details
             should_return_errors=True,
         )
 

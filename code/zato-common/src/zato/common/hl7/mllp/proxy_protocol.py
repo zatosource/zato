@@ -37,7 +37,7 @@ Prefix_Length = len(Signature) + _Sizing_Length
 # The high nibble of the version and command byte, which is the only version accepted here.
 _Version_2 = 0x20
 
-# The low nibble of that same byte - LOCAL is a health check with no address, PROXY carries one.
+# The low nibble of that same byte - LOCAL is a health check with no address, PROXY has one.
 _Command_Local = 0x00
 _Command_Proxy = 0x01
 
@@ -132,7 +132,7 @@ def _parse_tls_block(value:'bytes') -> 'str':
 # ################################################################################################################################
 
 def _parse_optional_blocks(header:'ProxyHeader', data:'bytes') -> 'None':
-    """ Walks the optional blocks trailing the address block, taking the one that carries TLS details.
+    """ Walks the optional blocks trailing the address block, taking the one that contains TLS details.
     """
     position = 0
     data_length = len(data)
@@ -205,7 +205,7 @@ def _read_after_signature(sock:'socket.socket') -> 'ProxyHeader':
     out = ProxyHeader()
     command = version_and_command & 0x0f
 
-    # A health check carries no addresses at all and leaves the header empty
+    # A health check has no addresses at all and leaves the header empty
     if command == _Command_Local:
         return out
 

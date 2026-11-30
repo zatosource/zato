@@ -9,8 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from collections import OrderedDict
 from dataclasses import dataclass
-from http.client import BAD_REQUEST, FORBIDDEN, OK, UNAUTHORIZED
-from http.client import responses as http_responses
+from http import HTTPStatus
 from numbers import Number
 
 # Bunch
@@ -24,12 +23,27 @@ from zato.common.defaults import http_plain_server_port
 if 0:
     from zato.common.documents.model import doclist
     from zato.common.ext.imbox import Imbox
-    from zato.common.typing_ import any_, iterator_, stranydict, strnone
+    from zato.common.typing_ import any_, iterator_, stranydict, strdictdict, strnone
     doclist = doclist
     Imbox = Imbox
     iterator_ = iterator_
     stranydict = stranydict
     strnone = strnone
+
+# ################################################################################################################################
+
+# The status codes and the reason phrases of HTTP, the same objects that http.client exposes under these names,
+# taken from the package http, whose import does not load the email parser that http.client imports.
+BAD_REQUEST  = HTTPStatus.BAD_REQUEST
+CONFLICT     = HTTPStatus.CONFLICT
+FORBIDDEN    = HTTPStatus.FORBIDDEN
+OK           = HTTPStatus.OK
+UNAUTHORIZED = HTTPStatus.UNAUTHORIZED
+
+http_responses:'dict[HTTPStatus, str]' = {}
+
+for _http_status in HTTPStatus.__members__.values():
+    http_responses[_http_status] = _http_status.phrase
 
 # ################################################################################################################################
 
@@ -439,7 +453,7 @@ class KAFKA:
         KeyList = (Key_Topic, Key_Header_Name, Key_Header_Value, Key_Service)
 
     class Header:
-        """ The headers a service receives next to a message's own, and the ones a send can carry.
+        """ The headers a service receives next to a message's own, and the ones a send can include.
         """
         Key = 'kafka.key'
         Topic = 'kafka.topic'
@@ -697,7 +711,7 @@ class HTTP_SOAP:
         # Name of the internal service that the auto-created jobs invoke to run the connection
         Dispatch_Service = 'zato.http-soap.scheduler.process-request'
 
-        # Names of the keys in the extra data that an auto-created job carries
+        # Names of the keys in the extra data that an auto-created job has
         Extra_Conn_ID = 'conn_id'
         Extra_Conn_Name = 'conn_name'
         Extra_Transport = 'transport'
@@ -884,12 +898,12 @@ class HTTP_SOAP:
         # Name of the internal service that the auto-created jobs invoke to ping a connection
         Dispatch_Service = 'zato.connection.health-check.run'
 
-        # Names of the keys in the extra data that an auto-created job carries
+        # Names of the keys in the extra data that an auto-created job has
         Extra_Conn_ID = 'conn_id'
         Extra_Conn_Name = 'conn_name'
         Extra_Conn_Type = 'conn_type'
 
-        # Names of the opaque attributes that a connection carries to describe its health check - how often
+        # Names of the opaque attributes that a connection has to describe its health check - how often
         # it pings, and the job that does. A check's outcome reaches people through the connection's alerts.
         Field_Run_Every = 'health_check_run_every'
         Field_Run_Unit = 'health_check_run_unit'
@@ -901,7 +915,7 @@ class HTTP_SOAP:
 # ################################################################################################################################
 
 class SchedulerLink:
-    """ A scheduler job auto-created for a connection carries these opaque attributes to point back
+    """ A scheduler job auto-created for a connection has these opaque attributes to point back
     to the connection it was created for, no matter the connection type.
     """
 
@@ -1018,19 +1032,19 @@ class EMAIL:
             # Prefix of the names of the jobs that are auto-created for IMAP connections
             Job_Prefix = 'imap.'
 
-            # Name of the opaque attribute that a job carries to point back to its IMAP connection
+            # Name of the opaque attribute that a job has to point back to its IMAP connection
             Conn_ID_Attr = 'imap_conn_id'
 
             # Name of the internal service that the auto-created jobs invoke to poll a mailbox
             Dispatch_Service = 'zato.email.imap.process-messages'
 
-            # Names of the keys in the extra data that an auto-created job carries
+            # Names of the keys in the extra data that an auto-created job has
             Extra_Conn_ID = 'imap_conn_id'
             Extra_Conn_Name = 'imap_conn_name'
             Extra_Service = 'service'
             Extra_Invoke_With = 'invoke_with'
 
-            # Names of the opaque attributes that an IMAP connection carries to describe its linked job
+            # Names of the opaque attributes that an IMAP connection has to describe its linked job
             Field_Run_Every = 'scheduler_run_every'
             Field_Run_Unit = 'scheduler_run_unit'
             Field_Start_Date = 'scheduler_start_date'
@@ -1219,7 +1233,7 @@ class MCP:
 
     Protocol_Versions_Supported = [Protocol_Version_Sessions, Protocol_Version_Stateless]
 
-    # The most bytes one JSON-RPC request body may carry
+    # The most bytes one JSON-RPC request body may contain
     Max_Request_Size = 1_000_000
 
     # The most container levels one JSON-RPC request body may nest
@@ -1263,7 +1277,7 @@ class FileTransfer:
 
     ConnTypeList = (ConnType.SFTP, ConnType.SMB, ConnType.FTP)
 
-    # Which attribute of a service holds the facade of each connection type, e.g. self.sftp or self.smb
+    # Which attribute of a service contains the facade of each connection type, e.g. self.sftp or self.smb
     Facade_Attr = {
         ConnType.SFTP: 'sftp',
         ConnType.SMB: 'smb',
@@ -1305,7 +1319,7 @@ class FileTransfer:
             OnSuccess.Delete: 'Delete it',
         }
 
-        # Name of the opaque attribute that a connection carries with its list of schedules
+        # Name of the opaque attribute that a connection has with its list of schedules
         Schedules_Field = 'scheduler_schedules'
 
         # Prefixes of the names of the jobs that are auto-created for schedules, one per connection type
@@ -1322,7 +1336,7 @@ class FileTransfer:
             GENERIC.CONNECTION.TYPE.OUTCONN_FTP: 'zato.outgoing.ftp.process-files',
         }
 
-        # Names of the keys in the extra data that an auto-created job carries - the schedule itself
+        # Names of the keys in the extra data that an auto-created job has - the schedule itself
         # travels in full under Extra_Schedule so a fire event is self-contained.
         Extra_Conn_ID = 'conn_id'
         Extra_Conn_Name = 'conn_name'
@@ -1341,7 +1355,7 @@ class FileTransfer:
         Claim_Suffix = '.processing'
 
         # What a file is given on top of its own name when the destination it is moved into
-        # already holds something of that name - the moment it arrived tells the two apart.
+        # already contains something of that name - the moment it arrived tells the two apart.
         Collision_Suffix_Format = '%Y%m%d-%H%M%S-%f'
 
 # ################################################################################################################################
@@ -1381,7 +1395,7 @@ class On_Prem_Gateway:
         Admin = 11227
 
     # The environment variables a deployment may set to move the two ports and to say how
-    # the instance is reached from the outside, which is what an enrollment token carries.
+    # the instance is reached from the outside, which is what an enrollment token contains.
     class Env:
         Hub_Port       = 'Zato_Port_On_Prem_Gateway_Hub'
         Admin_Port     = 'Zato_Port_On_Prem_Gateway_Admin'
@@ -1446,7 +1460,7 @@ class Lets_Encrypt:
         Progress = 'progress.json'
         Lock     = 'lock'
 
-    # What a running check is doing, recorded in the lock file while it holds the lock.
+    # What a running check is doing, recorded in the lock file while it has the lock.
     class Operation:
         Certificate = 'certificate'
         Port        = 'port'
@@ -1528,7 +1542,7 @@ class Alerting:
     # the test transfer job's active flag in ODB, next to the Test_Transfer_Failing rule's own flip.
     Set_Test_Transfer_State_Service = 'zato.alerting.set-test-transfer-state'
 
-    # The keys the scheduler job's extra data may carry - the email addressing,
+    # The keys the scheduler job's extra data may contain - the email addressing,
     # where the catch-all digest goes, the Dashboard address the links point to
     # and the default plain-webhook URL a rule without its own delivers through.
     # Email, Slack and Teams themselves go out through the connections that share
@@ -1569,7 +1583,7 @@ class Alerting:
     Notification_Conn_Name     = 'default.alerts.notifications'
     Env_Notification_Conn_Name = 'Zato_Alerts_Connection'
 
-    # The keys a rule's action_config may carry to say where the Slack and Teams actions deliver.
+    # The keys a rule's action_config may contain to say where the Slack and Teams actions deliver.
     Config_Slack_Channel = 'slack_channel'
     Config_Teams_To      = 'teams_to'
 
@@ -1729,18 +1743,20 @@ ODATA_Subtype = {
 AMQP_Subtype_Plain = 'amqp'
 AMQP_Subtype_Azure_Service_Bus = 'azure-service-bus'
 
-AMQP_Subtype = {
+AMQP_Subtype:'strdictdict' = {
     AMQP_Subtype_Plain: {
         'label': 'AMQP',
         'url_prefix_outgoing': 'out-amqp',
         'url_prefix_channel': 'channel-amqp',
         'address_example': 'localhost:5672',
+        'has_ping': True,
     },
     AMQP_Subtype_Azure_Service_Bus: {
         'label': 'Azure Service Bus',
         'url_prefix_outgoing': 'out-azure-service-bus',
         'url_prefix_channel': 'channel-azure-service-bus',
         'address_example': 'my-namespace.servicebus.windows.net:5671',
+        'has_ping': False,
     },
 }
 
@@ -1842,6 +1858,7 @@ class Atlassian:
     class Default:
         Address = 'https://example.atlassian.net'
         API_Version = '3'
+        Is_Cloud = True
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -2226,7 +2243,7 @@ class IMAPAttachment:
         return out
 
     def documents(self) -> 'doclist':
-        """ The documents this attachment carries - the attachment itself unless it is an archive, in which case
+        """ The documents this attachment contains - the attachment itself unless it is an archive, in which case
         each file inside, and each document the metadata names if the archive is an IHE XDM package.
         """
         from zato.common.documents.unpack import read_documents
@@ -2278,7 +2295,7 @@ class Documents:
         Dir = 'IHE_XDM'
         Metadata_File = 'METADATA.XML'
 
-        # What a Direct message's subject carries when the message holds an XDM package
+        # What a Direct message's subject has when the message contains an XDM package
         Subject_Marker = 'XDM/1.0/DDM'
 
         # The metadata's XML namespaces
@@ -2528,11 +2545,6 @@ class HL7:
         max_msg_size_unit  = 'mb'
         max_msg_size       = 2 * 1024 * 1024
 
-        # Circuit breaker defaults (outbound)
-        circuit_breaker_threshold_percent = 50
-        circuit_breaker_window_seconds    = 60
-        circuit_breaker_reset_seconds     = 60
-
         # Dedup defaults (inbound) - a TTL of zero means every message is delivered
         dedup_ttl_value = 0
         dedup_ttl_unit  = 'days'
@@ -2611,7 +2623,7 @@ class HL7:
         State_File_Name = 'state.json'
         Log_File_Name   = 'fhir-bulk-export.log'
 
-        # The connection fields the tab holds
+        # The connection fields the tab contains
         Field_Is_Active        = 'bulk_export_is_active'
         Field_Level            = 'bulk_export_level'
         Field_Group_ID         = 'bulk_export_group_id'
@@ -2721,12 +2733,6 @@ class PubSub:
         Pull = 'pull'
         Push = 'push'
 
-    class Backend_Type:
-        Builtin = 'builtin'
-        AMQP = 'amqp'
-
-    Backend_Type_Default = Backend_Type.Builtin
-
     class Push_Type:
         REST = 'rest'
         Service = 'service'
@@ -2823,6 +2829,10 @@ class PubSub:
         # How long a delivery greenlet waits after a fetch that raised
         Fetch_Error_Sleep = 3
 
+        # How many messages one push request of a REST subscription contains, by default and at most
+        Push_Batch_Size_Default = 50
+        Push_Batch_Size_Max = 1000
+
     class Repeats:
         Max = 500
 
@@ -2831,6 +2841,7 @@ class PubSub:
         Bad_Request  = f'{BAD_REQUEST} {http_responses[BAD_REQUEST]}'
         Unauthorized = f'{UNAUTHORIZED} {http_responses[UNAUTHORIZED]}'
         Forbidden    = f'{FORBIDDEN} {http_responses[FORBIDDEN]}'
+        Conflict     = f'{CONFLICT} {http_responses[CONFLICT]}'
 
     class Exchange_Name:
         Pubsub_Push = 'pubsub.push.1'

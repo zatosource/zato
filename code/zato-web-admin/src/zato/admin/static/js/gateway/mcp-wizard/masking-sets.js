@@ -94,7 +94,7 @@ maskingSets.allFieldsOf = function(setName) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Whether the list holds the name, in any case.
+// Whether the list contains the name, in any case.
 maskingSets.holds = function(fieldList, name) {
 
     var nameLower = name.toLowerCase();

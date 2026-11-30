@@ -50,7 +50,7 @@ class IMAPTestRequestHandler(socketserver.StreamRequestHandler):
 
     def _handle_select(self, tag:'str') -> 'bool':
 
-        # The client is told how many messages the mailbox holds at this moment
+        # The client is told how many messages the mailbox contains at this moment
         message_count = cast_('any_', self.server).get_message_count()
 
         self._respond(f'* {message_count} EXISTS'.encode('utf-8'))
@@ -242,7 +242,7 @@ class IMAPTestServer(socketserver.ThreadingTCPServer):
         # Both directions of the conversation in order - each item is a direction marker and the line
         self.wire:'list' = []
 
-        # The password a login must carry - empty means any login is accepted
+        # The password a login must include - empty means any login is accepted
         self.required_password = ''
 
         # The in-memory mailbox - a list of dicts with the uid, raw message bytes and the seen flag,

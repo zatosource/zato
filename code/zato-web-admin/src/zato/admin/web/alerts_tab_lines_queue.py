@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The queue delivery lines of the Alerts tab - the two an outgoing connection that can use a queue carries in a
+# The queue delivery lines of the Alerts tab - the two an outgoing connection that can use a queue has in a
 # section of their own, messages in the DLQ and a queue backing up. alerts_tab.py appends them to the lines of the
 # REST, SOAP, FHIR and MLLP outgoing types that alerts_tab_lines.py builds.
 
@@ -50,7 +50,7 @@ def dlq_messages_line() -> 'anydict':
         'summary': 'Alert at {dlq_messages|message|messages} in the DLQ',
         'how_it_works': 'How many messages in the connection\'s DLQ raise an alert. A message reaches the DLQ once every ' + \
             'attempt to deliver it from the queue has failed and stays there until somebody retries or discards it, so ' + \
-            'the alert stays open for as long as the DLQ holds that many. ' + _reads_the_connection,
+            'the alert stays open for as long as the DLQ has that many. ' + _reads_the_connection,
     }
     return out
 

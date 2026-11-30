@@ -18,7 +18,7 @@ from sqlalchemy import select
 # Zato
 from zato.admin.web.views.audit_log.columns import _source_event_label
 from zato.common.audit_log.api import event_table
-from zato.common.audit_log.common import event_attr_table, event_body_table, AuditBody
+from zato.common.audit_log.common import event_attr_table, event_body_table, event_data, AuditBody
 from zato.common.audit_log.query import source_outstanding
 from zato.common.audit_log.resubmit import source_resubmit_actions
 from zato.common.audit_log.scheduler import format_duration_ms, Attr_Current_Run, Attr_Delay_Ms, Log_Kinds
@@ -43,7 +43,7 @@ _record_time_format = '%Y-%m-%d %H:%M:%S'
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The sources whose pages carry the outstanding filter pill
+# The sources whose pages have the outstanding filter pill
 _source_outstanding = source_outstanding
 
 # ################################################################################################################################
@@ -89,7 +89,7 @@ def _enrich_file_outgoing_row(row:'anydict') -> 'None':
 
     row['skip_reasons'] = {}
 
-    # Filled by the checksum lookup for the rows that carry a checksum.
+    # Filled by the checksum lookup for the rows that have a checksum.
     row['delivered_count_for_checksum'] = 0
     row['last_delivered_iso_for_checksum'] = ''
 
@@ -229,7 +229,7 @@ def render_view_record(engine:'any_', data:'str', event_time:'datetime') -> 'str
             lines.append(f'Message:    {viewed_row[2]}')
 
     # .. and one pruned since, or a message that was never an event, reads by the coordinates
-    # written down at view time - a record older than the message id carries none
+    # written down at view time - a record older than the message id has none
     elif payload['viewed_object_name']:
         viewed_source_label = _view_source_label(payload['viewed_source'])
         lines.append(f'Viewed:     {payload["viewed_object_name"]} ({viewed_source_label})')
@@ -257,7 +257,7 @@ def render_view_record(engine:'any_', data:'str', event_time:'datetime') -> 'str
 
 def render_scheduler_record(engine:'any_', event_id:'int', kind:'str') -> 'str':
     """ Renders a scheduler run as the story it tells - which job ran what service, how it went
-    and what the run said while it was going. The run's own row carries the outcome, duration
+    and what the run said while it was going. The run's own row has the outcome, duration
     and error, its attrs the run number and delay, and the log lines captured during the run
     are its event body rows, so everything renders here, where the engine is at hand.
     The kind picks a half of the story - the request is what the scheduler asked for, the response
@@ -267,7 +267,7 @@ def render_scheduler_record(engine:'any_', event_id:'int', kind:'str') -> 'str':
     # The run's own row - what ran, when, and how it ended
     run_query = select(
         event_table.c.object_name, event_table.c.endpoint, event_table.c.outcome,
-        event_table.c.duration_ms, event_table.c.event_time, event_table.c.data).where(
+        event_table.c.duration_ms, event_table.c.event_time, event_data).where(
         event_table.c.id == event_id)
 
     # The run number and delay ride in the attrs

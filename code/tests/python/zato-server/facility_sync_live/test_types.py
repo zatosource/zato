@@ -153,7 +153,7 @@ def test_longest_note_round_trips_intact(
     checkpoint = ModuleCtx.Base_Time
     sync.seed_checkpoint(Source_Consult_Notes, checkpoint)
 
-    # Every position holds a different character.
+    # Every position has a different character.
     characters:'strlist' = []
 
     for index in range(Note_Length):

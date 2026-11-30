@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# All API portal stream keys carry this per-environment prefix so that multiple Zato environments
+# All API portal stream keys have this per-environment prefix so that multiple Zato environments
 # sharing one Redis never consume each other's messages. The server-side listener reads the same variable.
 _stream_prefix = os.environ.get('Zato_OpenAPI_Stream_Prefix', 'zato:openapi')
 

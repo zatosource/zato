@@ -356,7 +356,7 @@
         return kit.format_local_date(date) + ' ' + kit._local_hours_minutes(date) + ':' + seconds;
     };
 
-    /* The same timestamp with every fractional digit it was written down with. A Date carries
+    /* The same timestamp with every fractional digit it was written down with. A Date stores
        milliseconds and no more, so the fraction is lifted out of the string itself - a zone
        offset is whole minutes, which leaves the fraction the same locally as it was in UTC. */
     kit.format_local_time_precise = function(iso_string) {
@@ -899,7 +899,7 @@
 
     /* The same tint laid on by place in the drawn order rather than by timestamp, for a list
        already drawn newest first. Two events of the same second then wear a tint each rather
-       than sharing one, and nothing has to carry its timestamp in the markup.
+       than sharing one, and nothing has to include its timestamp in the markup.
        config:
          container:     jQuery selector for the parent holding the items
          item_selector: what one item looks like inside it
@@ -1149,11 +1149,11 @@
     /* A document read as a tree of fields - the parsed view our own renderers write out,
        a segment on a line of its own and its fields indented under it, each field naming
        its reference and its label before the value. A reader picks a line out of such a
-       tree by its reference and reads the value at the end of it, so those two carry the
+       tree by its reference and reads the value at the end of it, so those two use the
        colours a key and a string wear in JSON and the label between them stays quiet.
 
        A field is referred to by its segment and its position in it, a component of that
-       field by the position it holds inside the field - MSH-9 and MSH-9.1 */
+       field by the position it occupies inside the field - MSH-9 and MSH-9.1 */
     kit._field_tree_probe = /^\s+[A-Z][A-Z0-9]{2}-\d+(?:\.\d+)*\s+[^:]*: /m;
     kit._field_tree_segment_pattern = /^([A-Z][A-Z0-9]{2})$/;
     kit._field_tree_field_pattern = /^(\s*)([A-Z][A-Z0-9]{2}-\d+(?:\.\d+)*)(\s+)([^:]*)(:)(.*)$/;
@@ -1200,7 +1200,7 @@
     /* A run report - the story a scheduler run tells and any text shaped like it: a header
        of aligned "Key:   value" lines, section headings like "Log:" on lines of their own,
        and timestamped log lines led by a level word. The keys and the levels are what the
-       eye scans for, so they carry the colours, the moments stay quiet, and a value that
+       eye scans for, so they use the colours, the moments stay quiet, and a value that
        is an amount or an outcome reads in the colour of what it says. */
     kit._run_report_probe = /^[A-Z][\w ]*: {2,}\S.*\n[A-Z][\w ]*: {2,}\S/;
 

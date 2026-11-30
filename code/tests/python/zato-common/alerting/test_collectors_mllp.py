@@ -13,16 +13,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import timedelta
 
-# SQLAlchemy
-from sqlalchemy import update
-
 # Zato
 from zato.common.alerting.collectors import collect_ack_code_facts, collect_channel_silence_facts, \
     collect_consecutive_failure_facts, collect_error_rate_facts, collect_facts, collect_latency_facts, Measure_Ack_Codes, \
     Window_Seconds_By_Measure_Key
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditLog, AuditSource
+from zato.common.audit_log.api import AuditLog, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.hl7.audit import audit_ack_sent, audit_message_received
 from zato.common.util.api import utcnow
+from zato.common.test.direct_sql.seed import SeedAuditLog
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -49,25 +48,11 @@ _facility = 'GENERAL_HOSPITAL'
 # The window the measures cover in these tests, in seconds
 _window_seconds = 3600
 
-# The message and the ack the rows carry as their bodies
+# The message and the ack the rows have as their bodies
 _message_text = 'MSH|^~\\&|ADT|GENERAL_HOSPITAL|ZATO|ZATO|20260914||ADT^A01|MSG-1|P|2.5\rPID|||123'
 _ack_text = 'MSH|^~\\&|ZATO|ZATO|ADT|GENERAL_HOSPITAL|20260914||ACK^A01|ACK-1|P|2.5\rMSA|{code}|MSG-1'
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def _backdate(event_id:'int', event_time:'datetime') -> 'None':
-    """ Moves one stored event back in time.
-    """
-    engine = get_audit_engine()
-
-    statement = update(event_table)
-    statement = statement.where(event_table.c.id == event_id)
-    statement = statement.values(event_time=event_time)
-
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
-
 # ################################################################################################################################
 
 def _seed_message(
@@ -109,7 +94,7 @@ class TestAckCodes:
 
     def test_the_negative_acks_land_in_the_fault_counts_by_their_code(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'ack-1', 'AR')
@@ -124,7 +109,7 @@ class TestAckCodes:
 
     def test_a_positive_ack_counts_nothing(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'ok-1', 'AA')
@@ -134,7 +119,7 @@ class TestAckCodes:
 
     def test_each_channel_gets_its_own_fact(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'one-1', 'AR')
@@ -148,7 +133,7 @@ class TestAckCodes:
 
     def test_a_channel_asked_for_by_name_is_measured_alone(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'one-1', 'AR')
@@ -162,7 +147,7 @@ class TestAckCodes:
 
     def test_another_source_measures_nothing(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'one-1', 'AR')
@@ -171,13 +156,13 @@ class TestAckCodes:
 
     def test_acks_outside_the_window_are_not_counted(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
-        old_id = _seed_message(audit_log, 'old-1', 'AR')
+        seed_audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=_window_seconds * 2))
+        _ = _seed_message(seed_audit_log, 'old-1', 'AR')
         _ = _seed_message(audit_log, 'new-1', 'AE')
 
-        _backdate(old_id, now - timedelta(seconds=_window_seconds * 2))
 
         fact = _fact_of(collect_ack_code_facts(engine, _window_seconds, now), _channel_name)
 
@@ -190,7 +175,7 @@ class TestAcksAlone:
 
     def test_the_error_rate_reads_the_acks_and_not_the_messages_received(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Two messages acknowledged negatively out of four - the four OK message-received rows must not dilute it
@@ -207,7 +192,7 @@ class TestAcksAlone:
 
     def test_the_failures_in_a_row_are_not_broken_by_the_messages_received(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'row-1', 'AA')
@@ -221,7 +206,7 @@ class TestAcksAlone:
 
     def test_the_latency_is_the_acks_duration(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'lat-1', 'AA', duration_ms=100)
@@ -238,14 +223,12 @@ class TestSilence:
 
     def test_an_mllp_channels_silence_is_read_off_its_newest_message_received(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
-        ack_id = _seed_message(audit_log, 'sil-1', 'AA')
-
-        # The message came in a quarter of an hour ago, its ack right after it
-        _backdate(ack_id - 1, now - timedelta(seconds=900))
-        _backdate(ack_id, now - timedelta(seconds=899))
+        # The message and its ack came a quarter of an hour ago
+        seed_audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=900))
+        _ = _seed_message(seed_audit_log, 'sil-1', 'AA')
 
         facts = collect_channel_silence_facts(engine, now, {_channel_name})
 
@@ -256,7 +239,7 @@ class TestSilence:
 
     def test_a_channel_not_expecting_traffic_is_not_measured(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'sil-1', 'AA')
@@ -270,7 +253,7 @@ class TestCollectFacts:
 
     def test_an_mllp_channel_fact_carries_every_measure_at_once(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'all-1', 'AA', duration_ms=100)
@@ -298,15 +281,13 @@ class TestCollectFacts:
 
     def test_the_acks_window_of_the_source_applies_to_the_ack_codes_alone(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
-        old_id = _seed_message(audit_log, 'win-1', 'AR')
-        _ = _seed_message(audit_log, 'win-2', 'AE')
-
         # The older reject is half an hour old - outside a ten-minute acks window, inside the hour of everything else
-        _backdate(old_id - 1, now - timedelta(seconds=1800))
-        _backdate(old_id, now - timedelta(seconds=1800))
+        seed_audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=1800))
+        _ = _seed_message(seed_audit_log, 'win-1', 'AR')
+        _ = _seed_message(audit_log, 'win-2', 'AE')
 
         facts = collect_facts(engine, {}, AuditSource.MLLP_Channel, now, window_seconds=_window_seconds,
             window_seconds_by_source={AuditSource.MLLP_Channel: {Measure_Ack_Codes: 600}})
@@ -319,7 +300,7 @@ class TestCollectFacts:
 
     def test_the_newest_failure_pointed_at_is_the_ack_itself(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _ = _seed_message(audit_log, 'ev-0', 'AA')
@@ -328,7 +309,7 @@ class TestCollectFacts:
         facts = collect_facts(engine, {}, AuditSource.MLLP_Channel, now, window_seconds=_window_seconds)
         fact = _fact_of(facts, _channel_name)
 
-        # The ack row carries the negative outcome, the message-received row before it is always OK
+        # The ack row has the negative outcome, the message-received row before it is always OK
         assert fact['last_error_event_id'] == ack_id
         assert fact['error_count'] == 1
 

@@ -61,7 +61,7 @@ _Auth_Log_Patterns = (
     f'Basic Auth -> {Auth_Basic_No_Auth}',
 )
 
-# Log pattern produced by the server when a channel is invoked while a group assigned to it holds no members
+# Log pattern produced by the server when a channel is invoked while a group assigned to it has no members
 _Empty_Group_Log_Patterns = ('is protected by security groups that have no members',)
 
 # The group-name uniqueness probe queries a groups table missing from the quickstart ODB,
@@ -283,7 +283,7 @@ class TestRESTChannelGroups:
         second_group_name = _Test_Name_Prefix + 'group-second'
         url_path = '/test/rest/groups-two/' + rand_string()
 
-        # Create an API key that both groups hold, and a Basic Auth definition that only the first one holds ..
+        # Create an API key that both groups hold, and a Basic Auth definition that only the first one contains ..
         shared_apikey = create_apikey_definition(page, base_url, _Test_Name_Prefix + 'shared-key')
         first_only = create_basic_auth(page, base_url, _Test_Name_Prefix, 'first-only')
 
@@ -318,14 +318,14 @@ class TestRESTChannelGroups:
         # .. and the shared key still passes through the second group ..
         response = invoke_channel(server_port, url_path, data='{"member": "shared"}', headers=shared_headers)
         assert response.status_code == OK, \
-            f'Expected OK for the key the second group still holds, got {response.status_code}: {response.text}'
+            f'Expected OK for the key still in the second group, got {response.status_code}: {response.text}'
 
         # .. until the second group lets go of it too.
         remove_security_group_members(page, base_url, second_group_name, [shared_apikey['name']])
 
         response = invoke_until_status(server_port, url_path, FORBIDDEN, data='{"member": "shared"}', headers=shared_headers)
         assert response.status_code == FORBIDDEN, \
-            f'Expected FORBIDDEN for a key no group holds, got {response.status_code}: {response.text}'
+            f'Expected FORBIDDEN for a key in no group, got {response.status_code}: {response.text}'
 
 # ################################################################################################################################
 # ################################################################################################################################

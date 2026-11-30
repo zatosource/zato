@@ -18,9 +18,6 @@ import threading
 import time
 from pathlib import Path
 
-# colorama
-from colorama import Fore, Style, init as colorama_init
-
 # Zato
 from mllp_proxy_header import build_proxy_header
 from zato.common.typing_ import cast_
@@ -35,7 +32,8 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-colorama_init(autoreset=True)
+# Type aliases
+thread_list = list[threading.Thread]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -58,6 +56,10 @@ default_sender_ip          = '203.0.113.10'
 default_sender_common_name = ''
 
 _relay_buffer_size = 65536
+
+# How long the end of a test waits for the relay to finish carrying the connections that the test closed,
+# which ends once the listener closed its side as well
+_relay_connection_join_timeout_seconds = 10.0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -168,10 +170,46 @@ class _Relay(socketserver.ThreadingTCPServer):
         self.sender_common_name = sender_common_name
         self.ssl_context = ssl_context
 
+        # The thread of each connection carried, which the end of a test waits for
+        self._connection_lock = threading.Lock()
+        self._connection_threads:'thread_list' = []
+
+# ################################################################################################################################
+
+    def process_request(self, request:'any_', client_address:'any_') -> 'None':
+        """ Carries one connection in a thread of its own, recording the thread.
+        """
+        thread = threading.Thread(target=self.process_request_thread, args=(request, client_address), daemon=True)
+
+        with self._connection_lock:
+            self._connection_threads.append(thread)
+
+        thread.start()
+
+# ################################################################################################################################
+
+    def join_connections(self) -> 'None':
+        """ Waits for the threads of the connections carried so far to end.
+        """
+        with self._connection_lock:
+            threads = self._connection_threads
+            self._connection_threads = []
+
+        for thread in threads:
+            thread.join(_relay_connection_join_timeout_seconds)
+
 # ################################################################################################################################
 
 # Which relay fronts which server process, so that stopping the one stops the other
 _relays:'dict[int, _Relay]' = {}
+
+# ################################################################################################################################
+
+def join_relay_connections() -> 'None':
+    """ Waits for every relay to finish carrying the connections that were opened through it.
+    """
+    for relay in _relays.values():
+        relay.join_connections()
 
 # ################################################################################################################################
 
@@ -340,56 +378,6 @@ def sample_wellness_oru() -> 'bytes':
 
     out = message.encode('utf-8')
     return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-# Performance logging helper
-# ################################################################################################################################
-# ################################################################################################################################
-
-# How wide the dot-padded label column is
-_perf_label_width = 40
-
-# The minimum number of dots between a label and its value
-_perf_min_dots = 3
-
-# ################################################################################################################################
-
-def perf_log(label:'str', value:'float', unit:'str', threshold:'float'=0.0) -> 'None':
-    """ Prints a colorama-formatted performance result line.
-
-    Format: [PERF] Label ............. Value unit [PASS/FAIL]
-    """
-
-    # Build the dot-padded label ..
-    dots_needed = _perf_label_width - len(label)
-
-    if dots_needed < _perf_min_dots:
-        dots_needed = _perf_min_dots
-
-    dots = '.' * dots_needed
-
-    prefix = f'{Fore.CYAN}{Style.BRIGHT}[PERF]{Style.RESET_ALL}'
-    padded_label = f' {label} {Fore.WHITE}{Style.DIM}{dots}{Style.RESET_ALL} '
-
-    # .. color the value red or green depending on the threshold ..
-    if threshold > 0.0:
-
-        if value < threshold:
-            colored_value = f'{Fore.RED}{Style.BRIGHT}{value:,.1f}{Style.RESET_ALL}'
-            suffix = f' {Fore.RED}{Style.BRIGHT}[FAIL]{Style.RESET_ALL}'
-        else:
-            colored_value = f'{Fore.GREEN}{Style.BRIGHT}{value:,.1f}{Style.RESET_ALL}'
-            suffix = f' {Fore.GREEN}{Style.BRIGHT}[PASS]{Style.RESET_ALL}'
-
-    # .. without a threshold, there is no pass or fail indicator ..
-    else:
-        colored_value = f'{Fore.GREEN}{Style.BRIGHT}{value:,.1f}{Style.RESET_ALL}'
-        suffix = ''
-
-    # .. and now we can print the whole line.
-    unit_display = f' {Fore.WHITE}{unit}{Style.RESET_ALL}'
-    print(f'{prefix}{padded_label}{colored_value}{unit_display}{suffix}')
 
 # ################################################################################################################################
 # ################################################################################################################################

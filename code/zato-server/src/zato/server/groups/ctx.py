@@ -18,6 +18,7 @@ from gevent.lock import RLock
 from zato.common.api import Groups, Sec_Def_Type
 from zato.common.crypto.api import CryptoManager, is_string_equal
 from zato.common.groups import Member
+from zato.common.typing_ import cast_
 from zato.server.connection.mcp.common import printable
 from zato.server.groups.ctx_bearer import BearerTokenCtx
 
@@ -27,6 +28,7 @@ from zato.server.groups.ctx_bearer import BearerTokenCtx
 if 0:
     from zato.common.typing_ import anydict, boolnone, dict_, intanydict, intlist, intnone, intset, list_, strlist, strnone
     from zato.server.base.parallel import ParallelServer
+    from zato.server.connection.http_soap.url_data import URLData
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -59,7 +61,7 @@ class _APIKeySecDef:
     header: 'str'
     header_value: 'str'
 
-    # What apikey_credentials holds this definition under
+    # What apikey_credentials stores this definition under
     index_key: 'str'
 
 # ################################################################################################################################
@@ -102,7 +104,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
         self._bearer_token_verifier = None
 
         # Each context object indexes its API keys under keys of its own, built on first use
-        # and never stored anywhere, so that what the dictionary holds is not the keys themselves.
+        # and never stored anywhere, so that what the dictionary contains is not the keys themselves.
         self._index_key = CryptoManager.generate_bytes(_index_key_size)
 
         self._lock = RLock()
@@ -110,7 +112,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 # ################################################################################################################################
 
     def _apikey_index_key(self, header_value:'str') -> 'str':
-        """ Returns what apikey_credentials holds the given API key under.
+        """ Returns what apikey_credentials stores the given API key under.
         """
         out = hmac_new(self._index_key, header_value.encode('utf8'), sha256).hexdigest()
 
@@ -203,7 +205,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
     ) -> 'bool':
 
         # One username identifies one definition, so a definition claiming a username that another
-        # one in this channel's groups already holds is left out rather than taking it over ..
+        # one in this channel's groups already has is left out rather than taking it over ..
         if existing := self.basic_auth_credentials.get(username):
             if existing.security_id != security_id:
                 logger.error(_username_conflict, username, existing.security_id, security_id)
@@ -239,7 +241,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
                 return False
 
         # .. one API key identifies one definition, so a definition whose key another one in this
-        # .. channel's groups already holds is left out rather than taking it over ..
+        # .. channel's groups already has is left out rather than taking it over ..
         index_key = self._apikey_index_key(header_value)
 
         if existing := self.apikey_credentials.get(index_key):
@@ -541,7 +543,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 # ################################################################################################################################
 
     def _has_secret(self, sec_def:'anydict') -> 'bool':
-        """ Whether a Basic Auth or API key definition carries the secret it authenticates with.
+        """ Whether a Basic Auth or API key definition has the secret it authenticates with.
         """
         if not sec_def['password']:
             logger.warning('Security definition `%s` (%s) has no password, leaving it out of the group',
@@ -598,7 +600,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 
     def on_security_definition_edited(self, security_id:'int', group_id_list:'intlist') -> 'None':
         """ Builds one definition anew from its current configuration in each of this channel's groups
-        that holds it, which leaves out a definition that is no longer active.
+        that contains it, which leaves out a definition that is no longer active.
         """
         with self._lock:
 
@@ -607,7 +609,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
             _ = self._delete_apikey(security_id)
             _ = self._delete_bearer_token(security_id)
 
-            # .. and then added to each group that holds it.
+            # .. and then added to each group that contains it.
             for group_id in group_id_list:
                 self._on_member_added_to_group(group_id, security_id)
 
@@ -653,7 +655,7 @@ class SecurityGroupsCtx(BearerTokenCtx):
 
 # ################################################################################################################################
 
-    def on_group_assigned_to_channel(self, group_id:'int', members:'list_[Member]') -> 'None':
+    def on_group_assigned_to_channel(self, group_id:'int', members:'list_[Member]', url_data:'URLData') -> 'None':
 
         # Register the group itself first - it may be empty at assignment time,
         # e.g. the auto-created group of a new MCP gateway, and without this registration
@@ -668,7 +670,8 @@ class SecurityGroupsCtx(BearerTokenCtx):
             if member.sec_type == Sec_Def_Type.BASIC_AUTH:
 
                 # .. get the member's security definition ..
-                sec_def = self.server.config_manager.basic_auth_get_by_id(member.security_id)
+                sec_def = url_data.basic_auth_get_by_id(member.security_id)
+                sec_def = cast_('anydict', sec_def)
 
                 # .. populate the correct container, unless the definition is inactive ..
                 if sec_def['is_active']:
@@ -678,7 +681,8 @@ class SecurityGroupsCtx(BearerTokenCtx):
             elif member.sec_type == Sec_Def_Type.APIKEY:
 
                 # .. get the member's security definition ..
-                sec_def = self.server.config_manager.apikey_get_by_id(member.security_id)
+                sec_def = url_data.apikey_get_by_id(member.security_id)
+                sec_def = cast_('anydict', sec_def)
 
                 # .. populate the correct container, unless the definition is inactive ..
                 if sec_def['is_active']:
@@ -688,7 +692,8 @@ class SecurityGroupsCtx(BearerTokenCtx):
             elif member.sec_type == Sec_Def_Type.OAUTH:
 
                 # .. get the member's security definition ..
-                sec_def = self.server.config_manager.oauth_get_by_id(member.security_id)
+                sec_def = url_data.oauth_get_by_id(member.security_id)
+                sec_def = cast_('anydict', sec_def)
 
                 # .. populate the correct container, unless the definition is inactive ..
                 if sec_def['is_active']:
@@ -727,8 +732,8 @@ class SecurityGroupsCtxBuilder:
 
 # ################################################################################################################################
 
-    def populate_members(self) -> 'None':
-        self.members = self.server.groups_manager.get_member_list(Groups.Type.API_Clients)
+    def populate_members(self, url_data:'URLData') -> 'None':
+        self.members = self.server.groups_manager.get_member_list(Groups.Type.API_Clients, url_data)
 
 # ################################################################################################################################
 
@@ -751,7 +756,7 @@ class SecurityGroupsCtxBuilder:
 
 # ################################################################################################################################
 
-    def build_ctx(self, channel_id:'int', security_groups: 'intlist') -> 'SecurityGroupsCtx':
+    def build_ctx(self, channel_id:'int', security_groups:'intlist', url_data:'URLData') -> 'SecurityGroupsCtx':
 
         # Build a basic object ..
         ctx = SecurityGroupsCtx(self.server)
@@ -766,7 +771,7 @@ class SecurityGroupsCtxBuilder:
             members = self._get_members_by_group_id(group_id)
 
             # .. add them to the channel ..
-            ctx.on_group_assigned_to_channel(group_id, members)
+            ctx.on_group_assigned_to_channel(group_id, members, url_data)
 
         # .. and return the business object to our caller.
         return ctx

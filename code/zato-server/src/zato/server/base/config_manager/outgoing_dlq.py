@@ -14,16 +14,19 @@ from threading import RLock
 
 # Zato
 from zato.common.api import PubSub
+from zato.common.broker_message import Server as BrokerMessageServer
 from zato.common.pubsub.dlq import DLQ_Sub_Key_Prefixes, get_dlq_sub_key, get_dlq_topic_name, is_dlq_sub_key, move_to_dlq, \
     parse_dlq_sub_key
 from zato.common.pubsub.outgoing import find_outgoing_conn, get_direction, get_outgoing_sub_key, has_queue, \
     locate_outgoing_conn, parse_outgoing_sub_key
 from zato.server.base.config_manager.common import ConfigManagerImpl
+from zato.server.base.config_manager.outgoing_queues import changes_shared_queues
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from zato.common.ext.bunch import Bunch
     from zato.common.pubsub.delivery import DeliveryExhausted
     from zato.common.typing_ import anydict, anytuple, callable_, stranydict
     from zato.server.base.config_manager.outgoing_queues import OutgoingQueueDepth
@@ -77,7 +80,22 @@ class OutgoingDLQs(ConfigManagerImpl):
 
                 logger.info('Created outgoing connection DLQ `%s` for topic `%s`', sub_key, topic_name)
 
+                # The worker moves messages to the DLQ, and the config process renames and deletes it along with
+                # its connection, so each process of the server adds it as well
+                self.server.config_dispatcher.relay_only({
+                    'action': BrokerMessageServer.Outgoing_DLQ_Created.value,
+                    'sub_key': sub_key,
+                })
+
         return topic_name, conn_name
+
+# ################################################################################################################################
+
+    def on_config_event_Server_Outgoing_DLQ_Created(self, msg:'Bunch') -> 'None':
+        """ Adds the DLQ that another process of the server created when it moved the first message to it.
+        """
+        with self._outgoing_dlq_lock:
+            self._outgoing_dlq_cache.add(msg.sub_key)
 
 # ################################################################################################################################
 
@@ -95,13 +113,17 @@ class OutgoingDLQs(ConfigManagerImpl):
         """
         sub_key = get_dlq_sub_key(conn_type, conn_id)
 
+        # The DLQ topic moves in the pub/sub database once, and its sub key, which each process keeps, does not change
+        if not changes_shared_queues():
+            return
+
         if sub_key not in self._outgoing_dlq_cache:
             return
 
         old_topic_name = get_dlq_topic_name(conn_type, old_name)
         new_topic_name = get_dlq_topic_name(conn_type, new_name)
 
-        # The caller holds the queue, so the delivery that moves messages to the DLQ is not running now
+        # The caller has locked the queue, so the delivery that moves messages to the DLQ is not running now
         self.server.pubsub_backend.rename_topic(old_topic_name, new_topic_name)
 
         logger.info('Moved outgoing connection DLQ `%s` from topic `%s` to `%s`', sub_key, old_topic_name, new_topic_name)
@@ -114,6 +136,11 @@ class OutgoingDLQs(ConfigManagerImpl):
         sub_key = get_dlq_sub_key(conn_type, conn_id)
 
         if sub_key not in self._outgoing_dlq_cache:
+            return
+
+        # The DLQ topic leaves the pub/sub database once, and each process then drops the DLQ
+        if not changes_shared_queues():
+            self._outgoing_dlq_cache.remove(sub_key)
             return
 
         topic_name = get_dlq_topic_name(conn_type, conn_name)

@@ -117,7 +117,7 @@ class TestMessageDeduplicator:
 
 class TestTheCacheStaysBounded:
     """ A sender that never repeats a control id would grow the cache for as long as the TTL
-    window lasts, so the cache holds a fixed number of ids and drops what it has held longest.
+    window lasts, so the cache stores a fixed number of ids and drops what it has held longest.
     """
 
     def test_the_cache_never_exceeds_its_cap(self) -> 'None':

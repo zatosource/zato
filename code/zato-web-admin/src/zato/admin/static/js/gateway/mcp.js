@@ -19,7 +19,7 @@ $(document).ready(function() {
 })
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Creating and editing happen in the wizard on its own page - this file holds
+// Creating and editing happen in the wizard on its own page - this file contains
 // only what the list edits where it stands: the two flags each row turns over
 // and the size caps popover, opened on the very micro-form the wizard uses.
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -330,7 +330,7 @@ $.fn.zato.gateway.mcp.pickers = {
     security: {
 
         // The loader adds the sec- prefix of its own accord, so it is called
-        // with the plain action while the elements carry the prefixed one
+        // with the plain action while the elements have the prefixed one
         element_action: 'sec-row',
 
         title: 'Security',
@@ -372,7 +372,7 @@ $.fn.zato.gateway.mcp.pickers = {
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// The filter and the two zones one panel holds, the same markup the wizard's
+// The filter and the two zones one panel contains, the same markup the wizard's
 // step 1 renders - the badge picker wires itself up to the ids derived from
 // the action, so the panel only has to put them on the page.
 $.fn.zato.gateway.mcp.pickers.build_body = function(content, spec) {

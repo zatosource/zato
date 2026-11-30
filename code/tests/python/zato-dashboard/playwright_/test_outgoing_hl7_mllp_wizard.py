@@ -106,7 +106,7 @@ _Unused_Address = f'{Host}:1'
 # ################################################################################################################################
 
 def _text_has(control_id:'str') -> 'any_':
-    """ A predicate matching a receiver delivery whose text carries this control id.
+    """ A predicate matching a receiver delivery whose text contains this control id.
     """
     def _predicate(item:'any_') -> 'bool':
         out = control_id in item.text
@@ -192,7 +192,7 @@ def _send_through_connection(page:'Page', base_url:'str', name:'str', control_id
 
         last_response = page.evaluate('$("#invoker-modal-response-pane").data("raw-response")')
 
-        # An acknowledgment carries the control id back, which is what says the message
+        # An acknowledgment returns the control id, which is what says the message
         # went out rather than that the connection was not there yet
         if control_id in last_response:
             page.evaluate('$.fn.zato.invoker.close_overlay()')
@@ -271,7 +271,7 @@ class TestOutgoingHL7MLLPWizard:
         # .. and it only opened a connection, so the receiver has nothing on record
         assert not receiver.deliveries, 'The check should not have sent the receiver any message'
 
-        # The timing popover holds the receive timeout ..
+        # The timing popover contains the receive timeout ..
         set_in_popover(page, 'timing', 'recv_timeout', _Changed_Recv_Timeout)
 
         summary_text = page.inner_text(f'#{Wizard_Id}-summary-timing')
@@ -465,7 +465,7 @@ class TestOutgoingHL7MLLPWizard:
         line_summary = page.inner_text(f'#{Wizard_Id}-summary-alerts')
         assert line_summary.startswith('On'), f'Expected the Alerts line to say On, got: "{line_summary}"'
 
-        # The review carries the codes ..
+        # The review contains the codes ..
         go_to_step(page, 2)
 
         review_text = page.inner_text(f'#{Wizard_Id}-review')

@@ -49,7 +49,7 @@ def record_remote_call(
     call says about its model, its finish reason and its token usage.
     """
 
-    # A wrapper-level call carries no service context, so the id is minted here
+    # A wrapper-level call has no service context, so the id is minted here
     if not cid:
         cid = new_cid_server()
 

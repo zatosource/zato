@@ -25,11 +25,12 @@ from zato.common.soap.message import SOAPMessage
 from zato.common.soap.mtom import build_mtom, parse_message, to_bytes_map
 from zato.common.soap.security.saml import add_assertion, new_assertion
 from zato.common.soap.security.wss import Mode
+from zato.common.test.expected_records import expected_records
 from zato.common.util.xml_.core import qname
-from zato.server.connection.http_soap.channel import RequestDispatcher, RequestHandler, SOAP_Max_Body_Size
+from zato.server.connection.http_soap.channel import logger as channel_logger, RequestDispatcher, RequestHandler, \
+    SOAP_Max_Body_Size
 from zato.server.connection.http_soap.channel_soap import build_soap_fault_response, build_soap_response, \
-    parse_soap_request, resolve_soap_payload
-from zato.common.typing_ import cast_
+    logger as soap_logger, parse_soap_request, resolve_soap_payload
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -232,12 +233,14 @@ class ParseSOAPRequestTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(soap_logger.name)
     def test_invalid_xml_raises_bad_request(self) -> 'None':
         with self.assertRaises(BadRequest):
             _ = parse_soap_request(_test_cid, b'this is not an envelope', 'text/xml', _make_channel_item())
 
 # ################################################################################################################################
 
+    @expected_records(soap_logger.name)
     def test_non_envelope_root_raises_bad_request(self) -> 'None':
         with self.assertRaises(BadRequest):
             _ = parse_soap_request(_test_cid, b'<data>value</data>', 'text/xml', _make_channel_item())
@@ -300,7 +303,7 @@ class ParseSOAPRequestTestCase(unittest.TestCase):
 
     def test_saml_security_is_surfaced(self) -> 'None':
 
-        # The incoming message carries an assertion whose subject the service can read.
+        # The incoming message contains an assertion whose subject the service can read.
         envelope = build_envelope(SOAPVersion.V12)
         _ = attach_body(envelope, _make_request_message(), _test_operation)
 
@@ -386,7 +389,7 @@ class BuildSOAPResponseTestCase(unittest.TestCase):
         self.assertIn('urn:uuid:11112222-3333-4444-5555-666677778888', wire)
         self.assertIn('urn:cdc:iisb:2011:submitSingleMessageResponse', wire)
 
-        # .. and carries a fresh message id of its own.
+        # .. and has a fresh message id of its own.
         self.assertIn('MessageID', wire)
 
 # ################################################################################################################################
@@ -412,7 +415,7 @@ class BuildSOAPResponseTestCase(unittest.TestCase):
 
         body, content_type = build_soap_response(context, message)
 
-        # The reply is a multipart package whose part carries the raw bytes.
+        # The reply is a multipart package whose part contains the raw bytes.
         self.assertIn('multipart/related', content_type)
 
         envelope_bytes, parts = parse_message(body, content_type)
@@ -558,6 +561,37 @@ class SetPayloadSOAPTestCase(unittest.TestCase):
 
         self.assertEqual(response_body.submitSingleMessageResponse.status, 'Accepted')
         self.assertEqual(response.content_type, Content_Type[SOAPVersion.V11])
+
+# ################################################################################################################################
+
+    def test_dict_is_wrapped_in_envelope(self) -> 'None':
+
+        for soap_version in (SOAPVersion.V11, SOAPVersion.V12):
+            with self.subTest(soap_version=soap_version):
+
+                handler = self._make_handler()
+                context = _parse_context(soap_version)
+
+                service_instance = MagicMock()
+                service_instance.request.soap = context
+
+                response = MagicMock()
+                response.payload = {
+                    'status': 'Accepted',
+                    'address': {'city': 'Springfield'},
+                    'tags': ['express', 'fragile'],
+                }
+
+                handler.set_payload(response, 'xml', URL_TYPE.SOAP, service_instance)
+
+                envelope = parse_envelope(response.payload)
+                response_body = parse_body(envelope)
+                operation_response = response_body.submitSingleMessageResponse
+
+                self.assertEqual(operation_response.status, 'Accepted')
+                self.assertEqual(operation_response.address.city, 'Springfield')
+                self.assertEqual(operation_response.tags, ['express', 'fragile'])
+                self.assertEqual(response.content_type, Content_Type[soap_version])
 
 # ################################################################################################################################
 
@@ -726,6 +760,7 @@ class BodySizeTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_a_body_over_the_default_limit_is_refused(self) -> 'None':
         payload = b'x' * (SOAP_Max_Body_Size + 1)
 
@@ -744,6 +779,7 @@ class BodySizeTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_a_channel_may_lower_its_limit(self) -> 'None':
         payload = b'x' * 2048
         channel_item = _make_channel_item({'max_body_size': 1024})
@@ -753,6 +789,7 @@ class BodySizeTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_the_limit_is_not_disclosed_to_the_caller(self) -> 'None':
         # The caller is not authenticated at this point, so what it is told is that the message is
         # too large and nothing about how large is too large.
@@ -761,7 +798,7 @@ class BodySizeTestCase(unittest.TestCase):
         with self.assertRaises(BadRequest) as ctx:
             self._check(payload, _make_channel_item())
 
-        self.assertNotIn(str(SOAP_Max_Body_Size), cast_('any_', ctx.exception.msg))
+        self.assertNotIn(str(SOAP_Max_Body_Size), ctx.exception.msg)
 
 # ################################################################################################################################
 

@@ -15,6 +15,7 @@ import pytest
 
 # Zato
 from zato.common.test import rand_string
+from zato.common.test.reservation import reserve_container_name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -51,7 +52,8 @@ def kerberos_kdc() -> 'any_':
     for the duration of the module.
     """
 
-    start_kdc()
+    container = reserve_container_name(KerberosCtx.KDC_Container_Prefix)
+    start_kdc(container.name)
 
     # This process performs the accept side of the negotiation, so its own GSSAPI calls
     # must resolve the realm through the same configuration.
@@ -59,7 +61,8 @@ def kerberos_kdc() -> 'any_':
 
     yield KerberosCtx
 
-    stop_kdc()
+    stop_kdc(container.name)
+    container.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

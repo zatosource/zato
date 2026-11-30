@@ -24,7 +24,7 @@ from zato.common.odb.query import email_imap_list
 from zato.common.util.imap_scheduler import update_imap_scheduler_fields
 from zato.common.util.interval import interval_from_unit
 from zato.common.util.sql import parse_instance_opaque_attr
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 from zato.server.service.meta import CreateEditMeta, DeleteMeta, GetListMeta
 
@@ -48,7 +48,7 @@ broker_message_prefix = 'IMAP_'
 list_func = email_imap_list
 create_edit_input_optional_extra = ['server_type', AsIs('tenant_id'), AsIs('client_id'), 'filter_criteria',
     'scheduler_run_every', 'scheduler_run_unit', 'scheduler_start_date', 'scheduler_service', 'scheduler_invoke_with',
-    'scheduler_job_id', Boolean('is_audit_log_active')]
+    Int('scheduler_job_id'), Boolean('is_audit_log_active')]
 output_optional_extra = ['server_type', 'server_type_human', AsIs('tenant_id'), AsIs('client_id'), 'filter_criteria',
     'scheduler_run_every', 'scheduler_run_unit', 'scheduler_start_date', 'scheduler_service', 'scheduler_invoke_with',
     'scheduler_job_id', Boolean('is_audit_log_active')]
@@ -59,6 +59,15 @@ def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_
     if attrs.is_create_edit:
         instance.username = input.username or '' # So it's not stored as None/NULL
         instance.host = input.host or Zato_None
+
+    # The linked job is deleted before the deletion of the connection is published to the servers,
+    # because a job that fires after the servers removed the connection fails with no such connection.
+    elif attrs.is_delete:
+        opaque = parse_instance_opaque_attr(instance)
+
+        if job_id := opaque.get('scheduler_job_id'):
+            if job := _get_linked_job(service, job_id):
+                _ = service.invoke('zato.scheduler.job.delete', {'id': job.id})
 
 # ################################################################################################################################
 
@@ -186,7 +195,7 @@ def _sync_scheduler_job(service:'Service', input:'Bunch', instance:'any_', attrs
     # We are to keep a job in sync with what was given on input ..
     if has_config:
 
-        # The job invokes the internal dispatch service and its extra data carries the connection's identity
+        # The job invokes the internal dispatch service and its extra data contains the connection's identity
         # along with the user's service, which the dispatch service invokes either once per each message received
         # or once per each of a message's attachments, depending on the invoke-with mode.
         extra = dumps({
@@ -234,16 +243,6 @@ def _sync_scheduler_job(service:'Service', input:'Bunch', instance:'any_', attrs
         # .. so a job that still exists is deleted, which also clears the connection's opaque scheduler fields.
         if job:
             _ = service.invoke('zato.scheduler.job.delete', {'id': job.id})
-
-# ################################################################################################################################
-
-def delete_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
-
-    # The connection is gone now so its linked job, if any, goes away too
-    opaque = parse_instance_opaque_attr(instance)
-
-    if job_id := opaque.get('scheduler_job_id'):
-        _ = service.invoke('zato.scheduler.job.delete', {'id': job_id})
 
 # ################################################################################################################################
 
@@ -314,7 +313,7 @@ class ChangePassword(ChangePasswordBase):
     password_required = False
 
     def handle(self):
-        def _auth(instance, password):
+        def _auth(instance:'any_', password:'str') -> 'None':
             instance.password = password
 
         return self._handle(IMAP, _auth, EMAIL.IMAP_CHANGE_PASSWORD.value)
@@ -324,7 +323,7 @@ class ChangePassword(ChangePasswordBase):
 class Ping(AdminService):
     """ Pings an IMAP connection to check its configuration.
     """
-    input = 'id'
+    input = Int('id')
     output = '-info'
 
     def handle(self):
@@ -375,22 +374,22 @@ class ProcessMessages(AdminService):
 
     def handle(self) -> 'None':
 
-        # The scheduler job carries the connection's identity and the target service in its extra data,
+        # The scheduler job has the connection's identity and the target service in its extra data,
         # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
         context = self.request.payload
 
         conn_name = context[_scheduler_common.Extra_Conn_Name]
         target_service = context[_scheduler_common.Extra_Service]
 
-        # Jobs created before the invoke-with mode existed do not carry it in their extra data
+        # Jobs created before the invoke-with mode existed do not have it in their extra data
         invoke_with = context.get(_scheduler_common.Extra_Invoke_With)
         if not invoke_with:
             invoke_with = _scheduler_common.InvokeWith.Message
 
         # The email component may be disabled in server.conf
         if not self.email:
-            self.logger.warning('Could not process IMAP messages for `%s`; ' \
-                'is component_enabled.email set to True in server.conf?', conn_name)
+            msg = 'Could not process IMAP messages for `%s`; is component_enabled.email set to True in server.conf?'
+            self.logger.warning(msg, conn_name)
             return
 
         # Get a client for the mailbox that this connection points to ..

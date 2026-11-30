@@ -60,7 +60,7 @@ Burst_Size = 20
 # An order control code no archive has a mapping for
 Unknown_Order_Control = 'ZZ'
 
-# The audit attribute a received message carries its sender's address under
+# The audit attribute a received message stores its sender's address under
 Column_Endpoint = 'endpoint'
 
 # ################################################################################################################################
@@ -208,7 +208,7 @@ def _wait_for_any_task(registration:'RegistrationEnvironment', receiver:'str', s
 
 def _received_rows(registration:'RegistrationEnvironment', channel:'str', control_id:'str') -> 'anylist':
     out = events(
-        registration.zato.audit_db_path,
+        registration.zato.database_env,
         event_type=AuditEvent.Message_Received,
         object_name=channel,
         msg_id=control_id,
@@ -220,13 +220,13 @@ def _received_rows(registration:'RegistrationEnvironment', channel:'str', contro
 def _sent_rows(registration:'RegistrationEnvironment', received:'anydict') -> 'anylist':
     """ The deliveries of one received message - they share its correlation id rather than its control id.
     """
-    out = events(registration.zato.audit_db_path, event_type=AuditEvent.Request_Sent, cid=received['cid'])
+    out = events(registration.zato.database_env, event_type=AuditEvent.Request_Sent, cid=received['cid'])
     return out
 
 # ################################################################################################################################
 
 def _ack_sent_rows(registration:'RegistrationEnvironment', control_id:'str') -> 'anylist':
-    out = events(registration.zato.audit_db_path, event_type=AuditEvent.Ack_Sent, msg_id=control_id)
+    out = events(registration.zato.database_env, event_type=AuditEvent.Ack_Sent, msg_id=control_id)
     return out
 
 # ################################################################################################################################
@@ -396,7 +396,7 @@ def test_orders(registration:'RegistrationEnvironment') -> 'None':
 # ################################################################################################################################
 
 def test_identity_reconciliation(registration:'RegistrationEnvironment') -> 'None':
-    """ The PACS publishes what changes in its records - the engine records it, answers and carries it
+    """ The PACS publishes what changes in its records - the engine records it, answers and sends it
     on to the second department, and what the engine refuses the PACS keeps as a failed task.
     """
     patient = new_patient('Garcia', 'Maria', '19920505', 'F')

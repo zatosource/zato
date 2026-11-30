@@ -232,7 +232,7 @@ class TestRESTOutconnInvoke:
     def test_invoke_content_type(
         self, logged_in_page:'Page', zato_dashboard:'anydict', http_test_server:'HTTPTestServer') -> 'None':
         """ Sets a custom content type on the connection and verifies the recorded request
-        carries it in its Content-Type header.
+        includes it in its Content-Type header.
         """
 
         page = logged_in_page

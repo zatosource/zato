@@ -15,12 +15,13 @@ from time import time
 from lxml import etree
 
 # Zato
-from zato.common.api import HTTP_SOAP, MISC, SEC_DEF_TYPE, URL_TYPE
+from zato.common.api import CONTENT_TYPE, DATA_FORMAT, HTTP_SOAP, MISC, SEC_DEF_TYPE, URL_TYPE
 from zato.common.odb.model import HTTPSOAP, SecurityBase
 from zato.common.soap.common import SOAPFault
 from zato.common.soap.message import parse as parse_soap_message, serialize as serialize_soap_message
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.server.connection.http_soap import BadRequest
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -85,18 +86,22 @@ def _parse_key_value_params(text):
 class InvokeChannel(AdminService):
 
     name = 'zato.http-soap.invoke-channel'
-    input = 'id', '-payload', '-request_method', '-query_params', '-path_params'
+    input = Int('id'), '-payload', '-request_method', '-query_params', '-path_params'
     output = '-status_code', '-response_body', '-response_time'
 
     def handle(self):
         with closing(self.odb.session()) as session:
             item = session.query(HTTPSOAP).filter_by(id=self.request.input.id).first()
             if not item:
-                raise Exception('REST channel `{}` not found'.format(self.request.input.id))
+                raise Exception('Channel `{}` not found'.format(self.request.input.id))
 
             channel_config = {
                 'url_path': item.url_path,
                 'security_id': item.security_id,
+                'transport': item.transport,
+                'soap_action': item.soap_action,
+                'soap_version': item.soap_version,
+                'data_format': item.data_format,
             }
             sec_config = self._get_security_config(session, item.security_id)
 
@@ -172,6 +177,28 @@ class InvokeChannel(AdminService):
         port = self.server.port
         method = self.request.input.get('request_method', '') or _Invoke_Default_Method
 
+        # A SOAP channel receives the envelope as it was entered, with the content type and the SOAPAction header
+        # of its SOAP version, which the SOAP transport of the wrapper adds ..
+        if channel_config['transport'] == URL_TYPE.SOAP:
+            transport = URL_TYPE.SOAP
+            content_type = None
+            soap_action = channel_config['soap_action']
+            soap_version = channel_config['soap_version']
+
+        # .. a REST channel receives the payload as text in its own data format, as JSON unless it names another one,
+        # .. and its response is returned as the text it was received in, whatever its format.
+        else:
+            transport = URL_TYPE.PLAIN_HTTP
+            soap_action = ''
+            soap_version = None
+
+            channel_data_format = channel_config['data_format']
+
+            if channel_data_format and channel_data_format != DATA_FORMAT.JSON:
+                content_type = None
+            else:
+                content_type = CONTENT_TYPE.JSON
+
         wrapper_config = {
             'id': 'temp-invoke-{}'.format(self.cid),
             'is_active': True,
@@ -182,17 +209,17 @@ class InvokeChannel(AdminService):
 
             # A hop to a channel of this very server is never queued
             HTTP_SOAP.Queue.Field_Use_Queue: False,
-            'data_format': 'json',
+            'data_format': None,
             'name': 'temp-invoke-channel-{}'.format(self.cid),
-            'transport': 'plain_http',
+            'transport': transport,
             'address_host': '{}{}:{}'.format(_Invoke_Scheme, _Invoke_Host, port),
             'address_url_path': url_path,
-            'soap_action': '',
-            'soap_version': None,
+            'soap_action': soap_action,
+            'soap_version': soap_version,
             'ping_method': MISC.DEFAULT_HTTP_PING_METHOD,
             'pool_size': _Invoke_Pool_Size,
             'timeout': _Invoke_Timeout,
-            'content_type': None,
+            'content_type': content_type,
 
             # The hop is a plain-HTTP one, so there is no certificate material in play
             'validate_tls': True,
@@ -241,7 +268,7 @@ class InvokeOutconn(AdminService):
     a SOAP one with an operation and an XML body, whose fault comes back as the fault's HTTP status, code and reason.
     """
     name = 'zato.http-soap.invoke-outconn'
-    input = 'id', '-payload', '-request_method', '-query_params', '-path_params', '-operation'
+    input = Int('id'), '-payload', '-request_method', '-query_params', '-path_params', '-operation'
     output = '-status_code', '-response_body', '-response_time'
 
     def handle(self):

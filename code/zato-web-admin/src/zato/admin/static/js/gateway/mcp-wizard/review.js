@@ -1,6 +1,6 @@
 // MCP gateway wizard - live summaries, the option cards and the review step.
 //
-// Every line and card on step 2 carries a one-line summary of what is
+// Every line and card on step 2 has a one-line summary of what is
 // currently configured, recomputed from the form each time a micro-form
 // closes or an inline field changes. The review step renders the same data
 // as grouped rows through the wizard kit's renderer, each group with an
@@ -139,7 +139,7 @@ review._isOAuthOn = function(card) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// How many things a card holds - its assigned badges, and OAuth sign-in on the Security card as one more.
+// How many things a card contains - its assigned badges, and OAuth sign-in on the Security card as one more.
 review._cardCount = function(card) {
 
     var out = 0;
@@ -324,7 +324,7 @@ review._compactionSummary = function() {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What one PII multi-select holds - the labels of its picked options.
+// What one PII multi-select contains - the labels of its picked options.
 review._multiSelectLabels = function(fieldName) {
 
     var out = [];
@@ -385,7 +385,7 @@ review._badgeListRows = function(pickerAction, rowKey) {
         var name = badge.find('.security-badge-name').text();
 
         // A security badge says its type in front of its name, a service
-        // badge carries the name alone
+        // badge has the name alone
         var typeName = badge.find('.security-badge-type').text();
 
         out.push([typeName ? typeName : rowKey, name]);

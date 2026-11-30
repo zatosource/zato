@@ -29,7 +29,7 @@ _sample_msh = 'MSH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20260101120000||ADT^A01
 
 def _get_segment(ack:'str', prefix:'str') -> 'str':
     """ Returns the one segment of an acknowledgment that opens with the given prefix, empty
-    where the acknowledgment carries none.
+    where the acknowledgment has none.
     """
 
     for segment in ack.split('\r'):
@@ -150,12 +150,12 @@ class TestTheAcknowledgmentTimestamp(TestCase):
         ack = build_ack(_sample_msh, 'AA')
 
         timestamp = ack.split('|')[6]
-        self.assertTrue(timestamp.endswith('+0000'), f'MSH-7 carries no offset: {timestamp}')
+        self.assertTrue(timestamp.endswith('+0000'), f'MSH-7 has no offset: {timestamp}')
 
 # ################################################################################################################################
 
     def test_the_timestamp_is_the_time_in_utc(self) -> 'None':
-        """ And the time it carries is the one the offset says it is.
+        """ And the time it has is the one the offset says it is.
         """
         before = datetime.now(timezone.utc).strftime('%Y%m%d%H%M')
 
@@ -194,7 +194,7 @@ class TestTheAcknowledgmentControlId(TestCase):
 # ################################################################################################################################
 
     def test_the_control_id_fits_the_field(self) -> 'None':
-        """ MSH-10 holds twenty characters in the oldest version still in the field.
+        """ MSH-10 is twenty characters long in the oldest version still in the field.
         """
         control_id = build_ack(_sample_msh, 'AA').split('|')[9]
 

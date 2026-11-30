@@ -366,6 +366,7 @@ class TestSubEdit:
             'delivery_type': 'push',
             'push_type': 'rest',
             'rest_push_endpoint_id': endpoint_id,
+            'push_batch_size': 1,
             'is_pub_active': True,
             'is_delivery_active': True,
         })

@@ -35,7 +35,7 @@ if 0:
 
 _conn_name = 'outgoing.mllp.pool'
 
-# How long one send holds its pooled connection
+# How long one send keeps its pooled connection
 _send_duration = 0.3
 
 # How long after the first send the next one arrives
@@ -45,7 +45,7 @@ _arrival_gap = 0.1
 # ################################################################################################################################
 
 class _PooledConnection:
-    """ Stands in for a pooled _HL7MLLPConnection - each send and each ping holds it for a while.
+    """ Stands in for a pooled _HL7MLLPConnection - each send and each ping keeps it for a while.
     """
     def __init__(self) -> 'None':
         self.sends_in_flight = 0

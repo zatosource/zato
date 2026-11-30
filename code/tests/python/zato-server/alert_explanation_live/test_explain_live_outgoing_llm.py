@@ -14,12 +14,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # the completions named in its message. The explanation itself keeps going through the suite's Ollama connection.
 
 # stdlib
-import os
 from http.client import OK, TOO_MANY_REQUESTS
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -28,7 +27,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_attr_table, event_table
-from zato.common.audit_log.common import LLMAttr, LLMFinish
+from zato.common.audit_log.common import event_data, LLMAttr, LLMFinish
 from zato.common.test.client import AdminClient
 
 # Test helpers
@@ -367,7 +366,7 @@ def _get_llm_responses(name:'str') -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.LLM).\
         where(event_table.c.object_name == name).\
         where(event_table.c.event_type == AuditEvent.Response_Received).\
@@ -413,8 +412,7 @@ def _get_stored_llm_explanations(name:'str') -> 'anylist':
     """ Every explanation the live server stored for the connection, read off its own ODB - the proofs share the
     server, so each one reads the explanations of its own connection alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

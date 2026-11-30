@@ -35,7 +35,7 @@ _operation_outcome = 'OperationOutcome'
 
 def _build_node(name:'str', label:'str', value:'any_') -> 'stranydict':
     """ Builds the display node of one element - a dict fans out into one child per key,
-    a list into one child per item and a scalar carries its value directly.
+    a list into one child per item and a scalar has its value directly.
     """
 
     # Our response to produce
@@ -70,7 +70,7 @@ def _build_node(name:'str', label:'str', value:'any_') -> 'stranydict':
 
 def _build_issue_summaries(issues:'anylist') -> 'anylist':
     """ Summarizes OperationOutcome issues down to what an operator reads first -
-    the severity, the code and the most specific human-readable text the issue carries.
+    the severity, the code and the most specific human-readable text the issue has.
     """
 
     # Our response to produce
@@ -81,7 +81,7 @@ def _build_issue_summaries(issues:'anylist') -> 'anylist':
         # Diagnostics is the more specific text when the server sent one ..
         text = issue.get('diagnostics')
 
-        # .. otherwise the coded details may carry a display text ..
+        # .. otherwise the coded details may contain a display text ..
         if text is None:
             details = issue.get('details')
             if details is not None:
@@ -142,7 +142,7 @@ def _render_node(node:'stranydict', depth:'int', lines:'anylist') -> 'None':
     """
     indent = _render_indent * depth
 
-    # A scalar carries its value on the same line, a container is a header for its children
+    # A scalar has its value on the same line, a container is a header for its children
     if node['children']:
         lines.append('{}{}:'.format(indent, node['label']))
         for child in node['children']:

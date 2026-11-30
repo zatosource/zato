@@ -148,7 +148,7 @@ def _dlq_alerts(conn_name:'str', since_id:'int') -> 'anylist':
 # ################################################################################################################################
 
 def _wait_for_payloads_on_topic(kafka_suite:'ClusterSuite', topic:'str', payloads:'strlist') -> 'bytesnonelist':
-    """ Waits until every payload is on the topic and returns everything the topic holds.
+    """ Waits until every payload is on the topic and returns everything the topic contains.
     """
     deadline = time.monotonic() + Retry_Timeout
     wanted = {elem.encode('utf8') for elem in payloads}
@@ -167,6 +167,7 @@ def _wait_for_payloads_on_topic(kafka_suite:'ClusterSuite', topic:'str', payload
 # ################################################################################################################################
 # ################################################################################################################################
 
+@pytest.mark.bridge_errors_expected
 def test_sends_while_kafka_is_down_queue_up_move_to_the_dlq_raise_the_alert_and_a_retry_delivers_each_once(
     kafka_suite:'ClusterSuite',
     names:'Names',
@@ -198,7 +199,7 @@ def test_sends_while_kafka_is_down_queue_up_move_to_the_dlq_raise_the_alert_and_
             assert result['is_in_queue'] is True, result
             payloads.append(payload)
 
-        # .. the queue holds what has not been given up on yet ..
+        # .. the queue contains what has not been given up on yet ..
         assert _queue_depth(kafka_suite, conn_name) >= 1
 
         # .. and once the retry policy has run out for each, they are all in the DLQ with Kafka's timeout in the header

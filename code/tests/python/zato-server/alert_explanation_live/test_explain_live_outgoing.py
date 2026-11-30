@@ -14,14 +14,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # whose health check, fired by the suite's own scheduler every second, is refused until its streak brings it down.
 
 # stdlib
-import os
 import socket
 from contextlib import closing
 from dataclasses import dataclass
 from time import sleep, time
 
 # SQLAlchemy
-from sqlalchemy import create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -30,7 +29,7 @@ from zato.common.alerting.explain.settings_info import Label_Alerts, On
 from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditSource, event_table
-from zato.common.audit_log.common import TransportStatus
+from zato.common.audit_log.common import event_data, TransportStatus
 from zato.common.test.client import AdminClient
 
 # Test helpers
@@ -53,7 +52,7 @@ if 0:
 @dataclass
 class _OutgoingDescription:
     """ One outgoing connection the proof runs against - what it is called, where it points, which rule
-    its failures fire, what its audit rows say and what the evidence of its explanation has to carry.
+    its failures fire, what its audit rows say and what the evidence of its explanation must contain.
     """
     label:'str'
     name:'str'
@@ -269,7 +268,7 @@ class TestExplainLiveOutgoingSOAP:
 # How many calls the proof makes through each connection - one more than the thresholds below ask for
 _outgoing_call_count = 4
 
-# The thresholds each connection carries of its own, so four calls are enough for each rule
+# The thresholds each connection has of its own, so four calls are enough for each rule
 _status_code_threshold = 3
 _connection_failures_threshold = 3
 
@@ -499,7 +498,7 @@ def _get_outgoing_responses(outgoing:'_OutgoingDescription') -> 'anylist':
     """
     engine = _server_audit_engine()
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.REST_Outgoing).\
         where(event_table.c.object_name == outgoing.name).\
         where(event_table.c.event_type == AuditEvent.Response_Received)
@@ -520,8 +519,7 @@ def _get_stored_explanations(outgoing:'_OutgoingDescription') -> 'anylist':
     """ Every explanation the live server stored for the connection, read off its own ODB - the proofs share
     the server, so this one reads the explanations of its own connections alone.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 
@@ -588,7 +586,7 @@ def _get_soap_pings() -> 'anylist':
     if not inspect(engine).has_table(event_table.name):
         return []
 
-    query = select(event_table).\
+    query = select(event_table, event_data).\
         where(event_table.c.source == AuditSource.SOAP_Outgoing_Health).\
         where(event_table.c.object_name == _soap_name).\
         where(event_table.c.event_type == AuditEvent.Response_Received).\
@@ -630,8 +628,7 @@ def _wait_for_soap_pings(count:'int') -> 'anylist':
 def _get_stored_soap_health_explanations() -> 'anylist':
     """ Every explanation the live server stored for the SOAP connection's health check, read off its own ODB.
     """
-    path = os.path.join(os.path.dirname(LiveServer.server_directory), 'zato.db')
-    session_maker = sessionmaker(bind=create_engine(f'sqlite:///{path}'))
+    session_maker = sessionmaker(bind=_server_audit_engine())
 
     store = ExplanationStore(session_maker)
 

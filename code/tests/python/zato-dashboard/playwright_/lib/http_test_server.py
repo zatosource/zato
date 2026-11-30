@@ -7,9 +7,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import json
 import logging
 import os
 import shutil
+import socket
 import ssl
 import tempfile
 import threading
@@ -26,6 +28,9 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
+
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,8 +50,11 @@ _Default_Host = '127.0.0.1'
 _Default_Response_Status = OK
 _Default_Response_Body   = '{"result": "ok"}'
 
-# All responses carry this content type
+# All responses have this content type
 _Default_Content_Type = 'application/json'
+
+# The key of the ID of a message in each envelope of a push of several messages
+_Push_Envelope_Msg_ID = 'msg_id'
 
 # How long to wait for expected requests to arrive
 _Request_Wait_Timeout = 10
@@ -89,7 +97,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 
     def _handle(self) -> 'None':
 
-        # The server object carries the recorded requests and the response configuration
+        # The server object stores the recorded requests and the response configuration
         server:'any_' = self.server
 
         # Split the raw path into its path and query string parts ..
@@ -133,8 +141,16 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         if response_config['delay']:
             time.sleep(response_config['delay'])
 
-        # .. and send the response back.
-        response_body = response_config['body'].encode('utf-8')
+        # .. a push of several messages is answered with the IDs of all of them, which accepts each one ..
+        if server.accepts_push_groups and body.startswith('['):
+            envelopes = json.loads(body)
+            accepted = [envelope[_Push_Envelope_Msg_ID] for envelope in envelopes]
+            response_body = json.dumps(accepted).encode('utf-8')
+
+        # .. and any other request gets the configured response.
+        else:
+            response_body = response_config['body'].encode('utf-8')
+
         body_length = len(response_body)
 
         self.send_response(response_config['status'])
@@ -142,7 +158,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(body_length))
         self.end_headers()
 
-        # HEAD responses must not carry a body
+        # HEAD responses must not include a body
         if self.command != 'HEAD':
             _ = self.wfile.write(response_body)
 
@@ -171,11 +187,12 @@ class _RecordingHandler(BaseHTTPRequestHandler):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _RecordingServer(ThreadingHTTPServer):
-    """ A threading HTTP server that carries the recorded requests and the per-path response configuration.
+class _RecordingServer(ClientDisconnectServer, ThreadingHTTPServer):
+    """ A threading HTTP server that stores the recorded requests and the per-path response configuration.
     """
 
-    daemon_threads = True
+    # The thread of each request is joined when the server closes, after its connection was shut down
+    daemon_threads = False
 
     def __init__(self, *args:'any_', **kwargs:'any_') -> 'None':
         super().__init__(*args, **kwargs)
@@ -183,11 +200,45 @@ class _RecordingServer(ThreadingHTTPServer):
         self.recorded_requests:'anylist' = []
         self.path_config:'anydict' = {}
 
+        # Whether a push of several messages from a pub/sub subscription is answered with the IDs of its messages
+        self.accepts_push_groups = False
+
+        # The connections that a request thread serves, which a client may keep open after its last request
+        self.open_connections:'set[any_]' = set()
+        self.connections_lock = threading.Lock()
+
         self.default_config = {
             'status': _Default_Response_Status,
             'body': _Default_Response_Body,
             'delay': 0,
         }
+
+    def process_request(self, request:'any_', client_address:'any_') -> 'None':
+        with self.connections_lock:
+            self.open_connections.add(request)
+
+        super().process_request(request, client_address)
+
+    def shutdown_request(self, request:'any_') -> 'None':
+        with self.connections_lock:
+            self.open_connections.discard(request)
+
+        super().shutdown_request(request)
+
+    def server_close(self) -> 'None':
+        """ Shuts down each connection that is still open, so that its request thread ends, and joins every request thread.
+        """
+        with self.connections_lock:
+            open_connections = list(self.open_connections)
+
+        for connection in open_connections:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                # The client closed the connection in the meantime
+                pass
+
+        super().server_close()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -197,9 +248,10 @@ class HTTPTestServer:
     and responds according to per-path configuration, which lets tests assert exactly what Zato sent.
     """
 
-    def __init__(self) -> 'None':
+    def __init__(self, port:'int'=0, accepts_push_groups:'bool'=False) -> 'None':
         self.host = _Default_Host
-        self.port = 0
+        self.port = port
+        self.accepts_push_groups = accepts_push_groups
         self.scheme = 'http'
         self._httpd:'any_' = None
         self._thread:'any_' = None
@@ -207,11 +259,12 @@ class HTTPTestServer:
 # ################################################################################################################################
 
     def start(self) -> 'None':
-        """ Binds the server to an ephemeral port and starts serving in a background thread.
+        """ Binds the server to its port, or to an ephemeral one if the port is 0, and starts serving in a background thread.
         """
 
-        # Bind to an ephemeral port ..
-        self._httpd = _RecordingServer((self.host, 0), _RecordingHandler)
+        # Bind to the port ..
+        self._httpd = _RecordingServer((self.host, self.port), _RecordingHandler)
+        self._httpd.accepts_push_groups = self.accepts_push_groups
 
         # .. remember which port was assigned ..
         address = self._httpd.server_address
@@ -466,7 +519,7 @@ class _SPNEGOHandler(_RecordingHandler):
 
         server:'any_' = self.server
 
-        # A client that has completed the negotiation carries its token in this header ..
+        # A client that has completed the negotiation sends its token in this header ..
         auth_header = self.headers.get('Authorization')
 
         if auth_header and auth_header.startswith('Negotiate '):

@@ -19,7 +19,8 @@ from zato.common.alerting.object_settings import load_object_settings
 from zato.common.alerting.probes import parse_tls_target, run_certificate_probe, run_health_probe, run_test_transfer_probe
 from zato.common.alerting.rendering import Template_Dir_Name
 from zato.common.alerting.sweep import load_alert_rules, run_sweep
-from zato.common.audit_log.api import get_audit_engine, AuditLog, AuditSource
+from zato.common.audit_log.api import AuditLog, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import dumps
 from zato.common.odb.model import GenericConn, IntervalBasedJob, Job
 from zato.common.util.api import pluralize, utcnow
@@ -75,7 +76,7 @@ class AlertingRun(AdminService):
     name = Alerting.Service
 
     def _get_extra(self, key:'str', context:'anydict') -> 'str':
-        """ Returns one key of the scheduler job's extra data, empty when the extra does not carry it.
+        """ Returns one key of the scheduler job's extra data, empty when the extra does not include it.
         """
         if value := context.get(key):
             out = value
@@ -113,7 +114,7 @@ class AlertingRun(AdminService):
             if not row.is_active:
                 continue
 
-            # One-time jobs carry no interval columns at all - they arrive as None
+            # One-time jobs have no interval columns at all - they arrive as None
             # from the outer join and contribute nothing.
             unit_values = (
                 (row.weeks,   _seconds_per_week),
@@ -146,7 +147,7 @@ class AlertingRun(AdminService):
         # Our response to produce
         out:'strintdict' = {}
 
-        # Every SFTP and SMB connection may carry schedules in its opaque attributes.
+        # Every SFTP and SMB connection may store schedules in its opaque attributes.
         with closing(self.odb.session()) as session:
             rows = session.query(GenericConn.id).\
                 filter(GenericConn.type_.in_(FileTransfer.ConnTypeList)).\
@@ -161,7 +162,7 @@ class AlertingRun(AdminService):
                     if not schedule['is_active']:
                         continue
 
-                    # Schedules created before the field existed carry no window.
+                    # Schedules created before the field existed have no window.
                     if window := schedule.get('arrival_window'):
                         out[schedule['name']] = window
 
@@ -237,7 +238,7 @@ class AlertingRun(AdminService):
 # ################################################################################################################################
 
     def _get_queue_rows(self) -> 'dictlist':
-        """ How many messages wait in each outgoing connection's queue and how many its DLQ holds - the rows the
+        """ How many messages wait in each outgoing connection's queue and how many its DLQ contains - the rows the
         delivery page lists, one per connection that has a queue or a DLQ, read off the connections themselves.
         """
         out = self.server.config_manager.get_outgoing_queue_list()
@@ -289,7 +290,7 @@ class AlertingRun(AdminService):
 
         transports = build_alert_transports(self, defaults.email_from)
         audit_log = AuditLog(self.server.name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
 
         # The notification texts render from the server's own template files,
         # the copies create_server put next to the rest of the config - an environment
@@ -336,7 +337,7 @@ class AlertingRun(AdminService):
 
 class AlertingCertCheck(AdminService):
     """ Measures the TLS certificate of every TLS-bearing connection - the default daily
-    probe job invokes this service. One audit event per connection carries the days-left
+    probe job invokes this service. One audit event per connection contains the days-left
     measure the certificate collector reads and rule Certificate_Expiring compares.
     """
     name = Alerting.Cert_Service
@@ -411,7 +412,7 @@ class AlertingCertCheck(AdminService):
 class AlertingMicrosoftHealth(AdminService):
     """ Polls the Microsoft Graph service-health endpoint through the first active
     Microsoft 365 connection - the default probe job invokes this service every
-    quarter of an hour. One audit event per Microsoft service carries the normalized
+    quarter of an hour. One audit event per Microsoft service contains the normalized
     health state the collector reads and the Service_Degraded and Service_Interrupted
     rules compare. The service returns without polling when no active Microsoft 365
     connection exists.
@@ -600,7 +601,7 @@ class AlertingTestTransfer(AdminService):
 # ################################################################################################################################
 
 def _push_job_to_scheduler(service:'AdminService', job_name:'str') -> 'None':
-    """ Sends one job to the scheduler as ODB holds it now - the scheduler runs off the jobs it was handed at its
+    """ Sends one job to the scheduler as ODB stores it now - the scheduler runs off the jobs it was handed at its
     start and at each edit, so a change written to ODB alone would wait for its next restart.
     """
     adapter = SchedulerODBAdapter(service.odb)
@@ -614,7 +615,7 @@ def _push_job_to_scheduler(service:'AdminService', job_name:'str') -> 'None':
 # ################################################################################################################################
 
 class AlertingGetNotificationConfig(AdminService):
-    """ Returns the notification targets the alerting sweep job's extra holds -
+    """ Returns the notification targets the alerting sweep job's extra contains -
     what the config screen's notifications row shows.
     """
     name = Alerting.Get_Notification_Config_Service
@@ -650,7 +651,7 @@ class AlertingSetNotificationConfig(AdminService):
             changed = set_notification_config(session, values)
             session.commit()
 
-        # The scheduler hands each run the extra it holds of its own, so the new values go over to it now
+        # The scheduler hands each run the extra it keeps of its own, so the new values go over to it now
         if changed:
             _push_job_to_scheduler(self, Alerting.Job_Name)
 
@@ -674,7 +675,7 @@ class AlertingSetTestTransferState(AdminService):
             changed = set_job_active(session, Alerting.Test_Transfer_Job_Name, is_active)
             session.commit()
 
-        # The scheduler fires off the jobs it holds of its own, so the flag goes over to it now
+        # The scheduler fires off the jobs it keeps of its own, so the flag goes over to it now
         if changed:
             _push_job_to_scheduler(self, Alerting.Test_Transfer_Job_Name)
 

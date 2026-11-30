@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # The Alerts tab of an outgoing LLM connection - the create dialog opens on Config with Alerts right after it, the tab
-# carries the truncated completions and the refusals under Failures and the token budget under Traffic, a budget of the
+# has the truncated completions and the refusals under Failures and the token budget under Traffic, a budget of the
 # connection's own in millions and a chip list of 429 alone typed there are what the connection is created with, and
 # both come back on edit, the budget split back into its millions.
 
@@ -124,7 +124,7 @@ class TestLLMOutconnAlerts:
         assert _active_tab(page, 'create') == 'config'
         assert _tab_names(page, 'create') == _Tab_Order
 
-        # .. and the Alerts tab carries the eight lines in their order, the LLM's own among them.
+        # .. and the Alerts tab contains the eight lines in their order, the LLM's own among them.
         switch_to_tab(page, _Page_Prefix, 'create', Tab_Alerts)
 
         assert _line_names(page, 'create') == _Line_Order

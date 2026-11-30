@@ -89,7 +89,7 @@ class HopSendResult:
     # did not go through, an HL7 acknowledgment that did not accept the message.
     is_rejected: bool = False
 
-    # The status line of a rejection, which the row is recorded with. It never carries the
+    # The status line of a rejection, which the row is recorded with. It never contains the
     # response body, because the body is not what the classification is derived from.
     status: str = ''
 
@@ -179,7 +179,7 @@ def new_send_result(
 
 def parse_entry(entry_data:'stranydict') -> 'DestinationEntry':
     """ Builds one destination out of its stored form - the object the channel's
-    destination list holds one of per destination.
+    destination list contains one of per destination.
     """
     if 'connection' not in entry_data:
         raise DestinationException('Destination has no connection to deliver through')
@@ -343,7 +343,7 @@ def dump_entries(entries:'destination_entry_list') -> 'str':
 
 def describe_entries(entries:'destination_entry_list') -> 'anylist':
     """ Returns a destination list in the plainest form it can be written by hand in, which is
-    how enmasse holds it - a destination with no options of its own carries no options key,
+    how enmasse stores it - a destination with no options of its own has no options key,
     there being nothing for a hand-written file to say about them.
     """
     out:'anylist' = []
@@ -435,7 +435,7 @@ def get_entry(config:'ChannelDestinationConfig', name:'str') -> 'DestinationEntr
 
 def get_option(entry:'DestinationEntry', name:'str', default:'any_') -> 'any_':
     """ Returns one of a destination's options, or the default in force for that
-    option when the destination does not carry it.
+    option when the destination does not have it.
     """
     out = entry.options.get(name, default)
     return out

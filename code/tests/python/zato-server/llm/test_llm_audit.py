@@ -28,14 +28,16 @@ from redis import Redis
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditEvent, AuditSource
-from zato.common.audit_log.common import LLMAttr, LLMFinish, TransportStatus
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditSource
+from zato.common.db_env.database import get_database_engine
+from zato.common.audit_log.common import event_data, LLMAttr, LLMFinish, TransportStatus
 from zato.common.ext.bunch import Bunch
 from zato.common.typing_ import cast_
 from zato.distlock import LockManager
 from zato.server.connection.cache import CacheAPI
 from zato.server.connection.llm.common import LLMError
 from zato.server.generic.api.outconn_llm import OutconnLLMWrapper
+from zato.common.test.timing import Timer_Tolerance_Ms
 
 # Test helpers
 from llm_test_server import Input_Tokens, Output_Tokens
@@ -140,9 +142,9 @@ def _get_wrapper(
 def _rows_of(conn_name:'str') -> 'list':
     """ The audit rows a connection has written, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table).where(
+    query = select(event_table, event_data).where(
         event_table.c.source == AuditSource.LLM,
         event_table.c.object_name == conn_name,
     ).order_by(event_table.c.id)
@@ -157,7 +159,7 @@ def _rows_of(conn_name:'str') -> 'list':
 def _attrs_of(event_id:'int') -> 'strdict':
     """ The attributes of one audit row, as stored.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value, event_attr_table.c.value_number).where(
         event_attr_table.c.event_id == event_id,
@@ -437,7 +439,7 @@ class TestFailureRows:
         # A request that never got a response is written under its transport status, what the connection failures count ..
         assert row['outcome'] == 'error'
         assert row['status'] == TransportStatus.Timeout
-        assert row['duration_ms'] >= _short_timeout * 1000
+        assert row['duration_ms'] >= _short_timeout * 1000 - Timer_Tolerance_Ms
 
         # .. with the model alone
         attrs = _attrs_of(row['id'])

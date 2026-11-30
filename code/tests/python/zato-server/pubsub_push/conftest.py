@@ -143,7 +143,7 @@ def _build_config(
 
 zato_server = create_zato_server_fixture(
     logger_name='zato.test.pubsub_push.conftest',
-    server_log_copy_name='server-logs.txt',
+    server_log_copy_name='server-logs-pubsub-push.txt',
     template_path=_template_path,
     quickstart_prefix='zato_pubsub_push_qs_',
     extra_server_env={},
@@ -163,7 +163,7 @@ def clear_all_outputs() -> 'any_':
     from zato.common.test.config_pubsub_push import TestConfig
     from zato.common.test.receiver import receiver_list, wait_until_receivers_quiet
 
-    # .. remove all message and delivery rows so no in-flight deliveries carry over across tests ..
+    # .. remove all message and delivery rows so no in-flight deliveries persist across tests ..
     pubsub_db.delete_all_messages()
 
     receivers:'receiver_list' = []

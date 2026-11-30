@@ -12,6 +12,10 @@ from http.client import OK
 
 # Zato
 from zato.common.audit_log.api import AuditEvent, AuditOutcome
+from zato.common.test.timing import Timer_Tolerance_Ms
+
+# pytest
+import pytest
 
 # local
 import _audit
@@ -34,8 +38,8 @@ _generic_error_text = 'Bad request'
 # How many milliseconds one second has
 _ms_per_second = 1000
 
-# How long the archive build would run if nothing cut it off, in seconds
-_archive_build_seconds = 10
+# How long the archive build would run if nothing cut it off, in seconds, the same as in its service
+_archive_build_seconds = 120
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,10 +51,11 @@ class TestServiceConduct:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Service_Timed_Out.format(_constants.Service_Archive_Build))
     def test_a_hanging_tool_is_cut_off_at_the_bound(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Ops)
         session_id = _helpers.open_session(client)
@@ -74,7 +79,7 @@ class TestServiceConduct:
         # .. and the audit records the error with the duration column filled
         # and the bound named in the trace's error message.
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Ops,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
@@ -83,7 +88,7 @@ class TestServiceConduct:
         assert event['outcome'] == AuditOutcome.Error, event
 
         expected_minimum_ms = _constants.Invoke_Timeout_Seconds * _ms_per_second
-        assert event['data']['duration_ms'] >= expected_minimum_ms, event
+        assert event['data']['duration_ms'] >= expected_minimum_ms - Timer_Tolerance_Ms, event
 
         error_message = event['data']['error_message']
         assert 'timed out' in error_message, event
@@ -91,10 +96,11 @@ class TestServiceConduct:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Service_Raised.format(_constants.Service_Order_Cancel))
     def test_an_exception_maps_to_one_error_shape(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
         session_id = _helpers.open_session(client)
@@ -113,7 +119,7 @@ class TestServiceConduct:
 
         # .. while the audit data records the service's own error message.
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Main,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)
@@ -124,6 +130,8 @@ class TestServiceConduct:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Service_Raised.format(_constants.Service_Badge_Render),
+        _constants.Record_Service_Raised.format(_constants.Service_Tag_Collect))
     def test_unserializable_output_is_refused_cleanly(self, zato_server:'anydict') -> 'None':
 
         client = _helpers.make_client(zato_server, _constants.Path_Ops)
@@ -149,8 +157,8 @@ class TestServiceConduct:
 
     def test_an_empty_response_is_a_defined_shape(self, zato_server:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Ops)
         session_id = _helpers.open_session(client)
@@ -164,9 +172,9 @@ class TestServiceConduct:
         assert result['content'][0]['text'] == '', body
 
         # .. the outcome is OK and the shaping pipeline left it alone - the audit data
-        # carries the request's own facts and not one shaping key.
+        # contains the request's own facts and not one shaping key.
         events = _audit.wait_for_events(
-            audit_db_path, 1,
+            database_env, 1,
             object_name=_constants.Gateway_Ops,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)

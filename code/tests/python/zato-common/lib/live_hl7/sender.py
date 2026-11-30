@@ -27,7 +27,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How long one send waits for the acknowledgment - long enough for a message the engine carries on to
+# How long one send waits for the acknowledgment - long enough for a message the engine sends on to
 # a container and answers with what the container said
 Receive_Timeout = 30.0
 

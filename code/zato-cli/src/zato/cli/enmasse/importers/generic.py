@@ -50,7 +50,7 @@ class GenericConnectionImporter:
     # they are stored encrypted in the opaque attributes and never in the column.
     opaque_secret_keys:'strtuple' = ()
 
-    # File transfer connections carry a list of schedules, each with a linked scheduler job
+    # File transfer connections have a list of schedules, each with a linked scheduler job
     supports_schedules = False
 
     # Connections with alert settings of their own name the alert type the settings follow
@@ -144,7 +144,7 @@ class GenericConnectionImporter:
 # ################################################################################################################################
 
     def _get_secret_from_def(self, connection_def:'anydict', is_create:'bool') -> 'strnone':
-        """ Returns the first secret the definition carries under one of this type's secret keys, or None.
+        """ Returns the first secret the definition has under one of this type's secret keys, or None.
         """
         for key in self.connection_secret_keys:
             value = connection_def.get(key)
@@ -239,7 +239,7 @@ class GenericConnectionImporter:
         for attr in self.connection_required_attrs:
             setattr(connection, attr, connection_def[attr])
 
-        # The secret column holds the first usable secret the definition gives, encrypted
+        # The secret column stores the first usable secret the definition gives, encrypted
         self._set_secret_column(connection, connection_def, session, is_create=True)
 
         # Build extra_fields using the defaults
@@ -305,7 +305,7 @@ class GenericConnectionImporter:
         for attr in self.connection_required_attrs:
             setattr(connection, attr, connection_def[attr])
 
-        # The secret column holds the first usable secret the definition gives, encrypted,
+        # The secret column stores the first usable secret the definition gives, encrypted,
         # or keeps the stored one when the definition gives none
         self._set_secret_column(connection, connection_def, session, is_create=False)
 
@@ -342,12 +342,12 @@ class GenericConnectionImporter:
 # ################################################################################################################################
 
     def _get_schedule_ids_by_name(self, connection:'any_') -> 'anydict':
-        """ Returns the id of each schedule the connection already carries, keyed by its name -
+        """ Returns the id of each schedule the connection already has, keyed by its name -
         the name is what YAML and a stored entry have in common, since the id never travels in YAML.
         """
         out:'anydict' = {}
 
-        # A connection being created for the first time carries nothing yet
+        # A connection being created for the first time has nothing yet
         if not connection.id:
             return out
 
@@ -369,7 +369,7 @@ class GenericConnectionImporter:
         _scheduler = FileTransfer.Scheduler
 
         # A schedule this connection already has keeps the id it was created with, so the link
-        # its job carries stays valid across re-imports. Anything the YAML has not been seen with
+        # its job stores stays valid across re-imports. Anything the YAML has not been seen with
         # before is new and is given an id of its own.
         existing_ids = self._get_schedule_ids_by_name(connection)
 
@@ -388,7 +388,7 @@ class GenericConnectionImporter:
             # Turn the YAML shape into a full entry with all the defaults filled in
             entry = schedule_from_yaml(schedule_def, schedule_id)
 
-            # The job invokes the internal dispatch service and its extra data carries
+            # The job invokes the internal dispatch service and its extra data contains
             # the connection's identity along with the schedule itself.
             job_name = get_job_name(connection.type_, connection.name, entry['name'])
             extra = build_job_extra(connection.id, connection.name, connection.type_, entry)
@@ -489,9 +489,7 @@ class GenericConnectionImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing connection definitions: %s (%s)', e, self.connection_type)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

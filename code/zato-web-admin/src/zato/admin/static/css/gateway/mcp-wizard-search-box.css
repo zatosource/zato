@@ -2,7 +2,7 @@
  * MCP gateway wizard - the search box shared by the Data masking popover
  * and the filters of the Tools, Skills and Security sections.
  * The frame, the input and the clear button are in shared/search-box.css,
- * and this file holds the sizing of the input and the count of the results.
+ * and this file contains the sizing of the input and the count of the results.
  */
 
 /* ------------------------------------------------------------ */

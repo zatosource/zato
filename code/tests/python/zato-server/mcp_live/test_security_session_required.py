@@ -58,7 +58,7 @@ class TestSessionRequired:
         # .. the session gate must reject it as a protocol error, not an auth error ..
         assert response.status_code == BAD_REQUEST
 
-        # .. the body must carry the canonical JSON-RPC invalid-request error ..
+        # .. the body must contain the canonical JSON-RPC invalid-request error ..
         data = response.json()
 
         # .. there must be an error field ..
@@ -82,7 +82,7 @@ class TestSessionRequired:
         # .. the session gate must reject it as a protocol error, not an auth error ..
         assert response.status_code == BAD_REQUEST
 
-        # .. the body must carry the canonical JSON-RPC invalid-request error ..
+        # .. the body must contain the canonical JSON-RPC invalid-request error ..
         data = response.json()
 
         # .. there must be an error field ..
@@ -106,7 +106,7 @@ class TestSessionRequired:
         # .. the session gate must reject it as a protocol error ..
         assert response.status_code == BAD_REQUEST
 
-        # .. the body must carry the canonical JSON-RPC invalid-request error ..
+        # .. the body must contain the canonical JSON-RPC invalid-request error ..
         data = response.json()
 
         # .. there must be an error field ..
@@ -254,7 +254,7 @@ class TestSessionRequired:
         # .. it must succeed ..
         assert response.status_code == OK
 
-        # .. the result must carry the server's own version.
+        # .. the result must contain the server's own version.
         data = response.json()
         result = data['result']
 
@@ -387,7 +387,7 @@ class TestSessionRequired:
         }
         response = client.jsonrpc('initialize', params=params)
 
-        # .. the response must carry a JSON-RPC error ..
+        # .. the response must contain a JSON-RPC error ..
         assert response.status_code == OK
 
         data = response.json()

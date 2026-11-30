@@ -37,7 +37,7 @@ $(document).ready(function() {
 
 $.fn.zato.security.wss.config = {
 
-    // Which tab holds the signing and encryption toggles, and what the form says
+    // Which tab contains the signing and encryption toggles, and what the form says
     // when an X.509 definition turns both of them off.
     'cryptoTab': 'crypto',
     'x509Mode': 'x509',
@@ -144,7 +144,7 @@ $.fn.zato.security.wss.field_descriptions = {
     // Main tab
     'id_name': 'A unique name for this definition. Used to identify it in logs and the dashboard.',
     'id_is_active': 'Whether this definition can be used. Connections do not apply inactive definitions.',
-    'id_mode': 'The credential scheme this definition carries - a username token, ' +
+    'id_mode': 'The credential scheme of this definition - a username token, ' +
         'X.509 signing and encryption or a SAML assertion.',
     'id_username': 'The username the definition operates with. With username tokens it goes into the message, ' +
         'with other modes it identifies the definition.',

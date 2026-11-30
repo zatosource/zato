@@ -96,7 +96,7 @@ def _new_fake_invoke(captured:'strstrdict') -> 'any_':
 # ################################################################################################################################
 
 class TestInvokeHeaders:
-    """ The headers each invocation carries.
+    """ The headers each invocation sends.
     """
 
     def test_the_username_travels_in_the_x_zato_user_header(self:'any_', monkeypatch:'any_') -> 'None':
@@ -110,7 +110,7 @@ class TestInvokeHeaders:
         client = _new_client(request)
         _ = client.invoke('demo.ping')
 
-        # .. and the headers carry the caller's identity.
+        # .. and the headers contain the caller's identity.
         assert captured['X-Zato-User'] == 'dashboard.admin'
         assert captured['X-Zato-Forwarded-For'] == '10.20.30.40'
 
@@ -143,7 +143,7 @@ class TestInvokeHeaders:
         client = _new_client(request)
         _ = client.invoke_async('demo.ping')
 
-        # .. and the headers carry the caller's identity.
+        # .. and the headers contain the caller's identity.
         assert captured['X-Zato-User'] == 'dashboard.admin'
         assert captured['X-Zato-Forwarded-For'] == '10.20.30.40'
 

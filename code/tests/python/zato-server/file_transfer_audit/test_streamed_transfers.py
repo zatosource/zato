@@ -23,7 +23,9 @@ from pytest import fixture, mark, raises
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditEvent, AuditOutcome
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditOutcome
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.file_transfer import Operation_Read, Operation_Store, Status_Verified, Status_Verify_Failed
 from zato.common.file_transfer.api import VerifyHow
@@ -116,11 +118,11 @@ _protocols = [
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     out:'anylist' = []
@@ -137,7 +139,7 @@ def _get_events() -> 'anylist':
 def _get_attributes(event_id:'int') -> 'anydict':
     """ The searchable attributes of one event, by name.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value)
     query = query.where(event_attr_table.c.event_id == event_id)
@@ -156,7 +158,7 @@ def _get_attributes(event_id:'int') -> 'anydict':
 def _get_stored_content(event_id:'int') -> 'anydict':
     """ The one attachment of an event, with its bytes.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     items = list_attachments(engine, event_id)
     assert len(items) == 1
@@ -200,10 +202,10 @@ def download_path(tmp_path:'any_') -> 'str':
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_an_upload_sends_the_file_from_a_file_object(tmp_path:'any_', local_path:'str', protocol:'_Protocol') -> 'None':
+def test_an_upload_sends_the_file_from_a_file_object(local_path:'str', protocol:'_Protocol') -> 'None':
     """ An upload hands the client the local file to read, never its bytes, and records one verified store.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         client = protocol.client_class()
         conn = protocol.new_connection(client)
@@ -229,10 +231,10 @@ def test_an_upload_sends_the_file_from_a_file_object(tmp_path:'any_', local_path
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_an_upload_keeps_the_bytes_when_asked(tmp_path:'any_', local_path:'str', protocol:'_Protocol') -> 'None':
+def test_an_upload_keeps_the_bytes_when_asked(local_path:'str', protocol:'_Protocol') -> 'None':
     """ A connection that keeps its files has the uploaded bytes read from the local file into the audit log.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.client_class(), should_store_content=True)
         conn.upload(local_path, protocol.remote_path)
@@ -246,14 +248,13 @@ def test_an_upload_keeps_the_bytes_when_asked(tmp_path:'any_', local_path:'str',
 
 @mark.parametrize('protocol', _protocols, ids=repr)
 def test_an_oversized_upload_keeps_its_metadata_only(
-    tmp_path:'any_',
     local_path:'str',
     protocol:'_Protocol',
     monkeypatch:'any_',
     ) -> 'None':
     """ An uploaded file over the cap is on record by its name and size, without its bytes.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         monkeypatch.setenv(Env_Max_Attachment_Size, _small_cap)
 
@@ -269,10 +270,10 @@ def test_an_oversized_upload_keeps_its_metadata_only(
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_a_raising_upload_records_the_error(tmp_path:'any_', local_path:'str', protocol:'_Protocol') -> 'None':
+def test_a_raising_upload_records_the_error(local_path:'str', protocol:'_Protocol') -> 'None':
     """ An upload the server refused leaves an error event with the size of the local file.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.raising_class())
 
@@ -290,13 +291,12 @@ def test_a_raising_upload_records_the_error(tmp_path:'any_', local_path:'str', p
 
 @mark.parametrize('protocol', _protocols, ids=repr)
 def test_a_read_back_compares_the_checksum_of_the_stored_upload(
-    tmp_path:'any_',
     local_path:'str',
     protocol:'_Protocol',
     ) -> 'None':
     """ A read-back verification computes the checksum of the stored file and records it next to the one sent.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.client_class())
         conn.wrapper.verify_how = VerifyHow.Read_Back
@@ -317,10 +317,10 @@ def test_a_read_back_compares_the_checksum_of_the_stored_upload(
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_a_read_back_compares_the_checksum_of_a_written_file(tmp_path:'any_', protocol:'_Protocol') -> 'None':
+def test_a_read_back_compares_the_checksum_of_a_written_file(protocol:'_Protocol') -> 'None':
     """ Bytes written from memory are verified by the same checksum read back one chunk at a time.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.client_class())
         conn.wrapper.verify_how = VerifyHow.Read_Back
@@ -336,10 +336,10 @@ def test_a_read_back_compares_the_checksum_of_a_written_file(tmp_path:'any_', pr
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_a_read_back_mismatch_raises_and_is_recorded(tmp_path:'any_', local_path:'str', protocol:'_Protocol') -> 'None':
+def test_a_read_back_mismatch_raises_and_is_recorded(local_path:'str', protocol:'_Protocol') -> 'None':
     """ A stored copy of the same size but different bytes fails the verification.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.corrupting_class())
         conn.wrapper.verify_how = VerifyHow.Read_Back
@@ -360,11 +360,11 @@ def test_a_read_back_mismatch_raises_and_is_recorded(tmp_path:'any_', local_path
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_a_download_writes_the_local_file_and_one_event(tmp_path:'any_', download_path:'str', protocol:'_Protocol') -> 'None':
+def test_a_download_writes_the_local_file_and_one_event(download_path:'str', protocol:'_Protocol') -> 'None':
     """ A download writes the remote bytes to the local path and records one read with their checksum,
     the bytes kept when the connection asks for that.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         client = protocol.client_class()
         client.data_by_path[protocol.remote_path] = _file_content
@@ -372,7 +372,7 @@ def test_a_download_writes_the_local_file_and_one_event(tmp_path:'any_', downloa
         conn = protocol.new_connection(client, should_store_content=True)
         conn.download_file(protocol.remote_path, download_path)
 
-        # The local file holds the bytes as they were on the server ..
+        # The local file contains the bytes as they were on the server ..
         with open(download_path, 'rb') as downloaded:
             assert downloaded.read() == _file_content
 
@@ -393,10 +393,10 @@ def test_a_download_writes_the_local_file_and_one_event(tmp_path:'any_', downloa
 # ################################################################################################################################
 
 @mark.parametrize('protocol', _protocols, ids=repr)
-def test_a_failed_download_leaves_no_local_file(tmp_path:'any_', download_path:'str', protocol:'_Protocol') -> 'None':
+def test_a_failed_download_leaves_no_local_file(download_path:'str', protocol:'_Protocol') -> 'None':
     """ A download the server refused deletes what it began to write and leaves an error event.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = protocol.new_connection(protocol.raising_class())
 

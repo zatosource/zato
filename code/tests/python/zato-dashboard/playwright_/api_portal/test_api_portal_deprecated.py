@@ -36,14 +36,14 @@ _Test_Name_Prefix = 'test.openapi.deprecated.' + CryptoManager.generate_hex_stri
 _Deprecation_Sunset    = '2030-06-30'
 _Deprecation_Successor = '/api/v2/get-user'
 
-# The HTTP-date form of the sunset day that the Sunset header carries - midnight UTC
+# The HTTP-date form of the sunset day that the Sunset header contains - midnight UTC
 _Deprecation_Sunset_HTTP_Date = 'Sun, 30 Jun 2030 00:00:00 GMT'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class TestAPIPortalDeprecated:
-    """ Verifies that a deprecated channel's endpoint carries deprecated:true in the document,
+    """ Verifies that a deprecated channel's endpoint has deprecated:true in the document,
     with the sunset date and the successor in its description, and that live responses
     announce the Deprecation, Sunset and Link headers.
     """
@@ -68,7 +68,7 @@ class TestAPIPortalDeprecated:
             'security': f'Basic Auth/{definition["name"]}',
         })
 
-        # .. the endpoint carries no deprecation information while the flag is off ..
+        # .. the endpoint has no deprecation information while the flag is off ..
         portal_login(page, portal_url, Admin_Username, password)
 
         def has_regular_operation(spec:'anydict') -> 'bool':

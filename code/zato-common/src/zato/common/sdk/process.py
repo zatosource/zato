@@ -55,7 +55,7 @@ class Process:
 
     def __init__(self, command:'strlist', on_died:'callable_') -> 'None':
 
-        # The port allocated for this process - any '{port}' placeholder in the command carries it.
+        # The port allocated for this process - any '{port}' placeholder in the command is replaced with it.
         self.port = allocate_port()
 
         # What to call when the process dies without stop having been requested.

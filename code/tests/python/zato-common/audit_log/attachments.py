@@ -15,10 +15,11 @@ from sqlalchemy import func, select
 
 # Zato
 from common import delete_all_events
-from zato.common.audit_log.api import event_body_table, event_table, get_audit_engine, AuditBody, AuditEvent, AuditLog, \
-    AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_body_table, AuditBody, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import build_attachment, get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.body import resolve_body
+from zato.common.test.direct_sql.seed import seed_audit_events
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -55,7 +56,7 @@ _small_cap = 10
 _row_expired_age_days = 40
 
 # The raw content round trip - file names in three scripts, sizes of 0 bytes, 1 byte and 5 MB
-_japanese_name = '請求書_二〇二六年.pdf'
+_japanese_name = 'せいきゅうしょ_にせんにじゅうろくねん.pdf'
 _greek_name    = 'τιμολόγιο_Ιανουάριος.bin'
 _polish_name   = 'zażółć_gęślą_jaźń.dat'
 _binary_type   = 'application/octet-stream'
@@ -70,7 +71,7 @@ _five_megabytes_size = 5 * 1024 * 1024
 def _count_attachment_rows(event_id:'int') -> 'int':
     """ How many attachment body rows one event has, straight off the table.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     count_query = select(func.count())
     count_query = count_query.select_from(event_body_table)
@@ -92,7 +93,7 @@ def run_attachment_scenario() -> 'None':
     """
     delete_all_events()
 
-    engine = get_audit_engine()
+    engine = get_database_engine()
     audit_log = AuditLog(_server_name)
 
     # An event carrying a message body and two attachments ..
@@ -105,7 +106,7 @@ def run_attachment_scenario() -> 'None':
         cid='cid-attachment-1', outcome=AuditOutcome.OK, data='{"subject": "Attachment test"}',
         bodies={AuditBody.Request: 'the message body'}, attachments=envelopes)
 
-    # .. the metadata list carries each file's name, type, size and kept-flag, and never the bytes ..
+    # .. the metadata list contains each file's name, type, size and kept-flag, and never the bytes ..
     items = list_attachments(engine, event_id)
 
     assert len(items) == 2
@@ -167,23 +168,13 @@ def run_attachment_scenario() -> 'None':
     assert oversized_attachment['content'] == b''
 
     # An event past the retention window takes its attachment rows with it ..
-    expired_event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
+    expired_event = audit_log.new_pending_event(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
         cid='cid-attachment-3', outcome=AuditOutcome.OK,
         attachments=[build_attachment(_csv_name, _csv_type, _csv_content)])
 
-    expired_time = utcnow() - timedelta(days=_row_expired_age_days)
+    expired_event.values['event_time'] = utcnow() - timedelta(days=_row_expired_age_days)
 
-    backdate_event = event_table.update()
-    backdate_event = backdate_event.where(event_table.c.id == expired_event_id)
-    backdate_event = backdate_event.values(event_time=expired_time)
-
-    backdate_bodies = event_body_table.update()
-    backdate_bodies = backdate_bodies.where(event_body_table.c.event_id == expired_event_id)
-    backdate_bodies = backdate_bodies.values(event_time=expired_time)
-
-    with engine.begin() as connection:
-        _ = connection.execute(backdate_event)
-        _ = connection.execute(backdate_bodies)
+    expired_event_id = seed_audit_events(engine, [expired_event])[0]
 
     assert _count_attachment_rows(expired_event_id) == 1
 
@@ -212,9 +203,9 @@ def _five_megabytes() -> 'bytes':
 
 def run_raw_content_scenario() -> 'None':
     """ Attachments of 0 bytes, 1 byte and 5 MB, with file names in Japanese, Greek and Polish,
-    come back byte for byte, and the stored column holds the raw bytes rather than an encoding of them.
+    come back byte for byte, and the stored column contains the raw bytes rather than an encoding of them.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
     audit_log = AuditLog(_server_name)
 
     large_content = _five_megabytes()
@@ -250,7 +241,7 @@ def run_raw_content_scenario() -> 'None':
         attachment = get_attachment(engine, item['id'])
         assert attachment['content'] == content
 
-        # .. and the column itself holds them as they are.
+        # .. and the column itself stores them as they are.
         content_query = select(event_body_table.c.content)
         content_query = content_query.where(event_body_table.c.id == item['id'])
 

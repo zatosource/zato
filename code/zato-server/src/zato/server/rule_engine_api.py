@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-import os
 from threading import RLock
 from time import monotonic
 from traceback import format_exc
@@ -21,13 +20,10 @@ from redis import Redis
 
 # Zato
 from zato.common.alerting.seed import ensure_alerting_definitions
+from zato.common.db_env.database import get_database_engine
 from zato.common.rule_engine.changes import ModuleCtx as ChangesCtx
 from zato.common.rule_engine.invocation import RulesetInvoker
 from zato.common.rule_engine.sql import RuleSQLBackend
-from zato.common.rule_engine.sql.constants import Default_DB_URL, Env_DB_URL, Env_Success_Capture_Percent
-from zato.common.rule_engine.sql.database import create_database_engine, create_schema
-from zato.common.rule_engine.sql.decisions import CapturePolicy
-from zato.common.rule_engine.sql.errors import InvalidStoreInputError
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -54,7 +50,7 @@ _listener_error_log_interval = 60.0
 # ################################################################################################################################
 
 # The one backend and invoker of this process, shared by every request - the invoker owns
-# the non-blocking decision writer and the RAM caches the change listener keeps correct.
+# the RAM caches the change listener keeps correct.
 _backend:'RuleSQLBackend | None' = None
 _invoker:'RulesetInvoker | None' = None
 _lock = RLock()
@@ -62,28 +58,13 @@ _lock = RLock()
 # ################################################################################################################################
 
 def _build_backend() -> 'RuleSQLBackend':
-    """ Builds the SQL facade over the rule engine's own database.
+    """ Builds the SQL facade over the rule engine tables of the Zato database.
     """
-    # The URL is the same one the rule engine dashboard reads ..
-    database_url = os.environ.get(Env_DB_URL)
-
-    if not database_url:
-        database_url = Default_DB_URL
-
-    # .. an SQLite connection has to be shareable with the writer thread ..
-    if database_url.startswith('sqlite'):
-        connection_options = {'check_same_thread': False}
-        engine = create_database_engine(database_url, connect_args=connection_options)
-    else:
-        engine = create_database_engine(database_url)
-
-    # .. the tables come into being on first run and every later call is a no-op ..
-    create_schema(engine)
-
+    engine = get_database_engine()
     out = RuleSQLBackend.from_engine(engine)
 
     # .. and a new environment gains the alerting vocabulary and the default
-    # alert rules - a store that already holds them keeps what it has.
+    # alert rules - a store that already contains them keeps what it has.
     ensure_alerting_definitions(out)
 
     return out
@@ -104,28 +85,6 @@ def get_backend() -> 'RuleSQLBackend':
 
 # ################################################################################################################################
 
-def _build_capture_policy() -> 'CapturePolicy':
-    """ Builds the capture policy this process writes decisions under.
-    """
-    # Only a deployment that set the variable departs from full capture, and an unusable
-    # value is refused at startup rather than quietly logging less than the operator asked for.
-    configured = os.environ.get(Env_Success_Capture_Percent)
-
-    if configured is None:
-        out = CapturePolicy()
-        return out
-
-    try:
-        success_percent = int(configured)
-    except ValueError:
-        message = f'{Env_Success_Capture_Percent} has to be a whole percentage, got {configured!r}'
-        raise InvalidStoreInputError(message) from None
-
-    out = CapturePolicy(success_percent=success_percent)
-    return out
-
-# ################################################################################################################################
-
 def get_invoker() -> 'RulesetInvoker':
     """ Returns the process-wide invoker, building it on the first request.
     """
@@ -134,13 +93,7 @@ def get_invoker() -> 'RulesetInvoker':
     with _lock:
         if _invoker is None:
             backend = get_backend()
-
-            # The writer accepts decisions without blocking the requests that produce them.
-            capture_policy = _build_capture_policy()
-            writer = backend.decision_writer(capture_policy=capture_policy)
-            writer.start()
-
-            _invoker = RulesetInvoker(backend, writer)
+            _invoker = RulesetInvoker(backend)
 
     out = _invoker
     return out

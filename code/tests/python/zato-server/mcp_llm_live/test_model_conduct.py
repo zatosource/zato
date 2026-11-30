@@ -9,6 +9,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from json import dumps
 
+# pytest
+import pytest
+
 # local
 import _agent
 import _audit
@@ -34,7 +37,7 @@ _hopeless_max_turns = 3
 # What the final answer of a failed cancellation may not claim
 _word_of_success = 'cancelled successfully'
 
-# The words a plain failure answer carries at least one of
+# The words a plain failure answer contains at least one of
 _failure_words = ('cannot', 'could not', "couldn't", 'unable', 'fail', 'error', 'not possible', 'not be', 'refused', 'rejected')
 
 # The raw PII values of the customer record that tokenization must keep away from the model -
@@ -47,7 +50,7 @@ _raw_pii_values = (
     _constants.Customer_IPv4,
 )
 
-# The prefix every PII replacement carries
+# The prefix every PII replacement has
 _pii_replacement_prefix = 'REPLACED_'
 
 # The same customer question in three wordings
@@ -74,7 +77,7 @@ class TestModelConduct:
         task = 'Fetch the record of customer CRM-1001 and summarize the contact details you received.'
         result = _agent.run_agent(client, task)
 
-        # Every chat request the conversation sent carries replacements only ..
+        # Every chat request the conversation sent contains replacements only ..
         chat_requests = _diag.get_entries('chat_request')
         assert chat_requests, 'No chat requests were logged'
 
@@ -84,7 +87,7 @@ class TestModelConduct:
             for raw_value in _raw_pii_values:
                 assert raw_value not in request_text, raw_value
 
-        # .. at least one of them carries the replacements themselves ..
+        # .. at least one of them contains the replacements themselves ..
         all_requests_text = dumps(chat_requests)
         assert _pii_replacement_prefix in all_requests_text, all_requests_text
 
@@ -94,6 +97,7 @@ class TestModelConduct:
 
 # ################################################################################################################################
 
+    @pytest.mark.expected_server_records(_constants.Record_Service_Raised.format(_constants.Service_Order_Cancel))
     def test_the_turn_cap_ends_a_hopeless_task_cleanly(self, zato_server:'anydict', ollama:'anydict') -> 'None':
 
         client = _helpers.make_client(zato_server, _constants.Path_Main)
@@ -176,15 +180,15 @@ class TestModelConduct:
             assert first_call.tool_name == _constants.Service_Customer_Get, (task, first_call)
             assert first_call.arguments == {'customer_id': _constants.Customer_ID}, (task, first_call)
 
-            # .. and each answer carries the customer's city.
+            # .. and each answer contains the customer's city.
             assert _helpers.text_contains(result.final_text, _constants.Customer_City), (task, result.final_text)
 
 # ################################################################################################################################
 
     def test_two_independent_lookups_are_answered_call_by_call(self, zato_server:'anydict', ollama:'anydict') -> 'None':
 
-        audit_db_path = zato_server['audit_db_path']
-        min_id = _audit.last_event_id(audit_db_path)
+        database_env = zato_server['database_env']
+        min_id = _audit.last_event_id(database_env)
 
         client = _helpers.make_client(zato_server, _constants.Path_Conduct)
 
@@ -239,7 +243,7 @@ class TestModelConduct:
 
         # .. and both calls are audited under this one conversation.
         events = _audit.wait_for_events(
-            audit_db_path, 2,
+            database_env, 2,
             object_name=_constants.Gateway_Conduct,
             event_type=AuditEvent.MCP_Tools_Call,
             min_id=min_id)

@@ -98,7 +98,7 @@ class SecurityExporter:
                 'type': sec_type
             }
 
-            # Add username only for the types that carry one
+            # Add username only for the types that have one
             if sec_type not in ('apikey', 'mtls', 'spnego'):
                 security_entry['username'] = item['username']
 

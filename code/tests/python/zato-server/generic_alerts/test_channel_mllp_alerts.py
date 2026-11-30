@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An MLLP channel carries the alert settings a REST channel does minus everything HTTP, plus the negative acknowledgments
+# An MLLP channel has the alert settings a REST channel does minus everything HTTP, plus the negative acknowledgments
 # it alerts on - the codes, their threshold and window - stored, defaulted, validated and listed under the mllp_channel type
 # through the generic connection services.
 

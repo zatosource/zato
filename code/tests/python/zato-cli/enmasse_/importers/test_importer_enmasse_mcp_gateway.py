@@ -15,13 +15,13 @@ from tempfile import gettempdir
 from unittest import TestCase, main
 
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.group import GroupImporter
 from zato.cli.enmasse.importers.mcp import GatewayMCPImporter
 from zato.common.api import CONNECTION, MCP
 from zato.common.crypto.api import CryptoManager
-from zato.common.defaults import default_server_base_dir
 from zato.common.odb.model import HTTPSOAP
 from zato.common.typing_ import cast_
 from zato.common.util.sql import parse_instance_opaque_attr
@@ -65,7 +65,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
     def setUp(self:'any_') -> 'None':
 
         # Server path for the database connection ..
-        self.server_path = default_server_base_dir
+        self.server_path = get_shared_environment().server_dir
 
         # .. the YAML template goes to a file of its own ..
         file_name = 'enmasse.mcp.gateway.' + CryptoManager.generate_hex_string() + '.yaml'
@@ -124,7 +124,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that names its allow lists holds them intact ..
+        # .. the gateway that names its allow lists keeps them intact ..
         gateway = gateways_by_name['enmasse.mcp.import.1']
         opaque = json.loads(gateway.opaque1)
 
@@ -146,7 +146,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that names no allow lists holds an empty one under every key.
+        # .. the gateway that names no allow lists has an empty one under every key.
         gateway = gateways_by_name['enmasse.mcp.import.2']
         opaque = json.loads(gateway.opaque1)
 
@@ -165,7 +165,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         gateways_by_name = self._get_gateways_by_name(created)
 
-        # .. the gateway that states neither data masking nor hook services holds their defaults.
+        # .. the gateway that states neither data masking nor hook services keeps their defaults.
         gateway = gateways_by_name['enmasse.mcp.import.2']
         opaque = json.loads(gateway.opaque1)
 
@@ -200,7 +200,7 @@ class TestEnmasseMCPGatewayImporter(TestCase):
 
         _ = self.gateway_importer.sync_definitions(gateway_definitions, self.session)
 
-        # The REST channel of the gateway carries the group's ID.
+        # The REST channel of the gateway has the group's ID.
         channel = self.session.query(HTTPSOAP).filter(
             HTTPSOAP.name == gateway_name,
             HTTPSOAP.connection == CONNECTION.CHANNEL,

@@ -69,7 +69,7 @@ class SlackClient:
         # Build the full address of the method to invoke ..
         url = f'{self.address}/{method_name}'
 
-        # .. each request carries the bot token ..
+        # .. each request includes the bot token ..
         headers = {
             'Authorization': f'Bearer {self.token}',
             'Content-Type': 'application/json; charset=utf-8',
@@ -96,7 +96,7 @@ class SlackClient:
 
     def send(self, channel:'str', text:'str', blocks:'anylistnone'=None) -> 'stranydict':
         """ Sends a message to a channel, person or group. The text may use Slack's rich formatting (mrkdwn)
-        and blocks, if given, carry Block Kit content.
+        and blocks, if given, contain Block Kit content.
         """
         data = {
             'channel': channel,

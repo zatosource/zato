@@ -367,7 +367,7 @@ class ReprocessFileTransfer(AdminService):
 
             audit_log = AuditLog(self.server.name)
 
-            # The new event carries the same details a live run's event carries,
+            # The new event has the same details a live run's event has,
             # so a reprocess of this new attempt has everything it needs too.
             event_extra = {
                 'conn_type': conn_type,
@@ -504,7 +504,7 @@ class ResendHop(AdminService):
 
         # A row a channel's fan-out engine wrote names the destination it went to, and a row an
         # outgoing connection wrote for a call a service made itself does not. The second kind
-        # carries the whole call and is repeated as that call, the first kind through the
+        # contains the whole call and is repeated as that call, the first kind through the
         # destination it was declared as.
         if is_own_recorded_call(event.source, details):
             require_resendable_request(event)

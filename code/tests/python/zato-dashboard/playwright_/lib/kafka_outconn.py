@@ -23,7 +23,7 @@ if 0:
 # ################################################################################################################################
 
 # The type_ parameter is required for the page to list its connections,
-# the same way the dashboard's own menu links carry it.
+# the same way the dashboard's own menu links include it.
 Kafka_Outconn_Page_Url = '/zato/outgoing/kafka/?type_=outconn-kafka'
 
 # Plain text fields in the create and edit forms, keyed by option name

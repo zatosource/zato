@@ -1,8 +1,9 @@
 //! HTTP response builder - serializes status, headers and body into a byte buffer.
 
 use http::StatusCode;
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict};
+use pyo3::types::{PyBytes, PyDict, PyList, PyTuple};
 
 use super::io::header_value_eq;
 
@@ -18,155 +19,186 @@ pub fn parse_status_code(status_str: &str) -> StatusCode {
     code_str.parse::<StatusCode>().unwrap_or(StatusCode::OK)
 }
 
+/// Message of the `TypeError` raised for a headers element that is neither a dictionary nor a list.
+const ERR_HEADERS_TYPE: &str = "response headers must be a dict or a list of (str, str) tuples";
+
+/// Response headers in the form that the Python request handler returns them.
+#[derive(Clone, Copy)]
+pub(super) enum PyHeaders<'resp, 'py> {
+    /// Dictionary of header names to values, as the request handler of the Zato server returns them.
+    Dict(&'resp Bound<'py, PyDict>),
+
+    /// List of `(name, value)` tuples in which a name can repeat, as WSGI applications return them.
+    Pairs(&'resp Bound<'py, PyList>),
+}
+
+impl<'resp, 'py> PyHeaders<'resp, 'py> {
+    /// Classifies the headers element of the result of a request handler.
+    ///
+    /// Raises `TypeError` for any object other than a dictionary or a list.
+    pub(super) fn from_object(headers: &'resp Bound<'py, PyAny>) -> PyResult<Self> {
+        if let Ok(headers_dict) = headers.cast::<PyDict>() {
+            return Ok(Self::Dict(headers_dict));
+        }
+        if let Ok(header_pairs) = headers.cast::<PyList>() {
+            return Ok(Self::Pairs(header_pairs));
+        }
+        Err(PyTypeError::new_err(ERR_HEADERS_TYPE))
+    }
+}
+
+/// Headers that the server adds on its own unless the request handler already set them.
+#[derive(Default)]
+struct HandlerSetHeaders {
+    /// Whether the handler set `Content-Length`.
+    content_length: bool,
+
+    /// Whether the handler set `Connection`.
+    connection: bool,
+}
+
 /// Parts of an HTTP response to serialize.
 pub(super) struct ResponseParts<'resp, 'py> {
     /// HTTP version: 0 for HTTP/1.0, 1 for HTTP/1.1.
     pub version: u8,
     /// Status string like `"200 OK"`.
     pub status_str: &'resp str,
-    /// Optional Python dict of response headers.
-    pub py_headers: Option<&'resp Bound<'py, PyDict>>,
+    /// Response headers of the Python request handler, if any.
+    pub py_headers: Option<PyHeaders<'resp, 'py>>,
     /// Response body bytes.
     pub body: &'resp [u8],
     /// Whether to include `Connection: keep-alive`.
     pub keep_alive: bool,
+    /// Whether the request is a `HEAD` request, whose response has the headers of the body but not the body.
+    pub is_head: bool,
+}
+
+/// Writes the status line of a response into `buf`, which is cleared first.
+fn write_status_line(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) {
+    let status = parse_status_code(parts.status_str);
+
+    buf.clear();
+
+    let version_prefix: &[u8] = if parts.version == 0 { b"HTTP/1.0 " } else { b"HTTP/1.1 " };
+
+    buf.extend_from_slice(version_prefix);
+    buf.extend_from_slice(status.as_str().as_bytes());
+    buf.push(b' ');
+    buf.extend_from_slice(status.canonical_reason().unwrap_or("").as_bytes());
+    buf.extend_from_slice(b"\r\n");
+}
+
+/// Writes one header line into `buf`, skipping a name or a value that is not valid in HTTP.
+fn write_header_line(header_name: &str, header_value: &str, buf: &mut Vec<u8>, handler_set: &mut HandlerSetHeaders) {
+    if let (Ok(name), Ok(val)) = (
+        http::header::HeaderName::from_bytes(header_name.as_bytes()),
+        http::header::HeaderValue::from_str(header_value),
+    ) {
+        buf.extend_from_slice(name.as_str().as_bytes());
+        buf.extend_from_slice(b": ");
+        buf.extend_from_slice(val.as_bytes());
+        buf.extend_from_slice(b"\r\n");
+
+        if name == http::header::CONTENT_LENGTH {
+            handler_set.content_length = true;
+        }
+        if name == http::header::CONNECTION {
+            handler_set.connection = true;
+        }
+    }
+}
+
+/// Writes the headers of the request handler into `buf`, one line per dictionary item or per pair.
+fn write_handler_headers(py_headers: Option<PyHeaders<'_, '_>>, buf: &mut Vec<u8>) -> PyResult<HandlerSetHeaders> {
+    let mut handler_set = HandlerSetHeaders::default();
+
+    match py_headers {
+        Some(PyHeaders::Dict(headers_dict)) => {
+            for (key_obj, val_obj) in headers_dict.iter() {
+                let header_name: &str = key_obj.extract()?;
+                let header_value: &str = val_obj.extract()?;
+                write_header_line(header_name, header_value, buf, &mut handler_set);
+            }
+        }
+        Some(PyHeaders::Pairs(header_pairs)) => {
+            for pair_obj in header_pairs.iter() {
+                let pair = pair_obj.cast::<PyTuple>().map_err(|_err| PyTypeError::new_err(ERR_HEADERS_TYPE))?;
+                let name_obj = pair.get_item(0)?;
+                let value_obj = pair.get_item(1)?;
+                let header_name: &str = name_obj.extract()?;
+                let header_value: &str = value_obj.extract()?;
+                write_header_line(header_name, header_value, buf, &mut handler_set);
+            }
+        }
+        None => {}
+    }
+
+    Ok(handler_set)
+}
+
+/// Writes the `Connection` header that matches the keep-alive state of the connection.
+fn write_connection_header(keep_alive: bool, buf: &mut Vec<u8>) {
+    let conn_header: &[u8] = if keep_alive {
+        b"connection: keep-alive\r\n"
+    } else {
+        b"connection: close\r\n"
+    };
+    buf.extend_from_slice(conn_header);
 }
 
 /// Serializes a complete HTTP response (status line, headers, body) into `buf`.
 ///
 /// Adds `Content-Length` and `Connection` headers if not already present.
+/// The response to a `HEAD` request has the `Content-Length` of the body and no body.
 pub(super) fn build_response(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -> PyResult<()> {
-    let status = parse_status_code(parts.status_str);
+    write_status_line(parts, buf);
 
-    buf.clear();
+    let handler_set = write_handler_headers(parts.py_headers, buf)?;
 
-    let version_part = if parts.version == 0 {
-        http::Version::HTTP_10
-    } else {
-        http::Version::HTTP_11
-    };
-
-    buf.extend_from_slice(match version_part {
-        http::Version::HTTP_10 => b"HTTP/1.0 ",
-        _ => b"HTTP/1.1 ",
-    });
-    buf.extend_from_slice(status.as_str().as_bytes());
-    buf.push(b' ');
-    buf.extend_from_slice(status.canonical_reason().unwrap_or("").as_bytes());
-    buf.extend_from_slice(b"\r\n");
-
-    let mut has_content_length = false;
-    let mut has_connection = false;
-
-    if let Some(headers_dict) = parts.py_headers {
-        for (key_obj, val_obj) in headers_dict.iter() {
-            let header_name: &str = key_obj.extract()?;
-            let header_value: &str = val_obj.extract()?;
-
-            if let (Ok(name), Ok(val)) = (
-                http::header::HeaderName::from_bytes(header_name.as_bytes()),
-                http::header::HeaderValue::from_str(header_value),
-            ) {
-                buf.extend_from_slice(name.as_str().as_bytes());
-                buf.extend_from_slice(b": ");
-                buf.extend_from_slice(val.as_bytes());
-                buf.extend_from_slice(b"\r\n");
-
-                if !has_content_length && name == http::header::CONTENT_LENGTH {
-                    has_content_length = true;
-                }
-                if !has_connection && name == http::header::CONNECTION {
-                    has_connection = true;
-                }
-            }
-        }
-    }
-
-    if !has_content_length {
+    if !handler_set.content_length {
         buf.extend_from_slice(b"content-length: ");
         let _fmt = std::io::Write::write_fmt(buf, format_args!("{}", parts.body.len()));
         buf.extend_from_slice(b"\r\n");
     }
-    if !has_connection {
-        let conn_header: &[u8] = if parts.keep_alive {
-            b"connection: keep-alive\r\n"
-        } else {
-            b"connection: close\r\n"
-        };
-        buf.extend_from_slice(conn_header);
+    if !handler_set.connection {
+        write_connection_header(parts.keep_alive, buf);
     }
     buf.extend_from_slice(b"\r\n");
-    buf.extend_from_slice(parts.body);
+
+    if !parts.is_head {
+        buf.extend_from_slice(parts.body);
+    }
 
     Ok(())
 }
 
 /// Serializes only the HTTP response header block into `buf` for streaming responses.
 ///
-/// Writes the status line, Python-supplied headers, `Transfer-Encoding: chunked`,
-/// and the terminating blank line. Does not write any body and never adds `Content-Length`.
-pub(super) fn build_response_headers_only(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -> PyResult<()> {
-    let status = parse_status_code(parts.status_str);
+/// Writes the status line, Python-supplied headers, `Transfer-Encoding: chunked` unless the handler
+/// set `Content-Length`, and the terminating blank line. Does not write any body and never adds `Content-Length`.
+/// Returns whether the body is to be written in chunked frames.
+pub(super) fn build_response_headers_only(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -> PyResult<bool> {
+    // Write the status line ..
+    write_status_line(parts, buf);
 
-    buf.clear();
+    // .. write the headers of the handler, tracking whether Content-Length and Connection were already set ..
+    let handler_set = write_handler_headers(parts.py_headers, buf)?;
 
-    // Write the HTTP version prefix ..
-    let version_part = if parts.version == 0 {
-        http::Version::HTTP_10
-    } else {
-        http::Version::HTTP_11
-    };
-
-    buf.extend_from_slice(match version_part {
-        http::Version::HTTP_10 => b"HTTP/1.0 ",
-        _ => b"HTTP/1.1 ",
-    });
-    buf.extend_from_slice(status.as_str().as_bytes());
-    buf.push(b' ');
-    buf.extend_from_slice(status.canonical_reason().unwrap_or("").as_bytes());
-    buf.extend_from_slice(b"\r\n");
-
-    // .. write Python-supplied headers, tracking whether Connection was already set ..
-    let mut has_connection = false;
-
-    if let Some(headers_dict) = parts.py_headers {
-        for (key_obj, val_obj) in headers_dict.iter() {
-            let header_name: &str = key_obj.extract()?;
-            let header_value: &str = val_obj.extract()?;
-
-            if let (Ok(name), Ok(val)) = (
-                http::header::HeaderName::from_bytes(header_name.as_bytes()),
-                http::header::HeaderValue::from_str(header_value),
-            ) {
-                buf.extend_from_slice(name.as_str().as_bytes());
-                buf.extend_from_slice(b": ");
-                buf.extend_from_slice(val.as_bytes());
-                buf.extend_from_slice(b"\r\n");
-
-                if !has_connection && name == http::header::CONNECTION {
-                    has_connection = true;
-                }
-            }
-        }
+    // .. a body of a length known to the handler is written as it is, any other one in chunked frames ..
+    let is_chunked = !handler_set.content_length;
+    if is_chunked {
+        buf.extend_from_slice(b"transfer-encoding: chunked\r\n");
     }
 
-    // .. add Transfer-Encoding for chunked streaming ..
-    buf.extend_from_slice(b"transfer-encoding: chunked\r\n");
-
     // .. add Connection if not already present ..
-    if !has_connection {
-        let conn_header: &[u8] = if parts.keep_alive {
-            b"connection: keep-alive\r\n"
-        } else {
-            b"connection: close\r\n"
-        };
-        buf.extend_from_slice(conn_header);
+    if !handler_set.connection {
+        write_connection_header(parts.keep_alive, buf);
     }
 
     // .. and terminate the header block with the blank line.
     buf.extend_from_slice(b"\r\n");
 
-    Ok(())
+    Ok(is_chunked)
 }
 
 /// Serializes the status line and the headers that the HTTP server writes for a response.
@@ -188,16 +220,17 @@ pub fn build_response_head<'py>(
     let parts = ResponseParts {
         version: RELAY_HTTP_VERSION,
         status_str,
-        py_headers: Some(headers),
+        py_headers: Some(PyHeaders::Dict(headers)),
         body,
         keep_alive,
+        is_head: false,
     };
 
     let mut buf = Vec::new();
 
     // A streaming response is written with the same header block as on a connection ..
     if is_streaming {
-        build_response_headers_only(&parts, &mut buf)?;
+        let _is_chunked = build_response_headers_only(&parts, &mut buf)?;
     } else {
         // .. and a regular one is written in full, of which the body that follows the header block is not part of the result.
         build_response(&parts, &mut buf)?;
@@ -206,6 +239,17 @@ pub fn build_response_head<'py>(
     }
 
     Ok(PyBytes::new(headers.py(), &buf))
+}
+
+/// Closes the body iterator of a streaming response to a `HEAD` request without reading any chunk of it.
+///
+/// `close` is optional in the iterator protocol and is called only when the iterator has it.
+pub(super) fn close_body_iterator(iterator: &Bound<'_, PyAny>) -> PyResult<()> {
+    let py = iterator.py();
+    if iterator.hasattr(pyo3::intern!(py, "close"))? {
+        iterator.call_method0(pyo3::intern!(py, "close"))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -220,6 +264,7 @@ mod tests {
             py_headers: None,
             body: b"",
             keep_alive,
+            is_head: false,
         }
     }
 
@@ -325,9 +370,10 @@ mod tests {
             let parts = ResponseParts {
                 version: 1,
                 status_str: "200 OK",
-                py_headers: Some(&headers),
+                py_headers: Some(PyHeaders::Dict(&headers)),
                 body: b"",
                 keep_alive: true,
+                is_head: false,
             };
             let mut buf = Vec::new();
             build_response_headers_only(&parts, &mut buf).expect("should serialize headers");
@@ -392,6 +438,144 @@ mod tests {
                 String::from_utf8_lossy(closed.as_bytes()).contains("connection: close\r\n"),
                 "must close"
             );
+        });
+    }
+
+    #[test]
+    fn header_pairs_write_each_set_cookie_on_a_line_of_its_own() {
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|py| {
+            let first = ("Set-Cookie", "sessionid=abc123; HttpOnly; Path=/");
+            let second = ("Set-Cookie", "csrftoken=def456; Path=/");
+            let pairs = PyList::new(py, [first, second]).expect("should build the list of pairs");
+            let headers = PyHeaders::from_object(pairs.as_any()).expect("should accept a list of pairs");
+
+            let parts = ResponseParts {
+                version: 1,
+                status_str: "200 OK",
+                py_headers: Some(headers),
+                body: b"",
+                keep_alive: true,
+                is_head: false,
+            };
+            let mut buf = Vec::new();
+            build_response(&parts, &mut buf).expect("should serialize response");
+
+            let output = String::from_utf8_lossy(&buf);
+            assert!(
+                output.contains("set-cookie: sessionid=abc123; HttpOnly; Path=/\r\n"),
+                "must write the first cookie"
+            );
+            assert!(
+                output.contains("set-cookie: csrftoken=def456; Path=/\r\n"),
+                "must write the second cookie"
+            );
+        });
+    }
+
+    #[test]
+    fn head_response_has_length_of_body_and_no_body() {
+        let parts = ResponseParts {
+            version: 1,
+            status_str: "200 OK",
+            py_headers: None,
+            body: b"{\"id\":1}",
+            keep_alive: true,
+            is_head: true,
+        };
+        let mut buf = Vec::new();
+
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|_py| {
+            build_response(&parts, &mut buf).expect("should serialize response");
+        });
+
+        let output = String::from_utf8_lossy(&buf);
+        assert!(output.contains("content-length: 8\r\n"), "must report the length of the body");
+        assert!(output.ends_with("\r\n\r\n"), "must end with the header block, without the body");
+    }
+
+    #[test]
+    fn head_response_on_streaming_path_closes_iterator_without_chunks() {
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|py| {
+            let parts = ResponseParts {
+                version: 1,
+                status_str: "200 OK",
+                py_headers: None,
+                body: b"",
+                keep_alive: true,
+                is_head: true,
+            };
+            let mut buf = Vec::new();
+            build_response_headers_only(&parts, &mut buf).expect("should serialize headers");
+
+            let output = String::from_utf8_lossy(&buf);
+            assert!(output.ends_with("\r\n\r\n"), "must end with the header block, without chunks");
+
+            let locals = PyDict::new(py);
+            py.run(
+                c"
+class Body:
+    is_closed = False
+    def __iter__(self):
+        return self
+    def __next__(self):
+        return b'chunk'
+    def close(self):
+        self.is_closed = True
+body = Body()
+",
+                None,
+                Some(&locals),
+            )
+            .expect("should define the body iterator");
+
+            let body = locals.get_item("body").expect("should look up the body").expect("body must exist");
+            close_body_iterator(&body).expect("should close the body iterator");
+
+            let is_closed: bool = body
+                .getattr("is_closed")
+                .expect("should read the flag")
+                .extract()
+                .expect("must be a bool");
+            assert!(is_closed, "must close the body iterator");
+        });
+    }
+
+    #[test]
+    fn headers_only_with_length_of_handler_is_not_chunked() {
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|py| {
+            let pairs = PyList::new(py, [("Content-Length", "8")]).expect("should build the list of pairs");
+            let headers = PyHeaders::from_object(pairs.as_any()).expect("should accept a list of pairs");
+
+            let parts = ResponseParts {
+                version: 1,
+                status_str: "200 OK",
+                py_headers: Some(headers),
+                body: b"",
+                keep_alive: true,
+                is_head: false,
+            };
+            let mut buf = Vec::new();
+            let is_chunked = build_response_headers_only(&parts, &mut buf).expect("should serialize headers");
+
+            let output = String::from_utf8_lossy(&buf);
+            assert!(!is_chunked, "must write the body as it is");
+            assert!(!output.contains("transfer-encoding"), "must not announce chunked frames");
+        });
+    }
+
+    #[test]
+    fn headers_of_another_type_raise_type_error() {
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|py| {
+            let headers = pyo3::types::PyString::new(py, "Content-Type: text/plain");
+            let Err(error) = PyHeaders::from_object(headers.as_any()) else {
+                panic!("must reject a string as headers");
+            };
+            assert!(error.is_instance_of::<PyTypeError>(py), "must raise TypeError");
         });
     }
 }

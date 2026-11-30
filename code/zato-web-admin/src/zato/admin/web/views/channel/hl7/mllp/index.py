@@ -191,7 +191,7 @@ class _CreateEdit(CreateEdit):
         initial_input_dict['pool_size'] = 1
         initial_input_dict['data_format'] = HL7.Const.Version.v2.id
 
-        # The security select carries its type along with the id, and only the id is stored
+        # The security select includes its type along with the id, and only the id is stored
         initial_input_dict['security_id'] = self._get_security_id()
 
         # The backing REST channel is named after the MLLP channel and needs nothing else from it,
@@ -317,7 +317,7 @@ class _CreateEdit(CreateEdit):
         for item in security_id_list:
             member_id_list.append(item.replace('/', '-'))
 
-        # .. the group carries the same name as the backing REST channel,
+        # .. the group has the same name as the backing REST channel,
         # which the wizard has already checked for uniqueness ..
         group_name = _REST_Channel_Name_Prefix + mllp_name
 
@@ -327,7 +327,7 @@ class _CreateEdit(CreateEdit):
             'member_id_list': member_id_list,
         }
 
-        # .. a channel saved again already has a group of that name, so the picks it carries
+        # .. a channel saved again already has a group of that name, so the picks it has
         # now replace the ones the group was left with the last time around ..
         group_id = _get_security_group_id(self.req, group_name)
 
@@ -364,7 +364,7 @@ class _CreateEdit(CreateEdit):
 
         # .. with two or more security definitions picked in the wizard,
         # all of them arrive in this list and one group of the channel's own
-        # holds them - the group secures the channel and no single
+        # contains them - the group secures the channel and no single
         # definition is assigned to it directly ..
         security_groups = []
         security_id_list = self.req.POST.getlist('mllp_security_id_list')
@@ -481,8 +481,8 @@ class _CreateEdit(CreateEdit):
         use_rest = bool(self.req.POST.get(prefix + 'use_rest'))
         mllp_name = self.req.POST[prefix + 'name']
 
-        # A channel that already has a backing one carries its id in the form, and that id
-        # holds across a rename. Without one, the name the backing channel is always given
+        # A channel that already has a backing one has its id in the form, and that id
+        # persists across a rename. Without one, the name the backing channel is always given
         # says whether an earlier save got as far as creating it ..
         rest_channel_id = self.req.POST.get('rest_channel_id')
 

@@ -154,7 +154,7 @@ class ChannelTypeUnderTest:
     # The URL path of each channel, by the same keys
     url_paths:'strdict' = {}
 
-    # The keys of the channels that have no queue, so no topic in a broker either
+    # The keys of the channels that have no queue
     keys_without_queue = (Channel_Without_Queue,)
 
     # The server needs nothing in its environment beyond what every server gets
@@ -201,7 +201,7 @@ class ChannelTypeUnderTest:
 # ################################################################################################################################
 
     def path_params_of(self, order_id:'str') -> 'anydict':
-        """ The path parameters a call with that order id gives the service - a transport whose paths carry none gives none.
+        """ The path parameters a call with that order id gives the service - a transport whose paths have none gives none.
         """
         raise NotImplementedError()
 
@@ -215,7 +215,7 @@ class ChannelTypeUnderTest:
 # ################################################################################################################################
 
     def read_ack(self, response:'ChannelResponse') -> 'anydict':
-        """ The acknowledgement a response carries, as a dict with is_ok and cid.
+        """ The acknowledgement a response contains, as a dict with is_ok and cid.
         """
         raise NotImplementedError()
 
@@ -245,7 +245,7 @@ class ChannelTypeUnderTest:
 # ################################################################################################################################
 
     def body_of_envelope_data(self, data:'any_') -> 'anydict':
-        """ The document the data part of a queued envelope holds, comparable to what a scenario sent.
+        """ The document the data part of a queued envelope contains, comparable to what a scenario sent.
         """
         raise NotImplementedError()
 

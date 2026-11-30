@@ -13,9 +13,13 @@ import os
 import threading
 import time
 import uuid
+from http.client import OK
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Event
 from typing import NamedTuple
+
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -40,16 +44,27 @@ logger = logging.getLogger('zato.test.pubsub_push.receiver')
 _Mode_Accept     = 'accept'
 _Mode_Reject_503 = 'reject_503'
 _Mode_Hang       = 'hang'
+_Mode_Gate       = 'gate'
 
 # How long the delivered file count has to stay unchanged before receivers count as quiet
 # and for how long we keep observing them at most.
 _Quiet_Settle_Time = 1.0
 _Quiet_Timeout     = 15.0
 
+# The address that a receiver listens on unless it is given another one
+Default_Host = '127.0.0.1'
+
 # The headers that identify each copy of a pushed message, and the file in which each request is recorded.
 _Header_Msg_ID           = 'X-Zato-Msg-ID'
 _Header_Delivery_Attempt = 'X-Zato-Delivery-Attempt'
+
+# The key of the ID of a message in each envelope of a push of several messages
+_Envelope_Msg_ID = 'msg_id'
 _Request_Records_File    = 'requests.jsonl'
+
+# The number of digits of the arrival time that opens the name of each delivered message file,
+# so that the order of the names is the order in which the messages arrived.
+_File_Name_Time_Width = 20
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -71,6 +86,9 @@ class ReceiverBehavior:
         self.reject_count:'int' = 0
         self.auto_recover_after:'int' = 0
         self.rejected_bodies:'anylist' = []
+        self.request_arrived = Event()
+        self.gate_released = Event()
+        self.response_sent = Event()
         self._lock = threading.Lock()
 
 # ################################################################################################################################
@@ -115,6 +133,18 @@ class ReceiverBehavior:
 
 # ################################################################################################################################
 
+    def set_gate(self) -> 'None':
+        """ Switches to gate mode, in which the next request is held until the gate is released
+        and every request after it is accepted.
+        """
+        with self._lock:
+            self.mode = _Mode_Gate
+            self.request_arrived.clear()
+            self.gate_released.clear()
+            self.response_sent.clear()
+
+# ################################################################################################################################
+
     def evaluate(self, body:'bytes') -> 'EvaluationResult':
         """ Returns an EvaluationResult for the current request.
         """
@@ -135,8 +165,22 @@ class ReceiverBehavior:
                 out = EvaluationResult(status_code=503, should_persist=False)
                 return out
 
-            # .. mode is hang - capture the delay while under lock ..
+            is_gated = self.mode == _Mode_Gate
+
+            # .. only the first request is held, which is why the mode reverts before the gate opens ..
+            if is_gated:
+                self.mode = _Mode_Accept
+
+            # .. otherwise, mode is hang - capture the delay while under lock ..
             delay = self.hang_seconds
+
+        # .. a held request waits outside the lock until the gate is released ..
+        if is_gated:
+            self.request_arrived.set()
+            _ = self.gate_released.wait()
+
+            out = EvaluationResult(status_code=200, should_persist=True)
+            return out
 
         # .. sleep outside the lock so other threads are not blocked ..
         time.sleep(delay)
@@ -147,8 +191,8 @@ class ReceiverBehavior:
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _WebhookHTTPServer(HTTPServer):
-    """ HTTPServer subclass that carries the behavior, output directory, and delivery event.
+class _WebhookHTTPServer(ClientDisconnectServer, HTTPServer):
+    """ HTTPServer subclass that stores the behavior, output directory, and delivery event.
     """
 
     def __init__(self, address:'tuple[str, int]', handler:'type', behavior:'ReceiverBehavior',
@@ -177,7 +221,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def _record_request(self, status_code:'int') -> 'None':
         """ Appends the identifier, the attempt number and the time of one request to the request records.
-        Requests that are not pub/sub deliveries carry neither header.
+        Requests that are not pub/sub deliveries have neither header.
         """
         msg_id = self.headers.get(_Header_Msg_ID)
         if msg_id is None:
@@ -213,13 +257,13 @@ class _RequestHandler(BaseHTTPRequestHandler):
         content_length = int(content_length_header)
         body = self.rfile.read(content_length)
 
-        logger.info('Received POST %s (%d bytes)', self.path, content_length)
+        logger.debug('Received POST %s (%d bytes)', self.path, content_length)
 
         # .. evaluate the behavior ..
         behavior = self.server.behavior
         result = behavior.evaluate(body)
 
-        logger.info('Evaluated -> status_code=%d, should_persist=%s', result.status_code, result.should_persist)
+        logger.debug('Evaluated -> status_code=%d, should_persist=%s', result.status_code, result.should_persist)
 
         # .. record the request, by which a test accounts for each repeated copy of a message ..
         self._record_request(result.status_code)
@@ -229,7 +273,8 @@ class _RequestHandler(BaseHTTPRequestHandler):
             output_directory = self.server.output_directory
             unique_id = uuid.uuid4()
             hex_string = unique_id.hex
-            file_name = f'{hex_string}.json'
+            arrival_time = time.monotonic_ns()
+            file_name = f'{arrival_time:0{_File_Name_Time_Width}d}-{hex_string}.json'
             file_path = os.path.join(output_directory, file_name)
 
             # Write to a temporary name first and rename atomically - readers polling
@@ -242,16 +287,33 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
             os.rename(temporary_path, file_path)
 
-            logger.info('Persisted payload to %s', file_path)
+            logger.debug('Persisted payload to %s', file_path)
 
             # .. signal that a delivery arrived ..
             delivery_event = self.server.delivery_event
             _ = delivery_event.set()
 
-        # .. send the response.
+        # .. an accepted push of several messages, a JSON list of their envelopes, is answered with the IDs of all of them ..
+        if result.status_code == OK and body.startswith(b'['):
+            envelopes = json.loads(body)
+            accepted = [envelope[_Envelope_Msg_ID] for envelope in envelopes]
+            response_body = json.dumps(accepted).encode('utf8')
+            content_type = 'application/json'
+
+        # .. while any other request is answered with no body ..
+        else:
+            response_body = b''
+            content_type = 'text/plain'
+
+        # .. send the response ..
         self.send_response(result.status_code)
-        self.send_header('Content-Type', 'text/plain')
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(response_body)))
         self.end_headers()
+        _ = self.wfile.write(response_body)
+
+        # .. and signal that it was written to the connection.
+        behavior.response_sent.set()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -260,7 +322,8 @@ class WebhookReceiver:
     """ An HTTP receiver that runs in a background thread.
     """
 
-    def __init__(self, port:'int', output_directory:'str', expected_path:'str'='') -> 'None':
+    def __init__(self, port:'int', output_directory:'str', expected_path:'str'='', host:'str'=Default_Host) -> 'None':
+        self.host = host
         self.port = port
         self.output_directory = output_directory
         self.expected_path = expected_path
@@ -276,12 +339,13 @@ class WebhookReceiver:
         """
         os.makedirs(self.output_directory, exist_ok=True)
 
-        address = ('127.0.0.1', self.port)
+        address = (self.host, self.port)
         server = _WebhookHTTPServer(address, _RequestHandler, self.behavior, self.output_directory, self._delivery_event)
 
         self._server = server
 
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        # A receiver that is stopped and started again runs under the same thread name as before
+        thread = threading.Thread(target=server.serve_forever, name=f'receiver-{self.port}', daemon=True)
         thread.start()
         self._thread = thread
 
@@ -311,7 +375,7 @@ class WebhookReceiver:
 # ################################################################################################################################
 
     def get_delivered_messages(self) -> 'anydict_list':
-        """ Returns all delivered message payloads from disk, sorted by file creation order.
+        """ Returns all delivered message payloads from disk, in the order of their arrival.
         """
         out:'anydict_list' = []
 

@@ -236,7 +236,7 @@ class TestSecurityDeletePubSubCleanup:
 # ################################################################################################################################
 
     def test_06_pattern_matcher_cleaned(self, zato_server:'any_') -> 'None':
-        """ GAP 24: The pattern matcher no longer holds permissions for the deleted username.
+        """ GAP 24: The pattern matcher no longer has permissions for the deleted username.
         Verified by confirming that publishing with a new user to the same topic pattern
         works (old permissions don't interfere) and the old username has no access.
         """

@@ -57,7 +57,7 @@ Routing_Scratch_Fields = (
     Field_Routing_Service,
 )
 
-# The fields that carry a unit select, each with its units
+# The fields that have a unit select, each with its units
 size_unit_fields = {
     _consumer.Field_Max_Message_Size: Size_Units,
 }
@@ -149,7 +149,7 @@ def copy_service_choices(form:'any_') -> 'None':
 # ################################################################################################################################
 
 def parse_routing(value:'str') -> 'anylist':
-    """ The routing rules as a list, out of the JSON text a form or a listing carries.
+    """ The routing rules as a list, out of the JSON text a form or a listing contains.
     """
     if not value:
         return []
@@ -211,7 +211,7 @@ def get_consumer_fields(params:'any_', prefix:'str'='') -> 'stranydict':
 # ################################################################################################################################
 
 def fill_row(item:'any_') -> 'None':
-    """ Fills in the consumer's fields a listed channel does not carry with their defaults
+    """ Fills in the consumer's fields a listed channel does not have with their defaults
     and turns each stored number into a count and a unit, in place.
     """
     for name, default in _consumer.Defaults.items():

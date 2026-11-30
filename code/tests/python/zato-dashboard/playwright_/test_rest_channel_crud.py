@@ -380,7 +380,7 @@ class TestRESTChannelCRUD:
 # ################################################################################################################################
 
     def test_get_channel_id_matches_row(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
-        """ Creates a channel and verifies the ID cell matches what the edit dialog carries.
+        """ Creates a channel and verifies the ID cell matches what the edit dialog shows.
         """
 
         page = logged_in_page
@@ -396,7 +396,7 @@ class TestRESTChannelCRUD:
         row_channel_id = get_channel_id(page, channel_name)
         assert row_channel_id == channel_id, f'Expected channel ID "{channel_id}", got: "{row_channel_id}"'
 
-        # .. and the edit dialog carries the same ID.
+        # .. and the edit dialog shows the same ID.
         open_edit_dialog(page, channel_id)
 
         dialog_id = page.input_value('#id_edit-id')

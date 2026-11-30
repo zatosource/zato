@@ -15,6 +15,7 @@ from sqlalchemy import and_, exists, select
 # Zato
 from zato.common.api import PubSub
 from zato.common.pubsub.sql.core import SQLBackendCore
+from zato.common.pubsub.sql.pull import message_payload
 from zato.common.pubsub.sql.schema import delivery_table, message_retry_columns, message_table
 
 # ################################################################################################################################
@@ -38,6 +39,9 @@ _default_page_size = PubSub.Message.Default_Max_Messages
 # The cursor value meaning "start from the beginning" - or from the end when browsing in reverse.
 _cursor_start = '-'
 
+# The cursor value meaning that the walk is complete.
+_cursor_end = ''
+
 # The message columns every browse entry consumes.
 _browse_columns = [
     message_table.c.id,
@@ -57,10 +61,11 @@ _browse_columns = [
 ]
 _browse_columns.extend(message_retry_columns)
 
-# The additional columns read only when the entry carries the full payload.
+# The additional columns read only when the entry includes the full payload.
 _browse_payload_columns = [
-    message_table.c.payload,
+    message_payload,
     message_table.c.payload_encrypted,
+    message_table.c.payload_base64,
     message_table.c.data_class,
 ]
 
@@ -103,6 +108,12 @@ class SQLBrowseAPI(SQLBackendCore):
         Returns (messages, next_cursor) for cursor-based pagination.
         When reverse=True, returns newest messages first.
         """
+        # The messages of a pair that the subscription list no longer configures are withheld until its rows are removed ..
+        if self.subscription_list.withholds_pair(sub_key, topic_name.lower()):
+            out = ([], _cursor_end)
+            return out
+
+        # .. and the others are read by the handler of their state.
         handler_name = _browse_state_handlers[state]
         handler = getattr(self, handler_name)
         out = handler(topic_name, sub_key, cursor, page_size, needs_data, reverse)
@@ -246,8 +257,8 @@ class SQLBrowseAPI(SQLBackendCore):
             delivery_table.c.topic_name == topic_name,
         ))
 
-        # The delivery rows are ordered by their own message column, which the index of subscriber queues holds in order,
-        # whereas ordering by the joined message identifier makes SQLite sort the whole queue for each page.
+        # The delivery rows are ordered by their own message column, which the index of subscriber queues keeps in order,
+        # whereas ordering by the joined message identifier makes the database sort the whole queue for each page.
         query = self._apply_cursor_and_order(query, delivery_table.c.message_id, cursor, reverse)
         query = query.limit(page_size)
 

@@ -218,7 +218,7 @@ class APIKeyHeaderInvariantTestCase(unittest.TestCase):
 
 class MemberRemovedFromGroupTestCase(unittest.TestCase):
     """ Tests that removing a definition from one of a channel's groups affects that group alone,
-    and that the definition stops authenticating only when no group of the channel holds it anymore.
+    and that the definition stops authenticating only when no group of the channel includes it anymore.
     """
 
 # ################################################################################################################################
@@ -331,7 +331,7 @@ class MemberRemovedFromGroupTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_group_unassigned_keeps_member_of_another_group(self) -> 'None':
-        """ Unassigning one group from the channel leaves a definition the other group holds authenticating.
+        """ Unassigning one group from the channel leaves a definition the other group includes authenticating.
         """
         ctx = self._make_apikey_ctx([_group_id, _group_id2])
 

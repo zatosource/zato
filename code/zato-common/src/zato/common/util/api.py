@@ -60,8 +60,9 @@ from dateutil.parser import parse as dt_parse
 
 # gevent
 from gevent import sleep as gevent_sleep, spawn, Timeout
-from gevent.greenlet import Greenlet
-from gevent.hub import Hub
+
+# greenlet
+from greenlet import greenlet as GreenletBase
 
 # OpenSSL
 from OpenSSL import crypto
@@ -70,11 +71,7 @@ from OpenSSL import crypto
 import pytz
 
 # SQLAlchemy
-import sqlalchemy as sa
 from sqlalchemy import orm
-
-# Texttable
-from texttable import Texttable
 
 # requests
 import requests
@@ -83,9 +80,9 @@ import requests
 import yaml
 
 # Zato
-from zato.common.api import CHANNEL, CLI_ARG_SEP, DATA_FORMAT, engine_def, engine_def_sqlite, \
-     engine_display_name, MISC, Secret_Shadow, TRACE1, zato_no_op_marker
-from zato.common.broker_message import HOT_DEPLOY, SERVICE
+from zato.common.api import CHANNEL, CLI_ARG_SEP, DATA_FORMAT, engine_display_name, MISC, Secret_Shadow, TRACE1, \
+     zato_no_op_marker
+from zato.common.broker_message import SERVICE
 from zato.common.const import SECRETS, ServiceConst
 from zato.common.crypto.api import CryptoManager
 from zato.common.ext.configobj_ import ConfigObj
@@ -109,7 +106,7 @@ if 0:
     from importlib.machinery import ModuleSpec
     from typing import Iterable as iterable
     from zato.client import ZatoClient
-    from zato.common.typing_ import any_, anydict, anylist, anytuple, byteslist, callable_, intnone, strbytes, strdict, \
+    from zato.common.typing_ import any_, anydict, anytuple, byteslist, callable_, intnone, strbytes, strdict, \
         stranydict, strlist, strlistnone, strnone, strset, strtuple
     anytuple = anytuple
     callable_ = callable_
@@ -282,13 +279,17 @@ def object_attrs(_object:'any_', ignore_double_underscore:'bool', to_avoid_list:
 
 # ################################################################################################################################
 
-def pluralize(count:'int', singular:'str') -> 'str':
+def pluralize(count:'int', singular:'str', plural:'strnone'=None) -> 'str':
     """ Returns the count with the correctly pluralized noun, e.g. 1 rule, 45 rules.
+    A noun whose plural is not formed by adding "s", e.g. 1 entry, 2 entries, is given its plural explicitly.
     """
+    if plural is None:
+        plural = f'{singular}s'
+
     if count == 1:
         out = f'{count} {singular}'
     else:
-        out = f'{count} {singular}s'
+        out = f'{count} {plural}'
 
     return out
 
@@ -936,7 +937,7 @@ def get_threads_traceback(pid:'int') -> 'strdict':
 
     for thread_id, frame in sys._current_frames().items():
         key = '{}:{}'.format(pid, id_name.get(thread_id, '(No name)'))
-        result[key] = get_stack(frame, True)
+        result[key] = get_stack(frame)
 
     return result
 
@@ -944,38 +945,42 @@ def get_threads_traceback(pid:'int') -> 'strdict':
 
 def get_greenlets_traceback(pid:'int') -> 'strdict':
     result:'strdict' = {}
+    # Every kind of greenlet is included - the hub, those of gevent and the raw ones of the inbound connections.
+    # The type is checked rather than the instance, because isinstance reads the class through a weak proxy
+    # and raises ReferenceError for a proxy whose object no longer exists.
     for item in gc.get_objects():
-        if not isinstance(item, (Greenlet, Hub)):
+        if not issubclass(type(item), GreenletBase):
             continue
         if not item:
             continue
 
         key = '{}:{}'.format(pid, repr(item))
-        result[key] = ''.join(get_stack(item.gr_frame, True))
+        result[key] = get_stack(item.gr_frame)
 
     return result
 
 # ################################################################################################################################
 
 def dump_stacks(*ignored:'any_') -> 'None':
+    """ Logs the stack of each thread and each greenlet of this process, without their local variables, since the dump
+    runs in a signal handler that keeps the GIL and the hub of the process until it completes.
+    """
     pid = os.getpid()
-
-    table = Texttable()
-    _ = table.set_cols_width([30, 90])
-    _ = table.set_cols_dtype(['t', 't'])
-
-    rows:'anylist' = [['Proc:Thread/Greenlet', 'Traceback']]
 
     threads_traceback = get_threads_traceback(pid)
     greenlets_traceback = get_greenlets_traceback(pid)
 
-    rows.extend(sorted(threads_traceback.items()))
-    rows.extend(sorted(greenlets_traceback.items()))
+    # Each thread and greenlet is a heading followed by its stack ..
+    lines:'strlist' = []
 
-    _ = table.add_rows(rows)
+    for tracebacks in (threads_traceback, greenlets_traceback):
+        for key, stack in sorted(tracebacks.items()):
+            lines.append(f'== {key}')
+            lines.append(stack)
 
-    table_text = table.draw()
-    logger.info('\n%s', table_text)
+    # .. and the whole dump is one entry of the log.
+    dump_text = '\n'.join(lines)
+    logger.info('Stacks of threads and greenlets\n%s', dump_text)
 
 # ################################################################################################################################
 
@@ -1155,11 +1160,6 @@ class StaticConfig(Bunch):
 
 # ################################################################################################################################
 
-def get_engine(args:'any_') -> 'any_':
-    return sa.create_engine(get_engine_url(args))
-
-# ################################################################################################################################
-
 def get_session(engine:'any_') -> 'any_':
     session = orm.sessionmaker() # noqa
     session.configure(bind=engine)
@@ -1167,33 +1167,18 @@ def get_session(engine:'any_') -> 'any_':
 
 # ################################################################################################################################
 
-def get_odb_session_from_server_config(config:'any_') -> 'any_':
-
-    engine_args = Bunch()
-    engine_args.engine = config.odb.engine
-    engine_args.sqlite_path = config.odb.db_name
-
-    return get_session(get_engine(engine_args))
-
-# ################################################################################################################################
-
-def get_odb_session_from_component_dir(component_dir:'str', config_file:'str', CryptoManagerClass:'any_') -> 'any_':
-
-    repo_dir = get_repo_dir_from_component_dir(component_dir)
-    cm = CryptoManagerClass.from_repo_dir(None, repo_dir, None)
-    secrets_conf = get_config(repo_dir, 'secrets.conf', needs_user_config=False)
-    config = get_config(repo_dir, config_file, crypto_manager=cm, secrets_conf=secrets_conf)
-
-    return get_odb_session_from_server_config(config)
-
-# ################################################################################################################################
-
-def get_odb_session_from_server_dir(server_dir:'str') -> 'any_':
+def get_odb_session() -> 'any_':
+    """ Returns a session of the configuration database, which resides in the Zato database
+    that the Zato_Database_* variables select.
+    """
 
     # Zato
-    from zato.common.crypto.api import ServerCryptoManager
+    from zato.common.db_env.database import new_odb_engine
 
-    return get_odb_session_from_component_dir(server_dir, 'server.conf', ServerCryptoManager)
+    engine = new_odb_engine()
+
+    out = get_session(engine)
+    return out
 
 # ################################################################################################################################
 
@@ -1206,7 +1191,7 @@ def get_server_client_auth(
     ) -> 'any_':
     """ Returns credentials to authenticate with against Zato's own invocation channels.
     """
-    session = get_odb_session_from_server_config(config)
+    session = get_odb_session()
 
     with closing(session) as session:
 
@@ -1249,7 +1234,8 @@ def get_client_from_server_conf(
 
     # .. make sure the server is available ..
     if require_server:
-        wait_for_zato_ping(client.address, initial_wait_time)
+        if not wait_for_zato_ping(client.address, initial_wait_time):
+            raise Exception(f'Server at {client.address} could not be reached')
 
     # .. return the client to our caller now.
     return client
@@ -1258,44 +1244,6 @@ def get_client_from_server_conf(
 
 def get_repo_dir_from_component_dir(component_dir:'str') -> 'str':
     return os.path.join(os.path.abspath(os.path.join(component_dir)), 'config', 'repo')
-
-# ################################################################################################################################
-
-def get_engine_url(args:'any_') -> 'str':
-    attrs = {}
-    has_get = getattr(args, 'get', False)
-
-    names = ('engine', 'username', 'password', 'host', 'port', 'db_name', 'sqlite_path')
-
-    for name in names:
-        if has_get:
-            attrs[name] = args.get(name, '')
-        else:
-            attrs[name] = getattr(args, name, '')
-
-    is_sqlite = attrs['engine'] == 'sqlite'
-
-    # An SQLite path may arrive under either of the two names
-    if is_sqlite:
-        db_name = attrs.get('db_name')
-        sqlite_path = attrs.get('sqlite_path')
-
-        if db_name:
-            attrs['sqlite_path'] = db_name
-
-        if sqlite_path:
-            attrs['db_name'] = sqlite_path
-
-    # Pick the URL template for the engine ..
-    if is_sqlite:
-        template = engine_def_sqlite
-
-    # .. anything else uses the standard host:port template.
-    else:
-        template = engine_def
-
-    out = template.format(**attrs)
-    return out
 
 # ################################################################################################################################
 
@@ -1366,20 +1314,41 @@ def invoke_startup_services(
 
 # ################################################################################################################################
 
+def _run_spawned(callable:'callable_', args:'anytuple', kwargs:'anydict', state:'anydict') -> 'any_':
+    """ Runs the callable of spawn_greenlet and keeps the exception it raises while spawn_greenlet waits for it,
+    so that the exception reaches the caller of spawn_greenlet rather than the error report of the gevent hub.
+    An exception raised after spawn_greenlet stopped waiting is logged, since no caller receives it.
+    """
+    try:
+        return callable(*args, **kwargs)
+    except Exception:
+        if state['is_waiting']:
+            state['exc_info'] = sys.exc_info()
+        else:
+            logger.error('Greenlet of `%s` failed after its caller stopped waiting -> %s', callable, format_exc())
+
+# ################################################################################################################################
+
 def spawn_greenlet(callable:'callable_', *args:'any_', **kwargs:'any_') -> 'any_':
     """ Spawns a new greenlet and waits up to timeout seconds for its response. It is expected that the response never arrives
     because if it does, it means that there were some errors.
     """
     try:
         timeout = kwargs.pop('timeout', 0.2)
-        g = spawn(callable, *args, **kwargs)
+        state:'anydict' = {'is_waiting': True, 'exc_info': None}
+
+        g = spawn(_run_spawned, callable, args, kwargs, state)
         gevent_sleep(0)
         g.join(timeout)
 
-        if g.exception:
-            exc_info = cast_('anytuple', g.exc_info)
+        # From now on, an exception of the greenlet is logged by the greenlet itself ..
+        state['is_waiting'] = False
+
+        # .. while one that it raised already goes to the caller.
+        if state['exc_info']:
+            exc_info = cast_('anytuple', state['exc_info'])
             _, value, traceback = exc_info
-            exception = Exception(value, str(g.exception))
+            exception = Exception(value, str(value))
             raise exception.with_traceback(traceback)
 
     except Timeout:
@@ -1705,100 +1674,52 @@ def get_demo_extra_py_fs_locations(base_dir:'str') -> '_DemoExtraPyFsLocations':
 # ################################################################################################################################
 
 def find_internal_modules(root:'ModuleType') -> 'strlist':
-    """ Recursively finds all Python modules within the directory structure of the
-    given root module, including the root module itself. Modules are identified as .py files or subdirectories with __init__.py.
+    """ Returns the names of a package and of all the modules and packages under each of its directories,
+    including the directories that linked repositories add to it.
     """
     found_module_paths:'strset' = set()
 
-    # Ensure root is a module and has a name
-    if not hasattr(root, '__name__'):
-        # This is highly unlikely for a valid ModuleType object
-        return []
-
     root_module_name = root.__name__
-    found_module_paths.add(root_module_name) # Add the root module itself
+    found_module_paths.add(root_module_name)
 
-    # For finding submodules, root must be a package (have __path__)
-    # and its path must correspond to a directory on the filesystem.
-    if not hasattr(root, '__path__') or not root.__path__:
-        # Root is not a package (e.g., a single .py file module) or its __path__ is empty.
-        # No submodules to find through filesystem scan.
-        return sorted(found_module_paths)
+    for root_package_dir in root.__path__:
 
-    # Use the first path in __path__. For namespace packages, __path__ can have multiple entries.
-    # This function will only search the first one. For standard packages, there's usually one entry.
-    root_package_dir = root.__path__[0]
+        for dir_path, dir_names, file_names in os.walk(root_package_dir):
 
-    # Ensure the path is an actual directory on the filesystem.
-    if not os.path.isdir(root_package_dir):
-        # Path might be part of a zip archive or other non-standard location not scannable by os.walk.
-        return sorted(found_module_paths)
+            # Hidden directories and bytecode caches hold no modules, so the walk does not enter them ..
+            module_dir_names:'strlist' = []
 
-    # root_module_name is already defined and added
+            for dir_name in dir_names:
+                if not dir_name.startswith('.'):
+                    if dir_name != '__pycache__':
+                        module_dir_names.append(dir_name)
 
-    for dir_path, dir_names, file_names in os.walk(root_package_dir):
-        # Modify dir_names in-place to exclude common non-module directories (e.g., .git, __pycache__)
-        # This prevents os.walk from traversing into them, optimizing the walk.
-        dir_names[:] = [d for d in dir_names if not d.startswith('.') and d != '__pycache__']
+            dir_names[:] = module_dir_names
 
-        for file_name in file_names:
-            if file_name.endswith('.py'):
-                full_file_path = os.path.join(dir_path, file_name)
+            # .. and each Python file is a module, or a package if it is the __init__.py of a directory.
+            for file_name in file_names:
+                if file_name.endswith('.py'):
+                    full_file_path = os.path.join(dir_path, file_name)
+                    relative_file_path = os.path.relpath(full_file_path, root_package_dir)
 
-                # Calculate path relative to the root package directory
-                # e.g., 'sub_pkg/my_module.py' or 'sub_pkg/__init__.py' or 'top_level_module.py'
-                relative_file_path = os.path.relpath(full_file_path, root_package_dir)
-
-                # If relative_file_path is '__init__.py', it means this is the __init__.py
-                # of the root_package_dir itself. The root module is already added,
-                # so we skip processing this file further as a submodule.
-                if relative_file_path == '__init__.py':
-                    continue
-
-                # Convert file path to module suffix parts
-                # e.g., 'sub_pkg/my_module.py' -> ['sub_pkg', 'my_module']
-                # e.g., 'sub_pkg/__init__.py' -> ['sub_pkg'] (after processing __init__.py)
-                module_suffix_parts = relative_file_path.split(os.sep)
-
-                if module_suffix_parts[-1] == '__init__.py':
-                    _ = module_suffix_parts.pop()  # Represents the package name from its __init__.py
-                    if not module_suffix_parts:
-                        # This safeguard covers an unlikely scenario where an __init__.py path
-                        # might lead to empty parts after pop (e.g., if separators were unusual).
-                        # Given the `relative_file_path == '__init__.py'` check above,
-                        # this path should normally only be hit for sub-package __init__.py files,
-                        # meaning module_suffix_parts should not be empty here.
+                    # The root package itself is already on the list
+                    if relative_file_path == '__init__.py':
                         continue
-                else:
-                    # For regular .py files, remove the '.py' extension
-                    module_suffix_parts[-1] = module_suffix_parts[-1][:-3]
 
-                module_suffix = '.'.join(module_suffix_parts)
-                full_module_path = f'{root_module_name}.{module_suffix}'
-                found_module_paths.add(full_module_path)
+                    module_suffix_parts = relative_file_path.split(os.sep)
+                    last_part = module_suffix_parts.pop()
 
-    return sorted(found_module_paths)
+                    # A module is named after its file, and a package after its directory
+                    if last_part != '__init__.py':
+                        module_name = last_part[:-3]
+                        module_suffix_parts.append(module_name)
 
-# ################################################################################################################################
+                    module_suffix = '.'.join(module_suffix_parts)
+                    full_module_path = f'{root_module_name}.{module_suffix}'
+                    found_module_paths.add(full_module_path)
 
-def publish_file(config_dispatcher:'any_', cid:'str', file_path:'str') -> 'stranydict':
-    """ Publish a file's content to the broker for hot-deployment.
-    """
-
-    with open_r(file_path) as f:
-        event_data = f.read()
-
-    msg = {
-        'cid': cid,
-        'event_type': 'file_ready',
-        'action': HOT_DEPLOY.CREATE_SERVICE.value,
-        'payload_name': file_path,
-        'payload': event_data,
-        'timestamp': utcnow().isoformat(),
-    }
-
-    config_dispatcher.publish(msg)
-    return msg
+    out = sorted(found_module_paths)
+    return out
 
 # ################################################################################################################################
 

@@ -108,7 +108,7 @@ def get_spec(server:'ParallelServer', fields:'anydict') -> 'anydictnone':
     spec, channel_map = spec_cache.get(server)
 
     # .. while the rule engine part is built fresh from its database on every request -
-    # a spec fetch is a cold path, so the document is always exactly what the database holds ..
+    # a spec fetch is a cold path, so the document is always exactly what the database stores ..
     spec, channel_map = merge_rule_engine_spec(server, spec, channel_map)
 
     # .. admin callers receive the complete document ..

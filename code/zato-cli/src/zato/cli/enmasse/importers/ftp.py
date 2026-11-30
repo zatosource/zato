@@ -55,10 +55,10 @@ class FTPImporter(GenericConnectionImporter):
     connection_secret_keys    = ['password', 'secret']
     connection_required_attrs = ['name', 'host']
 
-    # FTP connections may carry file transfer schedules.
+    # FTP connections may have file transfer schedules.
     supports_schedules = True
 
-    # FTP connections carry file transfer alert settings of their own.
+    # FTP connections have file transfer alert settings of their own.
     alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_FTP]
 
 # ################################################################################################################################

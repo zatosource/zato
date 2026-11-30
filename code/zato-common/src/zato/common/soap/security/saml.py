@@ -184,7 +184,7 @@ def sign_assertion(
     digest_method = etree.SubElement(reference, qname(NS.DS, 'DigestMethod'))
     digest_method.set('Algorithm', Algorithm.SHA256)
 
-    # The assertion carries no signature yet, so this is already the enveloped digest.
+    # The assertion has no signature yet, so this is already the enveloped digest.
     digest_value = etree.SubElement(reference, qname(NS.DS, 'DigestValue'))
     digest_value.text = digest_element(assertion)
 
@@ -294,7 +294,7 @@ def verify_assertion(assertion:'any_', keystore:'Keystore') -> 'any_':
 
 def _check_conditions_window(conditions:'any_', skew_seconds:'int') -> 'None':
     """ Checks that an assertion's Conditions put the message inside the validity window the
-    issuer set. Both bounds are written on the emitting side, so an assertion that carries
+    issuer set. Both bounds are written on the emitting side, so an assertion that has
     neither is either not from this implementation or has had them stripped.
     """
     not_before_text = conditions.get('NotBefore')
@@ -335,7 +335,7 @@ def _check_audience(conditions:'any_', expected_audience:'strnone') -> 'None':
     restrictions = conditions.findall(qname(NS.SAML2, 'AudienceRestriction'))
 
     if not restrictions:
-        raise SOAPSecurityException('Assertion carries no AudienceRestriction')
+        raise SOAPSecurityException('Assertion has no AudienceRestriction')
 
     # SAML Core reads several restrictions as an intersection, so the expected audience has to
     # appear in every one of them for the assertion to be addressed to us.
@@ -372,7 +372,7 @@ def _check_confirmation_method(assertion:'any_') -> 'None':
         if confirmation.get('Method') == Confirmation_Sender_Vouches:
             return
 
-    raise SOAPSecurityException(f'Assertion carries no `{Confirmation_Sender_Vouches}` SubjectConfirmation')
+    raise SOAPSecurityException(f'Assertion has no `{Confirmation_Sender_Vouches}` SubjectConfirmation')
 
 # ################################################################################################################################
 

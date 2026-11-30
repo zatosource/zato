@@ -107,7 +107,7 @@ class TestPubSubAuditToggle:
 
         close_dialog_via_jquery(page, 'create-div')
 
-        # .. and a topic created with the default carries it into the edit dialog.
+        # .. and a topic created with the default keeps it in the edit dialog.
         topic = create_topic(page, base_url, _Test_Name_Prefix, 'defaults')
         _open_edit_dialog(page, base_url, topic['name'])
 

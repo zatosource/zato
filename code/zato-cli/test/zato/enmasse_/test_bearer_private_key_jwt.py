@@ -22,7 +22,7 @@ sys.path.insert(0, _this_directory)
 import yaml  # noqa: E402
 
 # Zato
-from env_helper import create_environment, delete_environment  # noqa: E402
+from zato.common.test.enmasse_.env_helper import create_environment, delete_environment  # noqa: E402
 from zato.cli.enmasse.client import get_session_from_server_dir  # noqa: E402
 from zato.cli.enmasse.util.secrets import decrypt_secret, is_encrypted, load_opaque  # noqa: E402
 from zato.common.odb.model import OAuth  # noqa: E402
@@ -35,7 +35,7 @@ from zato.common.util.open_ import open_w  # noqa: E402
 # ################################################################################################################################
 
 if 0:
-    from env_helper import TestEnvironment
+    from zato.common.test.enmasse_.env_helper import TestEnvironment
     TestEnvironment = TestEnvironment
 
 # ################################################################################################################################
@@ -83,7 +83,7 @@ outgoing_rest:
 # ################################################################################################################################
 
 class EnmasseBearerPrivateKeyJWTTestCase(TestCase):
-    """ Runs against a throwaway quickstart environment with its own embedded ODB,
+    """ Runs against a throwaway quickstart environment with a PostgreSQL database of its own,
     created in setUpClass and deleted in tearDownClass - no pre-existing environment is ever used.
     """
 
@@ -116,6 +116,9 @@ class EnmasseBearerPrivateKeyJWTTestCase(TestCase):
         # No server is running in the throwaway environment, so no config reload is possible
         enmasse_env = os.environ.copy()
         enmasse_env['Zato_Needs_Config_Reload'] = 'False'
+
+        # The test sets the private key variable for each import itself, so the value that the suite sets is not inherited
+        _ = enmasse_env.pop(Env_Var_Private_Key, None)
 
         if env:
             enmasse_env.update(env)

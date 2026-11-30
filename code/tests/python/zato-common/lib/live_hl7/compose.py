@@ -9,6 +9,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import subprocess
+from functools import cache
+
+# Zato
+from zato.common.test.reservation import hold_run_name, is_run_name_live
 
 # Live containers
 from live_containers.docker import has_docker
@@ -23,9 +27,13 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Each stack has a network of its own, so that its db is the only db its services see - this one is joined on top of it,
-# by the few services one system reaches in another by name
-Network_Name = 'zato-hl7-live'
+# Each stack has a network of its own, so that its db is the only db its services see - the network of this prefix
+# is joined on top of it, by the few services one system reaches in another by name. Every process of one run of make
+# shares one such network.
+Network_Prefix = 'zato-hl7-live'
+
+# The placeholder that the compose files interpolate with the name of that network
+Network_Variable = 'HL7_LIVE_NETWORK'
 
 # The entry containers use to reach services on the host
 Host_Gateway = 'host.docker.internal'
@@ -36,13 +44,51 @@ has_docker = has_docker
 # ################################################################################################################################
 # ################################################################################################################################
 
-def ensure_network() -> 'None':
+@cache
+def get_network_name() -> 'str':
+    """ Returns the name of the shared network of the run of make that this process belongs to.
+    """
+    out = hold_run_name(Network_Prefix)
+    return out
+
+# ################################################################################################################################
+
+def remove_network(name:'str') -> 'None':
+    """ Removes a shared network, which Docker does only when no container is attached to it.
+    """
+    _ = subprocess.run(['docker', 'network', 'rm', name], capture_output=True, check=False)
+
+# ################################################################################################################################
+
+def _remove_stale_networks(name:'str') -> 'None':
+    """ Removes the shared networks of the runs that no process uses any longer, other than the network of the name.
+    """
+    name_filter = f'name=^{Network_Prefix}-'
+    command = ['docker', 'network', 'ls', '--format', '{{.Name}}', '--filter', name_filter]
+
+    output = subprocess.check_output(command, text=True)
+
+    for network_name in output.split():
+
+        if network_name == name:
+            continue
+
+        if is_run_name_live(network_name):
+            continue
+
+        remove_network(network_name)
+
+# ################################################################################################################################
+
+def ensure_network(name:'str') -> 'None':
     """ Creates the shared network unless it exists.
     """
-    inspect = subprocess.run(['docker', 'network', 'inspect', Network_Name], capture_output=True, check=False)
+    _remove_stale_networks(name)
+
+    inspect = subprocess.run(['docker', 'network', 'inspect', name], capture_output=True, check=False)
 
     if inspect.returncode != 0:
-        _ = subprocess.run(['docker', 'network', 'create', Network_Name], capture_output=True, check=True)
+        _ = subprocess.run(['docker', 'network', 'create', name], capture_output=True, check=True)
 
 # ################################################################################################################################
 
@@ -74,10 +120,11 @@ class ComposeStack:
     """ One docker compose project - a system's containers, started and stopped together.
     """
 
-    def __init__(self, project_name:'str', compose_path:'str', environment:'strstrdict') -> 'None':
+    def __init__(self, project_name:'str', compose_path:'str', environment:'strstrdict', network_name:'str') -> 'None':
         self.project_name = project_name
         self.compose_path = compose_path
         self.environment = environment
+        self.network_name = network_name
 
 # ################################################################################################################################
 
@@ -94,6 +141,7 @@ class ComposeStack:
         """
         out = dict(os.environ)
         out.update(self.environment)
+        out[Network_Variable] = self.network_name
 
         return out
 
@@ -117,7 +165,7 @@ class ComposeStack:
     def start(self) -> 'None':
         """ Pulls what is missing and starts every service, waiting for none of them.
         """
-        ensure_network()
+        ensure_network(self.network_name)
 
         command = self._command('up', '-d')
         _ = self._run(command, check=True)
@@ -125,10 +173,13 @@ class ComposeStack:
 # ################################################################################################################################
 
     def stop(self) -> 'None':
-        """ Removes the containers, their volumes and anything left over from an earlier run.
+        """ Removes the containers, their volumes and anything left over from an earlier run, and the shared network
+        once no other stack of the run is attached to it.
         """
         command = self._command('down', '-v', '--remove-orphans')
         _ = self._run(command, check=False)
+
+        remove_network(self.network_name)
 
 # ################################################################################################################################
 

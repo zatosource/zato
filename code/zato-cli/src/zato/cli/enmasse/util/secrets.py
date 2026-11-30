@@ -42,7 +42,7 @@ Known_Secret_Keys = Common_Secret_Keys + (
     'api_token', 'token', 'api_key', 'client_secret', 'secret_value', 'consumer_key', 'consumer_secret', 'static_token',
 ) + OAuth.Secret_Fields
 
-# The keys the session carries the importer's crypto context under.
+# The keys the session stores the importer's crypto context under.
 Session_Key_Crypto_Manager = 'crypto_manager'
 Session_Key_Server_Dir = 'server_dir'
 
@@ -66,7 +66,7 @@ def get_server_dir(session:'SASession') -> 'str':
 # ################################################################################################################################
 
 def is_encrypted(value:'str') -> 'bool':
-    """ Returns True if the value carries one of the encryption prefixes.
+    """ Returns True if the value has one of the encryption prefixes.
     """
     out = value.startswith(Secret_Prefixes)
     return out
@@ -250,7 +250,7 @@ def encrypt_kept_opaque_secrets(session:'SASession', row:'any_', keys:'strtuple'
 # ################################################################################################################################
 
 def load_opaque(opaque1:'any_') -> 'anydict':
-    """ Returns the opaque attributes a row holds, an empty dict for a row that has none yet.
+    """ Returns the opaque attributes a row has, an empty dict for a row that has none yet.
     """
     if not opaque1:
         return {}

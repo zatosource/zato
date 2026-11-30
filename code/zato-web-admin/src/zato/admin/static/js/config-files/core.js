@@ -2,7 +2,7 @@
 //
 // A screen built on the kit is rendered by its own template - the files on the left,
 // the one being looked at in the middle and, when the screen has it, the column that
-// runs a value through the file on the right. This file holds the state and the editor
+// runs a value through the file on the right. This file contains the state and the editor
 // around the textarea. The listing itself is in listing.js, the lines that size the
 // columns in split.js, the reading of an ini file in parse.js, the words the page puts
 // on screen in text.js, the Translate column in invoker.js, the drawing it answers a
@@ -14,7 +14,7 @@
 // out of a csv one in convert.js.
 //
 // What tells one screen apart from another - its words, its badges, its suffixes, where
-// its browser storage lives and which of the kit's features it carries - arrives through
+// its browser storage lives and which of the kit's features it includes - arrives through
 // init as the screen object and lands on the config below.
 
 (function($) {
@@ -61,7 +61,7 @@ tables.config = {
     newFileSuffix: '.ini',
     newFileContent: '',
 
-    // The table a code list keeps its codes under - a file that holds codes under it is a
+    // The table a code list keeps its codes under - a file that has codes under it is a
     // code list, and every other file is a mapping set
     codesSection: 'codes',
 
@@ -104,7 +104,7 @@ tables.config = {
     flowNoMapMessage: 'No such map in this file',
 
     // The words that go with the two drops of the drawing - the file maps what came in to
-    // the value it holds, and the tables on the other side are the ones using that value
+    // the value it contains, and the tables on the other side are the ones using that value
     flowMapsToLabel: 'maps to',
     flowUsedByLabel: 'used by',
 
@@ -801,7 +801,7 @@ tables.putContent = function(table, wanted) {
 // ////////////////////////////////////////////////////////////////////////
 
 // What the file says about itself once it has changed - its size, what kind of
-// table it is now and how much it holds all come off the file itself.
+// table it is now and how much it contains all come off the file itself.
 tables.applyContents = function(table, content, parsed) {
 
     var config = tables.config;

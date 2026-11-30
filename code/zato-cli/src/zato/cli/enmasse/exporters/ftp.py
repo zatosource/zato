@@ -43,7 +43,7 @@ _field_defaults = {
     'port': FTP.DEFAULT.PORT,
 }
 
-# The alert type whose settings FTP connections carry.
+# The alert type whose settings FTP connections have.
 _alert_type = conn_type_to_alert_type[GENERIC.CONNECTION.TYPE.OUTCONN_FTP]
 
 # ################################################################################################################################

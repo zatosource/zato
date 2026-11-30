@@ -30,7 +30,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The document most scenarios send - the channels' URL paths carry the order id as a path parameter too
+# The document most scenarios send - the channels' URL paths contain the order id as a path parameter too
 Order_ID = 'ord-7'
 
 # ################################################################################################################################
@@ -114,7 +114,7 @@ class ChannelScenarioBase:
 # ################################################################################################################################
 
     def ack_of(self, response:'ChannelResponse') -> 'anydict':
-        """ The acknowledgement a 200 response carries.
+        """ The acknowledgement a 200 response contains.
         """
         assert response.status == 200, (response.status, response.text)
 
@@ -149,7 +149,7 @@ class ChannelScenarioBase:
 # ################################################################################################################################
 
     def queued_msg_ids(self, client:'AdminClient', key:'str') -> 'strlist':
-        """ The ids of the messages a channel's queue holds, as the server lists them.
+        """ The ids of the messages a channel's queue contains, as the server lists them.
         """
         out = []
 

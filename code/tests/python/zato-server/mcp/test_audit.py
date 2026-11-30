@@ -166,7 +166,7 @@ class BuildAuditEvent(TestCase):
 # ################################################################################################################################
 
 class AuditAttrs(TestCase):
-    """ Tests for the attributes an event carries next to its row - what the alert collectors count in SQL.
+    """ Tests for the attributes an event has next to its row - what the alert collectors count in SQL.
     """
 
     def test_the_method_and_the_request_size_are_always_attrs(self) -> 'None':
@@ -186,7 +186,7 @@ class AuditAttrs(TestCase):
 
             self.assertEqual(event['attrs'][MCPAttr.Error_Code], error_code)
 
-        # A tool result flagged isError has no code to carry
+        # A tool result flagged isError has no code
         body = {'jsonrpc': '2.0', 'id': 1, 'result': {'isError': True, 'content': []}}
         event = _build(response_body=body)
 
@@ -236,7 +236,7 @@ class AuditAttrs(TestCase):
         self.assertEqual(event['attrs'][MCPAttr.Identity], 'alice')
         self.assertEqual(event['attrs'][MCPAttr.Client], 'cursor')
 
-        # An accepted caller has no reason to carry, and the rest of the block stays in the data document alone
+        # An accepted caller has no reason, and the rest of the block stays in the data document alone
         self.assertNotIn(MCPAttr.Reason, event['attrs'])
         self.assertNotIn('issuer', event['attrs'])
         self.assertNotIn('scopes', event['attrs'])

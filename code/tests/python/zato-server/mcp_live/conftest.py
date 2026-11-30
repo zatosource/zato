@@ -32,17 +32,20 @@ import pytest  # noqa: E402
 
 # Zato
 from zato.common.test import kill_server_process, rand_string  # noqa: E402
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker  # noqa: E402
+from zato.common.test.zato_database import create_test_database, drop_test_database  # noqa: E402
 from zato.common.util.config import get_config_object, update_config_file  # noqa: E402
 
 # Zato - test helpers
 import keycloak_  # noqa: E402
-from _constants import _mcp_no_public_name_gateway, _mcp_public_name, _mcp_without_groups_gateway  # noqa: E402
+from _constants import _mcp_empty_group_gateway, _mcp_no_public_name_gateway, _mcp_public_name, \
+    _mcp_without_groups_gateway  # noqa: E402
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, tupnone
+    from zato.common.typing_ import any_, strlist, tupnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -81,7 +84,7 @@ _mcp_username_b     = 'test.mcp.live.user.b'
 _mcp_password_b     = 'test.mcp.live.b.' + rand_string()
 _mcp_sec_def_name_b = 'test.mcp.live.auth.b'
 
-# A member whose definition carries a rate limit - three requests a day and no more, for the 429 tests
+# A member whose definition has a rate limit - three requests a day and no more, for the 429 tests
 _mcp_username_limited     = 'test.mcp.live.user.limited'
 _mcp_password_limited     = 'test.mcp.live.limited.' + rand_string()
 _mcp_sec_def_name_limited = 'test.mcp.live.auth.limited'
@@ -95,9 +98,8 @@ _mcp_bearer_sales_name      = 'test.mcp.live.bearer.sales'
 
 _mcp_group_name = 'mcp.test-live-group'
 
-# The group with no members and the two gateways that carry no security
+# The group with no members and the two gateways that have no security
 _mcp_empty_group_name       = 'mcp.test-live-empty-group'
-_mcp_empty_group_gateway    = 'test.mcp.live.empty-group'
 
 _reports_directory = os.path.join(_zato_base, 'code', 'tests', 'python', 'zato-server', 'mcp_live', 'reports')
 
@@ -120,6 +122,9 @@ _listener_settle_seconds = 2
 _server_process   = None
 _listener_process = None
 _temp_directory   = None
+
+# Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
+_expected_server_records:'strlist' = []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -449,7 +454,12 @@ def zato_server(request:'any_') -> 'any_':
     port = _find_free_port()
     _temp_directory = tempfile.mkdtemp(prefix='zato_mcp_live_test_')
 
-    # Create a quickstart environment with a clean env,
+    # The environment receives a Zato database of its own, which the quickstart, the server
+    # and every enmasse command that this process runs use ..
+    database_env = create_test_database()
+    os.environ.update(database_env)
+
+    # .. create a quickstart environment with a clean env,
     # removing stale COVERAGE_PROCESS_START interference ..
     quickstart_env = os.environ.copy()
     _ = quickstart_env.pop('COVERAGE_PROCESS_START', None)
@@ -500,11 +510,6 @@ def zato_server(request:'any_') -> 'any_':
     server_env['Zato_MCP_Check_Origin'] = 'true'
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
-    # Point the audit log at a file inside the temp directory so the live server
-    # never writes into the real environment's audit database.
-    audit_db_path = os.path.join(_temp_directory, 'audit.db')
-    server_env['Zato_Audit_Log_DB_Name'] = audit_db_path
-
     if use_coverage:
         server_env['COVERAGE_PROCESS_START'] = coveragerc_path # pyright: ignore[reportArgumentType]
 
@@ -536,6 +541,10 @@ def zato_server(request:'any_') -> 'any_':
         for line in iter(stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time
+
+            if any(record in text for record in _expected_server_records):
+                text = f'{Expected_Record_Marker} {text}'
+
             print(f'[SERVER {elapsed:6.1f}s] {text}')
 
             # .. mirror to the persistent log file and flush so it is readable on timeout ..
@@ -609,6 +618,7 @@ def zato_server(request:'any_') -> 'any_':
 
     # .. yield connection details to the tests.
     yield {
+        'expected_server_records': _expected_server_records,
         'host': host,
         'port': port,
         'password': _password,
@@ -624,7 +634,7 @@ def zato_server(request:'any_') -> 'any_':
         'bearer_static_token': _mcp_bearer_static_token,
         'server_directory': server_directory,
         'temp_directory': _temp_directory,
-        'audit_db_path': audit_db_path,
+        'database_env': database_env,
         'mcp_sec_def_name': _mcp_sec_def_name,
     }
 
@@ -642,6 +652,12 @@ def zato_server(request:'any_') -> 'any_':
             shutil.rmtree(_temp_directory, ignore_errors=True)
 
     _temp_directory = None
+
+    # .. and remove the variables that selected the database together with the database.
+    for name in database_env:
+        del os.environ[name]
+
+    drop_test_database(database_env)
 
 # ################################################################################################################################
 # ################################################################################################################################

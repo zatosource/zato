@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # at a throwaway database.
 
 # stdlib
-import os
 import threading
 import time
 from contextlib import contextmanager
@@ -19,11 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Zato
 from hl7_client.ports import find_free_port
-from live_sql.env import database_env
 from zato.common.api import HL7
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
 from zato.common.hl7.fhir.fields import Outgoing_Opaque_Defaults
 from zato.common.json_internal import dumps
+from zato.common.test.zato_database import zato_database_engine
 from zato.common.typing_ import cast_
 from zato.server.generic.api.outconn_hl7_fhir import _HL7FHIRConnection
 
@@ -58,24 +56,14 @@ Stall_Seconds = 2
 # The content type a FHIR server answers with
 _content_type = 'application/fhir+json'
 
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 @contextmanager
-def fhir_audit_env(tmp_path:'any_') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database for the duration of a test.
+def fhir_audit_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database for the duration of a test.
     """
-    db_path = os.path.join(str(tmp_path), 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################
@@ -105,9 +93,11 @@ class _FHIRHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(content_length).decode('utf-8')
         stand_in.requests.append((self.command, self.path, body))
 
-        # A stalling stand-in outlasts the client's patience, so the client sees a timeout
+        # A stalling stand-in outlasts the client's patience, so the client sees a timeout, and it does not answer,
+        # because the client has closed the connection by then
         if stand_in.is_stalling:
             time.sleep(Stall_Seconds)
+            return
 
         response_body = stand_in.body.encode('utf-8')
 
@@ -186,7 +176,7 @@ class _ServerStub:
 def new_fhir_client(address:'str', *, is_audit_log_active:'bool'=True) -> '_HL7FHIRConnection':
     """ The FHIR connection under test, pointing at the given address - real in every respect.
     """
-    # The retry, queue and DLQ settings a connection created through the config manager carries ..
+    # The retry, queue and DLQ settings a connection created through the config manager has ..
     config:'stranydict' = dict(Outgoing_Opaque_Defaults)
 
     # .. and what this connection is given of its own.

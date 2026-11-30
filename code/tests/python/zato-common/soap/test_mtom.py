@@ -93,7 +93,7 @@ class TestMTOM:
 
 class TestSwA:
     """ SOAP with Attachments packaging - the NHS Spine and Norway Helsenett
-    carry their ebXML payloads this way.
+    transmit their ebXML payloads this way.
     """
 
     def test_swa_roundtrip(self):

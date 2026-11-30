@@ -28,7 +28,7 @@ OpenAI says `length`, Claude `max_tokens`, Gemini `MAX_TOKENS`, and the evidence
 OpenAI's `content_filter` or `refusal`, Claude's `refusal`, Gemini's `SAFETY`, `RECITATION`,
 `PROHIBITED_CONTENT`, `BLOCKLIST` or `SPII` on a candidate and a `promptFeedback.blockReason` on the prompt -
 written as `finish_reason=refusal`. Both arrive with an HTTP 200 and read as successes to everything but
-the finish reason, so their Failures rows carry `200 OK` in their status and are not errors of the connection.
+the finish reason, so their Failures rows have `200 OK` in their status and are not errors of the connection.
 A token budget alert adds the input and the output tokens of every call in the window and says the sum
 crossed the budget - it has no failed rows at all, the numbers in the Alert are its whole evidence.
 A 429 is the provider's rate limit, a fault of the traffic or the account and not of the connection.
@@ -42,9 +42,9 @@ refusal thresholds, the two latencies in seconds and the token budget with its w
 
 Failures - the calls the measures counted, newest first, grouped by their status and their text together,
 with a count and the first and last time per group, and the provider address each group called. Every row
-carries the model, the finish reason and the input and output tokens of its call, `model=gpt-4o,
+has the model, the finish reason and the input and output tokens of its call, `model=gpt-4o,
 finish_reason=length, input_tokens=1200, output_tokens=300`, next to its status. A call the provider
-rejected carries its HTTP status line, `429 Too Many Requests`, a call that never got a response carries
+rejected has its HTTP status line, `429 Too Many Requests`, a call that never got a response has
 `timeout`, `connection-error`, `tls-error` or `error` in its place, and a Gemini prompt block is an error
 row with `finish_reason=refusal`. This section is the only one that may have been shortened to fit - when
 it was, a line at its end says how many older groups or how much of the lists were left out.

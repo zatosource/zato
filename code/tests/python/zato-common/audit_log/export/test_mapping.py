@@ -7,21 +7,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import os
 from datetime import datetime, timezone
 from json import dumps
-from shutil import rmtree
-from tempfile import mkdtemp
 from unittest import TestCase
 
 # OpenTelemetry
 from opentelemetry.proto.logs.v1.logs_pb2 import SEVERITY_NUMBER_ERROR, SEVERITY_NUMBER_INFO, SEVERITY_NUMBER_WARN
 
 # Zato
-from live_sql.env import database_env
 from support import attributes_of, build_queued, to_queued, CapturingAuditLog, Default_Event_Time, Server_Name
 from zato.common.api import SCHEDULER
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
 from zato.common.audit_log.calls import record_remote_call
 from zato.common.audit_log.common import AuditBody, AuditClassification, AuditEvent, AuditOutcome, AuditSource, LLMAttr, \
     MCPAttr
@@ -36,13 +31,14 @@ from zato.common.alerting.model import AlertRule, Finding
 from zato.common.bearer_token_identity import build_auth_block, Auth_Type_Bearer_JWT
 from zato.common.hl7.audit import audit_message_received
 from zato.common.model.security import BearerAuthInfo, BearerRefusalReason
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.mcp.audit import build_audit_event, build_rate_limit_audit_event
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.audit_log.buffer import PendingEvent
+    from zato.common.audit_log.pending import PendingEvent
     from zato.common.typing_ import any_, anytuple, stranydict
 
 # ################################################################################################################################
@@ -58,9 +54,6 @@ _identity = 'maria.johnson@example.com'
 
 # The default payload cap the tests build records with
 _max_payload_size = 65536
-
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
 
 # When the scheduler job was planned to fire and when the pub/sub message was published
 _planned_fire_time = datetime(2026, 3, 1, 2, 0, 0, tzinfo=timezone.utc)
@@ -628,16 +621,10 @@ class TestSources(TestCase):
     def test_scheduler(self) -> 'None':
 
         # The start of a run writes its first log entry straight to the database, so the test has one of its own
-        directory = mkdtemp(prefix='zato-audit-mapping-')
-        db_path = os.path.join(directory, 'audit.db')
-
-        try:
-            with database_env(_env_prefix, {'type': AuditLogCtx.Type_SQLite, 'name': db_path}):
-                _ = record_job_start(self.audit_log, 'nightly.cleanup',
-                    cid='cid-job-1', job_id=12, current_run=3, planned_fire_time=_planned_fire_time,
-                    delay_ms=15, service='demo.cleanup')
-        finally:
-            rmtree(directory, ignore_errors=True)
+        with zato_database_engine():
+            _ = record_job_start(self.audit_log, 'nightly.cleanup',
+                cid='cid-job-1', job_id=12, current_run=3, planned_fire_time=_planned_fire_time,
+                delay_ms=15, service='demo.cleanup')
 
         record, attributes = _build_record(self.audit_log.last())
 

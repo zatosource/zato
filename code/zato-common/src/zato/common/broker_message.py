@@ -174,6 +174,17 @@ class GENERIC(Constants):
 class Common(Constants):
     Sync_Objects = ValueConstant('')
 
+class Server(Constants):
+
+    Env_Variables_Apply = ValueConstant('')
+    Redis_Reload = ValueConstant('')
+    Logging_Set = ValueConstant('')
+    File_Delete = ValueConstant('')
+    Pubsub_Cleanup = ValueConstant('')
+    Outgoing_Queue_Created = ValueConstant('')
+    Outgoing_DLQ_Created = ValueConstant('')
+    Service_Topic_Created = ValueConstant('')
+
 class Groups(Constants):
 
     Edit = ValueConstant('')

@@ -116,7 +116,7 @@ class Index(_Index):
         else:
             item.security_member_count = 0
 
-        # .. an object created before any grants were given carries none ..
+        # .. an object created before any grants were given has none ..
         grants = getattr(item, 'rulesets', None) or []
         item.rulesets = grants
 
@@ -211,7 +211,7 @@ class _CreateEdit(CreateEdit):
         return_data['security_count'] = security_count
 
         # .. and flag the submitted grants for the JS data table row,
-        # the same way the index page flags them - the field's name carries
+        # the same way the index page flags them - the field's name includes
         # the edit form's prefix when it is the edit form that was submitted.
         value = self.req.POST[self.form_prefix + 'rulesets']
 

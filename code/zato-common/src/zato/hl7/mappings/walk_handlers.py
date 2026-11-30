@@ -44,7 +44,7 @@ def _handle_msh(accessor:'SegmentAccessor', state:'WalkState', context:'Conversi
     state.message_header = map_msh(accessor, context)
     _ = context.add(state.message_header, first=True)
 
-    # The bundle itself will carry the message time, control ID and processing mode -
+    # The bundle itself will contain the message time, control ID and processing mode -
     # a message time without a time part is not an instant and stays on the header as-is.
     message_time = accessor.value(7)
     message_instant = context.instant(message_time, 'MSH', 7)
@@ -201,7 +201,7 @@ def _handle_obr(accessor:'SegmentAccessor', state:'WalkState', context:'Conversi
     # A new OBR closes the previous one's wait for an SPM.
     flush_pending_specimen(state, context)
 
-    # An OBR with no ORC of its own that carries the order numbers of the group's ORC
+    # An OBR with no ORC of its own that has the order numbers of the group's ORC
     # belongs to that group - senders put several OBRs under one shared ORC.
     if not orc:
         if state.current_orc:
@@ -264,8 +264,8 @@ def _handle_obx(accessor:'SegmentAccessor', state:'WalkState', context:'Conversi
 
     value_type = accessor.value(2)
 
-    # In document messages, text OBX segments carry the document body
-    # and encapsulated ones carry it as an attachment ..
+    # In document messages, text OBX segments contain the document body
+    # and encapsulated ones contain it as an attachment ..
     if family == 'documents':
         if state.document:
             if value_type in Text_Value_Types:
@@ -403,7 +403,7 @@ def _handle_nte(accessor:'SegmentAccessor', state:'WalkState', context:'Conversi
             state.pending_notes.append(note)
             return
 
-    # The note attaches to the nearest thing that can carry it - the observation
+    # The note attaches to the nearest thing that can include it - the observation
     # right above it, the current order, the current medication or the appointment.
     if state.current_observation:
         append_to_list_field(state.current_observation, 'note', note)
@@ -571,7 +571,7 @@ def _handle_pra(accessor:'SegmentAccessor', state:'WalkState', context:'Conversi
 
 def _prt_target(state:'WalkState') -> 'any_':
     """ The resource a PRT participation attaches to - the nearest thing
-    above it that can carry a person reference.
+    above it that can have a person reference.
     """
     if state.current_report:
         return state.current_report

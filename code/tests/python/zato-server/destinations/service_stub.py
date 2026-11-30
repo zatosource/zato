@@ -277,7 +277,7 @@ class FHIRFacadeRecorder:
 # ################################################################################################################################
 
 class SMTPConnectionRecorder:
-    """ Stands in for the connection an SMTP item holds.
+    """ Stands in for the connection of an SMTP item.
     """
     def __init__(self, connection:'str', calls:'anylist', is_sent:'bool') -> 'None':
         self.connection = connection

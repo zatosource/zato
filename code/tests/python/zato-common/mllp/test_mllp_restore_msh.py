@@ -11,6 +11,7 @@ from unittest import TestCase
 
 # Zato
 from zato.common.hl7.mllp.preprocess import restore_truncated_msh
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -20,6 +21,12 @@ _whole_msh = 'MSH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20260101120000||ADT^A01|
 
 # How many pipe-separated parts that header has
 _whole_length = 12
+
+# The logger that reports each restore of a header, and what it reports for each kind of restore
+_preprocess_logger_name = 'zato.common.hl7.mllp.preprocess'
+_padded_record   = 'Padded MSH with'
+_restored_record = 'Restored truncated MSH'
+_stripped_record = 'bytes before MSH'
 
 # ################################################################################################################################
 
@@ -44,7 +51,8 @@ class TestAHeaderCutShortIsFilledOut(TestCase):
     def test_a_header_missing_its_last_fields_is_padded(self) -> 'None':
         """ The fields that never arrived are there, empty.
         """
-        restored = restore_truncated_msh('MSH|^~\\&|SendApp|SendFac')
+        with expected_records(_preprocess_logger_name, (_padded_record,)):
+            restored = restore_truncated_msh('MSH|^~\\&|SendApp|SendFac')
 
         self.assertEqual(_field_count(restored), _whole_length)
 
@@ -53,7 +61,8 @@ class TestAHeaderCutShortIsFilledOut(TestCase):
     def test_padding_keeps_the_fields_that_did_arrive(self) -> 'None':
         """ What the sender did say is left exactly where it said it.
         """
-        restored = restore_truncated_msh('MSH|^~\\&|SendApp|SendFac')
+        with expected_records(_preprocess_logger_name, (_padded_record,)):
+            restored = restore_truncated_msh('MSH|^~\\&|SendApp|SendFac')
 
         fields = restored.split('|')
 
@@ -84,7 +93,8 @@ class TestAHeaderCutShortIsFilledOut(TestCase):
         """
         message = 'MSH|^~\\&|SendApp\rPID|||12345\rPV1||I'
 
-        restored = restore_truncated_msh(message)
+        with expected_records(_preprocess_logger_name, (_padded_record,)):
+            restored = restore_truncated_msh(message)
         segments = restored.split('\r')
 
         self.assertEqual(segments[1], 'PID|||12345')
@@ -95,7 +105,8 @@ class TestAHeaderCutShortIsFilledOut(TestCase):
     def test_a_padded_header_keeps_its_message(self) -> 'None':
         """ Padding the header does not cost the message the segments that followed it.
         """
-        restored = restore_truncated_msh('MSH|^~\\&|SendApp\rPID|||12345')
+        with expected_records(_preprocess_logger_name, (_padded_record,)):
+            restored = restore_truncated_msh('MSH|^~\\&|SendApp\rPID|||12345')
 
         self.assertEqual(len(restored.split('\r')), 2)
         self.assertEqual(_field_count(restored), _whole_length)
@@ -112,7 +123,8 @@ class TestTheRestoresThatWereAlreadyThere(TestCase):
     def test_a_header_that_lost_its_leading_m_gets_it_back(self) -> 'None':
         """ The first byte going missing is the commonest way a header arrives damaged.
         """
-        restored = restore_truncated_msh('SH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20260101120000||ADT^A01|MSG1|P|2.5')
+        with expected_records(_preprocess_logger_name, (_restored_record,)):
+            restored = restore_truncated_msh('SH|^~\\&|SendApp|SendFac|RecvApp|RecvFac|20260101120000||ADT^A01|MSG1|P|2.5')
 
         self.assertTrue(restored.startswith('MSH|'))
 
@@ -121,7 +133,8 @@ class TestTheRestoresThatWereAlreadyThere(TestCase):
     def test_a_header_that_lost_its_leading_m_is_also_padded(self) -> 'None':
         """ Both restores apply to one header, which is what running them in sequence gives.
         """
-        restored = restore_truncated_msh('SH|^~\\&|SendApp')
+        with expected_records(_preprocess_logger_name, (_restored_record, _padded_record)):
+            restored = restore_truncated_msh('SH|^~\\&|SendApp')
 
         self.assertTrue(restored.startswith('MSH|'))
         self.assertEqual(_field_count(restored), _whole_length)
@@ -131,7 +144,8 @@ class TestTheRestoresThatWereAlreadyThere(TestCase):
     def test_junk_ahead_of_the_header_is_stripped(self) -> 'None':
         """ Some senders prefix the message with a routing token of their own.
         """
-        restored = restore_truncated_msh('ORU_R01|' + _whole_msh)
+        with expected_records(_preprocess_logger_name, (_stripped_record,)):
+            restored = restore_truncated_msh('ORU_R01|' + _whole_msh)
 
         self.assertEqual(restored, _whole_msh)
 

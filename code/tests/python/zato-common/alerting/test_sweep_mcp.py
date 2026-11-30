@@ -14,20 +14,19 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import timedelta
 
-# SQLAlchemy
-from sqlalchemy import update
-
 # Zato
 from zato.common.alerting.engine import AlertDefaults, AlertTransports
 from zato.common.alerting.object_config import alert_type_mcp, get_defaults as get_object_defaults
 from zato.common.alerting.seed.rules_mcp import mcp_rules
 from zato.common.alerting.sweep import run_sweep
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import MCPAttr
 from zato.common.json_internal import dumps
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
 from zato.common.util.api import utcnow
+from zato.common.test.direct_sql.seed import SeedAuditLog
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -124,28 +123,15 @@ def _load_rules() -> 'rule_engine_rule_list':
 
 # ################################################################################################################################
 
-def _backdate(engine:'Engine', now:'datetime', seconds_back:'int') -> 'None':
-    """ Moves the newest stored row back in time.
-    """
-    with engine.connect() as connection:
-        event_id = connection.execute(event_table.select().order_by(event_table.c.id.desc()).limit(1)).fetchone()[0]
-
-    event_time = now - timedelta(seconds=seconds_back)
-
-    statement = update(event_table)
-    statement = statement.where(event_table.c.id == event_id)
-    statement = statement.values(event_time=event_time)
-
-    with engine.begin() as connection:
-        _ = connection.execute(statement)
-
-# ################################################################################################################################
-
 def _seed_tool_call(audit_log:'AuditLog', engine:'Engine', now:'datetime', *, object_name:'str'=_gateway_name,
     is_ok:'bool'=True, size:'int'=1000, duration_ms:'int'=100, error_code:'int | None'=None, seconds_back:'int'=0,
     session_id:'str'=_session_id) -> 'None':
-    """ Stores the one row a tool call leaves behind, with the attributes the gateway writes, moved back in time if asked to.
+    """ Stores the one row a tool call leaves behind, with the attributes the gateway writes, dated in the past if asked to.
     """
+    # A call in the past is seeded with its event time from the start
+    if seconds_back:
+        audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=seconds_back))
+
     attrs:'stranydict' = {MCPAttr.Method: 'tools/call', MCPAttr.Request_Size: 200}
     data:'stranydict' = {'method': 'tools/call'}
 
@@ -162,9 +148,6 @@ def _seed_tool_call(audit_log:'AuditLog', engine:'Engine', now:'datetime', *, ob
     _ = audit_log.insert(AuditSource.MCP, AuditEvent.MCP_Tools_Call, object_name, ext_client_id=_sec_def_name,
         endpoint=_tool_name, sub_key=session_id, size=size, outcome=outcome, duration_ms=duration_ms,
         data=dumps(data), attrs=attrs)
-
-    if seconds_back:
-        _backdate(engine, now, seconds_back)
 
 # ################################################################################################################################
 
@@ -245,7 +228,7 @@ class TestInvalidCalls:
 
     def test_two_invalid_calls_are_quiet_by_default_and_fire_on_the_gateways_own_two(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Two invalid calls among twenty-four - under the error rate's tenth and under the default five
@@ -268,7 +251,7 @@ class TestInvalidCalls:
 
     def test_the_invalid_calls_window_of_the_gateway_applies_to_the_invalid_calls_alone(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Five invalid calls half an hour back - outside the rule's five minutes, inside the gateway's own hour
@@ -296,7 +279,7 @@ class TestSlowToolCalls:
 
     def test_the_warning_yields_to_the_error_above_the_error_value(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Thirty calls of 1200 ms each - under the rule's five seconds ..
@@ -327,7 +310,7 @@ class TestTooManyTools:
 
     def test_thirty_tools_fire_with_no_audit_rows_at_all(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         result, recorder = _run_sweep(engine, audit_log, now, 'cid-mcp-tools-1', None, tool_counts={_gateway_name: 30})
@@ -343,7 +326,7 @@ class TestTooManyTools:
 
     def test_twenty_five_tools_stay_quiet_under_the_gateways_own_thirty(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # At the default of twenty-five the count has reached the number ..
@@ -362,7 +345,7 @@ class TestRepeatedCallsAndVolume:
 
     def test_a_repeated_call_names_the_session_and_the_tool(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Six calls of one tool from one session - under the default twenty, over a gateway's own five
@@ -383,7 +366,7 @@ class TestRepeatedCallsAndVolume:
 
     def test_the_volume_over_the_budget_fires_and_reads_as_a_size(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # Four responses of half a megabyte each - two megabytes, far under the default hundred
@@ -408,7 +391,7 @@ class TestTheOtherRules:
 
     def test_a_gateway_with_alerts_off_is_skipped_while_another_still_raises(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_invalid_calls(audit_log, engine, now, 5)
@@ -428,7 +411,7 @@ class TestTheOtherRules:
 
     def test_three_failed_tool_calls_in_a_row_mean_the_gateway_is_failing(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_tool_calls(audit_log, engine, now, 30)
@@ -442,7 +425,7 @@ class TestTheOtherRules:
 
     def test_a_silent_gateway_fires_only_once_it_expects_traffic(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # One call two hours back and nothing since

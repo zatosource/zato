@@ -29,7 +29,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Which field positions each mapper consumes - anything else that carries data is preserved as an extension.
+# Which field positions each mapper consumes - anything else that contains data is preserved as an extension.
 _SPM_Handled = frozenset({1, 2, 4, 7, 8, 14, 17, 18})
 _SAC_Handled = frozenset({3, 21, 22, 24, 27})
 
@@ -45,7 +45,7 @@ _SPS_Consumed = frozenset({
     _SPS_Body_Site_Component,
 })
 
-# Which SAC fields carry the container volumes and their common units
+# Which SAC fields contain the container volumes and their common units
 _SAC_Container_Volume = 21
 _SAC_Available_Volume = 22
 _SAC_Volume_Units     = 24
@@ -130,7 +130,7 @@ def map_spm(accessor:'SegmentAccessor', context:'ConversionContext') -> 'Specime
 def specimen_from_obr(obr_accessor:'SegmentAccessor', context:'ConversionContext') -> 'Specimen | None':
     """ Builds a Specimen from what an OBR says about it - the specimen source in OBR-15,
     the received time in OBR-14 and the observation time in OBR-7 as the collection time.
-    Returns None when OBR-15 carries nothing, the OBR then describes no specimen of its own.
+    Returns None when OBR-15 contains nothing, the OBR then describes no specimen of its own.
     """
     # Our response to produce
     out = Specimen()
@@ -187,7 +187,7 @@ def specimen_from_obr(obr_accessor:'SegmentAccessor', context:'ConversionContext
     elif received_value:
         preserve_value(out, context, 'OBR', 14, received_value)
 
-    # .. and whatever else the specimen source carries is preserved on the specimen.
+    # .. and whatever else the specimen source contains is preserved on the specimen.
     populated = populated_components(source_repetition)
     unconsumed = populated - _SPS_Consumed
 
@@ -274,7 +274,7 @@ def _volume_quantity(
     specimen:'Specimen',
     context:'ConversionContext',
     ) -> 'dictnone':
-    """ Builds a Quantity from one SAC volume field, keeping the digits a float cannot carry exactly.
+    """ Builds a Quantity from one SAC volume field, keeping the digits a float cannot store exactly.
     """
 
     # An empty volume builds no quantity ..
@@ -290,7 +290,7 @@ def _volume_quantity(
         preserve_value(specimen, context, 'SAC', position, value)
         return None
 
-    # .. and a number the float cannot carry exactly keeps its digits as an extension.
+    # .. and a number the float cannot store exactly keeps its digits as an extension.
     if not number.is_exact:
         preserve_inexact_number(specimen, context, 'SAC', position, value)
 
@@ -313,7 +313,7 @@ def apply_sac(accessor:'SegmentAccessor', context:'ConversionContext', specimen:
         container['identifier'] = [container_id]
 
     # .. the container volume is its capacity and the available specimen volume
-    # .. what it holds, both in the volume units ..
+    # .. what it contains, both in the volume units ..
     units_repetition = accessor.first(_SAC_Volume_Units)
     units = cwe_to_codeable_concept(units_repetition, config)
     units_used = False

@@ -83,7 +83,7 @@ class TestVXUImmunization:
     def test_ig_vxu_v04(self) -> 'None':
         bundle = convert_fixture('VXU_V04.hl7')
 
-        # The message carries three RXA groups.
+        # The message contains three RXA groups.
         immunizations = resources_of_type(bundle, 'Immunization')
         assert len(immunizations) == 3
 

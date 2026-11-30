@@ -150,7 +150,7 @@ def get_server_log_size(container_name:'str'=Container_Name) -> 'int':
 # ################################################################################################################################
 
 def read_server_log(offset:'int', container_name:'str'=Container_Name) -> 'str':
-    """ Returns what the server's log holds from the given byte offset onwards.
+    """ Returns what the server's log contains from the given byte offset onwards.
     """
     start_position = offset + 1
     result = run_command(['docker', 'exec', container_name, 'tail', '-c', f'+{start_position}', Server_Log_Path])

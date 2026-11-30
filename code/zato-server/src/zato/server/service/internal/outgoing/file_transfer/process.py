@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from time import monotonic
 from traceback import format_exc
 
@@ -18,11 +17,15 @@ from zato.common.audit_log.common import AuditEvent, AuditOutcome
 from zato.common.audit_log.file_transfer import record_schedule_event
 from zato.common.audit_log.file_transfer_run import build_ledger_record, days_ago, Decision_Failed, Decision_Picked_Up, \
     Decision_Quarantined, Decision_Skipped, find_seen_before, load_attempt_memory, Phase_Acking, \
-    Phase_Checking_Directory, Phase_Claiming, Phase_Delivering, Phase_Listing, Phase_Reading, Phase_Waiting, \
-    Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claimed_Elsewhere
+    Phase_Checking_Directory, Phase_Delivering, Phase_Listing, Phase_Reading, Phase_Waiting, \
+    Retry_Memory_Days, Seen_Before_Window_Days, Skip_Claim_Unconfirmed, Skip_Claimed_Elsewhere, Skip_Not_A_File
+from zato.common.exception import JobRunFailed
+from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
 from zato.common.util.file_transfer_scheduler import apply_schedule_defaults
+from zato.server.service.internal.outgoing.file_transfer.ack import ack_one_file, elapsed_ms, move_out_of_the_way, \
+    note_failed_ack, record_acked, resolve_subdirectory, retry_failed_acks
 from zato.server.service.internal.outgoing.file_transfer.candidates import get_candidates, get_file_name, \
     keep_entries_past_backoff, keep_stable_entries
 from zato.server.service.internal.outgoing.file_transfer.run import add_delivered_today, close_interrupted_runs, \
@@ -38,7 +41,6 @@ if 0:
     from zato.server.service import Service
     from zato.server.service.internal.outgoing.file_transfer.candidates import Selection
     from zato.server.service.internal.outgoing.file_transfer.run import RunContext
-    AuditLog = AuditLog
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,8 +64,13 @@ _decision_for_status = {
 # The error of a claim lost to another consumer.
 _claim_lost_error = 'Already claimed by another consumer'
 
-# Milliseconds per second.
-_ms_per_second = 1000
+# The error of a claim that the remote end may have performed without confirming it.
+_claim_unconfirmed_error = 'Claim not confirmed by the remote end'
+
+# The claims that the remote end may have performed without confirming them, and the claims that could not be released,
+# keyed by connection and schedule, each one mapping the claim path of a file to its original path.
+# The next run of the schedule renames each such file back.
+_claims_to_release:'stranydict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -80,100 +87,68 @@ class FileResult:
     is_acked:      bool = False
     is_ack_failed: bool = False
 
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _elapsed_ms(start:'float') -> 'int':
-    elapsed = monotonic() - start
-    out = int(elapsed * _ms_per_second)
-    return out
+    # The file stays under a claim name that a run interrupted from now on must not release,
+    # because another consumer has the claim or because the file was delivered without an ack
+    is_claim_held: bool = False
 
 # ################################################################################################################################
+# ################################################################################################################################
 
-def _get_move_destination(conn:'any_', move_directory:'str', file_name:'str') -> 'str':
-    """ The destination path of a moved file, with a timestamp suffix if the name is already taken.
+def _note_claim_to_release(conn_name:'str', schedule_name:'str', claim_path:'str', full_path:'str') -> 'None':
+    """ Remembers a claimed file that the next run of the schedule renames back to its original name.
     """
-    out = f'{move_directory}/{file_name}'
-
-    # The name is free ..
-    if not conn.exists(out):
-        return out
-
-    # .. or it is taken and the file is given a timestamp suffix.
-    now = datetime.now(timezone.utc)
-    stamp = now.strftime(_scheduler.Collision_Suffix_Format)
-
-    out = f'{move_directory}/{file_name}.{stamp}'
-    return out
+    claims_key = f'{conn_name}.{schedule_name}'
+    claims = _claims_to_release.setdefault(claims_key, {})
+    claims[claim_path] = full_path
 
 # ################################################################################################################################
 
-def _resolve_subdirectory(directory:'str', subdirectory:'str') -> 'str':
-    """ The subdirectory as an absolute path, relative ones are under the directory.
+def _release_pending_claims(service:'Service', conn:'any_', conn_name:'str', schedule_name:'str') -> 'None':
+    """ Renames back each file that an earlier run of the schedule claimed without a confirmation from the remote end,
+    or could not release, so that the run picks it up again.
     """
-    if subdirectory.startswith('/'):
-        out = subdirectory
-    else:
-        out = f'{directory}/{subdirectory}'
+    claims_key = f'{conn_name}.{schedule_name}'
 
-    return out
+    if claims_key not in _claims_to_release:
+        return
 
-# ################################################################################################################################
+    claims = _claims_to_release[claims_key]
 
-def _move_out_of_the_way(
-    conn,                  # type: any_
-    run,                   # type: RunContext
-    destination_directory, # type: str
-    file_name,             # type: str
-    current_path,          # type: str
-    ) -> 'str':
-    """ Moves a file into the directory, creating the directory if needed, and returns the new path.
-    """
+    for claim_path, full_path in list(claims.items()):
 
-    # The directory is created once per run, and creating one that exists already is not an error
-    if destination_directory not in run.ensured_directories:
-        _ = conn.create_directory(destination_directory, exist_ok=True)
-        run.ensured_directories.add(destination_directory)
+        # A file that is not under its claim name was not claimed, and a file under its original name is never replaced ..
+        try:
+            is_claimed = conn.exists(claim_path)
+            is_original_taken = conn.exists(full_path)
 
-    out = _get_move_destination(conn, destination_directory, file_name)
-    _ = conn.move(current_path, out)
+            if is_claimed and not is_original_taken:
+                _ = conn.move(claim_path, full_path)
+                service.logger.info('Released the pending claim `%s` -> `%s`', claim_path, full_path)
+            else:
+                service.logger.info('Dropped the pending claim `%s` -> `%s`, claim exists:%s, original exists:%s',
+                    claim_path, full_path, is_claimed, is_original_taken)
 
-    return out
+        # .. and a remote end that is still unreachable leaves the claim to the next run.
+        except Exception:
+            service.logger.info('Could not release the pending claim on `%s` in `%s`, it is released in the next run -> %s',
+                claim_path, conn_name, error_summary(format_exc()))
+            continue
 
-# ################################################################################################################################
-
-def _ack_one_file(
-    conn,         # type: any_
-    run,          # type: RunContext
-    schedule,     # type: stranydict
-    directory,    # type: str
-    file_name,    # type: str
-    full_path,    # type: str
-    current_path, # type: str
-    ) -> 'str':
-    """ Moves or deletes a delivered file and returns the path it was moved to, empty if deleted.
-    """
-
-    # Our response to produce
-    out = ''
-
-    if schedule['on_success'] == _scheduler.OnSuccess.Move:
-        move_directory = _resolve_subdirectory(directory, schedule['move_directory'])
-        out = _move_out_of_the_way(conn, run, move_directory, file_name, current_path)
-    else:
-        _ = conn.delete_file(current_path)
-
-    # In marker mode, the marker is deleted with its file.
-    if schedule['ready_how'] == _scheduler.ReadyHow.Marker:
-        marker_path = full_path + schedule['marker_suffix']
-        _ = conn.delete_file(marker_path)
-
-    return out
+        del claims[claim_path]
 
 # ################################################################################################################################
 
-def _release_claim(service:'Service', conn:'any_', full_path:'str', current_path:'str', failure:'stranydict') -> 'None':
+def _release_claim(
+    service:'Service',
+    conn:'any_',
+    conn_name:'str',
+    schedule_name:'str',
+    full_path:'str',
+    current_path:'str',
+    failure:'stranydict',
+    ) -> 'None':
     """ Renames a claimed file back to its original name and records the outcome in the failure data.
+    A claim that cannot be released is released by the next run of the schedule.
     """
     if current_path == full_path:
         return
@@ -181,11 +156,14 @@ def _release_claim(service:'Service', conn:'any_', full_path:'str', current_path
     try:
         _ = conn.move(current_path, full_path)
     except Exception:
-        release_error = format_exc()
-        service.logger.info('Could not release the claim on `%s` -> `%s`', current_path, release_error)
+        release_error = error_summary(format_exc())
+        service.logger.info('Could not release the claim on `%s` in `%s`, it is released in the next run -> %s',
+            current_path, conn_name, release_error)
+        _note_claim_to_release(conn_name, schedule_name, current_path, full_path)
         failure['claim_released'] = False
-        failure['release_error'] = error_summary(release_error)
+        failure['release_error'] = release_error
     else:
+        service.logger.info('Released the claim `%s` -> `%s`', current_path, full_path)
         failure['claim_released'] = True
 
 # ################################################################################################################################
@@ -202,16 +180,18 @@ def _quarantine_one_file(
     ) -> 'str':
     """ Moves a file to the quarantine directory and returns its new path, empty if the move failed.
     """
-    quarantine_directory = _resolve_subdirectory(directory, schedule['quarantine_directory'])
+    quarantine_directory = resolve_subdirectory(directory, schedule['quarantine_directory'])
 
     try:
-        out = _move_out_of_the_way(conn, run, quarantine_directory, file_name, current_path)
+        out = move_out_of_the_way(conn, run, quarantine_directory, file_name, current_path)
     except Exception:
         quarantine_error = format_exc()
-        service.logger.warning('Could not quarantine `%s` in `%s` -> `%s`', current_path, quarantine_directory,
-            quarantine_error)
         failure['quarantine_error'] = error_summary(quarantine_error)
+        service.logger.warning('Could not quarantine `%s` in `%s` of `%s` -> %s', current_path, quarantine_directory,
+            run.conn_name, failure['quarantine_error'])
         out = ''
+    else:
+        service.logger.info('Quarantined `%s` as `%s`', current_path, out)
 
     return out
 
@@ -272,10 +252,22 @@ def _process_one_file(
 
     # With claiming on, the file is renamed before it is read, a failed rename means another consumer claimed it.
     if schedule['should_claim']:
-        run.set_phase(Phase_Claiming, file_name)
+        run.begin_claim(file_name)
         claim_path = full_path + _scheduler.Claim_Suffix
         try:
             _ = conn.move(full_path, claim_path)
+
+        # The file may be under its claim name already, which is why the next run renames it back if it is
+        except OutcomeUnknown:
+            service.logger.info('Claim of file `%s` not confirmed, it is released in the next run', full_path)
+            _note_claim_to_release(conn_name, schedule_name, claim_path, full_path)
+            _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Claimed, full_path,
+                cid=file_cid, correl_id=run_cid, schedule=schedule_name, outcome=AuditOutcome.Error,
+                file_name=file_name, error=_claim_unconfirmed_error, attrs_extra=attrs_extra)
+            out.status = _status_skipped
+            out.reason = Skip_Claim_Unconfirmed
+            return out
+
         except Exception:
             service.logger.info('File `%s` already claimed by another consumer, skipping', full_path)
             _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Claimed, full_path,
@@ -283,19 +275,33 @@ def _process_one_file(
                 file_name=file_name, error=_claim_lost_error, attrs_extra=attrs_extra)
             out.status = _status_skipped
             out.reason = Skip_Claimed_Elsewhere
+            out.is_claim_held = True
             return out
         current_path = claim_path
+        service.logger.info('Claimed `%s` as `%s`, attempt %s', full_path, claim_path, attempt)
 
-    read_ms = 0
     service_ms = 0
 
-    try:
-        # Download the file to a local spool file, computing its checksum on the way ..
-        run.set_phase(Phase_Reading, file_name)
-        read_start = monotonic()
-        spooled = conn.read_to_spool(current_path)
-        read_ms = _elapsed_ms(read_start)
+    # Download the file to a local spool file, computing its checksum on the way. A file that could not be read
+    # never reached the service, so the failure does not count as an attempt and the file stays for the next run.
+    run.set_phase(Phase_Reading, file_name)
+    read_start = monotonic()
 
+    try:
+        spooled = conn.read_to_spool(current_path)
+    except Exception:
+        error = error_summary(format_exc())
+        out.error = error
+        out.status = _status_failed
+        service.logger.warning('Could not read `%s` from `%s`, it is read again in the next run -> %s', full_path,
+            conn_name, error)
+        failure = dict(event_extra)
+        _release_claim(service, conn, conn_name, schedule_name, full_path, current_path, failure)
+        return out
+
+    read_ms = elapsed_ms(read_start)
+
+    try:
         item = FileTransferItem(conn_type, conn_name, schedule_name, directory, file_name, full_path,
             spooled.size, entry.last_modified_iso, spooled.path, schedule['encoding'])
 
@@ -312,27 +318,43 @@ def _process_one_file(
 
             service_start = monotonic()
             _ = service.invoke(service_name, item, cid=file_cid)
-            service_ms = _elapsed_ms(service_start)
+            service_ms = elapsed_ms(service_start)
+
+            service.logger.info('Delivered `%s` to `%s`, %s bytes, checksum %s, read %s ms, service %s ms, cid %s',
+                full_path, service_name, spooled.size, checksum, read_ms, service_ms, file_cid)
 
         finally:
             item.close()
 
-    except Exception:
+    except Exception as e:
 
-        error = format_exc()
-        out.error = error_summary(error)
+        # A file the service refused is an expected outcome, which is logged without a traceback ..
+        is_rejected = isinstance(e, FileRejected)
 
-        service.logger.warning('Could not invoke `%s` with file `%s` from `%s` -> `%s`',
-            service_name, full_path, conn_name, error)
+        if is_rejected:
+            error = str(e)
+            out.error = error
+            service.logger.info('Rejected `%s` from `%s` by `%s` -> %s, cid %s', full_path, conn_name, service_name,
+                error, file_cid)
+
+        # .. whereas any other exception is a failure of the service.
+        else:
+            error = format_exc()
+            out.error = error_summary(error)
+            service.logger.warning('Could not invoke `%s` with file `%s` from `%s` -> `%s`',
+                service_name, full_path, conn_name, error)
 
         failure = dict(event_extra)
         failure['read_ms'] = read_ms
         failure['service_ms'] = service_ms
 
-        # The last allowed attempt quarantines the file ..
-        is_last_attempt = max_attempts > 0
-        if is_last_attempt:
-            is_last_attempt = attempt >= max_attempts
+        # A rejected file and the last allowed attempt quarantine the file ..
+        if is_rejected:
+            is_last_attempt = True
+        else:
+            is_last_attempt = max_attempts > 0
+            if is_last_attempt:
+                is_last_attempt = attempt >= max_attempts
 
         if is_last_attempt:
             quarantine_path = _quarantine_one_file(service, conn, run, schedule, directory, file_name, current_path,
@@ -341,12 +363,12 @@ def _process_one_file(
                 failure['quarantine_path'] = quarantine_path
                 out.status = _status_quarantined
             else:
-                _release_claim(service, conn, full_path, current_path, failure)
+                _release_claim(service, conn, conn_name, schedule_name, full_path, current_path, failure)
                 out.status = _status_failed
 
         # .. an earlier one leaves it in place for the next run.
         else:
-            _release_claim(service, conn, full_path, current_path, failure)
+            _release_claim(service, conn, conn_name, schedule_name, full_path, current_path, failure)
             out.status = _status_failed
 
         _ = record_schedule_event(audit_log, conn_name, AuditEvent.Delivery_Failed, full_path,
@@ -378,7 +400,7 @@ def _process_one_file(
         delivered['seen_before_iso'] = seen_before['event_time'].isoformat()
         delivered['seen_before_file_name'] = seen_before['file_name']
 
-    # The delivery carries today's count against the schedule's expectation.
+    # The delivery includes today's count against the schedule's expectation.
     delivered_today = add_delivered_today(conn_name, schedule_name)
     run.data['delivered_today'] = delivered_today
 
@@ -396,48 +418,45 @@ def _process_one_file(
 
     out.status = _status_processed
 
-    # A failed ack is recorded for this file alone and the run carries on.
+    # A failed ack is recorded for this file alone, the next run of the schedule acks the file, and this run continues.
     run.set_phase(Phase_Acking, file_name)
     ack_start = monotonic()
 
     try:
-        destination = _ack_one_file(conn, run, schedule, directory, file_name, full_path, current_path)
+        destination = ack_one_file(conn, run, schedule, directory, file_name, full_path, current_path)
     except Exception:
-        ack_ms = _elapsed_ms(ack_start)
+        ack_ms = elapsed_ms(ack_start)
         error = format_exc()
-        service.logger.warning('Could not put file `%s` out of the way after `%s` picked it up -> `%s`',
-            full_path, service_name, error)
+        service.logger.warning('Could not ack `%s` from `%s` after `%s` picked it up, it is acked in the next run -> %s',
+            full_path, conn_name, service_name, error_summary(error))
         _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Acked, full_path,
             cid=file_cid, correl_id=run_cid, schedule=schedule_name, outcome=AuditOutcome.Error,
             file_name=file_name, service=service_name, error=error, duration_ms=ack_ms,
             extra={'ack_ms': ack_ms}, attrs_extra=attrs_extra)
+        note_failed_ack(conn_name, schedule_name, full_path, file_name, file_cid, current_path)
         out.is_ack_failed = True
+        out.is_claim_held = schedule['should_claim']
         return out
 
-    ack_ms = _elapsed_ms(ack_start)
-
-    # What the ack did with the file.
-    if destination:
-        acked:'stranydict' = {'moved_to': destination}
-    else:
-        acked = {'deleted': True}
-
-    acked['ack_ms'] = ack_ms
-
-    _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Acked, full_path,
-        cid=file_cid, correl_id=run_cid, schedule=schedule_name, outcome=AuditOutcome.OK,
-        file_name=file_name, service=service_name, duration_ms=ack_ms, extra=acked, attrs_extra=attrs_extra)
+    ack_ms = elapsed_ms(ack_start)
+    service.logger.info('Acked `%s` from `%s`, moved to `%s` in %s ms', full_path, current_path, destination, ack_ms)
+    record_acked(audit_log, conn_name, schedule, full_path, file_name, file_cid, run, destination, ack_ms)
 
     out.is_acked = True
     return out
 
 # ################################################################################################################################
 
-def _note_skips(run:'RunContext', selection:'Selection') -> 'None':
+def _note_skips(service:'Service', run:'RunContext', selection:'Selection') -> 'None':
     """ Adds the skipped entries of a selection to the ledger and the skip counts.
     """
     for entry, reason, next_attempt_iso in selection.skipped:
         name = get_file_name(entry)
+
+        # A directory is never a candidate for a transfer, so only the files skipped are logged
+        if reason != Skip_Not_A_File:
+            service.logger.info('Skipped `%s` in `%s` -> %s, size %s, modified %s, next attempt %s',
+                name, run.directory, reason, entry.size, entry.last_modified_iso, next_attempt_iso)
         record = build_ledger_record(name, entry.size, entry.last_modified_iso, Decision_Skipped,
             reason=reason, next_attempt_iso=next_attempt_iso)
         run.ledger.append(record)
@@ -486,14 +505,20 @@ def _note_file_result(run:'RunContext', entry:'any_', result:'FileResult', durat
         reason=result.reason, file_cid=result.file_cid, duration_ms=duration_ms, attempt=result.attempt)
     run.ledger.append(record)
 
-    # The file is no longer in progress, so a run interrupted from now on has no claim of it to release
+    # The file is no longer in progress, so a run interrupted from now on has no claim of it to release ..
     _ = data.pop('current_file', None)
 
-    run.update()
+    # .. which is committed at once if the file stays under a claim name that must not be released,
+    # .. and is otherwise the run's progress.
+    if result.is_claim_held:
+        run.save()
+    else:
+        run.note_progress()
 
 # ################################################################################################################################
 
 def _select_files(
+    service,   # type: Service
     conn,      # type: any_
     schedule,  # type: stranydict
     directory, # type: str
@@ -505,7 +530,7 @@ def _select_files(
 
     # Keep only what the schedule may pick up ..
     selection = get_candidates(schedule, entries)
-    _note_skips(run, selection)
+    _note_skips(service, run, selection)
     candidates = selection.kept
     candidate_count = len(candidates)
 
@@ -515,8 +540,8 @@ def _select_files(
             run.set_phase(Phase_Waiting)
             wait_start = monotonic()
             selection = keep_stable_entries(conn, directory, candidates, schedule['stability_delay'])
-            run.data['stability_wait_ms'] = _elapsed_ms(wait_start)
-            _note_skips(run, selection)
+            run.data['stability_wait_ms'] = elapsed_ms(wait_start)
+            _note_skips(service, run, selection)
             candidates = selection.kept
 
     # .. and keep the files past their retry backoff.
@@ -525,13 +550,16 @@ def _select_files(
         memory = load_attempt_memory(run.conn_name, run.schedule_name, since)
         now = utcnow()
         selection = keep_entries_past_backoff(candidates, memory, schedule['retry_backoff'], now)
-        _note_skips(run, selection)
+        _note_skips(service, run, selection)
         out = selection.kept
     else:
         out = []
 
     picked_up_count = len(out)
-    run.update(candidates=candidate_count, picked_up=picked_up_count)
+    run.note_progress(candidates=candidate_count, picked_up=picked_up_count)
+
+    service.logger.info('Listed %s entries in `%s`, %s candidates, picked up %s', len(entries), directory,
+        candidate_count, picked_up_count)
 
     return out
 
@@ -560,14 +588,24 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
     facade = getattr(service, facade_attr)
     conn = facade[conn_name]
 
+    # An inactive connection has no clients in its queue, so its schedule's runs are skipped
+    if not conn.wrapper.config.is_active:
+        service.logger.info('Skipping a run of schedule `%s`, connection `%s` is inactive', schedule_name, conn_name)
+        return
+
     audit_log:'AuditLog' = conn.wrapper.audit_log
 
-    # Interrupted runs are closed, and their claims released, before the new one opens ..
+    # Interrupted runs are closed, and their claims released, before the new one opens, as are the claims
+    # that the remote end did not confirm and the claims that earlier runs could not release ..
     close_interrupted_runs(audit_log, conn_name, schedule_name, conn)
+    _release_pending_claims(service, conn, conn_name, schedule_name)
 
     # .. and the new run's row is written before the directory is touched.
     scheduler_context = get_scheduler_context(service)
     run = open_run(audit_log, conn_name, directory, run_cid, schedule, scheduler_context)
+
+    # The files that earlier runs delivered without acking them are acked before the directory is listed.
+    retry_failed_acks(service, conn, conn_name, schedule, directory, run)
 
     # A connection or listing error closes the run as list-failed with the phase it failed in.
     phase = Phase_Listing
@@ -592,14 +630,15 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
                 phase = Phase_Listing
                 raise
 
-        list_ms = _elapsed_ms(list_start)
+        list_ms = elapsed_ms(list_start)
 
     except Exception:
         error = format_exc()
-        service.logger.warning('Could not list `%s` in `%s` -> `%s`', directory, conn_name, error)
+        summary = error_summary(error)
+        service.logger.warning('Could not list `%s` in `%s` -> %s', directory, conn_name, summary)
         note_exchanges(run, conn)
         close_run_list_failed(run, phase, error)
-        raise
+        raise JobRunFailed(f'Could not list `{directory}` in `{conn_name}` -> {summary}') from None
 
     # What was said to the server and what it said back is the run's own request and response.
     note_exchanges(run, conn)
@@ -618,12 +657,12 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
         return
 
     # .. otherwise each file is handled on its own, a failed file does not end the run.
-    picked_up = _select_files(conn, schedule, directory, entries, run)
+    picked_up = _select_files(service, conn, schedule, directory, entries, run)
 
     for index, (entry, attempt, first_failed_iso) in enumerate(picked_up, 1):
 
         file_name = get_file_name(entry)
-        run.update(picked_up_so_far=index, current_file=file_name)
+        run.note_progress(picked_up_so_far=index, current_file=file_name)
         file_start = monotonic()
 
         try:
@@ -637,7 +676,7 @@ def process_files(service:'Service', context:'stranydict') -> 'None':
             result.attempt = attempt
             result.error = error_summary(error)
 
-        duration_ms = _elapsed_ms(file_start)
+        duration_ms = elapsed_ms(file_start)
         _note_file_result(run, entry, result, duration_ms)
 
     # The run's row is closed.

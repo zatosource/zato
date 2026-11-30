@@ -6,19 +6,17 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.crypto.api import CryptoManager
-from zato.common.typing_ import any_, cast_
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -290,8 +288,8 @@ class TestBasicAuthPasswordDelete:
         # .. click OK ..
         page.click('#popup_ok')
 
-        # .. wait for the row to be removed (200ms fade animation) ..
-        time.sleep(0.5)
+        # .. wait for the row to be removed ..
+        wait_for_row_removed(page, item_id)
 
         # .. verify the row is gone ..
         row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
@@ -362,7 +360,7 @@ class TestBasicAuthPasswordDelete:
         page.evaluate(f'$.fn.zato.security.basic_auth.delete_("{item_id}")')
         _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
         page.click('#popup_ok')
-        time.sleep(0.5)
+        wait_for_row_removed(page, item_id)
 
         # .. verify the row is gone ..
         row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')

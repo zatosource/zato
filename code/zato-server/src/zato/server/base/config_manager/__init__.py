@@ -22,9 +22,6 @@ from traceback import format_exc
 # Bunch
 from zato.common.ext.bunch import bunchify
 
-# gevent
-from gevent import sleep
-
 # orjson
 from orjson import dumps
 
@@ -33,20 +30,17 @@ from zato.common.ext.bunch import Bunch
 from zato.common import broker_message
 from zato.common.api import API_Key, CHANNEL, CONNECTION, DATA_FORMAT, GENERIC as COMMON_GENERIC, \
      HTTP_SOAP, PARAMS_PRIORITY, PubSub, SEC_DEF_TYPE, simple_types, URL_TYPE, Wrapper_Name_Prefix_List, ZATO_ODB_POOL_NAME
-from zato.common.audit_log.api import AuditEvent, AuditOutcome, AuditSource
-from zato.common.broker_message import code_to_name, GENERIC as BROKER_MSG_GENERIC, SERVICE
+from zato.common.broker_message import code_to_name, GENERIC as BROKER_MSG_GENERIC, Server as BrokerMessageServer, SERVICE
 from zato.common.const import SECRETS
 from zato.common.dispatch import dispatcher
-from zato.common.facade import _service_name_to_topic, _service_sub_key_prefix
+from zato.common.facade import _service_name_to_topic, _service_sub_key_prefix, add_service_topic
 from zato.common.json_internal import loads
 from zato.common.odb.api import PoolStore, SessionWrapper
 from zato.common.pubsub.outgoing import http_soap_outgoing_types
-from zato.common.pubsub.sql.backend import PublishResult
 from zato.common.typing_ import cast_
-from zato.common.util.api import asbool, fs_safe_name, import_module_from_path, new_cid_server, new_msg_id, parse_datetime, \
-    update_apikey_username_to_channel, utcnow, visit_py_source, wait_for_dict_key, wait_for_dict_key_by_get_func
-from zato.common.util.retry import get_remaining_time, get_sleep_time
-from zato.server.base.config_manager.common import _pubsub_amqp_bridge_service, ConfigManagerImpl
+from zato.common.util.api import asbool, fs_safe_name, import_module_from_path, new_cid_server, \
+    update_apikey_username_to_channel, visit_py_source, wait_for_dict_key, wait_for_dict_key_by_get_func
+from zato.server.base.config_manager.common import ConfigManagerImpl
 from zato.server.connection.amqp_ import ConnectorAMQP
 from zato.server.connection.cache import CacheAPI
 from zato.server.connection.connector import ConnectorStore, Connector_Type
@@ -60,33 +54,22 @@ from zato.server.generic.api.channel_openapi import ChannelOpenAPIWrapper
 from zato.server.generic.api.chat_discord import ChatDiscordWrapper
 from zato.server.generic.api.chat_microsoft_teams import ChatMicrosoftTeamsWrapper
 from zato.server.generic.api.chat_slack import ChatSlackWrapper
-from zato.server.generic.api.cloud_aws import CloudAWSWrapper
-from zato.server.generic.api.cloud_confluence import CloudConfluenceWrapper
-from zato.server.generic.api.cloud_jira import CloudJiraWrapper
 from zato.server.generic.api.cloud_microsoft_365 import CloudMicrosoft365Wrapper
-from zato.server.generic.api.cloud_microsoft_fabric import CloudMicrosoftFabricWrapper
 from zato.server.generic.api.cloud_microsoft_power_automate import CloudMicrosoftPowerAutomateWrapper
 from zato.server.generic.api.cloud_salesforce import CloudSalesforceWrapper
-from zato.server.generic.api.gateway_mcp import GatewayMCPWrapper
 from zato.server.generic.api.gateway_rule_engine import GatewayRuleEngineWrapper
 from zato.server.generic.api.channel_hl7_mllp import ChannelHL7MLLPWrapper
 from zato.server.generic.api.channel_ibm_mq import ChannelIBMMQWrapper
 from zato.server.generic.api.channel_kafka import ChannelKafkaWrapper
-from zato.server.generic.api.outconn_es import OutconnESWrapper
 from zato.server.generic.api.outconn_ftp import OutconnFTPWrapper
 from zato.server.generic.api.outconn_graphql import OutconnGraphQLWrapper
-from zato.server.generic.api.outconn_grpc import OutconnGRPCWrapper
-from zato.server.generic.api.outconn_hl7_fhir import OutconnHL7FHIRWrapper
 from zato.server.generic.api.outconn_hl7_mllp import OutconnHL7MLLPWrapper
 from zato.server.generic.api.outconn_ibm_mq import OutconnIBMMQWrapper
 from zato.server.generic.api.outconn_kafka import OutconnKafkaWrapper
-from zato.server.generic.api.outconn_ldap import OutconnLDAPWrapper
 from zato.server.generic.api.outconn_llm import OutconnLLMWrapper
-from zato.server.generic.api.outconn_mongodb import OutconnMongoDBWrapper
 from zato.server.generic.api.outconn_odata import OutconnODataWrapper
 from zato.server.generic.api.outconn_sdk import attach_connector_type
 from zato.server.generic.api.outconn_sftp import OutconnSFTPWrapper
-from zato.server.generic.api.outconn_smb import OutconnSMBWrapper
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -98,12 +81,10 @@ logger = logging.getLogger(__name__)
 
 if 0:
     from zato.common.ext.bunch import Bunch as bunch_
-    from kombu.transport.pyamqp import Message as KombuMessage
     from zato.common.config_dispatcher import ConfigDispatcher
-    from zato.common.typing_ import any_, anylist, anytuple, callable_, dictnone, strdict, strnone, tupnone
+    from zato.common.typing_ import any_, anylist, anytuple, callable_, dictnone, strdict, strlist, strnone, tupnone
     from zato.server.base.parallel import ParallelServer
     from zato.server.config import ConfigDict, ConfigStore
-    from zato.server.connection.http_soap.outgoing import BaseHTTPSOAPWrapper
     from zato.server.service import Service
     from zato.server.store import BaseAPI
     ConfigStore    = ConfigStore
@@ -119,15 +100,8 @@ _needs_details = asbool(os.environ.get('Zato_Needs_Details'))
 # ################################################################################################################################
 # ################################################################################################################################
 
-_pubsub_max_retry_time = 20 # PubSub.Max_Retry_Time
-
-# Re-exported for the tests and the harnesses that import it from here
-_pubsub_amqp_bridge_service = _pubsub_amqp_bridge_service
-
 # Connection config keys that are not sent to the queue bridge.
 _queue_bridge_skipped_keys = ('conn', 'parent')
-
-_outgoing_sub_key_prefix = PubSub.Outgoing.Sub_Key_Prefix
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -296,10 +270,6 @@ class ConfigManager(_ConfigManagerBase):
         # Pub/sub push subscriptions keyed by sub_key -> list of sub config dicts
         self._push_subs = {} # type: dict[str, list]
 
-        # Pub/sub topic backends keyed by topic_name -> backend config dict.
-        # Only AMQP-backed topics have entries here, absence means the built-in backend.
-        self._topic_backends = {} # type: dict[str, dict]
-
         # Cache of service names that have already had their topic auto-created
         self._service_topic_cache = set() # type: set[str]
 
@@ -311,8 +281,7 @@ class ConfigManager(_ConfigManagerBase):
 
         # Pub/sub topic manager for topic-level lookups
         from zato.common.pubsub.topic_manager import TopicManager
-        session = server.odb.session()
-        self.pubsub_topic_manager = TopicManager(session)
+        self.pubsub_topic_manager = TopicManager(server.odb.session)
 
 # ################################################################################################################################
 
@@ -369,33 +338,22 @@ class ConfigManager(_ConfigManagerBase):
             COMMON_GENERIC.CONNECTION.TYPE.CHAT_DISCORD: ChatDiscordWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CHAT_MICROSOFT_TEAMS: ChatMicrosoftTeamsWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CHAT_SLACK: ChatSlackWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.CLOUD_AWS: CloudAWSWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.CLOUD_CONFLUENCE: CloudConfluenceWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.CLOUD_JIRA: CloudJiraWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CLOUD_MICROSOFT_365: CloudMicrosoft365Wrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.CLOUD_MICROSOFT_FABRIC: CloudMicrosoftFabricWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CLOUD_MICROSOFT_POWER_AUTOMATE: CloudMicrosoftPowerAutomateWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CLOUD_SALESFORCE: CloudSalesforceWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP: GatewayMCPWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_RULE_ENGINE: GatewayRuleEngineWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_HL7_MLLP: ChannelHL7MLLPWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_ES: OutconnESWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_GRAPHQL: OutconnGraphQLWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_GRPC: OutconnGRPCWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_FHIR: OutconnHL7FHIRWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP: OutconnHL7MLLPWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ: ChannelIBMMQWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ: OutconnIBMMQWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA: ChannelKafkaWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA: OutconnKafkaWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_LDAP: OutconnLDAPWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_LLM: OutconnLLMWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_MONGODB: OutconnMongoDBWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_ODATA: OutconnODataWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_SAP: OutconnODataWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_FTP: OutconnFTPWrapper,
             COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_SFTP: OutconnSFTPWrapper,
-            COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_SMB: OutconnSMBWrapper,
         }
 
         # Maps message actions against generic connection types and their message handlers
@@ -411,47 +369,12 @@ class ConfigManager(_ConfigManagerBase):
         # API keys
         self.update_apikeys()
 
-        # During a config reload, the previous URLData instance is still registered with the dispatcher,
-        # so it needs to be unregistered first - otherwise each security event would be handled twice,
-        # e.g. API key headers would be transformed to their HTTP_ key form two times ('HTTP_HTTP_X_API_KEY').
-        if self.request_dispatcher:
-            dispatcher.unlisten(self.request_dispatcher.url_data.dispatcher_callback)
-
-        request_handler = RequestHandler(self.server)
-        url_data = URLData(
-            self,
-            self.config_store.http_soap,
-            self._get_channel_url_sec(),
-            self.config_store.basic_auth,
-            self.config_store.mtls,
-            self.config_store.ntlm,
-            self.config_store.oauth,
-            self.config_store.spnego,
-            self.config_store.apikey,
-            self.config_store.wss,
-            self.config_dispatcher,
-            self.server.odb,
-        )
-
-        # Request dispatcher - matches URLs, checks security and dispatches HTTP requests to services.
-        self.request_dispatcher = RequestDispatcher(
-            server = self.server,
-            url_data = url_data,
-            request_handler = request_handler,
-            return_tracebacks = self.server.return_tracebacks,
-            default_error_message = self.server.default_error_message,
-            http_methods_allowed = self.server.http_methods_allowed
-        )
-
-        # Security groups - add details of each one to REST channels
-        self._populate_channel_security_groups_info(self.config_store.http_soap)
+        # REST channels, their security and the dispatcher that serves them
+        self._install_request_dispatcher()
 
         # Create all the expected connections and objects
         self.init_sql()
         self.init_http_soap()
-
-        # Which topics live in a broker, and which AMQP channels read them back, has to be known before the channels start
-        self._load_pubsub_topic_backends()
 
         # AMQP
         self.init_amqp()
@@ -471,15 +394,64 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def _populate_channel_security_groups_info(self, channel_data:'anylist') -> 'None':
+    def _install_request_dispatcher(self) -> 'None':
+        """ Builds the URLData and the RequestDispatcher of the current configuration and installs the dispatcher.
+        The dispatcher is assigned after every channel item has its security groups context.
+        """
+
+        # During a config reload, the previous URLData instance is still registered with the dispatcher,
+        # so it needs to be unregistered first - otherwise each security event would be handled twice,
+        # e.g. API key headers would be transformed to their HTTP_ key form two times ('HTTP_HTTP_X_API_KEY').
+        if self.request_dispatcher:
+            dispatcher.unlisten(self.request_dispatcher.url_data.dispatcher_callback)
+
+        channel_url_sec = self._get_channel_url_sec()
+
+        url_data = URLData(
+            self,
+            self.config_store.http_soap,
+            channel_url_sec,
+            self.config_store.basic_auth,
+            self.config_store.mtls,
+            self.config_store.ntlm,
+            self.config_store.oauth,
+            self.config_store.spnego,
+            self.config_store.apikey,
+            self.config_store.wss,
+            self.config_dispatcher,
+            self.server.odb,
+        )
+
+        # Security groups - add details of each one to REST channels, resolved through the new URLData ..
+        self._populate_channel_security_groups_info(self.config_store.http_soap, url_data)
+
+        # .. build the request dispatcher that matches URLs, checks security and dispatches HTTP requests to services ..
+        request_handler = RequestHandler(self.server)
+
+        request_dispatcher = RequestDispatcher(
+            server = self.server,
+            url_data = url_data,
+            request_handler = request_handler,
+            return_tracebacks = self.server.return_tracebacks,
+            default_error_message = self.server.default_error_message,
+            http_methods_allowed = self.server.http_methods_allowed
+        )
+
+        # .. and install it as the last step.
+        self.request_dispatcher = request_dispatcher
+
+# ################################################################################################################################
+
+    def _populate_channel_security_groups_info(self, channel_data:'anylist', url_data:'URLData') -> 'None':
 
         # First, make sure the server has all the groups ..
-        self.server.security_groups_ctx_builder.populate_members()
+        self.server.security_groups_ctx_builder.populate_members(url_data)
 
         # .. now, we can attach a groups context object to each channel that has any groups.
         for channel_item in channel_data:
             if security_groups := channel_item.get('security_groups'):
-                security_groups_ctx = self.server.security_groups_ctx_builder.build_ctx(channel_item['id'], security_groups)
+                security_groups_ctx = self.server.security_groups_ctx_builder.build_ctx(
+                    channel_item['id'], security_groups, url_data)
                 channel_item['security_groups_ctx'] = security_groups_ctx
 
 # ################################################################################################################################
@@ -515,7 +487,7 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def _http_soap_wrapper_from_config(self, config:'bunch_', *, has_sec_config:'bool'=True) -> 'BaseHTTPSOAPWrapper':
+    def _http_soap_wrapper_from_config(self, config:'bunch_', *, has_sec_config:'bool'=True) -> 'HTTPSOAPWrapper':
         """ Creates a new HTTP/SOAP connection wrapper out of a configuration dictionary.
         """
 
@@ -639,12 +611,12 @@ class ConfigManager(_ConfigManagerBase):
 
         wrapper_config.update(sec_config)
 
-        # A WS-Security definition carries its whole mode-specific configuration - the wrapper
+        # A WS-Security definition contains its whole mode-specific configuration - the wrapper
         # passes it to the SOAP client, which applies it to each outgoing envelope.
         if sec_config['sec_type'] == SEC_DEF_TYPE.WSS and _sec_config:
             wrapper_config['security'] = dict(_sec_config)
 
-        # An mTLS definition carries paths to the client certificate material - the wrapper
+        # An mTLS definition contains paths to the client certificate material - the wrapper
         # maps them to its TLS fields itself when it sets up its authentication.
         if sec_config['sec_type'] == SEC_DEF_TYPE.MTLS and security_name:
             mtls_config = self.request_dispatcher.url_data.mtls_get(security_name).config
@@ -652,7 +624,7 @@ class ConfigManager(_ConfigManagerBase):
             wrapper_config['key_path'] = mtls_config.get('key_path')
             wrapper_config['ca_certs_path'] = mtls_config.get('ca_certs_path')
 
-        # A Kerberos (SPNEGO) definition carries the client principal and its keytab -
+        # A Kerberos (SPNEGO) definition contains the client principal and its keytab -
         # the wrapper builds an HTTPSPNEGOAuth object out of them when it sets up its session.
         if sec_config['sec_type'] == SEC_DEF_TYPE.SPNEGO and security_name:
             spnego_config = self.request_dispatcher.url_data.spnego_get(security_name).config
@@ -730,7 +702,7 @@ class ConfigManager(_ConfigManagerBase):
             # To make the API consistent with that of SQL connection pools
             config_data.ping = wrapper.ping
 
-            # A REST connection can also be published to, through the publisher its wrapper carries
+            # A REST connection can also be published to, through the publisher its wrapper has
             if config_data.config['transport'] == URL_TYPE.PLAIN_HTTP:
                 config_data.publish = wrapper.publish
 
@@ -772,15 +744,13 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def init_amqp(self) -> 'None':
-        """ Initializes all AMQP connections, except for the channels that pub/sub topics read their messages back through -
-        the broker hands a waiting message over the moment a consumer connects, so those wait for pub/sub to be up.
+        """ Initializes all AMQP connections.
         """
         channels = self.config_store.channel_amqp.get_config_list()
         outconns = self.config_store.out_amqp.get_config_list()
 
         for item in channels:
-            if not self.is_pubsub_amqp_channel(item['name']):
-                self._create_amqp_channel(item)
+            self._create_amqp_channel(item)
 
         for item in outconns:
             name = item['name']
@@ -791,18 +761,6 @@ class ConfigManager(_ConfigManagerBase):
                 self.amqp_api.create_outconn(name, item)
             except Exception:
                 logger.warning('Could not create AMQP outconn `%s`, e:`%s`', name, format_exc())
-
-# ################################################################################################################################
-
-    def init_pubsub_amqp_channels(self) -> 'None':
-        """ Creates the AMQP channels that pub/sub topics read their messages back through. This runs once pub/sub is up,
-        so the first message a consumer receives already has somewhere to go.
-        """
-        channels = self.config_store.channel_amqp.get_config_list()
-
-        for item in channels:
-            if self.is_pubsub_amqp_channel(item['name']):
-                self._create_amqp_channel(item)
 
 # ################################################################################################################################
 
@@ -874,7 +832,7 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def update_apikeys(self) -> 'None':
-        """ API keys need to be upper-cased and in the HTTP_ key format the request context holds headers in.
+        """ API keys need to be upper-cased and in the HTTP_ key format the request context stores headers in.
         """
         for config_dict in self.config_store.apikey.values():
             config_dict.config.header = config_dict.config.get('header') or API_Key.Default_Header
@@ -1110,7 +1068,7 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def _get_channel_listener_config(self, msg:'any_') -> 'any_':
-        """ The configuration a channel's listener runs with - the normalized one the config manager holds.
+        """ The configuration a channel's listener runs with - the normalized one the config manager keeps.
         """
         out = self.generic_conn_api[msg['type_']][msg['name']]
         return out
@@ -1236,164 +1194,56 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def _handle_pubsub_public_message(
-        self,
-        body:'any_',
-        delivery_count:'int',
-        config:'strdict'
-    ) -> 'None':
-
-        # Enrich the body with our own metadata ..
-        _zato_meta = body['_zato_meta'] = {}
-        _zato_meta['sub_key'] = config['queue']
-        _zato_meta['delivery_count'] = delivery_count
-
-        # .. our delivery service - it will decide how to deliver the message ..
-        service = 'zato.pubsub.subscription.handle-delivery'
-
-        # .. do invoke it now.
-        _ = self.invoke(service, body)
-
-# ################################################################################################################################
-
-    def on_pubsub_public_message_callback(self, body:'any_', msg:'KombuMessage', sec_name:'str', config:'strdict') -> 'None':
-
-        # Local variables
-        application_headers = msg.properties['application_headers']
-
-        # .. this will be increasing ..
-        delivery_count = application_headers.get('x-delivery-count') or 0
-
-        # .. but we count from 0 so we need to add 1 to get a human-friendly number ..
-        delivery_count += 1
-
-        # .. try to deliver our message ..
-        try:
-
-            # .. invoke the callback ..
-            self._handle_pubsub_public_message(body, delivery_count, config)
-
-            # .. if we are here, it means everything went fine so we can acknoledge the message with the broker ..
-            msg.ack()
-
-            # .. and let's return explicitly.
-            return
-
-        except Exception as e:
-
-            # OK, we have an exception so we will potentially retry the delivery ..
-            e = e
-
-            # .. topic name is the same as the routing key for this message ..
-            topic_name = msg.delivery_info['routing_key']
-
-            # .. we can extract our consumer from its consumer tag ..
-            subscriber = msg.delivery_info['consumer_tag']
-            subscriber = subscriber.split('/')
-            subscriber = subscriber[0]
-            subscriber = subscriber.split('.')
-            subscriber = subscriber[0]
-
-            # .. this may be missing in case someone sent a message manually ..
-            msg_id = application_headers.get('zato_msg_id') or 'zpsm.NotGiven'
-
-            # .. we need to know when the message was published ..
-            pub_time = application_headers.get('zato_pub_time') or ''
-
-            # .. this may not exist if someone publishes a message directly to a queue ..
-            if not pub_time:
-                pub_time = utcnow()
-
-            else:
-                # .. make sure we have a timezone available ..
-                if '+' not in pub_time:
-                    pub_time += '+00:00'
-
-                # .. otherwse, make use of it ..
-                else:
-                    pub_time = parse_datetime(pub_time)
-
-            # .. OK, do we have any time left for retries ..
-            remaining_time = get_remaining_time(pub_time, _pubsub_max_retry_time)
-
-            # .. if yes, check for how long we should sleep ..
-            sleep_time = get_sleep_time(pub_time, _pubsub_max_retry_time, delivery_count)
-
-            has_time_left = remaining_time.total_seconds() > 0
-            has_sleep_time = sleep_time > 0
-
-            if has_time_left and has_sleep_time:
-
-                log_msg = f'Subscriber: `{subscriber}`' + \
-                          f' -> topic: `{topic_name}`' + \
-                          f' -> Msg ID: `{msg_id}`' + \
-                          f' -> sleeping for {sleep_time:.1f}s' + \
-                          f' (attempt={delivery_count} -> remaining={remaining_time})' + \
-                          f' e=`{format_exc()}`'
-                logger.info(log_msg)
-
-                # .. do sleep now ..
-                sleep(sleep_time)
-
-                # .. and then reject and enqueue the message, thus ensuring it will be redelivered ..
-                msg.reject(requeue=True)
-
-            # .. if we go here, it means we run out of time, so we need to accept that message ..
-            # .. so it won't be redelivered anymore.
-            else:
-                log_msg = f'Subscriber: `{subscriber}` -> topic: `{topic_name}`' + \
-                          f' -> Msg ID: `{msg_id}` -> Max wait time reached (attempts={delivery_count})'
-                logger.info(log_msg)
-                msg.ack()
-
-# ################################################################################################################################
-
     def init_pubsub(self) -> 'None':
-        """ Registers in the pub/sub backend the ODB subscriptions that appeared after the server started,
-        e.g. ones imported by enmasse, and starts push delivery for the push ones among them.
+        """ Replaces the subscription list from the configuration database, writes the difference to the pub/sub database,
+        rebuilds push delivery for the push subscriptions with active delivery, and stops push delivery
+        for the subscriptions that are no longer among them.
         """
         from contextlib import closing
         from zato.common.odb.query.pubsub import pubsub_subscription_topic_pairs
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import replace_from_odb
+
+        if is_config_process():
+            return
+
+        _ = replace_from_odb(self)
 
         _push = PubSub.Delivery_Type.Push
-        synced = 0
+        push_subs = {} # type: dict[str, list]
 
         with closing(self.server.odb.session()) as session:
 
             rows = pubsub_subscription_topic_pairs(session)
 
             for row in rows:
-                topic_name = row.name
-                sub_key = row.sub_key
 
-                # A pair the backend already has is a no-op here ..
-                self.server.pubsub_backend.subscribe(sub_key, topic_name)
-                synced += 1
-
-                # .. pull subscriptions need nothing more ..
                 if row.delivery_type != _push:
                     continue
 
-                # .. nor do push subscriptions whose delivery is paused, their messages wait in their queues ..
                 if not row.is_delivery_active:
                     continue
 
-                # .. push subscriptions this server does not deliver to yet need a config and a greenlet.
-                if sub_key not in self._push_subs:
-                    self._push_subs[sub_key] = []
+                sub_key = row.sub_key
 
-                config_list = self._push_subs[sub_key]
+                if sub_key not in push_subs:
+                    push_subs[sub_key] = []
 
-                for sub_config in config_list:
-                    if sub_config['topic_name'] == topic_name:
-                        break
-                else:
-                    sub_config = self._build_push_sub_config(session, row)
-                    config_list.append(sub_config)
-                    self.server.pubsub_push_delivery.start_sub_key(sub_key)
+                push_subs[sub_key].append(self._build_push_sub_config(session, row))
 
-        noun = 'pair' if synced == 1 else 'pairs'
-        logger.info('Reloaded %d ODB subscription-topic %s into the pub/sub backend', synced, noun)
+        # Stop greenlets of subscriptions that are no longer push with active delivery ..
+        for sub_key in list(self._push_subs):
+            if sub_key not in push_subs:
+                self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+
+        self._push_subs = push_subs
+
+        for sub_key in self._push_subs:
+            self.server.pubsub_push_delivery.start_sub_key(sub_key)
+
+        pair_count = sum(len(config_list) for config_list in push_subs.values())
+        noun = 'pair' if pair_count == 1 else 'pairs'
+        logger.info('Reloaded the subscription list (%d push %s)', pair_count, noun)
 
 # ################################################################################################################################
 
@@ -1408,6 +1258,7 @@ class ConfigManager(_ConfigManagerBase):
             'push_type': row.push_type,
             'push_service_name': row.push_service_name,
             'rest_push_endpoint_id': row.rest_push_endpoint_id,
+            'push_batch_size': row.push_batch_size,
         }
 
         if row.push_type == PubSub.Push_Type.REST:
@@ -1429,48 +1280,52 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def _sync_pubsub_subscriptions(self) -> 'None':
-        """ Registers all ODB subscriptions in the pub/sub backend at server startup
-        and builds the push delivery configs from scratch.
+        """ Replaces the subscription list from the configuration database at server startup, writes the difference
+        to the pub/sub database, and builds the push delivery configs from scratch.
         """
         from contextlib import closing
         from zato.common.odb.query.pubsub import pubsub_subscription_topic_pairs
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import replace_from_odb
+
+        if is_config_process():
+            return
+
+        logger.info('Syncing ODB subscriptions to the subscription list')
+
+        _ = replace_from_odb(self)
 
         _push = PubSub.Delivery_Type.Push
-
-        logger.info('Syncing ODB subscriptions to the pub/sub backend')
+        push_subs = {} # type: dict[str, list]
 
         with closing(self.server.odb.session()) as session:
 
             rows = pubsub_subscription_topic_pairs(session)
 
-            synced = 0
-            push_subs = {} # type: dict[str, list]
-
             for row in rows:
-                topic_name = row.name
+
+                if row.delivery_type != _push:
+                    continue
+
+                if not row.is_delivery_active:
+                    continue
+
                 sub_key = row.sub_key
-                self.server.pubsub_backend.subscribe(sub_key, topic_name)
-                synced += 1
 
-                # A push subscription whose delivery is paused has no push config, its messages wait in its queue
-                if row.delivery_type == _push:
-                    if row.is_delivery_active:
-                        sub_config = self._build_push_sub_config(session, row)
+                if sub_key not in push_subs:
+                    push_subs[sub_key] = []
 
-                        if sub_key not in push_subs:
-                            push_subs[sub_key] = []
-                        push_subs[sub_key].append(sub_config)
+                push_subs[sub_key].append(self._build_push_sub_config(session, row))
 
-            self._push_subs = push_subs
+        self._push_subs = push_subs
 
-        noun = 'pair' if synced == 1 else 'pairs'
         push_count = sum(len(config_list) for config_list in push_subs.values())
-        logger.info('Synced %d ODB subscription-topic %s to the pub/sub backend (%d push)', synced, noun, push_count)
+        logger.info('Synced the subscription list (%d push)', push_count)
 
 # ################################################################################################################################
 
     def _read_pubsub_topics(self) -> 'anylist':
-        """ Returns the name and the opaque attributes of each topic.
+        """ Returns the name, whether it is active, and the opaque attributes of each topic.
         """
         from contextlib import closing
         from zato.common.odb.model import PubSubTopic
@@ -1484,52 +1339,22 @@ class ConfigManager(_ConfigManagerBase):
 
             for row in rows:
                 opaque = parse_instance_opaque_attr(row)
-                out.append((row.name, opaque))
+                out.append((row.name, row.is_active, opaque))
 
         return out
 
 # ################################################################################################################################
 
-    def _load_pubsub_topic_backends(self) -> 'None':
-        """ Loads the AMQP-backed topics from the ODB into the in-memory backend registry. This runs before any connector
-        is built, so the AMQP channels that such topics read their messages back through dispatch to pub/sub from the first
-        message they receive.
-        """
-        _amqp = PubSub.Backend_Type.AMQP
-
-        topic_backends = {} # type: dict[str, dict]
-
-        for topic_name, opaque in self._read_pubsub_topics():
-
-            # Topics without opaque attributes predate backend types and are built-in,
-            # and built-in topics never have registry entries.
-            if 'backend_type' not in opaque:
-                continue
-
-            if opaque['backend_type'] != _amqp:
-                continue
-
-            topic_backends[topic_name] = {
-                'backend_type': _amqp,
-                'amqp_outconn_name': opaque['amqp_outconn_name'],
-                'amqp_exchange': opaque['amqp_exchange'],
-                'amqp_routing_key': opaque['amqp_routing_key'],
-                'amqp_channel_name': opaque['amqp_channel_name'],
-            }
-
-        self._topic_backends = topic_backends
-
-        topic_count = len(self._topic_backends)
-        suffix = 'topic' if topic_count == 1 else 'topics'
-        logger.info('Loaded %d AMQP-backed pub/sub %s into the backend registry', topic_count, suffix)
-
-# ################################################################################################################################
-
     def _sync_pubsub_topics(self) -> 'None':
         """ Registers with the pub/sub backend the topics whose audit log was turned off and the ones whose payloads
-        leave with the audit export.
+        leave with the audit export, and records which topics of the configuration database are inactive.
         """
-        for topic_name, opaque in self._read_pubsub_topics():
+        inactive_topics = set()
+
+        for topic_name, is_active, opaque in self._read_pubsub_topics():
+
+            if not is_active:
+                inactive_topics.add(topic_name)
 
             # A topic whose audit log was turned off explicitly writes no audit events
             if opaque.get('is_audit_log_active') is False:
@@ -1539,168 +1364,9 @@ class ConfigManager(_ConfigManagerBase):
             if opaque.get('is_audit_export_payload_active') is True:
                 self.server.pubsub_backend.set_topic_payload_flag(topic_name, True)
 
-# ################################################################################################################################
-
-    def get_pubsub_topic_backend(self, topic_name:'str') -> 'dictnone':
-        """ Returns the backend config for an AMQP-backed topic or None for built-in topics.
-        """
-        return self._topic_backends.get(topic_name)
-
-# ################################################################################################################################
-
-    def is_pubsub_amqp_channel(self, channel_name:'str') -> 'bool':
-        """ Whether an AMQP-backed topic reads its messages back through this channel.
-        """
-        for backend_config in self._topic_backends.values():
-            if backend_config['amqp_channel_name'] == channel_name:
-                return True
-
-        return False
-
-# ################################################################################################################################
-
-    def pubsub_publish_to_amqp(
-        self,
-        backend_config:'strdict',
-        data:'any_',
-        topic_name:'str',
-        cid:'str',
-        msg_id:'str'='',
-        ) -> 'PublishResult':
-        """ Publishes a message to the AMQP broker configured for a topic. Returns the same
-        result shape as the built-in Redis backend so the caller-facing API is identical.
-        """
-        _ = self.amqp_invoke(
-            backend_config['amqp_outconn_name'],
-            data,
-            exchange=backend_config['amqp_exchange'],
-            routing_key=backend_config['amqp_routing_key'],
-        )
-
-        # The broker does not return any identifier, so the message keeps the id its publisher gave it,
-        # which is what the audit log has to carry too, and one is generated only if the publisher gave none.
-        if not msg_id:
-            msg_id = new_msg_id()
-
-        result = PublishResult()
-        result.msg_id = msg_id
-
-        # The audit log stores payloads as text so free-text search covers them.
-        if isinstance(data, str):
-            audit_data = data
-        else:
-            audit_data = dumps(data).decode('utf-8')
-
-        # The publish target, in one field, so it reads like an address.
-        endpoint = '{} -> {} -> {}'.format(
-            backend_config['amqp_outconn_name'],
-            backend_config['amqp_exchange'],
-            backend_config['amqp_routing_key'],
-        )
-
-        # Record the publish in the audit log.
-        self.server.pubsub_backend.audit_log.insert(AuditSource.PubSub, AuditEvent.Published, topic_name,
-            cid=cid,
-            msg_id=result.msg_id,
-            endpoint=endpoint,
-            size=len(audit_data),
-            outcome=AuditOutcome.OK,
-            data=audit_data,
-        )
-
-        return result
-
-# ################################################################################################################################
-
-    def get_pubsub_topic_by_amqp_channel(self, channel_name:'str') -> 'str':
-        """ Returns the name of the AMQP-backed topic that consumes from the given channel.
-        """
-        for topic_name, backend_config in self._topic_backends.items():
-            if backend_config['amqp_channel_name'] == channel_name:
-                return topic_name
-
-        raise Exception('No AMQP-backed topic found for channel `{}`'.format(channel_name))
-
-# ################################################################################################################################
-
-    def pubsub_deliver_amqp_message(self, topic_name:'str', body:'any_', cid:'str') -> 'None':
-        """ Delivers a message consumed from an AMQP channel directly to all push subscribers
-        of its topic, without Redis involvement. Any delivery failure propagates to the caller
-        so the AMQP message is not acked and the broker redelivers it.
-        """
-        from json import dumps as json_dumps
-        from requests import post as requests_post
-
-        _push_type_service = PubSub.Push_Type.Service
-        _push_type_rest = PubSub.Push_Type.REST
-
-        audit_log = self.server.pubsub_backend.audit_log
-
-        # The audit log stores payloads as text so free-text search covers them.
-        if isinstance(body, str):
-            audit_data = body
-        else:
-            audit_data = json_dumps(body)
-
-        for config_list in self._push_subs.values():
-            for sub_config in config_list:
-
-                # Only subscribers of this particular topic are of interest.
-                if sub_config['topic_name'] != topic_name:
-                    continue
-
-                # The delivery target is either a service or a REST endpoint.
-                if sub_config['push_type'] == _push_type_service:
-                    endpoint = sub_config['push_service_name']
-                else:
-                    endpoint = sub_config['rest_push_url']
-
-                # Deliver the message, recording the outcome in the audit log either way.
-                # A failed delivery re-raises so the AMQP message is not acked and the broker redelivers it.
-                try:
-                    if sub_config['push_type'] == _push_type_service:
-                        _ = self.server.invoke(sub_config['push_service_name'], body)
-
-                    elif sub_config['push_type'] == _push_type_rest:
-
-                        # Dicts are serialized to JSON, strings and bytes go out as they are.
-                        if isinstance(body, (dict, list)):
-                            payload = json_dumps(body)
-                        else:
-                            payload = body
-
-                        response = requests_post(
-                            sub_config['rest_push_url'],
-                            data=payload,
-                            headers={'Content-Type': 'application/json'},
-                        )
-                        response.raise_for_status()
-
-                except Exception:
-                    audit_log.insert(AuditSource.PubSub, AuditEvent.Delivery_Failed, topic_name,
-                        cid=cid,
-                        endpoint=endpoint,
-                        sub_key=sub_config['sub_key'],
-                        size=len(audit_data),
-                        outcome=AuditOutcome.Error,
-                        data=audit_data,
-                    )
-                    raise
-
-                else:
-                    audit_log.insert(AuditSource.PubSub, AuditEvent.Delivered, topic_name,
-                        cid=cid,
-                        endpoint=endpoint,
-                        sub_key=sub_config['sub_key'],
-                        size=len(audit_data),
-                        outcome=AuditOutcome.OK,
-                        data=audit_data,
-                    )
-
-                    # A message of an outgoing connection's queue that its delivery service concluded has left the
-                    # broker, so it leaves the depth that gates the connection's direct attempts as well
-                    if sub_config['sub_key'].startswith(_outgoing_sub_key_prefix):
-                        self.outgoing_queue_depth.lower(sub_config['sub_key'], 1)
+        # The set is the same object the backend keeps, so it is updated in place
+        self.server.pubsub_inactive_topics.clear()
+        self.server.pubsub_inactive_topics.update(inactive_topics)
 
 # ################################################################################################################################
 
@@ -2533,7 +2199,7 @@ class ConfigManager(_ConfigManagerBase):
         # and no round of its delivery is in flight in between, because both resolve their topics from
         # what the config says the connection is called.
         if is_rename:
-            hold = self.hold_outgoing_queue(outgoing_type, msg['id'])
+            hold = self.hold_outgoing_queue_for_change(outgoing_type, msg['id'])
         else:
             hold = nullcontext()
 
@@ -2726,7 +2392,8 @@ class ConfigManager(_ConfigManagerBase):
 
         # Uploads the service
         _ = self.on_config_event_hot_deploy(
-            msg, 'zato.hot-deploy.create', {'payload_name': msg.payload_name, 'payload':msg.payload}, 'CREATE_SERVICE', *args,
+            msg, 'zato.hot-deploy.create', {'payload_name': msg.payload_name, 'payload':msg.payload, 'is_relayed': True},
+            'CREATE_SERVICE', *args,
             serialize=False, needs_response=True)
 
 
@@ -2890,86 +2557,78 @@ class ConfigManager(_ConfigManagerBase):
 
     def on_config_event_PUBSUB_SUBSCRIPTION_CREATE(self, msg:'bunch_') -> 'None':
 
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import sync_subscription_create, topic_name_of
+
         sub_key = msg.sub_key
         sec_name = msg.sec_name
         username = msg.username
         delivery_type = msg.delivery_type
 
-        # The subscriptions store holds API clients, a subscriber that is a service has no username ..
+        # The REST endpoint URL is read before any memory change of the subscription
+        rest_push_url = self._resolve_push_url(msg)
+
+        # The subscriptions store contains API clients, a subscriber that is a service has no username ..
         if username:
             self.server.pubsub_subscriptions.register_user(username, sec_name, sub_key)
 
         for topic_item in msg.topic_name_list:
-            topic_name = topic_item['topic_name'] if isinstance(topic_item, dict) else topic_item.topic_name
+            topic_name = topic_name_of(topic_item)
             self._add_pubsub_sub_config(sub_key, topic_name, delivery_type, msg)
 
-            # .. set up the Redis consumer group so the subscriber can immediately
-            # .. receive messages published after this point.
-            self.server.pubsub_backend.subscribe(sub_key, topic_name)
+        # .. push delivery and the subscription list belong to the worker alone ..
+        if not is_config_process():
 
-        # .. and if this is a push subscription, its delivery greenlet needs to run
-        # .. from the moment the subscription exists, without waiting for an edit or a restart,
-        # .. unless its delivery is paused, in which case its messages wait in its queue.
-        if delivery_type == PubSub.Delivery_Type.Push:
-            if msg.is_delivery_active:
-                self._setup_push_delivery(sub_key, msg)
+            if delivery_type == PubSub.Delivery_Type.Push:
+                if msg.is_delivery_active:
+                    self._setup_push_delivery(sub_key, msg, rest_push_url)
+
+            sync_subscription_create(self, msg)
 
     def on_config_event_PUBSUB_SUBSCRIPTION_EDIT(self, msg:'bunch_') -> 'None':
+
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import sync_subscription_edit, topic_name_of
 
         sub_key = msg.sub_key
         delivery_type = msg.delivery_type
 
-        # Collect old topic names before we remove them from memory ..
-        old_topic_names:'list[str]' = []
-
-        for topic_name, sub_list in self.config_store.pubsub_subs.items():
-            for item in sub_list:
-                if item['sub_key'] == sub_key:
-                    old_topic_names.append(topic_name)
+        # The REST endpoint URL is read before any memory change of the subscription
+        rest_push_url = self._resolve_push_url(msg)
 
         new_topic_names:'list[str]' = []
 
         for topic_item in msg.topic_name_list:
-            topic_name = topic_item['topic_name'] if isinstance(topic_item, dict) else topic_item.topic_name
+            topic_name = topic_name_of(topic_item)
             new_topic_names.append(topic_name)
-
-        # .. unsubscribe only from the topics the subscription no longer has, which discards their pending messages,
-        # .. while the messages of the topics it keeps stay in its queue ..
-        for topic_name in old_topic_names:
-            if topic_name not in new_topic_names:
-                self.server.pubsub_backend.unsubscribe(sub_key, topic_name)
 
         # .. remove old in-memory configs ..
         self._remove_pubsub_sub_configs_by_sub_key(sub_key)
 
-        # .. add new in-memory configs and subscribe in the backend, which is a no-op for the topics kept ..
+        # .. add the new in-memory configs ..
         for topic_name in new_topic_names:
             self._add_pubsub_sub_config(sub_key, topic_name, delivery_type, msg)
-            self.server.pubsub_backend.subscribe(sub_key, topic_name)
 
-        # .. stop the old delivery greenlet (GAP 15) ..
-        self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+        # .. push delivery and the subscription list belong to the worker alone ..
+        if not is_config_process():
 
-        # .. remove old push delivery config (GAP 14) ..
-        _ = self._push_subs.pop(sub_key, None)
+            self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+            _ = self._push_subs.pop(sub_key, None)
 
-        # .. if the new delivery type is push, rebuild _push_subs and start the greenlet (GAP 14 + 15),
-        # .. unless its delivery is paused, in which case its messages wait in its queue until it is resumed.
-        if delivery_type == PubSub.Delivery_Type.Push:
-            if msg.is_delivery_active:
-                self._setup_push_delivery(sub_key, msg)
+            if delivery_type == PubSub.Delivery_Type.Push:
+                if msg.is_delivery_active:
+                    self._setup_push_delivery(sub_key, msg, rest_push_url)
+
+            sync_subscription_edit(self, msg)
 
 # ################################################################################################################################
 
-    def _setup_push_delivery(self, sub_key:'str', msg:'bunch_') -> 'None':
-        """ Fills in _push_subs for a push subscription and starts its delivery greenlet.
+    def _resolve_push_url(self, msg:'bunch_') -> 'str':
+        """ Returns the REST push URL of a subscription event, reading the endpoint from the ODB when needed.
         """
         push_type = getattr(msg, 'push_type', None)
-        push_service_name = getattr(msg, 'push_service_name', None)
         rest_push_endpoint_id = getattr(msg, 'rest_push_endpoint_id', None)
-
-        # .. resolve the REST endpoint URL from ODB if needed ..
-        rest_push_url = ''
+        out = ''
 
         if push_type == PubSub.Push_Type.REST:
             if rest_push_endpoint_id:
@@ -2980,13 +2639,28 @@ class ConfigManager(_ConfigManagerBase):
                         HTTPSOAP.id == rest_push_endpoint_id
                     ).first()
                     if endpoint:
-                        host = endpoint.host or ''
-                        rest_push_url = host + endpoint.url_path
+                        host = endpoint.host
+                        if host is None:
+                            host = ''
+                        out = host + endpoint.url_path
+
+        return out
+
+# ################################################################################################################################
+
+    def _setup_push_delivery(self, sub_key:'str', msg:'bunch_', rest_push_url:'str') -> 'None':
+        """ Fills in _push_subs for a push subscription and starts its delivery greenlet.
+        """
+        from zato.server.base.config_manager.pubsub_subscription_sync import topic_name_of
+
+        push_type = getattr(msg, 'push_type', None)
+        push_service_name = getattr(msg, 'push_service_name', None)
+        rest_push_endpoint_id = getattr(msg, 'rest_push_endpoint_id', None)
 
         self._push_subs[sub_key] = []
 
         for topic_item in msg.topic_name_list:
-            topic_name = topic_item['topic_name'] if isinstance(topic_item, dict) else topic_item.topic_name
+            topic_name = topic_name_of(topic_item)
             sub_config = {
                 'sub_key': sub_key,
                 'topic_name': topic_name,
@@ -2994,6 +2668,7 @@ class ConfigManager(_ConfigManagerBase):
                 'push_service_name': push_service_name,
                 'rest_push_endpoint_id': rest_push_endpoint_id,
                 'rest_push_url': rest_push_url,
+                'push_batch_size': msg.push_batch_size,
             }
             self._push_subs[sub_key].append(sub_config)
 
@@ -3002,17 +2677,10 @@ class ConfigManager(_ConfigManagerBase):
 # ################################################################################################################################
 
     def cleanup_subscription(self, sub_key:'str', username:'strnone') -> 'None':
-        """ Cleans up all in-memory and Redis state for a single subscription.
+        """ Cleans up all in-memory state for a single subscription and queues the removal of its rows.
         """
-        # .. collect topic names this sub_key belongs to before we remove them from memory ..
-        topic_names = [
-            topic_name for topic_name, sub_list in self.config_store.pubsub_subs.items()
-            if any(item['sub_key'] == sub_key for item in sub_list)
-        ]
-
-        # .. clean up Redis state for each topic ..
-        for topic_name in topic_names:
-            self.server.pubsub_backend.unsubscribe(sub_key, topic_name)
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import sync_subscription_delete
 
         # .. remove in-memory subscription configs ..
         self._remove_pubsub_sub_configs_by_sub_key(sub_key)
@@ -3021,11 +2689,11 @@ class ConfigManager(_ConfigManagerBase):
         if username:
             self.server.pubsub_subscriptions.remove_user(username)
 
-        # .. remove push delivery config ..
-        _ = self._push_subs.pop(sub_key, None)
-
-        # .. stop the delivery greenlet for this sub_key ..
-        self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+        # .. remove push delivery config and the subscription list in the worker alone ..
+        if not is_config_process():
+            _ = self._push_subs.pop(sub_key, None)
+            self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+            sync_subscription_delete(self, sub_key)
 
 # ################################################################################################################################
 
@@ -3039,12 +2707,17 @@ class ConfigManager(_ConfigManagerBase):
         subscriptions = pubsub_subscriptions_by_sec_base(session, sec_base_id)
 
         # .. clean up each subscription's in-memory and Redis state ..
+        sub_keys:'strlist' = []
         for sub in subscriptions:
             sub_key = cast_('str', sub.sub_key)
             self.cleanup_subscription(sub_key, username)
+            sub_keys.append(sub_key)
 
         # .. remove the client from the pattern matcher ..
         self.server.pubsub_pattern_matcher.remove_client(username)
+
+        # .. and have every other process of the server do the same.
+        self._relay_pubsub_cleanup([[sub_key, username] for sub_key in sub_keys], username)
 
 # ################################################################################################################################
 
@@ -3059,6 +2732,7 @@ class ConfigManager(_ConfigManagerBase):
         subscriptions = pubsub_subscriptions_by_rest_endpoint(session, rest_endpoint_id)
 
         # .. clean up each subscription's in-memory and Redis state ..
+        cleaned:'anylist' = []
         for sub in subscriptions:
 
             # .. look up the username from the subscription's security definition ..
@@ -3068,6 +2742,21 @@ class ConfigManager(_ConfigManagerBase):
 
             sub_key = cast_('str', sub.sub_key)
             self.cleanup_subscription(sub_key, sec_def.username)
+            cleaned.append([sub_key, sec_def.username])
+
+        # .. and have every other process of the server do the same.
+        self._relay_pubsub_cleanup(cleaned, None)
+
+# ################################################################################################################################
+
+    def _relay_pubsub_cleanup(self, subscriptions:'anylist', client_username:'strnone') -> 'None':
+        """ Sends the subscriptions removed in this process to every other process of the server.
+        """
+        self.server.config_dispatcher.relay_only({
+            'action': BrokerMessageServer.Pubsub_Cleanup.value,
+            'subscriptions': subscriptions,
+            'client_username': client_username,
+        })
 
 # ################################################################################################################################
 
@@ -3078,21 +2767,17 @@ class ConfigManager(_ConfigManagerBase):
 
     def on_config_event_PUBSUB_TOPIC_CREATE(self, msg:'bunch_') -> 'None':
 
+        self.pubsub_topic_manager.forget_topic(msg.topic_name)
+
         # Every new topic announces its audit log state ..
         self.server.pubsub_backend.set_topic_audit_flag(msg.topic_name, msg.is_audit_log_active)
         self.server.pubsub_backend.set_topic_payload_flag(msg.topic_name, msg.get('is_audit_export_payload_active', False))
 
-        # .. and AMQP-backed topics additionally get a registry entry.
-        if msg.backend_type == PubSub.Backend_Type.AMQP:
-
-            backend_config = {
-                'backend_type': msg.backend_type,
-                'amqp_outconn_name': msg.amqp_outconn_name,
-                'amqp_exchange': msg.amqp_exchange,
-                'amqp_routing_key': msg.amqp_routing_key,
-                'amqp_channel_name': msg.amqp_channel_name,
-            }
-            self._topic_backends[msg.topic_name] = backend_config
+        # .. and whether publications to it are accepted.
+        if getattr(msg, 'is_active', True):
+            self.server.pubsub_inactive_topics.discard(msg.topic_name)
+        else:
+            self.server.pubsub_inactive_topics.add(msg.topic_name)
 
 # ################################################################################################################################
 
@@ -3101,6 +2786,9 @@ class ConfigManager(_ConfigManagerBase):
         old_name = msg.old_topic_name
         new_name = msg.new_topic_name
         is_active = getattr(msg, 'is_active', None)
+
+        self.pubsub_topic_manager.forget_topic(old_name)
+        self.pubsub_topic_manager.forget_topic(new_name)
 
         # Re-register the audit log state under the topic's current name,
         # which also covers renames since the old name is forgotten first.
@@ -3111,13 +2799,18 @@ class ConfigManager(_ConfigManagerBase):
         # Handle name change ..
         if old_name != new_name:
 
+            from zato.common.worker_slot import is_config_process
+            from zato.server.base.config_manager.pubsub_subscription_sync import sync_topic_rename
+
             # .. update in-memory pattern matcher ..
             matcher = self.server.pubsub_pattern_matcher
             for client_id in list(matcher._clients):
                 matcher.rename_topic(client_id, old_name, new_name)
 
-            # .. rename Redis keys and subscriber sets ..
-            self.server.pubsub_backend.rename_topic(old_name, new_name)
+            # .. the subscription list first, then the rows of the pub/sub database ..
+            if not is_config_process():
+                sync_topic_rename(self, old_name, new_name)
+                self.server.pubsub_backend.rename_topic(old_name, new_name)
 
             # .. re-key pubsub_subs from old topic name to new topic name ..
             sub_configs = self.config_store.pubsub_subs.pop(old_name, None)
@@ -3132,41 +2825,13 @@ class ConfigManager(_ConfigManagerBase):
                     if sub_config['topic_name'] == old_name:
                         sub_config['topic_name'] = new_name
 
-        # Handle is_active change ..
+        # Handle is_active change - an inactive topic keeps its push configuration so that
+        # the messages already queued for it are still delivered (19.2).
         if is_active is False:
-
-            # .. the topic name to use is the new name (which may be the same as old) ..
-            topic_name = new_name
-
-            # .. remove in-memory subscription and push delivery configs for this topic.
-            self._remove_topic_sub_configs(topic_name)
+            self.server.pubsub_inactive_topics.add(new_name)
 
         elif is_active is True:
-
-            # .. re-activation: re-sync subscriptions for this topic from ODB.
-            self._resync_topic_subscriptions(new_name)
-
-        # Handle backend changes - the entry is rebuilt from scratch, which also covers renames
-        # and a topic moving from one channel to another ..
-        backend_type = getattr(msg, 'backend_type', None)
-
-        # .. messages without backend fields come from paths that do not manage backends ..
-        if backend_type is not None:
-
-            # .. drop the previous entry ..
-            _ = self._topic_backends.pop(old_name, None)
-
-            # .. and re-register under the new name if the topic is still AMQP-backed.
-            if backend_type == PubSub.Backend_Type.AMQP:
-
-                backend_config = {
-                    'backend_type': backend_type,
-                    'amqp_outconn_name': msg.amqp_outconn_name,
-                    'amqp_exchange': msg.amqp_exchange,
-                    'amqp_routing_key': msg.amqp_routing_key,
-                    'amqp_channel_name': msg.amqp_channel_name,
-                }
-                self._topic_backends[new_name] = backend_config
+            self.server.pubsub_inactive_topics.discard(new_name)
 
 # ################################################################################################################################
 
@@ -3184,6 +2849,7 @@ class ConfigManager(_ConfigManagerBase):
                 PubSubSubscription.push_type,
                 PubSubSubscription.push_service_name,
                 PubSubSubscription.rest_push_endpoint_id,
+                PubSubSubscription.push_batch_size,
                 PubSubSubscription.is_delivery_active,
                 PubSubTopic.name,
             ).join(
@@ -3202,6 +2868,7 @@ class ConfigManager(_ConfigManagerBase):
                     'push_type': row.push_type,
                     'push_service_name': row.push_service_name,
                     'rest_push_endpoint_id': row.rest_push_endpoint_id,
+                    'push_batch_size': row.push_batch_size,
                 }))
 
                 # .. pull subscriptions need nothing more ..
@@ -3219,6 +2886,7 @@ class ConfigManager(_ConfigManagerBase):
                     'push_type': row.push_type,
                     'push_service_name': row.push_service_name,
                     'rest_push_endpoint_id': row.rest_push_endpoint_id,
+                    'push_batch_size': row.push_batch_size,
                 }
 
                 if row.sub_key not in self._push_subs:
@@ -3231,7 +2899,12 @@ class ConfigManager(_ConfigManagerBase):
 
     def on_config_event_PUBSUB_TOPIC_DELETE(self, msg:'bunch_') -> 'None':
 
+        from zato.common.worker_slot import is_config_process
+        from zato.server.base.config_manager.pubsub_subscription_sync import sync_topic_delete
+
         topic_name = msg.topic_name
+
+        self.pubsub_topic_manager.forget_topic(topic_name)
 
         # .. forget about the topic's audit log state ..
         self.server.pubsub_backend.delete_topic_audit_flag(topic_name)
@@ -3241,14 +2914,14 @@ class ConfigManager(_ConfigManagerBase):
         for client_id in list(matcher._clients):
             matcher.delete_topic(client_id, topic_name)
 
-        # .. delete Redis keys, subscriber sets, and disk files ..
-        self.server.pubsub_backend.delete_topic(topic_name)
+        # .. the subscription list first, then the rows of the pub/sub database ..
+        if not is_config_process():
+            sync_topic_delete(self, topic_name)
+            self.server.pubsub_backend.delete_topic(topic_name)
 
-        # .. remove in-memory subscription and push delivery configs for this topic ..
+        # .. and remove in-memory subscription and push delivery configs for this topic.
         self._remove_topic_sub_configs(topic_name)
-
-        # .. and if the topic was AMQP-backed, drop its registry entry.
-        _ = self._topic_backends.pop(topic_name, None)
+        self.server.pubsub_inactive_topics.discard(topic_name)
 
 # ################################################################################################################################
 
@@ -3272,6 +2945,7 @@ class ConfigManager(_ConfigManagerBase):
         sub_config.push_type = getattr(msg, 'push_type', None)
         sub_config.push_service_name = getattr(msg, 'push_service_name', None)
         sub_config.rest_push_endpoint_id = getattr(msg, 'rest_push_endpoint_id', None)
+        sub_config.push_batch_size = msg.push_batch_size
 
         if topic_name not in self.config_store.pubsub_subs:
             self.config_store.pubsub_subs[topic_name] = []
@@ -3357,6 +3031,29 @@ class ConfigManager(_ConfigManagerBase):
 
             # .. and remove from cache.
             self._service_topic_cache.discard(service_name)
+
+# ################################################################################################################################
+
+    def on_config_event_Server_Service_Topic_Created(self, msg:'Bunch') -> 'None':
+        """ Adds the service topic that another process of the server created on the first publication to its service.
+        """
+        with self._service_topic_lock:
+            if msg.service_name not in self._service_topic_cache:
+                add_service_topic(self.server, msg.service_name)
+
+# ################################################################################################################################
+
+    def restore_service_topics(self) -> 'None':
+        """ Brings back the topics of services published to before this process started.
+        """
+        sub_key_list = self.server.pubsub_backend.get_sub_keys_by_prefix(_service_sub_key_prefix)
+
+        with self._service_topic_lock:
+            for sub_key in sub_key_list:
+                service_name = sub_key.removeprefix(_service_sub_key_prefix)
+                add_service_topic(self.server, service_name)
+
+        logger.info('Restored service topics: %d', len(sub_key_list))
 
 # ################################################################################################################################
 # ################################################################################################################################

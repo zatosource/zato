@@ -61,11 +61,10 @@ class ModuleCtx:
 # ################################################################################################################################
 
 def server_environment() -> 'strstrdict':
-    """ What the server of the suite runs with - the audit trail in SQLite, so that a configuration change is recorded.
+    """ What the server of the suite runs with - the audit trail enabled, so that a configuration change is recorded.
     """
     out = {
         AuditLogCtx.Env_Enabled: 'True',
-        AuditLogCtx.Env_Type:    AuditLogCtx.Type_SQLite,
     }
     return out
 

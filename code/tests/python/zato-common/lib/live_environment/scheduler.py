@@ -20,9 +20,10 @@ from redis import Redis
 
 # Zato
 from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
 from zato.common.test.process_util import kill_process_tree
 from zato.common.typing_ import cast_
-from zato.common.util.tcp import get_free_port
+from zato.common.test.reservation import reserve_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -37,10 +38,9 @@ if 0:
 # The root of the checkout - this file sits six levels below it.
 _zato_base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..', '..', '..'))
 
-# Where a build of the scheduler is looked for, the release build first.
+# Where the scheduler-build target of the Makefile installs the scheduler
 _binary_paths = (
-    os.path.join(_zato_base_dir, 'code', 'zato-rust', 'zato_scheduler_core', 'target', 'release', '_zato_scheduler'),
-    os.path.join(_zato_base_dir, 'code', 'zato-rust', 'zato_scheduler_core', 'target', 'debug', '_zato_scheduler'),
+    os.path.join(_zato_base_dir, 'code', 'bin', '_zato_scheduler'),
 )
 
 # The variables the server and the scheduler share.
@@ -58,8 +58,8 @@ _redis_defaults = {
     'Zato_Scheduler_Log_Level':      'info',
 }
 
-# Where the HTTP API port search starts.
-_http_port_start = 41000
+# The purpose of the reservation of the port of the HTTP API.
+_http_port_purpose = 'scheduler-http'
 
 _start_timeout = 30
 _poll_interval = 0.5
@@ -84,18 +84,49 @@ def find_binary() -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
+def delete_scheduler_keys(stream_prefix:'str') -> 'None':
+    """ Removes the streams and the sequence of a private scheduler from Redis. The prefix is outside the zato: namespace,
+    which quickstart clears, so that a quickstart of another environment does not remove them while the scheduler runs.
+    """
+    # The keys are in the Redis that the binary was started with
+    host = _redis_defaults['Zato_Scheduler_Redis_Host']
+    if host_from_env := os.environ.get('Zato_Scheduler_Redis_Host'):
+        host = host_from_env
+
+    port = _redis_defaults['Zato_Scheduler_Redis_Port']
+    if port_from_env := os.environ.get('Zato_Scheduler_Redis_Port'):
+        port = port_from_env
+
+    redis_connection = Redis(host=host, port=int(port), decode_responses=True)
+
+    pattern = stream_prefix + ':*'
+    keys = redis_connection.keys(pattern)
+    keys = cast_('anylist', keys)
+
+    if keys:
+        _ = redis_connection.delete(*keys)
+
+    redis_connection.close()
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class SchedulerProcess:
     """ The scheduler binary run against one server, on Redis streams of its own. Creating and starting it are separate steps.
     """
 
     def __init__(self) -> 'None':
-        self.stream_prefix = 'zato:scheduler:test-' + CryptoManager.generate_hex_string()
-        self.http_port = get_free_port(_http_port_start)
+        self.stream_prefix = 'zato-test:scheduler:' + CryptoManager.generate_hex_string()
+        self.http_port_reservation = reserve_port(_http_port_purpose)
+        self.http_port = self.http_port_reservation.port
 
         self._process:'any_' = None
 
         # Every line the binary printed, for a failing run to read back.
         self.output_lines:'strlist' = []
+
+        # The fragments of the lines that the tests expect the binary to print, such as the warnings of a job that times out
+        self.expected_records:'strlist' = []
 
 # ################################################################################################################################
 
@@ -117,7 +148,11 @@ class SchedulerProcess:
         for line in iter(process.stdout.readline, b''):
             text = line.decode('utf8', errors='replace').rstrip()
             self.output_lines.append(text)
-            print(f'[SCHEDULER] {text}')
+
+            if any(record in text for record in self.expected_records):
+                print(f'[SCHEDULER] {Expected_Record_Marker} {text}')
+            else:
+                print(f'[SCHEDULER] {text}')
 
 # ################################################################################################################################
 
@@ -152,6 +187,25 @@ class SchedulerProcess:
     def start(self) -> 'None':
         """ Starts the binary in a session of its own and waits for its API.
         """
+        self.spawn()
+        self.wait_until_ready()
+
+# ################################################################################################################################
+
+    def wait_until_ready(self) -> 'None':
+        """ Waits for the API of the binary, which it opens once a server sent it the initial list of jobs.
+        """
+        try:
+            self._wait_for_api()
+        except Exception:
+            self.stop()
+            raise
+
+# ################################################################################################################################
+
+    def spawn(self) -> 'None':
+        """ Starts the binary in a session of its own without waiting for its API.
+        """
         binary = find_binary()
 
         environment = dict(os.environ)
@@ -173,12 +227,6 @@ class SchedulerProcess:
         output_thread = threading.Thread(target=self._drain_output, args=(self._process,), daemon=True)
         output_thread.start()
 
-        try:
-            self._wait_for_api()
-        except Exception:
-            self.stop()
-            raise
-
 # ################################################################################################################################
 
     def stop(self) -> 'None':
@@ -192,22 +240,16 @@ class SchedulerProcess:
     def delete_streams(self) -> 'None':
         """ Removes this scheduler's streams from Redis.
         """
-        redis_connection = Redis(host=_redis_host, port=_redis_port, decode_responses=True)
-
-        pattern = self.stream_prefix + ':stream:*'
-        keys = redis_connection.keys(pattern)
-        keys = cast_('anylist', keys)
-
-        if keys:
-            _ = redis_connection.delete(*keys)
+        delete_scheduler_keys(self.stream_prefix)
 
 # ################################################################################################################################
 
     def cleanup(self) -> 'None':
-        """ Ends the binary and removes its streams.
+        """ Ends the binary, removes its streams and releases the port of its HTTP API.
         """
         self.stop()
         self.delete_streams()
+        self.http_port_reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

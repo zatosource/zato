@@ -9,9 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import timedelta
 
-# SQLAlchemy
-from sqlalchemy import update
-
 # Zato
 from zato.common.alerting.collectors import new_fact
 from zato.common.alerting.config_map import Explain_With_LLM_Key
@@ -21,12 +18,14 @@ from zato.common.alerting.object_config import alert_type_file_transfer, encode_
     get_defaults as get_object_defaults, LLM_Connection_Config_Key
 from zato.common.alerting.sweep import build_fact_message, build_finding_link, read_outcome, run_sweep
 from zato.common.api import Alerting
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import get_source_label
 from zato.common.monitoring.health import EndpointMetrics
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
 from zato.common.util.api import utcnow
+from zato.common.test.direct_sql.seed import SeedAuditLog, seed_event
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -170,7 +169,7 @@ def _seed_outcome(audit_log:'AuditLog', cid:'str', outcome:'str', *, object_name
 
 def _seed_exchange(audit_log:'AuditLog', source:'str', cid:'str') -> 'None':
     """ Stores the failed request/response pair an outgoing connection leaves behind, the way
-    its wrapper writes it - the request half goes out fine, the response half carries the failure.
+    its wrapper writes it - the request half goes out fine, the response half contains the failure.
     """
     _ = audit_log.insert(source, AuditEvent.Request_Sent, _connection_name, cid=cid, outcome=AuditOutcome.OK)
     _ = audit_log.insert(source, AuditEvent.Response_Received, _connection_name, cid=cid, outcome=AuditOutcome.Error)
@@ -302,7 +301,7 @@ class TestRunSweep:
 
     def test_a_matching_fact_dispatches_the_action_with_the_outcome_config(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -336,11 +335,11 @@ class TestRunSweep:
 
     def test_a_ruleset_the_llm_explains_hands_its_alerts_to_the_explain_service(self) -> 'None':
         """ With the ruleset's explain_with_llm key on, the match goes to the explain service
-        instead of the rule's own action - the payload carries the action and the deployment
+        instead of the rule's own action - the payload contains the action and the deployment
         defaults so the service can run that action itself once the LLM has spoken.
         """
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -392,7 +391,7 @@ class TestRunSweep:
 
     def test_a_repeated_match_deduplicates_instead_of_raising_anew(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -418,7 +417,7 @@ class TestRunSweep:
 
     def test_a_fact_below_the_threshold_matches_nothing(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -442,7 +441,7 @@ class TestRunSweep:
 
     def test_a_deactivated_rule_matches_nothing_while_remaining_stored(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -465,7 +464,7 @@ class TestRunSweep:
 
     def test_each_fact_runs_through_each_rule(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -507,7 +506,7 @@ class TestRunSweep:
         what is measured apart is reported apart.
         """
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -547,22 +546,16 @@ class TestRunSweep:
         the way the job intervals do, and a schedule past its own window raises an email alert.
         """
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
         schedule_name = 'Daily results'
 
         # The newest arrival of the schedule, ten minutes back on a five-minute window
-        event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, 'sftp.backups',
+        event_time = now - timedelta(seconds=600)
+        _ = seed_event(audit_log, event_time, AuditSource.File_Outgoing, AuditEvent.Delivered, 'sftp.backups',
             cid='sweep-arrival-1', outcome=AuditOutcome.OK, attrs={'schedule': schedule_name})
-
-        statement = update(event_table)
-        statement = statement.where(event_table.c.id == event_id)
-        statement = statement.values(event_time=now - timedelta(seconds=600))
-
-        with engine.begin() as connection:
-            _ = connection.execute(statement)
 
         rules = _load_rules(_arrival_rules_text)
 
@@ -588,18 +581,12 @@ class TestRunSweep:
         a failure two hours back counts within a day's window and not within ten minutes.
         """
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
-        event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Message_Sent, 'sftp.window',
+        event_time = now - timedelta(seconds=7200)
+        _ = seed_event(audit_log, event_time, AuditSource.File_Outgoing, AuditEvent.Message_Sent, 'sftp.window',
             cid='sweep-window-1', outcome=AuditOutcome.Error)
-
-        statement = update(event_table)
-        statement = statement.where(event_table.c.id == event_id)
-        statement = statement.values(event_time=now - timedelta(seconds=7200))
-
-        with engine.begin() as connection:
-            _ = connection.execute(statement)
 
         defaults = AlertDefaults()
         defaults.email_to = _addresses
@@ -646,18 +633,14 @@ _settings_llm_name = 'ops.llm'
 
 def _seed_transfer_failure(audit_log:'AuditLog', engine:'Engine', now:'datetime', object_name:'str', *, cid:'str',
     seconds_back:'int'=0) -> 'None':
-    """ Stores one failed file transfer, moved back in time if asked to.
+    """ Stores one failed file transfer, dated in the past if asked to.
     """
-    event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Message_Sent, object_name, cid=cid,
-        outcome=AuditOutcome.Error)
-
+    # A failure in the past is seeded with its event time from the start
     if seconds_back:
-        statement = update(event_table)
-        statement = statement.where(event_table.c.id == event_id)
-        statement = statement.values(event_time=now - timedelta(seconds=seconds_back))
+        audit_log = SeedAuditLog(audit_log.server_name, now - timedelta(seconds=seconds_back))
 
-        with engine.begin() as connection:
-            _ = connection.execute(statement)
+    _ = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Message_Sent, object_name, cid=cid,
+        outcome=AuditOutcome.Error)
 
 # ################################################################################################################################
 
@@ -696,7 +679,7 @@ class TestObjectSettings:
 
     def test_an_inactive_object_raises_nothing_while_the_others_still_do(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-inactive-1')
@@ -718,7 +701,7 @@ class TestObjectSettings:
 
     def test_an_inactive_object_is_not_measured(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-unmeasured-1')
@@ -745,7 +728,7 @@ class TestObjectSettings:
 
     def test_a_toggle_that_is_off_mutes_its_rule_for_that_object(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-toggle-1')
@@ -770,7 +753,7 @@ class TestObjectSettings:
 
     def test_the_objects_own_number_stands_in_for_the_rules_default(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-threshold-1')
@@ -793,7 +776,7 @@ class TestObjectSettings:
 
     def test_the_objects_own_window_is_what_it_is_measured_over(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         # A failure two hours back for both connections
@@ -828,7 +811,7 @@ class TestObjectSettings:
 
     def test_the_objects_own_email_connection_reaches_the_transport(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-email-1')
@@ -856,7 +839,7 @@ class TestObjectSettings:
 
     def test_the_objects_use_llm_switch_off_runs_the_action_under_a_ruleset_that_explains(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-llm-off-1')
@@ -894,7 +877,7 @@ class TestObjectSettings:
 
     def test_the_objects_use_llm_switch_on_explains_under_a_ruleset_that_does_not(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         now = utcnow()
 
         _seed_transfer_failure(audit_log, engine, now, _settings_object_name, cid='settings-llm-on-1')
@@ -903,7 +886,7 @@ class TestObjectSettings:
         object_settings = _new_object_settings(warning_failures=1, use_llm=True, llm_connection=_settings_llm_name)
         rules_text = _window_rules_text.format(window_seconds=86400)
 
-        # The ruleset does not explain its alerts - the documents carry no key at all ..
+        # The ruleset does not explain its alerts - the documents have no key at all ..
         result, recorder = _run_settings_sweep(engine, audit_log, now, rules_text, 'cid-settings-llm-on', object_settings)
 
         assert result.raised_count == 2
@@ -919,7 +902,7 @@ class TestObjectSettings:
         assert service == Alerting.Service_Explain
         assert payload['object_name'] == _settings_object_name
 
-        # The payload carries the object's own LLM connection and everything the evidence is collected from -
+        # The payload contains the object's own LLM connection and everything the evidence is collected from -
         # the object's own threshold stands in for the rule's default.
         assert payload['action_config'][LLM_Connection_Config_Key] == _settings_llm_name
         assert payload['fact']['object_name'] == _settings_object_name
@@ -1055,7 +1038,7 @@ class TestFindingLinks:
 
     def test_a_resubmittable_failure_deep_links_at_the_failing_event(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -1080,7 +1063,7 @@ class TestFindingLinks:
 
     def test_a_failure_no_source_declared_resubmittable_keeps_the_plain_link(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -1102,7 +1085,7 @@ class TestFindingLinks:
 
     def test_a_rule_with_a_link_of_its_own_keeps_it(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -1120,7 +1103,7 @@ class TestFindingLinks:
 
     def test_the_dashboard_address_leads_the_link_when_configured(self) -> 'None':
         audit_log = AuditLog(_server_name)
-        engine = get_audit_engine()
+        engine = get_database_engine()
         recorder = _TransportRecorder()
         now = utcnow()
 
@@ -1134,7 +1117,7 @@ class TestFindingLinks:
         assert result.raised_count == 1
         assert len(recorder.invocations) == 1
 
-        # The notification carries a full address - the dashboard first, the page's path after it
+        # The notification contains a full address - the dashboard first, the page's path after it
         link = recorder.invocations[0][1]['link']
         assert link == (
             f'https://dashboard.example.com/zato/audit-log/?source=email-smtp'

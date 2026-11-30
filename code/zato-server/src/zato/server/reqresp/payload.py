@@ -191,7 +191,7 @@ class IOPayload:
         for key, value in self.user_attrs_dict.items():
 
             # A message subtree turns into a plain dict - unless it was vivified
-            # by a read alone, in which case it carries no content and is pruned.
+            # by a read alone, in which case it has no content and is pruned.
             if isinstance(value, Message):
                 if has_content(value):
                     out[key] = value.to_dict()

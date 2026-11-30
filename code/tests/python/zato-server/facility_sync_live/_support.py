@@ -433,7 +433,7 @@ Treatment_ID      = 5001
 # The consult note most tests log against Treatment_ID.
 Consult_Note_ID = 7001
 
-# The fields every synced treatment and consult note carries.
+# The fields every synced treatment and consult note has.
 Field_Treatment_ID      = 'TREATMENT_ID'
 Field_Treatment_Patient = 'TREATMENT_PATIENT'
 Field_Consult_Note_ID   = 'CONSULT_NOTE_ID'

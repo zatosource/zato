@@ -42,6 +42,8 @@ if _common_lib_dir not in sys.path:
 
 # pytest
 import pytest
+from _pytest.runner import runtestprotocol
+from playwright._impl._errors import TargetClosedError
 from playwright.sync_api import sync_playwright
 
 # Zato
@@ -52,19 +54,23 @@ from zato.common.json_internal import dumps, loads
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anylist, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 from cleanup_refs import cleanup_refs as _cleanup_refs
 from client import ZatoClient
+from failure_reports import Rerun_Pending_Key
 from live_kerberos.containers import ModuleCtx as _KerberosCtx
 from login import login as login_to_dashboard
+from process_output import ModuleCtx as _ProcessOutputCtx, stream_output
 
 # Zato
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker, find_free_port as _find_free_port
 from zato.common.test.process_util import kill_process_tree
-from zato.common.typing_ import cast_
+from zato.common.test.reservation import reserve_port
+from zato.common.test.zato_database import isolated_database_env
 
 logger = logging.getLogger('zato.test.playwright')
 
@@ -85,24 +91,50 @@ _Listener_Ready_Marker  = 'Watching for changes'
 _Listener_Ready_Timeout = 30
 
 # The other streamed processes have no readiness line to look for
-_No_Ready_Marker = ''
+_No_Ready_Marker = _ProcessOutputCtx.No_Ready_Marker
+
+# The failure of a request that the browser aborted because a network interface of the host was added or removed,
+# which happens whenever a container of the host joins or leaves a network, and how many times a test that failed
+# after such a change is run again
+_Network_Changed = 'net::ERR_NETWORK_CHANGED'
+_Network_Changed_Reruns = 2
+
+# How many times the current test has been run again so far
+_rerun_count_key = pytest.StashKey[int]()
+
+# The static assets that the browser receives through the HTTP client of Playwright, which a change of the network
+# does not abort, and that are fetched once per session, because they do not change while the session runs.
+_Static_Asset_URL_Pattern = re.compile(r'^https?://[^/]+/static/')
+
+# The response headers that are not passed back to the browser, because the HTTP client of Playwright
+# returns the body decoded and in full.
+_Static_Asset_Skipped_Headers = {'content-encoding', 'content-length', 'transfer-encoding'}
+
+# The responses to the static assets, by their URL.
+_static_assets:'anydict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _find_free_port() -> 'int':
-    """ Binds to an ephemeral port and returns its number.
+def _route_static_asset(route:'any_') -> 'None':
+    """ Gives the browser a static asset from the responses already fetched, fetching it first if it is not among them.
     """
+    url = route.request.url
 
-    # Open a TCP socket ..
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
+    # An asset that was not requested yet is fetched by Playwright rather than by the browser ..
+    if url not in _static_assets:
+        response = route.fetch()
 
-        # .. extract the assigned port ..
-        address = tcp_socket.getsockname()
-        out = address[1]
+        headers:'anydict' = {}
+        for name, value in response.headers.items():
+            if name not in _Static_Asset_Skipped_Headers:
+                headers[name] = value
 
-    return out
+        _static_assets[url] = (response.status, headers, response.body())
+
+    # .. and the browser receives it as though it had fetched it itself.
+    status, headers, body = _static_assets[url]
+    route.fulfill(status=status, headers=headers, body=body)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -110,7 +142,7 @@ def _find_free_port() -> 'int':
 def _kill_process(process:'subprocess.Popen | None') -> 'None':
     """ Kills a subprocess and all its descendants via its process group - the components
     are launched through wrapper scripts and shells, so terminating the direct child alone
-    would leave the actual server or gunicorn workers running.
+    would leave the actual server or the Dashboard runner running.
     """
     kill_process_tree(process)
 
@@ -141,8 +173,45 @@ def pytest_runtest_makereport(item:'any_', call:'any_') -> 'any_':
     # Stash the per-phase report on the item so fixtures can check during teardown whether the test failed.
     setattr(item, 'report_' + report.when, report)
 
-    if report.failed:
+    if report.failed and Rerun_Pending_Key not in item.stash:
         _cleanup_refs['has_failures'] = True
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_protocol(item:'pytest.Item', nextitem:'pytest.Item | None') -> 'bool':
+    """ Runs a test, and runs it again when it failed after the browser aborted its requests because the network
+    of the host changed, which a test cannot prevent. Only the reports of the last attempt are logged.
+    """
+    item.ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+    item.stash[_rerun_count_key] = 0
+
+    while True:
+
+        reports = runtestprotocol(item, log=False, nextitem=nextitem)
+        is_failed = any(report.failed for report in reports)
+
+        # A test that passed, or that failed without the network having changed, is done ..
+        if Rerun_Pending_Key not in item.stash:
+            break
+
+        del item.stash[Rerun_Pending_Key]
+
+        if not is_failed:
+            break
+
+        # .. while one that failed after the change runs again.
+        item.stash[_rerun_count_key] += 1
+        logger.info('[NETWORK-CHANGED] %s: running the test again (%d/%d)',
+            item.nodeid, item.stash[_rerun_count_key], _Network_Changed_Reruns)
+
+    for report in reports:
+        item.ihook.pytest_runtest_logreport(report=report)
+
+    item.ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+
+    return True
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -224,32 +293,20 @@ def _wait_for_http(host:'str', port:'int', path:'str', timeout:'int' = _Server_W
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _stream_output(
-    process:'subprocess.Popen',
-    label:'str',
-    time_reference:'float',
-    ready_marker:'str',
-    ready_event:'threading.Event',
-    ) -> 'None':
-    """ Streams subprocess stdout to the test console with timing information, signalling
-    the given event once the process prints the line that says it is ready.
-    """
-
-    for line in iter(cast_('any_', process.stdout).readline, b''):
-        text = line.decode('utf-8', errors='replace').rstrip()
-        elapsed = time.monotonic() - time_reference
-        logger.info(f'[{label} {elapsed:6.1f}s] {text}')
-
-        # An empty marker means this process has no readiness line to wait for
-        if ready_marker and ready_marker in text:
-            ready_event.set()
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 @pytest.fixture(scope='session')
 def zato_dashboard() -> 'any_':
     """ Session-scoped fixture that creates a quickstart environment with server and dashboard.
+    """
+    # The Zato database of the environment is a new PostgreSQL database, which every process of the environment
+    # selects through the Zato_Database_* variables of this process.
+    with isolated_database_env():
+        yield from run_zato_dashboard()
+
+# ################################################################################################################################
+
+def run_zato_dashboard() -> 'any_':
+    """ Creates and starts the environment of zato_dashboard on the Zato database that the Zato_Database_* variables
+    of this process select, yields its details and stops it afterwards.
     """
     time_start = time.monotonic()
 
@@ -263,6 +320,10 @@ def zato_dashboard() -> 'any_':
     # test sessions in the same run also connect to the default localhost:6379 and would
     # steal recv events from the shared consumer groups there.
     queue_bridge_redis_port = _find_free_port()
+
+    # The HTTP query API of the queue bridge that a test starts, which the server reads connection state from
+    queue_bridge_http_reservation = reserve_port('playwright-queue-bridge-http')
+    queue_bridge_http_port = queue_bridge_http_reservation.port
 
     temporary_dir = tempfile.mkdtemp(prefix='zato_playwright_test_')
     _cleanup_refs['temporary_dir'] = temporary_dir
@@ -355,16 +416,12 @@ def zato_dashboard() -> 'any_':
     server_env['Zato_Config_Bind_Port'] = str(server_port)
     server_env['Zato_Broker_HTTP_Port'] = str(broker_port)
     server_env['Zato_Queue_Bridge_Redis_Port'] = str(queue_bridge_redis_port)
+    server_env['Zato_Queue_Bridge_Port'] = str(queue_bridge_http_port)
 
     # The internal MLLP listener binds to this port, which is how the tests that
     # speak to MLLP channels over the wire know where to connect upfront.
     server_env['Zato_HL7_MLLP_Port'] = str(mllp_port)
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
-
-    # The pub/sub database lives inside this test server's own directory,
-    # which is also where tests that read it directly find it.
-    pubsub_db_path = os.path.join(server_dir, 'pubsub.db')
-    server_env['Zato_PubSub_DB_Path'] = pubsub_db_path
 
     # SFTP tests copy a private key to this path and point their connections at it
     sftp_key_path = os.path.join(temporary_dir, 'sftp-test-key')
@@ -372,6 +429,10 @@ def zato_dashboard() -> 'any_':
     # Kerberos tests write this configuration file when their KDC starts - the path is fixed
     # and exported here because the server reads its environment once, at start.
     server_env['KRB5_CONFIG'] = _KerberosCtx.Krb5_Config_Path
+
+    # Fragments of the output lines that tests provoke deliberately, which they declare as they run,
+    # after the known noise, which the check of the log files does not report either
+    expected_records:'list[str]' = list(_Log_Noise_Patterns)
 
     server_process = subprocess.Popen(
         [_Zato_Bin, 'start', server_dir, '--fg'],
@@ -385,8 +446,9 @@ def zato_dashboard() -> 'any_':
     time_after_server_start = time.monotonic()
 
     server_thread = threading.Thread(
-        target=_stream_output,
-        args=(server_process, 'SERVER', time_after_server_start, _No_Ready_Marker, threading.Event()),
+        target=stream_output,
+        args=(server_process, 'SERVER', time_after_server_start, _No_Ready_Marker, threading.Event(), expected_records),
+        name=_ProcessOutputCtx.Server_Thread_Name,
         daemon=True)
     server_thread.start()
 
@@ -413,8 +475,8 @@ def zato_dashboard() -> 'any_':
     _cleanup_refs['dashboard_process'] = dashboard_process
 
     dashboard_thread = threading.Thread(
-        target=_stream_output,
-        args=(dashboard_process, 'DASHBOARD', time_after_server_start, _No_Ready_Marker, threading.Event()),
+        target=stream_output,
+        args=(dashboard_process, 'DASHBOARD', time_after_server_start, _No_Ready_Marker, threading.Event(), expected_records),
         daemon=True)
     dashboard_thread.start()
 
@@ -459,8 +521,8 @@ def zato_dashboard() -> 'any_':
     listener_ready = threading.Event()
 
     listener_thread = threading.Thread(
-        target=_stream_output,
-        args=(listener_process, 'LISTENER', time_after_server_start, _Listener_Ready_Marker, listener_ready),
+        target=stream_output,
+        args=(listener_process, 'LISTENER', time_after_server_start, _Listener_Ready_Marker, listener_ready, expected_records),
         daemon=True)
     listener_thread.start()
 
@@ -476,7 +538,7 @@ def zato_dashboard() -> 'any_':
 
     logger.info('[TIMING] file pickup listener watching after %.1fs', time.monotonic() - time_after_server_start)
 
-    yield {
+    details:'anydict' = {
         'host': host,
         'server_port': server_port,
         'mllp_port': mllp_port,
@@ -484,22 +546,26 @@ def zato_dashboard() -> 'any_':
         'dashboard_url': f'http://{host}:{dashboard_port}',
         'password': _Password,
         'server_dir': server_dir,
-        'pubsub_db_path': pubsub_db_path,
         'dashboard_dir': dashboard_dir,
         'temporary_dir': temporary_dir,
         'server_process': server_process,
+        'server_output_thread': server_thread,
         'dashboard_process': dashboard_process,
         'listener_process': listener_process,
+        'expected_records': expected_records,
         'queue_bridge_redis_port': queue_bridge_redis_port,
+        'queue_bridge_http_port': queue_bridge_http_port,
         'sftp_key_path': sftp_key_path,
     }
+
+    yield details
 
     # .. teardown: stop listener ..
     _kill_process(listener_process)
     _cleanup_refs['listener_process'] = None
 
-    # .. stop server ..
-    _kill_process(server_process)
+    # .. stop the server, which is a new process if a test restarted it ..
+    _kill_process(details['server_process'])
     _cleanup_refs['server_process'] = None
 
     # .. stop dashboard ..
@@ -509,6 +575,9 @@ def zato_dashboard() -> 'any_':
     # .. stop the queue bridge Redis ..
     _kill_process(queue_bridge_redis_process)
     _cleanup_refs['queue_bridge_redis_process'] = None
+
+    # .. release the port of the queue bridge's HTTP query API ..
+    queue_bridge_http_reservation.release()
 
     # .. remove the temporary directory only if all tests passed.
     if _cleanup_refs.get('has_failures'):
@@ -531,9 +600,14 @@ def playwright_browser() -> 'any_':
 
     yield browser
 
-    # .. shut down browser and playwright.
-    browser.close()
-    playwright.stop()
+    # .. shut down browser and playwright. An interrupted session stops the Playwright driver together with
+    # the test process, in which case the browser is gone already and there is nothing to close.
+    try:
+        browser.close()
+    except TargetClosedError:
+        pass
+    else:
+        playwright.stop()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -546,10 +620,16 @@ def playwright_context(playwright_browser:'any_') -> 'any_':
     """
 
     context = playwright_browser.new_context()
+    context.route(_Static_Asset_URL_Pattern, _route_static_asset)
 
     yield context
 
-    context.close()
+    # An interrupted session stops the Playwright driver together with the test process,
+    # in which case the context is gone already.
+    try:
+        context.close()
+    except TargetClosedError:
+        pass
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -597,8 +677,8 @@ def logged_in_page(
 
     # .. listen for page crashes and unexpected closes, buffering the events so they
     # are only logged during teardown, and only for tests that failed ..
-    _close_reasons = [] # type: list
-    _close_events = [] # type: list
+    _close_reasons:'anylist' = []
+    _close_events:'anylist' = []
 
     def _on_page_crash() -> 'None':
         _close_reasons.append('PAGE_CRASH')
@@ -618,12 +698,40 @@ def logged_in_page(
     page.on('close', _on_page_close)
     context.on('close', _on_context_close)
 
-    # .. capture all response errors from the dashboard ..
+    # .. capture all response errors from the dashboard, where a test that provokes server-side errors
+    # through the expect_log_errors marker receives them as HTTP errors too, which makes them expected ..
+    expect_log_errors = request.node.get_closest_marker('expect_log_errors')
+    is_error_expected = expect_log_errors is not None
+
     def _on_response(response:'any_') -> 'None':
         if response.status >= 400:
-            logger.warning(f'[HTTP] {test_name}: {response.status} {response.url}')
+            if is_error_expected:
+                logger.warning(f'{Expected_Record_Marker} [HTTP] {test_name}: {response.status} {response.url}')
+            else:
+                logger.warning(f'[HTTP] {test_name}: {response.status} {response.url}')
 
     page.on('response', _on_response)
+
+    # .. capture uncaught JavaScript exceptions of the page, which are otherwise not visible in the logs ..
+    def _on_page_error(error:'any_') -> 'None':
+        if is_error_expected:
+            logger.error(f'{Expected_Record_Marker} [PAGE-ERROR] {test_name}: {error.name}: {error.message}\n{error.stack}')
+        else:
+            logger.error(f'[PAGE-ERROR] {test_name}: {error.name}: {error.message}\n{error.stack}')
+
+    page.on('pageerror', _on_page_error)
+
+    # .. and mark the test to be run again if it fails after the browser aborted a request because the network
+    # of the host changed, as long as it has not been run again too many times already ..
+    item = request.node
+
+    def _on_request_failed(failed_request:'any_') -> 'None':
+        if failed_request.failure == _Network_Changed:
+            logger.info(f'[NETWORK-CHANGED] {test_name}: {failed_request.method} {failed_request.url}')
+            if item.stash[_rerun_count_key] < _Network_Changed_Reruns:
+                item.stash[Rerun_Pending_Key] = True
+
+    page.on('requestfailed', _on_request_failed)
 
     # .. log into the dashboard ..
     password = zato_dashboard['password']
@@ -701,9 +809,10 @@ def soap_test_server_mtls() -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
-@pytest.fixture(scope='session')
+@pytest.fixture()
 def llm_test_server() -> 'any_':
-    """ A session-scoped live LLM provider simulator over plain HTTP.
+    """ A live LLM provider simulator over plain HTTP, started for each test. Stopping it closes the connections
+    that the server keeps alive to it and joins their request threads before the test ends.
     """
     from llm_test_server import LLMTestServer
 
@@ -735,6 +844,18 @@ def api_client(zato_dashboard:'anydict') -> 'ZatoClient':
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The first line of each log record, which the lines of its traceback follow
+_Log_Record_Start = re.compile(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} - ')
+
+# The records that Django writes for an error response of the Dashboard
+_Django_Error_Response_Patterns = (
+    ' - Internal Server Error: /',
+    ' - Bad Request: /',
+    ' - Unauthorized: /',
+    ' - Forbidden: /',
+    ' - Not Found: /',
+)
+
 # Patterns that are known noise and should not cause test failures.
 _Log_Noise_Patterns = [
     'check_latest_version',
@@ -750,33 +871,74 @@ _Log_Noise_Patterns = [
     'queue bridge recv listener',
     'scheduler request listener',
 
-    # The quickstart environment runs without an on-prem gateway hub, which each server start reports,
-    # including the restarts that some of the tests perform.
-    'Could not reach the on-prem gateway hub',
-
     # The tools card tests create an Odoo connection with no Odoo behind it,
     # and its wrapper keeps retrying the ping in the background.
     'Could not ping Odoo (test.mcp.tools.',
 ]
 
-@pytest.fixture(autouse=True)
-def check_no_log_errors(zato_dashboard:'anydict', request:'any_') -> 'any_':
-    """ Checks server and dashboard log files for ERROR or WARNING lines after each test.
+@pytest.fixture
+def checked_log_dirs(zato_dashboard:'anydict') -> 'anylist':
+    """ The directories of the logs whose new ERROR or WARNING lines fail a test, each with its label.
     """
-
     server_dir = zato_dashboard['server_dir']
     dashboard_dir = zato_dashboard['dashboard_dir']
 
-    # Collect all log files from both server and dashboard ..
-    log_dirs = [
+    out = [
         ('server', os.path.join(server_dir, 'logs')),
         ('dashboard', os.path.join(dashboard_dir, 'logs')),
     ]
 
-    # .. record the current size of each log file before the test runs ..
-    offsets = {} # type: dict
+    return out
 
-    for label, log_dir in log_dirs:
+# ################################################################################################################################
+
+def _get_expected_log_patterns(request:'any_') -> 'strlist':
+    """ Returns the patterns of the expect_log_errors marker of a test, together with the records that Django writes
+    for the error responses of the Dashboard, which such a test receives as HTTP errors.
+    """
+    out:'strlist' = []
+
+    if expect_log_errors := request.node.get_closest_marker('expect_log_errors'):
+        out.extend(expect_log_errors.args)
+        out.extend(_Django_Error_Response_Patterns)
+
+    return out
+
+# ################################################################################################################################
+
+@pytest.fixture(autouse=True)
+def expected_log_records(request:'any_') -> 'any_':
+    """ Marks the records of the output of the processes of the environment that match the patterns
+    of the expect_log_errors marker of a test as expected, for the duration of that test only.
+    """
+    test_expected_records:'strlist' = []
+
+    if 'zato_dashboard' in request.fixturenames:
+        test_expected_records.extend(_get_expected_log_patterns(request))
+
+    if test_expected_records:
+        expected_records:'strlist' = request.getfixturevalue('zato_dashboard')['expected_records']
+        expected_records.extend(test_expected_records)
+
+        yield
+
+        for record in test_expected_records:
+            expected_records.remove(record)
+
+    else:
+        yield
+
+# ################################################################################################################################
+
+@pytest.fixture(autouse=True)
+def check_no_log_errors(checked_log_dirs:'anylist', request:'any_') -> 'any_':
+    """ Checks the server and the Dashboard log files for ERROR or WARNING lines after each test.
+    """
+
+    # Record the current size of each log file before the test runs ..
+    offsets:'anydict' = {}
+
+    for label, log_dir in checked_log_dirs:
         log_files = glob.glob(os.path.join(log_dir, '*.log'))
         for log_file in log_files:
             if os.path.isfile(log_file):
@@ -785,7 +947,7 @@ def check_no_log_errors(zato_dashboard:'anydict', request:'any_') -> 'any_':
     yield
 
     # .. after the test, scan for new ERROR or WARNING lines ..
-    problems = [] # type: list
+    problems:'anylist' = []
 
     for (label, log_file), offset in offsets.items():
 
@@ -799,7 +961,17 @@ def check_no_log_errors(zato_dashboard:'anydict', request:'any_') -> 'any_':
             _ = log_handle.seek(offset)
             new_content = log_handle.read()
 
+        # .. a record is its first line and the lines of its traceback that follow ..
+        records:'list[list[str]]' = []
         for line in new_content.splitlines():
+            if _Log_Record_Start.match(line) or not records:
+                records.append([line])
+            else:
+                records[-1].append(line)
+
+        for record_lines in records:
+
+            line = record_lines[0]
 
             # .. only care about ERROR and WARNING ..
             if ' - ERROR - ' not in line and ' - WARNING - ' not in line:
@@ -812,12 +984,13 @@ def check_no_log_errors(zato_dashboard:'anydict', request:'any_') -> 'any_':
                     is_expected = True
                     break
 
-            # .. skip patterns declared by the test via the expect_log_errors marker ..
+            # .. skip patterns declared by the test via the expect_log_errors marker, which may be in the traceback ..
             if not is_expected:
-                marker = request.node.get_closest_marker('expect_log_errors')
-                if marker:
-                    for pattern in marker.args:
-                        if pattern in line:
+                expected_patterns = _get_expected_log_patterns(request)
+                if expected_patterns:
+                    record_text = '\n'.join(record_lines)
+                    for pattern in expected_patterns:
+                        if pattern in record_text:
                             is_expected = True
                             break
 

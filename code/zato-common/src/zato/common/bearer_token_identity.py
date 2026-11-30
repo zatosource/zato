@@ -28,7 +28,7 @@ Auth_Type_None = 'none'
 # Which token claims name the OAuth client the person signed in through, in order of preference
 _client_claims = ('azp', 'client_id')
 
-# Which token claims carry the granted scopes, in order of preference
+# Which token claims contain the granted scopes, in order of preference
 _scope_claims = ('scp', 'scope')
 
 # The separator between a definition name and the claim value in a resolved identity
@@ -46,7 +46,7 @@ Identity_Key = 'zato.sec.identity'
 
 def resolve_identity(sec_def_name:'str', identity_claim:'str', claims:'stranydict') -> 'str':
     """ Returns the caller's identity - the definition name alone, or the definition name
-    and the value of the identity claim when the definition names one and the token carries it.
+    and the value of the identity claim when the definition names one and the token contains it.
     """
     out = sec_def_name
 
@@ -60,7 +60,7 @@ def resolve_identity(sec_def_name:'str', identity_claim:'str', claims:'stranydic
 # ################################################################################################################################
 
 def _first_claim(claims:'stranydict', names:'tuple[str, ...]') -> 'any_':
-    """ Returns the value of the first of the given claims that the token carries, or an empty string.
+    """ Returns the value of the first of the given claims that the token contains, or an empty string.
     """
     out = ''
 
@@ -89,7 +89,7 @@ def _scopes_as_list(value:'any_') -> 'list[str]':
 # ################################################################################################################################
 
 def build_auth_block(info:'BearerAuthInfo') -> 'stranydict':
-    """ Builds the fixed-key auth document that every MCP audit event carries.
+    """ Builds the fixed-key auth document that every MCP audit event contains.
     Only the named fields are copied out of the token so that nothing incidental lands in the log.
     """
     claims = info.claims

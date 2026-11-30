@@ -47,7 +47,7 @@ $.fn.zato.gateway.mcp.field_descriptions = {
         'Array elements are kept, so positions never shift. Null-heavy API responses shrink substantially, ' +
         'which lowers the token cost of every tool call.',
     'id_safeguards_collapse_whitespace': 'Collapses runs of spaces, tabs and line breaks inside string values ' +
-        'into a single space. Formatting whitespace carries no meaning for a model, ' +
+        'into a single space. Formatting whitespace has no meaning for a model, ' +
         'yet it is billed as tokens like any other content.',
     'id_safeguards_strip_base64': 'Replaces long base64-encoded strings, such as embedded images or attachments, ' +
         'with a short marker stating the original size. A single encoded file can otherwise consume ' +

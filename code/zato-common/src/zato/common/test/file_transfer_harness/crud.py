@@ -58,7 +58,7 @@ class CrudTests(FileTransferScheduleTestBase):
         assert job[SchedulerLink.Conn_Type] == harness.adapter.conn_type
         assert job[SchedulerLink.Kind] == schedule_id
 
-        # The job's extra data carries the connection's identity and the full schedule
+        # The job's extra data contains the connection's identity and the full schedule
         extra = loads(job['extra'])
 
         assert int(extra[_scheduler.Extra_Conn_ID]) == int(conn.id)
@@ -212,7 +212,7 @@ class CrudTests(FileTransferScheduleTestBase):
         assert new_job_name in job_names
         assert old_job_name not in job_names
 
-        # .. and its extra data carries the new name as well.
+        # .. and its extra data contains the new name as well.
         job = harness.client.get_job(new_job_name)
         extra = loads(job['extra'])
 

@@ -19,7 +19,6 @@ from json import dumps, loads
 import pytest
 
 # SQLAlchemy
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
@@ -31,8 +30,10 @@ from zato.cli.enmasse_command import write_result_file
 from zato.common.api import AMQP, HTTP_SOAP, SCHEDULER, SEC_DEF_TYPE
 from zato.common.crypto.api import ServerCryptoManager
 from zato.common.odb.model import Base, ChannelAMQP, GenericConn, GenericObject, HTTPBasicAuth, HTTPSOAP, IMAP, \
-    IntervalBasedJob, Job, OutgoingAMQP, OutgoingOdoo, PubSubPermission, PubSubSubscription, PubSubTopic, SecurityBase, \
+    IntervalBasedJob, Job, OAuth, OutgoingAMQP, OutgoingOdoo, PubSubPermission, PubSubSubscription, PubSubTopic, SecurityBase, \
     Service, SMTP, SQLConnectionPool
+from zato.common.test.config_database import config_database_engine
+from zato.common.test.direct_sql.seed import seed_config_objects, seed_config_row
 from zato.common.typing_ import cast_
 from zato.common.util.sql import parse_instance_opaque_attr
 
@@ -107,27 +108,26 @@ class _RecordingClient:
 
 @pytest.fixture
 def session() -> 'any_':
-    """ A real ODB session over an in-memory SQLite database with the whole schema and the service
+    """ A real ODB session over a new PostgreSQL database with the whole schema and the service
     the channels and jobs point to.
     """
-    engine = create_engine('sqlite://')
-    Base.metadata.create_all(engine)
+    tables = Base.metadata.sorted_tables
 
-    session_factory = sessionmaker(bind=engine)
-    session = session_factory()
+    with config_database_engine(tables) as engine:
+        session_factory = sessionmaker(bind=engine)
+        session = session_factory()
 
-    session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
+        session.info[Session_Key_Crypto_Manager] = ServerCryptoManager.from_secret_key(ServerCryptoManager.generate_key())
 
-    session.add(Service(None, _service_name, True, 'enmasse.should_delete.Service', False))
-    session.add(Service(None, HTTP_SOAP.HealthCheck.Dispatch_Service, True,
-        'zato.server.service.internal.connection.HealthCheckRun', True))
+        seed_config_objects(session, [Service(None, _service_name, True, 'enmasse.should_delete.Service', False)])
+        seed_config_objects(session, [Service(None, HTTP_SOAP.HealthCheck.Dispatch_Service, True,
+            'zato.server.service.internal.connection.HealthCheckRun', True)])
 
-    session.commit()
+        session.commit()
 
-    yield session
+        yield session
 
-    session.close()
-    engine.dispose()
+        session.close()
 
 # ################################################################################################################################
 
@@ -144,19 +144,16 @@ def importer() -> 'any_':
 
 def _add_security(session:'any_', name:'str') -> 'any_':
     row = HTTPBasicAuth(None, name, True, 'user', 'realm', 'password')
-    session.add(row)
+    seed_config_objects(session, [row])
     session.commit()
     return row
 
 # ################################################################################################################################
 
 def _insert(session:'any_', table:'any_', **values:'any_') -> 'any_':
-    """ Inserts one row through the table directly - for the models whose constructors do not accept every column.
+    """ Seeds one row of the table - for the models whose constructors do not accept every column.
     """
-    result = session.execute(table.insert().values(**values))
-    session.commit()
-
-    out = result.inserted_primary_key[0]
+    out = seed_config_row(session, table, values)
     return out
 
 # ################################################################################################################################
@@ -209,7 +206,7 @@ def _insert_model(section:'str', session:'any_', name:'str') -> 'any_':
     else:
         row = PubSubTopic(name=name, is_active=True)
 
-    session.add(row)
+    seed_config_objects(session, [row])
     session.commit()
 
     out = row.id
@@ -263,7 +260,7 @@ def _create_object(section:'str', session:'any_', name:'str'=_object_name) -> 'a
     else:
         row = _add_security_keyed(section, session)
 
-    session.add(row)
+    seed_config_objects(session, [row])
     session.commit()
 
     out = row.id
@@ -390,8 +387,8 @@ class TestResolutionAndServices:
     def test_the_security_service_follows_the_stored_type(self, session:'any_', importer:'any_') -> 'None':
 
         # The row is stored as a bearer token definition, which YAML spells differently from the stored type ..
-        row = _add_security(session, _object_name)
-        row.sec_type = SEC_DEF_TYPE.OAUTH
+        row = OAuth(None, _object_name, True, 'user', 'password', '1.0', 'HMAC-SHA1', 1000)
+        seed_config_objects(session, [row])
         session.commit()
 
         # .. and the item names neither a type nor anything else beyond its name.
@@ -407,7 +404,7 @@ class TestResolutionAndServices:
 
         first = PubSubPermission(pattern='orders.*', access_type='publisher', sec_base_id=security.id)
         second = PubSubPermission(pattern='invoices.*', access_type='subscriber', sec_base_id=security.id)
-        session.add_all([first, second])
+        seed_config_objects(session, [first, second])
         session.commit()
 
         _ = importer.sync_from_yaml({'pubsub_permission': [_marked_item('pubsub_permission')]}, session)

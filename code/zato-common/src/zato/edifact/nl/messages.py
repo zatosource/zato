@@ -41,7 +41,7 @@ class MEDVRI(EDIMessage):
 
 class MedlabMaterial(EDIGroup):
     """ One specimen or request of a MEDLAB message - the repeating group that starts at
-    each DET and carries the identification, remarks, determinations and their results.
+    each DET and contains the identification, remarks, determinations and their results.
     """
     _leader_tag = 'DET'
 

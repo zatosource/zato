@@ -973,7 +973,7 @@ $.fn.zato.invoker.open_overlay = function(config) {
     $('#invoker-modal-path-params').val(savedPathParams);
     $('#invoker-modal-status').text('');
 
-    // A caller may open the overlay with a request of its own, e.g. the one a queued message carries -
+    // A caller may open the overlay with a request of its own, e.g. the one a queued message contains -
     // what it gives wins over what was saved last time
     if (config.request !== undefined) {
         requestValue = config.request;

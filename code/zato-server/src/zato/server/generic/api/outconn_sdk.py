@@ -27,13 +27,14 @@ from zato.common.sdk import Connector, ConnectionLost, CredentialsExpired, Field
 from zato.common.sdk.connector import get_schema
 from zato.common.typing_ import cast_, list_
 from zato.common.util.api import as_bool
+from zato.common.worker_slot import is_worker_process
 from zato.server.connection.wrapper import Wrapper
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, module_, stranydict, strtuple
+    from zato.common.typing_ import any_, anydict, module_, stranydict, strtuple
     from zato.server.base.config_manager import ConfigManager
     from zato.server.base.parallel import ParallelServer
     ConfigManager = ConfigManager
@@ -52,16 +53,16 @@ connector_class_list = list_[type[Connector]]
 # The prefix that turns a connector's short type name, e.g. 'crm', into the full connection type, e.g. 'outconn-crm'.
 type_prefix = 'outconn-'
 
-# The prefix GenericConnection.from_model gives to column-backed fields that the incoming message did not carry at all.
+# The prefix GenericConnection.from_model gives to column-backed fields that the incoming message did not include at all.
 _no_value_marker = '<no-value-given-'
 
-# How many connections a pool holds when a definition carries no pool size of its own.
+# How many connections a pool contains when a definition has no pool size of its own.
 default_pool_size = 10
 
 # How long a caller waits for a free pooled connection before giving up, in seconds.
 pool_acquire_timeout = 30
 
-# The watchdog timeout around every invocation when a definition carries no timeout of its own, in seconds.
+# The watchdog timeout around every invocation when a definition has no timeout of its own, in seconds.
 default_invoke_timeout = 60
 
 # How long to wait before the first reconnect attempt and the cap the delay grows to, in seconds.
@@ -221,7 +222,7 @@ class SDKConnectionPool:
 # ################################################################################################################################
 
 def resolve_invoke_timeout(config:'stranydict') -> 'int':
-    """ Returns the watchdog timeout for a definition - its own timeout column if it carries one,
+    """ Returns the watchdog timeout for a definition - its own timeout column if it has one,
     the default otherwise. The value can arrive as a string or a no-value marker from opaque storage.
     """
     value = config.get('timeout')
@@ -250,7 +251,7 @@ class SDKConnectorWrapper(Wrapper):
         self.invoke_timeout = resolve_invoke_timeout(config)
 
         # Per-tenant connectors, keyed by their resolved config overrides (4.6).
-        self.tenants:'stranydict' = {}
+        self.tenants:'anydict' = {}
 
         # Whether the greenlet that expires idle tenant clients is already running.
         self._tenant_sweep_started = False
@@ -325,8 +326,11 @@ class SDKConnectorWrapper(Wrapper):
         connector = self._build_connector()
         client = self._build_client(connector)
 
+        # The worker subscribes and the config process does not, so that the remote side pushes each event to one subscription.
+        is_owner = is_worker_process()
+
         # Subscribing connectors subscribe now, before anyone can use the connection (2.3).
-        if isinstance(connector, SubscribingConnector):
+        if is_owner and isinstance(connector, SubscribingConnector):
             connector.on_started(client)
 
         # Expose both the connector and its client for later use ..
@@ -335,7 +339,7 @@ class SDKConnectorWrapper(Wrapper):
         self.is_connected = True
 
         # .. and watch subscribing connections so a lost one reconnects and resubscribes on its own (4.3).
-        if isinstance(connector, SubscribingConnector):
+        if is_owner and isinstance(connector, SubscribingConnector):
             _ = spawn(self._monitor_subscribing, connector, client)
 
 # ################################################################################################################################
@@ -550,7 +554,7 @@ def build_invocation(wrapper:'SDKConnectorWrapper', overrides:'stranydict | None
                 try:
                     connector.validate(connector.client)
                 except CredentialsExpired:
-                    # The client is alive, only its credentials expired - refresh and carry on (4.5).
+                    # The client is alive, only its credentials expired - refresh and continue (4.5).
                     connector.refresh_credentials()
                 except InvocationTimeout:
                     # The watchdog fired while validation was stuck - the caller gets the timeout as is.
@@ -659,6 +663,14 @@ class ConnectorContainer:
 
     def __init__(self, container:'stranydict') -> 'None':
         self._container = container
+
+# ################################################################################################################################
+
+    def __contains__(self, name:'str') -> 'bool':
+        """ Tells whether a definition of that name exists, e.g. 'My CRM' in self.out.crm.
+        """
+        out = name in self._container
+        return out
 
 # ################################################################################################################################
 
@@ -786,7 +798,7 @@ def normalize_connector_config(connector_class:'type[Connector]', config:'strany
 
         value = config.get(field_name)
 
-        # Apply the declared default if the field is missing or carries a no-value marker ..
+        # Apply the declared default if the field is missing or has a no-value marker ..
         is_marker = isinstance(value, str) and value.startswith(_no_value_marker)
         if value is None or is_marker:
             config[field_name] = field.default

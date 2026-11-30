@@ -13,7 +13,7 @@ var singleQuote = "'";
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What a file holds, in its own words - codes are counted on their own, while
+// What a file contains, in its own words - codes are counted on their own, while
 // mappings are counted together with the names they come under.
 tables.buildHolds = function(kind, entryCount, sectionCount) {
 

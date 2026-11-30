@@ -51,6 +51,7 @@ class Enmasse(ZatoCommand):
         from zato.cli.enmasse.exporter import EnmasseYAMLExporter
         from zato.cli.enmasse.importer import EnmasseYAMLImporter
         from zato.cli.enmasse.util import FileWriter
+        from zato.cli.enmasse.util.common import ImportRefusedError
 
         # Get server path from the command line arguments
         server_path = args.path
@@ -168,12 +169,24 @@ class Enmasse(ZatoCommand):
                     reload_response = client.invoke('zato.server.invoker', {'func_name':'reload_config'})
                     self.logger.info('reload_config response ok=%s data=%s', reload_response.ok, reload_response.data)
 
+                    if not reload_response.ok:
+                        self.logger.error(
+                            'reload_config failed on %s -> %s', client.address, reload_response.details)
+                        raise Exception(
+                            f'reload_config failed on {client.address} -> {reload_response.details}')
+
                 else:
                     self.logger.info('Skipping config reload (Zato_Needs_Config_Reload is False)')
 
                 # .. and confirm it all went fine.
                 self.logger.info('⭐ Enmasse OK (%s)', args.input)
 
+            # A refused config is reported by its message alone ..
+            except ImportRefusedError as e:
+                self.logger.error('Error during import: %s', str(e))
+                sys.exit(self.SYS_ERROR.EXCEPTION_CAUGHT)
+
+            # .. and any other failure with its traceback as well.
             except Exception as e:
                 self.logger.error('Error during import: %s', str(e))
                 raise

@@ -6,14 +6,12 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import os
-
 # pytest
 import pytest
 
 # Zato
-from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
+from zato.common.db_env.database import dispose_database_engine
+from zato.common.test.zato_database import isolated_database_env
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -26,19 +24,15 @@ if 0:
 # ################################################################################################################################
 
 @pytest.fixture(autouse=True)
-def audit_db_env(tmp_path:'os.PathLike') -> 'any_':
-    """ Points the audit database at a per-test SQLite file so every test
+def audit_db_env() -> 'any_':
+    """ Points the Zato database at a new PostgreSQL database for each test, so that every test
     runs on its own isolated database.
     """
-    database_path = os.path.join(str(tmp_path), 'audit.db')
-
-    os.environ[AuditLogCtx.Env_Type] = AuditLogCtx.Type_SQLite
-    os.environ[AuditLogCtx.Env_Name] = database_path
-
-    yield database_path
-
-    del os.environ[AuditLogCtx.Env_Type]
-    del os.environ[AuditLogCtx.Env_Name]
+    with isolated_database_env() as env:
+        try:
+            yield env
+        finally:
+            dispose_database_engine()
 
 # ################################################################################################################################
 # ################################################################################################################################

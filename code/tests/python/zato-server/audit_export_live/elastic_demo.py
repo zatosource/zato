@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 import time
+from functools import partial
 
 _this_directory = os.path.dirname(__file__)
 
@@ -28,7 +29,7 @@ from zato.common.audit_log.export.config import ModuleCtx as ExportCtx  # noqa: 
 from zato.common.crypto.api import CryptoManager  # noqa: E402
 
 # Live environment
-from live_elastic.containers import remove_stack, start_stack  # noqa: E402
+from live_elastic.containers import release_stack_names, remove_stack, reserve_stack_names, start_stack  # noqa: E402
 from live_environment.parts import Parts, tear_down  # noqa: E402
 from live_environment.quickstart import Host, ZatoEnvironment  # noqa: E402
 
@@ -243,8 +244,14 @@ def main() -> 'None':
     try:
 
         # Elasticsearch and Kibana come up first, the server needs the API key to export with ..
-        parts.add('Elasticsearch and Kibana', remove_stack)
-        stack = start_stack()
+        names = reserve_stack_names()
+        release_names = partial(release_stack_names, names)
+        parts.add('Elasticsearch and Kibana names', release_names)
+
+        remove = partial(remove_stack, names)
+        parts.add('Elasticsearch and Kibana', remove)
+
+        stack = start_stack(names)
 
         # .. then the server, exporting from its very start ..
         directory = tempfile.mkdtemp(prefix='zato_elastic_demo_')

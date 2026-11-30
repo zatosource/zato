@@ -21,6 +21,7 @@ from conftest import wait_for_port_open
 
 if 0:
     from conftest import BackendHandle
+    from zato.common.typing_ import strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,6 +35,10 @@ _max_message_size = 2_000_000
 _connection_type_channel = 'channel-hl7-mllp'
 _connection_type_outconn = 'outconn-hl7-mllp'
 _generic_service_name    = 'zato.generic.connection'
+
+# The channel that forwards to a dead port, and what the server logs for each message whose service on it raised
+_dead_channel_name   = 'test-mllp-wire-forward-dead'
+_dead_channel_record = f'Service callback error for message on channel `{_dead_channel_name}`'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -275,10 +280,16 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_06_outconn_to_dead_port_returns_ar(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_06_outconn_to_dead_port_returns_ar(
+        self,
+        zato_client:'object',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ Creates an outconn pointing to a dead port and verifies an AR ACK when the forward service
         tries to use it - the service failing on the dead port is a transient failure the sender may retry.
         """
+        expected_server_records.append(_dead_channel_record)
 
         dead_port = _find_free_port()
 
@@ -301,7 +312,7 @@ class TestMLLPOutconnWire:
         # .. create a forward channel that will use this dead outconn ..
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            name='test-mllp-wire-forward-dead',
+            name=_dead_channel_name,
             type_=_connection_type_channel,
             is_active=True,
             is_internal=False,
@@ -314,7 +325,7 @@ class TestMLLPOutconnWire:
             # The forward service needs the raw ER7 text to send it through the outconn
             should_parse_on_input=False,
 
-            # The test asserts the ERR segment carries error details
+            # The test asserts the ERR segment contains error details
             should_return_errors=True,
         )
 

@@ -3,7 +3,7 @@
  *
  * A wizard page is one dashboard card holding the step strip, the step
  * bodies with their answer cards, the review and the footer. This file
- * carries only what is the wizards' own - an instance stylesheet adds what
+ * contains only what is the wizards' own - an instance stylesheet adds what
  * is truly its own on top, e.g. the MLLP tolerance grid.
  *
  * What a wizard shares with the rest of the web admin lives in kits of
@@ -16,7 +16,7 @@
  *    shared/summary-link.css    - the summary link of a toggle row
  *
  * Parameterization runs through the --wizard-* tokens below, which sit on
- * :root since one page carries one wizard. The tokens of the kits above
+ * :root since one page contains one wizard. The tokens of the kits above
  * are overridden on .wizard-card, and on .wizard-micro-form for the
  * popovers, which are appended to document.body.
  */
@@ -72,7 +72,7 @@
     --wizard-review-wash-fade: 8px;
     --wizard-review-group-space: 16px;
 
-    /* How far in from its own heading whatever a collapsible holds starts -
+    /* How far in from its own heading whatever a collapsible contains starts -
        past the chevron in front of the heading and the gap after it. One
        step per level, so a card, the groups inside it and the rows inside
        those step in by the same amount each time. */
@@ -680,7 +680,7 @@ a.wizard-select-delete:hover::before {
 .wizard-option-body {
     display: none;
 
-    /* What the card holds starts under its header's own text, the same step
+    /* What the card contains starts under its header's own text, the same step
        in that the groups inside take from their own headings */
     padding-left: var(--wizard-collapse-indent);
 }
@@ -711,7 +711,7 @@ a.wizard-select-delete:hover::before {
 }
 
 /* A group stands well clear of the group before it and of the heading of
-   whatever holds them, so the headings read as the outline they are */
+   whatever contains them, so the headings read as the outline they are */
 .wizard-collapse-group {
     margin-top: 22px;
 }
@@ -733,7 +733,7 @@ a.wizard-select-delete:hover::before {
     user-select: none;
 }
 
-/* What a group holds starts under its heading's own text, past the
+/* What a group contains starts under its heading's own text, past the
    chevron in front of it */
 .wizard-collapse-group-body {
     margin-top: 9px;

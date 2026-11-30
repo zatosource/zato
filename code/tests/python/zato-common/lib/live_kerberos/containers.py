@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import shutil
 import subprocess
+from functools import partial
 
 # Zato
 from live_containers.ready import ContainerExited, wait_until
@@ -27,8 +28,8 @@ if 0:
 class ModuleCtx:
 
     # Docker details of the KDC the live tests run against
-    KDC_Image          = 'debian:12-slim'
-    KDC_Container_Name = 'zato-test-kdc'
+    KDC_Image            = 'debian:12-slim'
+    KDC_Container_Prefix = 'zato-test-kdc'
 
     # The port of the KDC inside the container
     KDC_Container_Port = 88
@@ -139,17 +140,17 @@ exec krb5kdc -n
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _remove_stale_container() -> 'None':
+def _remove_stale_container(container_name:'str') -> 'None':
     """ Removes a container left over from a previous, possibly interrupted, run.
     """
-    _ = subprocess.run(['docker', 'rm', '-f', ModuleCtx.KDC_Container_Name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', container_name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
-def stop_kdc() -> 'None':
+def stop_kdc(container_name:'str') -> 'None':
     """ Stops the KDC container - it removes itself because it was started with --rm.
     """
-    _ = subprocess.run(['docker', 'stop', ModuleCtx.KDC_Container_Name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'stop', container_name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
@@ -178,11 +179,11 @@ def _write_shared_files() -> 'None':
 
 # ################################################################################################################################
 
-def _write_host_krb5_config() -> 'None':
+def _write_host_krb5_config(container_name:'str') -> 'None':
     """ Writes the krb5.conf the host uses, with the port that Docker assigned to the KDC.
     """
     result = subprocess.run(
-        ['docker', 'port', ModuleCtx.KDC_Container_Name, f'{ModuleCtx.KDC_Container_Port}/tcp'],
+        ['docker', 'port', container_name, f'{ModuleCtx.KDC_Container_Port}/tcp'],
         capture_output=True, text=True, check=True)
 
     # The first line is the IPv4 binding, in the form 127.0.0.1:49153
@@ -196,7 +197,7 @@ def _write_host_krb5_config() -> 'None':
 
 # ################################################################################################################################
 
-def _is_provisioned() -> 'bool':
+def _is_provisioned(container_name:'str') -> 'bool':
     """ True once the container has touched its marker file. A container that exited first is a failure
     rather than something to keep waiting for, so that ends the wait with the container's own logs.
     """
@@ -204,39 +205,40 @@ def _is_provisioned() -> 'bool':
         return True
 
     result = subprocess.run(
-        ['docker', 'inspect', '--format', '{{.State.Running}}', ModuleCtx.KDC_Container_Name],
+        ['docker', 'inspect', '--format', '{{.State.Running}}', container_name],
         capture_output=True, text=True, check=False)
 
     if result.returncode == 0 and result.stdout.strip() != 'true':
         logs = subprocess.run(
-            ['docker', 'logs', ModuleCtx.KDC_Container_Name], capture_output=True, text=True, check=False)
+            ['docker', 'logs', container_name], capture_output=True, text=True, check=False)
         raise ContainerExited(f'The KDC container exited during provisioning -> {logs.stdout}\n{logs.stderr}')
 
     return False
 
 # ################################################################################################################################
 
-def _wait_until_ready() -> 'None':
+def _wait_until_ready(container_name:'str') -> 'None':
     """ Waits until the container reports that the realm and the keytabs are in place -
     the first run includes an apt-get install, which is the slow part.
     """
-    wait_until(_is_provisioned, 'the KDC')
+    is_provisioned = partial(_is_provisioned, container_name)
+    wait_until(is_provisioned, 'the KDC')
 
 # ################################################################################################################################
 
-def start_kdc() -> 'None':
+def start_kdc(container_name:'str') -> 'None':
     """ Starts an MIT KDC container that provisions the test realm, a client principal
     with an exported keytab and a service principal with its own keytab, both written
     to the fixed shared directory along with the krb5.conf the host uses.
     """
-    print(f'Starting the KDC container {ModuleCtx.KDC_Container_Name}', flush=True)
+    print(f'Starting the KDC container {container_name}', flush=True)
 
-    _remove_stale_container()
+    _remove_stale_container(container_name)
     _write_shared_files()
 
     command:'strlist' = [
         'docker', 'run', '-d', '--rm',
-        '--name', ModuleCtx.KDC_Container_Name,
+        '--name', container_name,
         '-v', f'{ModuleCtx.Shared_Dir}:/shared',
         '-p', f'127.0.0.1::{ModuleCtx.KDC_Container_Port}',
         ModuleCtx.KDC_Image,
@@ -246,10 +248,10 @@ def start_kdc() -> 'None':
     _ = subprocess.run(command, check=True, capture_output=True)
 
     # .. the host port is assigned by Docker, so that no other process can hold it already ..
-    _write_host_krb5_config()
+    _write_host_krb5_config(container_name)
 
     print('Waiting for the KDC container to provision the realm', flush=True)
-    _wait_until_ready()
+    _wait_until_ready(container_name)
     print('The KDC container is ready', flush=True)
 
 # ################################################################################################################################

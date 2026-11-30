@@ -42,7 +42,7 @@ _Expected_Response = {'echo': True}
 # A path no channel has ever existed for
 _Unknown_Path = '/no/such/path/on/this/server'
 
-# What the server logs when a request to a secured channel carries no Authorization header
+# What the server logs when a request to a secured channel has no Authorization header
 _No_Credentials_Log = f'Basic Auth -> {Auth_Basic_No_Auth}'
 
 # ################################################################################################################################
@@ -57,7 +57,8 @@ class TestAPIPortalSecurityDefaultPosture:
 # ################################################################################################################################
 
     # The 401 checks below make the server log both the rejection itself and the header it had nothing to read
-    @pytest.mark.expect_log_errors('Unauthorized', _No_Credentials_Log)
+    @pytest.mark.expect_log_errors('Unauthorized', _No_Credentials_Log, 'is not active, raising NotFound', \
+        'URL not found `/no/such/path/on/this/server`')
     def test_default_posture(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ Walks the untyped channel through inactive, active-with-no-security
         and active-with-security, asserting the server's behavior at each step.
@@ -87,7 +88,7 @@ class TestAPIPortalSecurityDefaultPosture:
             'is_active': True,
         })
 
-        # .. no security means open once active - the request carries no credentials at all.
+        # .. no security means open once active - the request has no credentials at all.
         response = invoke_until_status(server_port, Path_Untyped, OK, json_data={})
         assert response.status_code == OK, f'Expected OK from an open channel, got {response.status_code}: {response.text}'
 

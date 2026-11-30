@@ -55,7 +55,7 @@ microForms.chipsConfig = {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The names a hidden field holds, in their order, without the blanks a trailing comma leaves
+// The names a hidden field contains, in their order, without the blanks a trailing comma leaves
 microForms.chipNames = function(text) {
 
     var config = microForms.chipsConfig;
@@ -102,7 +102,7 @@ microForms.buildChip = function(name, onRemove) {
     text.textContent = name;
     chip.appendChild(text);
 
-    // The x is drawn by the shared stylesheet, the button itself holds no text
+    // The x is drawn by the shared stylesheet, the button itself has no text
     var remove = document.createElement('button');
     remove.type = 'button';
     remove.className = config.removeClass + ' ' + config.sharedRemoveClass;
@@ -212,7 +212,7 @@ microForms.buildChipsField = function(host, fieldSpec, row) {
 
     input.addEventListener('blur', takeInput);
 
-    // The names the hidden field holds are the chips to start with
+    // The names the hidden field contains are the chips to start with
     var currentNames = microForms.chipNames(host.field(fieldSpec.field).val());
     currentNames.forEach(addChip);
 

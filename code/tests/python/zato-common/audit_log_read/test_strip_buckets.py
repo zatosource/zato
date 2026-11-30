@@ -16,7 +16,8 @@ from sqlalchemy import select
 # Zato
 from support import count_filter_sets, event_filter_sets, new_filters, populate, run_blocking, search_windows
 from zato.common.audit_log.activity import count_by_bucket, get_match_window
-from zato.common.audit_log.api import event_table, get_audit_engine
+from zato.common.audit_log.api import event_table
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.listing import event_conditions
 
 # ################################################################################################################################
@@ -66,8 +67,7 @@ def _epoch_us(moment:'datetime') -> 'int':
 def _matching_rows(connection:'Connection', filters:'SearchFilters') -> 'anylist':
     """ The moment and the outcome of each event a search matches, read from the events alone.
     """
-    dialect_name = connection.dialect.name
-    conditions = event_conditions(dialect_name, filters)
+    conditions = event_conditions(filters)
 
     statement = select(event_table.c.event_time, event_table.c.outcome)
     statement = statement.where(*conditions)
@@ -160,7 +160,7 @@ def _check_search(connection:'Connection', filters:'SearchFilters', label:'objec
 def _check_searches(filter_sets:'anylist') -> 'None':
     """ Checks the strip of each search of the filters given in each of the time windows.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     with engine.connect() as connection:
         for window in search_windows():
@@ -180,7 +180,7 @@ def _populate_and_check(seed:'int', filter_sets:'anylist') -> 'None':
     rng = Random(seed)
     populate(rng, _event_count)
 
-    _check_searches(filter_sets)
+    _ = run_blocking(_check_searches, filter_sets)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -190,7 +190,7 @@ def test_strip_from_event_counts(audit_backend:'str') -> 'None':
     with buckets and time windows that cut minutes.
     """
     filter_sets = count_filter_sets()
-    _ = run_blocking(_populate_and_check, 20261106, filter_sets)
+    _populate_and_check(20261106, filter_sets)
 
 # ################################################################################################################################
 
@@ -198,7 +198,7 @@ def test_strip_from_events(audit_backend:'str') -> 'None':
     """ The strip of a search with a free-text query or the outstanding filter is the strip its matching events give.
     """
     filter_sets = event_filter_sets()
-    _ = run_blocking(_populate_and_check, 20261107, filter_sets)
+    _populate_and_check(20261107, filter_sets)
 
 # ################################################################################################################################
 # ################################################################################################################################

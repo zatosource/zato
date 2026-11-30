@@ -719,7 +719,7 @@ a {
 }
 
 /* The component pill lives in shared/component-pill.css, imported above,
-   and the spinner the kit's loading label carries in dashboard-kit/kit.css */
+   and the spinner the kit's loading label has in dashboard-kit/kit.css */
 
 .detail-loading-row td {
     text-align: center;

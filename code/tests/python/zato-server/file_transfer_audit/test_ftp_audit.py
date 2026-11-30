@@ -19,7 +19,9 @@ from json import loads
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.file_transfer import Operation_Delete, Operation_Move, Operation_Store
 
@@ -32,20 +34,17 @@ from ftp_stub import new_ftp_connection, ClientRecorder, Connection_Name, File_C
 # ################################################################################################################################
 
 if 0:
-    import os
     from zato.common.typing_ import any_, anylist
-
-    os = os
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     out:'anylist' = []
@@ -62,7 +61,7 @@ def _get_events() -> 'anylist':
 def _get_attributes(event_id:'int') -> 'any_':
     """ The searchable attributes of one event, by name.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value)
     query = query.where(event_attr_table.c.event_id == event_id)
@@ -79,10 +78,10 @@ def _get_attributes(event_id:'int') -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def test_a_store_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike') -> 'None':
+def test_a_store_writes_one_event_with_the_path_and_size() -> 'None':
     """ Writing a file to a server is one event with everything an auditor asks about.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         ftp_client = ClientRecorder()
         conn = new_ftp_connection(ftp_client)
@@ -111,7 +110,7 @@ def test_a_store_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike')
         assert summary['remote_path'] == Remote_Path
         assert summary['size'] == len(File_Content)
 
-        # The event carries a SHA-256 digest of the bytes as a searchable attribute.
+        # The event has a SHA-256 digest of the bytes as a searchable attribute.
         event_id = event['id']
         attributes = _get_attributes(event_id)
 
@@ -120,10 +119,10 @@ def test_a_store_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike')
 
 # ################################################################################################################################
 
-def test_a_raising_store_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'None':
+def test_a_raising_store_writes_the_error_outcome() -> 'None':
     """ A server that went away leaves an error entry before the caller learns about it.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = new_ftp_connection(RaisingClient())
 
@@ -144,10 +143,10 @@ def test_a_raising_store_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'No
 
 # ################################################################################################################################
 
-def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
+def test_the_flag_turned_on_stores_the_bytes() -> 'None':
     """ A connection that asked for its files to be kept can have them reread.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = new_ftp_connection(ClientRecorder(), should_store_content=True)
         conn.write(File_Content, Remote_Path)
@@ -156,7 +155,7 @@ def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
         event = events[0]
         event_id = event['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event_id)
 
         assert len(items) == 1
@@ -173,10 +172,10 @@ def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_the_flag_turned_off_stores_no_bytes(tmp_path:'os.PathLike') -> 'None':
-    """ By default the trail says what moved but never carries the file itself.
+def test_the_flag_turned_off_stores_no_bytes() -> 'None':
+    """ By default the trail says what moved but never contains the file itself.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = new_ftp_connection(ClientRecorder())
         conn.write(File_Content, Remote_Path)
@@ -185,16 +184,16 @@ def test_the_flag_turned_off_stores_no_bytes(tmp_path:'os.PathLike') -> 'None':
         event = events[0]
         event_id = event['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         assert list_attachments(engine, event_id) == []
 
 # ################################################################################################################################
 
-def test_an_oversized_file_keeps_its_metadata_only(tmp_path:'os.PathLike', monkeypatch:'any_') -> 'None':
+def test_an_oversized_file_keeps_its_metadata_only(monkeypatch:'any_') -> 'None':
     """ A file bigger than the cap is still on record - its name and size stay,
     its bytes do not.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         # A cap smaller than the file about to be moved
         monkeypatch.setenv(Env_Max_Attachment_Size, '10')
@@ -206,7 +205,7 @@ def test_an_oversized_file_keeps_its_metadata_only(tmp_path:'os.PathLike', monke
         event = events[0]
         event_id = event['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event_id)
 
         assert len(items) == 1
@@ -224,10 +223,10 @@ def test_an_oversized_file_keeps_its_metadata_only(tmp_path:'os.PathLike', monke
 
 # ################################################################################################################################
 
-def test_a_delete_writes_one_event_too(tmp_path:'os.PathLike') -> 'None':
+def test_a_delete_writes_one_event_too() -> 'None':
     """ Taking a file off a server is as much of an operation as putting it there.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         ftp_client = ClientRecorder()
         conn = new_ftp_connection(ftp_client)
@@ -250,10 +249,10 @@ def test_a_delete_writes_one_event_too(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_a_move_writes_one_event_with_both_paths(tmp_path:'os.PathLike') -> 'None':
+def test_a_move_writes_one_event_with_both_paths() -> 'None':
     """ Renaming a file on a server is one event saying where the file went.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         to_path = 'documents/archive/results.csv'
 
@@ -280,10 +279,10 @@ def test_a_move_writes_one_event_with_both_paths(tmp_path:'os.PathLike') -> 'Non
 
 # ################################################################################################################################
 
-def test_a_raising_move_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'None':
+def test_a_raising_move_writes_the_error_outcome() -> 'None':
     """ A rename the server refused leaves an error entry before the caller learns about it.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         to_path = 'documents/archive/results.csv'
 

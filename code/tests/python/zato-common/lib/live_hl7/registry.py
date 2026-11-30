@@ -33,7 +33,7 @@ group_dict  = dict[str, 'strtuple']
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The systems this repository carries
+# The systems this repository contains
 _systems:'system_dict' = {
     'dcm4che_tools': DCM4CHETools(),
     'dcm4chee':      DCM4CHEE(),

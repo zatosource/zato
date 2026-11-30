@@ -55,10 +55,10 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# How many milliseconds one second holds, the unit every duration reported here is expressed in
+# How many milliseconds one second has, the unit every duration reported here is expressed in
 _Ms_Per_Second = 1000
 
-# How many messages a request that does not say carries
+# How many messages a request that does not say contains
 _Default_Count = 1
 
 # Where a control id of its own goes in the message each of a concurrent run is given

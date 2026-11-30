@@ -118,7 +118,7 @@ Sentence_Template = {
     'entries_many':          '{entries} entries',
     'store_verified':        'Stored {file}, {size}, verified in {verify_ms} ms',
     'store_unverified':      'Stored {file}, {size}, not verified - {error}',
-    'store_verify_failed':   'Stored {file}, {size}, but the remote holds {remote_size}',
+    'store_verify_failed':   'Stored {file}, {size}, but the remote size is {remote_size}',
     'quarantined_file_one':  'Quarantined after 1 attempt - {error}',
     'quarantined_file_many': 'Quarantined after {attempts} attempts - {error}',
     'retried_file':          'Put back by {actor}',

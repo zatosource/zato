@@ -85,7 +85,7 @@ def _open_command_shell(page:'Page', base_url:'str', name:'str') -> 'None':
     """ Goes from the list of connections to the command shell page of the connection of the given name.
     """
 
-    # The link carries the connection's ID and name slug, which is why it is followed
+    # The link contains the connection's ID and name slug, which is why it is followed
     # rather than reconstructed from the name here ..
     open_sftp_page(page, base_url)
     page.click(row_selector(name) + ' a:has-text("Command shell")')
@@ -117,7 +117,7 @@ def _run_command(page:'Page', command:'str') -> 'anydict':
     # .. the outcome is read off the status line rather than off stderr, because ssh writes
     # .. its "permanently added to the list of known hosts" notice there on a first, successful connection ..
     status_class = page.get_attribute('#file-shell-status', 'class')
-    assert status_class is not None, 'The status line must always carry a class'
+    assert status_class is not None, 'The status line must always have a class'
 
     # .. and text_content is what reads a pane whose tab is not the active one.
     out = {
@@ -347,7 +347,7 @@ class TestOutgoingSFTPCommandShell:
         assert not result['is_ok'], f'Expected the command to fail, status was: "{result["status"]}"'
 
         # .. stderr says what went wrong ..
-        assert result['stderr'] != _Empty_Output, 'Expected stderr to carry the failure'
+        assert result['stderr'] != _Empty_Output, 'Expected stderr to contain the failure'
         assert missing_dir in result['stderr'], f'Expected "{missing_dir}" in stderr, got: "{result["stderr"]}"'
 
         # .. and the page says so too, with the failing pane in front.

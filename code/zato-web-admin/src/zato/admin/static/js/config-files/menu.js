@@ -157,13 +157,13 @@ menu.buildHeader = function(name) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// What one press of Delete would take away, said on the menu - the entries the file holds
+// What one press of Delete would take away, said on the menu - the entries the file contains
 // on a screen that counts them, and how much of it there is on one that does not.
 menu.buildDeleteDetail = function(table) {
 
     if(tables.config.hasCount) {
         var holds = tables.buildHolds(table.kind, table.entry_count, table.section_count);
-        return ['Holds', holds];
+        return ['Contains', holds];
     }
 
     return ['Size', tables.formatSize(table.size)];
@@ -217,7 +217,7 @@ menu.buildItemList = function(name) {
         });
 
         // A csv file is offered the one thing that makes it into a file a service can read, the
-        // same offer the row of links under the file itself carries
+        // same offer the row of links under the file itself has
         if(screen.hasConvert) {
 
             if(tables.convert.isOffered(table)) {

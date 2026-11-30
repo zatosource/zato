@@ -109,32 +109,26 @@ def test_flatten_for_validation() -> 'None':
 
 # ################################################################################################################################
 
-def test_live_invocation_lands_with_caller(backend:'RuleSQLBackend') -> 'None':
-    """ Invoking a published ruleset runs its live version and logs the caller with the decision.
+def test_live_invocation(backend:'RuleSQLBackend') -> 'None':
+    """ Invoking a published ruleset runs its live version.
     """
     definition = create_ruleset(backend)
     publish(backend, definition.id)
 
     invoker = new_invoker(backend)
 
-    with invoker.writer:
-        result = invoker.invoke('payments.discounts', {'credit_score': 720}, caller='crm.prod')
+    result = invoker.invoke('payments.discounts', {'credit_score': 720})
 
     # The invocation completed and reports what ran ..
     assert result.status == InvocationStatus.OK
     assert result.ruleset == 'payments.discounts'
     assert result.version == 1
 
-    # .. the decision names its outcome and outputs ..
+    # .. and the decision names its outcome and outputs.
     decision = result.decision
     assert decision is not None
     assert decision['outcome'] == Outcome.Matched
     assert decision['actual'] == {'rate': 2.9, 'approved': True}
-
-    # .. and the stored row carries the calling system's name.
-    stored = backend.decisions.get(decision['decision_id'])
-    assert stored.caller == 'crm.prod'
-    assert stored.rules_version == 1
 
 # ################################################################################################################################
 
@@ -143,8 +137,7 @@ def test_unknown_ruleset_is_not_available(backend:'RuleSQLBackend') -> 'None':
     """
     invoker = new_invoker(backend)
 
-    with invoker.writer:
-        result = invoker.invoke('pricing.default', {'credit_score': 720})
+    result = invoker.invoke('pricing.default', {'credit_score': 720})
 
     assert result.status == InvocationStatus.Unknown_Ruleset
     assert 'pricing.default' in result.message
@@ -159,8 +152,7 @@ def test_unpublished_ruleset_has_no_live_version(backend:'RuleSQLBackend') -> 'N
 
     invoker = new_invoker(backend)
 
-    with invoker.writer:
-        result = invoker.invoke('payments.discounts', {'credit_score': 720})
+    result = invoker.invoke('payments.discounts', {'credit_score': 720})
 
     assert result.status == InvocationStatus.No_Live_Version
     assert 'payments.discounts' in result.message
@@ -175,8 +167,7 @@ def test_ambiguous_name_is_refused(backend:'RuleSQLBackend') -> 'None':
 
     invoker = new_invoker(backend)
 
-    with invoker.writer:
-        result = invoker.invoke('payments.discounts', {'credit_score': 720})
+    result = invoker.invoke('payments.discounts', {'credit_score': 720})
 
     assert result.status == InvocationStatus.Ambiguous_Name
     assert 'payments.discounts' in result.message
@@ -199,53 +190,46 @@ def test_vocabulary_validates_input_at_the_boundary(backend:'RuleSQLBackend') ->
 
     invoker = new_invoker(backend)
 
-    with invoker.writer:
 
-        # A score outside the vocabulary's range never reaches the rules ..
-        invalid = invoker.invoke('payments.discounts', {'customer': {'creditScore': 12000}})
-        assert invalid.status == InvocationStatus.Invalid_Input
-        assert invalid.decision is None
+    # A score outside the vocabulary's range never reaches the rules ..
+    invalid = invoker.invoke('payments.discounts', {'customer': {'creditScore': 12000}})
+    assert invalid.status == InvocationStatus.Invalid_Input
+    assert invalid.decision is None
 
-        codes = []
-        for error in invalid.errors:
-            codes.append(error['code'])
+    codes = []
+    for error in invalid.errors:
+        codes.append(error['code'])
 
-        assert ErrorCode.Out_Of_Range in codes
+    assert ErrorCode.Out_Of_Range in codes
 
-        # .. while valid input evaluates normally.
-        valid = invoker.invoke('payments.discounts', {'customer': {'creditScore': 720}})
-        assert valid.status == InvocationStatus.OK
+    # .. while valid input evaluates normally.
+    valid = invoker.invoke('payments.discounts', {'customer': {'creditScore': 720}})
+    assert valid.status == InvocationStatus.OK
 
-        valid_decision = valid.decision
-        assert valid_decision is not None
-        assert valid_decision['outcome'] == Outcome.Matched
-        assert valid_decision['actual'] == {'loan.rate': 2.9}
+    valid_decision = valid.decision
+    assert valid_decision is not None
+    assert valid_decision['outcome'] == Outcome.Matched
+    assert valid_decision['actual'] == {'loan.rate': 2.9}
 
 # ################################################################################################################################
 
-def test_evaluation_error_is_a_logged_decision(backend:'RuleSQLBackend') -> 'None':
-    """ Without a vocabulary, an input the rules cannot evaluate lands as an error decision.
+def test_evaluation_error_is_an_error_decision(backend:'RuleSQLBackend') -> 'None':
+    """ Without a vocabulary, an input the rules cannot evaluate comes back as an error decision.
     """
     definition = create_ruleset(backend)
     publish(backend, definition.id)
 
     invoker = new_invoker(backend)
 
-    with invoker.writer:
-        result = invoker.invoke('payments.discounts', {'amount': 50}, caller='crm.prod')
+    result = invoker.invoke('payments.discounts', {'amount': 50})
 
-    # The evaluation completed as an error decision ..
+    # The evaluation completed as an error decision that names the missing input.
     assert result.status == InvocationStatus.OK
 
     decision = result.decision
     assert decision is not None
     assert decision['outcome'] == Outcome.Error
     assert 'credit_score' in decision['error']
-
-    # .. and the log holds it under the same id, caller included.
-    stored = backend.decisions.get(decision['decision_id'])
-    assert stored.is_error is True
-    assert stored.caller == 'crm.prod'
 
 # ################################################################################################################################
 # ################################################################################################################################

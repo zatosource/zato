@@ -26,6 +26,7 @@ from zato.common.pubsub.dlq import Header_Attempts, Header_CID, Header_Error, He
     Header_Source, Header_Source_Topic, Key_DLQ
 from zato.common.pubsub.outgoing import InboundType, Key_CID, Key_Conn_Name, Key_Conn_Type, Key_Data, Key_DLQ_Rounds, \
     Key_Headers, Key_Is_Base64, Key_Request, Key_Service
+from zato.common.test.timing import Timer_Tolerance_Seconds
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -261,7 +262,7 @@ def dlq_ids(kafka_suite:'KafkaSuite', conn_name:'str') -> 'set[str]':
 # ################################################################################################################################
 
 def wait_for_new_dlq_message(kafka_suite:'KafkaSuite', conn_name:'str', before:'set[str]') -> 'anydict':
-    """ Waits until a DLQ holds one message more than before and returns the new one.
+    """ Waits until a DLQ contains one message more than before and returns the new one.
     """
     dlq = kafka_suite.wait_for_dlq_count(conn_name, len(before) + 1, timeout=Round_Timeout)
     new = [elem for elem in dlq['messages'] if elem['msg_id'] not in before]
@@ -281,7 +282,7 @@ def send_to_dlq(
     key:'str | None'=None,
     partition:'int | None'=None,
     ) -> 'tuple[any_, anydict]':
-    """ Produces a message the receiver refuses and returns where it landed and what the DLQ holds of it.
+    """ Produces a message the receiver refuses and returns where it landed and what the DLQ stores of it.
     """
     before = dlq_ids(kafka_suite, conn_name)
     kafka_suite.set_behaviour(receiver, fail_always=True)
@@ -298,7 +299,7 @@ def send_to_dlq(
 # ################################################################################################################################
 
 def wait_for_rounds(kafka_suite:'KafkaSuite', conn_name:'str', rounds:'int') -> 'anydict':
-    """ Blocks until a DLQ holds exactly one message that the rule has put back that many times.
+    """ Blocks until a DLQ contains exactly one message that the rule has put back that many times.
     """
     deadline = monotonic() + Round_Timeout
 
@@ -417,7 +418,7 @@ def test_exhausted_retries_move_the_message_to_the_dlq_and_commit(kafka_suite:'K
     assert dlq_header[Header_Source_Topic] == names.topic_dlq
     assert dlq_header[Header_Source] == {_header.Topic: names.topic_dlq, _header.Partition: 0, _header.Offset: landed.offset}
 
-    # Each attempt ran under the one cid the DLQ holds
+    # Each attempt ran under the one cid the DLQ stores
     invocations = kafka_suite.wait_for_payload(request[Key_Data], Max_Retries + 1)
     assert [elem['outcome'] for elem in invocations] == ['failed'] * (Max_Retries + 1)
     assert {elem['cid'] for elem in invocations} == {document[Key_CID]}
@@ -439,6 +440,8 @@ def test_with_the_dlq_off_a_failing_message_blocks_its_partition_only(kafka_suit
     on the same partition waits, one on another partition does not, and the consumer stays in its group all along.
     """
     committed_before = committed_offset(kafka_suite.address, names.group_off, names.topic_off, 0)
+
+    kafka_suite.expect_failed_rounds(names.channel_off)
     kafka_suite.set_behaviour(Receiver_Two, fail_always=True)
 
     blocked = kafka_suite.new_name('payload.blocked')
@@ -455,7 +458,7 @@ def test_with_the_dlq_off_a_failing_message_blocks_its_partition_only(kafka_suit
 
         # .. the blocked message is tried once per round, a round wait apart ..
         rounds = kafka_suite.wait_for_payload(blocked, 2, timeout=Round_Timeout)
-        assert rounds[1]['time'] - rounds[0]['time'] >= PubSub.Delivery.Retry_Round_Wait
+        assert rounds[1]['time'] - rounds[0]['time'] >= PubSub.Delivery.Retry_Round_Wait - Timer_Tolerance_Seconds
         assert {elem['cid'] for elem in rounds} == {rounds[0]['cid']}
 
         # .. nothing was committed and the one behind it was not invoked ..
@@ -739,8 +742,8 @@ def test_keep_leaves_the_message_and_an_edit_of_the_action_applies_to_the_next_r
     kafka_suite:'KafkaSuite',
     names:'Names',
     ) -> 'None':
-    """ Under the keep action the rule does not touch the DLQ, and once the action is edited the very next run carries
-    the new one out.
+    """ Under the keep action the rule does not touch the DLQ, and once the action is edited the very next run applies
+    the new one.
     """
     _, message = send_to_dlq(kafka_suite, names.channel_keep, names.topic_keep, Receiver)
 

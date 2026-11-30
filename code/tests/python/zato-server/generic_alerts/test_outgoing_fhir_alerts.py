@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# An outgoing FHIR connection carries the alert settings an outgoing REST one does plus the operation outcomes it alerts
+# An outgoing FHIR connection has the alert settings an outgoing REST one does plus the operation outcomes it alerts
 # on - the issue codes, their threshold and window - stored, defaulted, validated and listed under the fhir type through the
 # generic connection services, and its health check asks for how often to ping, the check job naming the connection as a
 # FHIR one and the check itself reading the connection's own wrapper.

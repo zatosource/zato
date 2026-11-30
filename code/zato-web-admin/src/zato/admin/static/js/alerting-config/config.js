@@ -9,7 +9,7 @@
 // row's values, the badge posts the type's active state, and the row
 // answers with its Running badge while the request is on its way.
 //
-// This file holds what the screen is configured with and the lookups every
+// This file contains what the screen is configured with and the lookups every
 // other file of the screen shares - units.js the durations, amounts and sizes,
 // save.js the requests, editor.js the popover, cards.js the rows and
 // init.js the wiring once the page is there.
@@ -83,7 +83,7 @@ config.fieldIdPrefix = 'id_alert_rules_';
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Every value the rows carry, each named once - the label is what the
+// Every value the rows have, each named once - the label is what the
 // popover calls the field, with the unit the cell says through its suffix
 config.fields = {
     consecutive_failures: {label: 'Consecutive failures', kind: 'number'},

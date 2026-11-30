@@ -20,7 +20,11 @@ from urllib.request import Request, urlopen
 # Zato
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.client import AdminClient
-from zato.common.test.process_util import kill_process_tree
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.process_util import kill_process_tree, print_relayed_line
+from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import reserve_port
+from zato.common.test.zato_database import create_test_database, drop_test_database
 from zato.common.typing_ import cast_
 from zato.common.util.config import get_config_object, update_config_file
 
@@ -28,12 +32,14 @@ from zato.common.util.config import get_config_object, update_config_file
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, intnone, strstrdict
+    from zato.common.test.reservation import PortReservation
+    from zato.common.typing_ import any_, floatnone, intnone, strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 environment_list = list['ZatoEnvironment']
+reservation_list = list['PortReservation']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -50,9 +56,6 @@ _listener_path = os.path.join(
 # Every environment binds its server here
 Host = '127.0.0.1'
 
-# The variable the server reads the path of its audit database from
-_Audit_DB_Variable = 'Zato_Audit_Log_DB_Name'
-
 _server_ready_timeout    = 60
 _hot_deploy_timeout      = 30
 _listener_settle_seconds = 2
@@ -61,6 +64,22 @@ _import_timeout          = 120
 
 # How long enmasse waits for an object a definition refers to but has not seen yet
 _missing_wait_time = '15'
+
+# What the listener prints when the server refuses a file, as "Deploy failed (<status>) -> <path>: <response>",
+# or when it cannot reach the server, as "Could not deploy file: <error> -> <path>"
+_deploy_failed_marker = 'Deploy failed ('
+_deploy_failed_separator = ') -> '
+_deploy_failed_reason_separator = ': '
+_deploy_error_marker = 'Could not deploy file: '
+
+# The purposes under which the ports of an environment are reserved
+_purpose_server = 'zato-environment-server'
+_purpose_mllp   = 'zato-environment-mllp'
+_purpose_broker = 'zato-environment-broker'
+_purpose_queue_bridge = 'zato-environment-queue-bridge'
+
+# The port of the read-only state of the queue bridge, which the server reads its address from
+_queue_bridge_port_variable = 'Zato_Queue_Bridge_Port'
 
 # Every environment this process started, so the atexit handler can end what a killed run left behind
 _environments:'environment_list' = []
@@ -87,6 +106,7 @@ def _wait_for_server(port:'int') -> 'None':
     """
     url = f'http://{Host}:{port}/zato/ping'
     deadline = time.monotonic() + _server_ready_timeout
+    progress = WaitProgress(f'the server at {Host}:{port} to respond to pings')
 
     while time.monotonic() < deadline:
 
@@ -94,12 +114,14 @@ def _wait_for_server(port:'int') -> 'None':
             request = Request(url, method='GET')
             with urlopen(request, timeout=5) as response:
                 if response.status == OK:
+                    progress.finish(f'The server at {Host}:{port} responds to pings')
                     return
         except Exception:
 
             # A server that is still starting refuses the connection, which is not yet a failure
             pass
 
+        progress.update()
         time.sleep(0.5)
 
     raise Exception(f'The server at {Host}:{port} did not answer within {_server_ready_timeout}s')
@@ -142,16 +164,29 @@ class ZatoEnvironment:
         self.server_directory = os.path.join(self.environment_directory, 'server1')
         self.pickup_directory = os.path.join(self.server_directory, 'pickup', 'incoming', 'services')
 
-        # Where the server writes its audit trail, which a test reads back what was received and delivered from
-        self.audit_db_path = os.path.join(directory, 'audit.db')
+        # The Zato_Database_* variables of the environment's own database, which contains its configuration
+        # and the audit trail that a test reads back what was received and delivered from
+        self.database_env:'strstrdict' = {}
 
         self.password = password_prefix + '.' + CryptoManager.generate_hex_string()
 
-        self.server_port = find_free_port()
+        # The ports of the environment remain reserved until it stops, so that no other run on this machine
+        # takes them, including across a restart of the server
+        server_reservation = reserve_port(_purpose_server)
+        mllp_reservation = reserve_port(_purpose_mllp)
+        broker_reservation = reserve_port(_purpose_broker)
+        queue_bridge_reservation = reserve_port(_purpose_queue_bridge)
+
+        self._reservations:'reservation_list' = [
+            server_reservation, mllp_reservation, broker_reservation, queue_bridge_reservation]
+
+        self.server_port = server_reservation.port
+        self.broker_port = broker_reservation.port
+        self.queue_bridge_port = queue_bridge_reservation.port
 
         # Where the server's own MLLP listener sits - settled on here so that whatever fronts it
         # can name the port before the server has started
-        self.mllp_internal_port = find_free_port()
+        self.mllp_internal_port = mllp_reservation.port
 
         self._server_process:'any_' = None
         self._listener_process:'any_' = None
@@ -160,16 +195,30 @@ class ZatoEnvironment:
         self._deployed_paths:'set[str]' = set()
         self._deployed_condition = threading.Condition()
 
+        # Each outcome that the listener reported for each path, in order, True for a deployment and False for a refusal
+        self._deploy_outcomes:'dict[str, list[bool]]' = {}
+
+        # The fragments of the output lines that a test provokes deliberately, which the output is marked with
+        # so that the log counter of the run does not count them as errors or warnings
+        self._expected_records:'list[str]' = []
+
         _environments.append(self)
 
 # ################################################################################################################################
 
     def create(self, *, needs_scheduler:'bool'=False, redis_port:'intnone'=None) -> 'None':
         """ Lays the environment down with quickstart - into a directory of its own, because quickstart
-        refuses to write into one that already holds anything. Without needs_scheduler the scheduler component is left out.
+        refuses to write into one that already contains anything. Without needs_scheduler the scheduler component is left out.
         With redis_port the server is pointed at a Redis on that port instead of the default one.
         """
         os.makedirs(self.environment_directory)
+
+        # The environment receives a database of its own ..
+        self.database_env = create_test_database()
+
+        # .. and the environments are ended before the PostgreSQL server that stores their databases is removed at exit ..
+        atexit.unregister(_stop_all)
+        _ = atexit.register(_stop_all)
 
         command = [
             _zato_bin, 'quickstart', 'create', self.environment_directory,
@@ -183,8 +232,12 @@ class ZatoEnvironment:
         if redis_port:
             command.extend(['--redis-host', Host, '--redis-port', str(redis_port)])
 
-        result = subprocess.run(
-            command, capture_output=True, text=True, timeout=_quickstart_timeout, env=_subprocess_environment())
+        # .. which quickstart creates the configuration in.
+        environment = _subprocess_environment()
+        environment.update(self.database_env)
+
+        report(f'Creating a quickstart environment in {self.environment_directory}')
+        result = subprocess.run(command, capture_output=True, text=True, timeout=_quickstart_timeout, env=environment)
 
         if result.returncode != 0:
             raise Exception(f'quickstart create failed:\nstdout: {result.stdout}\nstderr: {result.stderr}')
@@ -216,13 +269,31 @@ class ZatoEnvironment:
         """
         for line in iter(process.stdout.readline, b''):
             text = line.decode('utf8', errors='replace').rstrip()
-            print(f'[{label}] {text}')
 
-            # The listener prints this once the server confirmed a file, which is what a deploy waits on
+            if any(record in text for record in self._expected_records):
+                print_relayed_line(f'[{label}] {Expected_Record_Marker} {text}')
+            else:
+                print_relayed_line(f'[{label}] {text}')
+
+            # The listener prints this once the server confirmed a file, which is what a deploy waits on ..
             if 'Deployed -> ' in text:
                 deployed_path = text.split('Deployed -> ')[1]
                 with self._deployed_condition:
                     self._deployed_paths.add(deployed_path)
+                    self._deploy_outcomes.setdefault(deployed_path, []).append(True)
+                    self._deployed_condition.notify_all()
+
+            # .. and this once the server refused a file or could not be reached.
+            elif _deploy_failed_marker in text or _deploy_error_marker in text:
+
+                if _deploy_failed_marker in text:
+                    remainder = text.split(_deploy_failed_separator, 1)[1]
+                    failed_path = remainder.split(_deploy_failed_reason_separator, 1)[0]
+                else:
+                    failed_path = text.rsplit(' -> ', 1)[1]
+
+                with self._deployed_condition:
+                    self._deploy_outcomes.setdefault(failed_path, []).append(False)
                     self._deployed_condition.notify_all()
 
 # ################################################################################################################################
@@ -239,7 +310,10 @@ class ZatoEnvironment:
             start_new_session=True,
         )
 
-        output_thread = threading.Thread(target=self._stream_output, args=(process, label), daemon=True)
+        # The name stays the same across a restart, which is how the thread of a restarted process
+        # is told apart from one that a test left behind
+        output_thread = threading.Thread(
+            target=self._stream_output, args=(process, label), name=f'zato-environment-output-{label}', daemon=True)
         output_thread.start()
 
         out = process
@@ -253,9 +327,10 @@ class ZatoEnvironment:
         """
         environment = _subprocess_environment()
         environment['Zato_Config_Bind_Port'] = str(self.server_port)
-        environment['Zato_Broker_HTTP_Port'] = str(find_free_port())
+        environment['Zato_Broker_HTTP_Port'] = str(self.broker_port)
         environment['Zato_HL7_MLLP_Port'] = str(self.mllp_internal_port)
-        environment[_Audit_DB_Variable] = self.audit_db_path
+        environment[_queue_bridge_port_variable] = str(self.queue_bridge_port)
+        environment.update(self.database_env)
         environment.update(extra_environment)
 
         self._server_process = self._start_process(
@@ -293,6 +368,15 @@ class ZatoEnvironment:
 
 # ################################################################################################################################
 
+    def expect_records(self, *fragments:'str') -> 'None':
+        """ Marks each output line that contains any of the fragments as provoked deliberately, from now until
+        the environment stops. The marking does not depend on when the line is read, which can be after the test
+        that provoked it has already completed.
+        """
+        self._expected_records.extend(fragments)
+
+# ################################################################################################################################
+
     def deploy(self, file_name:'str', source:'str') -> 'None':
         """ Writes one module of services into the pickup directory and waits for the server to confirm it.
         """
@@ -315,6 +399,37 @@ class ZatoEnvironment:
 
 # ################################################################################################################################
 
+    def deploy_attempt(self, file_name:'str', source:'str') -> 'bool':
+        """ Writes one module of services into the pickup directory, waits for the listener to report the outcome
+        of this write and returns whether the server deployed the module.
+        """
+        file_path = os.path.join(self.pickup_directory, file_name)
+
+        with self._deployed_condition:
+            outcomes = self._deploy_outcomes.setdefault(file_path, [])
+            outcome_count = len(outcomes)
+
+        with open(file_path, 'w') as file_handle:
+            _ = file_handle.write(source)
+
+        def _has_outcome() -> 'bool':
+            out = len(outcomes) > outcome_count
+            return out
+
+        with self._deployed_condition:
+            has_outcome = self._deployed_condition.wait_for(_has_outcome, timeout=_hot_deploy_timeout)
+
+        if not has_outcome:
+            raise Exception(f'The listener reported no outcome for {file_path} within {_hot_deploy_timeout}s')
+
+        out = outcomes[-1]
+
+        print(f'[DEPLOY] Outcome of {file_path} -> {out}')
+
+        return out
+
+# ################################################################################################################################
+
     def import_yaml(self, file_name:'str', definitions:'str') -> 'str':
         """ Creates what a YAML file describes by importing it the way a user does. Returns the path of
         the file imported, which a failing run is read from.
@@ -332,7 +447,10 @@ class ZatoEnvironment:
             '--missing-wait-time', _missing_wait_time,
         ]
 
-        result = subprocess.run(command, capture_output=True, text=True, timeout=_import_timeout)
+        environment = _subprocess_environment()
+        environment.update(self.database_env)
+
+        result = subprocess.run(command, capture_output=True, text=True, timeout=_import_timeout, env=environment)
 
         if result.returncode != 0:
             raise Exception(f'enmasse import failed:\nstdout: {result.stdout}\nstderr: {result.stderr}')
@@ -344,10 +462,11 @@ class ZatoEnvironment:
 
 # ################################################################################################################################
 
-    def client(self) -> 'AdminClient':
-        """ A client invoking services on the server with the environment's own password.
+    def client(self, timeout:'floatnone'=None) -> 'AdminClient':
+        """ A client invoking services on the server with the environment's own password, with each call bounded
+        by the timeout, in seconds, if one is given.
         """
-        out = AdminClient(f'http://{Host}:{self.server_port}', self.password)
+        out = AdminClient(f'http://{Host}:{self.server_port}', self.password, timeout)
         return out
 
 # ################################################################################################################################
@@ -374,15 +493,24 @@ class ZatoEnvironment:
 # ################################################################################################################################
 
     def stop(self) -> 'None':
-        """ Ends the processes and removes the directory.
+        """ Ends the processes and removes the directory and the database.
         """
         if self in _environments:
             _environments.remove(self)
 
         self._stop_processes()
 
+        # An environment that was never created has no database
+        if self.database_env:
+            drop_test_database(self.database_env)
+            self.database_env = {}
+
         if os.path.isdir(self.directory):
             shutil.rmtree(self.directory, ignore_errors=True)
+
+        # The processes no longer listen on the ports, so other runs may reserve them
+        for reservation in self._reservations:
+            reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

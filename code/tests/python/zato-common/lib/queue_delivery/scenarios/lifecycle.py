@@ -8,9 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # A connection's queue and DLQ follow the connection - a rename moves them, a delete takes them along.
 
-# pytest
-import pytest
-
 # SQLAlchemy
 from sqlalchemy import func, select
 
@@ -21,8 +18,8 @@ from zato.common.pubsub.sql.schema import delivery_table
 from zato.server.connection.outgoing_delivery import register_delivery_handlers
 
 # Test support
-from queue_delivery.client import create_connection, delete_connection, edit_connection, get_client, get_pubsub_db_engine, \
-    get_queue, get_topic_subscribers, is_broker_backend, msg_ids_of, send, wait_for_queue_empty
+from queue_delivery.client import create_connection, delete_connection, edit_connection, get_client, \
+    get_pubsub_db_engine, get_queue, get_topic_subscribers, msg_ids_of, send, wait_for_queue_empty
 from queue_delivery.dlq import get_dlq, send_to_dlq
 from queue_delivery.scenarios.base import ScenarioBase
 from queue_delivery.type_under_test import Conn_DLQ_Keep
@@ -36,7 +33,6 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-_broker_skip_reason = 'The topics of a broker backend are bound to their queues by name in enmasse'
 
 _renamed_suffix = '.renamed'
 _throwaway_suffix = '.throwaway'
@@ -45,7 +41,7 @@ _throwaway_suffix = '.throwaway'
 # and the test process has to register itself.
 register_delivery_handlers()
 
-# A rename or a delete holds the queue still first, which means waiting for the round of the message at its head to end -
+# A rename or a delete pauses the queue first, which means waiting for the round of the message at its head to end -
 # and with the DLQ on, a round that ends with the endpoint still refusing moves that message to the DLQ. This is why the
 # tests below send two messages behind the one already in the DLQ, the head goes to the DLQ while the queue is held
 # and the one behind it is what waits in the queue through the rename or the delete.
@@ -72,7 +68,7 @@ def count_topic_messages(topic_name:'str') -> 'int':
 # ################################################################################################################################
 
 def original_msg_ids_of(dlq_messages:'anylist') -> 'strlist':
-    """ The ids of the messages that a run of DLQ entries holds, in order.
+    """ The ids of the messages that a run of DLQ entries contains, in order.
     """
     out = [message['document'][Key_Msg_ID] for message in dlq_messages]
     return out
@@ -85,9 +81,6 @@ class LifecycleScenarios(ScenarioBase):
     def test_a_rename_moves_the_queue_and_the_dlq_to_the_new_name(self) -> 'None':
         """ A message waits in the queue and another in the DLQ when the connection is renamed.
         """
-        if is_broker_backend():
-            pytest.skip(_broker_skip_reason)
-
         client = get_client()
         receiver = self.receiver(Conn_DLQ_Keep)
 
@@ -113,7 +106,7 @@ class LifecycleScenarios(ScenarioBase):
             assert queue['depth'] == 1, queue
             assert msg_ids_of(queue['messages']) == [waiting['msg_id']]
 
-            # A DLQ entry has an id of its own, the id of the message it holds is inside its document
+            # A DLQ entry has an id of its own, the id of the message it contains is inside its document
             dlq = get_dlq(client, new_name)
             assert original_msg_ids_of(dlq['messages']) == [in_dlq['document'][Key_Msg_ID], head['msg_id']], dlq
 
@@ -144,9 +137,6 @@ class LifecycleScenarios(ScenarioBase):
     def test_a_delete_takes_the_queue_and_the_dlq_along(self) -> 'None':
         """ A message waits in the queue and another in the DLQ when the connection is deleted.
         """
-        if is_broker_backend():
-            pytest.skip(_broker_skip_reason)
-
         client = get_client()
         receiver = self.receiver(Conn_DLQ_Keep)
 

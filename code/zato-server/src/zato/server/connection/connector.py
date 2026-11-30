@@ -451,8 +451,8 @@ class ConnectorStore:
 
 # ################################################################################################################################
 
-    def notify_pubsub_message(self, name:'str', *args:'any_', **kwargs:'any_') -> 'None':
+    def ping(self, name:'str') -> 'None':
         connector = self.connectors[name]
-        return connector.notify_pubsub_message(*args, **kwargs)
+        connector.ping()
 
 # ################################################################################################################################

@@ -6,8 +6,8 @@
 //! Standalone Zato queue bridge binary.
 //!
 //! Communicates with the Zato server via Redis Streams for commands and
-//! recv events, and serves an HTTP query API on 127.0.0.1:35111 for the
-//! server to read connection state.
+//! recv events, and serves an HTTP query API on 127.0.0.1, on the port of
+//! `Zato_Queue_Bridge_Port`, for the server to read connection state.
 
 use std::sync::Arc;
 
@@ -15,7 +15,31 @@ use tracing_subscriber::EnvFilter;
 
 use zato_queue_bridge::bridge;
 use zato_queue_bridge::http_api;
+use zato_queue_bridge::outage::OutageLog;
 use zato_queue_bridge::redis_streams;
+
+/// Environment variable with the port of the HTTP query API on 127.0.0.1, which the server reads as well.
+const PORT_VARIABLE: &str = "Zato_Queue_Bridge_Port";
+
+/// How long the startup waits before it requests the config again after Redis could not be used.
+const STARTUP_ERROR_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Reads a port number from an environment variable that must be set.
+fn required_port(variable: &str) -> std::io::Result<u16> {
+    // A missing variable stops the bridge, since the server could not find a port the bridge picked by itself
+    let text = std::env::var(variable)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::NotFound, format!("{variable} is not set: {err}")))?;
+
+    // A value that is not a port number stops the bridge as well
+    let port = text.parse::<u16>().map_err(|err| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("{variable} is not a port number: `{text}`, {err}"),
+        )
+    })?;
+
+    Ok(port)
+}
 
 /// Configuration read from `Zato_Queue_Bridge_*` environment variables.
 struct QueueBridgeConfig {
@@ -25,22 +49,29 @@ struct QueueBridgeConfig {
     redis_port: u16,
     /// Redis password (empty string if not set).
     redis_password: String,
+    /// Port of the HTTP query API on 127.0.0.1, which the server reads connection state from.
+    http_port: u16,
     /// Tracing log level filter.
     log_level: String,
 }
 
 impl QueueBridgeConfig {
     /// Reads configuration from environment variables.
-    fn from_env() -> Self {
-        Self {
+    ///
+    /// Fails when `Zato_Queue_Bridge_Port` is not set or does not hold a port number.
+    fn from_env() -> std::io::Result<Self> {
+        let http_port = required_port(PORT_VARIABLE)?;
+
+        Ok(Self {
             redis_host: std::env::var("Zato_Queue_Bridge_Redis_Host").unwrap_or_else(|_| "localhost".to_string()),
             redis_port: std::env::var("Zato_Queue_Bridge_Redis_Port")
                 .ok()
                 .and_then(|val| val.parse::<u16>().ok())
                 .unwrap_or(6379),
             redis_password: std::env::var("Zato_Queue_Bridge_Redis_Password").unwrap_or_default(),
+            http_port,
             log_level: std::env::var("Zato_Queue_Bridge_Log_Level").unwrap_or_else(|_| "info".to_string()),
-        }
+        })
     }
 
     /// Builds a Redis connection URL from the config.
@@ -62,10 +93,20 @@ type StreamReadResult = Vec<(String, Vec<(String, Vec<(String, String)>)>)>;
 /// Retries indefinitely, requesting config every 10 seconds until the server responds.
 fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::BridgeShared) {
     let mut attempt: u64 = 0;
+
+    // An unavailable Redis fails each attempt until it returns, which is logged once for the whole outage.
+    let mut outage = OutageLog::new("Queue bridge startup".to_owned());
+
     loop {
         attempt += 1;
         tracing::info!("Requesting config from server (attempt {attempt})");
-        redis_streams::request_config(conn);
+
+        // The request is published again on the next attempt, after a pause in which Redis may return.
+        if let Err(err) = redis_streams::request_config(conn) {
+            outage.on_failure(&err);
+            std::thread::sleep(STARTUP_ERROR_WAIT);
+            continue;
+        }
 
         let result: Result<StreamReadResult, redis::RedisError> = redis::cmd("XREADGROUP")
             .arg("GROUP")
@@ -76,14 +117,32 @@ fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::Bridge
             .arg("COUNT")
             .arg(10_u64)
             .arg("STREAMS")
-            .arg(redis_streams::COMMAND_STREAM)
+            .arg(&redis_streams::STREAM_KEYS.command)
             .arg(">")
             .query(conn);
 
         let streams = match result {
-            Ok(streams) => streams,
+            Ok(streams) => {
+                outage.on_success();
+                streams
+            }
             Err(err) => {
-                tracing::warn!("XREADGROUP error on attempt {attempt}: {err}");
+                // A read that waited out its block without a reply is not an error, the config is requested again.
+                let msg = err.to_string();
+                if msg.contains("timeout") || msg.contains("nil") {
+                    continue;
+                }
+
+                // The reload that the server sends in reply is published to the recreated stream, which the group reads from its start
+                if redis_streams::is_missing_group(&err) {
+                    tracing::info!("Recreating the consumer group of the command stream on attempt {attempt}: {err}");
+                    redis_streams::ensure_consumer_group(conn, redis_streams::GROUP_START_FIRST_ENTRY);
+                    continue;
+                }
+
+                // Any other error means Redis is unavailable, and the attempt runs again after a pause.
+                outage.on_failure(&err);
+                std::thread::sleep(STARTUP_ERROR_WAIT);
                 continue;
             }
         };
@@ -109,7 +168,7 @@ fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::Bridge
                     redis_streams::process_startup_reload(conn, shared, &correlation_id, &payload);
 
                     let ack_result: Result<u32, redis::RedisError> = redis::cmd("XACK")
-                        .arg(redis_streams::COMMAND_STREAM)
+                        .arg(&redis_streams::STREAM_KEYS.command)
                         .arg(redis_streams::CONSUMER_GROUP_NAME)
                         .arg(msg_id.as_str())
                         .query(conn);
@@ -121,7 +180,7 @@ fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::Bridge
                 }
 
                 let ack_result: Result<u32, redis::RedisError> = redis::cmd("XACK")
-                    .arg(redis_streams::COMMAND_STREAM)
+                    .arg(&redis_streams::STREAM_KEYS.command)
                     .arg(redis_streams::CONSUMER_GROUP_NAME)
                     .arg(msg_id.as_str())
                     .query(conn);
@@ -135,7 +194,7 @@ fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::Bridge
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let config = QueueBridgeConfig::from_env();
+    let config = QueueBridgeConfig::from_env()?;
 
     tracing_subscriber::fmt().with_env_filter(EnvFilter::new(&config.log_level)).init();
 
@@ -170,7 +229,7 @@ async fn main() -> std::io::Result<()> {
         )
     })?;
 
-    redis_streams::ensure_consumer_group(&mut command_conn);
+    redis_streams::ensure_consumer_group(&mut command_conn, redis_streams::GROUP_START_NEW_ONLY);
 
     // The runtime is built here rather than in the bridge loop so its handle is
     // available to the command listener from the first command on.
@@ -181,7 +240,7 @@ async fn main() -> std::io::Result<()> {
 
     // Replies from sends and pings spawned on the runtime are published here, so the
     // command thread's own connection is never shared across threads. The thread lives
-    // as long as the shared state holds its sender, which is until the process exits,
+    // as long as the shared state keeps its sender, which is until the process exits,
     // so it is never joined.
     let _reply_pub_thread = std::thread::Builder::new()
         .name("zato-reply-pub".into())
@@ -225,7 +284,7 @@ async fn main() -> std::io::Result<()> {
         .map_err(|err| std::io::Error::other(format!("Failed to spawn recv publisher: {err}")))?;
 
     let shared_for_http = Arc::clone(&shared);
-    let http_result = http_api::start_http_server(shared_for_http).await;
+    let http_result = http_api::start_http_server(shared_for_http, config.http_port).await;
 
     shared.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
 

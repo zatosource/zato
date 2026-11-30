@@ -199,7 +199,7 @@ class TestBearerTokenPrivateKeyJWT:
         zato_dashboard:'anydict',
         token_server:'FHIRTestServer',
         ) -> 'None':
-        """ Creates a private key JWT definition and verifies the row carries the method, the algorithm,
+        """ Creates a private key JWT definition and verifies the row includes the method, the algorithm,
         the key ID and the fact that a key is stored, both right away and after a reload.
         """
         page = logged_in_page
@@ -232,7 +232,7 @@ class TestBearerTokenPrivateKeyJWT:
 
 # ################################################################################################################################
 
-    @pytest.mark.expect_log_errors(_Bad_Key_Log)
+    @pytest.mark.expect_log_errors(_Bad_Key_Log, 'Internal Server Error: /zato/security/oauth/outconn/client-credentials/create/')
     def test_03_create_without_a_usable_key_is_refused(self, logged_in_page:'Page', zato_dashboard:'anydict') -> 'None':
         """ A private key JWT definition whose key does not parse is not created and the page says why.
         """

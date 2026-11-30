@@ -24,7 +24,7 @@ _enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.ftp import FTPImporter
@@ -382,7 +382,7 @@ class TestEnmasseFTPFromYAML(TestCase):
         instance = created[0]
         opaque = parse_instance_opaque_attr(instance)
 
-        # The stored list carries the full entries with the defaults filled in.
+        # The stored list contains the full entries with the defaults filled in.
         schedules = opaque[_scheduler.Schedules_Field]
         self.assertEqual(len(schedules), 2)
 

@@ -398,7 +398,7 @@ class TestReplayCache:
         assert len(cache) == 3
 
     def test_what_a_value_is_reports_itself(self):
-        # The cache holds nonces and assertion ids together, so the message has to say which kind
+        # The cache stores nonces and assertion ids together, so the message has to say which kind
         # of value was replayed or an operator reading the log cannot tell them apart.
         cache = ReplayCache()
         cache.check_and_add('key-1', 'Assertion')

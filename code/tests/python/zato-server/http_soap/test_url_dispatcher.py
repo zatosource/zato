@@ -454,7 +454,7 @@ class AllowMethodsTestCase(unittest.TestCase):
 class AcceptBucketTestCase(unittest.TestCase):
     """ Tests for which Accept headers are told apart when a target is matched and cached, which is
     the ones some channel names - the caches stay keyed by the configuration rather than by the
-    header a request happens to carry.
+    header a request happens to have.
     """
 
 # ################################################################################################################################

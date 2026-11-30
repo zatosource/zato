@@ -39,7 +39,7 @@ _enmasse_timeout = 120
 # ################################################################################################################################
 
 def build_security_list() -> 'dictlist':
-    """ The security definitions every import carries - basic auth, an API key,
+    """ The security definitions every import contains - basic auth, an API key,
     a static bearer token and a Keycloak-issued one.
     """
 
@@ -93,7 +93,7 @@ def build_security_list() -> 'dictlist':
 # ################################################################################################################################
 
 def build_group_list(main_members:'strlist | None' = None, shared_a_members:'strlist | None' = None) -> 'dictlist':
-    """ The security groups every import carries. The main group's members and the A side's
+    """ The security groups every import contains. The main group's members and the A side's
     members may be overridden, which is how the tests prove that removing a definition
     from a group takes effect live while other groups keep working.
     """
@@ -107,7 +107,7 @@ def build_group_list(main_members:'strlist | None' = None, shared_a_members:'str
         ]
 
     # The shared definition sits in both A's and B's groups, and A's group additionally
-    # holds a definition of its own that B's group knows nothing about.
+    # has a definition of its own that B's group knows nothing about.
     if shared_a_members is None:
         shared_a_members = [_constants.Sec_Basic_Shared, _constants.Sec_Basic]
 
@@ -421,7 +421,7 @@ def build_gateway_list() -> 'dictlist':
             safeguards_pii_validate=True,
             safeguards_pii_stable_replacements=True),
 
-        # Hook services - each gateway carries the hooks of one behavior
+        # Hook services - each gateway has the hooks of one behavior
         _gateway(_constants.Gateway_Hook_Record, _constants.Path_Hook_Record,
             request_hook_service=_constants.Service_Hook_Request_Record,
             response_hook_service=_constants.Service_Hook_Response_Record),
@@ -471,7 +471,7 @@ def build_suite_config(
         'llm': [
             {
                 'name': _constants.LLM_Outconn_Name,
-                'address': containers.Ollama_OpenAI_URL,
+                'address': containers.Ollama_Default_OpenAI_URL,
                 'model': containers.Model_Name,
                 'api_key': 'not-needed-for-ollama',
             },

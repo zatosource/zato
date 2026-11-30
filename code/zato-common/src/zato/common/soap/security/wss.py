@@ -34,7 +34,7 @@ if 0:
 
 class Mode:
     """ The modes a WS-Security definition can be in - which credential scheme
-    the definition carries.
+    the definition has.
     """
     UsernameToken = 'username_token'
     X509 = 'x509'
@@ -53,7 +53,7 @@ _keystore_cache:'anydict' = {}
 
 # What a definition that does not say so is taken to mean. All three are optional inputs stored in a
 # definition's opaque attributes, so a definition that never set one simply has no such key - the
-# dashboard always sends all three as real booleans, but an enmasse YAML definition carries only the
+# dashboard always sends all three as real booleans, but an enmasse YAML definition contains only the
 # keys it was written with, and reading them directly turned a plaintext-password definition without
 # a use_digest line into a KeyError on every request, which surfaced to the caller as a 500 rather
 # than as an authentication result.
@@ -262,10 +262,10 @@ def _enforce_x509(envelope:'any_', config:'stranydict') -> 'VerifiedSignature | 
 # ################################################################################################################################
 
 def _enforce_saml(envelope:'any_', config:'stranydict') -> 'VerifiedSignature | None':
-    """ Checks that the incoming message carries a valid assertion from the expected issuer.
+    """ Checks that the incoming message contains a valid assertion from the expected issuer.
 
     The issuer is a string the sender writes into the message, so on its own it proves nothing -
-    the signature is what ties the assertion to an issuer that actually holds a key we trust.
+    the signature is what ties the assertion to an issuer that actually has a key we trust.
     """
     assertion = get_assertion(envelope)
 

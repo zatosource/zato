@@ -62,7 +62,7 @@ class RedisHandler(logging.Handler):
         self.channel = channel
         self.client = Redis(host=redis_host, port=redis_port, db=redis_db, decode_responses=True)
 
-        # The queue holds no more entries than the stream itself retains ..
+        # The queue keeps no more entries than the stream itself retains ..
         self.pending:'strdeque' = deque(maxlen=max_log_stream_entries)
         self.has_pending = Event()
 

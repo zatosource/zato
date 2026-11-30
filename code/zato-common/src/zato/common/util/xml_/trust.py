@@ -48,7 +48,7 @@ def _check_is_certificate_authority(certificate:'any_') -> 'None':
     try:
         basic_constraints = certificate.extensions.get_extension_for_class(BasicConstraints)
     except ExtensionNotFound:
-        raise XMLSecurityException(f'Issuer `{certificate.subject}` carries no basicConstraints extension')
+        raise XMLSecurityException(f'Issuer `{certificate.subject}` has no basicConstraints extension')
 
     if not basic_constraints.value.ca:
         raise XMLSecurityException(f'Issuer `{certificate.subject}` is not a certificate authority')
@@ -57,7 +57,7 @@ def _check_is_certificate_authority(certificate:'any_') -> 'None':
 
 def _check_issued_by(certificate:'any_', issuer:'any_') -> 'None':
     """ Rejects a certificate the claimed issuer did not sign. A signer chaining up to a
-    certificate authority that merely carries the same subject name as a trusted one fails
+    certificate authority that merely has the same subject name as a trusted one fails
     here, which is a message that cannot be trusted rather than anything gone wrong.
     """
     try:

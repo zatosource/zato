@@ -37,11 +37,11 @@ _message_response_rejected = 'Response rejected'
 # JSON-RPC 2.0 version string
 _jsonrpc_version = '2.0'
 
-# The tools/call method is the only tool method that carries a tool name
+# The tools/call method is the only tool method that has a tool name
 _method_tools_call = 'tools/call'
 
-# The prompts methods, of which prompts/get carries a prompt name
-# the way tools/call carries a tool name
+# The prompts methods, of which prompts/get has a prompt name
+# the way tools/call has a tool name
 _method_prompts_list = 'prompts/list'
 _method_prompts_get  = 'prompts/get'
 
@@ -172,7 +172,7 @@ class MCPResponse:
     """ Wraps a JSON-RPC response body, HTTP status code, and optional session ID.
     The method and tool name are recorded during dispatch for the audit log,
     so the endpoint never has to re-parse the raw body to learn them.
-    The trace carries what the response safeguards, the token cap and the agent filter
+    The trace contains what the response safeguards, the token cap and the agent filter
     did to a tools/call response - only tool calls that changed or refused anything have one.
     """
     body:         'any_'

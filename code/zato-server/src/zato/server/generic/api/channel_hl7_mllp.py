@@ -56,7 +56,7 @@ channel_config_defaults = Channel_Defaults
 channel_int_config_keys = Channel_Int_Names
 
 # What a channel is left accepting when the security definition it names cannot be resolved.
-# No certificate carries this, so the channel refuses everything rather than everything through.
+# No certificate has this, so the channel refuses everything rather than everything through.
 _Unresolvable_Common_Name = '\x00unresolvable'
 
 # The keys of a channel's runtime configuration that are not fields of the channel and so do not go back
@@ -67,7 +67,7 @@ _runtime_only_keys = ('conn', 'parent', 'secret', 'queue_build_cap', 'auth_url')
 # ################################################################################################################################
 
 class _SharedMLLPState:
-    """ Holds the single shared HL7MLLPServer and HL7MessageRouter instance
+    """ Stores the single shared HL7MLLPServer and HL7MessageRouter instance
     across all MLLP channel wrappers within a server process.
     """
 
@@ -104,7 +104,7 @@ def _iter_channel_states() -> 'anylist':
 
     for channel_name in channel_names:
 
-        # A running listener holds the live counters, without one there is nothing
+        # A running listener keeps the live counters, without one there is nothing
         # to count and a zeroed state says exactly that.
         if server:
             channel_state = server.get_channel_state(channel_name)
@@ -201,6 +201,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
     needs_self_client = False
     wrapper_type = 'HL7 MLLP channel'
     build_if_not_active = True
+    is_channel = True
 
     # The listener is shared, so the delete half of an edit must not stop it - the create half
     # that follows registers this channel on it again
@@ -413,7 +414,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
         _ = spawn_greenlet(server.start)
 
         # The port is only worth reporting once there is something behind it. The load balancer
-        # already points at it, that being a fixed number its own configuration file carries.
+        # already points at it, that being a fixed number its own configuration file contains.
         _shared_state.internal_port = internal_port
 
         logger.info('Started shared MLLP server on %s', _shared_state.listener_config.address)

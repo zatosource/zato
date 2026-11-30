@@ -51,7 +51,7 @@ rule
 docs
     An MLLP channel that sent three negative acknowledgments of one of the codes it alerts on within the window
     raises an error email alert. The codes are a comma-separated list out of AE, AR, CE and CR - AE and CE say the
-    service failed to process a message, AR and CR that the message was rejected - and a channel may carry a list
+    service failed to process a message, AR and CR that the message was rejected - and a channel may have a list
     of its own, e.g. AR and CR alone when a failing service is already covered by the error rate.
 defaults
     ack_codes = 'AE, AR, CE, CR'
@@ -132,7 +132,7 @@ rule
 docs
     An outgoing MLLP connection answered three negative acknowledgments of one of the codes it alerts on within the window
     raises an error email alert. The codes are a comma-separated list out of AE, AR, CE and CR - AE and CE say the remote
-    application failed to process a message, AR and CR that it rejected the message - and a connection may carry a list
+    application failed to process a message, AR and CR that it rejected the message - and a connection may have a list
     of its own, e.g. AR and CR alone when a failing remote application is already covered by the error rate.
 defaults
     ack_codes = 'AE, AR, CE, CR'

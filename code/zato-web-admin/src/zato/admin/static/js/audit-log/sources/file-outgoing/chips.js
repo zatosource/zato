@@ -2,7 +2,7 @@
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The chips a file transfer row carries after its schedule or file name.
+// The chips a file transfer row shows after its schedule or file name.
 
 (function($) {
 
@@ -109,7 +109,7 @@ fileOutgoing.storeChip = function(row) {
 
 // /////////////////////////////////////////////////////////////////////////////
 
-// The chips a per-file row carries past the file's own name.
+// The chips a per-file row shows past the file's own name.
 fileOutgoing.fileExtraChips = function(row) {
     var config = fileOutgoing.config;
     var separator = config.chipSeparator;

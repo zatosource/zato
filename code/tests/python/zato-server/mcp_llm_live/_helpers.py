@@ -58,7 +58,7 @@ _initialize_params = {
 # so a comma and a plain space are all that can remain.
 _digit_group_separator = re.compile(r'(?<=\d)[, ](?=\d)')
 
-# NFKC already folds the space variants, so this table holds only the characters NFKC keeps.
+# NFKC already folds the space variants, so this table contains only the characters NFKC keeps.
 _unicode_variants = (
     ('\u2018', "'"),  # Left single quotation mark
     ('\u2019', "'"),  # Right single quotation mark
@@ -164,7 +164,7 @@ def admin_invoke(zato_server:'anydict', service_name:'str', request:'anydict') -
     out = response.json()
 
     # The invoker proxies the target service, so a failure inside the target
-    # still comes back as HTTP 200 - the envelope carries the actual result.
+    # still comes back as HTTP 200 - the envelope contains the actual result.
     if 'zato_env' in out:
         zato_env = out['zato_env']
 
@@ -310,8 +310,8 @@ def call_and_read_event(
     the whole response body and the audit data document of the call's event.
     """
 
-    audit_db_path = zato_server['audit_db_path']
-    min_id = _audit.last_event_id(audit_db_path)
+    database_env = zato_server['database_env']
+    min_id = _audit.last_event_id(database_env)
 
     client = make_client(zato_server, url_path)
     session_id = open_session(client)
@@ -319,7 +319,7 @@ def call_and_read_event(
     body = call_tool(client, session_id, tool_name, arguments)
 
     events = _audit.wait_for_events(
-        audit_db_path, 1,
+        database_env, 1,
         object_name=gateway_name,
         event_type=AuditEvent.MCP_Tools_Call,
         min_id=min_id)

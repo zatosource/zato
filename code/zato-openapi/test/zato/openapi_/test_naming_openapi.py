@@ -36,7 +36,7 @@ _docstring_appointments = 'Books an appointment.'
 _url_path_patients     = '/api/healthcare/v1/patients/{patient_id}'
 _url_path_appointments = '/api/healthcare/appointments'
 
-# How many operations are added to a section for it to have more than one group holds
+# How many operations are added to a section for it to have more than one group contains
 _large_section_padding = 9
 
 # ################################################################################################################################
@@ -127,7 +127,7 @@ class NamingOpenAPITestCase(TestCase):
 
     def test_sections_are_counted_by_operation(self) -> 'None':
 
-        # Nine operations on two paths are more than one group holds
+        # Nine operations on two paths are more than one group contains
         paths = ['/api/billing/invoices'] * 5 + ['/api/billing/customers/{id}'] * 4
         tags = get_tags(paths)
 

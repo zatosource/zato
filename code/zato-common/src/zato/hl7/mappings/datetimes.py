@@ -184,7 +184,7 @@ def _split_dtm(value:'strnone') -> '_DTMParts | None':
     if not value:
         return None
 
-    # Split off the timezone offset if the value carries one ..
+    # Split off the timezone offset if the value has one ..
     offset = ''
 
     for sign in ('+', '-'):
@@ -281,7 +281,7 @@ def dtm_to_datetime(value:'strnone', config:'FHIRMappingConfig') -> 'strnone':
         out = f'{year}-{month}-{day}'
         return out
 
-    # .. anything longer carries a time and needs an offset, defaulting to the configured one ..
+    # .. anything longer contains a time and needs an offset, defaulting to the configured one ..
     offset = parts.offset
 
     if not offset:
@@ -356,7 +356,7 @@ def dtm_to_date(value:'strnone') -> 'strnone':
 
 def tm_to_time(value:'strnone') -> 'strnone':
     """ Converts an HL7 TM value - HHMM or HHMMSS, with any fraction or offset ignored - to a FHIR time string.
-    A value shorter than hours and minutes is not a time FHIR can carry and yields None.
+    A value shorter than hours and minutes is not a time FHIR can represent and yields None.
     """
     if not value:
         return None

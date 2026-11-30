@@ -52,7 +52,7 @@ pub struct Response {
     #[pyo3(get, set)]
     pub content_type_changed: bool,
 
-    /// Whether this response carries I/O-declared output elements.
+    /// Whether this response contains I/O-declared output elements.
     #[pyo3(get)]
     pub has_io_output: bool,
 }

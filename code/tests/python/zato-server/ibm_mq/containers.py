@@ -13,6 +13,7 @@ from time import sleep, time
 from typing import NamedTuple
 
 # Zato
+from zato.common.test.reservation import reserve_name, reserve_port
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -20,6 +21,7 @@ from zato.common.typing_ import cast_
 
 if 0:
     from mq_certificates import CertificatePaths
+    from zato.common.test.reservation import NameReservation, PortReservation
     from zato.common.typing_ import optional, strlist
 
     CertificatePaths = CertificatePaths
@@ -33,13 +35,12 @@ class ModuleCtx:
     # Docker image the queue manager runs from
     MQ_Image = 'icr.io/ibm-messaging/mq:latest'
 
-    # Host ports the containers listen on
-    MQ_Port     = 21414
-    MQ_SSL_Port = 21415
-
-    # Names of the containers so stale ones can be removed
+    # The prefixes of the names of the containers, each followed by a suffix that this process reserves
     MQ_Container     = 'zato-ibm-mq-test'
     MQ_SSL_Container = 'zato-ibm-mq-test-ssl'
+
+    # What the host port of a container is reserved for
+    Port_Purpose = 'ibm-mq-container'
 
     # Queue manager details, matching the image's developer defaults
     Queue_Manager      = 'QM1'
@@ -61,7 +62,7 @@ class ModuleCtx:
     # How long to sleep between readiness checks
     Ready_Sleep = 2
 
-    # How long to wait for a host port to be released by whatever container still holds it
+    # How long to wait for a host port to be released by whatever container still uses it
     Port_Free_Timeout = 120
 
     # How long to sleep between checks of whether a host port can be bound
@@ -85,6 +86,8 @@ class ModuleCtx:
 class MQServer(NamedTuple):
     container_name: str
     address: str
+    name_reservation: 'NameReservation'
+    port_reservation: 'PortReservation'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -92,7 +95,7 @@ class MQServer(NamedTuple):
 def _remove_stale_container(name:'str') -> 'None':
     """ Removes a container left over from a previous, possibly interrupted, run.
     """
-    _ = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
@@ -109,7 +112,7 @@ def _remove_containers_using_port(port:'int') -> 'None':
     names = result.stdout.decode('utf-8').split()
 
     for name in names:
-        _ = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, check=False)
+        _ = subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, check=False)
 
 # ################################################################################################################################
 
@@ -172,11 +175,17 @@ def start_ibm_mq(*, needs_ssl:'bool', certificates:'certificatepathsnone' = None
     ssl_certificates:'CertificatePaths' = cast_('CertificatePaths', certificates)
 
     if needs_ssl:
-        container_name = ModuleCtx.MQ_SSL_Container
-        port = ModuleCtx.MQ_SSL_Port
+        name_prefix = ModuleCtx.MQ_SSL_Container
     else:
-        container_name = ModuleCtx.MQ_Container
-        port = ModuleCtx.MQ_Port
+        name_prefix = ModuleCtx.MQ_Container
+
+    # The name and the host port are reserved, so that no other test process starts a container under the same ones,
+    # and the port is confirmed free at the time of the reservation in place of a fixed one that any socket may hold
+    name_reservation = reserve_name(name_prefix)
+    port_reservation = reserve_port(ModuleCtx.Port_Purpose)
+
+    container_name = name_reservation.name
+    port = port_reservation.port
 
     _remove_stale_container(container_name)
     _remove_containers_using_port(port)
@@ -240,8 +249,23 @@ def start_ibm_mq(*, needs_ssl:'bool', certificates:'certificatepathsnone' = None
     # Wait until the queue manager reports it is ready to accept connections
     _wait_until_ready(container_name)
 
-    out = MQServer(container_name=container_name, address=f'localhost:{port}')
+    out = MQServer(
+        container_name=container_name,
+        address=f'localhost:{port}',
+        name_reservation=name_reservation,
+        port_reservation=port_reservation,
+    )
     return out
+
+# ################################################################################################################################
+
+def stop_ibm_mq(server:'MQServer') -> 'None':
+    """ Stops the container of a queue manager and releases its name and its host port.
+    """
+    stop_container(server.container_name)
+
+    server.name_reservation.release()
+    server.port_reservation.release()
 
 # ################################################################################################################################
 # ################################################################################################################################

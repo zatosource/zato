@@ -6,10 +6,8 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-import time
-
 # Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
 from zato.common.crypto.api import CryptoManager
 
 # ################################################################################################################################
@@ -107,13 +105,12 @@ def _do_full_crud(page:'Page', base_url:'str', suffix:'str') -> 'None':
 
     page.click('#edit-div input[type="submit"]')
     _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
 
     # .. delete.
     page.evaluate(f'$.fn.zato.security.mtls.delete_("{item_id}")')
     _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -212,7 +209,6 @@ class TestMTLSLifecycle:
 
         page.click('#edit-div input[type="submit"]')
         _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-        time.sleep(0.3)
 
         # .. verify old name gone, new name present ..
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
@@ -225,7 +221,7 @@ class TestMTLSLifecycle:
         page.evaluate(f'$.fn.zato.security.mtls.delete_("{item_id}")')
         _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
         page.click('#popup_ok')
-        time.sleep(0.5)
+        wait_for_row_removed(page, item_id)
 
         # .. verify gone.
         row_after_delete = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')

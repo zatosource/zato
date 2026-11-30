@@ -15,7 +15,7 @@ import requests
 
 # local
 import _diag
-from ollama_containers import Model_Name, Ollama_OpenAI_URL
+from ollama_containers import get_ollama, Model_Name
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -31,7 +31,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# MCP tool names carry dots but the chat completions API only accepts word characters in function
+# MCP tool names contain dots but the chat completions API only accepts word characters in function
 # names, so tools travel to the model with this separator in place of each dot and back again.
 _dot_replacement = '__'
 
@@ -289,7 +289,6 @@ def run_agent(
     task:'str',
     system_text:'strnone' = None,
     model:'str' = Model_Name,
-    ollama_url:'str' = Ollama_OpenAI_URL,
     max_turns:'int' = _max_turns,
     transform_arguments:'any_' = None,
     ) -> 'AgentResult':
@@ -314,7 +313,9 @@ def run_agent(
         out = _execute_tool_call(client, session_id, function_name, arguments)
         return out
 
-    out = _run_loop(execute_call, mcp_tools, task, system_text, model, ollama_url, max_turns, transform_arguments)
+    ollama = get_ollama()
+
+    out = _run_loop(execute_call, mcp_tools, task, system_text, model, ollama.openai_url, max_turns, transform_arguments)
     out.session_id = session_id
     return out
 
@@ -356,7 +357,6 @@ def run_agent_stateless(
     task:'str',
     system_text:'strnone' = None,
     model:'str' = Model_Name,
-    ollama_url:'str' = Ollama_OpenAI_URL,
     max_turns:'int' = _max_turns,
     tools_from_discover:'bool' = False,
     ) -> 'AgentResult':
@@ -376,7 +376,9 @@ def run_agent_stateless(
         out = _execute_stateless_tool_call(client, function_name, arguments)
         return out
 
-    out = _run_loop(execute_call, mcp_tools, task, system_text, model, ollama_url, max_turns, None)
+    ollama = get_ollama()
+
+    out = _run_loop(execute_call, mcp_tools, task, system_text, model, ollama.openai_url, max_turns, None)
     return out
 
 # ################################################################################################################################

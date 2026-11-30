@@ -99,7 +99,7 @@ class IdentityTests(FileTransferScheduleTestBase):
 
         created = harness.client.create_schedule(conn.id, 'invoices.hourly', first_directory)
 
-        # The schedule is renamed, so nothing carries the old name any more ..
+        # The schedule is renamed, so nothing has the old name any more ..
         _ = harness.client.edit_schedule(conn.id, created['id'], 'invoices.daily', first_directory)
 
         # .. and a new schedule is free to take it.

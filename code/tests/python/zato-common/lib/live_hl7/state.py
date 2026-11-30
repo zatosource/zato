@@ -19,8 +19,8 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Where a standalone system records what it runs as
-State_Dir = os.path.expanduser('~/.zato/hl7-live')
+# Where a standalone system records what it runs as, in the code/tests directory of the repository
+State_Dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..', '.hl7-live'))
 
 # Where fetched artifacts such as module jars and source archives are kept between runs
 Cache_Dir = os.path.join(State_Dir, 'cache')

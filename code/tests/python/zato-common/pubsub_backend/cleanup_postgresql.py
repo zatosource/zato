@@ -14,17 +14,21 @@ from time import monotonic
 import gevent
 
 # SQLAlchemy
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
 # Zato
-from cleanup import set_expired
+from cleanup import publish_expired, wait_past_expiry
 from common import delete_all_rows, get_message_rows
+from zato.common.db_env.database import database_config, get_database_engine, new_unshared_database_engine
 from zato.common.db_env.errors import get_sqlstate, is_transient, SQLState
+from zato.common.db_env.outage import logger as outage_logger
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
 from zato.common.pubsub.sql.cleanup import PubSubCleanup
-from zato.common.pubsub.sql.config import get_pubsub_engine
 from zato.common.pubsub.sql.schema import delivery_table, message_table
+from zato.common.test.audit_log_ import new_test_audit_log
+from zato.common.test.expected_records import expected_records
+from zato.common.test.pubsub_database import pubsub_db_env
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,12 +42,13 @@ if 0:
 _topic_name = 'pubsub.backend.test.cleanup.postgresql'
 _sub_key = 'zpsk.test.cleanup.postgresql'
 
-# How many expired messages each flow publishes and how many of them another transaction holds locked.
+# How many expired messages each flow publishes and how many of them another transaction keeps locked.
 _expired_count = 20
 _locked_count = 5
 
-# How long a sweep that skips the locked rows may take at most, in seconds.
-_skip_deadline_seconds = 10
+# How long a sweep is allowed to run while other rows are locked, in seconds - a sweep that waited for the locks
+# would wait for as long as the flow keeps them locked, so only a sweep that skipped them returns within this time.
+_skip_deadline_seconds = 60
 
 # How long the sweep may take to start waiting for the locked delivery row, and to complete once it is released.
 _wait_deadline_seconds = 30
@@ -68,22 +73,22 @@ _deadlocks_query = text('select deadlocks from pg_stat_database where datname = 
 # ################################################################################################################################
 
 def _publish_expired(backend:'SQLPubSubBackend') -> 'strlist':
-    """ Publishes the messages of a flow and marks them as expired.
+    """ Publishes the messages of a flow, each of which expires as it is published.
     """
     out:'strlist' = []
 
     for index in range(_expired_count):
-        result = backend.publish(_topic_name, f'cleanup-postgresql-{index}')
-        out.append(result.msg_id)
+        msg_id = publish_expired(backend, _topic_name, f'cleanup-postgresql-{index}')
+        out.append(msg_id)
 
-    set_expired(out)
+    wait_past_expiry()
 
     return out
 
 # ################################################################################################################################
 
 def _run_locked_rows_flow(backend:'SQLPubSubBackend') -> 'None':
-    """ The sweep skips the expired messages that another transaction holds locked instead of waiting for them,
+    """ The sweep skips the expired messages that another transaction keeps locked instead of waiting for them,
     deletes all the others, and deletes the skipped ones in a later sweep, once they are released.
     """
     delete_all_rows()
@@ -96,7 +101,7 @@ def _run_locked_rows_flow(backend:'SQLPubSubBackend') -> 'None':
     lock_query = lock_query.where(message_table.c.msg_id.in_(locked_msg_ids))
     lock_query = lock_query.with_for_update()
 
-    engine = get_pubsub_engine()
+    engine = get_database_engine()
     cleanup = PubSubCleanup()
 
     with engine.connect() as lock_connection:
@@ -105,12 +110,11 @@ def _run_locked_rows_flow(backend:'SQLPubSubBackend') -> 'None':
             locked_rows = lock_connection.execute(lock_query).fetchall()
             assert len(locked_rows) == _locked_count
 
-            start = monotonic()
-            counts = cleanup.sweep_once()
-            elapsed = monotonic() - start
+            # The sweep returns while the locks are still held, so it did not wait for them ..
+            timeout_error = Exception('The sweep waited for the locked rows')
 
-            # The sweep did not wait for the locks ..
-            assert elapsed < _skip_deadline_seconds, elapsed
+            with gevent.Timeout(_skip_deadline_seconds, timeout_error):
+                counts = cleanup.sweep_once()
 
             # .. and deleted every message that was not locked.
             assert counts['expired'] == _expired_count - _locked_count, counts
@@ -143,7 +147,7 @@ def _run_terminated_connection_flow(backend:'SQLPubSubBackend') -> 'None':
     lock_query = lock_query.limit(1)
     lock_query = lock_query.with_for_update()
 
-    engine = get_pubsub_engine()
+    engine = get_database_engine()
     cleanup = PubSubCleanup()
 
     with engine.connect() as lock_connection:
@@ -207,7 +211,7 @@ def _run_deadlock_flow(backend:'SQLPubSubBackend') -> 'None':
     delivery_query = delivery_query.limit(1)
     delivery_query = delivery_query.with_for_update()
 
-    engine = get_pubsub_engine()
+    engine = get_database_engine()
     cleanup = PubSubCleanup()
 
     with engine.connect() as connection:
@@ -257,7 +261,16 @@ def _run_unreachable_database_flow() -> 'None':
         probe.bind((_unreachable_host, 0))
         port = probe.getsockname()[1]
 
-    engine = create_engine(f'postgresql+pg8000://{_unreachable_user}@{_unreachable_host}:{port}/{_unreachable_user}')
+    # .. the engine of the Zato database is built for that port ..
+    unreachable_env = {
+        database_config.env_host: _unreachable_host,
+        database_config.env_port: str(port),
+        database_config.env_username: _unreachable_user,
+        database_config.env_name: _unreachable_user,
+    }
+
+    with pubsub_db_env(unreachable_env):
+        engine = new_unshared_database_engine()
 
     # .. so the connection is refused ..
     try:
@@ -279,11 +292,15 @@ def run_cleanup_postgresql_scenario() -> 'None':
     """ The cleanup process on PostgreSQL under row locks held by other transactions, a terminated connection,
     a deadlock and a database that cannot be reached.
     """
-    backend = SQLPubSubBackend()
+    backend = SQLPubSubBackend(audit_log=new_test_audit_log())
 
     _run_locked_rows_flow(backend)
-    _run_terminated_connection_flow(backend)
-    _run_deadlock_flow(backend)
+
+    # A terminated connection and a deadlock are each the first failure of a run of failures of the sweep.
+    with expected_records(outage_logger.name):
+        _run_terminated_connection_flow(backend)
+        _run_deadlock_flow(backend)
+
     _run_unreachable_database_flow()
 
 # ################################################################################################################################

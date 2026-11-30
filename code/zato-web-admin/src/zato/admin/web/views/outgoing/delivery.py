@@ -298,7 +298,6 @@ def index(req:'any_', conn_type:'str', conn_id:'int') -> 'TemplateResponse':
         'conn_id': conn_id,
         'conn_name': data['conn_name'],
         'has_queue': has_queue,
-        'is_queue_browsable': data['is_queue_browsable'],
         'has_invoker': data['invoker'] is not None,
         'queue_tab': tabs[Kind_Queue],
         'dlq_tab': tabs[Kind_DLQ],
@@ -330,7 +329,7 @@ def _get_message(req:'any_') -> 'stranydict':
 
 def _record_message_view(req:'any_', document:'stranydict') -> 'None':
     """ Records who read the body of one queued message - access to patient data is itself an audited
-    operation, and a message waiting in a queue carries the same data an audit event does once it is sent.
+    operation, and a message waiting in a queue has the same data an audit event does once it is sent.
     """
     _ = record_view_event(
         _access_log,
@@ -492,7 +491,7 @@ def action(req:'any_') -> 'HttpResponse':
 
 @method_allowed('POST')
 def save(req:'any_') -> 'HttpResponse':
-    """ Replaces one message's data with what the details window's editor holds.
+    """ Replaces one message's data with what the details window's editor contains.
     """
     body = json.loads(req.body)
 

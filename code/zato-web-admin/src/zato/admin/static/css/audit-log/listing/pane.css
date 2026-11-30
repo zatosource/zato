@@ -18,7 +18,7 @@
 }
 
 /* It is the panels alone that scroll, in a body of their own below the head and the tabs -
-   so the scrollbar they bring stands inside the body and never holds the head or the tabs
+   so the scrollbar they bring stands inside the body and never keeps the head or the tabs
    short of the page's right edge */
 
 .audit-log-pane-body {
@@ -143,7 +143,7 @@
 }
 
 /* The pane's tabs are the dashboard's own, only smaller - the pane is a column of a
-   listing, not a page of its own. The row they stand in also holds the doorway to the
+   listing, not a page of its own. The row they stand in also contains the doorway to the
    event's flow - a link beside the strip, not a tab inside it. */
 
 .audit-log-pane-tabs-row {
@@ -220,7 +220,7 @@
 
 /* The topmost rule of the fact rows would sit a pixel inside the frame's own.
    The label column keeps one width whatever event is being read - sized by content,
-   it would resize at every click down the list. 130px holds the widest label there
+   it would resize at every click down the list. 130px is wide enough for the widest label there
    is at the labels' own 10px uppercase. */
 
 .audit-log-pane-frame .dashboard-fact-rows {

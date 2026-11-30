@@ -207,7 +207,7 @@ def parse_edifact(raw:'str') -> 'EDIInterchange':
     # Our response to produce
     out = EDIInterchange()
 
-    # Leading whitespace never carries meaning in an interchange
+    # Leading whitespace never has meaning in an interchange
     raw = raw.lstrip()
 
     # Read the UNA service string advice if there is one ..

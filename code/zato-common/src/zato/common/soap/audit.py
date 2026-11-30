@@ -31,7 +31,7 @@ if 0:
 # sanitised config, so a reader of either sees the one marker and knows what it means.
 Mask = '***'
 
-# The elements that always carry a secret, whatever the connection is configured with. A
+# The elements that always contain a secret, whatever the connection is configured with. A
 # UsernameToken Password is the secret itself in the plaintext profile and a value derived from it
 # in the digest one, and neither belongs in a record that outlives the request.
 _always_masked = (
@@ -42,7 +42,7 @@ _always_masked = (
 # ################################################################################################################################
 
 def mask_credentials(envelope:'any_', body_credential_names:'strlist | None'=None) -> 'maskedenvelope':
-    """ Returns the bytes of an envelope with every credential it carries replaced by a marker,
+    """ Returns the bytes of an envelope with every credential it contains replaced by a marker,
     along with the names of the elements replaced.
 
     An audit log is written to be read later, by more people than the request was made for and for
@@ -59,7 +59,7 @@ def mask_credentials(envelope:'any_', body_credential_names:'strlist | None'=Non
             element.text = Mask
             masked_names.append(local_name)
 
-    # A connection may also carry its credentials as plain body elements, and only the connection
+    # A connection may also include its credentials as plain body elements, and only the connection
     # knows which of the operation's children those are - they are named by its own mapping.
     if body_credential_names:
         _mask_body_credentials(masked, body_credential_names, masked_names)

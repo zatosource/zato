@@ -25,9 +25,10 @@ from zato.common.file_transfer.api import Default_Verify_How
 from sqlalchemy import select
 
 # Zato
-from live_sql.env import database_env
-from zato.common.audit_log.api import event_table, get_audit_engine, AuditEvent, AuditLog, AuditOutcome, AuditSource, \
-    ModuleCtx as AuditLogCtx
+from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
+from zato.common.test.zato_database import zato_database_engine
 from zato.server.connection.smb import SMBConnection
 
 # ################################################################################################################################
@@ -57,9 +58,6 @@ Test_File_Data = b'Test invoice content'
 
 # A path no operation can find
 Missing_File_Name = 'missing-report.pdf'
-
-# The prefix all the audit log database environment variables share
-_env_prefix = 'Zato_Audit_Log_DB_'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -94,7 +92,7 @@ class LocalDirectoryClient:
 # ################################################################################################################################
 
 class LocalDirectoryWrapper:
-    """ Carries what the connection object reads off its wrapper - the client,
+    """ Stores what the connection object reads off its wrapper - the client,
     the audit writer and the connection's configuration.
     """
     def __init__(self, base_dir:'str') -> 'None':
@@ -112,20 +110,10 @@ class LocalDirectoryWrapper:
 # ################################################################################################################################
 
 @contextmanager
-def _audit_db_env(tmp_path:'any_', check_name:'str') -> 'envgen':
-    """ Points the audit log at a throwaway SQLite database of one check's own.
+def _audit_db_env() -> 'envgen':
+    """ Points the audit log at a throwaway PostgreSQL database of one check's own.
     """
-    directory = os.path.join(str(tmp_path), check_name)
-    os.makedirs(directory)
-
-    db_path = os.path.join(directory, 'audit.db')
-
-    details = {
-        'type': AuditLogCtx.Type_SQLite,
-        'name': db_path,
-    }
-
-    with database_env(_env_prefix, details):
+    with zato_database_engine():
         yield
 
 # ################################################################################################################################
@@ -144,11 +132,11 @@ def _new_connection(tmp_path:'any_', check_name:'str') -> 'SMBConnection':
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything in the audit log, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     with engine.connect() as connection:
@@ -162,7 +150,7 @@ def _get_events() -> 'anylist':
 def test_a_store_is_recorded(tmp_path:'any_') -> 'None':
     """ Writing a file leaves one store event with the size and outcome.
     """
-    with _audit_db_env(tmp_path, 'store'):
+    with _audit_db_env():
 
         conn = _new_connection(tmp_path, 'store')
         conn.write(Test_File_Data, Test_File_Name)
@@ -192,7 +180,7 @@ def test_a_store_is_recorded(tmp_path:'any_') -> 'None':
 def test_a_read_is_recorded(tmp_path:'any_') -> 'None':
     """ Reading a file leaves one read event with the size that came back.
     """
-    with _audit_db_env(tmp_path, 'read'):
+    with _audit_db_env():
 
         conn = _new_connection(tmp_path, 'read')
         conn.write(Test_File_Data, Test_File_Name)
@@ -220,7 +208,7 @@ def test_a_failed_read_is_recorded(tmp_path:'any_') -> 'None':
     """ A read that found nothing leaves one error event before the caller
     learns about it.
     """
-    with _audit_db_env(tmp_path, 'failed-read'):
+    with _audit_db_env():
 
         conn = _new_connection(tmp_path, 'failed-read')
 
@@ -249,7 +237,7 @@ def test_a_failed_read_is_recorded(tmp_path:'any_') -> 'None':
 def test_a_delete_is_recorded(tmp_path:'any_') -> 'None':
     """ Deleting a file leaves one delete event.
     """
-    with _audit_db_env(tmp_path, 'delete'):
+    with _audit_db_env():
 
         conn = _new_connection(tmp_path, 'delete')
         conn.write(Test_File_Data, Test_File_Name)

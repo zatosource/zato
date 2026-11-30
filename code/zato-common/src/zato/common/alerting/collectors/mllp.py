@@ -51,7 +51,7 @@ def collect_ack_code_facts(
     ) -> 'dictlist':
     """ Measures the negative acknowledgments of every MLLP channel and outgoing connection within the window -
     the ones a channel sent back and the ones a connection was answered - how many carried each code, into
-    `fault_counts` by code, one fact per object that had any. An ack row carries its code as the application
+    `fault_counts` by code, one fact per object that had any. An ack row has its code as the application
     outcome only when the code is negative, so the positive acks group under an empty outcome and are left out.
     Which codes an object alerts on is not known here - the sweep matches the counts against the codes in force
     for each object right before the rule reads them.
@@ -128,8 +128,8 @@ def collect_mllp_connection_failure_facts(
     for every exception on the wire - a timeout waiting for the ack, a refused or reset connection, a connection
     closed early, a TLS handshake that failed - with a failed outcome, no application outcome and the transient
     classification, and that classification is what tells such a row from an acknowledgment that did arrive - a
-    negative one, which carries its code as the application outcome, or one that was not understood, which
-    carries neither the code nor the classification.
+    negative one, which has its code as the application outcome, or one that was not understood, which
+    has neither the code nor the classification.
     """
 
     # Our response to produce

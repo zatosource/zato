@@ -19,13 +19,7 @@ from contextlib import contextmanager, ExitStack
 
 _here = os.path.dirname(__file__)
 _faults_dir = os.path.abspath(os.path.join(_here, '..', 'pubsub_faults'))
-_stability_dir = os.path.abspath(os.path.join(_here, '..', 'pubsub_stability'))
-_perf_dir = os.path.abspath(os.path.join(_here, '..', 'pubsub_backend_perf'))
-_lib_dir = os.path.abspath(os.path.join(_here, '..', 'lib'))
 
-sys.path.insert(0, _lib_dir)
-sys.path.insert(0, _perf_dir)
-sys.path.insert(0, _stability_dir)
 sys.path.insert(0, _faults_dir)
 sys.path.insert(0, _here)
 
@@ -33,10 +27,15 @@ sys.path.insert(0, _here)
 import pytest
 
 # Zato
-from capture import limit_captured_logs
 from container import Container, get_disk_device
+from fault_server import get_fault_fixture_arguments, Server_Config
 from profiles import get_profile_limits
-from zato.common.pubsub.sql.config import get_pubsub_engine, ModuleCtx
+from pubsub_rest.capture import limit_captured_logs
+from pubsub_rest.server import PubSubServer
+from zato.common.test.conftest_base_pubsub import create_zato_server_fixture
+from zato.common.db_env.database import get_database_engine
+from zato.common.db_env.fence import ModuleCtx as FenceCtx
+from zato.common.pubsub.sql.config import ModuleCtx
 from zato.common.test.pubsub_database import get_db_mode, get_runtime_dir, is_managed_mode, PubSubDatabase, \
     pubsub_db_env, start_pubsub_database, stop_pubsub_database
 from zato.common.test.pubsub_replication import ReplicatedDatabase, start_replicated_database, stop_replicated_database
@@ -61,14 +60,25 @@ if 0:
 _delivered_max_messages = '10000'
 
 # The parameters that each managed mode gives its own values to.
-_profile_parameters = ['storage_tier', 'failover_delay', 'round_trip_ms']
+_profile_parameters = ['storage_tier', 'failover_delay']
+
+# The server of each test, whose label names the managed mode, so that the copies of the logs of the managed modes
+# that run at the same time are kept apart.
+_server = PubSubServer(f'pubsub-managed-{get_db_mode()}')
+
+# The records of the server that a failover, a reboot, an upgrade, a parameter change or a network fault provoke -
+# the operations that wait for the database to return and the audit events of the test services not stored meanwhile.
+_outage_records = [
+    'could not complete a database operation, retrying until it completes',
+    'Audit event dropped for service `test.pubsub-rest.',
+]
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class ManagedDatabase:
     """ The PostgreSQL container of a managed mode that the conditions of one test apply to, with the disk
-    that holds its data and the directory of the run.
+    that stores its data and the directory of the run.
     """
 
     def __init__(self, database:'PubSubDatabase', work_dir:'str') -> 'None':
@@ -96,17 +106,14 @@ def pytest_generate_tests(metafunc:'pytest.Metafunc') -> 'None':
                     ids.append(tier.name)
                 metafunc.parametrize(name, values, ids=ids)
 
-            elif name == 'failover_delay':
-                metafunc.parametrize(name, limits.failover_delays)
-
             else:
-                metafunc.parametrize(name, limits.round_trip_ms)
+                metafunc.parametrize(name, limits.failover_delays)
 
 # ################################################################################################################################
 
 def _get_run_env(work_dir:'str', database_env:'strstrdict') -> 'strstrdict':
     out = {
-        ModuleCtx.Env_Generation_File: os.path.join(work_dir, 'pubsub-generation'),
+        FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
         ModuleCtx.Env_Delivered_Max_Messages: _delivered_max_messages,
     }
     out.update(database_env)
@@ -133,7 +140,7 @@ def _managed_database(label:'str', image:'str'='', env:'strstrdict | None'=None)
     try:
         with pubsub_db_env(run_env):
             yield ManagedDatabase(database, work_dir)
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
         stop_pubsub_database(database)
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -189,10 +196,22 @@ def failover_database() -> 'replicatedgen':
     try:
         with pubsub_db_env(run_env):
             yield replicated
-            get_pubsub_engine().dispose()
+            get_database_engine().dispose()
     finally:
         stop_replicated_database(replicated)
         shutil.rmtree(work_dir, ignore_errors=True)
+
+# ################################################################################################################################
+
+# The server of one test, against the database that the fixtures requested before it, or the test itself, select.
+zato_server = create_zato_server_fixture(**get_fault_fixture_arguments(_server, Server_Config))
+zato_server._state.expected_server_records.extend(_outage_records)
+
+# ################################################################################################################################
+
+@pytest.fixture
+def server(zato_server:'None') -> 'PubSubServer':
+    return _server
 
 # ################################################################################################################################
 # ################################################################################################################################

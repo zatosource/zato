@@ -11,12 +11,30 @@ import warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning, message='.*multi-threaded.*fork.*')
 warnings.filterwarnings('ignore', category=UserWarning, message='.*pkg_resources is deprecated.*')
 
+import gc
 import os
+from importlib import metadata
+
+# A started server creates only long-lived objects until its arbiter forks the processes,
+# and the arbiter enables the cyclic garbage collector again once it froze them.
+if __name__ == '__main__':
+    gc.disable()
 
 # Monkey-patching modules individually can be about 20% faster,
 # or, in absolute terms, instead of 275 ms it may take 220 ms.
 from gevent.monkey import patch_builtins, patch_thread, patch_time, patch_os, patch_queue, patch_select, \
      patch_selectors, patch_signal, patch_socket, patch_ssl, patch_subprocess, patch_sys
+
+# gevent looks up the entry points of its plugins before and after each patch, and each lookup reads
+# the metadata of every installed distribution, so the patches select them from a single reading instead.
+_all_entry_points = metadata.entry_points()
+_read_entry_points = metadata.entry_points
+
+def _select_entry_points(**params:'any_') -> 'metadata.EntryPoints':
+    out = _all_entry_points.select(**params)
+    return out
+
+metadata.entry_points = _select_entry_points
 
 # Note that the order of patching matters, just like in patch_all
 patch_os()
@@ -31,6 +49,17 @@ patch_subprocess()
 patch_builtins()
 patch_signal()
 patch_queue()
+
+# Anything that looks up entry points later reads the distributions installed at that time.
+metadata.entry_points = _read_entry_points
+
+# Every process of the server runs the gevent integration of gRPC the moment it imports grpc.
+from zato.server.grpc_import_hook import install_grpc_import_hook
+install_grpc_import_hook()
+
+# The TLS verification that each requests session is configured with uses whatever CA bundle the environment names.
+from zato.common.util.tls_verify import patch_requests_session_verify
+patch_requests_session_verify()
 
 # stdlib
 import logging
@@ -49,17 +78,20 @@ import yaml
 # Zato
 from zato.common.api import SERVER_STARTUP, TRACE1, ZATO_CRYPTO_WELL_KNOWN_DATA
 from zato.common.crypto.api import ServerCryptoManager
+from zato.common.db_env.fence import set_environment_generation_file
 from zato.common.ext.configobj_ import ConfigObj
 from zato.common.odb.api import ODBManager, PoolStore
 from zato.common.repo import RepoManager
 from zato.common.typing_ import cast_
 from zato.common.ext.bunch import Bunch
-from zato.common.defaults import default_env_base_dir, secret_fields_exact, secret_fields_prefix, secret_fields_suffix
+from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
+from zato.common.ha.common import ActivationError, ModuleCtx as HACtx, wait_for_activation
 from zato.common.util.api import asbool, get_config, is_encrypted, new_cid_server, parse_cmd_line_options, \
      register_diag_handlers, store_pidfile
 from zato.common.util.env import populate_environment_from_file
 from zato.common.util.platform_ import is_linux, is_mac, is_windows
 from zato.common.util.open_ import open_r
+from zato.server.arbiter_start import import_internal_service_modules, run_arbiter
 from zato.server.base.parallel import ParallelServer
 from zato.server.service.store import ServiceStore
 from zato.server.startup_callable import StartupCallableTool
@@ -73,9 +105,12 @@ from zato_server_core.zato_server_core import HTTPServer, handle_http_request, i
 if 0:
     from datetime import timedelta
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_, callable_, dictnone, strintnone
+    from zato.common.typing_ import any_, anydict, anytuple, callable_, dictnone, strintnone, strlist
+    from zato.server.config_runtime import ConfigRuntime
+    from zato.server.worker_runtime import WorkerRuntime
+    anydict = anydict
+    anytuple = anytuple
     callable_ = callable_
-    timedelta = timedelta
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -95,10 +130,25 @@ class ModuleCtx:
     Env_Bind_Host = 'Zato_Config_Bind_Host'
     Env_Bind_Port = 'Zato_Config_Bind_Port'
 
+    # The path of the Unix domain socket that the worker listens on in addition to its TCP port
+    Env_Unix_Socket = 'Zato_Server_Unix_Socket'
+
     Env_Map = {
         bind_host:   Env_Bind_Host,
         bind_port:   Env_Bind_Port,
     }
+
+    # The files of zato_server_core that every process of the server appends to
+    REST_Log_Name   = 'rest.log'
+    Access_Log_Name = 'access.log'
+
+    # The option of the logging stanza of server.conf that turns those files off, and its value if absent
+    Native_Log_Files_Key     = 'access_and_rest_log_files'
+    Native_Log_Files_Default = True
+
+    # The size limit of those files in a process that rotates them itself, and in a worker, whose arbiter rotates them
+    Log_Max_Bytes   = 10 * 1024 * 1024
+    Log_No_Rotation = 0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -178,7 +228,29 @@ class ZatoApplication:
 
 # ################################################################################################################################
 
-    def run(self) -> 'None':
+    def run_config_process(self, runtime:'ConfigRuntime') -> 'None':
+        """ Runs the server in the config process that the arbiter forked, until the process is drained.
+        """
+        server = self.zato_server
+
+        # The process is bound to its arbiter and to the region of its server ..
+        runtime.bind(server)
+
+        # .. the outgoing REST calls of the services that it runs append to the files that the arbiter rotates ..
+        _init_native_logs(server, ModuleCtx.Log_No_Rotation, False)
+
+        # .. it loads the configuration and reports ready, after which the arbiter starts the worker ..
+        ParallelServer.start_server_process(server)
+        runtime.on_started()
+
+        # .. and it runs the changes of configuration until it is drained.
+        runtime.serve()
+
+# ################################################################################################################################
+
+    def run_worker(self, worker:'WorkerRuntime') -> 'None':
+        """ Runs the server in the worker process that the arbiter forked, until the worker is drained.
+        """
 
         # stdlib
         from datetime import datetime, timezone
@@ -188,20 +260,34 @@ class ZatoApplication:
 
         server = self.zato_server
 
-        # Build the request handler for the Rust HTTP server ..
+        # Build the request handler for the Rust HTTP server, which counts the requests in progress for a drain ..
         local_tz = get_localzone()
-        utc_offset = local_tz.utcoffset(datetime.now(timezone.utc))
-        utc_offset = cast_('timedelta', utc_offset)
+        now_utc = datetime.now(timezone.utc)
+        local_offset = local_tz.utcoffset(now_utc)
+        utc_offset:'timedelta' = cast_('timedelta', local_offset)
         local_tz_offset_secs = int(utc_offset.total_seconds())
 
-        def request_handler(request_ctx:'dict') -> 'tuple':
-            return handle_http_request(server, request_ctx, new_cid_server, local_tz_offset_secs)
+        def request_handler(request_ctx:'anydict') -> 'anytuple':
+            worker.in_flight += 1
+            try:
+                out = handle_http_request(server, request_ctx, new_cid_server, local_tz_offset_secs)
+            finally:
+                worker.in_flight -= 1
+            return out
 
         # .. which the API portal relays its requests through as well, once the server process has started ..
         server.http_request_handler = request_handler
 
-        # .. and initialize the server.
+        # .. the worker is bound to its arbiter and to the region of its server ..
+        worker.bind(server)
+
+        # .. the REST and access logs of the worker append to the files that the arbiter rotates ..
+        _init_native_logs(server, ModuleCtx.Log_No_Rotation, True)
+
+        # .. the worker loads its configuration between two changes of the config process, after which it reports ready ..
+        load_cid = worker.request_load()
         ParallelServer.start_server_process(server)
+        worker.on_started(load_cid)
 
         # Build server software header
         server_software = server.fs_server_config.misc.get('http_server_header', 'Apache')
@@ -218,14 +304,54 @@ class ZatoApplication:
         # .. which we convert to bytes for the HTTP server.
         max_msg_size = max_msg_size * _megabyte
 
-        http_server = HTTPServer(host, port, request_handler, server_software, max_msg_size)
+        # The Unix domain socket is configured only in containers, other installations listen on TCP only.
+        unix_socket_path = os.environ.get(ModuleCtx.Env_Unix_Socket)
 
-        try:
-            http_server.serve_forever()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            server.cleanup_on_stop()
+        # The worker binds the port, and the Unix domain socket if there is one, and serves until it is drained.
+        # Its connections wait for their clients without a time limit.
+        bind_address = (host, port)
+        idle_timeout = None
+        read_timeout = None
+        http_server = HTTPServer(
+            bind_address, request_handler, server_software, max_msg_size, unix_socket_path, idle_timeout, read_timeout)
+        worker.serve(http_server)
+
+# ################################################################################################################################
+
+def _get_native_log_files(server_config:'Bunch', logs_dir:'str') -> 'strlist':
+    """ Returns the files of zato_server_core that the processes of a server append to, the REST log first
+    and the access log second, or no files if the logging stanza of server.conf turns them off.
+    """
+    is_enabled = ModuleCtx.Native_Log_Files_Default
+
+    # Installations created before the option existed have no such key
+    if 'logging' in server_config:
+        logging_stanza = server_config.logging
+        if ModuleCtx.Native_Log_Files_Key in logging_stanza:
+            is_enabled = asbool(logging_stanza[ModuleCtx.Native_Log_Files_Key])
+
+    if is_enabled:
+        out = [
+            os.path.join(logs_dir, ModuleCtx.REST_Log_Name),
+            os.path.join(logs_dir, ModuleCtx.Access_Log_Name),
+        ]
+    else:
+        out = []
+
+    return out
+
+# ################################################################################################################################
+
+def _init_native_logs(server:'ParallelServer', max_bytes:'int', needs_access_log:'bool') -> 'None':
+    """ Opens the files of zato_server_core that the current process appends to, the access log only if it needs it,
+    unless the server writes no such files.
+    """
+    if server.native_log_files:
+        rest_log_path, access_log_path = server.native_log_files
+        init_rest_log(rest_log_path, max_bytes)
+
+        if needs_access_log:
+            init_access_log(access_log_path, max_bytes)
 
 # ################################################################################################################################
 
@@ -259,6 +385,31 @@ def get_util_dir(code_dir:'str') -> 'str':
 
 # ################################################################################################################################
 
+def _wait_for_activation(activation_path:'str', logger:'Logger') -> 'None':
+    """ Imports the modules of the internal services and waits until the node delivers its generation through
+    the activation path. The server runs no startup hook, opens no database and binds no port before that.
+    A delivery without a valid generation ends the process.
+    """
+
+    # The modules that the arbiter would import are imported while the server waits ..
+    import_internal_service_modules()
+
+    logger.info('Waiting for activation through `%s`', activation_path)
+
+    # .. the node delivers its generation once its host becomes the active one ..
+    try:
+        generation = wait_for_activation(activation_path)
+
+    # .. a delivery without one ends the process before any connection to a database ..
+    except ActivationError as e:
+        logger.error('Activation failed -> %s', e)
+        sys.exit(HACtx.Activation_Error_Exit_Code)
+
+    # .. and the server starts under the generation delivered.
+    logger.info('Activated under generation %s', generation)
+
+# ################################################################################################################################
+
 def get_env_manager_base_dir(code_dir:'str') -> 'str':
     if is_windows:
         base_dir = os.path.join(code_dir, 'bundle-ext', 'python-windows')
@@ -278,12 +429,6 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
     # Store a pidfile before doing anything else
     store_pidfile(base_dir)
 
-    # Ensure the file exists
-    _blocked_paths_file = os.path.join(default_env_base_dir, 'blocked-paths.txt')
-    if not os.path.exists(_blocked_paths_file):
-        with open(_blocked_paths_file, 'w') as _f:
-            _ = _f.write('/.env\n')
-
     # Now, import environment variables and store the variable for later use.
     # Without an explicit env file, an env file previously saved under the config repo,
     # e.g. by the Config DB screens, is loaded instead so its values survive restarts.
@@ -299,6 +444,9 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
         initial_env_variables = populate_environment_from_file(env_file)
     else:
         initial_env_variables = []
+
+    # The server records its generation in the directory of its environment
+    set_environment_generation_file(base_dir)
 
     # For dumping stacktraces
     if is_linux:
@@ -371,6 +519,10 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
 
     server_config.main.token = server_config.main.token.encode('utf8')
 
+    # A server that a node keeps warm waits here until the node activates it
+    if activation_path := os.environ.get(HACtx.Env_Activation_Path):
+        _wait_for_activation(activation_path, logger)
+
     # Create the startup callable tool as soon as practical
     startup_callable_tool = StartupCallableTool(server_config)
 
@@ -427,7 +579,6 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
     server.env_variables_from_files[:] = initial_env_variables
     server.deploy_auto_from = options.get('deploy_auto_from') or ''
     server.crypto_manager = crypto_manager
-    server.odb_data = server_config.odb
     server.host = zato_app.zato_host
     server.port = zato_app.zato_port
     server.use_tls = server_config.crypto.use_tls
@@ -436,6 +587,7 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
     server.base_dir = base_dir
     server.user_conf_location = server.set_up_user_config_location()
     server.logs_dir = os.path.join(server.base_dir, 'logs')
+    server.native_log_files = _get_native_log_files(server_config, server.logs_dir)
     server.tls_dir = os.path.join(server.base_dir, 'config', 'repo', 'tls')
     server.static_dir = os.path.join(server.base_dir, 'config', 'repo', 'static')
     server.fs_server_config = server_config
@@ -469,15 +621,14 @@ def run(base_dir:'str', start_server:'bool'=True, options:'dictnone'=None) -> 'P
         'zato_app': zato_app,
     })
 
-    # Initialize Rust-based loggers (10 MB rotation)
-    _log_max_bytes = 10 * 1024 * 1024
-    init_rest_log(os.path.join(server.logs_dir, 'rest.log'), _log_max_bytes)
-    init_access_log(os.path.join(server.logs_dir, 'access.log'), _log_max_bytes)
-
-    if start_server:
-        zato_app.run()
-    else:
+    # A server that is not started runs in this process, which rotates its own files of zato_server_core ..
+    if not start_server:
+        _init_native_logs(server, ModuleCtx.Log_Max_Bytes, True)
         return server
+
+    # .. while a started server runs as an arbiter that forks its worker and returns its exit code once it stopped.
+    exit_code = run_arbiter(zato_app)
+    sys.exit(exit_code)
 
 # ################################################################################################################################
 

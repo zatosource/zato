@@ -18,7 +18,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The comparison prefixes a date search parameter may carry, per the spec's search.html#prefix.
+# The comparison prefixes a date search parameter may have, per the spec's search.html#prefix.
 _date_search_prefixes = ('eq', 'ne', 'gt', 'lt', 'ge', 'le')
 
 # Maps each date search prefix to the comparison it stands for.
@@ -100,7 +100,7 @@ def _matches_date(leaves:'strlist', prefix:'str', value:'str') -> 'bool':
 def matches(resource:'stranydict', field_name:'str', value:'str') -> 'bool':
     """ Returns True if the resource matches one search parameter. Matching is a case-insensitive
     prefix match over string values, which covers the spec's string search (prefix match) and,
-    in practice, its token search (exact match). Date parameters may carry a comparison prefix,
+    in practice, its token search (exact match). Date parameters may have a comparison prefix,
     e.g. date=ge2024-01-01. Search parameters address nested elements, e.g. Patient's family
     parameter targets Patient.name.family, so when the parameter is not a top-level field,
     the match is evaluated over all strings in the whole resource.

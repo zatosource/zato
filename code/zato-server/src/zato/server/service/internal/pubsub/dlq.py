@@ -41,7 +41,7 @@ _dlq = HTTP_SOAP.DLQ
 
 _pending = 'pending'
 
-# The cursor a browse starts from, and how many messages each page of a browse holds
+# The cursor a browse starts from, and how many messages each page of a browse contains
 _cursor_start = '-'
 _read_page_size = 500
 
@@ -79,7 +79,7 @@ class _DLQService(AdminService):
 # ################################################################################################################################
 
     def _get_all_documents(self, topic_name:'str', sub_key:'str') -> 'anylist':
-        """ Every message a DLQ holds, oldest first, each as its id and its document.
+        """ Every message a DLQ contains, oldest first, each as its id and its document.
         """
         backend = self.server.pubsub_backend
 
@@ -116,7 +116,7 @@ class _DLQService(AdminService):
 # ################################################################################################################################
 
     def _act_on_all(self, sub_key:'str', act:'callable_') -> 'anydict':
-        """ Runs one action on every message a DLQ holds, returning how many.
+        """ Runs one action on every message a DLQ contains, returning how many.
         """
         _, _, topic_name = self._get_dlq_names(sub_key)
         count = 0
@@ -374,7 +374,7 @@ class GetQueueList(AdminService):
 # ################################################################################################################################
 
 class DLQRun(_RetryMixin, _ForwardMixin, _DiscardMixin):
-    """ The DLQ rule - carries out each outgoing connection's DLQ action on the messages in its DLQ.
+    """ The DLQ rule - performs each outgoing connection's DLQ action on the messages in its DLQ.
     """
     name = PubSub.Outgoing.DLQ_Rule_Service
 
@@ -414,7 +414,7 @@ class DLQRun(_RetryMixin, _ForwardMixin, _DiscardMixin):
 # ################################################################################################################################
 
     def _run_for_connection(self, sub_key:'str', conn_type:'str', conn_name:'str', settings:'stranydict', now:'datetime') -> 'int':
-        """ Carries out one connection's DLQ action on every due message of its DLQ, returning how many.
+        """ Performs one connection's DLQ action on every due message of its DLQ, returning how many.
         """
         action = settings[_dlq.Field_Action]
         interval = timedelta(seconds=settings[_dlq.Field_Retry_Interval])

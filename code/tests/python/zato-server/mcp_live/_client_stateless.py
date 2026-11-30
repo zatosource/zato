@@ -35,7 +35,7 @@ _request_timeout = 30
 
 class MCPStatelessClient:
     """ Test client for the stateless MCP revision.
-    There are no sessions - each request carries the MCP-Protocol-Version,
+    There are no sessions - each request includes the MCP-Protocol-Version,
     Mcp-Method and, for tools/call, Mcp-Name headers.
     """
 

@@ -12,14 +12,14 @@ from contextlib import closing
 from traceback import format_exc
 
 # Zato
-from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, MISC, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE
 from zato.common.broker_message import CHANNEL, OUTGOING
 from zato.common.odb.model import HTTPSOAP
 from zato.common.util.api import utcnow
 from zato.common.util.channel import validate_channel_url_path
 from zato.common.util.gateway import mcp_service_name
 from zato.common.util.sql import get_security_by_id, set_instance_opaque_attrs
-from zato.server.service import AsIs, Boolean
+from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal.http_soap.alert_settings import alert_input, prepare_alert_settings
 from zato.server.service.internal.http_soap.common import _CreateEdit, _invocation_input, \
     _is_declarative, _normalize_retry_config, _retry_input, _validate_invocation_config
@@ -30,13 +30,19 @@ from zato.server.service.internal.http_soap.health_check import sync_linked_jobs
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class Create(_CreateEdit):
     """ Creates a new HTTP/SOAP connection.
     """
     name = 'zato.http-soap.create'
 
     input = 'name', 'url_path', 'connection', \
-        '-service', '-service_id', AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
+        '-service', Int('-service_id'), AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
         '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', '-params_pri', \
         '-timeout', '-content_type', \
         Boolean('-match_slash'), '-http_accept', \
@@ -59,7 +65,7 @@ class Create(_CreateEdit):
         skip_opaque = []
 
         input = self.request.input
-        input.security_id = input.security_id if input.security_id not in (ZATO_NONE, ) else None
+        self._set_optional_ids(input)
         input.soap_action = input.soap_action if input.soap_action else ''
         input.timeout = input.get('timeout') or MISC.DEFAULT_HTTP_TIMEOUT
         input.security_groups = self._preprocess_security_groups(input, skip_opaque)
@@ -161,7 +167,14 @@ class Create(_CreateEdit):
 
             try:
 
-                item = HTTPSOAP()
+                # The security definition is looked up before the item is built,
+                # so that the query does not flush an item that is not complete yet.
+                if input.security_id:
+                    security_item = get_security_by_id(session, input.security_id)
+                else:
+                    security_item = None
+
+                item:'any_' = HTTPSOAP()
                 item.connection = input.connection
                 item.transport = input.transport
                 item.is_internal = input.is_internal
@@ -194,10 +207,8 @@ class Create(_CreateEdit):
                 else:
                     skip_opaque.append('password')
 
-                if input.security_id:
-                    item.security = get_security_by_id(session, input.security_id)
-                else:
-                    input.security_id = None # To ensure that SQLite does not reject ''
+                if security_item is not None:
+                    item.security = security_item
 
                 # Opaque attributes
                 set_instance_opaque_attrs(item, input, skip=skip_opaque)

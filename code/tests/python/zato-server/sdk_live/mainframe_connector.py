@@ -17,7 +17,7 @@ from zato.common.sdk import ConnectionLost, Field, PooledConnector
 
 class MainframeConnection:
     """ One connection to a mainframe gateway that requires a logon handshake first and then
-    holds a conversation, one call at a time - which is why a connection can never be shared
+    conducts a conversation, one call at a time - which is why a connection can never be shared
     between concurrent calls and the framework pools them instead.
     """
     def __init__(self, host:'str', port:'int', logon_token:'str') -> 'None':

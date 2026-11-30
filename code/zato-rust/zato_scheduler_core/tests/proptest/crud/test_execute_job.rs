@@ -1,4 +1,4 @@
-use chrono::{Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
 use zato_scheduler_core::job::RunningJob;
 use zato_scheduler_core::model::SchedulerJob;
@@ -7,7 +7,9 @@ use zato_scheduler_core::scheduler::SchedulerShared;
 use zato_scheduler_core::types::{FireBatch, OutgoingEvent};
 
 fn make_job(is_active: bool) -> SchedulerJob {
-    let start = (Utc::now() - Duration::hours(1)).format("%Y-%m-%dT%H:%M:%S").to_string();
+    let start = (Timestamp::now() - SignedDuration::from_hours(1))
+        .strftime("%Y-%m-%dT%H:%M:%S")
+        .to_string();
     SchedulerJob {
         id: 1,
         name: "test".into(),
@@ -68,7 +70,7 @@ proptest! {
 
         let state = shared.state.lock();
         let job = state.jobs.get(&1).unwrap();
-        let (next_fire_utc, in_flight, current_run) = (job.next_fire_utc, job.in_flight, job.current_run);
+        let (next_fire_utc, in_flight, current_run) = (job.next_fire_utc, job.is_in_flight(), job.current_run);
         drop(state);
 
         prop_assert_eq!(next_fire_utc, original_fire);
@@ -88,7 +90,7 @@ proptest! {
 
         let state = shared.state.lock();
         let job = state.jobs.get(&1).unwrap();
-        let (next_fire_utc, in_flight, current_run) = (job.next_fire_utc, job.in_flight, job.current_run);
+        let (next_fire_utc, in_flight, current_run) = (job.next_fire_utc, job.is_in_flight(), job.current_run);
         drop(state);
 
         prop_assert!(next_fire_utc.is_none());
@@ -131,7 +133,7 @@ proptest! {
 
         let state = shared.state.lock();
         let job = state.jobs.get(&1).unwrap();
-        let (in_flight, current_run) = (job.in_flight, job.current_run);
+        let (in_flight, current_run) = (job.is_in_flight(), job.current_run);
         drop(state);
 
         prop_assert!(in_flight);

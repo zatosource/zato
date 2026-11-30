@@ -23,7 +23,9 @@ from pytest import raises
 from sqlalchemy import select
 
 # Zato
-from zato.common.audit_log.api import event_attr_table, event_table, get_audit_engine, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.api import event_attr_table, event_table, AuditEvent, AuditOutcome, AuditSource
+from zato.common.audit_log.common import event_data
+from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.file_transfer import Operation_Delete, Operation_Move, Operation_Read, Operation_Store, \
     Status_Verified, Status_Verify_Failed
@@ -74,11 +76,11 @@ class _CorruptingClient(ClientRecorder):
 # ################################################################################################################################
 
 def _get_events() -> 'anylist':
-    """ Everything the audit log holds, oldest first.
+    """ Everything the audit log contains, oldest first.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
-    query = select(event_table)
+    query = select(event_table, event_data)
     query = query.order_by(event_table.c.id)
 
     out:'anylist' = []
@@ -95,7 +97,7 @@ def _get_events() -> 'anylist':
 def _get_attrs(event_id:'int') -> 'any_':
     """ The searchable attributes of one event, by name.
     """
-    engine = get_audit_engine()
+    engine = get_database_engine()
 
     query = select(event_attr_table.c.name, event_attr_table.c.value)
     query = query.where(event_attr_table.c.event_id == event_id)
@@ -127,7 +129,7 @@ def _new_local_file(tmp_path:'os.PathLike') -> 'str':
 def test_an_upload_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike') -> 'None':
     """ Uploading a file to a server is one event with everything an auditor asks about.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 
@@ -163,7 +165,7 @@ def test_an_upload_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike
         assert summary['remote_path'] == Remote_Path
         assert summary['size'] == len(_local_content)
 
-        # The event carries a SHA-256 digest of the bytes as a searchable attribute
+        # The event has a SHA-256 digest of the bytes as a searchable attribute
         attrs = _get_attrs(event['id'])
         assert attrs['checksum'] == sha256(_local_content).hexdigest()
 
@@ -172,7 +174,7 @@ def test_an_upload_writes_one_event_with_the_path_and_size(tmp_path:'os.PathLike
 def test_a_raising_upload_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'None':
     """ A server that went away leaves an error entry before the caller learns about it.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 
@@ -196,9 +198,9 @@ def test_a_raising_upload_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'N
 # ################################################################################################################################
 
 def test_no_bytes_are_ever_stored(tmp_path:'os.PathLike') -> 'None':
-    """ The trail says what moved but never carries the file itself.
+    """ The trail says what moved but never contains the file itself.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 
@@ -208,15 +210,15 @@ def test_no_bytes_are_ever_stored(tmp_path:'os.PathLike') -> 'None':
         events = _get_events()
         event_id = events[0]['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         assert list_attachments(engine, event_id) == []
 
 # ################################################################################################################################
 
-def test_a_delete_writes_one_event_too(tmp_path:'os.PathLike') -> 'None':
+def test_a_delete_writes_one_event_too() -> 'None':
     """ Taking a file off a server is as much of an operation as putting it there.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         sftp_client = ClientRecorder()
         conn = new_sftp_connection(sftp_client)
@@ -241,10 +243,10 @@ def test_a_delete_writes_one_event_too(tmp_path:'os.PathLike') -> 'None':
 
 # ################################################################################################################################
 
-def test_a_move_writes_one_event_with_both_paths(tmp_path:'os.PathLike') -> 'None':
+def test_a_move_writes_one_event_with_both_paths() -> 'None':
     """ Renaming a file on a server is one event saying where the file went.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         to_path = '/documents/archive/results.csv'
 
@@ -274,10 +276,10 @@ def test_a_move_writes_one_event_with_both_paths(tmp_path:'os.PathLike') -> 'Non
 
 # ################################################################################################################################
 
-def test_a_raising_move_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'None':
+def test_a_raising_move_writes_the_error_outcome() -> 'None':
     """ A rename the server refused leaves an error entry before the caller learns about it.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         to_path = '/documents/archive/results.csv'
 
@@ -308,7 +310,7 @@ def test_a_raising_move_writes_the_error_outcome(tmp_path:'os.PathLike') -> 'Non
 def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
     """ A connection that asked for its files to be kept can have them reread.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 
@@ -318,7 +320,7 @@ def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
         events = _get_events()
         event_id = events[0]['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event_id)
 
         assert len(items) == 1
@@ -340,7 +342,7 @@ def test_a_read_to_spool_writes_the_file_and_one_event(tmp_path:'os.PathLike', m
 
     data = sample_bytes(Encoding.CP1255)
 
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         sftp_client = ClientRecorder()
         sftp_client.content_by_path[Remote_Path] = data
@@ -348,7 +350,7 @@ def test_a_read_to_spool_writes_the_file_and_one_event(tmp_path:'os.PathLike', m
         conn = new_sftp_connection(sftp_client, should_store_content=True)
         spooled = conn.read_to_spool(Remote_Path)
 
-        # The spool file holds the bytes as they were on the server ..
+        # The spool file contains the bytes as they were on the server ..
         with open(spooled.path, 'rb') as spool_file:
             assert spool_file.read() == data
 
@@ -366,7 +368,7 @@ def test_a_read_to_spool_writes_the_file_and_one_event(tmp_path:'os.PathLike', m
         assert _get_attrs(event['id'])['checksum'] == spooled.checksum
 
         # .. and the bytes are kept as its attachment.
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event['id'])
 
         stored = get_attachment(engine, items[0]['id'])
@@ -381,7 +383,7 @@ def test_a_failed_read_to_spool_leaves_no_spool_file(tmp_path:'os.PathLike', mon
     os.makedirs(spool_directory)
     monkeypatch.setenv(Env_Spool_Directory, spool_directory)
 
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         conn = new_sftp_connection(RaisingClient())
 
@@ -410,7 +412,7 @@ def test_a_read_returns_the_bytes_and_leaves_no_spool_file(tmp_path:'os.PathLike
 
     data = sample_bytes(Encoding.CP1253)
 
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         sftp_client = ClientRecorder()
         sftp_client.content_by_path[Remote_Path] = data
@@ -425,7 +427,7 @@ def test_a_read_returns_the_bytes_and_leaves_no_spool_file(tmp_path:'os.PathLike
 def test_an_oversized_upload_keeps_its_metadata_only(tmp_path:'os.PathLike', monkeypatch:'any_') -> 'None':
     """ An uploaded file over the cap is on record by its name and size, without its bytes.
     """
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         monkeypatch.setenv(Env_Max_Attachment_Size, _small_cap)
 
@@ -437,7 +439,7 @@ def test_an_oversized_upload_keeps_its_metadata_only(tmp_path:'os.PathLike', mon
         events = _get_events()
         event_id = events[0]['id']
 
-        engine = get_audit_engine()
+        engine = get_database_engine()
         items = list_attachments(engine, event_id)
 
         assert len(items) == 1
@@ -457,7 +459,7 @@ def test_a_read_back_downloads_the_upload_and_compares_its_checksum(
     os.makedirs(spool_directory)
     monkeypatch.setenv(Env_Spool_Directory, spool_directory)
 
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 
@@ -494,7 +496,7 @@ def test_a_read_back_mismatch_raises_and_is_recorded(tmp_path:'os.PathLike', mon
     os.makedirs(spool_directory)
     monkeypatch.setenv(Env_Spool_Directory, spool_directory)
 
-    with audit_db_env(tmp_path):
+    with audit_db_env():
 
         local_path = _new_local_file(tmp_path)
 

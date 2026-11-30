@@ -25,7 +25,7 @@ from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditS
 from zato.common.hl7.audit import get_wire_attrs, get_wire_msa_control_id
 from zato.common.hl7.mllp.dedup import extract_control_id
 from zato.common.bearer_token_identity import Auth_Info_Key, Identity_Key
-from zato.common.bearer_token_verifier import extract_bearer_token
+from zato.common.bearer_token import extract_bearer_token
 from zato.common.const import ServiceConst
 from zato.common.model.security import BearerAuthInfo, BearerRefusalReason
 from zato.common.exception import HTTP_RESPONSES, BackendInvocationError, ServiceMissingException
@@ -36,7 +36,7 @@ from zato.common.rate_limiting.common import current_time_us
 from zato.common.rate_limiting.headers import build_rate_limit_headers, Header_Rate_Limit_Limit, Header_Rate_Limit_Remaining, \
     Header_Retry_After, Rate_Limit_Result_Key
 from zato.common.soap.common import SOAP_Action_Header, SOAPVersion
-from zato.common.soap.message import SOAPMessage
+from zato.common.soap.message import from_plain_dict, SOAPMessage
 from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.util.auth import enrich_with_sec_data, extract_basic_auth
@@ -105,6 +105,9 @@ _default_admin_channel = MISC.DefaultAdminInvokeChannel
 _http_options = 'OPTIONS'
 _queue = HTTP_SOAP.Queue
 
+# Response bodies are serialized without indentation, which the C encoder of the json module requires
+_response_indent = None
+
 # ################################################################################################################################
 
 stack_format = None
@@ -163,7 +166,7 @@ _socket_fd_key = 'zato.socket_fd'
 Portal_Caller_Key = 'zato.api_portal.caller'
 
 # The statuses a SOAP fault does not override. A fault's status normally belongs to its fault code,
-# but these four carry HTTP-level meaning of their own that a client acts on before it looks at any
+# but these four have HTTP-level meaning of their own that a client acts on before it looks at any
 # body: 401 is what makes a WWW-Authenticate challenge mean anything, 403 and 404 say the resource
 # is not the caller's to reach, and 429 is what a client retries against. Replacing them with the
 # fault's 500 would leave the fault well-formed and the transport semantics lost.
@@ -191,7 +194,7 @@ def get_deprecation_headers(channel_item:'anydict') -> 'stranydict':
     # .. otherwise, this is what we are building here ..
     out:'stranydict' = {}
 
-    # .. the Deprecation header carries the moment the channel became deprecated (RFC 9745) ..
+    # .. the Deprecation header contains the moment the channel became deprecated (RFC 9745) ..
     if deprecation_since := channel_item.get('deprecation_since'):
         since = _datetime_class.fromisoformat(deprecation_since)
         since_timestamp = int(since.timestamp())
@@ -240,6 +243,9 @@ response_404_log = 'URL not found `%s` (Method:%s; Accept:%s; CID:%s)'
 response_405     = 'Method not allowed (CID:{})'
 response_405_log = 'Method not allowed `%s` (Method:%s; Allow:%s; CID:%s)'
 
+# Logged when the audit event of a response cannot be written, after which the response is returned unchanged.
+_response_audit_error_log = 'Audit event of the response could not be written, cid:`%s`, channel:`%s` -> %s'
+
 # The header a 405 names the methods of the channels at that path in.
 _header_allow = 'Allow'
 
@@ -273,7 +279,7 @@ def client_json_error(cid:'str', details:'any_') -> 'str':
     if details:
         message['details'] = exc_details
 
-    return dumps(message)
+    return dumps(message, indent=_response_indent)
 
 # ################################################################################################################################
 
@@ -293,7 +299,7 @@ def _serialize_payload(payload:'any_') -> 'any_':
         out = payload.getvalue()
 
         if isinstance(out, (dict, list)):
-            out = dumps(out)
+            out = dumps(out, indent=_response_indent)
 
     # .. a list of models is turned into dicts element by element, json knowing nothing
     # .. about a model ..
@@ -303,11 +309,11 @@ def _serialize_payload(payload:'any_') -> 'any_':
         for item in payload:
             rows.append(item.to_dict())
 
-        out = dumps(rows)
+        out = dumps(rows, indent=_response_indent)
 
     # .. and anything else is left to json.
     else:
-        out = dumps(payload)
+        out = dumps(payload, indent=_response_indent)
 
     return out
 
@@ -318,13 +324,13 @@ def serialize_response_payload(payload:'any_', data_format:'str') -> 'any_':
     assigned to its response. REST channels and the API portal relay both build response bodies
     through this function, so that the two always produce the same body.
     """
-    # Strings go on the wire as they are ..
-    if isinstance(payload, str):
+    # Strings and bytes go on the wire as they are ..
+    if isinstance(payload, (str, bytes)):
         out = payload
 
     # .. a dict behind a channel whose data format is dict-like is serialised as it is ..
     elif isinstance(payload, dict) and data_format in ModuleCtx.Dict_Like:
-        out = dumps(payload)
+        out = dumps(payload, indent=_response_indent)
 
     elif payload:
         out = _serialize_payload(payload)
@@ -501,6 +507,13 @@ class RequestDispatcher:
         security_groups_ctx = channel_item.get('security_groups_ctx')
         has_sec_def = sec.sec_def != ZATO_NONE
 
+        # A channel with security groups is served only once it has the context of these groups.
+        if not security_groups_ctx:
+            if channel_item.get('security_groups'):
+                logger.error('Channel `%s` has security groups but no security groups context, cid:`%s`',
+                    channel_item['name'], cid)
+                raise Forbidden(cid)
+
         try:
 
             if has_sec_def:
@@ -626,10 +639,6 @@ class RequestDispatcher:
 
         if isinstance(response.payload, IOPayload):
             out = response.payload.getvalue()
-            if isinstance(out, dict):
-                if 'response' in out:
-                    out = out['response']
-                    out = dumps(out)
         else:
             out = response.payload
 
@@ -743,7 +752,7 @@ class RequestDispatcher:
         """ Checks security, builds channel params and invokes the service.
         """
         if not channel_item['is_active']:
-            logger.warning('url_data:`%s` is not active, raising NotFound', url_match)
+            logger.warning('Channel `%s` is not active, raising NotFound', channel_item['name'])
             raise NotFound(cid, 'Channel inactive')
 
         # The channel's own limit is keyed by address alone, so it applies before any credential
@@ -1053,7 +1062,7 @@ class RequestDispatcher:
     ) -> 'any_':
 
         # Bind the logging context to this request before anything is logged, otherwise a pooled greenlet
-        # would still carry the previous request's cid and service name in its log prefix.
+        # would still have the previous request's cid and service name in its log prefix.
         cid_token = current_cid.set(cid)
         service_name_token = current_service_name.set('')
 
@@ -1062,7 +1071,7 @@ class RequestDispatcher:
             return out
 
         finally:
-            # Restore the previous logging context so an idle, pooled greenlet holds no request context.
+            # Restore the previous logging context so an idle, pooled greenlet retains no request context.
             current_cid.reset(cid_token)
             current_service_name.reset(service_name_token)
 
@@ -1083,13 +1092,13 @@ class RequestDispatcher:
         # Extract core request metadata from the request context
         meta = self._extract_request_meta(request_ctx)
 
-        # Cross-origin browser requests carry the Origin header - anything else, e.g. curl or server-to-server calls,
+        # Cross-origin browser requests include the Origin header - anything else, e.g. curl or server-to-server calls,
         # skips this block at the cost of a single dictionary lookup ..
         if origin := request_ctx.get('HTTP_ORIGIN'):
             if is_allowed_origin(origin):
 
                 # .. a preflight request is answered right away, before authentication,
-                # because preflights never carry credentials ..
+                # because preflights never include credentials ..
                 if meta.http_method == _http_options:
                     out = handle_preflight_request(origin, request_ctx)
                     return out
@@ -1112,7 +1121,7 @@ class RequestDispatcher:
         payload = url_match_result.payload
 
         # Now that we know what service will handle the request, bind its name to the logging context
-        # so all log lines emitted from this point on, including the inbound summary below, carry it.
+        # so all log lines emitted from this point on, including the inbound summary below, include it.
         if channel_item:
             _ = current_service_name.set(channel_item['service_name'])
 
@@ -1154,6 +1163,8 @@ class RequestDispatcher:
             if needs_audit:
                 self.insert_audit_event(cid, channel_item, AuditEvent.Request_Received, AuditOutcome.OK, payload, request_ctx)
 
+            # .. only the invocation is in the try block - a failure of the audit write of its response
+            # .. is not an error of the invocation, whose side effects are already committed ..
             try:
 
                 # .. this will raise an exception on auth error ..
@@ -1162,31 +1173,22 @@ class RequestDispatcher:
                     payload, config_manager, zato_response_headers_container,
                     remote_addr, now_us,
                 )
-
-                # .. record the successful response in the audit log ..
-                if needs_audit:
-                    duration_ms = self._get_duration_ms(now_us)
-                    self.insert_audit_event(
-                        cid, channel_item, AuditEvent.Response_Sent, AuditOutcome.OK, out, request_ctx,
-                        duration_ms=duration_ms)
-
-                return out
+                outcome = AuditOutcome.OK
 
             except Exception as e:
                 out = self._handle_dispatch_error(cid, e, channel_item, request_ctx)
-
-                # .. record the error response in the audit log ..
-                if needs_audit:
-                    duration_ms = self._get_duration_ms(now_us)
-                    self.insert_audit_event(
-                        cid, channel_item, AuditEvent.Response_Sent, AuditOutcome.Error, out, request_ctx,
-                        duration_ms=duration_ms)
-
-                return out
+                outcome = AuditOutcome.Error
 
             finally:
                 if zato_response_headers_container:
                     request_ctx['zato.http.response.headers'].update(zato_response_headers_container)
+
+            # .. record the response in the audit log ..
+            if needs_audit:
+                self._insert_response_audit_event(cid, channel_item, outcome, out, request_ctx, now_us)
+
+            # .. and return it to the caller.
+            return out
 
         # No channel matched, which is either a path no channel is at or a method none of the
         # channels at that path accepts.
@@ -1232,6 +1234,28 @@ class RequestDispatcher:
 
         out = elapsed_us // 1000
         return out
+
+# ################################################################################################################################
+
+    def _insert_response_audit_event(
+        self,
+        cid:'str',
+        channel_item:'anydict',
+        outcome:'str',
+        data:'any_',
+        request_ctx:'stranydict',
+        start_us:'int',
+        ) -> 'None':
+        """ Writes the audit event of a response. A failure of the write is logged, and the response
+        is returned to the caller unchanged.
+        """
+        duration_ms = self._get_duration_ms(start_us)
+
+        try:
+            self.insert_audit_event(
+                cid, channel_item, AuditEvent.Response_Sent, outcome, data, request_ctx, duration_ms=duration_ms)
+        except Exception:
+            logger.error(_response_audit_error_log, cid, channel_item['name'], format_exc())
 
 # ################################################################################################################################
 
@@ -1293,13 +1317,13 @@ class RequestDispatcher:
                 source = AuditSource.SOAP_Channel
 
         # .. the caller is the security definition that authenticated the request - requests audited
-        # before authentication have no caller yet, so only response events carry one ..
+        # before authentication have no caller yet, so only response events have one ..
         if sec_def_info := request_ctx.get('zato.sec_def'):
             ext_client_id = sec_def_info['name']
         else:
             ext_client_id = ''
 
-        # .. a request event carries no HTTP status - a response event carries the one
+        # .. a request event has no HTTP status - a response event has the one
         # the response is leaving with, which is 200 OK unless something set it explicitly ..
         if event_type == AuditEvent.Response_Sent:
             if status := request_ctx.get('zato.http.response.status'):
@@ -1450,7 +1474,7 @@ class RequestDispatcher:
         # Extract Basic Auth information from input ..
         basic_auth_info = request_ctx.get('HTTP_AUTHORIZATION')
 
-        # .. the same header may carry a bearer token instead ..
+        # .. the same header may contain a bearer token instead ..
         bearer_token = extract_bearer_token(basic_auth_info or '')
 
         # .. in which case it is not Basic Auth information at all ..
@@ -1721,7 +1745,7 @@ class RequestHandler:
         """
 
         # A model that was vivified by a read but never given any field is the same
-        # as no response at all - the wire carries an empty response, never a half-built instance.
+        # as no response at all - the wire transmits an empty response, never a half-built instance.
         # The payload has to be read first because it is that read that vivifies the model.
         payload = response.payload
         if response._payload_vivified and isinstance(payload, Model) and not payload.zato_has_content():
@@ -1730,6 +1754,11 @@ class RequestHandler:
         # A message assigned by a service behind a SOAP channel is wrapped in an envelope
         # matching the request - strings and bytes keep passing through as they are.
         if transport == _transport_soap:
+
+            # A dict becomes the children of the response element, the same as a message with these children.
+            if isinstance(response.payload, dict):
+                response.payload = from_plain_dict(response.payload)
+
             if isinstance(response.payload, SOAPMessage):
 
                 soap_context = service_instance.request.soap
@@ -1750,7 +1779,7 @@ class RequestHandler:
                 else:
                     payload = zato_env
 
-                response.payload = dumps(payload)
+                response.payload = dumps(payload, indent=_response_indent)
         else:
             # Read once here - the vivified-model check above may have replaced it already.
             response.payload = serialize_response_payload(response.payload, data_format)

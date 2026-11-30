@@ -17,6 +17,9 @@ from http.client import OK, SERVICE_UNAVAILABLE
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 
+# Zato
+from zato.common.test.http_server import ClientDisconnectServer
+
 # Test support
 from queue_delivery.receiver import RecordedRequest, RecordingReceiver
 
@@ -61,7 +64,7 @@ class HTTPRecordedRequest(RecordedRequest):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _ReceiverHTTPServer(HTTPServer):
+class _ReceiverHTTPServer(ClientDisconnectServer, HTTPServer):
     """ The HTTP server behind one receiver, carrying that receiver so its handlers can reach it.
     """
 
@@ -181,7 +184,8 @@ class HTTPRecordingReceiver(RecordingReceiver[HTTPRecordedRequest]):
 
         self._server = server
 
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        # The name is the same after a restart, so a receiver that a test stops and starts again leaves no new thread
+        thread = threading.Thread(target=server.serve_forever, name=f'rest-endpoint-{self.port}', daemon=True)
         thread.start()
 
         self._thread = thread

@@ -17,7 +17,7 @@ _enmasse_tests_dir = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, _enmasse_tests_dir)
 
 # Zato
-from env_helper import get_shared_environment
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -233,7 +233,7 @@ class TestEnmasseSecretUpdate(TestCase):
 # ################################################################################################################################
 
     def _assert_no_secret_in_opaque(self, instance:'any_') -> 'None':
-        """ Asserts that none of the names a secret may be given under carries a value in the opaque attributes.
+        """ Asserts that none of the names a secret may be given under has a value in the opaque attributes.
         A None is a wrapper's default for a key it expects to find and is not a secret.
         """
         opaque = load_opaque(instance.opaque1)
@@ -244,7 +244,7 @@ class TestEnmasseSecretUpdate(TestCase):
 # ################################################################################################################################
 
     def _write_plaintext(self, row:'any_', column:'str', value:'str') -> 'None':
-        """ Writes a value straight into a column of a row, in clear text, the way a legacy row holds it.
+        """ Writes a value straight into a column of a row, in clear text, the way a legacy row stores it.
         """
         setattr(row, column, value)
         self.session.commit()
@@ -399,7 +399,7 @@ class TestEnmasseSecretUpdate(TestCase):
 
     def test_generic_secret_update(self) -> 'None':
         """ 6.4 - every generic connection type with a column secret picks up a changed one, keeps an absent one,
-        ignores a placeholder and never carries a secret in its opaque attributes.
+        ignores a placeholder and never stores a secret in its opaque attributes.
         """
         for yaml_key, secret_key, fields in generic_table:
             with self.subTest(yaml_key=yaml_key):
@@ -513,7 +513,7 @@ class TestEnmasseSecretUpdate(TestCase):
                 self.assertNotIn('password', opaque)
                 self.assertNotIn('secret', opaque)
 
-                # The column holds nothing under this name in any form
+                # The column contains nothing under this name in any form
                 if row.secret is not None:
                     self.assertNotEqual(decrypt_secret(self.session, row.secret), ModuleCtx.Password_A)
 

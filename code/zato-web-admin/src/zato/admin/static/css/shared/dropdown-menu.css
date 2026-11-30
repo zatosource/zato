@@ -84,7 +84,7 @@
     background: rgba(84, 105, 212, 0.08);
 }
 
-/* A picked row carries a light floating checkmark - drawn strokes, no box.
+/* A picked row has a light floating checkmark - drawn strokes, no box.
    The space is held whether or not the mark is showing, so rows do not shift. */
 
 .zato-dropdown-item-check {

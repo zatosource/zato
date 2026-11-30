@@ -137,7 +137,7 @@ class TestSalesforceCampaigns:
 # ################################################################################################################################
 
     def test_update_campaign(self, zato_server:'anydict') -> 'None':
-        """ A partial update changes only the fields the request carries.
+        """ A partial update changes only the fields the request contains.
         """
         client = self._get_client(zato_server)
 
@@ -219,7 +219,7 @@ class TestSalesforceCampaigns:
 # ################################################################################################################################
 
     def test_query_campaigns(self, zato_server:'anydict') -> 'None':
-        """ A SOQL query returns the records the instance holds, across all result pages.
+        """ A SOQL query returns the records the instance stores, across all result pages.
         """
         client = self._get_client(zato_server)
 
