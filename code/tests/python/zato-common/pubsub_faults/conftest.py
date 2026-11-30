@@ -29,6 +29,7 @@ from fault_server import get_fault_fixture_arguments, Server_Config
 from process import get_process_env, new_scope, ProcessEnvironment
 from pubsub_rest.capture import limit_captured_logs
 from pubsub_rest.server import PubSubServer
+from supervisor import ContainerSupervisor
 from tools import get_fsfault_docker_args
 from toxiproxy import Database_Proxy, Toxiproxy, Toxiproxy_Host
 from wal import reserve_wal_segments
@@ -69,10 +70,6 @@ _server = PubSubServer('pubsub-faults')
 
 # The name of the control file of the faults of the PostgreSQL container.
 _database_control_name = 'postgresql'
-
-# PostgreSQL exits when its crash recovery fails under a file system fault, and Docker starts it again,
-# as the supervisor of a deployment does, until a start succeeds once the fault is removed.
-_database_restart_policy = ['--restart', 'on-failure']
 
 # The name of the copy of the log of each database container, which outlives the container, after its role
 # and the name of the container, which is unique to the test process that started it.
@@ -276,10 +273,13 @@ def process_environment() -> 'environmentgen':
     os.makedirs(control_dir)
 
     docker_args = get_fsfault_docker_args(work_dir, control_dir, _database_control_name)
-    docker_args.extend(_database_restart_policy)
 
     database = start_pubsub_database('process-faults', mode, extra_docker_args=docker_args)
     reserve_wal_segments(database)
+
+    # PostgreSQL exits when its crash recovery fails under a file system fault, and the supervisor starts it again
+    supervisor = ContainerSupervisor(database.container_name)
+    supervisor.start()
 
     env:'strstrdict' = {
         FenceCtx.Env_Generation_File: os.path.join(work_dir, 'database-generation'),
@@ -291,6 +291,7 @@ def process_environment() -> 'environmentgen':
         with pubsub_db_env(env):
             yield ProcessEnvironment(work_dir, database)
     finally:
+        supervisor.stop()
         stop_pubsub_database(database)
         shutil.rmtree(work_dir, ignore_errors=True)
 
