@@ -65,6 +65,10 @@ class ModuleCtx:
     # How many rows of a bulk seed one statement contains
     Bulk_Batch_Size = 50_000
 
+    # The maintenance statements of a bulk seed, each run for one table at a time
+    Vacuum         = 'vacuum'
+    Vacuum_Analyze = 'vacuum analyze'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -326,7 +330,7 @@ def seed_bulk(engine:'Engine', loads:'bulk_load_list') -> 'None':
 
 # ################################################################################################################################
 
-def _refresh_statistics(engine:'Engine', tables:'tablelist') -> 'None':
+def _run_maintenance(engine:'Engine', tables:'tablelist', command:'str') -> 'None':
 
     table_names = [table.name for table in tables]
 
@@ -335,7 +339,16 @@ def _refresh_statistics(engine:'Engine', tables:'tablelist') -> 'None':
         connection = connection.execution_options(isolation_level=ModuleCtx.Autocommit)
 
         for table_name in table_names:
-            _ = connection.exec_driver_sql(f'vacuum analyze {table_name}')
+            _ = connection.exec_driver_sql(f'{command} {table_name}')
+
+# ################################################################################################################################
+
+def vacuum_tables(engine:'Engine', tables:'tablelist') -> 'None':
+    """ Vacuums the tables after one part of a bulk seed, which marks the pages of that part as visible to all
+    transactions, so that the vacuum after the next part, and the refresh of the statistics, skip them.
+    """
+    with write_path(Mechanism.Seed):
+        _ = call_database(engine, _run_maintenance, engine, tables, ModuleCtx.Vacuum)
 
 # ################################################################################################################################
 
@@ -344,7 +357,7 @@ def refresh_statistics(engine:'Engine', tables:'tablelist') -> 'None':
     of the system under test are planned against the seeded rows rather than against the empty tables.
     """
     with write_path(Mechanism.Seed):
-        _ = call_database(engine, _refresh_statistics, engine, tables)
+        _ = call_database(engine, _run_maintenance, engine, tables, ModuleCtx.Vacuum_Analyze)
 
 # ################################################################################################################################
 # ################################################################################################################################

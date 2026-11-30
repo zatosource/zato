@@ -12,6 +12,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from datetime import datetime, timezone
+from itertools import islice
 from logging import getLogger
 from time import monotonic
 from typing import NamedTuple
@@ -23,7 +24,8 @@ from zato.common.common_db.schema import message_dedup_table
 from zato.common.db_env.database import get_database_engine
 from zato.common.pubsub.sql.schema import active_table, delivery_table, message_table, metadata, topic_sub_table
 from zato.common.test.direct_sql.reset import truncate_tables
-from zato.common.test.direct_sql.seed import BulkLoad, ModuleCtx as SeedModuleCtx, refresh_statistics, run_seed, seed_bulk
+from zato.common.test.direct_sql.seed import BulkLoad, ModuleCtx as SeedModuleCtx, refresh_statistics, run_seed, seed_bulk, \
+    vacuum_tables
 from zato.common.test.pubsub_database import get_db_mode, is_managed_mode
 from zato.common.util.api import sub_key_from_definition
 from zato.common.util.time_ import datetime_to_ms, utcnow
@@ -73,6 +75,10 @@ class ModuleCtx:
 
     # The statement that writes the seeded pages to the database in a checkpoint of their own
     Checkpoint_PostgreSQL = 'checkpoint'
+
+    # How many messages one transaction of a seed loads before the tables are vacuumed, so that each vacuum
+    # visits the pages of one chunk only and completes within the statement timeout of the sessions of the database
+    Messages_Per_Chunk = 1_000_000
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -143,19 +149,27 @@ def _write_checkpoint(engine:'Engine') -> 'None':
 
 # ################################################################################################################################
 
-def _load(engine:'Engine', message_rows:'anytuplegen', delivery_rows:'anytuplegen', sub_rows:'anylist') -> 'None':
-    """ Seeds the messages, their deliveries and the subscriptions in one transaction, refreshes the statistics
-    of the tables, so that the planner sees the seeded rows at once, and writes the checkpoint.
+def _load(engine:'Engine', message_count:'int', message_rows:'anytuplegen', delivery_rows:'anytuplegen',
+    sub_rows:'anylist') -> 'None':
+    """ Seeds the subscriptions, then the messages and their deliveries in one transaction per chunk of messages,
+    vacuuming the tables after each, refreshes the statistics of the tables, so that the planner sees the seeded rows
+    at once, and writes the checkpoint. Each message has at most one delivery, which follows it in the same chunk.
     """
-    loads = [
-        BulkLoad(message_table, _message_columns, message_rows, True),
-        BulkLoad(delivery_table, _delivery_columns, delivery_rows, False),
-        BulkLoad(topic_sub_table, _sub_columns, iter(sub_rows), False),
-    ]
-
-    seed_bulk(engine, loads)
-
     tables = _get_seeded_tables()
+
+    seed_bulk(engine, [BulkLoad(topic_sub_table, _sub_columns, iter(sub_rows), False)])
+
+    for chunk_start in range(0, message_count, ModuleCtx.Messages_Per_Chunk):
+        chunk_size = min(ModuleCtx.Messages_Per_Chunk, message_count - chunk_start)
+
+        loads = [
+            BulkLoad(message_table, _message_columns, islice(message_rows, chunk_size), True),
+            BulkLoad(delivery_table, _delivery_columns, islice(delivery_rows, chunk_size), False),
+        ]
+
+        seed_bulk(engine, loads)
+        vacuum_tables(engine, tables)
+
     refresh_statistics(engine, tables)
 
     _write_checkpoint(engine)
@@ -243,7 +257,7 @@ def seed_queues(queues:'seeded_queue_list') -> 'float':
                 message_id += 1
                 yield (message_id, sub_key, queue.topic_name, ModuleCtx.Priority, expiration_ms)
 
-    _load(engine, iter_messages(), iter_deliveries(), sub_rows)
+    _load(engine, total, iter_messages(), iter_deliveries(), sub_rows)
 
     out = monotonic() - start
     return out
@@ -281,7 +295,7 @@ def seed_traces(topic_name:'str', message_count:'int', age_days:'int') -> 'float
                 ModuleCtx.Priority, ModuleCtx.Seconds_Per_Year, aged_iso, aged_iso, expiration_iso, pub_time_ms,
                 expiration_ms, None, None, None, None, None, ModuleCtx.Payload_CRC32)
 
-    _load(engine, iter_messages(), iter([]), [])
+    _load(engine, message_count, iter_messages(), iter([]), [])
 
     out = monotonic() - start
     return out
