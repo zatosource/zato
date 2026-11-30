@@ -297,9 +297,11 @@ class Progress:
                     elapsed = self.blend(known[key], elapsed)
                 blended[key] = elapsed
 
+            # The total of a complete run follows its last blended milestone by the time this run took after its own
+            # last milestone, so that it remains above every milestone, including those of the tests new to the history.
             if has_end and not is_interrupted and self.is_complete(known, milestones):
                 history['milestones'] = blended
-                history['total'] = self.blend(history['total'], end)
+                history['total'] = max(blended.values()) + end - max(milestones.values())
             else:
                 known.update(blended)
                 if blended:

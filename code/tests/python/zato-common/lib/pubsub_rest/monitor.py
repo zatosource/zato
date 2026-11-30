@@ -349,19 +349,42 @@ class Monitor:
         interval_seconds:'float', stalled:'int_set') -> 'None':
         """ Compares the rate of the publications that began outside the stalled seconds with the rate of the traffic.
         """
+        # Each API client waits for its publication before it begins the next one, so a client whose publication began
+        # in an exempt minute cannot publish until that one completes, and the rate is measured from the moment
+        # the last of them completed ..
+        window_start = minute_start
+        has_exempt = False
+
+        for started, seconds in counters.publish_seconds:
+            if started < self._exempt_until:
+                has_exempt = True
+                window_start = max(window_start, started + seconds)
+
+        if has_exempt:
+            report.details.append(f'publish rate measured from {window_start - minute_start:.1f}s into the interval, ' +
+                'once the publications begun in an exempt minute completed')
+
+        # .. over the publications that began in the window and outside the stalled seconds ..
         published = 0
 
         for started, _ in counters.publish_seconds:
+            if started < self._exempt_until:
+                continue
+            if has_exempt and started < window_start:
+                continue
             if get_second(started, minute_start) not in stalled:
                 published += 1
 
-        # Only the stalled seconds of this interval shorten it, not those of the publications still in flight
-        # from the previous one ..
-        kept_seconds = interval_seconds
+        # .. and only the part of the stalled seconds within the window shortens it, not the stalled seconds
+        # of the publications still in flight from the previous interval ..
+        interval_end = minute_start + interval_seconds
+        kept_seconds = interval_end - window_start
 
         for second in stalled:
-            if second >= 0:
-                kept_seconds -= 1
+            second_start = minute_start + second
+            overlap = min(second_start + 1, interval_end) - max(second_start, window_start)
+            if overlap > 0:
+                kept_seconds -= overlap
 
         # .. and an interval shorter than its stalls has no rate of its own to check.
         if kept_seconds < _min_final_interval_seconds:
@@ -388,9 +411,17 @@ class Monitor:
         # within a budget of the configured interval, which the last and shorter interval of a run has as well ..
         stalled:'int_set' = set()
 
+        # The publications begun in an exempt minute are excluded from every check, so they do not use up the budget either.
         if not report.is_exempt:
             max_stalled = int(self.interval_seconds * limits.max_stalled_share)
-            stalled = find_stalled_seconds(counters.publish_seconds, minute_start, int(interval_seconds),
+            checked_publish:'latency_list' = []
+
+            for sample in counters.publish_seconds:
+                started, _ = sample
+                if started >= self._exempt_until:
+                    checked_publish.append(sample)
+
+            stalled = find_stalled_seconds(checked_publish, minute_start, int(interval_seconds),
                 limits.publish_p99_seconds, self.checks_rate, max_stalled)
             report.stalled_seconds = len(stalled)
 

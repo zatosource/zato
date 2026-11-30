@@ -259,11 +259,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         # File patterns to match (e.g. ['*.py', '*.txt'])
         self.file_patterns = file_patterns or ['*.py', '*.yaml', '*.yml',  '*.ini']
 
-        # For tracking file size stability
-        self.file_sizes = {}
-        self.file_checks = {}
-
-        # Number of checks with stable size required to consider a file complete
+        # Number of checks with stable size required to consider a file complete under the polling observer
         self.stability_threshold = 3
 
         # How long to wait between the inline stability checks used with the polling observer
@@ -272,10 +268,6 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         # Track files that have been modified or created - these are candidates for 'file ready'
         # when a subsequent 'closed' event is received
         self.modified_files = set()
-
-        # Debounce: maps file path to the last time it was deployed
-        self.last_deployed = {}
-        self.debounce_seconds = 2.0
 
         super().__init__()
 
@@ -327,39 +319,6 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
 
 # ################################################################################################################################
 
-    def _check_file_stability(self, event_path:'str') -> 'None':
-        """ Check if a file size has stabilized to determine if writing is complete.
-        For files that are created by copying rather than direct writing.
-        """
-        # Ensure the file exists
-        if not os.path.exists(event_path) or os.path.isdir(event_path):
-            return
-
-        current_size = os.path.getsize(event_path)
-
-        if event_path in self.file_sizes:
-            # If size hasn't changed, increment check counter
-            if current_size == self.file_sizes[event_path]:
-                self.file_checks[event_path] += 1
-
-                # If file size has been stable for several checks, consider it complete
-                if self.file_checks[event_path] >= self.stability_threshold:
-                    logger.info('File ready: %s', event_path)
-                    # Publish the file-ready event
-                    self.publish_file_ready_event(event_path)
-                    del self.file_sizes[event_path]
-                    del self.file_checks[event_path]
-            else:
-                # Size changed, update and reset counter
-                self.file_sizes[event_path] = current_size
-                self.file_checks[event_path] = 1
-        else:
-            # Start tracking this file
-            self.file_sizes[event_path] = current_size
-            self.file_checks[event_path] = 1
-
-# ################################################################################################################################
-
     def _check_file_stability_polling(self, event_path:'str') -> 'None':
         """ Waits inline until a file's size stops changing, then deploys it. The polling observer reports a change
         once per snapshot diff, with no follow-up or close events, so the repeated checks that inotify gets
@@ -408,7 +367,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
 # ################################################################################################################################
 
     def on_created(self, event:'FileSystemEvent') -> 'None':
-        """ Handle created events and start stability checking.
+        """ Handle created events. With inotify, the close event of the write deploys the file,
+        and with polling, the stability checks do.
         """
         # Get normalized path
         event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
@@ -429,20 +389,16 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
             if self.is_polling:
                 self._check_file_stability_polling(event_path)
 
-            # Silent - start stability checking for this file
-            else:
-                _ = self._check_file_stability(event_path)
-
 # ################################################################################################################################
 
     def on_modified(self, event:'FileSystemEvent') -> 'None':
-        """ Handle modified events and update stability checking.
+        """ Handle modified events. With inotify, the close event of the write deploys the file,
+        and with polling, the stability checks do.
         """
         # Get normalized path
         event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
 
         if self._is_event_relevant(event_path, 'modified'):
-            # Silent - continue stability checking if it's a file
             if not os.path.isdir(event_path):
                 # Mark this file as modified for later reference
                 self.modified_files.add(event_path)
@@ -451,8 +407,6 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
                 # so the stability checks run inline and end with the deployment
                 if self.is_polling:
                     self._check_file_stability_polling(event_path)
-                else:
-                    _ = self._check_file_stability(event_path)
 
 # ################################################################################################################################
 
@@ -474,12 +428,6 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
     def publish_file_ready_event(self, event_path:'str') -> 'None':
         """ Deploy the file to the server via its REST API.
         """
-        now = time.monotonic()
-        last = self.last_deployed.get(event_path, 0)
-        if (now - last) < self.debounce_seconds:
-            return
-        self.last_deployed[event_path] = now
-
         try:
             request_body = self.get_request_body(event_path)
 
@@ -511,11 +459,6 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
                 # Publish the file-ready event
                 self.publish_file_ready_event(event_path) # type: ignore
 
-                # Clean up any stability checks for this file
-                if event_path in self.file_sizes:
-                    del self.file_sizes[event_path]
-                    del self.file_checks[event_path]
-
                 # Remove from modified files
                 self.modified_files.remove(event_path)
 
@@ -538,12 +481,10 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         # Only process if it's in our directories or is an enmasse file
         is_enmasse = 'enmasse' in event_path and ('.yml' in event_path or '.yaml' in event_path)
 
+        # A reader closing the file says nothing about a writer that still has it open,
+        # so the file remains pending until the close event of its write
         if is_in_matching_dir or is_enmasse:
             logger.debug('File closed without writing: %s', event_path)
-
-            # If it's in the modified set, it was a false positive, remove it
-            if event_path in self.modified_files:
-                self.modified_files.remove(event_path)
 
 # ################################################################################################################################
 
@@ -556,10 +497,9 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         if self._is_event_relevant(event_path, 'deleted'):
             logger.info('File deleted: %s', event_path)
 
-            # Clean up any tracking for this file
-            if event_path in self.file_sizes:
-                del self.file_sizes[event_path]
-                del self.file_checks[event_path]
+            # A deleted file has no write left to deploy
+            if event_path in self.modified_files:
+                self.modified_files.remove(event_path)
 
 # ################################################################################################################################
 
