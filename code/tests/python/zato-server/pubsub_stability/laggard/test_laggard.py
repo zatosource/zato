@@ -9,6 +9,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from time import monotonic
 
+# PyPI
+import pytest
+
 # Zato
 from pubsub_rest.monitor import Limits
 from pubsub_rest.runner import get_duration, run_for
@@ -47,6 +50,7 @@ _final_drain_seconds = 600
 # ################################################################################################################################
 # ################################################################################################################################
 
+@pytest.mark.soak
 def test_laggard(server:'PubSubServer') -> 'None':
     """ A partner a week behind, with a backlog of tens of millions of messages, does not slow down the publishers
     or the other partners, and once it is back, its whole backlog drains while the traffic continues.

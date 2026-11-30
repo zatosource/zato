@@ -15,7 +15,7 @@
 	test-soak test-soak-pubsub \
 	test-arbiter \
 	test-rate-limiting test-enmasse test-cli \
-	test-pubsub test-pubsub-delivery test-pubsub-perf test-pubsub-perf-latency test-pubsub-exactly-once test-sql-conformance test-sql-conformance-fast test-sql-conformance-static test-pubsub-encoding test-pubsub-encoding-rust test-pubsub-push-engine-rust test-pubsub-services test-perf-rules test-queue-delivery test-queue-delivery-rest test-queue-delivery-soap test-queue-delivery-fhir test-queue-delivery-mllp \
+	test-pubsub test-pubsub-delivery test-pubsub-cloud-sql test-pubsub-perf test-pubsub-perf-latency test-pubsub-exactly-once test-sql-conformance test-sql-conformance-fast test-sql-conformance-static test-pubsub-encoding test-pubsub-encoding-rust test-pubsub-push-engine-rust test-pubsub-services test-perf-rules test-queue-delivery test-queue-delivery-rest test-queue-delivery-soap test-queue-delivery-fhir test-queue-delivery-mllp \
 	test-queue-delivery-channel-rest test-queue-delivery-channel-soap \
 	test-mcp test-bearer test-graphql test-grpc \
 	test-edifact test-soap test-openapi test-api-portal-live \
@@ -979,7 +979,7 @@ test-rate-limiting: rust-target-prune ## All rate limiting tests.
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
-# The managed PostgreSQL profiles and the databases of the stability suites that test-pubsub runs.
+# The managed PostgreSQL profiles that test-pubsub-cloud-sql runs and the databases of the stability suites that test-pubsub runs.
 Zato_Test_PubSub_Managed_Modes   := postgresql-rds postgresql-azure
 Zato_Test_PubSub_Stability_Modes := postgresql
 
@@ -1145,12 +1145,15 @@ Zato_Test_PubSub_Steps := sql-conformance-static pubsub-outgoing \
 # delivery, Zato_Test_PubSub_Timed_Jobs at a time and the longest first, so that a step that runs at the same time
 # does not take the processor and the drive that the limits of the others are measured on.
 Zato_Test_PubSub_Timed_Steps := pubsub-faults \
-	$(foreach mode,$(Zato_Test_PubSub_Managed_Modes),pubsub-managed-$(mode)) \
 	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-stability-$(mode))
 Zato_Test_PubSub_Timed_Jobs := 2
 
 Zato_Test_PubSub_Step_Targets  := $(addprefix test-pubsub-step-,$(Zato_Test_PubSub_Steps))
 Zato_Test_PubSub_Timed_Targets := $(addprefix test-pubsub-step-,$(Zato_Test_PubSub_Timed_Steps))
+
+# The steps of test-pubsub-cloud-sql, one per managed profile, which run one at a time,
+# because each checks the latency and the throughput against limits.
+Zato_Test_PubSub_Cloud_SQL_Targets := $(addprefix test-pubsub-step-pubsub-managed-,$(Zato_Test_PubSub_Managed_Modes))
 
 # The steps of test-pubsub-delivery in the order they run and the step that the target is currently on.
 Zato_Test_PubSub_Delivery_Steps       := pubsub-delivery pubsub-encoding pubsub-outgoing pubsub-outgoing-live pubsub-delivery-traffic
@@ -1158,16 +1161,22 @@ Zato_Test_PubSub_Delivery_Resume_File := $(CURDIR)/code/tests/.test-pubsub-deliv
 
 # The Rust tests run before the steps, which would otherwise share the processor with their compilation,
 # and exactly-once delivery runs alone, because it builds and replaces the installed Rust artifacts
-# that the servers of the other steps start from. The resolver library is built before the managed steps load it.
+# that the servers of the other steps start from.
 test-pubsub: ## Every pub/sub functional test - core, SQL and outgoing delivery, with the suites running in parallel and the suites that check latency limits two at a time after them, resuming from the test that last failed or was interrupted. RESTART=1 to start from scratch.
 	$(Zato_Log_Reset)
-	mkdir -p $(Zato_Test_Resolver_Dir)
-	gcc -shared -fPIC -o $(Zato_Test_Resolver_Library) $(Zato_Test_Resolver_Source) -ldl -lresolv
 	-$(MAKE) test-pubsub-encoding-rust
 	-$(MAKE) test-pubsub-push-engine-rust
 	-+$(call Zato_Test_Parallel,$(Zato_Test_PubSub_Step_Targets))
 	-$(MAKE) test-pubsub-exactly-once $(Zato_Log)
 	-+$(call Zato_Test_Parallel_Jobs,$(Zato_Test_PubSub_Timed_Targets),$(Zato_Test_PubSub_Timed_Jobs))
+	$(Zato_Target_Status)
+
+# The resolver library is built before the managed steps load it.
+test-pubsub-cloud-sql: ## Pub/sub on PostgreSQL containers that emulate the managed services Amazon RDS and Azure Database for PostgreSQL - privileges, storage and CPU limits, idle and SNAT connection drops, failover, maintenance and credential rotation, one profile at a time, resuming from the test that last failed or was interrupted. RESTART=1 to start from scratch.
+	$(Zato_Log_Reset)
+	mkdir -p $(Zato_Test_Resolver_Dir)
+	gcc -shared -fPIC -o $(Zato_Test_Resolver_Library) $(Zato_Test_Resolver_Source) -ldl -lresolv
+	-+$(call Zato_Test_Serial,$(Zato_Test_PubSub_Cloud_SQL_Targets))
 	$(Zato_Target_Status)
 
 # One step of test-pubsub, with the environment variables of the step, if it defines any.
@@ -2464,7 +2473,7 @@ Zato_Test_Toolchain := \
 # Suites needing a live server or an external service
 # discord_disabled - test-discord
 Zato_Test_Live := \
-	test-mcp test-logging test-graphql test-grpc test-aws test-pubsub test-queue-delivery test-mongodb test-es \
+	test-mcp test-logging test-graphql test-grpc test-aws test-pubsub test-pubsub-cloud-sql test-queue-delivery test-mongodb test-es \
 	test-sql test-oracle-db test-mssql-db test-microsoft-cloud test-salesforce test-bearer \
 	test-ibm-mq test-kafka test-sdk test-hl7 test-ccda test-documents test-llm test-rule-engine test-enmasse test-audit-export \
 	test-api-portal-live test-file-transfer test-perf-rules test-hot-deployment
