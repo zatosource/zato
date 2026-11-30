@@ -1961,11 +1961,11 @@ Zato_Test_UI_Targets := test-ui-views test-ui-audit-log-tls $(Zato_Test_UI_Playw
 
 .PHONY: $(Zato_Test_UI_Targets)
 
-test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite, with the suites running one after another. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
+test-ui: ## Every Dashboard test - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the keepalive of sessions, the settings, the JavaScript of the MCP wizard, the audit log screens against PostgreSQL with TLS required and the whole Playwright suite, with the suites running one after another. The Dashboard tests of SMB against Windows guests are run by test-smb and the subscription tests of the HA pair by test-ha.
 	$(Zato_Log_Reset)
 	+$(call Zato_Test_Serial,$(Zato_Test_UI_Targets))
 
-test-ui-views: ## The Dashboard tests without a browser - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the settings and the JavaScript of the MCP wizard.
+test-ui-views: ## The Dashboard tests without a browser - the UI kit, the sign-in of Dashboard users, the audit log views, the URL configuration, the alerts tab, the headers of the middleware client, the HTTP server of the Dashboard, the views of MLLP wizards, destinations, ping responses and skills, the keepalive of sessions, the settings and the JavaScript of the MCP wizard.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-common/webapp_ui/ \
@@ -2004,6 +2004,10 @@ test-ui-views: ## The Dashboard tests without a browser - the UI kit, the sign-i
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-dashboard/ping_views/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ping_views -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
+	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-dashboard/session_keepalive/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_session_keepalive -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-dashboard/skills_views/ \

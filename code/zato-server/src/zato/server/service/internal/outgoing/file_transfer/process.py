@@ -186,9 +186,9 @@ def _quarantine_one_file(
         out = move_out_of_the_way(conn, run, quarantine_directory, file_name, current_path)
     except Exception:
         quarantine_error = format_exc()
-        service.logger.warning('Could not quarantine `%s` in `%s` of `%s` -> `%s`', current_path, quarantine_directory,
-            run.conn_name, quarantine_error)
         failure['quarantine_error'] = error_summary(quarantine_error)
+        service.logger.warning('Could not quarantine `%s` in `%s` of `%s` -> %s', current_path, quarantine_directory,
+            run.conn_name, failure['quarantine_error'])
         out = ''
     else:
         service.logger.info('Quarantined `%s` as `%s`', current_path, out)
@@ -427,8 +427,8 @@ def _process_one_file(
     except Exception:
         ack_ms = elapsed_ms(ack_start)
         error = format_exc()
-        service.logger.warning('Could not put file `%s` out of the way after `%s` picked it up -> `%s`',
-            full_path, service_name, error)
+        service.logger.warning('Could not ack `%s` from `%s` after `%s` picked it up, it is acked in the next run -> %s',
+            full_path, conn_name, service_name, error_summary(error))
         _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Acked, full_path,
             cid=file_cid, correl_id=run_cid, schedule=schedule_name, outcome=AuditOutcome.Error,
             file_name=file_name, service=service_name, error=error, duration_ms=ack_ms,

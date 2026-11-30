@@ -178,6 +178,7 @@ def test_guest_paused(smb_suite:'SMBWindowsSuite', version:'str', run:'str', mon
     finally:
         unpause_container(container)
 
+    monitor.wait_until_reachable(version)
     monitor.resume(version)
 
     _finish_plant_flow(version, run, monitor, 'flow across a paused guest')

@@ -44,12 +44,15 @@ ZATO_URL = os.environ.get('ZATO_URL', 'http://localhost:17010/zato/api/invoke/dj
 ZATO_USERNAME = 'django'
 ZATO_PASSWORD = os.environ.get('Zato_Django_Password') or os.environ.get('Zato_Password', '')
 
+# Django
+from django.db.backends.signals import connection_created
+
 # Zato
 from zato.common.api import TRACE1
 from zato.common.crypto.api import CryptoManager
 from zato.common.db_env.database import new_odb_engine
 from zato.common.util.eval_ import as_bool
-from zato.common.webapp.dashboard_db import Django_Engine, get_django_database
+from zato.common.webapp.dashboard_db import Django_Engine, get_django_database, on_connection_created
 # Star import is how these settings are pulled into Django's settings module.
 from zato.admin.zato_settings import * # noqa: F403
 
@@ -112,6 +115,7 @@ else:
 
 SESSION_COOKIE_AGE = _session_cookie_age
 
+SESSION_ENGINE = 'zato.admin.web.session_store'
 SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
@@ -272,6 +276,7 @@ LOGIN_REDIRECT_URL = '/'
 if DATABASES:
 
     DATABASES['default'] = get_django_database(config_dir)
+    connection_created.connect(on_connection_created)
 
     # SQLAlchemy setup for the configuration database
     SASession = scoped_session(sessionmaker())

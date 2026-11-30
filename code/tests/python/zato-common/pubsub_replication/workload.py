@@ -69,18 +69,20 @@ _cleanup_interval = 1.0
 
 @dataclass
 class ComponentState:
-    """ The failures of one component and the moments at which it succeeded.
+    """ The failures of one component and, for each operation that succeeded, the moments at which it began and ended.
     """
     errors: 'int' = 0
-    success_times: 'list[float]' = field(default_factory=list)
+    success_times: 'list[tuple[float, float]]' = field(default_factory=list)
     error_messages: 'strlist' = field(default_factory=list)
 
     def resumed_after(self, restore_time:'float') -> 'float':
-        """ How long after the database became available again the component first succeeded, in seconds.
+        """ How long after the database became available again the component first succeeded in an operation
+        that began after that moment, in seconds. An operation that began while the database was unavailable
+        and ended after it does not show that the component resumed.
         """
-        for success_time in self.success_times:
-            if success_time > restore_time:
-                out = round(success_time - restore_time, 3)
+        for started, ended in self.success_times:
+            if started > restore_time:
+                out = round(ended - restore_time, 3)
                 return out
 
         out = -1.0
@@ -178,15 +180,17 @@ class Workload:
 
 # ################################################################################################################################
 
-    def _on_success(self, state:'ComponentState') -> 'None':
-        state.success_times.append(monotonic())
+    def _on_success(self, state:'ComponentState', started:'float') -> 'None':
+        state.success_times.append((started, monotonic()))
 
 # ################################################################################################################################
 
     def on_pushed(self, msg_id:'str') -> 'None':
         with self.lock:
             self.pushed.append(msg_id)
-        self._on_success(self.push_state)
+
+        # A push is made by the server, so the moment it began is not known and it is the moment it ended.
+        self._on_success(self.push_state, monotonic())
 
 # ################################################################################################################################
 
@@ -210,6 +214,7 @@ class Workload:
 
             while True:
                 attempts += 1
+                started = monotonic()
                 try:
                     result = self.backend.publish(topic_name, data, msg_id=msg_id)
                 except Exception as e:
@@ -225,7 +230,7 @@ class Workload:
                 if attempts > 1:
                     self.repeated_publications.append(msg_id)
 
-            self._on_success(self.publisher_state)
+            self._on_success(self.publisher_state, started)
 
             sequence += 1
             sleep(_publish_interval)
@@ -238,6 +243,8 @@ class Workload:
         """
         while self.is_consuming:
 
+            started = monotonic()
+
             try:
                 messages = self.backend.pull_messages(Pull_Sub_Key, max_messages=_pull_max_messages)
             except Exception as e:
@@ -247,7 +254,7 @@ class Workload:
                 sleep(_retry_sleep)
                 continue
 
-            self._on_success(self.pull_state)
+            self._on_success(self.pull_state, started)
 
             if not messages:
                 sleep(_pull_poll_seconds)
@@ -278,12 +285,13 @@ class Workload:
         """ The cleanup process - a guarded sweep every so often.
         """
         while self.is_consuming:
+            started = monotonic()
             try:
                 _ = self.cleanup.run_guarded_sweep()
             except Exception as e:
                 self._on_error(self.cleanup_state, e)
             else:
-                self._on_success(self.cleanup_state)
+                self._on_success(self.cleanup_state, started)
 
             sleep(_cleanup_interval)
 

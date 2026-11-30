@@ -177,6 +177,10 @@ class Monitor:
         # once the minute is recorded.
         self.allows_errors = False
 
+        # The end of the last exempt minute. The latency of an operation that began before it is caused by the overload
+        # or the fault of that minute, so a later minute reports such an operation without checking its latency.
+        self._exempt_until = 0.0
+
         # How long one measured interval lasts, in seconds
         if interval := os.environ.get(_env_interval, ''):
             self.interval_seconds = int(interval)
@@ -296,10 +300,27 @@ class Monitor:
         stalled:'int_set',
         limit:'float',
         ) -> 'None':
-        """ Compares the p99 of one kind of latency, over the publications that began outside the stalled seconds,
-        with its limit, unless there are too few latencies for the p99 to differ from the slowest one.
+        """ Compares the p99 of one kind of latency, over the publications that began after the last exempt minute
+        and outside the stalled seconds, with its limit, unless there are too few latencies for the p99 to differ
+        from the slowest one.
         """
-        steady = get_steady_latency(samples, minute_start, stalled)
+        checked:'latency_list' = []
+        exempt_sample_count = 0
+        slowest_exempt = 0.0
+
+        for sample in samples:
+            started, seconds = sample
+            if started < self._exempt_until:
+                exempt_sample_count += 1
+                slowest_exempt = max(slowest_exempt, seconds)
+            else:
+                checked.append(sample)
+
+        if exempt_sample_count:
+            report.details.append(f'{name} {exempt_sample_count} sample(s), slowest {slowest_exempt:.3f}s, ' +
+                'begun in an exempt minute, excluded')
+
+        steady = get_steady_latency(checked, minute_start, stalled)
 
         if steady.stalled_sample_count:
             report.details.append(f'{name} {steady.stalled_sample_count} sample(s), slowest {steady.slowest_stalled:.3f}s, ' +
@@ -442,8 +463,12 @@ class Monitor:
             else:
                 report.failures.append(message)
 
-        # .. and everything else is checked as usual.
+        # .. everything else is checked as usual ..
         self._check(report, counters, minute_start, interval_seconds)
+
+        # .. and the operations that began up to the end of an exempt minute are not checked in the minutes after it.
+        if report.is_exempt:
+            self._exempt_until = now
 
         free_gb = disk_usage(get_runtime_dir()).free / _bytes_per_gb
 

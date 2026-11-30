@@ -16,9 +16,10 @@ import os
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import stranydict
+    from zato.common.typing_ import any_, stranydict
 
     # Dummy assignments to satisfy type checkers
+    any_ = any_
     stranydict = stranydict
 
 # ################################################################################################################################
@@ -35,6 +36,12 @@ Dashboard_Dir_Name = 'web-admin'
 
 # How long a connection waits for a lock that another process has on the database file, in seconds
 Busy_Timeout_Seconds = 5.0
+
+# The vendor name of the Django backend of the database of Dashboard
+Django_Vendor = 'sqlite'
+
+# The journal mode of the database of Dashboard, in which a commit flushes one file and does not block reads
+Journal_Mode_Query = 'PRAGMA journal_mode=WAL'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -69,6 +76,16 @@ def get_django_database(dashboard_dir:'str') -> 'stranydict':
     }
 
     return out
+
+# ################################################################################################################################
+
+def on_connection_created(sender:'any_', connection:'any_', **kwargs:'any_') -> 'None':
+    """ Puts the database of the Dashboard in the write-ahead log mode, in which a commit does not block the reads
+    of the other requests. The mode is stored in the file, so only the first connection to a new database changes it.
+    """
+    if connection.vendor == Django_Vendor:
+        with connection.cursor() as cursor:
+            _ = cursor.execute(Journal_Mode_Query)
 
 # ################################################################################################################################
 # ################################################################################################################################

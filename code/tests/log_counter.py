@@ -134,6 +134,10 @@ class ModuleCtx:
     # The weight of the newest run when its times are blended into the history, which the earlier runs share the rest of
     Progress_Weight = 0.5
 
+    # The part of the tests of the history that a run that ended on its own reaches to count as complete,
+    # unless it reaches the last test of the history
+    Progress_Complete_Fraction = 0.9
+
     # The key of the milestone of the start of a log counter, followed by the number of log counters
     # that the run started before it
     Start_Key_Prefix = 'start#'
@@ -241,9 +245,10 @@ class Progress:
 # ################################################################################################################################
 
     def fold(self, journal_path:'str') -> 'None':
-        """ Blends the times of a previous run into the history. A run that ended on its own keeps only its milestones,
-        so that the tests added or removed since are accounted for. A run that was interrupted or killed updates only
-        the milestones that it reached, and a run that resumed an earlier one is not folded.
+        """ Blends the times of a previous run into the history. A complete run keeps only its milestones,
+        so that the tests added or removed since are accounted for. A run that was interrupted, killed or ended
+        before it covered the tests of the history updates only the milestones that it reached, and a run
+        that resumed an earlier one is not folded.
         """
         milestones:'dict[str, float]' = {}
         end = 0.0
@@ -292,7 +297,7 @@ class Progress:
                     elapsed = self.blend(known[key], elapsed)
                 blended[key] = elapsed
 
-            if has_end and not is_interrupted:
+            if has_end and not is_interrupted and self.is_complete(known, milestones):
                 history['milestones'] = blended
                 history['total'] = self.blend(history['total'], end)
             else:
@@ -306,6 +311,27 @@ class Progress:
             json.dump(history, history_file)
 
         os.replace(temporary_path, self.history_path)
+
+# ################################################################################################################################
+
+    def is_complete(self, known:'dict[str, float]', milestones:'dict[str, float]') -> 'bool':
+        """ Returns whether a run that ended on its own covered the tests of the history. A run whose later stages
+        failed at once ends early, and it updates only the milestones that it reached, as an interrupted run does.
+        """
+        tests = [key for key in known if not key.startswith(ModuleCtx.Start_Key_Prefix)]
+
+        if not tests:
+            return True
+
+        last_test = max(tests, key=known.__getitem__)
+
+        if last_test in milestones:
+            return True
+
+        reached = sum(1 for key in tests if key in milestones)
+
+        out = reached >= len(tests) * ModuleCtx.Progress_Complete_Fraction
+        return out
 
 # ################################################################################################################################
 

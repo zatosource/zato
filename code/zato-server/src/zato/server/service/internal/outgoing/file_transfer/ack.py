@@ -17,6 +17,7 @@ from zato.common.api import FileTransfer
 from zato.common.audit_log.common import AuditEvent, AuditOutcome
 from zato.common.audit_log.file_transfer import record_schedule_event
 from zato.common.util.logging_ import file_transfer_logger_name
+from zato.server.service.internal.outgoing.file_transfer.run import error_summary
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -216,7 +217,8 @@ def retry_failed_acks(
 
         # .. and a remote end that is still unreachable leaves the ack to the next run.
         except Exception:
-            service.logger.info('Could not ack `%s` again -> `%s`', current_path, format_exc())
+            service.logger.info('Could not ack `%s` from `%s` again, it is acked in the next run -> %s', current_path,
+                conn_name, error_summary(format_exc()))
             continue
 
         del failed_acks[current_path]

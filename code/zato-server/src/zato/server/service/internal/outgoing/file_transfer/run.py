@@ -319,7 +319,7 @@ def listing_fingerprint(entries:'anylist') -> 'str':
 
 # ################################################################################################################################
 
-def _release_interrupted_claim(conn:'any_', data:'stranydict', current_file:'str') -> 'None':
+def _release_interrupted_claim(conn:'any_', conn_name:'str', data:'stranydict', current_file:'str') -> 'None':
     """ Renames the claim of the file an interrupted run was in the middle of back to the file's own name
     and records the outcome in the run's data.
     """
@@ -336,10 +336,10 @@ def _release_interrupted_claim(conn:'any_', data:'stranydict', current_file:'str
         _ = conn.move(claim_path, full_path)
 
     except Exception:
-        release_error = format_exc()
-        logger.info('Could not release the claim on `%s` -> `%s`', claim_path, release_error)
+        release_error = error_summary(format_exc())
+        logger.info('Could not release the claim on `%s` of `%s` -> %s', claim_path, conn_name, release_error)
         data['claim_released'] = False
-        data['release_error'] = error_summary(release_error)
+        data['release_error'] = release_error
 
     else:
         logger.info('Released the claim `%s` -> `%s` after an interrupted run', claim_path, full_path)
@@ -356,7 +356,7 @@ def close_interrupted_runs(audit_log:'AuditLog', conn_name:'str', schedule_name:
     for event_id, data in running:
 
         if current_file := data.get('current_file'):
-            _release_interrupted_claim(conn, data, current_file)
+            _release_interrupted_claim(conn, conn_name, data, current_file)
 
         data['note'] = Interrupted_Note
         data['phase'] = Phase_Done

@@ -364,6 +364,20 @@ class Monitor:
         """
         self.watches[version].is_suspended = True
 
+    def wait_until_reachable(self, version:'str') -> 'None':
+        """ Waits, with the guest still suspended, until a read of its control share and a change of the heartbeat
+        of its agent both complete after this call, so that a read begun while the guest was unreachable
+        does not count against the time the guest has to respond once it is resumed.
+        """
+        watch = self.watches[version]
+        since = monotonic()
+
+        def _is_reachable() -> 'bool':
+            out = watch.last_poll > since and watch.heartbeat_changed > since
+            return out
+
+        self.wait_until(_is_reachable, f'{watch.handle.prefix} reachable again')
+
     def resume(self, version:'str') -> 'None':
         watch = self.watches[version]
         watch.heartbeat_changed = monotonic()

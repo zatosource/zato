@@ -41,9 +41,10 @@ _peak_factor = 10
 # How long the backlog of a peak may take to drain once the peak is over, in seconds.
 _max_drain_seconds = 5 * 60
 
-# The backlog counts as drained once it is back to this many times its size before the peak, plus the margin.
-_drained_backlog_ratio = 2
-_drained_backlog_margin = 1_000
+# The backlog counts as drained once the deliveries expected at one moment are all delivered within this time
+# of that moment, in seconds. The publications made while the backlog of a peak drains form a backlog of their own,
+# so each moment whose deliveries take longer is followed by the moment at which they were delivered.
+_caught_up_seconds = 5
 
 # How long the remaining backlog may take to drain after the API clients stop, in seconds.
 _final_drain_seconds = 600
@@ -61,8 +62,9 @@ class _PeakSchedule:
 
         self.is_peak = False
         self.is_draining = False
-        self.backlog_before = 0
         self.drain_started = 0.0
+        self.drain_target = 0
+        self.drain_target_since = 0.0
 
         self.drain_seconds:'floatlist' = []
         self.failures:'strlist' = []
@@ -75,7 +77,6 @@ class _PeakSchedule:
         # The peak begins ..
         if in_peak and not self.is_peak:
             self.is_peak = True
-            self.backlog_before = self.traffic.get_backlog()
             self.traffic.set_rate(self.steady_rate * _peak_factor)
 
         # .. the peak ends and its backlog starts to drain ..
@@ -84,16 +85,20 @@ class _PeakSchedule:
             self.is_draining = True
             self.drain_started = monotonic()
             self.traffic.set_rate(self.steady_rate)
+            self._take_drain_target()
 
         # .. and once it drained, the steady limits apply again ..
         if self.is_draining:
 
-            drained_backlog = self.backlog_before * _drained_backlog_ratio + _drained_backlog_margin
-            draining_for = monotonic() - self.drain_started
+            now = monotonic()
+            draining_for = now - self.drain_started
 
-            if self.traffic.get_backlog() <= drained_backlog:
-                self.is_draining = False
-                self.drain_seconds.append(draining_for)
+            if self.traffic.delivered() >= self.drain_target:
+                if now - self.drain_target_since <= _caught_up_seconds:
+                    self.is_draining = False
+                    self.drain_seconds.append(draining_for)
+                else:
+                    self._take_drain_target()
 
             elif draining_for > _max_drain_seconds:
                 self.is_draining = False
@@ -102,6 +107,12 @@ class _PeakSchedule:
         # .. so that each minute with any part of an overload in it is not held to the limits of the steady traffic.
         if self.is_peak or self.is_draining:
             self.monitor.is_minute_exempt = True
+
+    def _take_drain_target(self) -> 'None':
+        """ Notes the deliveries expected so far, which the backlog drained once they are all delivered.
+        """
+        self.drain_target = self.traffic.expected_deliveries()
+        self.drain_target_since = monotonic()
 
 # ################################################################################################################################
 # ################################################################################################################################

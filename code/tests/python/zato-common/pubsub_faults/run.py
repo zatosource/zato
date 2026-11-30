@@ -20,6 +20,7 @@ from gevent import sleep, spawn
 
 # Zato
 from fault_server import get_inherited_env
+from pubsub_rest.latency import get_percentile
 from pubsub_rest.monitor import Limits, Monitor
 from pubsub_rest.runner import get_duration, run_for, start_cleanup_process, stop_cleanup_process
 
@@ -60,6 +61,10 @@ _max_checked_seconds = 60
 
 # How long the traffic may make no progress at all under a fault before the fault is known to stop it, in seconds.
 _stall_seconds = 10
+
+# How soon the publications pending at one moment are delivered once the server has delivered the backlog
+# that a fault left, in seconds.
+_caught_up_seconds = 5
 
 # How long the backlog may take to drain once the API clients stop, and how often it is checked, in seconds.
 _drain_seconds = 900
@@ -105,6 +110,59 @@ class PendingDeliveries:
 
         out = not self.partner_msg_ids and not self.broadcast_keys
         return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class Recovery:
+    """ Decides when the server recovered from a fault - once the publications pending at one moment are delivered
+    within the caught-up time of that moment and the publications made since that moment were acknowledged within
+    the publish latency limit. The publications that the API clients make while the server delivers the backlog
+    of a fault form a backlog of their own, and a database that recovers from a fault may still be slow to commit,
+    so each round that does not meet both conditions is followed by a round that begins at the time of its check.
+    """
+
+    def __init__(self, traffic:'Traffic', limits:'Limits') -> 'None':
+        self.traffic = traffic
+        self.limits = limits
+        self.rounds = 0
+        self._take_pending()
+
+# ################################################################################################################################
+
+    def _take_pending(self) -> 'None':
+        self.pending = PendingDeliveries(self.traffic)
+        self.pending_since = monotonic()
+        self.rounds += 1
+
+# ################################################################################################################################
+
+    def _is_publishing_steady(self) -> 'bool':
+        """ Whether the p99 of the publish latency of the publications that began in this round is within its limit.
+        """
+        traffic = self.traffic
+
+        with traffic.lock:
+            latencies = [seconds for started, seconds in traffic.minute.publish_seconds if started >= self.pending_since]
+
+        out = get_percentile(latencies) <= self.limits.publish_p99_seconds
+        return out
+
+# ################################################################################################################################
+
+    def is_recovered(self) -> 'bool':
+        """ Whether the publications pending at the latest moment were delivered within the caught-up time
+        and the publications made since were acknowledged within the publish latency limit.
+        """
+        if not self.pending.is_delivered():
+            return False
+
+        if monotonic() - self.pending_since <= _caught_up_seconds:
+            if self._is_publishing_steady():
+                return True
+
+        self._take_pending()
+        return False
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -438,16 +496,17 @@ class FaultRun:
             finally:
                 fault.remove()
 
-            # .. the recovery, until each publication acknowledged by the time the fault was removed was delivered,
-            # during which the latency may still exceed its limits, and whose last minute ends with it,
+            # .. the recovery, until the backlog that the fault left and the backlogs formed while it was delivered
+            # are delivered, during which the latency may still exceed its limits, and whose last minute ends with it,
             # so that the interval after it is checked on its own ..
             recovery_start = monotonic()
-            pending = PendingDeliveries(traffic)
+            recovery = Recovery(traffic, monitor.limits)
 
-            run_for(monitor, _max_recovery_seconds, on_tick=self._mark_fault_minute, is_done=pending.is_delivered)
+            run_for(monitor, _max_recovery_seconds, on_tick=self._mark_fault_minute, is_done=recovery.is_recovered)
             monitor.end_minute()
 
             recovery_seconds = monotonic() - recovery_start
+            logger.info('%s -> recovered in %d round(s) of pending deliveries', self.label, recovery.rounds)
             self.recovered_report_count = len(monitor.reports)
 
             # .. the interval after it, checked in full ..
