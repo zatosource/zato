@@ -23,8 +23,12 @@ class ModuleCtx:
     # The environment variable with the base directory of the databases of the tests
     Env_Base_Dir = 'Zato_Test_Disk_Dir'
 
-    # The base directory under /tmp, unless the variable names another one
-    Default_Base_Dir = os.path.join('/tmp', 'zato-test')
+    # The environment variable with the root directory of the files of the user, on the NVMe drive, e.g. ~/files
+    Env_Files_Root = 'Zato_Test_Files_Root'
+    Files_Root = os.path.expanduser(os.environ[Env_Files_Root])
+
+    # The base directory under the files of the user, unless the variable of the base directory names another one
+    Default_Base_Dir = os.path.join(Files_Root, 'zato-test')
 
 # ################################################################################################################################
 # ################################################################################################################################
