@@ -15,6 +15,7 @@ import os
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from logging import getLogger
+from math import floor
 from shutil import disk_usage
 from time import monotonic
 
@@ -353,36 +354,43 @@ class Monitor:
         # in an exempt minute cannot publish until that one completes, and the rate is measured from the moment
         # the last of them completed ..
         window_start = minute_start
-        has_exempt = False
 
         for started, seconds in counters.publish_seconds:
             if started < self._exempt_until:
-                has_exempt = True
                 window_start = max(window_start, started + seconds)
 
-        if has_exempt:
-            report.details.append(f'publish rate measured from {window_start - minute_start:.1f}s into the interval, ' +
-                'once the publications begun in an exempt minute completed')
+        # .. over whole periods of the clients, in each of which every client that keeps up begins one publication
+        # whatever its phase, including the clients that a fault released together and that publish in step since.
+        # The window ends early enough for each publication begun in it within the latency limit to complete
+        # in this interval ..
+        period = self.traffic.profile.publisher_count / report.target_rate
+        interval_end = minute_start + interval_seconds
+        period_count = floor((interval_end - self.limits.publish_p99_seconds - window_start) / period)
 
-        # .. over the publications that began in the window and outside the stalled seconds ..
+        if period_count < 1:
+            report.details.append(f'publish rate not checked, the interval of {interval_seconds:.1f}s ' +
+                f'is shorter than one period of {period:.1f}s of the API clients')
+            return
+
+        window_end = window_start + period_count * period
+
+        report.details.append(f'publish rate measured over {window_end - window_start:.1f}s ' +
+            f'from {window_start - minute_start:.1f}s into the interval')
+
+        # .. counting the publications that began in the window and outside the stalled seconds ..
         published = 0
 
         for started, _ in counters.publish_seconds:
-            if started < self._exempt_until:
-                continue
-            if has_exempt and started < window_start:
-                continue
-            if get_second(started, minute_start) not in stalled:
-                published += 1
+            if window_start <= started < window_end:
+                if get_second(started, minute_start) not in stalled:
+                    published += 1
 
-        # .. and only the part of the stalled seconds within the window shortens it, not the stalled seconds
-        # of the publications still in flight from the previous interval ..
-        interval_end = minute_start + interval_seconds
-        kept_seconds = interval_end - window_start
+        # .. and only the part of the stalled seconds within the window shortens it ..
+        kept_seconds = window_end - window_start
 
         for second in stalled:
             second_start = minute_start + second
-            overlap = min(second_start + 1, interval_end) - max(second_start, window_start)
+            overlap = min(second_start + 1, window_end) - max(second_start, window_start)
             if overlap > 0:
                 kept_seconds -= overlap
 
