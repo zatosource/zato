@@ -62,8 +62,9 @@ _delivered_max_messages = '10000'
 # The parameters that each managed mode gives its own values to.
 _profile_parameters = ['storage_tier', 'failover_delay']
 
-# The server of each test.
-_server = PubSubServer('pubsub-managed')
+# The server of each test, whose label names the managed mode, so that the copies of the logs of the managed modes
+# that run at the same time are kept apart.
+_server = PubSubServer(f'pubsub-managed-{get_db_mode()}')
 
 # The records of the server that a failover, a reboot, an upgrade, a parameter change or a network fault provoke -
 # the operations that wait for the database to return and the audit events of the test services not stored meanwhile.

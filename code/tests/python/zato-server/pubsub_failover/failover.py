@@ -25,6 +25,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 # Zato
+from scheduler_streams import ModuleCtx as SchedulerStreamsCtx
+from zato.common.queue_bridge import Stream_Prefix_Variable as Queue_Bridge_Stream_Prefix_Variable
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker, find_free_port
 from zato.common.test.container_output import follow_container_output, has_exited_since
 from zato.common.test.progress import report, WaitProgress
@@ -68,6 +70,11 @@ _launcher_path = os.path.join(os.path.dirname(__file__), 'launcher.sh')
 
 # The variable with the port of the HTTP query API of the queue bridge, which each server reads on the network of the host.
 _queue_bridge_port_variable = 'Zato_Queue_Bridge_Port'
+
+# The variables with the prefixes of the queue bridge and scheduler streams of this test process, which the root conftest
+# sets and which a container does not inherit, so that a quickstart of a step running at the same time,
+# which deletes the keys in the zato: namespace, does not delete the streams that the servers read.
+_stream_prefix_variables = (Queue_Bridge_Stream_Prefix_Variable, SchedulerStreamsCtx.Stream_Prefix_Variable)
 
 # How long a server may take to answer its ping endpoint after its container started, in seconds.
 _ready_timeout_seconds = 180
@@ -219,6 +226,9 @@ def build_server_env(server:'ContainerServer', database:'PubSubDatabase') -> 'No
     server.env['Zato_PubSub_Pull_Lease_Seconds'] = _pull_lease_seconds
     server.env[_queue_bridge_port_variable] = os.environ[_queue_bridge_port_variable]
     server.env.update(database.env)
+
+    for variable in _stream_prefix_variables:
+        server.env[variable] = os.environ[variable]
 
 # ################################################################################################################################
 

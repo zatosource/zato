@@ -45,6 +45,10 @@ class ModuleCtx:
     Env_Failure_Count = 'Zato_Test_Failure_Count'
     Env_Failures_Path = 'Zato_Test_Failures_Path'
 
+    # The file that recipe_shell.sh creates for each recipe line, which a failure is marked in, so that the record
+    # of the line tells its own failures apart from those that targets running in parallel append to the same file
+    Env_Line_Failure_Marker = 'Zato_Test_Line_Failure_Marker'
+
     # The number of failures of the session so far
     failure_count = 0
 
@@ -63,7 +67,7 @@ def pytest_configure(config:'pytest.Config') -> 'None':
 
 def _report_failure(config:'pytest.Config', name:'str', longreprtext:'str') -> 'None':
     """ Writes the reason of a failure to the terminal of the session and appends it to the failures file.
-    The terminal reporter of pytest writes to the original output, which the capture of pytest does not hold back.
+    The terminal reporter of pytest writes to the original output, which the capture of pytest does not buffer.
     """
     ModuleCtx.failure_count += 1
     os.environ[ModuleCtx.Env_Failure_Count] = str(ModuleCtx.failure_count)
@@ -77,6 +81,10 @@ def _report_failure(config:'pytest.Config', name:'str', longreprtext:'str') -> '
 
     with open(ModuleCtx.Failures_Path, 'a') as failures_file:
         _ = failures_file.write(text + '\n')
+
+    if ModuleCtx.Env_Line_Failure_Marker in os.environ:
+        with open(os.environ[ModuleCtx.Env_Line_Failure_Marker], 'a') as marker_file:
+            _ = marker_file.write(name + '\n')
 
 # ################################################################################################################################
 

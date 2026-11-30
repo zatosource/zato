@@ -30,7 +30,7 @@ from pubsub_rest.transport import RESTClient
 
 if 0:
     from pubsub_rest.definition import Definition
-    from pubsub_rest.latency import latency_list
+    from pubsub_rest.latency import error_list, latency_list
     from pubsub_rest.receiver import Push
     from pubsub_rest.server import PubSubServer
     from pubsub_rest.transport import credentials_list
@@ -66,8 +66,7 @@ Production_Expirations = [Default_Expiration, 86_400, 3_600, 7 * 86_400]
 _large_document_size = 1_000_000
 _small_document_repeats = 20
 
-# How many error messages of one minute are kept, and how long each of them is at most.
-_max_error_messages = 5
+# How long each error message is at most.
 _max_error_length = 300
 
 # How often the drain of the traffic is checked, in seconds.
@@ -103,14 +102,13 @@ class MinuteCounters:
     published_bytes: 'int' = 0
     pulled: 'int' = 0
     pushed: 'int' = 0
-    errors: 'int' = 0
 
     # Each latency is the moment its publication began, by the monotonic clock, and the seconds it took
-    # to be published, pulled or pushed.
+    # to be published, pulled or pushed, and each error is the moment its operation began and its message.
     publish_seconds: 'latency_list' = field(default_factory=list)
     pull_seconds: 'latency_list' = field(default_factory=list)
     push_seconds: 'latency_list' = field(default_factory=list)
-    error_messages: 'strlist' = field(default_factory=list)
+    errors: 'error_list' = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -136,7 +134,7 @@ def _new_minute() -> 'MinuteCounters':
     out.publish_seconds = []
     out.pull_seconds = []
     out.push_seconds = []
-    out.error_messages = []
+    out.errors = []
 
     return out
 
@@ -312,14 +310,14 @@ class Traffic:
 
 # ################################################################################################################################
 
-    def record_error(self, error:'Exception') -> 'None':
-        with self.lock:
-            self.minute.errors += 1
-            self.total_errors += 1
+    def record_error(self, started:'float', error:'Exception') -> 'None':
+        """ Records an error of an operation that began at a given moment by the monotonic clock.
+        """
+        message = f'{error.__class__.__name__}: {error}'
 
-            if len(self.minute.error_messages) < _max_error_messages:
-                message = f'{error.__class__.__name__}: {error}'
-                self.minute.error_messages.append(message[:_max_error_length])
+        with self.lock:
+            self.minute.errors.append((started, message[:_max_error_length]))
+            self.total_errors += 1
 
 # ################################################################################################################################
 
@@ -381,7 +379,7 @@ class Traffic:
             try:
                 result = client.publish(topic_name, payload)
             except Exception as e:
-                self.record_error(e)
+                self.record_error(started, e)
             else:
                 elapsed = monotonic() - started
                 msg_id = result['msg_id']
@@ -455,10 +453,12 @@ class Traffic:
                 sleep(_pull_poll_seconds)
                 continue
 
+            started = monotonic()
+
             try:
                 result = client.pull(_pull_max_messages, _pull_max_len)
             except Exception as e:
-                self.record_error(e)
+                self.record_error(started, e)
                 sleep(_pull_error_seconds)
                 continue
 
@@ -477,10 +477,12 @@ class Traffic:
 
             # The partner acknowledges what it received - messages whose acknowledgment fails
             # are handed out again once their lease runs out.
+            started = monotonic()
+
             try:
                 _ = client.ack(msg_ids)
             except Exception as e:
-                self.record_error(e)
+                self.record_error(started, e)
 
             sleep(0)
 

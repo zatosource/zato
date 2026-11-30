@@ -25,6 +25,7 @@ if 0:
     from zato.common.typing_ import floatlist
 
     latency_list = list[tuple[float, float]]
+    error_list = list[tuple[float, str]]
     int_set = set[int]
 
 # ################################################################################################################################

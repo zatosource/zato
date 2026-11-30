@@ -16,10 +16,9 @@ from tempfile import mkdtemp
 import django
 from django.conf import settings
 from django.core.management import call_command
-from django.db.backends.signals import connection_created
 
 # Zato
-from zato.common.webapp.dashboard_db import DB_File_Name, on_connection_created
+from zato.common.webapp.dashboard_db import DB_File_Name
 
 # The keepalive view and the session store read and save sessions through the database backend of Django sessions,
 # so Django is configured with the sessions application on an SQLite database in a file, which the threads
@@ -37,7 +36,6 @@ if not settings.configured:
         SECRET_KEY='session-keepalive-tests',
         SESSION_ENGINE='zato.admin.web.session_store',
     )
-    connection_created.connect(on_connection_created)
     django.setup()
     _ = call_command('migrate', 'sessions', verbosity=0)
 

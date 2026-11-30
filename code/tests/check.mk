@@ -30,8 +30,10 @@ export RESTART
 
 Zato_Check_Script := $(Zato_Tests_Dir)/python/tutorial_endpoints_check.py
 
-# The script that prints the build targets of the Rust artifacts that are older than their sources
+# The script that prints the build targets of the Rust artifacts that are older than their sources,
+# and the directory of the Makefile that defines those targets
 Zato_Rust_Build_Check_Script := $(Zato_Tests_Dir)/python/rust_build_check.py
+Zato_Repository_Dir := $(abspath $(Zato_Tests_Dir)/../..)
 Zato_Saved_Default_Goal := $(.DEFAULT_GOAL)
 
 # The pytest plugin that appends each failure to /tmp/zato-test-failures.txt the moment it occurs.
@@ -59,10 +61,33 @@ ifneq ($(Zato_Check_Status),ok)
 $(warning zato-check failed)
 endif
 
-# A test run against Rust artifacts older than their sources tests code that is no longer in the repository
+# A test run against Rust artifacts older than their sources tests code that is no longer in the repository,
+# so a nested make of the repository rebuilds them before the tests run. In a test runner, the build writes
+# to the upper directory of the overlay of the runner, and on the host it stops while a runner is running.
+# The nested make is not part of the test run, so it does not inherit the goal or the resume state of the run,
+# and it builds from scratch, since the stages of an earlier build are not in the overlay of a new runner.
+# The shell function of make passes none of the variables that a makefile exports, so the log counter
+# is given the ones that it requires. Its output goes through the log counter to the console and to its own log file, and the log counter records
+# its milestones apart from the progress of the run, whose milestones it would otherwise shift.
+Zato_Rust_Rebuild_Log := /tmp/logs-rust-rebuild.txt
+Zato_Rust_Rebuild_Progress_Dir := /tmp/zato-rust-rebuild-progress
 Zato_Stale_Rust_Builds := $(strip $(shell $(Zato_Test_Python) $(Zato_Rust_Build_Check_Script)))
 ifneq ($(Zato_Stale_Rust_Builds),)
-$(error The installed Rust artifacts are older than their sources, rebuild them with: make $(Zato_Stale_Rust_Builds))
+Zato_Rust_Rebuild_Status := $(shell bash -o pipefail -c ' \
+	rm -f $(Zato_Rust_Rebuild_Log) $(Zato_Rust_Rebuild_Log).counts; \
+	{ echo ">>> Rebuilding the Rust artifacts that are older than their sources: $(Zato_Stale_Rust_Builds)"; \
+	env -u Zato_Test_Goal -u Zato_Resume_Run_Id -u Zato_Resume_State_Path \
+	$(MAKE) --no-print-directory -C $(Zato_Repository_Dir) RESTART=1 $(Zato_Stale_Rust_Builds); } 2>&1 | \
+	Zato_Test_Progress_Dir=$(Zato_Rust_Rebuild_Progress_Dir) \
+	Zato_Test_Invocation_Start=$(Zato_Test_Invocation_Start) Zato_Test_Invocation_Goals=$(Zato_Test_Invocation_Goals) \
+	$(Zato_Test_Python) $(Zato_Tests_Dir)/log_counter.py $(Zato_Rust_Rebuild_Log)' 1>&2 && echo ok)
+Zato_Stale_Rust_Builds := $(strip $(shell $(Zato_Test_Python) $(Zato_Rust_Build_Check_Script)))
+ifneq ($(Zato_Rust_Rebuild_Status),ok)
+$(error The Rust artifacts older than their sources could not be rebuilt with: make $(Zato_Stale_Rust_Builds))
+endif
+ifneq ($(Zato_Stale_Rust_Builds),)
+$(error The Rust artifacts are still older than their sources after a rebuild: $(Zato_Stale_Rust_Builds))
+endif
 endif
 endif
 endif

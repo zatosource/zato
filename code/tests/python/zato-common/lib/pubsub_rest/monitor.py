@@ -33,7 +33,7 @@ from zato.common.test.pubsub_database import get_runtime_dir
 # ################################################################################################################################
 
 if 0:
-    from pubsub_rest.latency import int_set, latency_list
+    from pubsub_rest.latency import error_list, int_set, latency_list
     from pubsub_rest.server import PubSubServer
     from pubsub_rest.traffic import MinuteCounters, Traffic
     from zato.common.typing_ import anydict, anylist, dictlist, strlist
@@ -72,8 +72,9 @@ _min_percentile_samples = round(1 / (1 - Percentile)) + 1
 # How many percent one processor used for a whole interval is.
 _full_processor_percent = 100
 
-# How long a message of a minute is at most.
+# How long a message of a minute is at most, and how many error messages of one minute are reported.
 _max_message_length = 300
+_max_error_messages = 5
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -147,6 +148,13 @@ def _humanize_duration(seconds:'float') -> 'str':
 
 def _shorten(message:'str') -> 'str':
     out = message[:_max_message_length]
+    return out
+
+# ################################################################################################################################
+
+def _describe_errors(errors:'error_list') -> 'str':
+    messages = [message for _, message in errors[:_max_error_messages]]
+    out = f'{len(errors)} error(s): {messages}'
     return out
 
 # ################################################################################################################################
@@ -385,20 +393,21 @@ class Monitor:
                 limits.publish_p99_seconds, self.checks_rate, max_stalled)
             report.stalled_seconds = len(stalled)
 
-        # .. and the rest of the minute is checked against the limits.
+        # .. and the rest of the minute is checked against the limits. A stall of the host drive delays
+        # every commit of the database, which lowers the publish rate as much as it raises the latency.
         if report.is_exempt:
             report.details.append('overload, rate and latency not checked')
 
         elif report.drive_flush >= limits.drive_stall_seconds:
-            report.details.append(f'drive flush stalled {report.drive_flush * _ms_per_second:.0f} ms, latency not checked')
+            report.details.append(f'drive flush stalled {report.drive_flush * _ms_per_second:.0f} ms, rate and latency not checked')
 
         else:
             self._check_p99(report, 'publish', counters.publish_seconds, minute_start, stalled, limits.publish_p99_seconds)
             self._check_p99(report, 'pull', counters.pull_seconds, minute_start, stalled, limits.pull_p99_seconds)
             self._check_p99(report, 'push', counters.push_seconds, minute_start, stalled, limits.push_p99_seconds)
 
-        if self.checks_rate and not report.is_exempt:
-            self._check_rate(report, counters, minute_start, interval_seconds, stalled)
+            if self.checks_rate:
+                self._check_rate(report, counters, minute_start, interval_seconds, stalled)
 
         if report.message_rows > limits.max_message_rows:
             report.failures.append(f'{report.message_rows} message rows above {limits.max_message_rows}')
@@ -406,8 +415,23 @@ class Monitor:
         if report.wal_mb * _bytes_per_mb > limits.max_wal_bytes:
             report.failures.append(f'WAL of {report.wal_mb:.0f} MB above {limits.max_wal_bytes // _bytes_per_mb} MB')
 
-        if counters.errors:
-            message = f'{counters.errors} error(s): {counters.error_messages}'
+        # The errors of the operations that began up to the end of an exempt minute are caused by the overload
+        # or the fault of that minute, even when the server returns them later, so they do not fail this one.
+        exempt_errors:'error_list' = []
+        checked_errors:'error_list' = []
+
+        for error in counters.errors:
+            started, _ = error
+            if started < self._exempt_until:
+                exempt_errors.append(error)
+            else:
+                checked_errors.append(error)
+
+        if exempt_errors:
+            report.details.append(_describe_errors(exempt_errors) + ', begun in an exempt minute')
+
+        if checked_errors:
+            message = _describe_errors(checked_errors)
             if report.allows_errors:
                 report.details.append(message)
             else:

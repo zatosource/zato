@@ -98,9 +98,12 @@ Zato_Log       = 2>&1 | $(ZATO_PY) $(CURDIR)/code/tests/log_counter.py /tmp/logs
 Zato_Log_Reset = rm -f /tmp/logs-$@.txt /tmp/logs-$@.txt.counts; $(Zato_Log_Started)
 endif
 
-# Runs the targets $(1) at once, with their output in the log of the target that runs them. A target that fails
-# does not stop the others, and the line fails once all of them completed.
-Zato_Test_Parallel = $(MAKE) --no-print-directory --keep-going -j $(words $(1)) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
+# Runs the targets $(1), $(2) of them at a time in the order given, with their output in the log of the target
+# that runs them. A target that fails does not stop the others, and the line fails once all of them completed.
+Zato_Test_Parallel_Jobs = $(MAKE) --no-print-directory --keep-going -j $(2) Zato_Test_Log_Group=$@ $(1) $(Zato_Log)
+
+# Runs the targets $(1) at once, as above.
+Zato_Test_Parallel = $(call Zato_Test_Parallel_Jobs,$(1),$(words $(1)))
 
 # Runs the targets $(1) one after another, with their output in the log of the target that runs them. A target that fails
 # does not stop the others, and the line fails once all of them completed.
@@ -1129,10 +1132,7 @@ Zato_Test_Step_Tests_pubsub-outgoing  := \
 Zato_Test_Step_Runner_pubsub-outgoing-live := $(Zato_Test_PubSub_Plain)
 Zato_Test_Step_Tests_pubsub-outgoing-live  := $(CURDIR)/code/tests/python/zato-server/pubsub_outgoing/
 
-# The steps of test-pubsub in the order they run - the durability and consistency checks without a database first,
-# the other tests without a database next, then the durability and consistency checks on live databases and servers,
-# then the other tests on live databases and servers, and the failovers, the faults and the load last.
-# The step of exactly-once delivery, which runs its own walk, runs between the early and the late steps.
+# The steps of test-pubsub that run at the same time, each with databases, servers, ports and log copies of its own ..
 Zato_Test_PubSub_Steps := sql-conformance-static pubsub-outgoing \
 	pubsub-unit \
 	pubsub-delivery pubsub-backend pubsub-atomicity pubsub-retry sql-conformance-engines \
@@ -1140,37 +1140,42 @@ Zato_Test_PubSub_Steps := sql-conformance-static pubsub-outgoing \
 	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-subscription-flags-$(mode)) \
 	pubsub-services-live pubsub-outgoing-live \
 	pubsub-failover pubsub-replication
-Zato_Test_PubSub_Late_Steps := \
+
+# .. and the steps that check the latency and the throughput against limits, which run after them and after exactly-once
+# delivery, Zato_Test_PubSub_Timed_Jobs at a time and the longest first, so that a step that runs at the same time
+# does not take the processor and the drive that the limits of the others are measured on.
+Zato_Test_PubSub_Timed_Steps := pubsub-faults \
 	$(foreach mode,$(Zato_Test_PubSub_Managed_Modes),pubsub-managed-$(mode)) \
-	pubsub-faults \
 	$(foreach mode,$(Zato_Test_PubSub_Stability_Modes),pubsub-stability-$(mode))
-Zato_Test_PubSub_Exactly_Once_Step := pubsub-exactly-once
-Zato_Test_PubSub_Resume_File       := $(CURDIR)/code/tests/.test-pubsub-resume
+Zato_Test_PubSub_Timed_Jobs := 2
+
+Zato_Test_PubSub_Step_Targets  := $(addprefix test-pubsub-step-,$(Zato_Test_PubSub_Steps))
+Zato_Test_PubSub_Timed_Targets := $(addprefix test-pubsub-step-,$(Zato_Test_PubSub_Timed_Steps))
 
 # The steps of test-pubsub-delivery in the order they run and the step that the target is currently on.
 Zato_Test_PubSub_Delivery_Steps       := pubsub-delivery pubsub-encoding pubsub-outgoing pubsub-outgoing-live pubsub-delivery-traffic
 Zato_Test_PubSub_Delivery_Resume_File := $(CURDIR)/code/tests/.test-pubsub-delivery-resume
 
-test-pubsub: ## Every pub/sub functional test - core, SQL and outgoing delivery, resuming from the test that last failed or was interrupted. RESTART=1 to start from scratch.
-	@if [ -n "$(RESTART)" ]; then rm -f $(Zato_Test_PubSub_Resume_File); fi
+# The Rust tests run before the steps, which would otherwise share the processor with their compilation,
+# and exactly-once delivery runs alone, because it builds and replaces the installed Rust artifacts
+# that the servers of the other steps start from. The resolver library is built before the managed steps load it.
+test-pubsub: ## Every pub/sub functional test - core, SQL and outgoing delivery, with the suites running in parallel and the suites that check latency limits two at a time after them, resuming from the test that last failed or was interrupted. RESTART=1 to start from scratch.
 	$(Zato_Log_Reset)
 	mkdir -p $(Zato_Test_Resolver_Dir)
 	gcc -shared -fPIC -o $(Zato_Test_Resolver_Library) $(Zato_Test_Resolver_Source) -ldl -lresolv
 	-$(MAKE) test-pubsub-encoding-rust
 	-$(MAKE) test-pubsub-push-engine-rust
-	-@resume=''; first_failed=''; \
-	if [ -f $(Zato_Test_PubSub_Resume_File) ]; then \
-		resume=$$(cat $(Zato_Test_PubSub_Resume_File)); \
-		echo ">>> Resuming from $$resume" $(Zato_Log); \
-	fi; \
-	$(foreach step,$(Zato_Test_PubSub_Steps),$(call Zato_Test_Step,$(step),$(Zato_Test_PubSub_Resume_File))) \
-	if [ -z "$$resume" ] || [ "$$resume" = "$(Zato_Test_PubSub_Exactly_Once_Step)" ]; then \
-		resume=''; \
-		[ -n "$$first_failed" ] || echo "$(Zato_Test_PubSub_Exactly_Once_Step)" > $(Zato_Test_PubSub_Resume_File); \
-		$(MAKE) test-pubsub-exactly-once $(Zato_Log) || first_failed=$${first_failed:-$(Zato_Test_PubSub_Exactly_Once_Step)}; \
-	fi; \
-	$(foreach step,$(Zato_Test_PubSub_Late_Steps),$(call Zato_Test_Step,$(step),$(Zato_Test_PubSub_Resume_File))) \
-	$(call Zato_Test_Walk_End,$(Zato_Test_PubSub_Resume_File))
+	-+$(call Zato_Test_Parallel,$(Zato_Test_PubSub_Step_Targets))
+	-$(MAKE) test-pubsub-exactly-once $(Zato_Log)
+	-+$(call Zato_Test_Parallel_Jobs,$(Zato_Test_PubSub_Timed_Targets),$(Zato_Test_PubSub_Timed_Jobs))
+	$(Zato_Target_Status)
+
+# One step of test-pubsub, with the environment variables of the step, if it defines any.
+test-pubsub-step-%:
+	$(Zato_Log_Reset)
+	-$(Zato_Test_Step_Env_$*) ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Runner_$*) $(Zato_Test_Step_Tests_$*) \
+		-v -s --tb=short -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_$(subst -,_,$*) \
+		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
 test-pubsub-delivery: ## Pub/sub delivery to pull and push subscribers - wake-ups, pushes, pulls, leases, attempts, fenced acknowledgements, publications handing their messages over to waiting subscribers, encoding, outgoing delivery and steady traffic, on PostgreSQL, resuming from the step that last failed or was interrupted. RESTART=1 to start from scratch.

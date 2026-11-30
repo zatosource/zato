@@ -311,7 +311,7 @@ class MemoryFault(Fault):
 
         # .. the OOM killer ends a backend and never the postmaster, which would take the container with it ..
         if level == Total_Loss:
-            self.container.protect_from_oom_killer()
+            self.container.prefer_children_for_oom_killer()
             kills_before = self.container.read_oom_kills()
 
             limit = self.baseline_bytes // 2

@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import socket
 from time import monotonic
 
 # gevent
@@ -23,6 +22,7 @@ import requests
 # Zato
 from container import run_command
 from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,18 +53,6 @@ Database_Proxy = 'postgresql'
 
 # The counter of the bytes that a proxy received, by direction, in the metrics of Toxiproxy.
 _received_bytes_metric = 'toxiproxy_proxy_received_bytes_total'
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def find_free_port() -> 'int':
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind((_host, 0))
-        address = probe.getsockname()
-
-    out = address[1]
-    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

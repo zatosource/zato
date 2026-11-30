@@ -24,10 +24,11 @@ from dataclasses import dataclass, field
 from urllib.request import urlopen
 
 # Zato
-from zato.common.test.pubsub_database import _find_free_port, _directory_mode, _shm_size, connect, get_container_address, \
+from zato.common.test.pubsub_database import _directory_mode, _shm_size, connect, get_container_address, \
      get_container_settings, get_runtime_dir, get_standby_container_name, get_standby_host, ModuleCtx, PubSubDBMode, \
      PubSubDatabase, start_pubsub_database, stop_database_threads, stop_pubsub_database
 from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 from zato.common.test.pubsub_profile import session_dns
 
 # ################################################################################################################################
@@ -291,7 +292,7 @@ def _get_primary_address(database:'ReplicatedDatabase') -> 'str':
 def _start_proxy(database:'ReplicatedDatabase') -> 'None':
     """ Starts the TCP proxy in a process of its own, pointed at the primary.
     """
-    database.control_port = _find_free_port()
+    database.control_port = find_free_port()
     database.proxy_log = os.path.join(database.primary.work_dir, 'proxy.log')
 
     upstream_host = _get_primary_address(database)
@@ -366,12 +367,12 @@ def start_replicated_database(label:'str', mode:'str', is_sync:'bool') -> 'Repli
     out = ReplicatedDatabase(mode=mode, is_sync=is_sync, primary=primary)
 
     # The standby of the managed modes listens on the port of the proxy, which the endpoint keeps after a failover ..
-    out.proxy_port = _find_free_port()
+    out.proxy_port = find_free_port()
 
     if primary.profile_name:
         out.standby_port = out.proxy_port
     else:
-        out.standby_port = _find_free_port()
+        out.standby_port = find_free_port()
 
     # .. the init scripts ran when the primary was created, so replication connections are admitted from here on ..
     script_path = os.path.join(primary.work_dir, 'replication-setup.sh')

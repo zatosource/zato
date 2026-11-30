@@ -40,6 +40,9 @@ _cgroup_unified_prefix = '0::/'
 # The image of the helper that gives the cgroup files to the user of the tests.
 _helper_image = 'alpine:latest'
 
+# The highest OOM score adjustment, which makes a process the first choice of the OOM killer
+_oom_score_adj_max = 1000
+
 # The command that runs a shell script as root in the helper, which sees the cgroup tree of the host under /host-cgroup
 # and the processes of the host under their own PIDs, in the cgroup namespace of the host, without which
 # the kernel refuses to move a process of the host into a cgroup.
@@ -244,11 +247,14 @@ class Container:
 
 # ################################################################################################################################
 
-    def protect_from_oom_killer(self) -> 'None':
-        """ Keeps the main process of the container out of the choice of the OOM killer, so that it ends
-        one of the processes that the main process started.
+    def prefer_children_for_oom_killer(self) -> 'None':
+        """ Makes the processes that the main process of the container started the first choice of the OOM killer,
+        so that it ends one of them and never the main process. The score of a process is raised rather than
+        the score of the main process lowered, because lowering it requires CAP_SYS_RESOURCE in the initial
+        user namespace, which a test runner container does not have.
         """
-        script = f'echo -1000 > /proc/{self.host_pid}/oom_score_adj'
+        children_path = f'/proc/{self.host_pid}/task/{self.host_pid}/children'
+        script = f'for pid in $(cat {children_path}); do echo {_oom_score_adj_max} > /proc/$pid/oom_score_adj; done'
         _ = run_command(['docker', 'run', '--rm', '--privileged', '--pid', 'host', _helper_image, 'sh', '-c', script])
 
 # ################################################################################################################################

@@ -14,7 +14,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import os
 import shutil
-import socket
 import ssl
 import subprocess
 import time
@@ -32,6 +31,7 @@ from zato.common.test.pubsub_bouncer import Bouncer_Port, start_bouncer
 from zato.common.test.local_postgresql import get_cluster_env, LocalCluster, start_local_cluster, stop_local_cluster
 from zato.common.test.pubsub_certs import Chain_Plain, generate_certificates
 from zato.common.test.progress import report, WaitProgress
+from zato.common.test.reservation import find_free_port
 from zato.common.test.pubsub_network import add_round_trip_time
 from zato.common.test.pubsub_profile import get_host_name, get_profile_settings, Instance_Port, Managed_Profiles, \
      session_dns, write_roles_script
@@ -243,15 +243,6 @@ def get_runtime_dir() -> 'str':
 
 # ################################################################################################################################
 
-def _find_free_port() -> 'int':
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        out = tcp_socket.getsockname()[1]
-
-    return out
-
-# ################################################################################################################################
-
 def get_container_address(container_name:'str') -> 'str':
     """ Returns the IP address of a container on its network.
     """
@@ -418,7 +409,7 @@ def _prepare_database(database:'PubSubDatabase', label:'str') -> 'None':
 
     # .. while the other modes publish their port on the host and connect under the superuser of the container.
     else:
-        database.port = _find_free_port()
+        database.port = find_free_port()
         database.container_name = f'{ModuleCtx.Container_Prefix}{label}-{database.port}'
         database.admin_username = ModuleCtx.Username
         database.admin_password = database.password

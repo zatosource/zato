@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import json
-import socket
 import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -18,14 +17,6 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 if 0:
     from zato.common.typing_ import any_
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port() -> 'int':
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-        tcp_socket.bind(('127.0.0.1', 0))
-        return tcp_socket.getsockname()[1]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -74,8 +65,8 @@ def start_http_stub(handler:'any_' = None):
         def do_OPTIONS(self):
             self._respond('OPTIONS')
 
-    port = _find_free_port()
-    server = HTTPServer(('127.0.0.1', port), _StubHandler)
+    server = HTTPServer(('127.0.0.1', 0), _StubHandler)
+    port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
@@ -91,8 +82,8 @@ class _ThreadingTCPServer(socketserver.ThreadingTCPServer):
 # ################################################################################################################################
 
 def _start_tcp_stub(handler_class:'any_'):
-    port = _find_free_port()
-    server = _ThreadingTCPServer(('127.0.0.1', port), handler_class)
+    server = _ThreadingTCPServer(('127.0.0.1', 0), handler_class)
+    port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return port, server

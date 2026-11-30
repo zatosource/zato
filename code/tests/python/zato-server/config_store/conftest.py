@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import socket
 import subprocess
 import sys
 import tempfile
@@ -22,8 +21,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 
 # Zato
+from zato.common.api import PubSub
 from zato.common.crypto.api import CryptoManager
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.reservation import find_free_port
 from zato.common.test.process_util import kill_process_tree
 from zato.common.util.config import get_config_object, update_config_file
 from zato.common.typing_ import cast_
@@ -58,14 +59,6 @@ _tmpdir = None
 
 # Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
 _expected_server_records:'strlist' = []
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -191,7 +184,7 @@ def zato_server(request:'any_'):
 
     t0 = time.monotonic()
 
-    port = _find_free_port()
+    port = find_free_port()
     _tmpdir = tempfile.mkdtemp(prefix='zato_test_')
 
     # 1) Create quickstart (with a clean env to avoid stale COVERAGE_PROCESS_START interference)
@@ -215,8 +208,11 @@ def zato_server(request:'any_'):
     server_dir = os.path.join(_tmpdir, 'server1')
     repo_location = os.path.join(server_dir, 'config', 'repo')
 
+    # .. and to the Redis database of the tests, whose keys, unlike those of the default database,
+    # .. are not deleted by a quickstart that a test process running at the same time creates.
     config = cast_('any_', get_config_object(repo_location, 'server.conf'))
     config['main']['bind'] = f'0.0.0.0:{port}'
+    config['redis']['db'] = PubSub.Test_Redis_DB
     update_config_file(config, repo_location, 'server.conf')
 
     # Add SQLite to sql.conf so SQL ping tests can use a file-based database
@@ -234,7 +230,7 @@ def zato_server(request:'any_'):
         coveragerc_path, cov_data_dir = _setup_coverage(_tmpdir)
 
     # 4) Start the server in foreground mode
-    broker_port = _find_free_port()
+    broker_port = find_free_port()
 
     env = os.environ.copy()
     env['Zato_Config_Bind_Port'] = str(port)

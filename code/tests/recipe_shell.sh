@@ -9,13 +9,13 @@
 # The target is empty for the $(shell ...) function of make, in which case the line runs with no record.
 #
 # A line that writes no log of its own, during a run of a test target named in Zato_Test_Goal, has its output
-# captured as well, so that its record holds the end of that output.
+# captured as well, so that its record contains the end of that output.
 #
 # Each run of make resumes its goal after the previous run of the same goal failed or was interrupted. The Makefile
 # exports the identifier of the run, Zato_Resume_Run_Id, and the state file of the goal, Zato_Resume_State_Path,
-# which holds these entries:
+# which contains these entries:
 #
-#   run <run id>                      - the run of make that the entries below were last carried into
+#   run <run id>                      - the run of make that the entries below were last moved into
 #   pending <pid>                     - a line that started and has not completed, so the run failed or was interrupted
 #   done <run id> <stage id>          - a stage that completed
 #   first <run id> <stage id> <test>  - the test that a pytest run failed first in or was interrupted in
@@ -118,12 +118,12 @@ if [ -z "${Zato_Resume_Pytest_Addopts+set}" ] && { [ -n "$Zato_Test_Goal" ] || [
     export PYTHONPATH="$Test_Lib_Dir${PYTHONPATH:+:$PYTHONPATH}"
 fi
 
-# The size of the failures file before the line runs tells whether anything the line ran has already recorded its failure
-if [ -f "$Failures_Path" ]; then
-    size_before=$(stat -c %s "$Failures_Path")
-else
-    size_before=0
-fi
+# Each failure that the line records, through pytest or the record of a nested line, is marked in a file of its own,
+# because targets running in parallel append their failures to the same failures file
+parent_failure_marker="$Zato_Test_Line_Failure_Marker"
+Zato_Test_Line_Failure_Marker=$(mktemp /tmp/zato-recipe-failures.XXXXXX)
+export Zato_Test_Line_Failure_Marker
+trap 'rm -f "$Zato_Test_Line_Failure_Marker"' EXIT
 
 # A line that appends to the log of its target is recorded with the end of that log ..
 if [[ "$line" == *"$log_path"* ]] || [ -z "$Zato_Test_Goal" ]; then
@@ -167,12 +167,6 @@ fi
     echo "failed $Zato_Resume_Run_Id $target" >> "$state_path"
 } 9>"$lock_path"
 
-if [ -f "$Failures_Path" ]; then
-    size_after=$(stat -c %s "$Failures_Path")
-else
-    size_after=0
-fi
-
 timestamp=$(date '+%Y-%m-%d %H:%M:%S')
 
 {
@@ -180,8 +174,9 @@ timestamp=$(date '+%Y-%m-%d %H:%M:%S')
     echo "$Failure_Marker $timestamp target $target exited with code $status"
 
     # A failure that a test, or a nested make, recorded during this line is already in the file with its details ..
-    if [ "$size_after" -gt "$size_before" ]; then
-        echo "The failure recorded above is the cause."
+    if [ -s "$Zato_Test_Line_Failure_Marker" ]; then
+        echo "The failures recorded above are the cause:"
+        cat "$Zato_Test_Line_Failure_Marker"
 
     # .. while any other failure is recorded with the line that failed and the end of its output.
     else
@@ -204,6 +199,10 @@ timestamp=$(date '+%Y-%m-%d %H:%M:%S')
 
     echo
 } >> "$Failures_Path"
+
+if [ -n "$parent_failure_marker" ]; then
+    echo "target $target" >> "$parent_failure_marker"
+fi
 
 if [ -n "$capture_path" ]; then
     rm -f "$capture_path"
