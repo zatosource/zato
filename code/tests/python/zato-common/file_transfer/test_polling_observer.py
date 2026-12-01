@@ -149,9 +149,14 @@ def _update_by_symlink_swap(volume_directory:'str', file_name:'str', content:'st
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _start_polling_observer(volume_directory:'str', recording_session:'any_', matching_items:'any_'=None) -> 'BaseObserver':
-    """ Starts the listener's polling observer over the given directory and waits until its baseline snapshot exists,
-    so that only later changes produce events.
+def _start_observer(
+    volume_directory:'str',
+    recording_session:'any_',
+    matching_items:'any_'=None,
+    observer_type:'str'='polling',
+    ) -> 'BaseObserver':
+    """ Starts the listener's observer of the given type over the given directory and waits until it watches
+    the directory, so that only later changes produce events.
     """
     if matching_items is None:
         matching_items = [volume_directory]
@@ -163,7 +168,7 @@ def _start_polling_observer(volume_directory:'str', recording_session:'any_', ma
         invoke_url=_invoke_url,
         event_types=None,
         file_patterns=None,
-        observer_type='polling',
+        observer_type=observer_type,
     )
     observer.start()
 
@@ -217,7 +222,7 @@ def test_symlink_swap_deploys_enmasse_file() -> 'None':
     _create_configmap_volume(volume_directory, file_name, initial_content)
 
     recording_session = _RecordingSession()
-    observer = _start_polling_observer(volume_directory, recording_session)
+    observer = _start_observer(volume_directory, recording_session)
 
     try:
         # Update the file the way kubelet does it ..
@@ -266,7 +271,7 @@ class GetOrderStatus(Service):
     _create_configmap_volume(volume_directory, file_name, initial_content)
 
     recording_session = _RecordingSession()
-    observer = _start_polling_observer(volume_directory, recording_session)
+    observer = _start_observer(volume_directory, recording_session)
 
     try:
         # Update the file the way kubelet does it ..
@@ -313,7 +318,7 @@ def test_single_enmasse_file_as_matching_item() -> 'None':
     visible_path = os.path.join(volume_directory, file_name)
 
     recording_session = _RecordingSession()
-    observer = _start_polling_observer(volume_directory, recording_session, matching_items=[visible_path])
+    observer = _start_observer(volume_directory, recording_session, matching_items=[visible_path])
 
     try:
         # Update the file the way kubelet does it ..
@@ -349,7 +354,7 @@ class GetInvoiceDetails(Service):
     watched_directory = tempfile.mkdtemp(prefix='zato_test_direct_write_')
 
     recording_session = _RecordingSession()
-    observer = _start_polling_observer(watched_directory, recording_session)
+    observer = _start_observer(watched_directory, recording_session)
 
     try:
         # Write the file directly, no symlinks involved ..
@@ -360,6 +365,54 @@ class GetInvoiceDetails(Service):
         was_deployed = _wait_for_deployment(recording_session, file_path, service_content)
 
         assert was_deployed, f'Expected {file_path} to be deployed, got: {recording_session.deployments}'
+
+    finally:
+        observer.stop()
+        observer.join()
+        shutil.rmtree(watched_directory, ignore_errors=True)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def test_each_write_is_deployed_once() -> 'None':
+    """ A file rewritten immediately after its previous deployment is deployed again, and each of the two writes
+    is deployed exactly once.
+    """
+    first_version = '''
+from zato.server.service import Service
+
+class ShipOrder(Service):
+    name = 'orders.ship'
+
+    def handle(self):
+        self.response.payload = 'shipped-v1'
+'''
+
+    second_version = first_version.replace('shipped-v1', 'shipped-v2')
+
+    watched_directory = tempfile.mkdtemp(prefix='zato_test_each_write_')
+
+    recording_session = _RecordingSession()
+    observer = _start_observer(watched_directory, recording_session, observer_type='inotify')
+
+    try:
+        file_path = os.path.join(watched_directory, 'ship_order.py')
+
+        # The first version is deployed ..
+        _write_file(file_path, first_version)
+        was_deployed = _wait_for_deployment(recording_session, file_path, first_version)
+
+        assert was_deployed, f'Expected {file_path} to be deployed, got: {recording_session.deployments}'
+
+        # .. the second one, written right after it, is deployed as well ..
+        _write_file(file_path, second_version)
+        was_deployed = _wait_for_deployment(recording_session, file_path, second_version)
+
+        assert was_deployed, f'Expected the second version of {file_path} to be deployed, got: {recording_session.deployments}'
+
+        # .. and neither of the writes was deployed more than once.
+        contents = [deployment.content for deployment in recording_session.deployments if deployment.name == file_path]
+        assert contents == [first_version, second_version], contents
 
     finally:
         observer.stop()

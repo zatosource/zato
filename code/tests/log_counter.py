@@ -134,6 +134,10 @@ class ModuleCtx:
     # The weight of the newest run when its times are blended into the history, which the earlier runs share the rest of
     Progress_Weight = 0.5
 
+    # How far the estimate moves toward each milestone after the first test, which keeps the steps that run in parallel,
+    # whose milestones arrive in a different order in each run, from moving the estimate back and forth
+    Anchor_Weight = 0.2
+
     # The part of the tests of the history that a run that ended on its own reaches to count as complete,
     # unless it reaches the last test of the history
     Progress_Complete_Fraction = 0.9
@@ -182,8 +186,8 @@ def is_resumed_run() -> 'bool':
 class Progress:
     """ Estimates how much of a run of the goals of an invocation of make is complete, from the times at which
     the previous runs of the same goals reached the same milestones, and records the milestones of this run
-    for the runs that follow. The estimate is anchored at the last milestone reached, and between two milestones
-    it advances with the time.
+    for the runs that follow. Each milestone reached moves the estimate toward the time at which the history reached it,
+    and between two milestones the estimate advances with the time.
     """
     def __init__(self, invocation_goals:'str', invocation_id:'str', elapsed:'float') -> 'None':
 
@@ -205,10 +209,10 @@ class Progress:
         self.milestones:'dict[str, float]' = {}
         self.seen:'set[str]' = set()
 
-        # Where the history and this run were at the last milestone reached, and the highest percentage given so far,
-        # below which the estimate does not go back
-        self.anchor_history = 0.0
-        self.anchor_elapsed = 0.0
+        # How far the history is ahead of this run, as the milestones reached so far estimate it, whether the first test
+        # reached has set it, and the highest percentage given so far, below which the estimate does not go back
+        self.offset = 0.0
+        self.has_test_anchor = False
         self.percent = 0
 
         # The log counters of one run start one after another or in parallel, so the journals of the previous runs
@@ -297,13 +301,14 @@ class Progress:
                     elapsed = self.blend(known[key], elapsed)
                 blended[key] = elapsed
 
+            # The total of a complete run follows its last blended milestone by the time this run took after its own
+            # last milestone, so that it remains above every milestone, including those of the tests new to the history.
             if has_end and not is_interrupted and self.is_complete(known, milestones):
                 history['milestones'] = blended
-                history['total'] = self.blend(history['total'], end)
+                history['total'] = max(blended.values()) + end - max(milestones.values())
             else:
                 known.update(blended)
-                if blended:
-                    history['total'] = max(history['total'], max(blended.values()))
+                history['total'] = max(history['total'], max(known.values()))
 
         temporary_path = self.history_path + '.' + str(os.getpid())
 
@@ -371,14 +376,22 @@ class Progress:
 # ################################################################################################################################
 
     def reach(self, kind:'str', key:'str', elapsed:'float') -> 'None':
-        """ Records a milestone in the journal and anchors the estimate at it, if the history knows it.
+        """ Records a milestone in the journal and moves the estimate toward it, if the history knows it. The start
+        and the first test anchor the estimate at once, which a run that resumes an earlier one depends on.
         """
         _ = self.journal.write(f'{kind}\t{elapsed:.3f}\t{key}\n')
         self.journal.flush()
 
         if key in self.milestones:
-            self.anchor_history = self.milestones[key]
-            self.anchor_elapsed = elapsed
+            offset = self.milestones[key] - elapsed
+
+            if kind == ModuleCtx.Kind_Milestone and self.has_test_anchor:
+                self.offset += ModuleCtx.Anchor_Weight * (offset - self.offset)
+            else:
+                self.offset = offset
+
+            if kind == ModuleCtx.Kind_Milestone:
+                self.has_test_anchor = True
 
 # ################################################################################################################################
 
@@ -402,7 +415,7 @@ class Progress:
         if not self.has_history:
             return ModuleCtx.Progress_Unknown
 
-        estimate = self.anchor_history + elapsed - self.anchor_elapsed
+        estimate = elapsed + self.offset
         percent = int(estimate * 100 / self.total)
         percent = min(percent, ModuleCtx.Progress_Max)
         percent = max(percent, self.percent)

@@ -8,8 +8,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # The generation of the active server. One server is active at a time and its standby is a stopped container.
 # A server that starts raises the generation in the single row of zato_active and writes a value unique
-# to itself, its owner, in the same statement, and each transaction of the pub/sub database first confirms that
-# the generation and the owner are still those of its server. A transaction that writes locks the row for share,
+# to itself, its owner, in the same statement, and the fence in db_env/fence.py makes each transaction of the Zato
+# database first confirm that the generation and the owner are still those of its server, whichever component
+# of the server the transaction belongs to. A transaction that writes locks the row for share,
 # so raising the generation waits for the writes of the previous server in progress and every write that begins
 # after it finds the row changed. A server that was replaced therefore changes no row, whether it was stopped,
 # frozen or cut off from the network, and also when a failover of the database to a replica without the last raise

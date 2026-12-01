@@ -15,6 +15,7 @@ import os
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from logging import getLogger
+from math import floor
 from shutil import disk_usage
 from time import monotonic
 
@@ -109,6 +110,7 @@ class MinuteReport:
     index: 'int'
     since_start: 'str'
     local_time: 'str'
+    target_rate: 'float'
     publish_rate: 'float'
     pull_rate: 'float'
     push_rate: 'float'
@@ -348,19 +350,49 @@ class Monitor:
         interval_seconds:'float', stalled:'int_set') -> 'None':
         """ Compares the rate of the publications that began outside the stalled seconds with the rate of the traffic.
         """
+        # Each API client waits for its publication before it begins the next one, so a client whose publication began
+        # in an exempt minute cannot publish until that one completes, and the rate is measured from the moment
+        # the last of them completed ..
+        window_start = minute_start
+
+        for started, seconds in counters.publish_seconds:
+            if started < self._exempt_until:
+                window_start = max(window_start, started + seconds)
+
+        # .. over whole periods of the clients, in each of which every client that keeps up begins one publication
+        # whatever its phase, including the clients that a fault released together and that publish in step since.
+        # The window ends early enough for each publication begun in it within the latency limit to complete
+        # in this interval ..
+        period = self.traffic.profile.publisher_count / report.target_rate
+        interval_end = minute_start + interval_seconds
+        period_count = floor((interval_end - self.limits.publish_p99_seconds - window_start) / period)
+
+        if period_count < 1:
+            report.details.append(f'publish rate not checked, the interval of {interval_seconds:.1f}s ' +
+                f'is shorter than one period of {period:.1f}s of the API clients')
+            return
+
+        window_end = window_start + period_count * period
+
+        report.details.append(f'publish rate measured over {window_end - window_start:.1f}s ' +
+            f'from {window_start - minute_start:.1f}s into the interval')
+
+        # .. counting the publications that began in the window and outside the stalled seconds ..
         published = 0
 
         for started, _ in counters.publish_seconds:
-            if get_second(started, minute_start) not in stalled:
-                published += 1
+            if window_start <= started < window_end:
+                if get_second(started, minute_start) not in stalled:
+                    published += 1
 
-        # Only the stalled seconds of this interval shorten it, not those of the publications still in flight
-        # from the previous one ..
-        kept_seconds = interval_seconds
+        # .. and only the part of the stalled seconds within the window shortens it ..
+        kept_seconds = window_end - window_start
 
         for second in stalled:
-            if second >= 0:
-                kept_seconds -= 1
+            second_start = minute_start + second
+            overlap = min(second_start + 1, window_end) - max(second_start, window_start)
+            if overlap > 0:
+                kept_seconds -= overlap
 
         # .. and an interval shorter than its stalls has no rate of its own to check.
         if kept_seconds < _min_final_interval_seconds:
@@ -369,7 +401,7 @@ class Monitor:
             return
 
         rate = published / kept_seconds
-        min_rate = self.traffic.rate * self.limits.min_rate_ratio
+        min_rate = report.target_rate * self.limits.min_rate_ratio
 
         if rate < min_rate:
             report.failures.append(f'publish rate {rate:.1f}/s below {min_rate:.1f}/s, ' +
@@ -387,9 +419,17 @@ class Monitor:
         # within a budget of the configured interval, which the last and shorter interval of a run has as well ..
         stalled:'int_set' = set()
 
+        # The publications begun in an exempt minute are excluded from every check, so they do not use up the budget either.
         if not report.is_exempt:
             max_stalled = int(self.interval_seconds * limits.max_stalled_share)
-            stalled = find_stalled_seconds(counters.publish_seconds, minute_start, int(interval_seconds),
+            checked_publish:'latency_list' = []
+
+            for sample in counters.publish_seconds:
+                started, _ = sample
+                if started >= self._exempt_until:
+                    checked_publish.append(sample)
+
+            stalled = find_stalled_seconds(checked_publish, minute_start, int(interval_seconds),
                 limits.publish_p99_seconds, self.checks_rate, max_stalled)
             report.stalled_seconds = len(stalled)
 
@@ -468,8 +508,10 @@ class Monitor:
 
         self._max_drive_flush = 0.0
 
-        # The marks of the minute move to its report before the server is read, because a server that a fault
-        # delays also delays the read, and the marks that the suite sets in the meantime belong to the next minute ..
+        # The marks and the target rate of the minute move to its report before the server is read, because a server
+        # that a fault delays also delays the read, and the marks and rates that the suite sets in the meantime
+        # belong to the next minute ..
+        report.target_rate = self.traffic.rate
         report.is_exempt = self.is_minute_exempt
         report.allows_errors = self.allows_errors
         self.is_minute_exempt = False
