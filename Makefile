@@ -502,25 +502,45 @@ unify:
 ruff:
 	$(RUFF) check $(CURDIR)/code
 
+# The ruff rules that cover the implicit string concatenation checks of type checkers, which ty has no rule for
+Zato_Ty_Ruff_Rules := ISC001,ISC002
+
+# Every Python path with configured type checks
+Zato_Ty_Paths := \
+	zato-common/src/zato/hl7v2/ \
+	zato-common/src/zato/common/hl7/fhir/fields.py \
+	zato-common/src/zato/common/pubsub/outgoing.py \
+	zato-common/src/zato/common/pubsub/sql/ \
+	zato-common/src/zato/common/test/config_pubsub_outgoing.py \
+	zato-common/src/zato/common/test/rabbitmq_.py \
+	zato-server/src/zato/server/connection/outgoing_delivery/ \
+	zato-server/src/zato/server/base/config_manager/outgoing_queues.py \
+	zato-server/src/zato/server/generic/api/outconn_hl7_fhir.py \
+	zato-server/src/zato/server/service/internal/pubsub/outgoing.py \
+	tests/python/
+
+# Every first-party Python tree
+Zato_Ty_All_Paths := \
+	zato-cli/src \
+	zato-client/src \
+	zato-common/src \
+	zato-distlock/src \
+	zato-openapi/src \
+	zato-server/src \
+	zato-testing/src \
+	zato-web-admin/src \
+	util/ \
+	tests/python/
+
 ty:
 	@echo "Running every configured Python type check from $(CURDIR)/code"
-	cd $(CURDIR)/code && $(TY) check \
-		zato-common/src/zato/hl7v2/ \
-		zato-common/src/zato/common/hl7/fhir/fields.py \
-		zato-common/src/zato/common/pubsub/outgoing.py \
-		zato-common/src/zato/common/pubsub/sql/ \
-		zato-common/src/zato/common/test/config_pubsub_outgoing.py \
-		zato-common/src/zato/common/test/rabbitmq_.py \
-		zato-server/src/zato/server/connection/outgoing_delivery/ \
-		zato-server/src/zato/server/base/config_manager/outgoing_queues.py \
-		zato-server/src/zato/server/generic/api/outconn_hl7_fhir.py \
-		zato-server/src/zato/server/service/internal/pubsub/outgoing.py \
-		tests/python/
+	cd $(CURDIR)/code && $(TY) check $(Zato_Ty_Paths)
+	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_Paths)
 
-# Every first-party Python tree is listed in src.include of code/ty.toml
 ty-all:
 	@echo "Running Python type checks on every first-party tree from $(CURDIR)/code"
-	cd $(CURDIR)/code && $(TY) check
+	cd $(CURDIR)/code && $(TY) check $(Zato_Ty_All_Paths)
+	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_All_Paths)
 
 test-lint: ## Static analysis only - nothing of the product is executed. The first stage of test-all.
 	$(Zato_Log_Reset)
