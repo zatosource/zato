@@ -4,7 +4,7 @@
 	server-install ipc-install scheduler-install ha-node-install io-install common-core-install pg-wire-install queue-bridge-install \
 	health-install health-build health-clean \
 	ruff ty ty-all test-lint test-static test-static-python test-static-rust test-static-js \
-	qa-reqs-install rust-lint-tools-install unify \
+	qa-reqs-install rust-lint-tools-install ty-install unify \
 	analytics update cron-update update-on-prem-gateway stop-server restart-server restart-server-with-scheduler \
 	stop-dashboard restart-dashboard scheduler queue-bridge on-prem-gateway on-prem-gateway-hub file-listener sftp api-portal api-portal-demo api-portal-tutorial b2b-portal mcp-demo \
 	help install-deps install-fhir-converter \
@@ -123,6 +123,13 @@ include $(CURDIR)/code/tests/check.mk
 
 Zato_Health := $(Zato_Health_Root)
 Zato_Libs   := $(CURDIR)/code/zato-libs
+
+# ----------------------------------------------------------------------------
+# Zato_Ty_Root - the ty source tree whose binary replaces the ty of qa-requirements.txt.
+# Needed by qa-reqs-install and ty-install only.
+# ----------------------------------------------------------------------------
+
+Zato_Ty := $(Zato_Ty_Root)
 
 # The port of the HTTP query API of the queue bridge, which the bridge and every server require
 export Zato_Queue_Bridge_Port ?= 35111
@@ -482,8 +489,14 @@ qa-reqs-install: rust-lint-tools-install
 # The runtime pins come last so anything the QA install had to move is put back
 	$(CURDIR)/code/support-linux/bin/uv pip install --python $(ZATO_PY) -r $(CURDIR)/code/requirements.txt
 	cp -r $(CURDIR)/code/patches/. $(SITE_PACKAGES)/
+	$(MAKE) ty-install
 	$(ZATO_PY) -m playwright install chromium
 	sudo snap install k6
+
+ty-install: ## Build ty from Zato_Ty_Root and install it over the ty of qa-requirements.txt.
+	@if [ -z "$(Zato_Ty)" ]; then echo "ERROR: Zato_Ty_Root is not set"; exit 1; fi
+	$(LOAD_CARGO_ENV) && cd $(Zato_Ty)/ruff && cargo build --release --target-dir $(Zato_Ty)/ruff/target -p ty --bin ty
+	install -m 755 $(Zato_Ty)/ruff/target/release/ty $(TY)
 
 rust-lint-tools-install: ## Install the cargo subcommands the Rust lint pipeline needs - dylint, deny, vet and geiger.
 	$(LOAD_CARGO_ENV) && cargo install cargo-deny cargo-vet
@@ -534,12 +547,12 @@ Zato_Ty_All_Paths := \
 
 ty:
 	@echo "Running every configured Python type check from $(CURDIR)/code"
-	cd $(CURDIR)/code && $(TY) check $(Zato_Ty_Paths)
+	cd $(CURDIR)/code && env -u PYTHONPATH $(TY) check $(Zato_Ty_Paths)
 	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_Paths)
 
 ty-all:
 	@echo "Running Python type checks on every first-party tree from $(CURDIR)/code"
-	cd $(CURDIR)/code && $(TY) check $(Zato_Ty_All_Paths)
+	cd $(CURDIR)/code && env -u PYTHONPATH $(TY) check $(Zato_Ty_All_Paths)
 	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_All_Paths)
 
 test-lint: ## Static analysis only - nothing of the product is executed. The first stage of test-all.
