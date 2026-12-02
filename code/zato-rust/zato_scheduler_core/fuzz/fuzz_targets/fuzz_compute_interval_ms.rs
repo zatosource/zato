@@ -1,7 +1,7 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use zato_scheduler_core::job::RunningJob;
-use zato_server_core::model::SchedulerJob;
+use zato_scheduler_core::model::SchedulerJob;
 
 fuzz_target!(|data: &[u8]| {
     if data.len() < 20 {
@@ -13,7 +13,7 @@ fuzz_target!(|data: &[u8]| {
     };
 
     let job = SchedulerJob {
-        id: "fuzz".into(),
+        id: 1,
         name: "fuzz".into(),
         is_active: true,
         service: "svc".into(),
@@ -29,6 +29,10 @@ fuzz_target!(|data: &[u8]| {
         jitter_ms: None,
         timezone: None,
         max_execution_time_ms: None,
+        on_success_service: None,
+        on_success_job: None,
+        on_error_service: None,
+        on_error_job: None,
     };
 
     let _ = RunningJob::compute_interval_ms(&job);

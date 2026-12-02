@@ -2,16 +2,16 @@
 use libfuzzer_sys::fuzz_target;
 use zato_scheduler_core::job::RunningJob;
 use zato_scheduler_core::scheduler::SchedulerState;
-use zato_server_core::model::SchedulerJob;
+use zato_scheduler_core::model::SchedulerJob;
 
-fn make_job_from_bytes(data: &[u8], id: &str) -> SchedulerJob {
+fn make_job_from_bytes(data: &[u8], id: i64) -> SchedulerJob {
     let get_byte = |i: usize| -> u8 { *data.get(i).unwrap_or(&0) };
     let is_active = get_byte(0) % 2 == 0;
     let job_type = if get_byte(1) % 2 == 0 { "interval_based" } else { "one_time" };
     let minutes = u32::from(get_byte(2) % 60) + 1;
 
     SchedulerJob {
-        id: id.into(),
+        id,
         name: format!("fuzz-{id}"),
         is_active,
         service: "svc".into(),
@@ -27,6 +27,10 @@ fn make_job_from_bytes(data: &[u8], id: &str) -> SchedulerJob {
         jitter_ms: None,
         timezone: None,
         max_execution_time_ms: None,
+        on_success_service: None,
+        on_success_job: None,
+        on_error_service: None,
+        on_error_job: None,
     }
 }
 
@@ -38,7 +42,7 @@ fuzz_target!(|data: &[u8]| {
     let mut state = SchedulerState::new();
 
     let mut offset = 0;
-    let mut job_counter = 0u32;
+    let mut job_counter = 0i64;
 
     while offset + 4 <= data.len() {
         let op = data[offset] % 3;
@@ -46,21 +50,20 @@ fuzz_target!(|data: &[u8]| {
 
         match op {
             0 => {
-                let id = format!("j{job_counter}");
+                let id = job_counter;
                 job_counter += 1;
                 let chunk = &data[offset..data.len().min(offset + 3)];
-                let sj = make_job_from_bytes(chunk, &id);
+                let sj = make_job_from_bytes(chunk, id);
                 let running_job = RunningJob::from_scheduler_job(&sj);
                 state.jobs.insert(id, running_job);
                 offset += 3;
             }
             1 => {
                 if job_counter > 0 {
-                    let idx = u32::from(data.get(offset).copied().unwrap_or(0)) % job_counter;
-                    let id = format!("j{idx}");
+                    let id = i64::from(data.get(offset).copied().unwrap_or(0)) % job_counter;
                     offset += 1;
                     let chunk = &data[offset..data.len().min(offset + 3)];
-                    let sj = make_job_from_bytes(chunk, &id);
+                    let sj = make_job_from_bytes(chunk, id);
                     if let Some(existing) = state.jobs.get_mut(&id) {
                         existing.update_from_job(&sj);
                     }
@@ -69,8 +72,7 @@ fuzz_target!(|data: &[u8]| {
             }
             _ => {
                 if job_counter > 0 {
-                    let idx = u32::from(data.get(offset).copied().unwrap_or(0)) % job_counter;
-                    let id = format!("j{idx}");
+                    let id = i64::from(data.get(offset).copied().unwrap_or(0)) % job_counter;
                     state.jobs.remove(&id);
                     offset += 1;
                 }
