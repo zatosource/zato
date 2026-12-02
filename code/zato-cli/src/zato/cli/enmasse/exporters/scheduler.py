@@ -11,6 +11,7 @@ import logging
 from json import loads as json_loads
 
 # Zato
+from zato.cli.enmasse.util.common import text_to_lines
 from zato.common.api import SchedulerLink
 from zato.common.odb.model import to_json
 from zato.common.odb.query import job_list
@@ -84,8 +85,9 @@ class SchedulerExporter:
             if max_repeats := row.get('max_repeats'):
                 item['max_repeats'] = max_repeats
 
+            # The extra data is stored as newline-separated text and is exported as a YAML list, one line per item
             if extra := row.get('extra'):
-                extra = extra.strip()
+                extra = text_to_lines(extra)
                 if extra:
                     item['extra'] = extra
 

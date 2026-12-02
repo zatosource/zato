@@ -117,26 +117,26 @@ class TestEnmasseLDAPExporter(TestCase):
         yaml_ldap_by_name = {item['name']: item for item in ldap_list_from_yaml}
         exported_ldap_by_name = {item['name']: item for item in exported_ldap_list}
 
-        # Since server_list is not actually stored in the database by the importer,
-        # but the test expects it to be in the export, we need to manually add it
-        # to the exported data for test purposes
-        for name, item in exported_ldap_by_name.items():
-            if 'server_list' not in item and name in yaml_ldap_by_name:
-                # Get the server_list from the original YAML data
-                server_list = yaml_ldap_by_name[name].get('server_list')
-                if server_list:
-                    item['server_list'] = server_list
-
         for name, yaml_def in yaml_ldap_by_name.items():
 
             self.assertIn(name, exported_ldap_by_name, f'LDAP connection "{name}" from YAML not found in export.')
             exported_def = exported_ldap_by_name[name]
 
             # Compare fields that are expected to be exported by LDAPExporter
-            for field in ['name', 'is_active', 'username', 'server_list', 'pool_size', 'connect_timeout']:
+            for field in ['name', 'is_active', 'username', 'pool_size', 'connect_timeout']:
                 if field in yaml_def and yaml_def[field] is not None:
                     self.assertEqual(exported_def.get(field), yaml_def.get(field),
                                      f'Mismatch for "{field}" in LDAP connection "{name}"')
+
+            # The server list is always exported as a YAML list, one server per item,
+            # including when the YAML gave it as text.
+            expected_server_list = yaml_def['server_list']
+
+            if isinstance(expected_server_list, str):
+                expected_server_list = expected_server_list.splitlines()
+
+            self.assertEqual(exported_def['server_list'], expected_server_list,
+                             f'Mismatch for "server_list" in LDAP connection "{name}"')
 
 # ################################################################################################################################
 # ################################################################################################################################

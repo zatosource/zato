@@ -12,6 +12,7 @@ from uuid import uuid4
 
 # Zato
 from zato.cli.enmasse.util import preprocess_item
+from zato.cli.enmasse.util.common import Bearer_Token_Text_List_Keys, lines_to_text
 from zato.cli.enmasse.util.secrets import Auto_Password_Prefix, decrypt_secret, encrypt_kept_opaque_secrets, \
     encrypt_opaque_secrets, encrypt_secret, ensure_encrypted, is_encrypted, is_usable_secret, load_opaque, secret_needs_update
 from zato.common.api import GENERIC, OAuth as COMMON_OAUTH
@@ -203,6 +204,11 @@ class SecurityImporter:
 
         for item in yaml_defs:
             item = preprocess_item(item)
+
+            # Fields given as YAML lists are stored as the newline-separated text that the Dashboard saves
+            for key in Bearer_Token_Text_List_Keys:
+                if value := item.get(key):
+                    item[key] = lines_to_text(value)
 
             if 'auth_endpoint' in item:
                 logger.debug('Renaming auth_endpoint to auth_server_url')

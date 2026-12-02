@@ -50,6 +50,8 @@ class MongoDBImporter(GenericConnectionImporter):
     connection_secret_keys = ['password', 'secret']
     connection_required_attrs = ['name', 'server_list']
 
+    text_list_keys = ('server_list',)
+
 # ################################################################################################################################
 
     def update_definition(self, connection_def:'anydict', session:'SASession') -> 'any_':

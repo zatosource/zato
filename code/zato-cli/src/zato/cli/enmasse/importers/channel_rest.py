@@ -14,6 +14,7 @@ import logging
 from zato.cli.enmasse.util import Channel_Delivery_Fields, channel_delivery_needs_update, prepare_channel_delivery_fields, \
     preprocess_item, security_needs_update, take_channel_delivery_attrs
 from zato.cli.enmasse.util.alerts import alerts_need_update, take_alert_attrs
+from zato.cli.enmasse.util.common import lines_to_text
 from zato.common.alerting.object_config import Alerts_Key, alert_type_channels
 from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.odb.model import HTTPSOAP, Service, to_json
@@ -211,7 +212,7 @@ class ChannelImporter:
         """ Check if gateway_service_list needs update.
         """
         yaml_list = item.get('gateway_service_list', [])
-        yaml_value = '\n'.join(yaml_list) if yaml_list else ''
+        yaml_value = lines_to_text(yaml_list) if yaml_list else ''
 
         db_value = ''
         try:
@@ -477,7 +478,7 @@ class ChannelImporter:
 
         # Handle gateway_service_list
         if gateway_service_list := channel_def.get('gateway_service_list'):
-            opaque_attrs['gateway_service_list'] = '\n'.join(gateway_service_list)
+            opaque_attrs['gateway_service_list'] = lines_to_text(gateway_service_list)
 
         # Handle rate limiting
         if rate_limiting := channel_def.get('rate_limiting'):
@@ -581,7 +582,7 @@ class ChannelImporter:
 
         # Handle gateway_service_list
         if gateway_service_list := channel_def.get('gateway_service_list'):
-            opaque_attrs['gateway_service_list'] = '\n'.join(gateway_service_list)
+            opaque_attrs['gateway_service_list'] = lines_to_text(gateway_service_list)
 
         # Handle rate limiting
         if rate_limiting := channel_def.get('rate_limiting'):

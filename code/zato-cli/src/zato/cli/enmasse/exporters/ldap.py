@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
+from zato.cli.enmasse.util.common import text_to_lines
 from zato.common.api import GENERIC
 from zato.common.odb.model import to_json
 from zato.common.odb.query.generic import connection_list
@@ -88,11 +89,13 @@ class LDAPExporter:
             if auth_type := row.get('auth_type'):
                 item['auth_type'] = auth_type
 
+            # The servers are stored as the newline-separated text that the Dashboard saves
+            # and are exported as a YAML list, one server per item.
             if (address := row.get('address')) and address.strip():
-                item['server_list'] = address
+                item['server_list'] = text_to_lines(address)
 
             elif server_list := row.get('server_list'):
-                item['server_list'] = server_list
+                item['server_list'] = text_to_lines(server_list)
 
             if (pool_size := row.get('pool_size')) and pool_size != 1:
                 item['pool_size'] = pool_size

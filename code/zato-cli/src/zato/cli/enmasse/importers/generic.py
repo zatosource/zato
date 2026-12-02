@@ -12,6 +12,7 @@ import logging
 # Zato
 from zato.cli.enmasse.util import preprocess_item
 from zato.cli.enmasse.util.alerts import flatten_alerts
+from zato.cli.enmasse.util.common import lines_to_text
 from zato.cli.enmasse.util.invocation import sync_health_check_job
 from zato.cli.enmasse.util.secrets import Common_Secret_Keys, encrypt_opaque_secrets, encrypt_secret, ensure_encrypted, \
     is_secret_to_write, load_opaque, redact_secrets
@@ -40,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 class GenericConnectionImporter:
 
-    connection_type = None
+    connection_type:'str' = ''
     connection_defaults = {}
     connection_extra_field_defaults = {}
     connection_secret_keys = ['password', 'secret', 'api_token']
@@ -49,6 +50,9 @@ class GenericConnectionImporter:
     # The secrets a wrapper of this type reads from the opaque attributes rather than from the secret column -
     # they are stored encrypted in the opaque attributes and never in the column.
     opaque_secret_keys:'strtuple' = ()
+
+    # The fields that YAML files give as lists or as text and that are stored as the newline-separated text the Dashboard saves
+    text_list_keys:'strtuple' = ()
 
     # File transfer connections have a list of schedules, each with a linked scheduler job
     supports_schedules = False
@@ -200,6 +204,15 @@ class GenericConnectionImporter:
 
 # ################################################################################################################################
 
+    def _join_text_list_keys(self, connection_def:'anydict') -> 'None':
+        """ Turns each field of the definition that YAML gives as a list into the newline-separated text it is stored as.
+        """
+        for key in self.text_list_keys:
+            if value := connection_def.get(key):
+                connection_def[key] = lines_to_text(value)
+
+# ################################################################################################################################
+
     def _get_column_secret_keys(self, opaque_secret_keys:'strtuple') -> 'strtuple':
         """ Returns the names whose value belongs in the secret column and must therefore never reach the opaque attributes.
         """
@@ -217,6 +230,9 @@ class GenericConnectionImporter:
 # ################################################################################################################################
 
     def create_definition(self, connection_def:'anydict', session:'SASession') -> 'any_':
+
+        # Fields given as YAML lists are stored as the newline-separated text that the Dashboard saves
+        self._join_text_list_keys(connection_def)
 
         # The alerts mapping becomes flat alert_ attributes, over the defaults,
         # which is the shape the opaque attributes store them in.
@@ -278,6 +294,9 @@ class GenericConnectionImporter:
 # ################################################################################################################################
 
     def update_definition(self, connection_def:'anydict', session:'SASession') -> 'any_':
+
+        # Fields given as YAML lists are stored as the newline-separated text that the Dashboard saves
+        self._join_text_list_keys(connection_def)
 
         # The alerts mapping becomes flat alert_ attributes, over the defaults, the same way
         # a new connection gets them, so that the YAML is the source of truth on every run.

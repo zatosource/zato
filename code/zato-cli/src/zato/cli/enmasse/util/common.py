@@ -23,7 +23,7 @@ if 0:
     from sqlalchemy.orm.session import Session as SASession
     from zato.cli.enmasse.importer import EnmasseYAMLImporter
     from zato.common.odb.model import HTTPSOAP
-    from zato.common.typing_ import any_, anydict, strdict
+    from zato.common.typing_ import any_, anydict, anylist, strdict, strlist
 
     # Add dummy assignments to satisfy type checkers
     SASession = SASession
@@ -69,6 +69,9 @@ for _type_name, _engine_name in SQL_TYPE_MAP.items():
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+# The fields of a bearer token definition that YAML files give as lists and the Dashboard saves as newline-separated text.
+Bearer_Token_Text_List_Keys = ('claims', 'extra_fields')
 
 # What a top-level key that has been renamed is called now, keyed by the name it used to go by.
 Renamed_Keys = {
@@ -135,6 +138,38 @@ def get_non_default_response_cache(stored:'anydict') -> 'anydict':
             elif is_ttl_unit_needed:
                 out[field_name] = value
 
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def text_to_lines(value:'str | anylist') -> 'strlist':
+    """ Returns the non-blank lines of a value stored either as the newline-separated text that the Dashboard saves
+    or as a list, each line without surrounding whitespace.
+    """
+
+    # Text is split into its lines first ..
+    if isinstance(value, str):
+        value = value.splitlines()
+
+    # .. and each line is kept without surrounding whitespace, unless it is blank.
+    out:'strlist' = []
+
+    for line in value:
+        line = line.strip()
+        if line:
+            out.append(line)
+
+    return out
+
+# ################################################################################################################################
+
+def lines_to_text(value:'str | anylist') -> 'str':
+    """ Returns the newline-separated text that the Dashboard saves, out of a YAML value given either as a list or as text.
+    """
+    lines = text_to_lines(value)
+
+    out = '\n'.join(lines)
     return out
 
 # ################################################################################################################################

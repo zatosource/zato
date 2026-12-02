@@ -11,6 +11,7 @@ import logging
 
 # Zato
 from zato.cli.enmasse.util import get_engine_from_type, preprocess_item, SQL_Default_Pool_Size
+from zato.cli.enmasse.util.common import lines_to_text
 from zato.cli.enmasse.util.secrets import encrypt_secret, ensure_encrypted, is_usable_secret, redact_secrets
 from zato.common.crypto.api import CryptoManager
 from zato.common.odb.model import SQLConnectionPool, to_json
@@ -130,9 +131,9 @@ class SQLImporter:
         out.username  = sql_definition['username']
         out.pool_size = sql_definition.get('pool_size', SQL_Default_Pool_Size)
 
-        # .. the 'extra' options are a YAML list, joined into the newline-separated string the column stores ..
+        # .. the 'extra' options are a YAML list or text, stored as the newline-separated string the column expects ..
         if extra := sql_definition.get('extra'):
-            out.extra = '\n'.join(extra)
+            out.extra = lines_to_text(extra)
         else:
             out.extra = _empty_extra
 
@@ -203,9 +204,9 @@ class SQLImporter:
         else:
             out.password = ensure_encrypted(session, out.password)
 
-        # .. the 'extra' options are a YAML list, joined into the newline-separated string the column stores ..
+        # .. the 'extra' options are a YAML list or text, stored as the newline-separated string the column expects ..
         if 'extra' in sql_definition:
-            out.extra = '\n'.join(sql_definition['extra'])
+            out.extra = lines_to_text(sql_definition['extra'])
 
         # .. payloads leave with the audit export only if the YAML definition says so ..
         sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)

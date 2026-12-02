@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
+from zato.cli.enmasse.util.common import Bearer_Token_Text_List_Keys, text_to_lines
 from zato.common.api import OAuth, Quota_Tiers
 from zato.common.json_internal import loads
 from zato.common.odb.model import to_json
@@ -189,6 +190,12 @@ class SecurityExporter:
             if not is_static:
                 if 'auth_endpoint' not in oauth:
                     logger.warning('Dynamic bearer token %s is missing auth_endpoint', name)
+
+            # Fields stored as the newline-separated text that the Dashboard saves are exported as YAML lists
+            for key in Bearer_Token_Text_List_Keys:
+                if value := oauth.pop(key, None):
+                    if lines := text_to_lines(value):
+                        oauth[key] = lines
 
             # Quota tiers are stored by id but exported by name
             self._resolve_quota_tier(oauth)
