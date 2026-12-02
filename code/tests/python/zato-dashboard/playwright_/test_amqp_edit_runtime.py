@@ -22,7 +22,7 @@ from zato.common.test.rabbitmq_ import drain_queue, get_queue_depth, publish_to_
 from zato.common.util.tcp import get_free_port
 
 # The broker fixture is resolved by pytest through this import
-from amqp_fixtures import rabbitmq_broker # noqa: F401 # pyright: ignore[reportUnusedImport]
+from amqp_fixtures import rabbitmq_broker # noqa: F401
 
 # Restarts the test server in place so the runtime is rebuilt from the ODB alone
 from server_restart import restart_server

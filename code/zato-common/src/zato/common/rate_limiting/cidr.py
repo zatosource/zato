@@ -36,7 +36,7 @@ class CIDREntry:
     key:     'str'
 
     @classmethod
-    def from_string(class_:'type[CIDREntry]', value:'str') -> 'CIDREntry': # pyright: ignore[reportSelfClsParameterName]
+    def from_string(class_:'type[CIDREntry]', value:'str') -> 'CIDREntry':
         """ Parses a CIDR string and builds an entry with the normalised network and its string key.
         """
         network = parse_cidr(value)
@@ -67,7 +67,7 @@ class CIDRRule:
 
     @classmethod
     def from_parts(
-        class_:'type[CIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[CIDRRule]',
         cidr_list:'list[str]',
         token_bucket_config:'TokenBucketConfig',
         fixed_window_config:'FixedWindowConfig',
@@ -123,7 +123,7 @@ class SlottedCIDRRule:
 
     @classmethod
     def from_parts(
-        class_:'type[SlottedCIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[SlottedCIDRRule]',
         cidr_list:'strlist',
         time_range:'time_range_list',
         ) -> 'SlottedCIDRRule':
@@ -155,7 +155,7 @@ class SlottedCIDRRule:
 
     @classmethod
     def from_dict(
-        class_:'type[SlottedCIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[SlottedCIDRRule]',
         data:'stranydict',
         ) -> 'SlottedCIDRRule':
         """ Builds a SlottedCIDRRule from a dict as received from other layers.

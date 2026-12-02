@@ -461,7 +461,7 @@ def start_server_process(
     # .. stream server stdout in a background thread ..
     def _stream_server_output() -> 'None':
         stdout = state.server_process.stdout # type: ignore[union-attr]
-        readline = stdout.readline # pyright: ignore[reportOptionalMemberAccess]
+        readline = stdout.readline # ty: ignore[missing-union-attribute]
 
         # Whether the current line belongs to a dump of the stacks
         is_stacks = False

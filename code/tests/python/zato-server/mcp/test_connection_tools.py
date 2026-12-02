@@ -139,7 +139,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools = registry.get_tools()
@@ -163,7 +163,7 @@ class ConnectionToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         config_manager = StubConfigManager()
 
-        registry = ToolRegistry(store, [], {'rest': ['nonexistent']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': ['nonexistent']}, config_manager) # ty: ignore[invalid-argument-type]
 
         with self.assertRaises(Exception):
             registry.rebuild()
@@ -181,7 +181,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, ['crm.get-customer'], {'rest': ['billing']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer'], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         names = []
@@ -202,7 +202,7 @@ class ConnectionToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         config_manager = StubConfigManager()
 
-        registry = ToolRegistry(store, [], {'rest': [], 'sql': []}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': [], 'sql': []}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         self.assertEqual(len(registry.get_tools()), 0)
@@ -220,7 +220,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         out = registry.get_tool_schema('rest.billing')
@@ -244,7 +244,7 @@ class ConnectionToolAllowCheck(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         self.assertTrue(registry.is_tool_allowed('rest.billing'))
@@ -260,7 +260,7 @@ class ConnectionToolAllowCheck(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         self.assertFalse(registry.is_tool_allowed('rest.other'))

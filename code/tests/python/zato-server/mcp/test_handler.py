@@ -115,7 +115,7 @@ def _make_handler(
     safeguard_config = build_safeguard_config({})
     token_cap_config = build_token_cap_config({})
 
-    out = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), # pyright: ignore[reportArgumentType]
+    out = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), # ty: ignore[invalid-argument-type]
         _test_public_name, invoke_timeout=invoke_timeout)
     return out
 

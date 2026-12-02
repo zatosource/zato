@@ -29,7 +29,7 @@ _delivery_poll_interval = 0.5
 class TestPublishToService(unittest.TestCase):
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.client = ZatoClient(TestConfig.base_url, TestConfig.password)
 
 # ################################################################################################################################

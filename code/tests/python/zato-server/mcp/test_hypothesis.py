@@ -85,7 +85,7 @@ def _make_handler(allowed_tools:'any_' = None) -> 'any_':
     safeguard_config = build_safeguard_config({})
     token_cap_config = build_token_cap_config({})
 
-    handler = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name) # pyright: ignore[reportArgumentType]
+    handler = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name) # ty: ignore[invalid-argument-type]
     return handler
 
 # ################################################################################################################################
@@ -336,7 +336,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({})
-        registry = ToolRegistry(store, [service_name]) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [service_name]) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -351,7 +351,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({})
-        registry = ToolRegistry(store, []) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, []) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -366,7 +366,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({service_name: _MockServiceClass(service_name)})
-        registry = ToolRegistry(store, [service_name]) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, [service_name]) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -392,7 +392,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools = registry.get_tools()
@@ -411,7 +411,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         for tool in registry.get_tools():
@@ -432,7 +432,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tool_names = set()
@@ -456,7 +456,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         for tool in registry.get_tools():

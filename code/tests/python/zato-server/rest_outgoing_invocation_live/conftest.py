@@ -196,9 +196,9 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     repo_location = os.path.join(server_directory, 'config', 'repo')
 
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # pyright: ignore[reportIndexIssue, reportCallIssue, reportArgumentType]
-    config['main']['bind'] = f'127.0.0.1:{port}' # pyright: ignore[reportIndexIssue, reportCallIssue, reportArgumentType]
-    update_config_file(config, repo_location, 'server.conf') # pyright: ignore[reportArgumentType]
+    config['main']['port'] = str(port) # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    config['main']['bind'] = f'127.0.0.1:{port}' # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     # .. the invocation service deploys from pickup during boot ..
     pickup_directory = os.path.join(server_directory, 'pickup', 'incoming', 'services')

@@ -68,7 +68,7 @@ class TestIsActiveRouting(TestCase):
         result = router.match(_adt_a01_msh)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.channel_name, 'active-channel') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.channel_name, 'active-channel') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -116,7 +116,7 @@ class TestIsActiveRouting(TestCase):
         result = router.match(_adt_a01_msh)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.channel_name, 'toggle-on-channel') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.channel_name, 'toggle-on-channel') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -141,7 +141,7 @@ class TestIsDefaultRouting(TestCase):
         result = router.match(_unknown_msh)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.channel_name, 'default-channel') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.channel_name, 'default-channel') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -197,7 +197,7 @@ class TestIsDefaultRouting(TestCase):
         result = router.match(_unknown_msh)
 
         self.assertIsNotNone(result)
-        self.assertEqual(result.channel_name, 'toggle-default-channel') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.channel_name, 'toggle-default-channel') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 

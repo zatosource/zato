@@ -81,7 +81,7 @@ class ToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -105,7 +105,7 @@ class ToolRegistryBuild(TestCase):
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -130,7 +130,7 @@ class ToolRegistryBuild(TestCase):
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # ty: ignore[invalid-argument-type]
 
         # Nothing built yet means nothing exposed
         self.assertEqual(registry.get_tool_count(), 0)
@@ -149,7 +149,7 @@ class ToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         store.add_service('my.service', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['my.service']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['my.service']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -166,7 +166,7 @@ class ToolRegistryBuild(TestCase):
         store.add_service('zato.server.info', _ServiceWithDoc)
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['zato.server.info', 'crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['zato.server.info', 'crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -185,7 +185,7 @@ class ToolRegistryBuild(TestCase):
         store.add_service('pub.zato.pubsub.publish', _ServiceWithDoc)
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['pub.zato.pubsub.publish', 'crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['pub.zato.pubsub.publish', 'crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -203,7 +203,7 @@ class ToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'nonexistent.service']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'nonexistent.service']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -221,7 +221,7 @@ class ToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, []) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, []) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -237,7 +237,7 @@ class ToolRegistryBuild(TestCase):
         store.add_service('zato.ping', _ServiceWithDoc)
         store.add_service('zato.server.info', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['zato.ping', 'zato.server.info']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['zato.ping', 'zato.server.info']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -259,7 +259,7 @@ class ToolRegistryCache(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
 
         # Not built until rebuild() is called explicitly
         self.assertEqual(len(registry._cached_tools), 0)
@@ -276,7 +276,7 @@ class ToolRegistryCache(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools_1 = registry.get_tools()
@@ -294,7 +294,7 @@ class ToolRegistryCache(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools_before = registry.get_tools()
 
@@ -320,7 +320,7 @@ class ToolRegistryCache(TestCase):
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
         tools_before = registry.get_tools()
 
@@ -355,7 +355,7 @@ class ToolRegistryPagination(TestCase):
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page()
@@ -371,7 +371,7 @@ class ToolRegistryPagination(TestCase):
 
         store = _MockServiceStore()
 
-        registry = ToolRegistry(store, []) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, []) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page()
@@ -388,7 +388,7 @@ class ToolRegistryPagination(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools_no_cursor, _ = registry.get_tools_page()
@@ -414,7 +414,7 @@ class ToolRegistryPagination(TestCase):
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         # First page
@@ -439,7 +439,7 @@ class ToolRegistryPagination(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page(_cursor(registry, 999))
@@ -464,7 +464,7 @@ class ToolRegistryPagination(TestCase):
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         # Walk through all pages
@@ -495,7 +495,7 @@ class ToolRegistryAllowlistCheck(TestCase):
 
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         self.assertTrue(registry.is_tool_allowed('crm.get-customer'))
@@ -508,7 +508,7 @@ class ToolRegistryAllowlistCheck(TestCase):
         """
 
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         self.assertFalse(registry.is_tool_allowed('crm.get-customer'))
@@ -520,7 +520,7 @@ class ToolRegistryAllowlistCheck(TestCase):
         """
 
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
 
         self.assertFalse(registry.is_tool_allowed('billing.create-invoice'))
 
@@ -531,7 +531,7 @@ class ToolRegistryAllowlistCheck(TestCase):
         """
 
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['zato.server.info']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['zato.server.info']) # ty: ignore[invalid-argument-type]
 
         self.assertFalse(registry.is_tool_allowed('zato.server.info'))
 
@@ -542,7 +542,7 @@ class ToolRegistryAllowlistCheck(TestCase):
         """
 
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['zato.ping']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['zato.ping']) # ty: ignore[invalid-argument-type]
 
         self.assertFalse(registry.is_tool_allowed('zato.ping'))
 
@@ -562,7 +562,7 @@ class RegistryCursorGuard(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools_negative, cursor_negative = registry.get_tools_page(_cursor(registry, -5))
@@ -581,7 +581,7 @@ class RegistryCursorGuard(TestCase):
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page(_cursor(registry, 99999))
@@ -606,7 +606,7 @@ class RegistryCursorGuard(TestCase):
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         # Request second page starting at _default_page_size
@@ -630,7 +630,7 @@ class RegistryCursorGuard(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         with self.assertRaises(InvalidCursor):
@@ -646,7 +646,7 @@ class RegistryCursorGuard(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         with self.assertRaises(InvalidCursor):
@@ -661,7 +661,7 @@ class RegistryCursorGuard(TestCase):
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = ToolRegistry(store, ['crm.get-customer']) # ty: ignore[invalid-argument-type]
         registry.rebuild()
 
         with self.assertRaises(InvalidCursor):
@@ -683,10 +683,10 @@ class RegistryCursorGuard(TestCase):
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry_one = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry_one = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry_one.rebuild()
 
-        registry_two = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry_two = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
         registry_two.rebuild()
 
         # The first registry pages fine with its own cursor ..

@@ -87,7 +87,7 @@ class TestServiceSubscriber(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.client = AdminClient(TestConfig.base_url, TestConfig.password)
         class_.publisher = PublishClient(TestConfig.base_url, TestConfig.publisher_username, TestConfig.publisher_password)
 

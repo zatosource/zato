@@ -140,7 +140,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -167,7 +167,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -181,7 +181,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, 'fd00::/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, 'fd00::/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -196,14 +196,14 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry_v4   = rule.match(address_v4)
 
         self.assertIsNotNone(entry_v4)
-        self.assertEqual(entry_v4.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry_v4.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
         # .. IPv6 address should skip the IPv4 entry and match the IPv6 entry.
         address_v6 = ipaddress.ip_address('fd00::1')
         entry_v6   = rule.match(address_v6)
 
         self.assertIsNotNone(entry_v6)
-        self.assertEqual(entry_v6.key, 'fd00::/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry_v6.key, 'fd00::/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################

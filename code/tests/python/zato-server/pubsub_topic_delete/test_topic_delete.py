@@ -295,17 +295,17 @@ class TestTopicDelete:
         receiver = TestConfig.push_receiver
 
         # .. clear any prior messages ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. publish 1 message and confirm the webhook receives it ..
         _ = publisher.publish('td.push.single', 'push-pre-delete')
         time.sleep(_settle_time)
 
-        pre_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        pre_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert pre_delete_count >= 1, f'Expected at least 1 push delivery before delete, got {pre_delete_count}'
 
         # .. clear output and record baseline ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. delete the topic ..
         topic_id = _get_topic_id(admin, 'td.push.single')
@@ -326,7 +326,7 @@ class TestTopicDelete:
         time.sleep(1)
 
         # .. the webhook should NOT have received any of these ..
-        post_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        post_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert post_delete_count == 0, \
             f'Expected 0 push deliveries after topic delete, got {post_delete_count}'
 
@@ -469,18 +469,18 @@ class TestTopicDelete:
         # .. with a push subscription to both topics via test.td.out.push ..
 
         # .. clear any prior deliveries ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. publish to td.push.multi.first and confirm delivery ..
         _ = publisher.publish('td.push.multi.first', 'push-multi-pre-delete')
 
         time.sleep(_settle_time)
 
-        pre_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        pre_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert pre_delete_count >= 1, f'Expected at least 1 push delivery before delete, got {pre_delete_count}'
 
         # .. clear and delete td.push.multi.first (subscription survives on td.push.multi.second) ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         topic_id = _get_topic_id(admin, 'td.push.multi.first')
         _ = admin.invoke('zato.pubsub.topic.delete', {'id': topic_id})
@@ -501,7 +501,7 @@ class TestTopicDelete:
         time.sleep(_settle_time)
 
         # .. the webhook must NOT have received anything ..
-        post_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        post_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
 
         assert post_delete_count == 0, \
             f'Expected 0 push deliveries after topic delete (a stale _push_subs entry survived), got {post_delete_count}'

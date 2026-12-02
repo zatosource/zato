@@ -3,7 +3,7 @@
 	server-clean ipc-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune runner-lower-guard \
 	server-install ipc-install scheduler-install ha-node-install io-install common-core-install pg-wire-install queue-bridge-install \
 	health-install health-build health-clean \
-	ruff pyright pyright-all test-lint test-static test-static-python test-static-rust test-static-js \
+	ruff ty ty-all test-lint test-static test-static-python test-static-rust test-static-js \
 	qa-reqs-install rust-lint-tools-install unify \
 	analytics update cron-update update-on-prem-gateway stop-server restart-server restart-server-with-scheduler \
 	stop-dashboard restart-dashboard scheduler queue-bridge on-prem-gateway on-prem-gateway-hub file-listener sftp api-portal api-portal-demo api-portal-tutorial b2b-portal mcp-demo \
@@ -75,7 +75,7 @@ export PATH := $(CURDIR)/code/bin:$(PATH)
 
 # The venv linters qa-reqs-install provides, pinned in code/qa-requirements.txt
 RUFF := $(CURDIR)/code/bin/ruff
-PYRIGHT := $(CURDIR)/code/bin/pyright
+TY := $(CURDIR)/code/bin/ty
 
 # What a test target's recipe lines end with - the output timestamped on the console and
 # appended to /tmp/logs-<target name>.txt, which Zato_Log_Reset on the first line truncates.
@@ -502,9 +502,9 @@ unify:
 ruff:
 	$(RUFF) check $(CURDIR)/code
 
-pyright:
+ty:
 	@echo "Running every configured Python type check from $(CURDIR)/code"
-	cd $(CURDIR)/code && PYRIGHT_PYTHON_IGNORE_WARNINGS=1 $(PYRIGHT) \
+	cd $(CURDIR)/code && $(TY) check \
 		zato-common/src/zato/hl7v2/ \
 		zato-common/src/zato/common/hl7/fhir/fields.py \
 		zato-common/src/zato/common/pubsub/outgoing.py \
@@ -517,36 +517,20 @@ pyright:
 		zato-server/src/zato/server/service/internal/pubsub/outgoing.py \
 		tests/python/
 
-# Pyright worker count and Node.js heap limit - the default heap of about 4 GB forces repeated type cache evictions over this many files
-Zato_Pyright_Threads := 8
-Zato_Pyright_Heap_MB := 16384
-
-# Every first-party Python tree
-Zato_Pyright_All_Paths := \
-	zato-cli/src \
-	zato-client/src \
-	zato-common/src \
-	zato-distlock/src \
-	zato-openapi/src \
-	zato-server/src \
-	zato-testing/src \
-	zato-web-admin/src \
-	util/ \
-	tests/python/
-
-pyright-all:
+# Every first-party Python tree is listed in src.include of code/ty.toml
+ty-all:
 	@echo "Running Python type checks on every first-party tree from $(CURDIR)/code"
-	cd $(CURDIR)/code && NODE_OPTIONS=--max-old-space-size=$(Zato_Pyright_Heap_MB) PYRIGHT_PYTHON_IGNORE_WARNINGS=1 $(PYRIGHT) --project pyright-all.json --threads $(Zato_Pyright_Threads) $(Zato_Pyright_All_Paths)
+	cd $(CURDIR)/code && $(TY) check
 
 test-lint: ## Static analysis only - nothing of the product is executed. The first stage of test-all.
 	$(Zato_Log_Reset)
-	-$(MAKE) -k ruff pyright format clippy $(Zato_Log)
+	-$(MAKE) -k ruff ty format clippy $(Zato_Log)
 	-status=0; $(foreach target,$(Zato_Static_Linked_Targets),$(MAKE) $(target) $(Zato_Log) || status=1;) exit $$status
 	$(Zato_Target_Status)
 
-test-static-python: ## Every Python static check - ruff, and pyright over every first-party tree.
+test-static-python: ## Every Python static check - ruff, and ty over every first-party tree.
 	$(Zato_Log_Reset)
-	$(MAKE) -k ruff pyright-all $(Zato_Log)
+	$(MAKE) -k ruff ty-all $(Zato_Log)
 
 test-static-rust: ## Every Rust static check - format, clippy, dylint, deny, vet and geiger.
 	$(Zato_Log_Reset)

@@ -9,7 +9,7 @@ PyYAML
 coverage==7.6.10
 requests==2.32.3
 ruff==0.15.12
-pyright==1.1.409
+ty==1.0.0
 pip-licenses==5.5.5
 deptry==0.25.1
 vulture==2.16

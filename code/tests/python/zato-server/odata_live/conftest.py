@@ -192,7 +192,7 @@ def _start_server(server_directory:'str', server_port:'int', broker_port:'int') 
 
     def _stream_output() -> 'None':
         stdout = _state.server_process.stdout # type: ignore[union-attr]
-        readline = stdout.readline # pyright: ignore[reportOptionalMemberAccess]
+        readline = stdout.readline # ty: ignore[missing-union-attribute]
         for line in iter(readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time

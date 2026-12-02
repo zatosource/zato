@@ -23,7 +23,7 @@
 #
 # The first line of a run of make keeps the done and first entries if the previous run left a pending line behind,
 # unless RESTART is set, and drops them otherwise. A stage is either one pytest run, which the resume_first_failure
-# plugin skips or resumes, or one line that runs cargo test or pyright, which this script skips.
+# plugin skips or resumes, or one line that runs cargo test or ty check, which this script skips.
 
 Failures_Path=/tmp/zato-test-failures.txt
 Failure_Marker='>>> ZATO TEST FAILURE'
@@ -55,7 +55,7 @@ mkdir -p "${state_path%/*}"
 
 line_stage_id="line-$(printf '%s\n%s' "$target" "$line" | sha1sum | cut -d' ' -f1)"
 
-if [[ "$line" =~ cargo\ (test|nextest)|pyright ]] && [[ "$line" != *pytest* ]]; then
+if [[ "$line" =~ cargo\ (test|nextest)|bin/ty\ check ]] && [[ "$line" != *pytest* ]]; then
     is_line_stage=1
 else
     is_line_stage=''

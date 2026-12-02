@@ -112,7 +112,7 @@ class ConfigLoader:
 
 # ################################################################################################################################
 
-    def _load_sec_def_rate_limiting(self:'ParallelServer', config_dict:'ConfigDict') -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def _load_sec_def_rate_limiting(self:'ParallelServer', config_dict:'ConfigDict') -> 'None':
 
         # Go through each security definition in this config dict ..
         loaded_count = 0

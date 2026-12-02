@@ -485,9 +485,9 @@ def zato_server(request:'any_') -> 'any_':
     server_directory = os.path.join(_temp_directory, 'server1')
     repo_location = os.path.join(server_directory, 'config', 'repo')
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # pyright: ignore[reportIndexIssue, reportCallIssue, reportArgumentType]
-    config['main']['bind'] = f'127.0.0.1:{port}' # pyright: ignore[reportIndexIssue, reportCallIssue, reportArgumentType]
-    update_config_file(config, repo_location, 'server.conf') # pyright: ignore[reportArgumentType]
+    config['main']['port'] = str(port) # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    config['main']['bind'] = f'127.0.0.1:{port}' # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     config_time = time.monotonic()
     print(f'[TIMING] config patch: {config_time - quickstart_time:.1f}s')
@@ -511,7 +511,7 @@ def zato_server(request:'any_') -> 'any_':
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
     if use_coverage:
-        server_env['COVERAGE_PROCESS_START'] = coveragerc_path # pyright: ignore[reportArgumentType]
+        server_env['COVERAGE_PROCESS_START'] = coveragerc_path # ty: ignore[invalid-argument-type]
 
     _server_process = subprocess.Popen(
         [_zato_bin, 'start', server_directory, '--fg'],

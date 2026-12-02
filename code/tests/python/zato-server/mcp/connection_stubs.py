@@ -346,7 +346,7 @@ def make_gateway_wrapper(config_manager:'StubConfigManager', **config_keys:'any_
 
     server = StubServer(config_manager)
 
-    out = GatewayMCPWrapper(config, server) # pyright: ignore[reportArgumentType]
+    out = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
     out.build_wrapper()
 
     return out

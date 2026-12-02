@@ -58,7 +58,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway')
         server = Bunch()
 
-        wrapper = GatewayMCPWrapper(config, server) # pyright: ignore[reportArgumentType]
+        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
 
         self.assertIs(wrapper.config, config)
         self.assertIs(wrapper.server, server)
@@ -73,7 +73,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway', public_name='test-mcp-gateway')
         server = Bunch(service_store=service_store, repo_location='', config_manager=StubConfigManager())
 
-        wrapper = GatewayMCPWrapper(config, server) # pyright: ignore[reportArgumentType]
+        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
         wrapper.build_wrapper()
 
 # ################################################################################################################################
@@ -85,7 +85,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway')
         server = Bunch()
 
-        wrapper = GatewayMCPWrapper(config, server) # pyright: ignore[reportArgumentType]
+        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
         wrapper.delete()
 
 # ################################################################################################################################

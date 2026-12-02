@@ -32,7 +32,7 @@ class RenameKeepsTheQueueTestCase(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.client = get_client()
 
 # ################################################################################################################################

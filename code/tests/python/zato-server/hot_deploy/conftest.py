@@ -245,7 +245,7 @@ def zato_server() -> 'listenergen':
 
     def _stream_server_output() -> 'None':
         stdout = _state.server_process.stdout # type: ignore[union-attr]
-        readline = stdout.readline # pyright: ignore[reportOptionalMemberAccess]
+        readline = stdout.readline # ty: ignore[missing-union-attribute]
         for line in iter(readline, b''):
             decoded = line.decode('utf-8', errors='replace')
             text = decoded.rstrip()

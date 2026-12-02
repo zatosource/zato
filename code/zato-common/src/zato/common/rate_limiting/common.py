@@ -102,7 +102,7 @@ class TimeRange:
 
     @classmethod
     def from_dict(
-        class_:'type[TimeRange]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[TimeRange]',
         data:'stranydict',
         ) -> 'TimeRange':
         """ Builds a TimeRange from a dict as received from the UI or read from opaque1.

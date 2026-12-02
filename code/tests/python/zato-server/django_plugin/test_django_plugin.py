@@ -64,7 +64,7 @@ class _AdminClient:
 class TestDjangoPlugin(unittest.TestCase):
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
 
         from zato.common.test.config_django_plugin import TestConfig
 

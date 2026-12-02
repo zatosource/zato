@@ -16,7 +16,7 @@ from typing import Generic, NamedTuple, TypeVar, overload
 
 # Zato
 from zato.hl7v2.registry import register_component, register_field, register_segment, resolve_component, resolve_field
-from zato.hl7v2_rs import serialize as _rust_serialize  # pyright: ignore[reportAttributeAccessIssue]
+from zato.hl7v2_rs import serialize as _rust_serialize  # ty: ignore[missing-module-member]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -545,7 +545,7 @@ class HL7Field(Generic[T]):
         if self.repeatable:
             if value is not None:
                 if not isinstance(value, list):
-                    value = HL7RepeatableList([value])  # pyright: ignore[reportAssignmentType]
+                    value = HL7RepeatableList([value])  # ty: ignore[invalid-assignment]
 
         instance.__dict__[self.attr_name] = value
 

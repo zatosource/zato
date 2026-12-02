@@ -35,7 +35,7 @@ class TestCustomerOrderPushDelivery(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.publisher = PublishClient(
             TestConfig.base_url, TestConfig.publisher_username, TestConfig.publisher_password)
 

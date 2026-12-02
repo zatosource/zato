@@ -250,7 +250,7 @@ def _is_field_required(field:'dataclasses.Field', annotation:'any_') -> 'bool':
         return False
 
     # .. same for default_factory ..
-    if field.default_factory is not dataclasses.MISSING: # pyright: ignore[reportArgumentType]
+    if field.default_factory is not dataclasses.MISSING: # ty: ignore[invalid-argument-type]
         return False
 
     # .. if the type is Optional[T] (Union[T, None]) or T | None, it is not required.
