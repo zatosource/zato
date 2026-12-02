@@ -422,11 +422,14 @@ exclude = [
 
 [rules]
 # Checks that are enabled in the strict mode of other type checkers
+dynamic-class-decorator-return = "error"
 dynamic-function-decorator-return = "error"
 possibly-unresolved-reference = "error"
 redundant-condition = "error"
 truthiness-test-of-callable = "error"
+unknown-base-class = "error"
 unused-awaitable = "error"
+unused-function = "error"
 
 # Checks that are disabled
 deprecated = "ignore"
