@@ -9,9 +9,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from dataclasses import asdict, _FIELDS, make_dataclass, MISSING, _PARAMS # type: ignore
 from http.client import BAD_REQUEST
-from inspect import isclass
+from inspect import getattr_static, isclass
 from traceback import extract_stack
-from typing import Any
+from types import UnionType
+from typing import Any, get_args, get_origin, NamedTuple, Union
 
 try:
     from typing import _GenericAlias as _ListBaseClass # type: ignore
@@ -22,9 +23,6 @@ except ImportError:
 
 # BSON (MongoDB)
 from bson import ObjectId
-
-# dateutil
-from dateutil.parser import parse as dt_parse
 
 # orjson
 from orjson import dumps
@@ -39,18 +37,22 @@ from typing_utils import issubtype
 from zato.common.api import ZatoNotGiven
 from zato.common.exception import BackendInvocationError
 from zato.common.marshal_.model import BaseModel
-from zato.common.typing_ import cast_, date_, datetime_, datetimez, extract_from_union, isotimestamp, is_union, optional, \
-     type_
+from zato.common.typing_ import cast_, datetimez, extract_from_union, is_union, isotimestamp, optional, type_
+from zato.common.util.time_ import parse_datetime
+
+# Zato - Rust
+from zato_common_core.zato_common_core import MarshalContext, ModelPlan
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from dataclasses import Field
-    from zato.common.typing_ import any_, anydict, anylist, boolnone, dictnone, intnone, strset, tuplist
+    from zato.common.typing_ import any_, anydict, boolnone, callable_, dictnone, strset, tuplist
     from zato.server.base.parallel import ParallelServer
     from zato.server.service import Service
     boolnone = boolnone
+    callable_ = callable_
     tuplist = tuplist
     Field = Field
     ParallelServer = ParallelServer
@@ -63,6 +65,15 @@ _None_Type = type(None)
 
 # Where a model keeps the names of the fields that a read created rather than the caller.
 _vivified_names_key = '_zato_vivified_names_set'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The origins of the type hints of unions - typing.Union, typing.Optional and the X | None form.
+_union_origins = (Union, UnionType)
+
+# A list of the plans of the fields of a model.
+field_plan_list = list['_FieldPlan']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -109,6 +120,214 @@ def extract_model_class(field_type:'Field') -> 'Model | None':
 
         # .. the first one will be our model class.
         return type_args[0]
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _FieldPlan(NamedTuple):
+    """ What from_dict does with one field of a model, decided once per model class.
+    """
+    name: 'str'
+    is_required: 'bool'
+    field_type: 'any_'
+    is_model: 'bool'
+    is_list: 'bool'
+    model_class: 'any_'
+    default: 'any_'
+    default_factory: 'callable_ | None'
+    missing_factory: 'callable_'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def missing_none() -> 'None':
+    """ The value of an optional field without a default that the input does not have, if its type has no empty value.
+    """
+    return None
+
+# The empty value of each type of an optional field without a default that the input does not have,
+# with bool before int, since bool is a subclass of int.
+_missing_factories = (
+    (bool, bool),
+    (str, str),
+    (int, int),
+    (list, list),
+    (dict, dict),
+    (float, float),
+)
+
+# ################################################################################################################################
+
+def get_missing_factory(field_type:'any_') -> 'callable_':
+    """ Returns what creates the value of an optional field without a default that the input does not have.
+    """
+    origin = get_origin(field_type)
+
+    if origin is list:
+        out = list
+    elif origin is dict:
+        out = dict
+    elif field_type is Any:
+        out = missing_none
+    elif isclass(field_type):
+        for base_class, factory in _missing_factories:
+            if issubclass(field_type, base_class):
+                out = factory
+                break
+        else:
+            out = missing_none
+    else:
+        out = missing_none
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _build_field_plan(field:'Field') -> '_FieldPlan':
+    """ Decides what from_dict does with one field of a model.
+    """
+    field_type = field.type
+    is_required = True
+
+    # A union with None is an optional field, and the first type of a union other than None is the type of the field ..
+    if get_origin(field_type) in _union_origins:
+        union_args = get_args(field_type)
+
+        if _None_Type in union_args:
+            is_required = False
+
+        for union_arg in union_args:
+            if union_arg is not _None_Type:
+                field_type = union_arg
+                break
+
+    # .. a field is a nested model, a list or a value of any other type ..
+    is_class = isclass(field_type)
+    is_model = False
+    is_list = get_origin(field_type) is list
+    model_class = None
+
+    if is_class:
+        is_model = issubclass(field_type, Model)
+        if not is_list:
+            is_list = issubclass(field_type, list)
+
+    # .. a nested model is built from its own class, and the elements of a list from the class of its elements, if it has one ..
+    if is_model:
+        model_class = field_type
+
+    elif is_list:
+        if list_args := get_args(field_type):
+            element_type = list_args[0]
+            if hasattr(element_type, _FIELDS):
+                model_class = element_type
+
+    # .. and the defaults are what the declaration of the field gives.
+    default = field.default
+    if default is MISSING:
+        default = ZatoNotGiven
+
+    default_factory = field.default_factory
+    if default_factory is MISSING:
+        default_factory = None
+
+    missing_factory = get_missing_factory(field_type)
+
+    out = _FieldPlan(
+        field.name,
+        is_required,
+        field_type,
+        is_model,
+        is_list,
+        model_class,
+        default,
+        default_factory,
+        missing_factory,
+    )
+    return out
+
+# ################################################################################################################################
+
+def _can_build_dict(DataClass:'any_', field_names:'any_', has_init:'bool') -> 'bool':
+    """ Whether an instance of a model class can be created by filling in its __dict__,
+    which is all that its constructor and its __setattr__ would do with the values of its fields.
+    """
+    # Our response to produce
+    out = True
+
+    # A class with a constructor of its own, a __new__ of its own or a __setattr__ that does more than
+    # Model.__setattr__ does for a new instance is created the way the class defines ..
+    if has_init:
+        out = False
+    elif DataClass.__init__ is not object.__init__:
+        out = False
+    elif DataClass.__new__ is not object.__new__:
+        out = False
+    elif DataClass.__setattr__ not in (Model.__setattr__, object.__setattr__):
+        out = False
+
+    # .. so is a class whose instances have no __dict__ ..
+    elif not DataClass.__dictoffset__:
+        out = False
+
+    # .. and a class with a descriptor in place of any of its fields.
+    else:
+        for name in field_names:
+            class_attribute = getattr_static(DataClass, name, None)
+            if hasattr(type(class_attribute), '__set__'):
+                out = False
+                break
+
+    return out
+
+# ################################################################################################################################
+
+def _build_model_plan(DataClass:'any_') -> 'ModelPlan':
+    """ Decides what from_dict does with a model class, in the order of the names of its fields.
+    """
+    fields_by_name: 'anydict' = getattr(DataClass, _FIELDS)
+
+    # Whether the dataclass defines the __init__method
+    dataclass_params = getattr(DataClass, _PARAMS, None)
+    has_init = dataclass_params.init if dataclass_params else False
+
+    field_plans:'field_plan_list' = []
+
+    for _ignored_name, field in sorted(fields_by_name.items()):
+        field_plan = _build_field_plan(field)
+        field_plans.append(field_plan)
+
+    builds_dict = _can_build_dict(DataClass, fields_by_name, has_init)
+    has_after_created = getattr(DataClass, 'after_created', None) is not None
+
+    out = ModelPlan({
+        'context': _marshal_context,
+        'data_class': DataClass,
+        'fields': field_plans,
+        'has_init': has_init,
+        'builds_dict': builds_dict,
+        'has_after_created': has_after_created,
+    })
+    return out
+
+# ################################################################################################################################
+
+def _get_model_plan(DataClass:'any_') -> 'ModelPlan':
+    """ Returns the plan of a model class, which is built when the class is used for the first time
+    and is kept by the class itself, so that a subclass is checked to have a plan of its own.
+    """
+    plan = getattr(DataClass, '_zato_marshal_plan', None)
+
+    if plan is None:
+        plan = _build_model_plan(DataClass)
+        DataClass._zato_marshal_plan = plan
+
+    elif plan.data_class is not DataClass:
+        plan = _build_model_plan(DataClass)
+        DataClass._zato_marshal_plan = plan
+
+    return plan
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -295,7 +514,7 @@ class Model(BaseModel):
 
     def clone(self) -> 'any_':
         data = self.to_dict()
-        out = self.__class__._zato_from_dict(None, data)
+        out = self.__class__._zato_from_dict(data)
         return out
 
     @staticmethod
@@ -397,255 +616,26 @@ class ElementIsNotAList(ElementMissing):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class DictCtx:
-    def __init__(
-        self,
-        service:      'Service',
-        current_dict: 'anydict | Model',
-        DataClass:    'any_',
-        extra:        'dictnone',
-        list_idx:     'intnone',
-        parent:       'optional[FieldCtx]' = None
-        ) -> 'None':
-
-        # We get these on input ..
-        self.service      = service
-        self.current_dict = current_dict
-        self.extra        = extra
-        self.DataClass    = DataClass
-        self.list_idx     = list_idx
-        self.parent       = parent
-
-        # .. while these we need to build ourselves in self.init.
-        self.has_init: 'boolnone' = None
-
-        # These are the Field object that we expect this dict will contain,
-        # i.e. it will be possible to map ourselves to these Field objects.
-        self.fields: 'dictnone' = None
-
-        # This will be populated with parameters to the dataclass's __init__ method, assuming that the class has one.
-        self.init_attrs = {}
-
-        # This will be populated with parameters to be set via setattr, in case the class does not have __init__.
-        self.setattr_attrs = {}
-
-        # We can check it once upfront and make it point to either init_attrs or setattr_attrs
-        self.attrs_container: 'dictnone' = cast_('dict', None)
-
-# ################################################################################################################################
-
-    def init(self):
-
-        # Whether the dataclass defines the __init__method
-        dataclass_params = getattr(self.DataClass, _PARAMS, None)
-        self.has_init = dataclass_params.init if dataclass_params else False
-
-        self.attrs_container = self.init_attrs if self.has_init else self.setattr_attrs
-        self.fields: 'dictnone' = getattr(self.DataClass, _FIELDS)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class FieldCtx:
-    def __init__(self, dict_ctx:'DictCtx', field:'Field', parent:'optional[FieldCtx]') -> 'None':
-
-        # We get these on input ..
-        self.dict_ctx   = dict_ctx
-        self.field      = field
-        self.parent     = parent
-        self.name: 'str' = self.field.name
-
-        # This will be the same as self.field.type unless self.field.type is a union (e.g. optional[str]).
-        # In this case, self.field_type will be str whereas self.field.type will be the original type.
-        self.field_type: 'object' = None
-
-        # .. by default, assume we have no type information (we do not know what model class it is)
-        self.model_class: 'object' = None
-
-        # .. while these we need to build ourselves in self.init ..
-        self.value: 'any_' = None
-        self.is_class: 'boolnone' = None
-        self.is_list: 'boolnone' = None
-        self.is_required: 'boolnone' = None
-
-        # This indicates if ourselves, we are a Model instance
-        self.is_model: 'boolnone' = None
-
-        # This indicates whether we are a list that contains a Model instance.
-        # The value is based on whether self.model_class exists or not
-        # and whether self.is_model points to a Model rather than, for instance, the str class,
-        # as the latter is possible in strlist definitions.
-        self.contains_model = False
-
-        # We set this flag to True only if there is some extra data that we have
-        # and if we are a top-level element, as indicated by the lack of parent.
-        self.has_extra = self.dict_ctx.extra and (not self.dict_ctx.parent)
-
-# ################################################################################################################################
-
-    def init(self):
-
-        # Assume that we do not have any value
-        value = ZatoNotGiven
-
-        # If we have extra data, that will take priority over our regular dict, which is why we check it first here.
-        if self.has_extra:
-            if self.dict_ctx.extra:
-                value = self.dict_ctx.extra.get(self.name, ZatoNotGiven)
-
-        # If we do not have a value here, it means that we have no extra,
-        # or that it did not contain the expected value so we look it up in the current dictionary.
-        if value == ZatoNotGiven:
-            if isinstance(self.dict_ctx.current_dict, dict):
-                value = self.dict_ctx.current_dict.get(self.name, ZatoNotGiven)
-            elif isinstance(self.dict_ctx.current_dict, Model): # type: ignore
-                value = getattr(self.dict_ctx.current_dict, self.name, ZatoNotGiven)
-
-        # We do not handle SQLAlchemy Table objects
-        is_table = isinstance(value, Table)
-
-        # If this field has a value, we can try to parse it into a specific type ..
-        if (not is_table) and value and (value != ZatoNotGiven):
-
-            try:
-                # .. as an integer ..
-                if self.field_type is int:
-                    if not isinstance(value, int):
-                        value = int(value)
-
-                if self.field_type is date_:
-                    if not isinstance(value, date_):
-                        value = dt_parse(value).date() # type: ignore
-
-                # .. as a datetime object ..
-                elif self.field_type in (datetime_, datetimez):
-                    if not isinstance(value, (date_, datetime_, datetimez)):
-                        _is_datetimez = self.field_type is datetimez
-                        value = dt_parse(value) # type: ignore
-                        if _is_datetimez:
-                            value = datetimez(
-                                year=value.year,
-                                month=value.month,
-                                day=value.day,
-                                hour=value.hour,
-                                minute=value.minute,
-                                second=value.second,
-                                microsecond=value.microsecond,
-                                tzinfo=value.tzinfo,
-                                fold=value.fold,
-                            )
-
-                # .. as a datetime object formatted as string ..
-                elif self.field_type is isotimestamp:
-                    if isinstance(value, str):
-                        value = dt_parse(value) # type: ignore
-                        value = value.isoformat()
-
-            except Exception as e:
-                msg = f'Value `{repr(value)}` of field {self.name} could not be parsed -> {e} -> {self.dict_ctx.current_dict}'
-                raise Exception(msg)
-
-        # At this point, we know there will be something to assign although it still may be ZatoNotGiven.
-        self.value = value
-
-        self.is_class = isclass(self.field.type)
-        self.is_model = self.is_class and issubclass(self.field.type, Model)
-        self.is_list = is_list(self.field.type, self.is_class) # type: ignore
-
-        #
-        # This is a list and we need to check if its definition
-        # contains information about the actual type of elements inside.
-        #
-        # If it does, in runtime, we will be extracting that particular type.
-        # Otherwise, we will just pass this list on as it is.
-        #
-        if self.is_list:
-            self.model_class = extract_model_class(self.field.type) # type: ignore
-            self.contains_model = bool(self.model_class and hasattr(self.model_class, _FIELDS))
-
-# ################################################################################################################################
-
-    def get_name(self):
-        if self.dict_ctx.list_idx is not None:
-            return '{}[{}]'.format(self.name, self.dict_ctx.list_idx)
-        else:
-            return self.name
+# The Python objects that the building of models in Rust uses.
+_marshal_context = MarshalContext({
+    'not_given': ZatoNotGiven,
+    'model': Model,
+    'base_model': BaseModel,
+    'table': Table,
+    'element_missing': ElementMissing,
+    'element_is_not_a_list': ElementIsNotAList,
+    'model_ctx': ModelCtx,
+    'parse_datetime': parse_datetime,
+    'get_model_plan': _get_model_plan,
+    'datetimez': datetimez,
+    'isotimestamp': isotimestamp,
+    'object_new': object.__new__,
+})
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class MarshalAPI:
-
-    def __init__(self):
-        self._field_cache = {}
-
-# ################################################################################################################################
-
-    def get_validation_error(
-        self,
-        field_ctx:'FieldCtx',
-        error_class:'any_' = ElementMissing
-    ) -> 'ModelValidationError':
-
-        # This will always exist
-        elem_path = [field_ctx.name]
-
-        # Keep checking parent fields as long as they exist
-        while field_ctx.parent:
-            elem_path.append(field_ctx.parent.get_name())
-            field_ctx = field_ctx.parent
-
-        # We need to reverse it now to present a top-down view
-        elem_path = reversed(elem_path)
-
-        # Now, join it with a elem_path separator
-        elem_path = '/' + '/'.join(elem_path)
-
-        return error_class(elem_path)
-
-# ################################################################################################################################
-
-    def _self_require_dict_or_model(self, field_ctx:'FieldCtx') -> 'None':
-        if not isinstance(field_ctx.value, (dict, BaseModel)):
-            raise self.get_validation_error(field_ctx)
-
-# ################################################################################################################################
-
-    def _visit_list(self, field_ctx:'FieldCtx') -> 'anylist':
-
-        # Local aliases
-        service     = field_ctx.dict_ctx.service
-        model_class = field_ctx.model_class
-
-        # Respone to produce
-        out = []
-
-        # Visit each element in the list ..
-        for idx, elem in enumerate(field_ctx.value):
-
-            if field_ctx.is_list:
-                field_ctx.dict_ctx.list_idx = idx
-
-            # .. convert it to a model instance ..
-            instance = self.from_dict(service, elem, model_class, list_idx=idx, parent=field_ctx)
-
-            # .. and append it for our caller ..
-            out.append(instance)
-
-        # .. finally, return the response.
-        return out # type: ignore
-
-# ################################################################################################################################
-
-    def from_field_ctx(self, field_ctx:'FieldCtx') -> 'any_':
-        return self.from_dict(field_ctx.dict_ctx.service, field_ctx.value, field_ctx.field.type,
-            extra=None, list_idx=field_ctx.dict_ctx.list_idx, parent=field_ctx)
-
-# ################################################################################################################################
-
-    def _ensure_value_is_a_list(self, field_ctx:'FieldCtx', value:'any_') -> 'None':
-        if not isinstance(value, list):
-            raise self.get_validation_error(field_ctx, error_class=ElementIsNotAList)
 
 # ################################################################################################################################
 
@@ -655,157 +645,13 @@ class MarshalAPI:
         current_dict: 'anydict | BaseModel',
         DataClass:    'any_',
         extra:        'dictnone' = None,
-        list_idx:     'intnone'  = None,
-        parent:       'optional[FieldCtx]' = None
         ) -> 'any_':
+        """ Builds a model from a dict or from another model, validating it against the declaration of the model.
+        """
+        plan = _get_model_plan(DataClass)
 
-        dict_ctx = DictCtx(service, current_dict, DataClass, extra, list_idx, parent)
-        dict_ctx.init()
-
-        # All fields that we will visit
-        field_items: 'any_' = sorted(dict_ctx.fields.items())
-
-        for _ignored_name, _field in field_items:
-
-            # Assume we are required ..
-            is_required = True
-
-            # Use this by default ..
-            field_type = _field.type
-
-            # .. unless it is a union with None = this field is really optional[type_]
-            if is_union(_field.type):
-                result = extract_from_union(_field.type)
-                _, field_type, union_with = result
-
-                # .. check if this was an optional field.
-                is_required = union_with is not _None_Type
-
-            # Represents the current field in the model in the context of the input dict ..
-            field_ctx = FieldCtx(dict_ctx, _field, parent)
-            field_ctx.is_required = is_required
-            field_ctx.field_type = field_type
-
-            # .. this call will populate the initial value of the field as well (field_ctx..
-            field_ctx.init()
-
-            # If this field points to a model ..
-            if field_ctx.is_model:
-
-                # .. first, we need a dict as value as it is the only container that we can extract model fields from ..
-                self._self_require_dict_or_model(field_ctx)
-
-                # .. if we are here, it means that we can check the dict and extract its fields,
-                # but note that we do not pass extra data on to nested models
-                # because we can only ever overwrite top-level elements with what extra contains.
-                field_ctx.value = self.from_field_ctx(field_ctx)
-
-            # .. if this field points to a list ..
-            elif field_ctx.is_list:
-
-                # If we have a model class the elements of the list are of,
-                # we need to visit each of them now.
-                if field_ctx.model_class:
-
-                    # Enter further only if we have any value at all to check ..
-                    if field_ctx.value and field_ctx.value != ZatoNotGiven: # type: ignore
-
-                        # .. if the field is required, make sure that what we have on input really is a list object ..
-                        if field_ctx.is_required:
-                            self._ensure_value_is_a_list(field_ctx, field_ctx.value)
-
-                        # However, that model class may actually point to <type 'str'> types
-                        # in case of fields like strlist, and we need to take that into account
-                        # before entering the _visit_list method below.
-                        if field_ctx.is_model or field_ctx.contains_model:
-                            field_ctx.value = self._visit_list(field_ctx)
-
-                    # .. if we are here, it may be because the value is a dictlist instance
-                    # .. for which there will be no underlying model and we can just assign it as is ..
-                    else:
-
-                        #
-                        # Object current_field may be returned by a default factory
-                        # in declarations, such as the one below. This is why we need to
-                        # ensure that this name exist in current_dict before we extract its value.
-                        #
-                        #
-                        # @dataclass(init=False, repr=False)
-                        # class MyModel(Model):
-                        #     my_list: anylistnone = list_field()
-                        #     my_dict: anydictnone = dict_field()
-                        #
-                        if field_ctx.name in current_dict:
-
-                            # .. extract the value first ..
-                            value = current_dict[field_ctx.name]
-
-                            # .. if the field is required, make sure that what we have on input really is a list object ..
-                            if field_ctx.is_required:
-                                self._ensure_value_is_a_list(field_ctx, value)
-
-                            # .. assign the list now.
-                            field_ctx.value = value
-
-            # If we do not have a value yet, perhaps we will find a default one
-            if field_ctx.value == ZatoNotGiven:
-
-                default = field_ctx.field.default
-                default_factory = field_ctx.field.default_factory
-
-                if default is not MISSING:
-                    field_ctx.value = default
-
-                elif default_factory and default_factory is not MISSING:
-                    field_ctx.value = default_factory()
-
-            # Let's check if we found any value
-            if field_ctx.value != ZatoNotGiven:
-                value = field_ctx.value
-            else:
-                if field_ctx.is_required:
-                    raise self.get_validation_error(field_ctx)
-                else:
-                    # This is the most reliable way
-                    if 'typing.List' in str(field_ctx.field_type):
-                        value = []
-                    elif field_ctx.field_type is Any:
-                        value = None
-                    elif issubclass(field_ctx.field_type, str):
-                        value = ''
-                    elif issubclass(field_ctx.field_type, int):
-                        value = 0
-                    elif issubclass(field_ctx.field_type, list):
-                        value = []
-                    elif issubclass(field_ctx.field_type, dict):
-                        value = {}
-                    elif issubclass(field_ctx.field_type, float):
-                        value = 0.0
-                    else:
-                        value = None
-
-            # Assign the value now
-            dict_ctx.attrs_container[field_ctx.name] = value # type: ignore
-
-        # Create a new instance, potentially with attributes ..
-        instance: 'Model' = DataClass(**dict_ctx.init_attrs)
-
-        # .. and add extra ones in case __init__ was not defined ..
-        for k, v in dict_ctx.setattr_attrs.items():
-            setattr(instance, k, v)
-
-        # .. run the post-creation hook ..
-        if instance.after_created:
-
-            ctx = ModelCtx()
-            ctx.service = service
-            ctx.data = dict_ctx.current_dict
-            ctx.DataClass = DataClass
-
-            instance.after_created(ctx)
-
-        # .. and return the new dataclass to our caller.
-        return instance
+        out = plan.build(service, current_dict, extra)
+        return out
 
 # ################################################################################################################################
 

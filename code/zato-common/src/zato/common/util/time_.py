@@ -14,8 +14,14 @@ import logging
 # Arrow
 import arrow
 
+# dateutil
+from dateutil.parser import parse as dateutil_parse
+
 # tzlocal
 from tzlocal import get_localzone
+
+# Zato
+from zato_common_core.zato_common_core import parse_iso_datetime
 
 # Python 2/3 compatibility
 from zato.common.py23_.past.builtins import unicode
@@ -54,6 +60,26 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 utcnow = utc_now
+
+# ################################################################################################################################
+
+def parse_datetime(value:'str') -> 'datetime':
+    """ Parses an ISO 8601 date, or a date and a time with no fractions of a second and no offset, with SSE2,
+    any other ISO 8601 text with the parser of the standard library, and a date and time in any other format,
+    or given as bytes or a stream, with dateutil.
+    """
+    try:
+        out = parse_iso_datetime(value)
+    except TypeError:
+        out = dateutil_parse(value)
+    else:
+        if out is None:
+            try:
+                out = datetime.fromisoformat(value)
+            except ValueError:
+                out = dateutil_parse(value)
+
+    return out
 
 # ################################################################################################################################
 

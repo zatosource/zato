@@ -24,6 +24,7 @@ foldhash = "0.2.0"
 serde = "1.0.228"
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 parking_lot = "0.12"
+safe_arch = "1.2.0"
 
 [dev-dependencies]
 proptest = "1.11.0"
