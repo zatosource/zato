@@ -21,6 +21,12 @@ pub mod utils;
 
 use pyo3::prelude::*;
 
+/// Allocator of the Rust code of the server process.
+///
+/// A thread that releases memory allocated by another thread does not contend for the arena locks of glibc.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Generates a unique correlation ID.
 ///
 /// Combines a UTC timestamp with a random hex suffix.
