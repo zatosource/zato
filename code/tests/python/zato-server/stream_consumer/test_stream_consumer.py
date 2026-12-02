@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from gevent.event import Event
 
 # Zato
+from zato.common.typing_ import cast_
 from zato.server.base.parallel.stream_consumer import claim_own_pending, get_consumer_name, ModuleCtx as ConsumerCtx, \
     spawn_then_ack
 
@@ -56,6 +57,7 @@ def _add_entries(redis_conn:'Redis', count:'int') -> 'strlist':
 
     for idx in range(count):
         msg_id = redis_conn.xadd(ModuleCtx.Stream, {'job': str(idx)})
+        msg_id = cast_('str', msg_id)
         out.append(msg_id)
 
     return out
@@ -66,6 +68,7 @@ def _read(redis_conn:'Redis', consumer_name:'str', count:'int') -> 'anylist':
     """ Reads new entries of the stream as the worker does.
     """
     result = redis_conn.xreadgroup(ModuleCtx.Group_Name, consumer_name, {ModuleCtx.Stream: '>'}, count=count)
+    result = cast_('anylist', result)
     out = result[0][1]
 
     return out
@@ -74,6 +77,7 @@ def _read(redis_conn:'Redis', consumer_name:'str', count:'int') -> 'anylist':
 
 def _get_pending_ids(redis_conn:'Redis', consumer_name:'str') -> 'strlist':
     pending = redis_conn.xpending_range(ModuleCtx.Stream, ModuleCtx.Group_Name, '-', '+', 1000, consumername=consumer_name)
+    pending = cast_('anylist', pending)
     out = [item['message_id'] for item in pending]
 
     return out

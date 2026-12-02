@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # that pg8000 reports in the first argument of its exceptions, and connections that were lost -
 # and the errors of PostgreSQL caused by the values of one statement.
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -73,7 +76,7 @@ def get_sqlstate(error:'DBAPIError') -> 'str':
     """ Returns the SQLSTATE code of a PostgreSQL error, or an empty string for an error that has none,
     such as a connection that pg8000 lost.
     """
-    args = error.orig.args
+    args = cast_('Exception', error.orig).args
 
     if args and isinstance(args[0], dict):
         out = args[0]['C']
@@ -132,7 +135,7 @@ def is_transient(error:'DBAPIError') -> 'bool':
         out = True
 
     # The driver reports each socket error, including those of a connection being opened, with the OSError as its cause.
-    elif isinstance(error.orig.__cause__, OSError):
+    elif isinstance(cast_('Exception', error.orig).__cause__, OSError):
         out = True
 
     else:

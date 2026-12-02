@@ -32,8 +32,11 @@ from zato.common.json_internal import dumps, loads
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.engine import Connection, Engine
+    from collections.abc import Sequence
+    from sqlalchemy.engine import Connection, Engine, Row
     from zato.common.typing_ import anytuple, intlist
+
+    rowseq = Sequence[Row]
 
     # Dummy assignments to satisfy type checkers
     Connection = Connection
@@ -126,7 +129,7 @@ def _get_newest_settled_event_id(engine:'Engine') -> 'int':
 
 # ################################################################################################################################
 
-def _load_new_events(last_event_id:'int') -> 'list':
+def _load_new_events(last_event_id:'int') -> 'rowseq':
     """ Reads the channel responses the analytics store has not aggregated yet, oldest first.
     Responses are what the rollup runs on - they include the caller, the HTTP status
     and the request duration, while request events know none of these yet.
@@ -171,7 +174,7 @@ def _load_new_events(last_event_id:'int') -> 'list':
 
 # ################################################################################################################################
 
-def _aggregate_events(events:'list') -> 'group_dict':
+def _aggregate_events(events:'rowseq') -> 'group_dict':
     """ Folds the new events into per-hour aggregation states.
     """
 

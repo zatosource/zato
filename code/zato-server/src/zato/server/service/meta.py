@@ -340,8 +340,7 @@ class GetListMeta(AdminServiceMeta):
 
     @staticmethod
     def get_data(get_data_func):
-        def get_data_impl(self, session):
-            # type: (Service, object)
+        def get_data_impl(self:'Service', session:'object'):
             return self._search(get_data_func, session, False)
         return get_data_impl
 
@@ -378,8 +377,7 @@ class CreateEditMeta(AdminServiceMeta):
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             input = self.request.input
             input.update(attrs.initial_input)
@@ -517,8 +515,7 @@ class DeleteMeta(AdminServiceMeta):
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             input = self.request.input
 
@@ -610,8 +607,7 @@ class PingMeta(AdminServiceMeta):
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             with closing(self.odb.session()) as session:
                 config = session.query(attrs.model).\

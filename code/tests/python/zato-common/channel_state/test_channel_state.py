@@ -13,6 +13,7 @@ from time import time
 
 # Zato
 from zato.common.hl7.mllp.state import ChannelState
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -155,7 +156,8 @@ class TestSilence:
 
         state.on_message_received()
 
-        later = state.last_message_time + 42.0
+        last_message_time = cast_('float', state.last_message_time)
+        later = last_message_time + 42.0
 
         assert state.get_silence_seconds(now=later) == 42.0
 
@@ -173,7 +175,8 @@ class TestMetrics:
         state.on_nack_sent()
         state.on_nack_sent()
 
-        later = state.last_message_time + 10.0
+        last_message_time = cast_('float', state.last_message_time)
+        later = last_message_time + 10.0
         metrics = state.get_metrics(now=later)
 
         assert metrics.is_connected is True
@@ -236,7 +239,8 @@ class TestWhenTheLastMessageArrived:
         state.on_message_received()
 
         reported = state.get_last_message_time_iso()
-        expected = datetime.fromtimestamp(state.last_message_time, timezone.utc)
+        last_message_time = cast_('float', state.last_message_time)
+        expected = datetime.fromtimestamp(last_message_time, timezone.utc)
 
         assert datetime.fromisoformat(reported) == expected
 

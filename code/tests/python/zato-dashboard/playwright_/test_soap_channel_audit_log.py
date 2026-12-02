@@ -80,12 +80,12 @@ def _new_channel_client(server_port:'int', url_path:'str') -> 'SOAPClient':
     what an external SOAP counterparty is.
     """
 
-    client_config = {
+    client_config: 'anydict' = {
         'address': f'http://127.0.0.1:{server_port}{url_path}',
         'timeout': 10,
         'soap_version': SOAPVersion.V11,
         'soap_action': _Echo_SOAP_Action,
-    } # type: anydict
+    }
 
     out = SOAPClient(client_config)
     return out

@@ -62,7 +62,7 @@ class TestBasicAuthCreate:
         # .. verify table headers (CSS text-transform may uppercase them).
         headers = page.query_selector_all('#data-table thead th a')
 
-        header_texts = [] # type: list
+        header_texts: 'list' = []
 
         for header in headers:
             raw_text = header.inner_text()

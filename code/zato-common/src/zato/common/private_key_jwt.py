@@ -25,6 +25,7 @@ from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 # Zato
 from zato.common.api import OAuth
 from zato.common.crypto.api import CryptoManager
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -199,7 +200,10 @@ def build_assertion(
     if certificate:
         headers.update(get_thumbprint_headers(certificate))
 
-    out = jwt.encode(claims, key, algorithm=jwt_algorithm, headers=headers) # type: ignore[arg-type]
+    # The key was validated against the algorithm, which admits RSA and EC keys only.
+    key = cast_('RSAPrivateKey | EllipticCurvePrivateKey', key)
+
+    out = jwt.encode(claims, key, algorithm=jwt_algorithm, headers=headers)
 
     return out
 

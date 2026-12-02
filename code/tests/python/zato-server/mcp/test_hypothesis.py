@@ -17,6 +17,7 @@ from hypothesis import strategies as st
 # Zato
 from zato.common.json_internal import dumps
 from zato.common.test import _test_identity, _test_public_name
+from zato.common.typing_ import cast_
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config
 from zato.server.connection.mcp.handler import MCPHandler, _error_invalid_request, _error_method_not_found, \
@@ -30,6 +31,9 @@ from zato.server.connection.mcp.session import MCPSessionManager
 
 if 0:
     from zato.common.typing_ import any_, anydict, anylist, strlist
+    from zato.server.service.store import ServiceStore
+
+    ServiceStore = ServiceStore
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -85,7 +89,9 @@ def _make_handler(allowed_tools:'any_' = None) -> 'any_':
     safeguard_config = build_safeguard_config({})
     token_cap_config = build_token_cap_config({})
 
-    handler = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name) # ty: ignore[invalid-argument-type]
+    tool_registry = cast_('ToolRegistry', registry)
+
+    handler = MCPHandler(tool_registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name)
     return handler
 
 # ################################################################################################################################
@@ -336,7 +342,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({})
-        registry = ToolRegistry(store, [service_name]) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [service_name])
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -351,7 +357,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({})
-        registry = ToolRegistry(store, []) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [])
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -366,7 +372,7 @@ class AllowlistEnforcement(TestCase):
         """
 
         store = _MockServiceStore({service_name: _MockServiceClass(service_name)})
-        registry = ToolRegistry(store, [service_name]) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [service_name])
         registry.rebuild()
 
         is_allowed = registry.is_tool_allowed(service_name)
@@ -392,7 +398,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         tools = registry.get_tools()
@@ -411,7 +417,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         for tool in registry.get_tools():
@@ -432,7 +438,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         tool_names = set()
@@ -456,7 +462,7 @@ class SchemaExtractionProperties(TestCase):
             service_dict[name] = _MockServiceClass(name)
 
         store = _MockServiceStore(service_dict)
-        registry = ToolRegistry(store, service_names) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         for tool in registry.get_tools():
@@ -525,6 +531,16 @@ class _MockServiceStore:
             impl_name = 'impl.' + name
             self.name_to_impl_name[name] = impl_name
             self.services[impl_name] = {'service_class': service_class}
+
+# ################################################################################################################################
+
+def _new_registry(store:'_MockServiceStore', allowed_services:'strlist') -> 'ToolRegistry':
+    """ Builds a ToolRegistry on the mock service store.
+    """
+    service_store = cast_('ServiceStore', store)
+
+    out = ToolRegistry(service_store, allowed_services)
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

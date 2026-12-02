@@ -347,9 +347,9 @@ class BearerTokenManager:
 
     def _get_bearer_token_from_auth_server(
         self,
-        config, # type: BearerTokenConfig
-        scopes, # type: str
-        data_format, # type: str
+        config:'BearerTokenConfig',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfo':
 
         # Local variables
@@ -499,9 +499,9 @@ class BearerTokenManager:
 
     def _get_bearer_token_info_impl(
         self,
-        config,      # type: BearerTokenConfig
-        scopes,      # type: str
-        data_format, # type:str
+        config:'BearerTokenConfig',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Our response to produce
@@ -574,9 +574,9 @@ class BearerTokenManager:
 
     def get_bearer_token_info_by_sec_def_id(
         self,
-        sec_def_id,  # type: int
-        scopes,      # type: str
-        data_format, # type: str
+        sec_def_id:'int',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Get our security definition by its ID ..
@@ -592,9 +592,9 @@ class BearerTokenManager:
 
     def get_bearer_token_info_by_sec_def_name(
         self,
-        sec_def_name, # type: str
-        scopes,       # type: str
-        data_format,  # type: str
+        sec_def_name:'str',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Get our security definition by its ID ..

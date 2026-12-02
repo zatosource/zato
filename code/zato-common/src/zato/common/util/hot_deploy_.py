@@ -107,8 +107,8 @@ def list_changed_project_files(root:'str', files:'strlist', projects:'projectlis
 # ################################################################################################################################
 
 def get_project_info(
-    root,          # type: str
-    src_dir_name,  # type: str
+    root:'str',
+    src_dir_name:'str',
 ) -> 'list_[HotDeployProject] | None':
 
     # Local aliases
@@ -185,19 +185,19 @@ def get_project_info(
 # ################################################################################################################################
 
 def extract_pickup_from_items(
-    base_dir,      # type: str
-    pickup_config, # type: strdictdict
-    src_dir_name,  # type: str
+    base_dir:'str',
+    pickup_config:'strdictdict',
+    src_dir_name:'str',
 ) -> 'iterator_[str | list_[HotDeployProject]]':
 
     # Go through each piece of the hot-deployment configuration ..
-    for key, value in pickup_config.items(): # type: ignore
+    for key, value in pickup_config.items():
 
         # .. we handle only specific keys ..
         if key.startswith(HotDeploy.UserPrefix):
 
             # .. proceed only if we know where to pick up from ..
-            if pickup_from := value.get('pickup_from'): # type: ignore
+            if pickup_from := value.get('pickup_from'):
 
                 # .. type hints ..
                 pickup_from = cast_('str', pickup_from)

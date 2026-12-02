@@ -21,6 +21,7 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.db_env.engine import call_database
 from zato.common.db_env.pg8000_copy import copy_rows
 from zato.common.db_env.write_path import Mechanism, write_path
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -29,7 +30,7 @@ if 0:
     from collections.abc import Iterator
     from datetime import datetime
     from sqlalchemy import Table
-    from sqlalchemy.engine import Connection, Engine
+    from sqlalchemy.engine import Connection, CursorResult, Engine
     from sqlalchemy.orm import Session
     from zato.common.audit_log.pending import pending_event_list
     from zato.common.typing_ import any_, anylist, anytuple, callable_, dictlist, intlist, stranydict, strstrdict, strtuple
@@ -45,6 +46,7 @@ if 0:
     pending_event_list = pending_event_list
     callable_ = callable_
     Connection = Connection
+    CursorResult = CursorResult
     dictlist = dictlist
     Engine = Engine
     Iterator = Iterator
@@ -117,7 +119,9 @@ def run_seed(engine:'Engine', func:'callable_', *args:'any_') -> 'any_':
 def _insert_row(connection:'Connection', table:'Table', values:'stranydict') -> 'any_':
     result = connection.execute(table.insert(), values)
 
-    out = result.inserted_primary_key[0]
+    # An insert of one row always reports its primary key
+    primary_key = cast_('anytuple', result.inserted_primary_key)
+    out = primary_key[0]
     return out
 
 # ################################################################################################################################
@@ -224,7 +228,10 @@ def seed_config_row(session:'Session', table:'Table', values:'stranydict') -> 'a
     result = session.execute(table.insert().values(**values))
     session.commit()
 
-    out = result.inserted_primary_key[0]
+    # An insert statement always produces a cursor result, which reports the primary key of its one row
+    result = cast_('CursorResult', result)
+    primary_key = cast_('anytuple', result.inserted_primary_key)
+    out = primary_key[0]
     return out
 
 # ################################################################################################################################

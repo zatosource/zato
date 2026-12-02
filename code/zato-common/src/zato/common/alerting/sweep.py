@@ -44,7 +44,7 @@ from zato.common.api import Alerting
 from zato.common.rule_engine.document import resolve_defaults
 from zato.common.rule_engine.loading import documents_from_version, load_documents
 from zato.common.rule_engine.references import referenced_terms
-from zato.common.typing_ import list_field
+from zato.common.typing_ import cast_, list_field
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -178,7 +178,9 @@ def load_alert_rules(backend:'RuleSQLBackend') -> 'rule_engine_rule_list':
         if not is_alert_ruleset(definition.name):
             continue
 
-        record = backend.versions.get(definition.id, definition.live_version)
+        # A published ruleset always has a live version
+        live_version = cast_('int', definition.live_version)
+        record = backend.versions.get(definition.id, live_version)
         documents = documents_from_version(record)
 
         loaded = load_documents(documents)

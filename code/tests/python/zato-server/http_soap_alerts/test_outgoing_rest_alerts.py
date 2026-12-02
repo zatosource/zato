@@ -177,7 +177,7 @@ class TestEdit:
         service = _new_service(Edit, session_factory, _outgoing_input(id=item_id, alert_status_codes='40'))
 
         # The service logs the refusal it raises
-        with pytest.raises(BadRequest), TestCase().assertLogs(_logger_name, level='ERROR') as logs:
+        with TestCase().assertLogs(_logger_name, level='ERROR') as logs, pytest.raises(BadRequest):
             service.handle()
 
         assert 'Status code `40`' in logs.output[0], logs.output

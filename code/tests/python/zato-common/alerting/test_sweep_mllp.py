@@ -27,6 +27,7 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.hl7.audit import audit_ack_sent, audit_message_received
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -37,12 +38,14 @@ if 0:
     from datetime import datetime
     from sqlalchemy.engine import Engine
     from zato.common.alerting.sweep import rule_engine_rule_list, SweepResult
+    from zato.common.rule_engine.models import Rule
     from zato.common.typing_ import any_, anydict, anylist, stranydict
     any_ = any_
     anydict = anydict
     anylist = anylist
     datetime = datetime
     Engine = Engine
+    Rule = Rule
     rule_engine_rule_list = rule_engine_rule_list
     stranydict = stranydict
     SweepResult = SweepResult
@@ -125,7 +128,8 @@ def _load_rules() -> 'rule_engine_rule_list':
         loaded = load_documents(documents)
 
         for full_name in loaded.rule_names:
-            out.append(loaded.manager[full_name])
+            rule = cast_('Rule', loaded.manager[full_name])
+            out.append(rule)
 
     return out
 

@@ -178,7 +178,7 @@ class _Environment:
             seed_config_objects(session, [job])
             session.commit()
 
-            out = cast_('int', job.id)
+            out = job.id
 
         return out
 
@@ -270,7 +270,8 @@ def test_the_deletion_of_a_job_removes_its_run_state_after_the_commit(env:'_Envi
     _ = env.run_state.claim(ModuleCtx.Job_Name, ModuleCtx.First_Slot, ModuleCtx.First_Entry)
     _ = env.run_state.claim(ModuleCtx.Other_Job_Name, ModuleCtx.First_Slot, ModuleCtx.First_Entry)
 
-    Delete.handle(env.call({'id': job_id})) # type: ignore[arg-type]
+    service = cast_('Delete', env.call({'id': job_id}))
+    Delete.handle(service)
 
     # The run state goes once the ODB no longer contains the job, and before the scheduler receives the deletion ..
     assert env.events == [

@@ -94,12 +94,12 @@ def _warm_up_channel(server_port:'int', url_path:'str', service_name:'str') -> '
     ready once it answers with its fault.
     """
 
-    client_config = {
+    client_config: 'anydict' = {
         'address': f'http://127.0.0.1:{server_port}{url_path}',
         'timeout': 10,
         'soap_version': SOAPVersion.V11,
         'soap_action': _Echo_SOAP_Action,
-    } # type: anydict
+    }
 
     client = SOAPClient(client_config)
 
@@ -507,7 +507,7 @@ class TestSOAPOutconnAuditLog:
         # .. a dead connection cannot be warmed up, so the invocation is retried until
         # .. the connection error - rather than an unknown-connection one - arrives ..
         deadline = time.monotonic() + _Propagation_Timeout
-        result = {} # type: anydict
+        result: 'anydict' = {}
 
         while time.monotonic() < deadline:
 
@@ -578,7 +578,7 @@ class TestSOAPOutconnAuditLog:
 
         # .. invoke it, retrying while the connection propagates to the server ..
         deadline = time.monotonic() + _Propagation_Timeout
-        result = {} # type: anydict
+        result: 'anydict' = {}
 
         while time.monotonic() < deadline:
 

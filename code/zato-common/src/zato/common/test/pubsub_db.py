@@ -17,6 +17,7 @@ from sqlalchemy import false, func, select
 from zato.common.common_db.schema import message_dedup_table
 from zato.common.db_env.database import get_database_engine
 from zato.common.test.direct_sql.reset import reset_table_rows
+from zato.common.typing_ import cast_
 from zato.common.pubsub.sql.schema import delivery_table, message_table, publish_count_table, queue_count_table, \
     topic_count_table, topic_sub_table
 
@@ -75,8 +76,9 @@ def count_topic_messages(topic_name:'str') -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -94,8 +96,9 @@ def count_pending(sub_key:'str', topic_name:'str'='') -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -110,8 +113,9 @@ def count_all_deliveries() -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -126,8 +130,9 @@ def count_topic_deliveries(topic_name:'str') -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -164,8 +169,9 @@ def count_message_rows(msg_ids:'strlist') -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -182,8 +188,9 @@ def count_messages_with_payload(msg_ids:'strlist') -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(query).scalar()
+        count = connection.execute(query).scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -222,7 +229,9 @@ def count_empty_count_rows() -> 'int':
 
     with engine.connect() as connection:
         for query in (queue_query, topic_query, publish_query):
-            out += connection.execute(query).scalar()
+            count = connection.execute(query).scalar()
+            count = cast_('int', count)
+            out += count
 
     return out
 

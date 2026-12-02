@@ -19,7 +19,7 @@ from django.template.response import TemplateResponse
 
 # pygments
 from pygments import highlight as pygments_highlight
-from pygments.formatters import HtmlFormatter
+from pygments.formatters.html import HtmlFormatter
 
 # Zato
 from zato.admin.web.views import method_allowed

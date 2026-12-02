@@ -46,8 +46,10 @@ _mode_fields = (
 )
 
 # What the operator is told about a definition that could never verify an incoming signature.
-_no_trust_material_warning = 'WS-Security definition `%s` has neither trust anchors nor a peer certificate, ' \
+_no_trust_material_warning = (
+    'WS-Security definition `%s` has neither trust anchors nor a peer certificate, '
     'so it cannot be used to verify incoming signatures - channels using it will refuse every signed message'
+)
 
 # What the operator is told when a definition in X.509 mode is saved with neither of the two.
 _no_x509_operation_error = No_X509_Operation_Message + ', and `{}` has neither'

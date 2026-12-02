@@ -94,7 +94,7 @@ def _parse_fhir_dt(s):
 class TestNoPlaceholders:
 
     def test_no_banned_patterns_in_resources(self):
-        issues = [] # type: list[str]
+        issues: 'list[str]' = []
         for inst in Scenarios.wellness_visit:
             all_resources = [inst.patient, inst.practitioner, inst.organization,
                              inst.location, inst.practitioner_role, inst.diagnostic_report,
@@ -179,7 +179,7 @@ class TestObservationQuality:
             assert obs.valueQuantity.unit, f'Observation {obs.id} has no unit'
 
     def test_values_in_clinically_plausible_range(self):
-        issues = [] # type: list[str]
+        issues: 'list[str]' = []
         for obs in TestData.Observation:
             if not obs.valueQuantity or obs.valueQuantity.value is None:
                 continue
@@ -225,7 +225,7 @@ class TestEncounterQuality:
 class TestNameScripts:
 
     def test_patient_names_use_allowed_scripts(self):
-        issues = [] # type: list[str]
+        issues: 'list[str]' = []
         for patient in TestData.Patient:
             for hn in patient.name:
                 family = str(hn.family) if hn.family else ''
@@ -240,7 +240,7 @@ class TestNameScripts:
         assert not issues, f'{len(issues)} name script violations:\n' + '\n'.join(issues[:20])
 
     def test_practitioner_names_use_allowed_scripts(self):
-        issues = [] # type: list[str]
+        issues: 'list[str]' = []
         for pract in TestData.Practitioner:
             for hn in pract.name:
                 family = str(hn.family) if hn.family else ''
@@ -260,7 +260,7 @@ class TestNameScripts:
 class TestDistinctInstances:
 
     def test_unique_patient_names(self):
-        names = [] # type: list[str]
+        names: 'list[str]' = []
         for inst in Scenarios.wellness_visit:
             name_text = str(inst.patient.name[0].text)
             names.append(name_text)
@@ -268,7 +268,7 @@ class TestDistinctInstances:
             f'Duplicate patient names found: {[n for n in names if names.count(n) > 1]}'
 
     def test_unique_patient_mrns(self):
-        mrns = [] # type: list[str]
+        mrns: 'list[str]' = []
         for inst in Scenarios.wellness_visit:
             for ident in inst.patient.identifier:
                 if str(ident.system) == 'http://example.org/mrn':
@@ -286,7 +286,7 @@ class TestDistinctInstances:
 class TestTrendingLabValues:
 
     def test_trending_values_are_monotonic(self):
-        issues = [] # type: list[str]
+        issues: 'list[str]' = []
         for inst in Scenarios.wellness_visit:
             for code in _trending_loinc_codes:
                 obs_for_code = [

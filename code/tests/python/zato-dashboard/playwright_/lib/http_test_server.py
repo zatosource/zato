@@ -36,7 +36,7 @@ from zato.common.test.http_server import ClientDisconnectServer
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist
+    from zato.common.typing_ import any_, anydict, anylist, callable_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -193,6 +193,9 @@ class _RecordingServer(ClientDisconnectServer, ThreadingHTTPServer):
 
     # The thread of each request is joined when the server closes, after its connection was shut down
     daemon_threads = False
+
+    # The builder of the GSSAPI acceptor context, assigned by the SPNEGO test server only
+    build_accept_context: 'callable_'
 
     def __init__(self, *args:'any_', **kwargs:'any_') -> 'None':
         super().__init__(*args, **kwargs)

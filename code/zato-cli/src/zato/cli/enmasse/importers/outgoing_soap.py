@@ -73,7 +73,7 @@ class OutgoingSOAPImporter:
 
         query = session.query(HTTPSOAP).\
             filter(HTTPSOAP.connection==CONNECTION.OUTGOING).\
-            filter(HTTPSOAP.transport==URL_TYPE.SOAP) # type: ignore
+            filter(HTTPSOAP.transport==URL_TYPE.SOAP)
         connections = to_json(query, return_as_dict=True)
         logger.info('Processing %d outgoing SOAP connections', len(connections))
 

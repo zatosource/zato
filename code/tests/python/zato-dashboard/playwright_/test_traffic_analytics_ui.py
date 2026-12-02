@@ -114,7 +114,7 @@ def _get_table_row(page:'Page', table_body_id:'str', name:'str') -> 'anydict':
     row = page.wait_for_selector(row_selector, state='attached', timeout=10000)
     assert row is not None, f'Expected a row for `{name}` in `{table_body_id}`'
 
-    cells = [] # type: strlist
+    cells: 'strlist' = []
 
     for cell in row.query_selector_all('td'):
         cells.append(cell.inner_text().strip())

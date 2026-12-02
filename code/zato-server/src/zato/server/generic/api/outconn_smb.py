@@ -75,19 +75,19 @@ class SMBClient:
         self.config = config
         self.server = server
 
-        self.id = self.config.id           # type: int
-        self.name = self.config.name       # type: str
-        self.is_active = self.config.is_active # type: bool
+        self.id: 'int' = self.config.id
+        self.name: 'str' = self.config.name
+        self.is_active: 'bool' = self.config.is_active
 
-        self.host = self.config.host         # type: str
-        self.port = self.config.port         # type: int
-        self.username = self.config.username # type: str
+        self.host: 'str' = self.config.host
+        self.port: 'int' = self.config.port
+        self.username: 'str' = self.config.username
 
         # The connection's password - it may be missing if the connection was created without one
         password = self.config.secret
         if password is None:
             password = ''
-        self.password = password # type: str
+        self.password: 'str' = password
 
         # The connections of this client only. The library otherwise keeps one connection per host and port
         # for the whole process, and closing this client would close it for every other client of the same server.

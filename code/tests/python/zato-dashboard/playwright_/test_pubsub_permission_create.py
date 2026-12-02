@@ -62,7 +62,7 @@ class TestPubSubPermissionCreate:
         # .. verify table headers.
         headers = page.query_selector_all('#data-table thead th a')
 
-        header_texts = [] # type: list
+        header_texts: 'list' = []
 
         for header in headers:
             raw_text = header.inner_text()

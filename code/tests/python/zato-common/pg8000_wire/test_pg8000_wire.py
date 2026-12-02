@@ -222,8 +222,10 @@ class TestStatementCache:
         # The statements used least recently are closed on the server too.
         rows = _execute(cursor, 'select count(*) from pg_prepared_statements where name like %s', ('zato_%',))
 
+        driver_connection = cast_('any_', connection.driver_connection)
+
         assert rows == [[pg8000_wire.Max_Statements]]
-        assert len(connection.driver_connection._zato_statements) == pg8000_wire.Max_Statements
+        assert len(driver_connection._zato_statements) == pg8000_wire.Max_Statements
 
         connection.close()
 

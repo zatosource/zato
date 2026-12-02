@@ -24,6 +24,7 @@ from zato.common.hl7.resubmit import reprocess as hl7_reprocess, resend as hl7_r
 from zato.common.json_internal import dumps
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.pubsub.outgoing import SendResult as QueueSendResult
+from zato.common.typing_ import cast_
 from zato.common.util.api import asbool
 from zato.hl7v2 import parse_hl7
 from zato.server.destination.channel import new_channel_item, run_for_channel
@@ -410,6 +411,9 @@ class ReprocessFileTransfer(AdminService):
                     cid=self.cid, correl_id=event.cid, schedule=schedule_name, outcome=AuditOutcome.OK,
                     file_name=file_name, service=service_name, size=len(data), duration_ms=service_ms,
                     extra=event_extra, attrs_extra=attrs_extra, parents=[event.id])
+
+                # The event is not part of a push delivery batch, so its id is returned.
+                out = cast_('int', out)
 
                 return out
 

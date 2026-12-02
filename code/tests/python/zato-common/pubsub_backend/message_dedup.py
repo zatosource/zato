@@ -42,10 +42,14 @@ from zato.common.test.expected_records import expected_records
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anylist
 
     any_ = any_
     anylist = anylist
+
+    rowseq = Sequence[Row]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -84,7 +88,7 @@ def _new_backend() -> 'SQLPubSubBackend':
 
 # ################################################################################################################################
 
-def _get_dedup_records(msg_id:'str') -> 'anylist':
+def _get_dedup_records(msg_id:'str') -> 'rowseq':
     """ Returns the dedup records of one message ID of a publication.
     """
     query = select(message_dedup_table)

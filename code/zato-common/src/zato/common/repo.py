@@ -65,7 +65,7 @@ class GitRepoManager(_BaseRepoManager):
             # Add all files
             sh.git.add('-A', self.repo_location)
 
-            output = sh.git.status('--porcelain') # type: str
+            output: 'str' = sh.git.status('--porcelain')
             output = output.strip()
 
             # And commit changes if there are any

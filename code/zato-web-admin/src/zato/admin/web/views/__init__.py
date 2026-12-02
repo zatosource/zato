@@ -16,6 +16,7 @@ from http import HTTPStatus
 from itertools import chain
 from time import perf_counter
 from traceback import format_exc
+from typing import ParamSpec, TypeVar
 from urllib.parse import quote
 
 # bunch
@@ -49,11 +50,13 @@ slugify = slugify
 # ################################################################################################################################
 
 if 0:
+    from typing import Callable
     from zato.client import _APIResponse
     from zato.common.typing_ import any_, anydict, anylist, strlistnone
 
     # Add dummy assignments to satisfy type checkers
     anydict = anydict
+    Callable = Callable
     strlistnone = strlistnone
 
 # ################################################################################################################################
@@ -65,6 +68,9 @@ logger = logging.getLogger(__name__)
 SKIP_VALUE = 'zato.skip.value'
 
 _boolean_prefixes = ('by_', 'has_', 'is_', 'may_', 'needs_', 'should_')
+
+_view_params = ParamSpec('_view_params')
+_view_result = TypeVar('_view_result')
 
 # ################################################################################################################################
 
@@ -123,15 +129,17 @@ def get_js_dt_format(user_profile):
 
 # ################################################################################################################################
 
-def method_allowed(*methods_allowed):
+def method_allowed(
+    *methods_allowed:'str',
+    ) -> 'Callable[[Callable[_view_params, _view_result]], Callable[_view_params, _view_result]]':
     """ Accepts a list (possibly one-element long) of HTTP methods allowed
     for a given view. An exception will be raised if a request has been made
     with a method outside of those allowed, otherwise the view executes
     unchanged.
     """
-    def inner_method_allowed(view):
-        def inner_view(*args, **kwargs):
-            req = args[1] if len(args) > 1 else args[0]
+    def inner_method_allowed(view:'Callable[_view_params, _view_result]') -> 'Callable[_view_params, _view_result]':
+        def inner_view(*args:'_view_params.args', **kwargs:'_view_params.kwargs') -> '_view_result':
+            req:'any_' = args[1] if len(args) > 1 else args[0]
             if req.method not in methods_allowed:
                 msg = 'Method `{}` is not allowed here `{}`, methods allowed:`{}`'.format(
                     req.method, view, methods_allowed)
@@ -240,7 +248,7 @@ class BaseView:
     form_prefix = ''
 
     def __init__(self):
-        self.req = None # type: any_
+        self.req: 'any_' = None
         self.ctx = {}
 
     def __call__(self, req, *args, **kwargs):
@@ -959,7 +967,7 @@ def upload_to_server(
 
 def extract_security_id(item):
     # type: (dict) -> int
-    security_id = item.get('security_id') # type: str
+    security_id: 'str' = item.get('security_id')
 
     if not security_id:
         return

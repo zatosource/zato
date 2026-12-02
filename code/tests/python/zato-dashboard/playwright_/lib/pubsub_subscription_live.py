@@ -347,7 +347,7 @@ def set_edit_delivery_active(page:'Page', is_active:'bool') -> 'None':
 def submit_subscription_edit(page:'Page') -> 'None':
     """ Submits the edit form, failing with the alert or the message the page shows if the dialog stays open.
     """
-    alert_messages = [] # type: list
+    alert_messages: 'list' = []
 
     def handle_dialog(dialog:'any_') -> 'None':
         alert_messages.append(dialog.message)

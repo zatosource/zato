@@ -203,9 +203,9 @@ class ZatoClient:
         self.address = address
         self.path = path
 
-        self.auth     = auth    # type: strtuple
-        self.username = auth[0] # type: str
-        self.password = auth[1] # type: str
+        self.auth: 'strtuple' = auth
+        self.username: 'str' = auth[0]
+        self.password: 'str' = auth[1]
 
         self.to_bunch = to_bunch
         self.max_response_repr = max_response_repr
@@ -323,7 +323,7 @@ def get_client_from_server_conf(
     )
 
     # Note that we cannot use 0.0.0.0 under Windows but, since it implies localhost, we can just replace it as below.
-    server_url = server_url if server_url else config.main.bind # type: str
+    server_url: 'str' = server_url if server_url else config.main.bind
     server_url = server_url.replace('0.0.0.0', '127.0.0.1')
 
     client_auth = client_auth_func(config, repo_location, crypto_manager, url_path=url_path)

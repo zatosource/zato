@@ -16,14 +16,19 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from io import TextIOWrapper
     from zato.common.typing_ import anydict, callable_, list_, set_
 
     anydict = anydict
     callable_ = callable_
+    TextIOWrapper = TextIOWrapper
 
     workerhandlerlist = list_['WorkerFileHandler']
     intset            = set_[int]
@@ -64,7 +69,8 @@ class WorkerFileHandler(RotatingFileHandler):
         self.acquire()
 
         try:
-            self.stream.close()
+            stream = cast_('TextIOWrapper', self.stream)
+            stream.close()
             self.stream = self._open()
 
         finally:

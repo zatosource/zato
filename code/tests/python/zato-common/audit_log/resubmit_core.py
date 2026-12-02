@@ -27,13 +27,16 @@ from zato.common.audit_log.resubmit import bulk_resubmit, find_event_ids, get_re
     Retry_Label, Row_Error, Row_Resubmitted, Row_Would_Resubmit
 from zato.common.destination.model import new_send_result
 from zato.common.json_internal import dumps, loads
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.destination.model import HopSendResult
     from zato.common.typing_ import anydict, anylist
+    Row = Row
     anydict = anydict
     anylist = anylist
     HopSendResult = HopSendResult
@@ -68,6 +71,8 @@ def _get_event_row(event_id:'int') -> 'anydict':
         result = connection.execute(query)
         row = result.first()
 
+    row = cast_('Row', row)
+
     out = dict(row._mapping)
     return out
 
@@ -86,6 +91,8 @@ def _get_attr_value(event_id:'int', name:'str') -> 'str':
         result = connection.execute(query)
         row = result.first()
 
+    row = cast_('Row', row)
+
     out = row[0]
     return out
 
@@ -102,6 +109,8 @@ def _get_ledger_actor(dedup_key:'str') -> 'str':
     with engine.connect() as connection:
         result = connection.execute(query)
         row = result.first()
+
+    row = cast_('Row', row)
 
     out = row[0]
     return out
@@ -134,6 +143,7 @@ def _run_load_event_checks(audit_log:'AuditLog') -> 'None':
     event_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.core.load',
         cid='cid-core-load-1', msg_id='msg-core-load-1', outcome=AuditOutcome.OK,
         data=dumps({'payload': 'the-stored-payload'}))
+    event_id = cast_('int', event_id)
 
     event = load_event(event_id)
 
@@ -167,6 +177,7 @@ def _run_load_event_checks(audit_log:'AuditLog') -> 'None':
     # .. an event without JSON data cannot be resubmitted ..
     raw_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.core.load',
         cid='cid-core-load-2', data='this is not JSON')
+    raw_id = cast_('int', raw_id)
 
     try:
         _ = load_event(raw_id)
@@ -178,6 +189,7 @@ def _run_load_event_checks(audit_log:'AuditLog') -> 'None':
     # .. and an event whose data has no payload inside cannot be resubmitted either.
     payloadless_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.core.load',
         cid='cid-core-load-3', data=dumps({'note': 'a reconciliation-only entry'}))
+    payloadless_id = cast_('int', payloadless_id)
 
     payloadless = load_event(payloadless_id)
 
@@ -285,6 +297,7 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _hop_connection_name,
         cid='cid-core-hop-orig', msg_id='msg-core-hop-1', outcome=AuditOutcome.Error,
         status='Connection timeout', data=dumps({'payload': 'hop-payload'}))
+    original_id = cast_('int', original_id)
 
     sent:'anylist' = []
 
@@ -300,7 +313,8 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     assert result.response == 'hop-response'
 
     # .. the attempt is its own outgoing event linked to the original ..
-    row = _get_event_row(result.event_id)
+    attempt_id = cast_('int', result.event_id)
+    row = _get_event_row(attempt_id)
 
     assert row['event_type'] == AuditEvent.Request_Sent
     assert row['object_name'] == _hop_connection_name
@@ -310,20 +324,22 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     assert row['outcome'] == AuditOutcome.OK
     assert loads(row['data']) == {'payload': 'hop-payload'}
 
-    assert _get_parent_ids(result.event_id) == [original_id]
+    assert _get_parent_ids(attempt_id) == [original_id]
 
     # .. and the new event says who asked for the resend.
-    assert _get_attr_value(result.event_id, 'actor') == _actor
+    assert _get_attr_value(attempt_id, 'actor') == _actor
 
     # .. what the original carried beyond the payload is carried over too, so the attempt
     # is as repeatable as the original was ..
     detailed_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _hop_connection_name,
         cid='cid-core-hop-detailed', outcome=AuditOutcome.Error, status='Connection timeout',
         data=dumps({'payload': 'hop-payload', 'destination_name': 'Warehouse', 'method': 'PUT'}))
+    detailed_id = cast_('int', detailed_id)
 
     detailed_result = resend_hop(load_event(detailed_id), send, audit_log, 'cid-core-hop-detailed-new')
 
-    detailed_row = _get_event_row(detailed_result.event_id)
+    detailed_attempt_id = cast_('int', detailed_result.event_id)
+    detailed_row = _get_event_row(detailed_attempt_id)
 
     assert loads(detailed_row['data']) == {
         'payload': 'hop-payload',
@@ -336,6 +352,7 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     bodyless_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _hop_connection_name,
         cid='cid-core-hop-bodyless', outcome=AuditOutcome.Error, status='Connection timeout',
         data=dumps({'payload': '', 'method': 'GET'}))
+    bodyless_id = cast_('int', bodyless_id)
 
     bodyless_sent:'anylist' = []
 
@@ -349,7 +366,8 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     assert bodyless_sent == ['']
     assert bodyless_result.response == 'hop-bodyless-response'
 
-    bodyless_row = _get_event_row(bodyless_result.event_id)
+    bodyless_attempt_id = cast_('int', bodyless_result.event_id)
+    bodyless_row = _get_event_row(bodyless_attempt_id)
 
     assert bodyless_row['outcome'] == AuditOutcome.OK
     assert loads(bodyless_row['data']) == {'payload': '', 'method': 'GET'}
@@ -357,6 +375,7 @@ def _run_hop_resend_checks(audit_log:'AuditLog') -> 'None':
     # .. only outgoing events can be resent per hop ..
     inbound_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Message_Received, _hop_connection_name,
         cid='cid-core-hop-inbound', data=dumps({'payload': 'inbound-payload'}))
+    inbound_id = cast_('int', inbound_id)
 
     try:
         _ = resend_hop(load_event(inbound_id), send, audit_log, 'cid-core-hop-rejected')
@@ -550,14 +569,15 @@ def _run_bulk_resubmit_checks(audit_log:'AuditLog') -> 'None':
     assert results_by_id[seeded_ids[2]] == Row_Resubmitted
 
     # .. the whole operation is one audit event with the per-row outcomes inside ..
-    bulk_row = _get_event_row(first_result.bulk_event_id)
+    first_bulk_event_id = cast_('int', first_result.bulk_event_id)
+    bulk_row = _get_event_row(first_bulk_event_id)
 
     assert bulk_row['event_type'] == AuditEvent.Bulk_Resubmit
     assert bulk_row['outcome'] == AuditOutcome.Error
     assert loads(bulk_row['data']) == {'rows': first_result.rows}
 
     # .. the bulk event and every ledger row it claimed say who asked for the resubmit ..
-    assert _get_attr_value(first_result.bulk_event_id, 'actor') == _actor
+    assert _get_attr_value(first_bulk_event_id, 'actor') == _actor
 
     first_bulk_key = build_dedup_key(Action_Resend, seeded_ids[0], 'BULK-ONE')
     assert _get_ledger_actor(first_bulk_key) == _actor
@@ -574,7 +594,8 @@ def _run_bulk_resubmit_checks(audit_log:'AuditLog') -> 'None':
     assert second_result.error_count == 0
     assert resubmitted == ['BULK-ONE', 'BULK-THREE', 'BULK-TWO-BAD']
 
-    bulk_row = _get_event_row(second_result.bulk_event_id)
+    second_bulk_event_id = cast_('int', second_result.bulk_event_id)
+    bulk_row = _get_event_row(second_bulk_event_id)
     assert bulk_row['outcome'] == AuditOutcome.OK
 
     # .. a third identical run applies nothing at all ..
@@ -612,7 +633,8 @@ def _run_bulk_resubmit_checks(audit_log:'AuditLog') -> 'None':
     assert results_by_id[no_payload_id] == Row_Error
     assert results_by_id[last_id] == Row_Resubmitted
 
-    bulk_row = _get_event_row(fourth_result.bulk_event_id)
+    fourth_bulk_event_id = cast_('int', fourth_result.bulk_event_id)
+    bulk_row = _get_event_row(fourth_bulk_event_id)
     assert bulk_row['outcome'] == AuditOutcome.Error
 
     # .. and a dry run reports the same row as the error it would be.

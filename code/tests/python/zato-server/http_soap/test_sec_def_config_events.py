@@ -276,7 +276,7 @@ class InactiveDefinitionTestCase(TestCase):
         sec_info = Bunch()
         sec_info.sec_def = Bunch(cached.config)
 
-        cast_('anydict', url_data.url_sec)[_match_target] = sec_info
+        url_data.url_sec[_match_target] = sec_info
 
         return url_data
 
@@ -295,7 +295,7 @@ class InactiveDefinitionTestCase(TestCase):
     def _check(self, url_data:'URLData', enforce_auth:'bool'=True) -> 'any_':
         """ Runs the channel's security check against a request with the correct key.
         """
-        sec = cast_('anydict', url_data.url_sec)[_match_target]
+        sec = url_data.url_sec[_match_target]
         request_ctx = {_apikey_wsgi_header: _apikey_value}
         config_manager = MagicMock()
 

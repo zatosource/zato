@@ -166,11 +166,11 @@ urlpatterns += [
     url(r'^zato/service/ide/(?P<object_type>.*)/(?P<name>.*)/$',
         login_required(service_ide.IDE()), name=service_ide.IDE.url_name),
     url(r'^zato/service/enmasse-export$',
-        login_required(service.enmasse_export), name='service-enmasse-export'), # type: ignore
+        login_required(service.enmasse_export), name='service-enmasse-export'),
     url(r'^zato/service/enmasse-import$',
-        login_required(service.enmasse_import), name='service-enmasse-import'), # type: ignore
+        login_required(service.enmasse_import), name='service-enmasse-import'),
     url(r'^zato/pubsub/download-openapi$',
-        login_required(service.download_openapi), name='pubsub-download-openapi'), # type: ignore
+        login_required(service.download_openapi), name='pubsub-download-openapi'),
     ]
 
 # ################################################################################################################################
@@ -1549,10 +1549,10 @@ urlpatterns += [
     url(r'^zato/groups/group/(?P<group_type>.*)/delete/(?P<id>.*)/$',
         login_required(groups.Delete()), name=groups.Delete.url_name),
 
-    url(r'^zato/groups/get-security-list/$', # type: ignore
+    url(r'^zato/groups/get-security-list/$',
         login_required(groups.get_security_list), name='groups-get-security-list'),
 
-    url(r'^zato/groups/get-member-list/$', # type: ignore
+    url(r'^zato/groups/get-member-list/$',
         login_required(groups.get_member_list), name='groups-get-member-list'),
 
     url(r'^zato/groups/group/(?P<group_type>.*)/$',

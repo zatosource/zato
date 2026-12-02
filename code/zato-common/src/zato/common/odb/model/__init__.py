@@ -10,24 +10,25 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from datetime import datetime, timezone
 
 # SQLAlchemy
-from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Index, Integer, \
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, Integer, \
     LargeBinary, Sequence, SmallInteger, String, Text, UniqueConstraint
-from sqlalchemy.orm import backref, relationship
+from sqlalchemy.orm import backref, Mapped, mapped_column, relationship
 
 # Zato
 from zato.common.api import AMQP, MISC, ODOO, PubSub, SCHEDULER, PARAMS_PRIORITY, URL_PARAMS_PRIORITY
 from zato.common.json_internal import json_dumps
 from zato.common.odb.model.base import Base, _JSON
 
+# The Mapped annotations of the columns are evaluated when each model class is created,
+# so the type aliases that they use are imported at runtime.
+from zato.common.typing_ import any_, boolnone, bytesnone, intnone, strnone
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, boolnone, floatnone, intnone, strnone
-    boolnone = boolnone
+    from zato.common.typing_ import floatnone
     floatnone = floatnone
-    intnone = intnone
-    strnone = strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -114,7 +115,7 @@ class AlembicRevision(Base):
     doesn't declare 'version_num' to be a primary key but we need to because SQLAlchemy always needs one.
     """
     __tablename__ = 'alembic_version'
-    version_num = Column(String(32), primary_key=True)
+    version_num: 'Mapped[str]' = mapped_column(String(32), primary_key=True)
 
     def __init__(self, version_num=None):
         self.version_num = version_num
@@ -128,14 +129,14 @@ class ZatoInstallState(Base):
     """
     __tablename__ = 'install_state'
 
-    id = Column(Integer, Sequence('install_state_seq'), primary_key=True)
-    version = Column(Integer, unique=True, nullable=False)
-    install_time = Column(DateTime(), nullable=False)
-    source_host = Column(String(200), nullable=False)
-    source_user = Column(String(200), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('install_state_seq'), primary_key=True)
+    version: 'Mapped[int]' = mapped_column(Integer, unique=True, nullable=False)
+    install_time: 'Mapped[datetime]' = mapped_column(DateTime(), nullable=False)
+    source_host: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    source_user: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     def __init__(self, id=None, version=None, install_time=None, source_host=None, source_user=None):
         self.id = id
@@ -153,12 +154,12 @@ class Server(Base):
     __tablename__ = 'server'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('server_id_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    token = Column(String(32), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('server_id_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    token: 'Mapped[str]' = mapped_column(String(32), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     def __init__(self, id=None, name=None, token=None):
         self.id = id
@@ -176,19 +177,19 @@ class SecurityBase(Base):
         UniqueConstraint('username', 'sec_type'), {})
     __mapper_args__ = {'polymorphic_on': 'sec_type'}
 
-    id = Column(Integer, Sequence('sec_base_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('sec_base_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
     # It's nullable because some children classes do not use usernames
-    username = Column(String(200), nullable=True)
+    username: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
 
-    password = Column(String(1000), nullable=True)
-    password_type = Column(String(45), nullable=True)
-    is_active = Column(Boolean(), nullable=False)
-    sec_type = Column(String(45), nullable=False)
+    password: 'Mapped[strnone]' = mapped_column(String(1000), nullable=True)
+    password_type: 'Mapped[strnone]' = mapped_column(String(45), nullable=True)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    sec_type: 'Mapped[str]' = mapped_column(String(45), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -199,21 +200,21 @@ class MultiSecurity(Base):
     __tablename__ = 'sec_multi'
     __table_args__ = (UniqueConstraint('conn_id', 'conn_type', 'security_id', 'is_channel', 'is_outconn'), {})
 
-    id = Column(Integer, Sequence('sec_multi_seq'), primary_key=True)
-    is_active = Column(Boolean(), nullable=False)
-    is_internal = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('sec_multi_seq'), primary_key=True)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    priority = Column(Integer(), nullable=False)
-    conn_id = Column(String(100), nullable=False)
-    conn_type = Column(String(100), nullable=False)
+    priority: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    conn_id: 'Mapped[str]' = mapped_column(String(100), nullable=False)
+    conn_type: 'Mapped[str]' = mapped_column(String(100), nullable=False)
 
-    is_channel = Column(Boolean(), nullable=False)
-    is_outconn = Column(Boolean(), nullable=False)
+    is_channel: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_outconn: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    security_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
+    security_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
     security = relationship(SecurityBase, backref=backref('sec_multi_list', order_by=id, cascade='all, delete, delete-orphan'))
 
 # ################################################################################################################################
@@ -225,8 +226,8 @@ class HTTPBasicAuth(SecurityBase):
     __tablename__ = 'sec_basic_auth'
     __mapper_args__ = {'polymorphic_identity': 'basic_auth'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
-    realm = Column(String(200), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    realm: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
     def __init__(self, id=None, name=None, is_active=None, username=None, realm=None, password=None):
         self.id = id
@@ -245,10 +246,10 @@ class OAuth(SecurityBase):
     __tablename__ = 'sec_oauth'
     __mapper_args__ = {'polymorphic_identity':'oauth'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
-    proto_version = Column(String(32), nullable=False)
-    sig_method = Column(String(32), nullable=False) # HMAC-SHA1 or PLAINTEXT
-    max_nonce_log = Column(Integer(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    proto_version: 'Mapped[str]' = mapped_column(String(32), nullable=False)
+    sig_method: 'Mapped[str]' = mapped_column(String(32), nullable=False) # HMAC-SHA1 or PLAINTEXT
+    max_nonce_log: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
 
     def __init__(self, id=None, name=None, is_active=None, username=None, password=None, proto_version=None, sig_method=None,
             max_nonce_log=None):
@@ -273,7 +274,7 @@ class NTLM(SecurityBase):
     __tablename__ = 'sec_ntlm'
     __mapper_args__ = {'polymorphic_identity': 'ntlm'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
 
     def __init__(self, id=None, name=None, is_active=None, username=None, password=None):
         self.id = id
@@ -294,7 +295,7 @@ class MTLSSecurity(SecurityBase):
     __tablename__ = 'sec_mtls'
     __mapper_args__ = {'polymorphic_identity': 'mtls'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
 
     def __init__(self, id=None, name=None, is_active=None, username=None):
         self.id = id
@@ -315,7 +316,7 @@ class SPNEGOSecurity(SecurityBase):
     __tablename__ = 'sec_spnego'
     __mapper_args__ = {'polymorphic_identity': 'spnego'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
 
     def __init__(self, id=None, name=None, is_active=None, username=None):
         self.id = id
@@ -335,7 +336,7 @@ class APIKeySecurity(SecurityBase):
     __tablename__ = 'sec_apikey'
     __mapper_args__ = {'polymorphic_identity': 'apikey'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
 
     def __init__(self, id=None, name=None, is_active=None, username=None, password=None):
         self.id = id
@@ -357,7 +358,7 @@ class WSSecurity(SecurityBase):
     __tablename__ = 'sec_wss'
     __mapper_args__ = {'polymorphic_identity': 'wss'}
 
-    id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), primary_key=True)
 
     def __init__(self, id=None, name=None, is_active=None, username=None, password=None):
         self.id = id
@@ -380,39 +381,39 @@ class HTTPSOAP(Base):
         UniqueConstraint('name', 'connection', 'transport'),
         Index('path_host_conn_act_idx', 'url_path', 'host', 'connection', 'soap_action', unique=False), {})
 
-    id = Column(Integer, Sequence('http_soap_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    is_internal = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('http_soap_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    connection = Column(String(20), nullable=False)
-    transport = Column(String(200), nullable=False)
+    connection: 'Mapped[str]' = mapped_column(String(20), nullable=False)
+    transport: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
-    host = Column(String(200), nullable=True)
-    url_path = Column(String(200), nullable=False)
-    method = Column(String(200), nullable=True)
+    host: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    url_path: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    method: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
 
-    soap_action = Column(String(200), nullable=False)
-    soap_version = Column(String(20), nullable=True)
+    soap_action: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    soap_version: 'Mapped[strnone]' = mapped_column(String(20), nullable=True)
 
-    data_format = Column(String(20), nullable=True)
-    content_type = Column(String(200), nullable=True)
+    data_format: 'Mapped[strnone]' = mapped_column(String(20), nullable=True)
+    content_type: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
 
-    ping_method = Column(String(60), nullable=True)
-    pool_size = Column(Integer, nullable=True)
-    timeout = Column(Integer(), nullable=False, default=MISC.DEFAULT_HTTP_TIMEOUT)
+    ping_method: 'Mapped[strnone]' = mapped_column(String(60), nullable=True)
+    pool_size: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    timeout: 'Mapped[int]' = mapped_column(Integer(), nullable=False, default=MISC.DEFAULT_HTTP_TIMEOUT)
 
-    merge_url_params_req = Column(Boolean, nullable=True, default=True)
-    url_params_pri = Column(String(200), nullable=True, default=URL_PARAMS_PRIORITY.DEFAULT)
-    params_pri = Column(String(200), nullable=True, default=PARAMS_PRIORITY.DEFAULT)
+    merge_url_params_req: 'Mapped[boolnone]' = mapped_column(Boolean, nullable=True, default=True)
+    url_params_pri: 'Mapped[strnone]' = mapped_column(String(200), nullable=True, default=URL_PARAMS_PRIORITY.DEFAULT)
+    params_pri: 'Mapped[strnone]' = mapped_column(String(200), nullable=True, default=PARAMS_PRIORITY.DEFAULT)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    security_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=True)
+    security_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=True)
     security = relationship(SecurityBase, backref=backref('http_soap_list', order_by=name, cascade='all, delete, delete-orphan'))
 
-    service_id = Column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=True)
+    service_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=True)
     service = relationship('Service', backref=backref('http_soap', order_by=name, cascade='all, delete, delete-orphan'))
 
     def __init__(self, id=None, name=None, is_active=None, is_internal=None, connection=None, transport=None, host=None,
@@ -467,20 +468,20 @@ class SQLConnectionPool(Base):
     __tablename__ = 'sql_pool'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('sql_pool_id_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    username = Column(String(200), nullable=False)
-    password = Column(String(200), nullable=False)
-    db_name = Column(String(200), nullable=False)
-    engine = Column(String(200), nullable=False)
-    extra = Column(String(200), nullable=True)
-    host = Column(String(200), nullable=False)
-    port = Column(Integer(), nullable=False)
-    pool_size = Column(Integer(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('sql_pool_id_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    username: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    password: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    db_name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    engine: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    extra: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    host: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    port: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    pool_size: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     engine_display_name = None # For auto-completion, not used by DB
 
@@ -506,16 +507,16 @@ class Service(Base):
     __tablename__ = 'service'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('service_id_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    impl_name = Column(String(2000), nullable=False)
-    is_internal = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('service_id_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    impl_name: 'Mapped[str]' = mapped_column(String(2000), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    slow_threshold = Column(Integer, nullable=False, default=99999)
+    slow_threshold: 'Mapped[int]' = mapped_column(Integer, nullable=False, default=99999)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     def __init__(self, id=None, name=None, is_active=None, impl_name=None, is_internal=None, wsdl=None,
             wsdl_name=None):
@@ -543,20 +544,20 @@ class DeployedService(Base):
     __tablename__ = 'deployed_service'
     __table_args__ = (UniqueConstraint('server_id', 'service_id'), {})
 
-    deployment_time = Column(DateTime(), nullable=False)
-    details = Column(String(2000), nullable=False)
-    source = Column(LargeBinary(500000), nullable=True)
-    source_path = Column(String(2000), nullable=True)
-    source_hash = Column(String(512), nullable=True)
-    source_hash_method = Column(String(20), nullable=True)
+    deployment_time: 'Mapped[datetime]' = mapped_column(DateTime(), nullable=False)
+    details: 'Mapped[str]' = mapped_column(String(2000), nullable=False)
+    source: 'Mapped[bytesnone]' = mapped_column(LargeBinary(500000), nullable=True)
+    source_path: 'Mapped[strnone]' = mapped_column(String(2000), nullable=True)
+    source_hash: 'Mapped[strnone]' = mapped_column(String(512), nullable=True)
+    source_hash_method: 'Mapped[strnone]' = mapped_column(String(20), nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    server_id = Column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=False, primary_key=True)
+    server_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=False, primary_key=True)
     server = relationship(Server, backref=backref('deployed_services', order_by=deployment_time, cascade='all, delete, delete-orphan'))
 
-    service_id = Column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False, primary_key=True)
+    service_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False, primary_key=True)
     service = relationship(Service, backref=backref('deployment_data', order_by=deployment_time, cascade='all, delete, delete-orphan'))
 
     def __init__(self, deployment_time, details, server_id, service_id, source, source_path, source_hash, source_hash_method):
@@ -579,17 +580,17 @@ class Job(Base):
     __tablename__ = 'job'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('job_id_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    job_type = Column(Enum(SCHEDULER.JOB_TYPE.ONE_TIME, SCHEDULER.JOB_TYPE.INTERVAL_BASED, name='job_type'), nullable=False)
-    start_date = Column(DateTime(), nullable=False)
-    extra = Column(Text(), nullable=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('job_id_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    job_type: 'Mapped[str]' = mapped_column(Enum(SCHEDULER.JOB_TYPE.ONE_TIME, SCHEDULER.JOB_TYPE.INTERVAL_BASED, name='job_type'), nullable=False)
+    start_date: 'Mapped[datetime]' = mapped_column(DateTime(), nullable=False)
+    extra: 'Mapped[strnone]' = mapped_column(Text(), nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    service_id = Column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False)
+    service_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False)
     service = relationship(Service, backref=backref('jobs', order_by=name, cascade='all, delete, delete-orphan'))
 
     def __init__(self, id=None, name=None, is_active=None, job_type=None, start_date=None, extra=None,
@@ -617,20 +618,20 @@ class IntervalBasedJob(Base):
     __tablename__ = 'job_interval_based'
     __table_args__ = (UniqueConstraint('job_id'), {})
 
-    id = Column(Integer, Sequence('job_intrvl_seq'), primary_key=True)
-    job_id = Column(Integer, nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('job_intrvl_seq'), primary_key=True)
+    job_id: 'Mapped[int]' = mapped_column(Integer, nullable=False)
 
-    weeks = Column(Integer, nullable=True)
-    days = Column(Integer, nullable=True)
-    hours = Column(Integer, nullable=True)
-    minutes = Column(Integer, nullable=True)
-    seconds = Column(Integer, nullable=True)
-    repeats = Column(Integer, nullable=True)
+    weeks: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    days: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    hours: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    minutes: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    seconds: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    repeats: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    job_id = Column(Integer, ForeignKey('job.id', ondelete='CASCADE'), nullable=False)
+    job_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('job.id', ondelete='CASCADE'), nullable=False)
     job = relationship(Job, backref=backref('interval_based', uselist=False, cascade='all, delete, delete-orphan', single_parent=True))
 
     def __init__(self, id=None, job=None, weeks=None, days=None, hours=None, minutes=None, seconds=None, repeats=None,
@@ -654,29 +655,29 @@ class OutgoingAMQP(Base):
     __tablename__ = 'out_amqp'
     __table_args__ = (UniqueConstraint('name',), {})
 
-    id = Column(Integer, Sequence('out_amqp_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('out_amqp_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    address = Column(String(200), nullable=False)
-    username = Column(String(200), nullable=False)
-    password = Column(String(200), nullable=False)
+    address: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    username: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    password: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
-    delivery_mode = Column(SmallInteger(), nullable=False)
-    priority = Column(SmallInteger(), server_default=str(AMQP.DEFAULT.PRIORITY), nullable=False)
+    delivery_mode: 'Mapped[int]' = mapped_column(SmallInteger(), nullable=False)
+    priority: 'Mapped[int]' = mapped_column(SmallInteger(), server_default=str(AMQP.DEFAULT.PRIORITY), nullable=False)
 
-    content_type = Column(String(200), nullable=True)
-    content_encoding = Column(String(200), nullable=True)
-    expiration = Column(Integer(), nullable=True)
-    user_id = Column(String(200), nullable=True)
-    app_id = Column(String(200), nullable=True)
-    pool_size = Column(SmallInteger(), nullable=False)
+    content_type: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    content_encoding: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    expiration: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True)
+    user_id: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    app_id: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    pool_size: 'Mapped[int]' = mapped_column(SmallInteger(), nullable=False)
 
-    frame_max = Column(Integer(), nullable=True, server_default='131072')
-    heartbeat = Column(Integer(), nullable=True, server_default='30')
+    frame_max: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True, server_default='131072')
+    heartbeat: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True, server_default='30')
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     def __init__(self, id=None, name=None, is_active=None, delivery_mode=None, priority=None, content_type=None,
             content_encoding=None, expiration=None, user_id=None, app_id=None, delivery_mode_text=None,
@@ -703,21 +704,21 @@ class OutgoingOdoo(Base):
     __tablename__ = 'out_odoo'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('out_odoo_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('out_odoo_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    host = Column(String(200), nullable=False)
-    port = Column(Integer(), nullable=False, server_default=str(ODOO.DEFAULT.PORT))
-    user = Column(String(200), nullable=False)
-    database = Column(String(200), nullable=False)
-    protocol = Column(String(200), nullable=False)
-    pool_size = Column(Integer(), nullable=False, server_default=str(ODOO.DEFAULT.POOL_SIZE))
-    password = Column(String(400), nullable=False)
-    client_type = Column(String(40), nullable=False, server_default=str(ODOO.CLIENT_TYPE.OPENERP_CLIENT_LIB))
+    host: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    port: 'Mapped[int]' = mapped_column(Integer(), nullable=False, server_default=str(ODOO.DEFAULT.PORT))
+    user: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    database: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    protocol: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    pool_size: 'Mapped[int]' = mapped_column(Integer(), nullable=False, server_default=str(ODOO.DEFAULT.POOL_SIZE))
+    password: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    client_type: 'Mapped[str]' = mapped_column(String(40), nullable=False, server_default=str(ODOO.CLIENT_TYPE.OPENERP_CLIENT_LIB))
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     def __init__(self):
         self.protocol_name = None # Not used by the DB
@@ -731,28 +732,28 @@ class ChannelAMQP(Base):
     __tablename__ = 'channel_amqp'
     __table_args__ = (UniqueConstraint('name',), {})
 
-    id = Column(Integer, Sequence('channel_amqp_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('channel_amqp_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    address = Column(String(200), nullable=False)
-    username = Column(String(200), nullable=False)
-    password = Column(String(200), nullable=False)
+    address: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    username: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    password: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
-    queue = Column(String(200), nullable=False)
-    consumer_tag_prefix = Column(String(200), nullable=True)
-    pool_size = Column(Integer, nullable=False)
-    ack_mode = Column(String(20), nullable=False)
-    prefetch_count = Column(Integer, nullable=False)
-    data_format = Column(String(20), nullable=True)
+    queue: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    consumer_tag_prefix: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    pool_size: 'Mapped[int]' = mapped_column(Integer, nullable=False)
+    ack_mode: 'Mapped[str]' = mapped_column(String(20), nullable=False)
+    prefetch_count: 'Mapped[int]' = mapped_column(Integer, nullable=False)
+    data_format: 'Mapped[strnone]' = mapped_column(String(20), nullable=True)
 
-    frame_max = Column(Integer(), nullable=True, server_default='131072')
-    heartbeat = Column(Integer(), nullable=True, server_default='30')
+    frame_max: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True, server_default='131072')
+    heartbeat: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True, server_default='30')
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    service_id = Column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False)
+    service_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False)
     service = relationship(Service, backref=backref('channels_amqp', order_by=name, cascade='all, delete, delete-orphan'))
 
     def __init__(self, id=None, name=None, is_active=None, queue=None, consumer_tag_prefix=None,
@@ -774,17 +775,17 @@ class DeploymentPackage(Base):
     """
     __tablename__ = 'deployment_package'
 
-    id = Column(Integer, Sequence('depl_package_seq'), primary_key=True)
-    deployment_time = Column(DateTime(), nullable=False)
-    details = Column(String(2000), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('depl_package_seq'), primary_key=True)
+    deployment_time: 'Mapped[datetime]' = mapped_column(DateTime(), nullable=False)
+    details: 'Mapped[str]' = mapped_column(String(2000), nullable=False)
 
-    payload_name = Column(String(200), nullable=False)
-    payload = Column(LargeBinary(5000000), nullable=False)
+    payload_name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    payload: 'Mapped[bytes]' = mapped_column(LargeBinary(5000000), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    server_id = Column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=False, primary_key=False)
+    server_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=False, primary_key=False)
     server = relationship(
         Server, backref=backref('originating_deployment_packages',
             order_by=deployment_time, cascade='all, delete, delete-orphan'))
@@ -803,21 +804,21 @@ class SMTP(Base):
     __tablename__ = 'email_smtp'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('email_smtp_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('email_smtp_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    host = Column(String(400), nullable=False)
-    port = Column(Integer(), nullable=False)
-    timeout = Column(Integer(), nullable=False)
-    is_debug = Column(Boolean(), nullable=False)
-    username = Column(String(400), nullable=True)
-    password = Column(String(400), nullable=True)
-    mode = Column(String(20), nullable=False)
-    ping_address = Column(String(200), nullable=False)
+    host: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    port: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    timeout: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    is_debug: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    username: 'Mapped[strnone]' = mapped_column(String(400), nullable=True)
+    password: 'Mapped[strnone]' = mapped_column(String(400), nullable=True)
+    mode: 'Mapped[str]' = mapped_column(String(20), nullable=False)
+    ping_address: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -826,21 +827,21 @@ class IMAP(Base):
     __tablename__ = 'email_imap'
     __table_args__ = (UniqueConstraint('name'), {})
 
-    id = Column(Integer, Sequence('email_imap_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('email_imap_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    host = Column(String(400), nullable=False)
-    port = Column(Integer(), nullable=False)
-    timeout = Column(Integer(), nullable=False)
-    debug_level = Column(Integer(), nullable=False)
-    username = Column(String(400), nullable=True)
-    password = Column(String(400), nullable=True)
-    mode = Column(String(20), nullable=False)
-    get_criteria = Column(String(2000), nullable=False)
+    host: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    port: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    timeout: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    debug_level: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
+    username: 'Mapped[strnone]' = mapped_column(String(400), nullable=True)
+    password: 'Mapped[strnone]' = mapped_column(String(400), nullable=True)
+    mode: 'Mapped[str]' = mapped_column(String(20), nullable=False)
+    get_criteria: 'Mapped[str]' = mapped_column(String(2000), nullable=False)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -859,36 +860,36 @@ class GenericObject(Base):
         Index('gen_obj_par_obj_id', 'parent_object_id', unique=False),
     {})
 
-    id = Column(Integer, Sequence('generic_object_seq'), primary_key=True)
-    name = Column(String(191), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_object_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(191), nullable=False)
 
-    type_ = Column(String(191), nullable=False)
-    subtype = Column(String(191), nullable=True)
+    type_: 'Mapped[str]' = mapped_column(String(191), nullable=False)
+    subtype: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
 
-    category_id = Column(String(191), nullable=True)
-    subcategory_id = Column(String(191), nullable=True)
+    category_id: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
+    subcategory_id: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
 
-    creation_time = Column(DateTime, nullable=False, default=datetime.utcnow)
-    last_modified = Column(DateTime, nullable=False, default=datetime.utcnow)
+    creation_time: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    last_modified: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
-    category_name = Column(String(191), nullable=True)
-    subcategory_name = Column(String(191), nullable=True)
+    category_name: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
+    subcategory_name: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
 
     # This references back to generic objects
-    parent_object_id = Column(Integer, nullable=True)
+    parent_object_id: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
 
     # This may reference objects other than the current model
-    parent_id = Column(String(191), nullable=True)
-    parent_type = Column(String(191), nullable=True)
+    parent_id: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
+    parent_type: 'Mapped[strnone]' = mapped_column(String(191), nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    generic_conn_def_id = Column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=True)
-    generic_conn_def_sec_id = Column(Integer, ForeignKey('generic_conn_def_sec.id', ondelete='CASCADE'), nullable=True)
-    generic_conn_id = Column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=True)
-    generic_conn_sec_id = Column(Integer, ForeignKey('generic_conn_sec.id', ondelete='CASCADE'), nullable=True)
-    generic_conn_client_id = Column(Integer, ForeignKey('generic_conn_client.id', ondelete='CASCADE'), nullable=True)
+    generic_conn_def_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=True)
+    generic_conn_def_sec_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn_def_sec.id', ondelete='CASCADE'), nullable=True)
+    generic_conn_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=True)
+    generic_conn_sec_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn_sec.id', ondelete='CASCADE'), nullable=True)
+    generic_conn_client_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn_client.id', ondelete='CASCADE'), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -901,33 +902,33 @@ class GenericConnDef(Base):
         UniqueConstraint('name', 'type_'),
     {})
 
-    id = Column(Integer, Sequence('generic_conn_def_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    type_ = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    is_internal = Column(Boolean(), nullable=False, default=False)
-    cache_expiry = Column(Integer, nullable=True, default=0)
-    address = Column(Text(), nullable=True)
-    port = Column(Integer, nullable=True)
-    timeout = Column(Integer, nullable=True)
-    data_format = Column(String(60), nullable=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_conn_def_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    type_: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False, default=False)
+    cache_expiry: 'Mapped[intnone]' = mapped_column(Integer, nullable=True, default=0)
+    address: 'Mapped[strnone]' = mapped_column(Text(), nullable=True)
+    port: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    timeout: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    data_format: 'Mapped[strnone]' = mapped_column(String(60), nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     # Both are needed because some connections can be duplex
-    is_channel = Column(Boolean(), nullable=False)
-    is_outconn = Column(Boolean(), nullable=False)
+    is_channel: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_outconn: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    version = Column(String(200), nullable=True)
-    extra = Column(Text(), nullable=True)
-    pool_size = Column(Integer(), nullable=False)
+    version: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    extra: 'Mapped[strnone]' = mapped_column(Text(), nullable=True)
+    pool_size: 'Mapped[int]' = mapped_column(Integer(), nullable=False)
 
     # This can be used if only one security definition should be assigned to the object
-    username = Column(String(1000), nullable=True)
-    username_type = Column(String(45), nullable=True)
-    secret = Column(String(1000), nullable=True)
-    secret_type = Column(String(45), nullable=True)
+    username: 'Mapped[strnone]' = mapped_column(String(1000), nullable=True)
+    username_type: 'Mapped[strnone]' = mapped_column(String(45), nullable=True)
+    secret: 'Mapped[strnone]' = mapped_column(String(1000), nullable=True)
+    secret_type: 'Mapped[strnone]' = mapped_column(String(45), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -940,16 +941,16 @@ class GenericConnDefSec(Base):
         UniqueConstraint('conn_def_id', 'sec_base_id'),
     {})
 
-    id = Column(Integer, Sequence('generic_conn_def_sec_seq'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_conn_def_sec_seq'), primary_key=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    conn_def_id = Column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=False)
+    conn_def_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=False)
     conn_def = relationship(GenericConnDef, backref=backref('generic_conn_def_sec_list', order_by=id,
         cascade='all, delete, delete-orphan'))
 
-    sec_base_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
+    sec_base_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
     sec_base = relationship(SecurityBase, backref=backref('generic_conn_def_sec_list', order_by=id,
         cascade='all, delete, delete-orphan'))
 
@@ -964,36 +965,36 @@ class GenericConn(Base):
         UniqueConstraint('name', 'type_'),
     {})
 
-    id = Column(Integer, Sequence('generic_conn_def_seq'), primary_key=True)
-    name = Column(String(200), nullable=False)
-    type_ = Column(String(200), nullable=False)
-    is_active = Column(Boolean(), nullable=False)
-    is_internal = Column(Boolean(), nullable=False, default=False)
-    cache_expiry = Column(Integer, nullable=True, default=0)
-    address = Column(Text(), nullable=True)
-    port = Column(Integer, nullable=True)
-    timeout = Column(Integer, nullable=True)
-    data_format = Column(String(60), nullable=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_conn_def_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    type_: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False, default=False)
+    cache_expiry: 'Mapped[intnone]' = mapped_column(Integer, nullable=True, default=0)
+    address: 'Mapped[strnone]' = mapped_column(Text(), nullable=True)
+    port: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    timeout: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    data_format: 'Mapped[strnone]' = mapped_column(String(60), nullable=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
     # Both are needed because some connections can be duplex
-    is_channel = Column(Boolean(), nullable=False)
-    is_outconn = Column(Boolean(), nullable=False)
+    is_channel: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
+    is_outconn: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
-    version = Column(String(200), nullable=True)
-    extra = Column(Text(), nullable=True)
-    pool_size = Column(Integer(), nullable=True)
+    version: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
+    extra: 'Mapped[strnone]' = mapped_column(Text(), nullable=True)
+    pool_size: 'Mapped[intnone]' = mapped_column(Integer(), nullable=True)
 
     # This can be used if only one security definition should be assigned to the object
-    username = Column(String(1000), nullable=True)
-    username_type = Column(String(45), nullable=True)
-    secret = Column(String(1000), nullable=True)
-    secret_type = Column(String(45), nullable=True)
+    username: 'Mapped[strnone]' = mapped_column(String(1000), nullable=True)
+    username_type: 'Mapped[strnone]' = mapped_column(String(45), nullable=True)
+    secret: 'Mapped[strnone]' = mapped_column(String(1000), nullable=True)
+    secret_type: 'Mapped[strnone]' = mapped_column(String(45), nullable=True)
 
     # Some connections will have a connection definition assigned
-    conn_def_id = Column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=True)
+    conn_def_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('generic_conn_def.id', ondelete='CASCADE'), nullable=True)
     conn_def = relationship(GenericConnDef, backref=backref('generic_conn_def_list',
         order_by=id, cascade='all, delete, delete-orphan'))
 
@@ -1008,16 +1009,16 @@ class GenericConnSec(Base):
         UniqueConstraint('conn_id', 'sec_base_id'),
     {})
 
-    id = Column(Integer, Sequence('generic_conn_sec_seq'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_conn_sec_seq'), primary_key=True)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    conn_id = Column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=False)
+    conn_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=False)
     conn = relationship(GenericConn, backref=backref('generic_conn_list', order_by=id,
         cascade='all, delete, delete-orphan'))
 
-    sec_base_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
+    sec_base_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
     sec_base = relationship(SecurityBase, backref=backref('generic_conn_sec_list', order_by=id,
         cascade='all, delete, delete-orphan'))
 
@@ -1037,32 +1038,32 @@ class GenericConnClient(Base):
     {})
 
     # This ID is for SQL
-    id = Column(Integer, Sequence('generic_conn_client_seq'), primary_key=True)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('generic_conn_client_seq'), primary_key=True)
 
-    is_internal = Column(Boolean(), nullable=False)
+    is_internal: 'Mapped[bool]' = mapped_column(Boolean(), nullable=False)
 
     # This one is assigned by Zato
-    pub_client_id = Column(String(200), nullable=False)
+    pub_client_id: 'Mapped[str]' = mapped_column(String(200), nullable=False)
 
     # These are assigned by clients themselves
-    ext_client_id = Column(String(200), nullable=False)
-    ext_client_name = Column(String(200), nullable=True)
+    ext_client_id: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    ext_client_name: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
 
-    local_address = Column(String(400), nullable=False)
-    peer_address = Column(String(400), nullable=False)
-    peer_fqdn = Column(String(400), nullable=False)
+    local_address: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    peer_address: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    peer_fqdn: 'Mapped[str]' = mapped_column(String(400), nullable=False)
 
-    connection_time = Column(DateTime, nullable=False)
-    last_seen = Column(DateTime, nullable=False)
+    connection_time: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False)
+    last_seen: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False)
 
-    server_proc_pid = Column(Integer, nullable=True)
-    server_name = Column(String(200), nullable=True) # References server.name
+    server_proc_pid: 'Mapped[intnone]' = mapped_column(Integer, nullable=True)
+    server_name: 'Mapped[strnone]' = mapped_column(String(200), nullable=True) # References server.name
 
-    conn_id = Column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=False)
+    conn_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('generic_conn.id', ondelete='CASCADE'), nullable=False)
     conn = relationship(
         GenericConn, backref=backref('clients', order_by=local_address, cascade='all, delete, delete-orphan'))
 
-    server_id = Column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=True)
+    server_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('server.id', ondelete='CASCADE'), nullable=True)
     server = relationship(
         Server, backref=backref('gen_conn_clients', order_by=local_address, cascade='all, delete, delete-orphan'))
 
@@ -1078,15 +1079,15 @@ class PubSubTopic(Base):
         {}
     )
 
-    id = Column(Integer, Sequence('pubsub_topic_id_seq'), primary_key=True)
-    name = Column(String(400), nullable=False)
-    description = Column(Text, nullable=True)
-    is_active = Column(Boolean, nullable=False, default=True)
-    created = Column(DateTime, nullable=False, default=_utcnow)
-    last_updated = Column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('pubsub_topic_id_seq'), primary_key=True)
+    name: 'Mapped[str]' = mapped_column(String(400), nullable=False)
+    description: 'Mapped[strnone]' = mapped_column(Text, nullable=True)
+    is_active: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
+    created: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow)
+    last_updated: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
 
     # JSON data is here
-    opaque1 = Column(_JSON(), nullable=True)
+    opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1100,14 +1101,14 @@ class PubSubPermission(Base):
         {}
     )
 
-    id = Column(Integer, Sequence('pubsub_permission_id_seq'), primary_key=True)
-    pattern = Column(Text, nullable=False)
-    access_type = Column(String(20), nullable=False) # publisher, subscriber or publisher-subscriber
-    is_active = Column(Boolean, nullable=False, default=True)
-    created = Column(DateTime, nullable=False, default=_utcnow)
-    last_updated = Column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('pubsub_permission_id_seq'), primary_key=True)
+    pattern: 'Mapped[str]' = mapped_column(Text, nullable=False)
+    access_type: 'Mapped[str]' = mapped_column(String(20), nullable=False) # publisher, subscriber or publisher-subscriber
+    is_active: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
+    created: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow)
+    last_updated: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
 
-    sec_base_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
+    sec_base_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=False)
     sec_base = relationship('SecurityBase', backref=backref('pubsub_permissions', order_by=id, cascade='all, delete, delete-orphan'))
 
 # ################################################################################################################################
@@ -1121,29 +1122,29 @@ class PubSubSubscription(Base):
         Index('pubsub_sub_key_idx', 'sub_key', unique=False),
     )
 
-    id = Column(Integer, Sequence('pubsub_subscription_id_seq'), primary_key=True)
-    sub_key = Column(String(200), nullable=False)
-    created = Column(DateTime, nullable=False, default=_utcnow)
-    last_updated = Column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('pubsub_subscription_id_seq'), primary_key=True)
+    sub_key: 'Mapped[str]' = mapped_column(String(200), nullable=False)
+    created: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow)
+    last_updated: 'Mapped[datetime]' = mapped_column(DateTime, nullable=False, default=_utcnow, onupdate=_utcnow)
 
-    is_pub_active = Column(Boolean, nullable=False, default=True)
-    is_delivery_active = Column(Boolean, nullable=False, default=True)
+    is_pub_active: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
+    is_delivery_active: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
 
-    delivery_type = Column(String(20), nullable=False)
-    push_type = Column(String(20), nullable=True) # Either 'rest' or 'service'
+    delivery_type: 'Mapped[str]' = mapped_column(String(20), nullable=False)
+    push_type: 'Mapped[strnone]' = mapped_column(String(20), nullable=True) # Either 'rest' or 'service'
 
     # A subscriber that is a service, with a push type of 'service', has no security definition
-    sec_base_id = Column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=True)
+    sec_base_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('sec_base.id', ondelete='CASCADE'), nullable=True)
     sec_base = relationship('SecurityBase', backref=backref('pubsub_subscriptions', order_by=id, cascade='all, delete, delete-orphan'))
 
-    rest_push_endpoint_id = Column(Integer, ForeignKey('http_soap.id', ondelete='CASCADE'), nullable=True)
+    rest_push_endpoint_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('http_soap.id', ondelete='CASCADE'), nullable=True)
     rest_push_endpoint = relationship('HTTPSOAP', backref=backref('pubsub_rest_push_endpoints', order_by=id, cascade='all, delete, delete-orphan'))
 
     # This is equivalent to service.name but cannot be turned into a foreing key
-    push_service_name = Column(String(400), nullable=True)
+    push_service_name: 'Mapped[strnone]' = mapped_column(String(400), nullable=True)
 
     # How many messages one push request to a REST endpoint contains
-    push_batch_size = Column(Integer(), nullable=False, server_default=str(PubSub.Delivery.Push_Batch_Size_Default))
+    push_batch_size: 'Mapped[int]' = mapped_column(Integer(), nullable=False, server_default=str(PubSub.Delivery.Push_Batch_Size_Default))
 
     # Not used by the DB
     topic_name_list = None
@@ -1160,16 +1161,16 @@ class PubSubSubscriptionTopic(Base):
         UniqueConstraint('subscription_id', 'topic_id'),
     )
 
-    id = Column(Integer, Sequence('pubsub_subscription_topic_id_seq'), primary_key=True)
-    pattern_matched = Column(String(400), nullable=False)
+    id: 'Mapped[int]' = mapped_column(Integer, Sequence('pubsub_subscription_topic_id_seq'), primary_key=True)
+    pattern_matched: 'Mapped[str]' = mapped_column(String(400), nullable=False)
 
-    is_pub_enabled = Column(Boolean, nullable=False, default=True)
-    is_delivery_enabled = Column(Boolean, nullable=False, default=True)
+    is_pub_enabled: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
+    is_delivery_enabled: 'Mapped[bool]' = mapped_column(Boolean, nullable=False, default=True)
 
-    subscription_id = Column(Integer, ForeignKey('pubsub_subscription.id', ondelete='CASCADE'), nullable=False)
+    subscription_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('pubsub_subscription.id', ondelete='CASCADE'), nullable=False)
     subscription = relationship('PubSubSubscription', backref=backref('topics', order_by=id, cascade='all, delete, delete-orphan'))
 
-    topic_id = Column(Integer, ForeignKey('pubsub_topic.id', ondelete='CASCADE'), nullable=False)
+    topic_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('pubsub_topic.id', ondelete='CASCADE'), nullable=False)
     topic = relationship('PubSubTopic', backref=backref('subscription_topics', order_by=id, cascade='all, delete, delete-orphan'))
 
 # ################################################################################################################################

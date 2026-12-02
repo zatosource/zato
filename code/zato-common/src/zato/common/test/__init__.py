@@ -236,8 +236,8 @@ def enrich_with_static_config(object_):
 class TestParallelServer:
     def __init__(
         self,
-        odb,        # type: ODBManager
-        server_name # type: str
+        odb:'ODBManager',
+        server_name:'str'
     ) -> 'None':
         self.odb = odb
         self.name = server_name
@@ -692,7 +692,7 @@ class BaseZatoTestCase(TestCase):
         cli_params.append(invoker.server_location)
 
         # .. invoke the service and obtain its response ..
-        out = invoker.invoke_cli(cli_params, command_name) # type: str
+        out: 'str' = invoker.invoke_cli(cli_params, command_name)
 
         # .. let the changes take effect ..
         sleep(1)
@@ -731,7 +731,7 @@ class CommandLineServiceTestCase(BaseZatoTestCase):
         invoker = CommandLineServiceInvoker(check_stdout=False)
 
         # .. invoke the service and obtain its response ..
-        out = invoker.invoke_and_test(service_name) # type: str
+        out: 'str' = invoker.invoke_and_test(service_name)
 
         # .. and let the parent class handle the result
         return self._handle_cli_out(out, assert_ok)

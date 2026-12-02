@@ -33,10 +33,12 @@ from service_stub import EMailAPIRecorder, FHIRFacadeRecorder, MLLPFacadeRecorde
 # ################################################################################################################################
 
 if 0:
+    from socket import socket
     from zato.common.typing_ import any_, anylist, callable_, stranydict
     from zato.server.base.parallel import ParallelServer
 
     anylist = anylist
+    socket = socket
     stranydict = stranydict
 
 # ################################################################################################################################
@@ -258,9 +260,10 @@ def handle_one_message(route:'ChannelRoute', message:'str'=Request_Message) -> '
     """
     server = new_server()
     active_socket = SocketRecorder()
+    connection_socket = cast_('socket', active_socket)
 
     server._handle_message(
-        active_socket,             # type: ignore[arg-type]
+        connection_socket,
         message.encode('utf-8'),
         new_connection_context(),
         route,

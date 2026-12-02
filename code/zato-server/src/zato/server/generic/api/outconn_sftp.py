@@ -97,11 +97,11 @@ class SFTPClient:
         # How many times .execute has been called
         self.command_no = 0
 
-        self.id = self.config.id           # type: int
-        self.name = self.config.name       # type: str
-        self.is_active = self.config.is_active # type: bool
+        self.id: 'int' = self.config.id
+        self.name: 'str' = self.config.name
+        self.is_active: 'bool' = self.config.is_active
 
-        self.username = self.config.username # type: str
+        self.username: 'str' = self.config.username
 
         # The address is a single field that may include a port, e.g. example.com or example.com:22022
         self.host, self.port = self._parse_address(self.config.address)
@@ -110,19 +110,19 @@ class SFTPClient:
         password = self.config.secret
         if password is None:
             password = ''
-        self.password = password # type: str
+        self.password: 'str' = password
 
         # An optional path to a private key file on this server's filesystem - when it is empty,
         # system-level keys are used. The path is checked on each command rather than here
         # so a misconfigured connection can still be created and edited.
-        self.private_key = self.config.private_key # type: str
+        self.private_key: 'str' = self.config.private_key
 
         # Whether the remote host key must already be known or whether keys of new hosts are accepted
-        self.strict_host_key_checking = self.config.strict_host_key_checking # type: bool
+        self.strict_host_key_checking: 'bool' = self.config.strict_host_key_checking
 
         # Whether host keys are to be disregarded altogether, which is what a server that regenerates
         # its keys, such as one in a container, needs for its connections to keep working
-        self.ignore_host_key_changes = self.config.ignore_host_key_changes # type: bool
+        self.ignore_host_key_changes: 'bool' = self.config.ignore_host_key_changes
 
         # Added for API completeness
         self.is_connected = True
@@ -436,7 +436,7 @@ class OutconnSFTPWrapper(Wrapper):
 
     def ping(self) -> 'None':
         with self.client() as client:
-            out = client.ping() # type: ignore
+            out = client.ping()
             if not out.is_ok:
                 raise Exception(out.details or out.stderr)
 

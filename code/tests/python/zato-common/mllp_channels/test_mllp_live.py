@@ -1128,7 +1128,7 @@ def _read_one_framed_response(raw_socket:'socket.socket') -> 'bytes':
             out = message
             break
 
-    return out # ty: ignore[possibly-unresolved-reference]
+    return out
 
 # ################################################################################################################################
 

@@ -15,6 +15,7 @@ from zato.common.alerting.collectors import collect_channel_silence_facts, colle
     Measure_Error_Rate, Measure_Latency, Measure_Server_Errors, Window_Seconds_By_Measure_Key
 from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
 from zato.common.db_env.database import get_database_engine
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -69,9 +70,10 @@ def _seed_call(
     _ = audit_log.insert(source, AuditEvent.Request_Received, object_name, cid=cid, outcome=AuditOutcome.OK,
         ext_client_id=caller)
 
-    out = audit_log.insert(source, AuditEvent.Response_Sent, object_name, cid=cid, outcome=outcome, status=status,
+    event_id = audit_log.insert(source, AuditEvent.Response_Sent, object_name, cid=cid, outcome=outcome, status=status,
         ext_client_id=caller, duration_ms=duration_ms)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

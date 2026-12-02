@@ -21,7 +21,10 @@ from conftest import wait_for_port_open
 
 if 0:
     from conftest import BackendHandle
+    from zato.common.test.client import AdminClient
     from zato.common.typing_ import strlist
+
+    AdminClient = AdminClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -152,7 +155,12 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_01_create_outconn(self, zato_client:'object', backend_port:'int', mllp_backend:'BackendHandle') -> 'None':
+    def test_01_create_outconn(
+        self,
+        zato_client:'AdminClient',
+        backend_port:'int',
+        mllp_backend:'BackendHandle',
+        ) -> 'None':
         """ Creates an MLLP outconn pointing to the standalone backend.
         """
         response = zato_client.create( # type: ignore[union-attr]
@@ -174,7 +182,7 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_02_create_forward_channel(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_02_create_forward_channel(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates an MLLP channel that forwards messages through the outconn.
         """
         response = zato_client.create( # type: ignore[union-attr]
@@ -234,7 +242,7 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_05_delete_outconn_and_channel(self, zato_client:'object') -> 'None':
+    def test_05_delete_outconn_and_channel(self, zato_client:'AdminClient') -> 'None':
         """ Deletes the forward channel and the outconn, then verifies via get-list.
         """
 
@@ -282,7 +290,7 @@ class TestMLLPOutconnWire:
 
     def test_06_outconn_to_dead_port_returns_ar(
         self,
-        zato_client:'object',
+        zato_client:'AdminClient',
         mllp_port:'int',
         expected_server_records:'strlist',
         ) -> 'None':

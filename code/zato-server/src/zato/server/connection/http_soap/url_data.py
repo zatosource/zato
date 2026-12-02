@@ -28,6 +28,7 @@ from zato.common.pubsub.outgoing import http_soap_inbound_types
 from zato.common.soap.common import SOAPSecurityException
 from zato.common.soap.envelope import parse_envelope
 from zato.common.soap.security.wss import enforce_wss, invalidate_keystores
+from zato.common.typing_ import cast_
 from zato.common.util.api import update_apikey_username_to_channel, wait_for_dict_key
 from zato.common.util.auth import enrich_with_sec_data, on_basic_auth
 from zato.common.util.channel import channel_specificity
@@ -39,11 +40,12 @@ from zato.server.connection.http_soap.url_dispatcher import Matcher, PyURLData
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import anydict, stranydict
     from zato.server.base.config_manager import ConfigManager
 
     anydict = anydict
     ConfigManager = ConfigManager
+    stranydict = stranydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -108,19 +110,24 @@ def _channel_sort_key(item:'anydict') -> 'tuple':
 class URLData(PyURLData):
     """ Performs URL matching and security checks.
     """
+    apikey_config: 'stranydict'
+    basic_auth_config: 'stranydict'
+    oauth_config: 'stranydict'
+    url_sec: 'anydict'
+
     def __init__(self, config_manager, channel_data=None, url_sec=None, basic_auth_config=None, mtls_config=None, \
                  ntlm_config=None, oauth_config=None, spnego_config=None, apikey_config=None, wss_config=None, \
                  config_dispatcher=None, odb=None):
         super(URLData, self).__init__(channel_data)
 
         self.config_manager = config_manager
-        self.url_sec = url_sec
-        self.basic_auth_config = basic_auth_config
+        self.url_sec = cast_('anydict', url_sec)
+        self.basic_auth_config = cast_('stranydict', basic_auth_config)
         self.mtls_config = mtls_config
         self.ntlm_config = ntlm_config
-        self.oauth_config = oauth_config
+        self.oauth_config = cast_('stranydict', oauth_config)
         self.spnego_config = spnego_config
-        self.apikey_config = apikey_config
+        self.apikey_config = cast_('stranydict', apikey_config)
         self.wss_config = wss_config
         self.config_dispatcher = config_dispatcher
         self.odb = odb
@@ -148,13 +155,13 @@ class URLData(PyURLData):
     def set_security_objects(self, *, url_sec, basic_auth_config, mtls_config, ntlm_config, oauth_config, spnego_config,
         apikey_config, wss_config):
 
-        self.url_sec = url_sec
-        self.basic_auth_config = basic_auth_config
+        self.url_sec = cast_('anydict', url_sec)
+        self.basic_auth_config = cast_('stranydict', basic_auth_config)
         self.mtls_config = mtls_config
         self.ntlm_config = ntlm_config
-        self.oauth_config = oauth_config
+        self.oauth_config = cast_('stranydict', oauth_config)
         self.spnego_config = spnego_config
-        self.apikey_config = apikey_config
+        self.apikey_config = cast_('stranydict', apikey_config)
         self.wss_config = wss_config
 
         with self.url_sec_lock:
@@ -940,8 +947,7 @@ class URLData(PyURLData):
 
 # ################################################################################################################################
 
-    def get_channel_by_name(self, name, _channel=CONNECTION.CHANNEL):
-        # type: (str, str) -> dict
+    def get_channel_by_name(self, name:'str', _channel:'str' = CONNECTION.CHANNEL) -> 'dict':
         for item in self.channel_data:
             if item['connection'] == _channel:
                 if item['name'] == name:

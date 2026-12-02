@@ -20,7 +20,7 @@ from sarge import run as sarge_run, shell_format
 try:
     from zato.common.api import CLI_ARG_SEP
 except ImportError:
-    CLI_ARG_SEP = 'Zato_Zato_Zato' # type: ignore
+    CLI_ARG_SEP = 'Zato_Zato_Zato'
 
 try:
     from zato.common.util.open_ import open_r
@@ -34,7 +34,8 @@ except ImportError:
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strdict, textio_
+    from zato.common.typing_ import any_, strdict, strnone, textio_
+    strnone = strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -95,7 +96,7 @@ class _StdErr:
 
 # ################################################################################################################################
 
-    def wait_for_error(self) -> 'None':
+    def wait_for_error(self) -> 'strnone':
         now = time()
 
         while time() - now < self.timeout:
@@ -190,7 +191,7 @@ def start_process(
 
     finally:
         # We can now return the exit code to our caller
-        return exit_code # type: ignore
+        return exit_code
 
 # ################################################################################################################################
 
@@ -208,13 +209,13 @@ def start_python_process(
     ) -> 'int':
     """ Starts a Python program in background or foreground, depending on the 'fg' flag.
     """
-    options:'strdict' = {
+    options:'strdict | str' = {
         'fg': run_in_fg,
     }
     if extra_options:
         options.update(extra_options)
 
-    options = CLI_ARG_SEP.join('{}={}'.format(k, v) for k, v in options.items()) # type: ignore
+    options = CLI_ARG_SEP.join('{}={}'.format(k, v) for k, v in options.items())
 
     py_path_option = shell_format('-m {0}', py_path)
     program_dir_option = shell_format('{0}', program_dir) if program_dir else ''

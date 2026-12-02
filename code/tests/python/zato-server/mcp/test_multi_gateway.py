@@ -14,10 +14,30 @@ import zato.server.base.config_manager as config_manager_module
 import zato.server.base.config_manager.generic as config_manager_generic_module
 from zato.common.ext.bunch import Bunch
 from zato.common.api import GENERIC as COMMON_GENERIC
+from zato.common.typing_ import cast_
 from zato.server.generic.api.gateway_mcp import GatewayMCPWrapper, GatewayMCPWrapper as Imported
 
 # Zato - test helpers
 from connection_stubs import StubConfigManager
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.server.base.parallel import ParallelServer
+
+    ParallelServer = ParallelServer
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _new_wrapper(config:'Bunch', server:'Bunch') -> 'GatewayMCPWrapper':
+    """ Builds a GatewayMCPWrapper on a Bunch that stands in for the server.
+    """
+    parallel_server = cast_('ParallelServer', server)
+
+    out = GatewayMCPWrapper(config, parallel_server)
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -58,7 +78,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway')
         server = Bunch()
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
 
         self.assertIs(wrapper.config, config)
         self.assertIs(wrapper.server, server)
@@ -73,7 +93,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway', public_name='test-mcp-gateway')
         server = Bunch(service_store=service_store, repo_location='', config_manager=StubConfigManager())
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
 # ################################################################################################################################
@@ -85,7 +105,7 @@ class GatewayMCPWrapperInit(TestCase):
         config = Bunch(name='test-mcp-gateway')
         server = Bunch()
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.delete()
 
 # ################################################################################################################################

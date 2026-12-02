@@ -155,7 +155,7 @@ def export(req:'any_', id:'str') -> 'HttpResponse':
     file_name = f'mcp-{slug}.json'
     out = dumps(document, indent=2)
 
-    http_response = HttpResponse(out, content_type='application/json') # type: ignore
+    http_response = HttpResponse(out, content_type='application/json')
     http_response['Content-Disposition'] = f'attachment; filename="{file_name}"'
 
     return http_response

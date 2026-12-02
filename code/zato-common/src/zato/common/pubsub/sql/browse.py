@@ -22,9 +22,12 @@ from zato.common.pubsub.sql.schema import delivery_table, message_retry_columns,
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anydict, anylist, dictnone
 
     browse_result = tuple['anylist', str]
+    rowseq = Sequence[Row]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -142,7 +145,7 @@ class SQLBrowseAPI(SQLBackendCore):
 
 # ################################################################################################################################
 
-    def _compute_next_cursor(self, rows:'anylist', page_size:'int', reverse:'bool') -> 'str':
+    def _compute_next_cursor(self, rows:'rowseq', page_size:'int', reverse:'bool') -> 'str':
         """ Computes the next pagination cursor from the last row in the result set.
         An empty cursor means the walk is complete.
         """
@@ -209,7 +212,7 @@ class SQLBrowseAPI(SQLBackendCore):
 
     def _build_browse_page(
         self,
-        rows:'anylist',
+        rows:'rowseq',
         page_size:'int',
         needs_data:'bool',
         reverse:'bool',

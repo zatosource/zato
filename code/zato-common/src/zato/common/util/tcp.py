@@ -45,8 +45,16 @@ class SocketReaderCtx:
     __slots__ = 'conn_id', 'socket', 'max_wait_time', 'max_msg_size', 'read_buffer_size', 'recv_timeout', \
         'should_log_messages', 'buffer', 'is_ok', 'reason'
 
-    def __init__(self, conn_id, socket, max_wait_time, max_msg_size, read_buffer_size, recv_timeout, should_log_messages):
-        # type: (str, socket, int, int, int, int, object)
+    def __init__(
+        self,
+        conn_id:'str',
+        socket:'socket',
+        max_wait_time:'int',
+        max_msg_size:'int',
+        read_buffer_size:'int',
+        recv_timeout:'int',
+        should_log_messages:'object',
+        ):
         self.conn_id = conn_id
         self.socket = socket
         self.max_wait_time = max_wait_time
@@ -231,7 +239,7 @@ def get_fqdn_by_ip(ip_address, default, log_msg_prefix):
 # ################################################################################################################################
 
 def read_from_socket(
-    ctx, # type: SocketReaderCtx
+    ctx:'SocketReaderCtx',
     _utcnow=datetime.utcnow,
     _timedelta=timedelta
 ) -> 'bytes':
@@ -305,7 +313,7 @@ def parse_address(address):
     # type: (str) -> (str, int)
 
     # First, let's reverse it in case input contains an IPv6 address ..
-    address = address[::-1] # type: str
+    address: 'str' = address[::-1]
 
     # .. now, split on the first colon to give the information we seek ..
     port, host = address.split(':', 1)

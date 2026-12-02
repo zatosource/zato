@@ -78,8 +78,7 @@ class RetryFailed(ZatoException):
 class InvokeRetry:
     """ Provides the invoke-retry pattern that lets one invoke a service with parametrized retries.
     """
-    def __init__(self, invoking_service):
-        # type: (Service) -> None
+    def __init__(self, invoking_service:'Service') -> 'None':
         self.invoking_service = invoking_service
 
 # ################################################################################################################################

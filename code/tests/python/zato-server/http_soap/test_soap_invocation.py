@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 # Zato
 from zato.common.api import HTTP_SOAP
 from zato.common.soap.message import SOAPMessage
+from zato.common.typing_ import cast_
 from zato.server.connection.facade import SOAPFacade, SOAPInvoker
 from zato.server.connection.http_soap.invocation import build_soap_jsonata_context, dict_to_soap_message, \
     evaluate_soap_headers, maybe_run_fault_callback, maybe_run_soap_callback, merge_declarative_soap_request, \
@@ -376,7 +377,7 @@ class SOAPCallbackTestCase(unittest.TestCase):
             calls.append(args)
 
         original_spawn = invocation.spawn
-        invocation.spawn = spawn
+        invocation.spawn = cast_('any_', spawn)
 
         try:
             if is_fault:

@@ -19,6 +19,7 @@ from zato.common.audit_log.resubmit import load_event, require_resendable_reques
     Action_Resend, DuplicateResubmitException, ResubmitException
 from zato.common.destination.model import new_send_result
 from zato.common.json_internal import dumps
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -88,6 +89,7 @@ def run_request_context_checks(audit_log:'AuditLog') -> 'None':
                 Key_Headers: {header_name: Redacted_Value},
                 Key_Redacted: [header_name],
             }))
+        redacted_id = cast_('int', redacted_id)
 
         try:
             require_resendable_request(load_event(redacted_id))
@@ -104,6 +106,7 @@ def run_request_context_checks(audit_log:'AuditLog') -> 'None':
             Key_Payload: _described_payload,
             Key_Payload_Kind: Payload_Kind_Described,
         }))
+    described_id = cast_('int', described_id)
 
     try:
         require_resendable_request(load_event(described_id))
@@ -116,6 +119,7 @@ def run_request_context_checks(audit_log:'AuditLog') -> 'None':
     whole_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-whole', outcome=AuditOutcome.Error,
         data=dumps({Key_Payload: 'the-body', Key_Headers: {'Accept': 'application/json'}}))
+    whole_id = cast_('int', whole_id)
 
     require_resendable_request(load_event(whole_id))
 
@@ -128,6 +132,7 @@ def run_hop_ack_checks(audit_log:'AuditLog') -> 'None':
     original_id = audit_log.insert(AuditSource.MLLP_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-hop-ack-orig', msg_id='MSG-ACK-1', outcome=AuditOutcome.Error,
         status='Connection timeout', data=dumps({Key_Payload: _mllp_message}))
+    original_id = cast_('int', original_id)
 
     def accepting_send(payload:'str') -> 'HopSendResult':
         out = new_send_result(_mllp_ack_accepted, response_text=_mllp_ack_accepted)
@@ -166,6 +171,7 @@ def run_hop_ack_checks(audit_log:'AuditLog') -> 'None':
     # A connection of any other kind leaves no acknowledgment row behind.
     rest_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-hop-ack-rest-orig', outcome=AuditOutcome.Error, data=dumps({Key_Payload: 'rest-payload'}))
+    rest_id = cast_('int', rest_id)
 
     def rest_send(payload:'str') -> 'HopSendResult':
         out = new_send_result('rest-response', response_text='rest-response')
@@ -183,6 +189,7 @@ def run_run_once_checks(audit_log:'AuditLog') -> 'None':
     """
     event_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-once-orig', outcome=AuditOutcome.Error, data=dumps({Key_Payload: 'once-payload'}))
+    event_id = cast_('int', event_id)
 
     attempts:'anylist' = []
 
@@ -205,6 +212,7 @@ def run_run_once_checks(audit_log:'AuditLog') -> 'None':
     # .. an attempt that did not go through leaves nothing behind, so the row stays pressable ..
     other_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-once-other', outcome=AuditOutcome.Error, data=dumps({Key_Payload: 'other-payload'}))
+    other_id = cast_('int', other_id)
 
     def failing_resubmit_one() -> 'str':
         raise Exception('The target is down')
@@ -223,6 +231,7 @@ def run_run_once_checks(audit_log:'AuditLog') -> 'None':
     attempt_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
         cid='cid-core-once-attempt', correl_id='cid-core-once-orig', outcome=AuditOutcome.Error,
         data=dumps({Key_Payload: 'once-payload'}))
+    attempt_id = cast_('int', attempt_id)
 
     assert run_once(Action_Resend, attempt_id, 'once-payload', 'cid-core-once-5', _actor, resubmit_one) == 'done'
     assert attempts == ['sent', 'sent', 'sent']

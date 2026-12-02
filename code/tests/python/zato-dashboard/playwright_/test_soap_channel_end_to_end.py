@@ -64,10 +64,10 @@ def _new_channel_client(server_port:'int', url_path:'str', config:'anydict | Non
     what an external SOAP counterparty is.
     """
 
-    client_config = {
+    client_config: 'anydict' = {
         'address': f'http://127.0.0.1:{server_port}{url_path}',
         'timeout': 10,
-    } # type: anydict
+    }
 
     if config:
         client_config.update(config)

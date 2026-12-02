@@ -65,12 +65,12 @@ def build_jsonata_context(data:'any_') -> 'any_':
 # ################################################################################################################################
 
 def merge_declarative_request(
-    config,  # type: stranydict
-    method,  # type: str
-    data,    # type: any_
-    params,  # type: dictnone
-    headers, # type: dictnone
-    context, # type: any_
+    config:'stranydict',
+    method:'str',
+    data:'any_',
+    params:'dictnone',
+    headers:'dictnone',
+    context:'any_',
     ) -> 'merged_request':
     """ Fills in the blanks of an outgoing REST call from the connection's declarative invocation
     profile - explicit arguments always win, the declarative values only cover what the caller
@@ -231,10 +231,10 @@ def build_soap_jsonata_context(message:'any_') -> 'any_':
 # ################################################################################################################################
 
 def merge_declarative_soap_request(
-    config,    # type: stranydict
-    operation, # type: str
-    message,   # type: any_
-    context,   # type: any_
+    config:'stranydict',
+    operation:'str',
+    message:'any_',
+    context:'any_',
     ) -> 'tuple[str, SOAPMessage]':
     """ Fills in the blanks of an outgoing SOAP call from the connection's declarative invocation
     profile - explicit arguments always win. A message the caller did not pass is built either
@@ -289,11 +289,11 @@ def evaluate_soap_headers(config:'stranydict', context:'any_') -> 'dictnone':
 # ################################################################################################################################
 
 def deliver_to_callback(
-    server,        # type: ParallelServer
-    cid,           # type: str
-    callback_type, # type: str
-    callback_name, # type: str
-    data,          # type: any_
+    server:'ParallelServer',
+    cid:'str',
+    callback_type:'str',
+    callback_name:'str',
+    data:'any_',
     ) -> 'None':
     """ Delivers data to a callback - a service, a pub/sub topic or another outgoing REST connection.
     This runs in a spawned greenlet so any error is logged rather than propagated to the caller.
@@ -320,10 +320,10 @@ def deliver_to_callback(
 # ################################################################################################################################
 
 def maybe_run_callback(
-    server, # type: ParallelServer
-    config, # type: stranydict
-    cid,    # type: str
-    data,   # type: any_
+    server:'ParallelServer',
+    config:'stranydict',
+    cid:'str',
+    data:'any_',
     ) -> 'None':
     """ Applies the connection's response map to the given data and delivers the result
     to the configured callback in a spawned greenlet, returning to the caller right away.
@@ -351,10 +351,10 @@ def maybe_run_callback(
 # ################################################################################################################################
 
 def maybe_run_soap_callback(
-    server,   # type: ParallelServer
-    config,   # type: stranydict
-    cid,      # type: str
-    response, # type: any_
+    server:'ParallelServer',
+    config:'stranydict',
+    cid:'str',
+    response:'any_',
     ) -> 'None':
     """ The SOAP counterpart of maybe_run_callback - a JSONata map sees the response as a plain
     dict, an XPath map sees the re-serialized response XML, and without a map the callback
@@ -391,10 +391,10 @@ def maybe_run_soap_callback(
 # ################################################################################################################################
 
 def maybe_run_fault_callback(
-    server, # type: ParallelServer
-    config, # type: stranydict
-    cid,    # type: str
-    fault,  # type: any_
+    server:'ParallelServer',
+    config:'stranydict',
+    cid:'str',
+    fault:'any_',
     ) -> 'None':
     """ Delivers a SOAP fault to the configured callback with an is_fault flag - the response map
     does not apply since a fault is not a response. A connection without a callback makes this a no-op.

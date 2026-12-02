@@ -52,8 +52,8 @@ class DataClassIO:
 
     def __init__(
         self,
-        server,          # type: ParallelServer
-        user_declaration # type: any_
+        server:'ParallelServer',
+        user_declaration:'any_'
     ) -> 'None':
 
         self.server = server
@@ -118,10 +118,10 @@ class DataClassIO:
 
     def parse_input(
         self,
-        data,        # type: any_
-        data_format, # type: any_
-        service,     # type: Service
-        extra        # type: any_
+        data:'any_',
+        data_format:'any_',
+        service:'Service',
+        extra:'any_'
     ) -> 'any_':
 
         # If we have an I/O input declared ..

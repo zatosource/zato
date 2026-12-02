@@ -30,6 +30,7 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.pubsub.outgoing import OutgoingType
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -37,11 +38,13 @@ from zato.common.util.api import utcnow
 
 if 0:
     from zato.common.alerting.sweep import rule_engine_rule_list, SweepResult
+    from zato.common.rule_engine.models import Rule
     from zato.common.typing_ import any_, anydict, anylist, dictlist, stranydict
     any_ = any_
     anydict = anydict
     anylist = anylist
     dictlist = dictlist
+    Rule = Rule
     rule_engine_rule_list = rule_engine_rule_list
     stranydict = stranydict
     SweepResult = SweepResult
@@ -131,7 +134,8 @@ def _load_rules(conn_type:'str') -> 'rule_engine_rule_list':
     out = []
 
     for full_name in loaded.rule_names:
-        out.append(loaded.manager[full_name])
+        rule = cast_('Rule', loaded.manager[full_name])
+        out.append(rule)
 
     return out
 

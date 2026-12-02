@@ -148,7 +148,7 @@ class TestAPIKeyLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect console errors ..
-        console_errors = [] # type: list
+        console_errors: 'list' = []
 
         def _on_console(msg:'object') -> 'None':
             if cast_('any_', msg).type == 'error':
@@ -160,7 +160,7 @@ class TestAPIKeyLifecycle:
         _do_full_crud(page, base_url, 'console-check')
 
         # .. filter known noise ..
-        real_errors = [] # type: list
+        real_errors: 'list' = []
 
         for error_text in console_errors:
             is_noise = False
@@ -185,7 +185,7 @@ class TestAPIKeyLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect server errors ..
-        server_errors = [] # type: list
+        server_errors: 'list' = []
 
         def _on_response(response:'Response') -> 'None':
             if response.status >= 500:

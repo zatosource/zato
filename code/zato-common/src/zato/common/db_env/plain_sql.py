@@ -293,7 +293,9 @@ class PlainStatement:
         sources:'plain_source_list' = []
 
         for name in cast_('strlist', compiled.positiontup):
+            # A parameter of a single-row insert never expands, so its processor is one callable or None.
             processor = compiled._bind_processors.get(name)
+            processor = cast_('callable_ | None', processor)
             sources.append(_new_source(name, -1, None, processor))
 
         sql = compiled.string

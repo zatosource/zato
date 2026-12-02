@@ -17,6 +17,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import socket
 from http.client import OK, TOO_MANY_REQUESTS
 from tempfile import gettempdir
+from typing import Sequence
 
 # pytest
 import pytest
@@ -46,11 +47,15 @@ from llm_test_server import Input_Tokens, Output_Tokens
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import RowMapping
     from zato.common.typing_ import any_, anydict, strdict, stranydict
+    RowMapping = RowMapping
     any_ = any_
     anydict = anydict
     strdict = strdict
     stranydict = stranydict
+
+rowmappingseq = Sequence['RowMapping']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -139,7 +144,7 @@ def _get_wrapper(
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _rows_of(conn_name:'str') -> 'list':
+def _rows_of(conn_name:'str') -> 'rowmappingseq':
     """ The audit rows a connection has written, oldest first.
     """
     engine = get_database_engine()
@@ -459,7 +464,6 @@ class TestFailureRows:
         # Point the one client at a port nothing listens on
         wrapper.config['address'] = f'http://127.0.0.1:{_closed_port()}/v1'
         with wrapper.client() as client:
-            client = cast_('any_', client)
             client.address = wrapper.config['address']
 
         with pytest.raises(Exception):

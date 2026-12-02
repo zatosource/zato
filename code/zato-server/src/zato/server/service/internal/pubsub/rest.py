@@ -30,7 +30,7 @@ from zato_common_core.zato_common_core import encode_pull_response
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict, anytuple
+    from zato.common.typing_ import anydict, anytuple, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -295,7 +295,7 @@ class GetMessages(PubSubRESTService):
 
 # ################################################################################################################################
 
-    def _get_sub_key_for_user(self, username:'str') -> 'str':
+    def _get_sub_key_for_user(self, username:'str') -> 'strnone':
         """ Get the subscription key for a user.
         """
         # Look up in the subscriptions store
@@ -387,7 +387,7 @@ class Subscribe(PubSubRESTService):
 
 # ################################################################################################################################
 
-    def _get_sec_name(self, username:'str') -> 'str':
+    def _get_sec_name(self, username:'str') -> 'strnone':
         """ Get security definition name for username.
         """
         return self.server.pubsub_subscriptions.get_sec_name_by_username(username)
@@ -474,7 +474,7 @@ class Unsubscribe(PubSubRESTService):
 
 # ################################################################################################################################
 
-    def _get_sec_name(self, username:'str') -> 'str':
+    def _get_sec_name(self, username:'str') -> 'strnone':
         """ Get security definition name for username.
         """
         return self.server.pubsub_subscriptions.get_sec_name_by_username(username)

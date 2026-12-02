@@ -26,6 +26,7 @@ from zato.common.audit_log.attachment import Env_Max_Attachment_Size
 from zato.common.audit_log.resubmit import load_event, ResubmitException
 from zato.common.email.resubmit import resend as smtp_resend
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.connection.email.smtp import logger as smtp_logger
 
 # Test support
@@ -36,10 +37,12 @@ from smtp_stub import new_smtp_connection, smtp_audit_env, Connection_Name, Rais
 # ################################################################################################################################
 
 if 0:
+    from pytest import MonkeyPatch
     from zato.common.typing_ import any_, anydict, anylist
     any_ = any_
     anydict = anydict
     anylist = anylist
+    MonkeyPatch = MonkeyPatch
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -259,6 +262,8 @@ class TestSMTPResend:
             def send(msg:'any_') -> 'bool':
                 raise Exception('Nothing should have been sent')
 
+            summary_only_id = cast_('int', summary_only_id)
+
             with pytest.raises(ResubmitException) as raised:
                 _ = smtp_resend(load_event(summary_only_id), send, audit_log, _resend_cid)
 
@@ -270,7 +275,7 @@ class TestSMTPResend:
 
 class TestPingSource:
 
-    def test_a_ping_is_written_apart_from_the_messages(self, tmp_path:'any_') -> 'None':
+    def test_a_ping_is_written_apart_from_the_messages(self, tmp_path:'any_', monkeypatch:'MonkeyPatch') -> 'None':
         with smtp_audit_env():
 
             connection = new_smtp_connection()
@@ -278,8 +283,9 @@ class TestPingSource:
             def ping(self:'any_') -> 'str':
                 return 'EHLO ok'
 
-            # The transport's ping answers nothing of interest, only that it worked.
-            connection.conn_class.ping = ping
+            # The transport's ping answers nothing of interest, only that it worked,
+            # and the shared transport class gets its own ping back when the test ends.
+            monkeypatch.setattr(connection.conn_class, 'ping', ping, raising=False)
 
             _ = connection.ping()
 

@@ -21,6 +21,7 @@ from zato.common.audit_log.request_context import Key_Payload, Key_Payload_Kind,
 from zato.common.ext.bunch import Bunch
 from zato.common.json_internal import dumps, loads
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -88,6 +89,7 @@ class TestResubmittedMarker:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-ok', outcome=AuditOutcome.Error, data=_stored_call)
+            original_id = cast_('int', original_id)
 
             _ = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-ok-attempt', correl_id='marker-ok', outcome=AuditOutcome.OK, data=_stored_call)
@@ -104,6 +106,7 @@ class TestResubmittedMarker:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-error', outcome=AuditOutcome.Error, data=_stored_call)
+            original_id = cast_('int', original_id)
 
             # An attempt that did not go through is no resubmit.
             _ = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
@@ -122,6 +125,7 @@ class TestResubmittedMarker:
 
             original_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, _connection_name,
                 cid='marker-alone', outcome=AuditOutcome.Error, data=_stored_call)
+            original_id = cast_('int', original_id)
 
             rows = [_new_row(original_id, 'marker-alone', _stored_call)]
             _mark(rows)

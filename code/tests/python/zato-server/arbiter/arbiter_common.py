@@ -20,6 +20,7 @@ import gevent
 from gevent.event import Event
 
 # Zato
+from zato.common.typing_ import cast_
 from zato.common.worker_slot import ModuleCtx as WorkerSlotCtx
 from zato.server.arbiter import Arbiter
 from zato.server.arbiter_config import ArbiterConfig, ModuleCtx as ArbiterCtx
@@ -483,7 +484,9 @@ def stop_arbiter(arbiter:'ForkProcess', pids:'intlist', tmp_dir:'str') -> 'None'
     """ Stops the arbiter with SIGTERM and confirms that it exited with status 0, that none of its processes remains,
     and that the arbiter removed its control bodies.
     """
-    os.kill(arbiter.pid, signal.SIGTERM)
+    arbiter_pid = cast_('int', arbiter.pid)
+
+    os.kill(arbiter_pid, signal.SIGTERM)
     arbiter.join(Condition_Timeout)
 
     assert arbiter.exitcode == 0

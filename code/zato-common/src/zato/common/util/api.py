@@ -48,7 +48,7 @@ from zato.common.ext.bunch import Bunch, bunchify
 
 # ciso8601
 try:
-    from ciso8601 import parse_datetime # type: ignore
+    from ciso8601 import parse_datetime
 except ImportError:
     from dateutil.parser import parse as parse_datetime
 
@@ -714,8 +714,8 @@ def import_module_from_path(file_name:'str', base_dir:'str'='') -> 'ModuleInfo':
 # ################################################################################################################################
 
 def visit_py_source(
-    dir_name,  # type: str
-    order_patterns=None # type: strlistnone
+    dir_name:'str',
+    order_patterns:'strlistnone' = None
 ) -> 'any_':
 
     # We enter here if we are not given any patterns on input ..
@@ -1212,12 +1212,12 @@ def get_server_client_auth(
 # ################################################################################################################################
 
 def get_client_from_server_conf(
-    server_dir,          # type: str
-    require_server=True, # type: bool
-    stdin_data=None,     # type: strnone
+    server_dir:'str',
+    require_server:'bool' = True,
+    stdin_data:'strnone' = None,
     *,
-    url_path=None,       # type: strnone
-    initial_wait_time=60 # type: int
+    url_path:'strnone' = None,
+    initial_wait_time:'int' = 60
 ) -> 'ZatoClient':
 
     # Imports go here to avoid circular dependencies
@@ -1344,9 +1344,11 @@ def spawn_greenlet(callable:'callable_', *args:'any_', **kwargs:'any_') -> 'any_
         # From now on, an exception of the greenlet is logged by the greenlet itself ..
         state['is_waiting'] = False
 
-        # .. while one that it raised already goes to the caller.
-        if state['exc_info']:
-            exc_info = cast_('anytuple', state['exc_info'])
+        # .. while one that it raised already goes to the caller. The greenlet sets exc_info,
+        # so its value is not the one this function stored.
+        exc_info = cast_('anytuple | None', state['exc_info'])
+
+        if exc_info:
             _, value, traceback = exc_info
             exception = Exception(value, str(value))
             raise exception.with_traceback(traceback)
@@ -1429,13 +1431,13 @@ def get_sql_engine_display_name(engine:'str', fs_sql_config:'any_') -> 'str':
 # ################################################################################################################################
 
 def wait_for_predicate(
-    predicate_func, # type: callable_
-    timeout,        # type: int
-    interval,       # type: float
-    log_msg_details=None, # type: strnone
-    needs_log=True,       # type: bool
-    *args,   # type: any_
-    **kwargs # type: any_
+    predicate_func:'callable_',
+    timeout:'int',
+    interval:'float',
+    log_msg_details:'strnone' = None,
+    needs_log:'bool' = True,
+    *args:'any_',
+    **kwargs:'any_'
 ) -> 'bool':
 
     # Extract jitter from kwargs, default to 0.3
@@ -1506,10 +1508,10 @@ def wait_for_predicate(
 # ################################################################################################################################
 
 def wait_for_dict_key_by_get_func(
-    get_key_func, # type: callable_
-    key,          # type: any_
-    timeout=9999,# type: int
-    interval=0.01 # type: float
+    get_key_func:'callable_',
+    key:'any_',
+    timeout:'int' = 9999,
+    interval:'float' = 0.01
 ) -> 'any_':
 
     # In this function, we wait for a key through a user-provided get-key function,
@@ -1528,10 +1530,10 @@ def wait_for_dict_key_by_get_func(
 # ################################################################################################################################
 
 def wait_for_dict_key(
-    _dict,        # type: anydict
-    key,          # type: any_
-    timeout=9999, # type: int
-    interval=0.01 # type: float
+    _dict:'anydict',
+    key:'any_',
+    timeout:'int' = 9999,
+    interval:'float' = 0.01
 ) -> 'any_':
 
     # In this function, we wait for a key by accessing the dict object directly,
@@ -1568,7 +1570,7 @@ def wait_for_200_ok(address:'str') -> 'bool':
     def _predicate_200_ok() -> 'bool':
         try:
             response = requests.get(address, timeout=0.1)
-            return response.status_code == requests.codes.ok
+            return response.status_code == requests.codes['ok']
         except Exception:
             return False
 

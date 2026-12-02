@@ -24,9 +24,12 @@ from zato.common.audit_log.listing import event_conditions
 # ################################################################################################################################
 
 if 0:
-    from sqlalchemy.engine import Connection
+    from collections.abc import Sequence
+    from sqlalchemy.engine import Connection, Row
     from zato.common.audit_log.listing import SearchFilters
     from zato.common.typing_ import anydict, anylist
+
+    rowseq = Sequence[Row]
 
     anydict = anydict
     anylist = anylist
@@ -64,7 +67,7 @@ def _epoch_us(moment:'datetime') -> 'int':
 
 # ################################################################################################################################
 
-def _matching_rows(connection:'Connection', filters:'SearchFilters') -> 'anylist':
+def _matching_rows(connection:'Connection', filters:'SearchFilters') -> 'rowseq':
     """ The moment and the outcome of each event a search matches, read from the events alone.
     """
     conditions = event_conditions(filters)
@@ -79,7 +82,7 @@ def _matching_rows(connection:'Connection', filters:'SearchFilters') -> 'anylist
 
 # ################################################################################################################################
 
-def _expected_buckets(rows:'anylist', start_us:'int', bucket_us:'int', bucket_count:'int') -> 'anylist':
+def _expected_buckets(rows:'rowseq', start_us:'int', bucket_us:'int', bucket_count:'int') -> 'anylist':
     """ The number of events of each outcome in each bucket, with the moments past the last bucket in the last one.
     """
     out:'anylist' = []

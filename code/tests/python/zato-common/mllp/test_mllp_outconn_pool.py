@@ -25,9 +25,10 @@ from zato.server.generic.api.outconn_hl7_mllp import OutconnHL7MLLPWrapper
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strdict
+    from zato.common.typing_ import any_, callable_, strdict
 
     any_ = any_
+    callable_ = callable_
     strdict = strdict
 
 # ################################################################################################################################
@@ -81,7 +82,9 @@ class _PooledConnection:
 
 def _build_pool(pooled:'_PooledConnection') -> 'ConnectionQueue':
     server = cast_('any_', None)
-    out = ConnectionQueue(server, True, 1, 30, 1, _conn_name, 'HL7 MLLP', '127.0.0.1:2575', None, needs_spawn=False)
+    add_client_func = cast_('callable_', None)
+    out = ConnectionQueue(server, True, 1, 30, 1, _conn_name, 'HL7 MLLP', '127.0.0.1:2575', add_client_func,
+        needs_spawn=False)
     _ = out.put_client(pooled)
 
     return out

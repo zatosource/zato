@@ -62,7 +62,7 @@ def populate_environment_from_file(env_path:'str', *, to_delete:'strlistnone'=No
                 logger.info(msg_deleted, key)
 
             # .. go through everything that is new ..
-            for key, value in env.items(): # type: ignore
+            for key, value in env.items():
 
                 # .. make sure values are strings ..
                 if isinstance(value, (int, float)):

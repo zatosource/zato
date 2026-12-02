@@ -188,7 +188,7 @@ class Generic(ConfigManagerImpl):
         else:
 
             # Delete the connection object ..
-            conn = conn_dict.conn # type: Wrapper
+            conn: 'Wrapper' = conn_dict.conn
 
             # .. provide the reason code if the connection type supports it, and tell a connection type
             # .. that shares a resource with others whether this delete is the first half of an edit ..
@@ -271,7 +271,7 @@ class Generic(ConfigManagerImpl):
         if not (wrapper := self._generic_conn_handler.get(item.type_)):
             wrapper = self._import_generic_wrapper(item.type_)
 
-        msg_name = msg['name'] # type: str
+        msg_name: 'str' = msg['name']
 
         # It is possible that some of the input keys point to secrets
         # and other data that will be encrypted. In such a case,
@@ -959,7 +959,7 @@ class Generic(ConfigManagerImpl):
     def generic_normalize_config(self, config:'stranydict') -> 'None':
 
         # Normalize type name to one that can potentially point to a method of ours
-        type_ = config['type_'] # type: str
+        type_: 'str' = config['type_']
 
         # Connector types registered at runtime normalize through the schema their class declares
         if connector_class := self.sdk_connector_types.get(type_):

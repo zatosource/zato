@@ -23,10 +23,13 @@ from zato.common.audit_log.api import event_attr_table, event_table, AuditOutcom
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
     from datetime import datetime
-    from sqlalchemy.engine import Engine
-    from zato.common.typing_ import anylist, dictlist
-    anylist = anylist
+    from sqlalchemy.engine import Engine, Row
+    from zato.common.typing_ import dictlist
+
+    rowseq = Sequence[Row]
+
     datetime = datetime
     dictlist = dictlist
     Engine = Engine
@@ -34,7 +37,7 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _collect_latest_events(engine:'Engine', source:'str') -> 'anylist':
+def _collect_latest_events(engine:'Engine', source:'str') -> 'rowseq':
     """ Returns the newest event of each object of one source - the reading pattern
     every probe collector shares, because a probe's newest event is its current truth.
     """

@@ -18,6 +18,7 @@ from zato.common.api import Microsoft365
 from zato.common.audit_log.calls import record_remote_call
 from zato.common.audit_log.common import AuditSource
 from zato.common.const import SECRETS
+from zato.common.typing_ import cast_
 from zato.common.util.tls_verify import patch_requests_session_verify
 
 # ################################################################################################################################
@@ -25,7 +26,10 @@ from zato.common.util.tls_verify import patch_requests_session_verify
 
 if 0:
     from O365 import Account
+    from zato.common.audit_log.api import AuditLog
     from zato.common.typing_ import any_, stranydict
+
+    AuditLog = AuditLog
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -66,7 +70,7 @@ class Microsoft365Client:
         # after construction. It starts as None right here, in __init__, because
         # a lookup of an attribute this class does not have would go through
         # __getattr__ and trigger the account's construction.
-        self.zato_audit_log = None
+        self.zato_audit_log: 'AuditLog | None' = None
 
 # ################################################################################################################################
 
@@ -185,6 +189,10 @@ class Microsoft365Client:
 
         def audited_request(url:'str', method:'str', **kwargs:'any_') -> 'any_':
 
+            # The connection is wrapped only when an audit log is attached ..
+            audit_log = cast_('AuditLog', self.zato_audit_log)
+
+            # .. and each call is timed from here on.
             start = monotonic()
 
             # A failed call is recorded too, before the caller learns about it -
@@ -193,12 +201,12 @@ class Microsoft365Client:
                 response = impl_request(url, method, **kwargs)
             except Exception as e:
                 duration_ms = int((monotonic() - start) * 1000)
-                record_remote_call(self.zato_audit_log, AuditSource.Microsoft_Cloud, self.name,
+                record_remote_call(audit_log, AuditSource.Microsoft_Cloud, self.name,
                     is_ok=False, duration_ms=duration_ms, status=str(e), endpoint=url)
                 raise
 
             duration_ms = int((monotonic() - start) * 1000)
-            record_remote_call(self.zato_audit_log, AuditSource.Microsoft_Cloud, self.name,
+            record_remote_call(audit_log, AuditSource.Microsoft_Cloud, self.name,
                 is_ok=True, duration_ms=duration_ms, endpoint=url)
 
             return response

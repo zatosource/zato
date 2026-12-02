@@ -57,7 +57,7 @@ _delivery_pool_share_denominator = 4
 
 # How long to wait for a subscriber's delivery greenlet to come back between two batches, which covers
 # the batch it may have started just before it was asked to pause.
-_pause_join_timeout = 30
+_pause_join_timeout:'float' = 30
 
 # How long a delivery greenlet waits after a fetch that raised
 _fetch_error_sleep = PubSub.Delivery.Fetch_Error_Sleep

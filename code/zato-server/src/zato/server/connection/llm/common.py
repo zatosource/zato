@@ -99,21 +99,21 @@ class LLMClient:
     def __init__(self, config:'Bunch') -> 'None':
 
         self.config = config
-        self.name = config['name'] # type: str
+        self.name: 'str' = config['name']
 
         # The base URL never ends in a slash so paths can always be appended verbatim
-        address = config['address'] # type: str
+        address: 'str' = config['address']
         self.address = address.rstrip('/')
 
         # The API key is optional - self-hosted providers may not need one
         api_key = config['secret']
         if api_key is None:
             api_key = ''
-        self.api_key = api_key # type: str
+        self.api_key: 'str' = api_key
 
-        self.model = config['model']           # type: str
-        self.timeout = config['timeout']       # type: int
-        self.max_tokens = config['max_tokens'] # type: int
+        self.model: 'str' = config['model']
+        self.timeout: 'int' = config['timeout']
+        self.max_tokens: 'int' = config['max_tokens']
 
         self.session = RequestsSession()
 

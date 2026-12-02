@@ -215,7 +215,7 @@ class Edit(AdminService):
 
         with closing(self.odb.session()) as session:
             try:
-                service = session.query(ODBService).filter_by(id=input.id).one() # type: ODBService
+                service: 'ODBService' = session.query(ODBService).filter_by(id=input.id).one()
                 service.is_active = input.is_active
                 service.slow_threshold = input.slow_threshold
 
@@ -251,9 +251,9 @@ class Delete(AdminService):
     def handle(self):
         with closing(self.odb.session()) as session:
             try:
-                service = session.query(ODBService).\
+                service: 'ODBService' = session.query(ODBService).\
                     filter(ODBService.id==self.request.input.id).\
-                    one() # type: ODBService
+                    one()
 
                 internal_del = is_boolean(self.server.fs_server_config.misc.internal_services_may_be_deleted)
 
@@ -543,7 +543,7 @@ class ServiceInvoker(Service):
         service_name = self.request.http.params.service_name
 
         # Are we invoking a Zato built-in service or a user-defined one?
-        is_internal = service_name.startswith(_internal) # type: bool
+        is_internal: 'bool' = service_name.startswith(_internal)
 
         # Before invoking a service that is potentially internal we need to confirm
         # that our channel can be used for such invocations.

@@ -23,6 +23,7 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 
 # Zato
 from zato.common.audit_log.export.config import is_compression_on, ModuleCtx as ConfigCtx
+from zato.common.typing_ import cast_
 from zato.common.util.tls_verify import patch_requests_session_verify
 
 # The session of the sender verifies TLS against the CA file of the export, whatever CA bundle the environment names
@@ -231,7 +232,10 @@ class GRPCSender:
         try:
             _ = self.export(body, timeout=self.timeout, metadata=self.metadata, compression=self.compression)
         except grpc.RpcError as e:
-            out = f'{e.code().name} {e.details()}'
+
+            # An RPC error raised by a unary call is also the grpc.Call that failed.
+            call = cast_('grpc.Call', e)
+            out = f'{call.code().name} {call.details()}'
         else:
             out = ''
 

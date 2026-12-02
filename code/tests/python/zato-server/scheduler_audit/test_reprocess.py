@@ -409,6 +409,7 @@ def test_only_job_runs_can_be_reprocessed() -> 'None':
 
         audit_log = AuditLog(Server_Name)
         other_id = audit_log.insert(AuditSource.Scheduler, AuditEvent.Service_Request, Job_Name, cid='cid-scheduler-other')
+        other_id = cast_('int', other_id)
 
         server = ServerStub()
         report = _run_reprocess(other_id, server, _new_odb())

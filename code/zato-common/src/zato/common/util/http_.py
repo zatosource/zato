@@ -51,7 +51,7 @@ def get_form_data(environ:'stranydict') -> 'stranydict':
     out = {}
 
     # This is the form data uploaded to a channel or service
-    data = environ['zato.http.raw_request'] # type: any_
+    data: 'any_' = environ['zato.http.raw_request']
 
     # Create a buffer to hold the form data and write the form to it
     buff = BytesIO()

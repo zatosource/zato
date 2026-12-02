@@ -67,7 +67,7 @@ class ZatoListPage:
         # Get all table rows ..
         rows = page.query_selector_all('#data-table tbody tr:not(.ignore)')
 
-        out = [] # type: strlist
+        out: 'strlist' = []
 
         # .. iterate over each row ..
         for row in rows:

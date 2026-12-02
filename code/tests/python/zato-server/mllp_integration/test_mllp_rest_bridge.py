@@ -23,7 +23,10 @@ from conftest import is_port_open, wait_for_port_closed, wait_for_port_open
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.client import AdminClient
     from zato.common.typing_ import strlist
+
+    AdminClient = AdminClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -118,7 +121,7 @@ def _send_rest(host:'str', port:'int', url_path:'str', payload_bytes:'bytes', pa
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _find_rest_channels_by_name(zato_client:'object', name:'str') -> 'list[dict]':
+def _find_rest_channels_by_name(zato_client:'AdminClient', name:'str') -> 'list[dict]':
     """ Returns all http-soap channels matching the given exact name.
     """
 
@@ -152,7 +155,7 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_01_create_backing_rest_channel(self, zato_client:'object') -> 'None':
+    def test_01_create_backing_rest_channel(self, zato_client:'AdminClient') -> 'None':
         """ Creates the backing REST channel that the MLLP channel will reference.
         """
 
@@ -177,7 +180,7 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_02_create_mllp_channel_with_rest(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_02_create_mllp_channel_with_rest(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates an MLLP channel with use_rest=True and rest_only=False,
         referencing the backing REST channel.
         """
@@ -245,7 +248,7 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_06_both_messages_received(self, zato_client:'object') -> 'None':
+    def test_06_both_messages_received(self, zato_client:'AdminClient') -> 'None':
         """ Verifies the echo service captured messages from both MLLP and REST paths.
         """
 
@@ -274,7 +277,7 @@ class TestMLLPRestBridge:
 
     def test_07_delete_mllp_channel_cleans_up_rest(
         self,
-        zato_client:'object',
+        zato_client:'AdminClient',
         mllp_port:'int',
         expected_server_records:'strlist',
         ) -> 'None':
@@ -311,7 +314,7 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_01_create_backing_rest_channel(self, zato_client:'object') -> 'None':
+    def test_01_create_backing_rest_channel(self, zato_client:'AdminClient') -> 'None':
         """ Creates the backing REST channel for the rest-only MLLP channel.
         """
 
@@ -336,7 +339,7 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_02_create_mllp_channel_rest_only(self, zato_client:'object') -> 'None':
+    def test_02_create_mllp_channel_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Creates an MLLP channel with rest_only=True. The MLLP listener should not start.
         """
 
@@ -385,7 +388,7 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_05_message_received_via_rest(self, zato_client:'object') -> 'None':
+    def test_05_message_received_via_rest(self, zato_client:'AdminClient') -> 'None':
         """ Verifies the echo service received the REST-delivered message.
         """
 
@@ -409,7 +412,7 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_06_cleanup(self, zato_client:'object', expected_server_records:'strlist') -> 'None':
+    def test_06_cleanup(self, zato_client:'AdminClient', expected_server_records:'strlist') -> 'None':
         """ Deletes the MLLP channel and verifies the backing REST channel is cleaned up.
         """
         expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
@@ -427,7 +430,7 @@ class TestMLLPRestOnlyMode:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _find_mllp_channel_by_name(zato_client:'object', name:'str') -> 'dict':
+def _find_mllp_channel_by_name(zato_client:'AdminClient', name:'str') -> 'dict':
     """ Returns the MLLP channel matching the given name from the get-list response.
     """
 
@@ -455,7 +458,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_01_create_with_rest_fields(self, zato_client:'object') -> 'None':
+    def test_01_create_with_rest_fields(self, zato_client:'AdminClient') -> 'None':
         """ Creates an MLLP channel with REST bridge fields set.
         """
 
@@ -481,7 +484,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_02_read_back_after_create(self, zato_client:'object') -> 'None':
+    def test_02_read_back_after_create(self, zato_client:'AdminClient') -> 'None':
         """ Reads the channel back and verifies REST bridge fields persisted.
         """
 
@@ -493,7 +496,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_03_edit_to_rest_only(self, zato_client:'object') -> 'None':
+    def test_03_edit_to_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Edits the channel to set rest_only=True.
         """
 
@@ -517,7 +520,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_04_read_back_rest_only(self, zato_client:'object') -> 'None':
+    def test_04_read_back_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Verifies rest_only=True persisted after edit.
         """
 
@@ -529,7 +532,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_05_edit_toggle_off_rest(self, zato_client:'object') -> 'None':
+    def test_05_edit_toggle_off_rest(self, zato_client:'AdminClient') -> 'None':
         """ Edits the channel to set use_rest=False and clears rest_channel_id.
         """
 
@@ -553,7 +556,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_06_read_back_rest_off(self, zato_client:'object') -> 'None':
+    def test_06_read_back_rest_off(self, zato_client:'AdminClient') -> 'None':
         """ Verifies use_rest=False and rest_channel_id=0 persisted.
         """
 
@@ -565,7 +568,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_07_cleanup(self, zato_client:'object') -> 'None':
+    def test_07_cleanup(self, zato_client:'AdminClient') -> 'None':
         """ Deletes the test channel.
         """
 

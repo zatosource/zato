@@ -14,6 +14,7 @@ warnings.filterwarnings('ignore', category=UserWarning, message='.*pkg_resources
 import gc
 import os
 from importlib import metadata
+from typing import cast as typing_cast
 
 # A started server creates only long-lived objects until its arbiter forks the processes,
 # and the arbiter enables the cyclic garbage collector again once it froze them.
@@ -34,7 +35,7 @@ def _select_entry_points(**params:'any_') -> 'metadata.EntryPoints':
     out = _all_entry_points.select(**params)
     return out
 
-metadata.entry_points = _select_entry_points
+metadata.entry_points = typing_cast('any_', _select_entry_points)
 
 # Note that the order of patching matters, just like in patch_all
 patch_os()
@@ -70,7 +71,7 @@ from logging.config import dictConfig
 # Update logging.Logger._log to make it a bit faster
 from zato.common.microopt import logging_Logger_log
 from logging import Logger
-Logger._log = logging_Logger_log # type: ignore
+Logger._log = logging_Logger_log
 
 # YAML
 import yaml
@@ -193,8 +194,8 @@ class ZatoApplication:
 
         # .. we are here if there was no such environment variable ..
         # .. but maybe there is a config key on its own ..
-        if value := self.config_main.get(config_key): # type: ignore
-            return value # type: ignore
+        if value := self.config_main.get(config_key):
+            return value
 
         return None
 
@@ -220,7 +221,7 @@ class ZatoApplication:
             self.zato_host = str(bind_host)
 
         # .. what is our main TCP port ..
-        if bind_port := self._get_config_value('bind_port'): # type: ignore
+        if bind_port := self._get_config_value('bind_port'):
             self.zato_port = int(bind_port)
 
         for name in('deployment_lock_expires', 'deployment_lock_timeout'):

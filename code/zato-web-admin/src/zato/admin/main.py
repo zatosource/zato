@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # ConcurrentLogHandler - updates stlidb's logging config on import so this needs to stay
 try:
-    import cloghandler # type: ignore
+    import cloghandler
 except ImportError:
     pass
 else:
@@ -50,7 +50,7 @@ needs_migrate = True
 def update_password(base_dir:'str') -> 'None':
 
     # stdlib
-    import sys # type: ignore
+    import sys
     from json import loads
 
     # Obtain a full path to an optional file with credentials

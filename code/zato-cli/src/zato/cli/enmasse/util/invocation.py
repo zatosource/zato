@@ -198,18 +198,18 @@ def serialize_invocation_rows(item:'anydict') -> 'None':
 # ################################################################################################################################
 
 def _sync_one_invocation_job(
-    importer,    # type: EnmasseYAMLImporter
-    session,     # type: SASession
-    conn_def,    # type: anydict
-    conn,        # type: any_
-    kind,        # type: str
-    conn_type,   # type: str
-    job_name,    # type: str
-    job_service, # type: str
-    run_every,   # type: any_
-    run_unit,    # type: str
-    start_date,  # type: any_
-    extra,       # type: str
+    importer:'EnmasseYAMLImporter',
+    session:'SASession',
+    conn_def:'anydict',
+    conn:'any_',
+    kind:'str',
+    conn_type:'str',
+    job_name:'str',
+    job_service:'str',
+    run_every:'any_',
+    run_unit:'str',
+    start_date:'any_',
+    extra:'str',
     ) -> 'any_':
     """ Creates or updates one scheduler job linked to a connection being imported.
     """
@@ -247,11 +247,11 @@ def _sync_one_invocation_job(
 # ################################################################################################################################
 
 def sync_invocation_jobs(
-    importer,  # type: EnmasseYAMLImporter
-    session,   # type: SASession
-    conn_def,  # type: anydict
-    conn,      # type: any_
-    transport, # type: str
+    importer:'EnmasseYAMLImporter',
+    session:'SASession',
+    conn_def:'anydict',
+    conn:'any_',
+    transport:'str',
     ) -> 'None':
     """ Creates or updates the scheduled-invocation and health check jobs of an outgoing REST
     or SOAP connection being imported, storing the job IDs back in the definition so they land
@@ -301,11 +301,11 @@ def sync_invocation_jobs(
 # ################################################################################################################################
 
 def sync_health_check_job(
-    importer,  # type: EnmasseYAMLImporter
-    session,   # type: SASession
-    conn_def,  # type: anydict
-    conn,      # type: any_
-    conn_type, # type: str
+    importer:'EnmasseYAMLImporter',
+    session:'SASession',
+    conn_def:'anydict',
+    conn:'any_',
+    conn_type:'str',
     ) -> 'None':
     """ Creates or updates the health check job of a connection of any type being imported - an outgoing REST,
     SOAP or FHIR connection - storing the job ID back in the definition so it lands in the connection's opaque

@@ -23,6 +23,7 @@ from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.destination.model import DestinationException
 from zato.common.json_internal import loads
+from zato.common.typing_ import cast_
 from zato.server.destination.dispatch import send_recorded
 
 # Test support
@@ -32,9 +33,11 @@ from rest_stub import new_rest_wrapper, new_soap_wrapper, rest_audit_env, Addres
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anylist, stranydict
     any_ = any_
     anylist = anylist
+    Row = Row
     stranydict = stranydict
 
 # ################################################################################################################################
@@ -114,6 +117,8 @@ def _get_stored_call() -> 'stranydict':
 
     with engine.connect() as connection:
         row = connection.execute(query).first()
+
+    row = cast_('Row', row)
 
     out = loads(row[0])
     return out

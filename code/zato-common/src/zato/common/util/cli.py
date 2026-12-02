@@ -100,10 +100,10 @@ class CommandLineInvoker:
 
     def __init__(
         self,
-        expected_stdout=b'',  # type: bytes
-        check_stdout=True,    # type: bool
-        check_exit_code=True, # type: bool
-        server_location=''    # type: str
+        expected_stdout:'bytes' = b'',
+        check_stdout:'bool' = True,
+        check_exit_code:'bool' = True,
+        server_location:'str' = ''
         ) -> 'None':
 
         # Imported here to rule out circular references

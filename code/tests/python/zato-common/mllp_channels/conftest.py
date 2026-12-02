@@ -150,10 +150,11 @@ def _generate_test_certs(tmp_dir:'str') -> 'dict[str, str]':
 
 # ################################################################################################################################
 
-def _ipaddress_from_string(address:'str') -> 'ipaddress.IPv4Address':
+def _ipaddress_from_string(address:'str') -> 'ipaddress.IPv4Address | ipaddress.IPv6Address':
     """ Converts an IP address string to a Python ipaddress object for x509 SAN.
     """
-    return ipaddress.ip_address(address) # type: ignore[return-value]
+    out = ipaddress.ip_address(address)
+    return out
 
 # ################################################################################################################################
 

@@ -13,7 +13,7 @@ from logging import getLogger
 # gevent
 from gevent import spawn
 from gevent.event import AsyncResult
-from gevent.socket import wait_read
+from gevent._hub_primitives import wait_read
 
 # Zato
 from zato.common.typing_ import cast_

@@ -70,7 +70,7 @@ def read_process_environment(pid:'int') -> 'dict':
     with open(f'/proc/{pid}/environ', 'rb') as environ_file:
         raw = environ_file.read()
 
-    out = {} # type: dict
+    out: 'dict' = {}
 
     for entry in raw.decode('utf8', errors='replace').split('\0'):
         if '=' in entry:

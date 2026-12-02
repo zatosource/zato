@@ -196,7 +196,7 @@ def dashboard() -> 'dashboard_gen':
         yield out
 
     finally:
-        if reserved:
+        if reserved is not None:
             kill_process_tree(reserved.result)
             reserved.reservation.release()
 

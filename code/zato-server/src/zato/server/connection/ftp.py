@@ -69,11 +69,11 @@ class FTPShellOutput:
 
     def __init__(self, cid:'str') -> 'None':
         self.cid           = cid
-        self.is_ok         = False # type: bool
-        self.command_no    = 0     # type: int
-        self.stdout        = ''    # type: str
-        self.stderr        = ''    # type: str
-        self.response_time = ''    # type: str
+        self.is_ok: 'bool' = False
+        self.command_no: 'int' = 0
+        self.stdout: 'str' = ''
+        self.stderr: 'str' = ''
+        self.response_time: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

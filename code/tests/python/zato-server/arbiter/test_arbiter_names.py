@@ -12,6 +12,7 @@ import signal
 
 # Zato
 from arbiter_common import config_started, Probe, Region_Config, start_arbiter, stop_arbiter, wait_until, worker_replaced
+from zato.common.typing_ import cast_
 from zato.server.arbiter_config import ModuleCtx
 from zato.server.arbiter_config_process import ConfigProcessCtx
 from zato_ipc_core.zato_ipc_core import SharedRegion
@@ -44,8 +45,10 @@ def test_every_process_carries_the_name_of_its_role(tmp_path:'Path') -> 'None':
 
     assert config_started(probe)
 
+    arbiter_pid = cast_('int', arbiter.pid)
+
     # The arbiter, the config process and the worker list under their roles ..
-    assert _get_process_name(arbiter.pid) == ModuleCtx.Process_Name_Arbiter
+    assert _get_process_name(arbiter_pid) == ModuleCtx.Process_Name_Arbiter
     assert _get_process_name(probe.config_pid.value) == ConfigProcessCtx.Process_Name
     assert _get_process_name(probe.worker_pid()) == ModuleCtx.Process_Name_Worker
 

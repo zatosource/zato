@@ -35,7 +35,7 @@ from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent
 from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import dumps
-from zato.common.typing_ import list_field
+from zato.common.typing_ import cast_, list_field
 from zato.common.util.api import pluralize
 
 # ################################################################################################################################
@@ -82,22 +82,22 @@ class AlertTransports:
 
     # send_email(addresses, subject, body, email_connection) - the connection is the encoded one an
     # object names as its own, e.g. `smtp:ops`, or the empty string for the default notification connection
-    send_email: 'callable_' = None
+    send_email: 'callable_' = cast_('callable_', None)
 
     # invoke_service(service_name, payload_dict)
-    invoke_service: 'callable_' = None
+    invoke_service: 'callable_' = cast_('callable_', None)
 
     # publish(topic_name, payload_dict)
-    publish: 'callable_' = None
+    publish: 'callable_' = cast_('callable_', None)
 
     # send_slack(channel, text)
-    send_slack: 'callable_' = None
+    send_slack: 'callable_' = cast_('callable_', None)
 
     # send_teams(to, html)
-    send_teams: 'callable_' = None
+    send_teams: 'callable_' = cast_('callable_', None)
 
     # http_post(url, payload_dict) - what the plain webhook action rides on
-    http_post: 'callable_' = None
+    http_post: 'callable_' = cast_('callable_', None)
 
 # ################################################################################################################################
 

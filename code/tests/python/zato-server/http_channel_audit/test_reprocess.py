@@ -109,6 +109,7 @@ def _seed_original_request(source:'str', channel_name:'str', service_name:'str',
 
     out = audit_log.insert(source, AuditEvent.Request_Received, channel_name, cid=Original_Cid,
         endpoint=service_name, size=body_size, data=body)
+    out = cast_('int', out)
 
     return out
 
@@ -326,6 +327,7 @@ def test_only_received_requests_can_be_reprocessed() -> 'None':
         audit_log = AuditLog(Server_Name)
         response_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, REST_Channel_Name,
             cid=Original_Cid, endpoint=REST_Service, data='{"ok": true}')
+        response_id = cast_('int', response_id)
 
         server = ServerStub()
         report = _run_reprocess(response_id, server)

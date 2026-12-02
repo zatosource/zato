@@ -417,11 +417,11 @@ class SOAPClient:
 
     def _audited_post(
         self,
-        cid,          # type: str
-        endpoint,     # type: str
-        body,         # type: bytes
-        content_type, # type: str
-        envelope      # type: any_
+        cid:'str',
+        endpoint:'str',
+        body:'bytes',
+        content_type:'str',
+        envelope:'any_'
     ) -> 'any_':
         """ Sends one request through the audit log - the outgoing body is recorded before the call
         and a transport-level failure right after it. The response itself is recorded by _record_response

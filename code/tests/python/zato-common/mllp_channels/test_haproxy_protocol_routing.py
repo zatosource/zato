@@ -27,6 +27,7 @@ from mllp_live_util import end_sequence, sample_wellness_oru, start_sequence
 from rest_echo_server import HTTPEchoHandler
 from zato.common.hl7.mllp.haproxy import Env_Port_Name
 from zato.common.hl7.mllp.proxy_protocol import read_proxy_header
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -96,8 +97,10 @@ class _MllpEchoHandler(socketserver.BaseRequestHandler):
     def handle(self) -> 'None':
 
         # The load balancer always announces the sender first, using the same reader production does
+        server = cast_('_TrackingTCPServer', self.server)
+
         header = read_proxy_header(self.request)
-        self.server.proxy_headers.append(header) # type: ignore[attr-defined]
+        server.proxy_headers.append(header)
 
         data = b''
 
@@ -119,8 +122,8 @@ class _MllpEchoHandler(socketserver.BaseRequestHandler):
                     payload = payload[len(start_sequence):]
 
                 # .. record the received message ..
-                self.server.received_messages.append(payload)  # type: ignore[attr-defined]
-                self.server.request_count += 1                 # type: ignore[attr-defined]
+                server.received_messages.append(payload)
+                server.request_count += 1
 
                 # .. extract the control ID from MSH-10 ..
                 msh_line = payload.split(b'\r')[0]

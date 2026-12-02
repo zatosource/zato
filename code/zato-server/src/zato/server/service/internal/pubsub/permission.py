@@ -14,7 +14,6 @@ from zato.common.broker_message import PUBSUB
 from zato.common.odb.model import PubSubPermission, SecurityBase
 from zato.common.odb.query import pubsub_permission_list, pubsub_subscriptions_by_sec_base, pubsub_subscription_topic_names
 from zato.common.pubsub.util import get_permissions_for_sec_base
-from zato.common.typing_ import cast_
 from zato.common.util.sql import set_instance_opaque_attrs
 from zato.server.service import Int
 from zato.server.service.internal import AdminService
@@ -100,7 +99,7 @@ class Create(AdminService):
                 permission = PubSubPermission()
                 permission.sec_base_id = input.sec_base_id
                 permission.access_type = input.access_type
-                permission.pattern = pattern # type: ignore
+                permission.pattern = pattern
 
                 set_instance_opaque_attrs(permission, input)
 
@@ -232,7 +231,7 @@ def _delete_subs_without_permission(
     for sub in subscriptions:
 
         # .. get the topic names for this subscription ..
-        topic_names = pubsub_subscription_topic_names(session, cast_('int', sub.id))
+        topic_names = pubsub_subscription_topic_names(session, sub.id)
 
         # .. split topics into those that still match a permission ..
         topics_to_keep:'list[str]' = []

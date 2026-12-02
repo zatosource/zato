@@ -50,7 +50,7 @@ class GetList(AdminService):
     input = query_parameters
     output = 'id', 'name', 'is_active', *_mtls_fields
 
-    def get_data(self, session): # type: ignore
+    def get_data(self, session):
         out = elems_with_opaque(self._search(mtls_list, session, False))
         return out
 
@@ -126,7 +126,7 @@ class Edit(AdminService):
         input = self.request.input
         input_id = input.get('id')
 
-        with closing(self.odb.session()) as session: # type: ignore
+        with closing(self.odb.session()) as session:
             try:
                 existing_one = session.query(MTLSSecurity).\
                     filter(MTLSSecurity.name==input.name)

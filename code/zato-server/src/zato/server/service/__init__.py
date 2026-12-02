@@ -485,10 +485,10 @@ class Service:
         self.in_reply_to = ''
         self.data_format = ''
         self.transport = ''
-        self.request_ctx = {} # type: anydict
-        self.job_type = ''     # type: str
+        self.request_ctx: 'anydict' = {}
+        self.job_type: 'str' = ''
         self.environ = Bunch()
-        self.request = Request(self) # type: Request
+        self.request: 'Request' = Request(self)
         self.response = Response() # type: ignore
         self.audit = AuditFacade(self)
 
@@ -582,7 +582,7 @@ class Service:
                 name = service_name_from_impl(impl_name)
                 name = class_.convert_impl_name(name)
 
-            class_.__service_name = name # type: str
+            class_.__service_name: 'str' = name
 
         return class_.__service_name
 
@@ -871,16 +871,16 @@ class Service:
 # ################################################################################################################################
 
     def update_handle(self,
-        set_response_func, # type: callable_
-        service,       # type: Service
-        raw_request,   # type: any_
-        channel,       # type: str
-        data_format,   # type: str
-        transport,     # type: str
-        server,        # type: ParallelServer
-        config_dispatcher, # type: ConfigDispatcher | None
-        config_manager,  # type: ConfigManager
-        cid,           # type: str
+        set_response_func:'callable_',
+        service:'Service',
+        raw_request:'any_',
+        channel:'str',
+        data_format:'str',
+        transport:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher | None',
+        config_manager:'ConfigManager',
+        cid:'str',
         *args:'any_',
         **kwargs:'any_'
     ) -> 'any_':
@@ -906,23 +906,23 @@ class Service:
 # ################################################################################################################################
 
     def _update_handle(self,
-        set_response_func, # type: callable_
-        service,       # type: Service
-        raw_request,   # type: any_
-        channel,       # type: str
-        data_format,   # type: str
-        transport,     # type: str
-        server,        # type: ParallelServer
-        config_dispatcher, # type: ConfigDispatcher | None
-        config_manager,  # type: ConfigManager
-        cid,           # type: str
+        set_response_func:'callable_',
+        service:'Service',
+        raw_request:'any_',
+        channel:'str',
+        data_format:'str',
+        transport:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher | None',
+        config_manager:'ConfigManager',
+        cid:'str',
         *args:'any_',
         **kwargs:'any_'
     ) -> 'any_':
 
         self.process_name = kwargs.get('process_name') or service.process_name
 
-        service.logger = _get_logger(service.name) # type: Logger
+        service.logger: 'Logger' = _get_logger(service.name)
 
         # .. now we can assign the logger to our request object.
         service.request.logger = service.logger
@@ -1104,15 +1104,15 @@ class Service:
 
     def invoke_by_impl_name(
         self,
-        impl_name,  # type: str
-        payload='', # type: str | anydict
-        channel=CHANNEL.INVOKE,       # type: str
-        data_format=DATA_FORMAT.DICT, # type: str
-        transport='',       # type: str
-        serialize=False,    # type: bool
-        as_bunch=False,     # type: bool
-        timeout=0,          # type: int
-        raise_timeout=True, # type: bool
+        impl_name:'str',
+        payload:'str | anydict' = '',
+        channel:'str' = CHANNEL.INVOKE,
+        data_format:'str' = DATA_FORMAT.DICT,
+        transport:'str' = '',
+        serialize:'bool' = False,
+        as_bunch:'bool' = False,
+        timeout:'int' = 0,
+        raise_timeout:'bool' = True,
         **kwargs:'any_'
     ) -> 'any_':
         """ Invokes a service synchronously by its implementation name (full dotted Python name).
@@ -1198,17 +1198,17 @@ class Service:
 
     def invoke_async(
         self,
-        name,       # type: str
-        payload='', # type: str
-        channel=CHANNEL.INVOKE_ASYNC, # type: str
-        data_format=DATA_FORMAT.DICT, # type: str
-        transport='', # type: str
-        expiration=BROKER.DEFAULT_EXPIRATION, # type: int
-        to_json_string=False, # type: bool
-        cid='',        # type: str
-        callback=None, # type: str | Service | None
-        zato_ctx=None, # type: strdict | None
-        environ=None   # type: strdict | None
+        name:'str',
+        payload:'str' = '',
+        channel:'str' = CHANNEL.INVOKE_ASYNC,
+        data_format:'str' = DATA_FORMAT.DICT,
+        transport:'str' = '',
+        expiration:'int' = BROKER.DEFAULT_EXPIRATION,
+        to_json_string:'bool' = False,
+        cid:'str' = '',
+        callback:'str | Service | None' = None,
+        zato_ctx:'strdict | None' = None,
+        environ:'strdict | None' = None
     ) -> 'str':
         """ Invokes a service asynchronously by its name.
         """
@@ -1258,9 +1258,9 @@ class Service:
 
     def _invoke_async(
         self,
-        ctx,     # type: AsyncCtx
-        channel, # type: str
-        _async_callback=_async_callback, # type: Service | str
+        ctx:'AsyncCtx',
+        channel:'str',
+        _async_callback:'Service | str' = _async_callback,
     ) -> 'None':
 
         # Invoke our target service ..
@@ -1268,7 +1268,8 @@ class Service:
 
         # .. and report back the response to our callback(s), if there are any.
         if ctx.callback:
-            for callback_service in ctx.callback: # type: str
+            callback_service: 'str'
+            for callback_service in ctx.callback:
                 _ = self.invoke(callback_service, payload=response, channel=_async_callback, cid=new_cid,
                     data_format=ctx.data_format, in_reply_to=ctx.cid, environ=ctx.environ,
                     skip_response_elem=True)
@@ -1435,27 +1436,27 @@ class Service:
 
     @staticmethod
     def update(
-        service,               # type: Service
-        channel_type,          # type: str
-        server,                # type: ParallelServer
-        config_dispatcher,         # type: ConfigDispatcher
-        _ignored,              # type: any_
-        cid,                   # type: str
-        payload,               # type: any_
-        raw_request,           # type: any_
-        transport='',          # type: str
-        data_format='',        # type: str
-        request_ctx=None,     # type: dictnone
-        job_type='',           # type: str
-        channel_params=None,   # type: dictnone
-        merge_channel_params=True, # type: bool
-        params_priority='',        # type: str
-        in_reply_to='',        # type: str
-        environ=None,          # type: dictnone
-        init=True,             # type: bool
-        channel_info=None,     # type: ChannelInfo | None
-        channel_item=None,     # type: dictnone
-        _AMQP=CHANNEL.AMQP,            # type: str
+        service:'Service',
+        channel_type:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher',
+        _ignored:'any_',
+        cid:'str',
+        payload:'any_',
+        raw_request:'any_',
+        transport:'str' = '',
+        data_format:'str' = '',
+        request_ctx:'dictnone' = None,
+        job_type:'str' = '',
+        channel_params:'dictnone' = None,
+        merge_channel_params:'bool' = True,
+        params_priority:'str' = '',
+        in_reply_to:'str' = '',
+        environ:'dictnone' = None,
+        init:'bool' = True,
+        channel_info:'ChannelInfo | None' = None,
+        channel_item:'dictnone' = None,
+        _AMQP:'str' = CHANNEL.AMQP,
     ) -> 'None':
         """ Takes a service instance and updates it with the current request's context data.
         """
@@ -1595,17 +1596,17 @@ class RESTAdapter(Service):
 
     def rest_call(
         self,
-        conn_name,     # type: str
+        conn_name:'str',
         *,
         data='',       # type: ignore
-        model=None,    # type: modelnone
-        callback=None, # type: callnone
-        params=None,   # type: strdictnone
-        headers=None,  # type: strdictnone
-        method='',     # type: str
-        sec_def_name=None, # type: any_
-        auth_scopes=None,  # type: any_
-        log_response=False, # type: bool
+        model:'modelnone' = None,
+        callback:'callnone' = None,
+        params:'strdictnone' = None,
+        headers:'strdictnone' = None,
+        method:'str' = '',
+        sec_def_name:'any_' = None,
+        auth_scopes:'any_' = None,
+        log_response:'bool' = False,
     ):
         # Type checks
         data:'any_'

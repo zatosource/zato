@@ -166,7 +166,7 @@ class SFTPConnection(ExchangeNotes):
 
         # Run the command(s) using a client from the wrapper's queue, waiting for one if they are all busy ..
         with self.wrapper.client(should_block=True, block_timeout=_pool_block_timeout) as client:
-            out = client.execute(self.cid, data, log_level) # type: SFTPOutput
+            out: 'SFTPOutput' = client.execute(self.cid, data, log_level)
 
         if log_level > 0:
             logger.info('Response received, cid:`%s`, data:`%s`', self.cid, out.to_dict())

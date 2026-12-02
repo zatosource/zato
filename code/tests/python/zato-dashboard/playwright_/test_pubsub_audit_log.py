@@ -296,7 +296,7 @@ class TestPubSubAuditLog:
         diagnostics = attach_diagnostics(page)
 
         # .. build a payload long enough that no row could ever show it whole ..
-        line_items = [] # type: strlist
+        line_items: 'strlist' = []
 
         for item_index in range(20):
             line_items.append(f'{{"line":{item_index},"product":"test-product-{item_index}","quantity":2}}')

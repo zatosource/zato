@@ -56,7 +56,7 @@ class ConnectionWrapper:
         else:
             return self.conn
 
-    def __exit__(self, type, value, traceback): # type: ignore
+    def __exit__(self, type, value, traceback):
         if self.conn:
             self.conn.unbind()
 
@@ -115,17 +115,18 @@ class LDAPClient:
         else:
             tls = None
 
-        for server_info in self.config.server_list: # type: str
+        server_info: 'str'
+        for server_info in self.config.server_list:
 
             # Configuration for each server
-            server_config = {
+            server_config: 'stranydict' = {
                 'host': server_info,
                 'use_ssl': self.config.is_tls_enabled,
                 'get_info': self.config.get_info,
                 'connect_timeout': self.config.connect_timeout,
                 'mode': self.config.ip_mode,
                 'tls': tls
-            } # type: stranydict
+            }
 
             # Create a server object and append it to the list given to the pool later on
             servers.append(Server(**server_config))
@@ -254,7 +255,7 @@ class OutconnLDAPWrapper(Wrapper):
 
     def ping(self):
         with self.client() as client:
-            client.ping() # type: ignore
+            client.ping()
 
 # ################################################################################################################################
 

@@ -64,7 +64,7 @@ class ServerEvents(ConfigManagerImpl):
         # The password is not in the event, only the fact that secrets.conf contains a new one
         if msg.has_password:
             secrets = get_config_object(self.server.repo_location, 'secrets.conf')
-            encrypted = secrets['zato'][ModuleCtx.Redis_Password_Key] # type: ignore
+            encrypted = secrets['zato'][ModuleCtx.Redis_Password_Key]
             ram_section['password'] = self.server.crypto_manager.decrypt(encrypted)
 
         self.reconfigure_redis_cache()

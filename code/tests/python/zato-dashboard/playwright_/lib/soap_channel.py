@@ -143,11 +143,11 @@ def create_soap_channel(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'url_path': url_path,
         'service': service,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)

@@ -55,7 +55,9 @@ from zato.admin.web.views import method_allowed
 
 if 0:
     from django.http import HttpRequest
+    from zato.common.typing_ import any_
     HttpRequest = HttpRequest
+    any_ = any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -73,7 +75,7 @@ _No_Age           = 0
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_dashboard_data(request:'HttpRequest') -> 'str':
+def _get_dashboard_data(request:'any_') -> 'str':
 
     # Get the list of topics ..
     response = request.zato.client.invoke('zato.pubsub.topic.get-list', {
@@ -202,7 +204,7 @@ def poll(request:'HttpRequest') -> 'HttpResponse':
 # ################################################################################################################################
 
 @method_allowed('GET')
-def import_demo_config(request:'HttpRequest') -> 'HttpResponse':
+def import_demo_config(request:'any_') -> 'HttpResponse':
 
     try:
         response = request.zato.client.invoke('zato.server.invoker', {

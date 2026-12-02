@@ -15,6 +15,7 @@ from zato.common.api import Alerting
 from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.scheduler import Attr_Delay_Ms
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog, seed_event
 
@@ -122,9 +123,10 @@ class TestFileTransferArrivalFacts:
         if not schedule:
             schedule = self._schedule_name
 
-        out = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, self._file_connection_name,
+        event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, self._file_connection_name,
             cid=cid, outcome=AuditOutcome.OK, attrs={'schedule': schedule})
 
+        out = cast_('int', event_id)
         return out
 
 # ################################################################################################################################

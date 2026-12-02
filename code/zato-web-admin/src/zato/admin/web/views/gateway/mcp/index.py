@@ -21,6 +21,7 @@ from zato.admin.web.views.gateway.mcp.common import _alert_field_names, _alert_t
 from zato.admin.web.views.gateway.mcp_tool_sources import Connection_Source_List
 from zato.common.alerting.object_config import Field_Prefix
 from zato.common.api import GENERIC, Groups
+from zato.common.typing_ import cast_
 from zato.common.util.safeguards.common import SafeguardConfig
 from zato.common.util.truncate.tokens import Default_Characters_Per_Token
 
@@ -123,9 +124,12 @@ class _CreateEdit(CreateEdit):
 
         out = super().__call__(req, *args, **kwargs)
 
+        # The save assigns the group change of the gateway
+        security_group_change = cast_('SecurityGroupChange | None', self.security_group_change)
+
         if out.status_code != OK:
-            if self.security_group_change:
-                self.security_group_change.revert()
+            if security_group_change:
+                security_group_change.revert()
 
         return out
 

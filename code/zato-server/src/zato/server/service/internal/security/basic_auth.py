@@ -40,7 +40,7 @@ class GetList(AdminService):
     input = query_parameters
     output = 'id', 'name', 'is_active', 'username', 'realm'
 
-    def get_data(self, session): # type: ignore
+    def get_data(self, session):
 
         out = elems_with_opaque(self._search(basic_auth_list, session, False))
         return out
@@ -147,7 +147,7 @@ class Edit(AdminService):
         logger.info('Edit.handle: name=%s, id=%s, username=%s, realm=%s',
             input.name, input_id, input.username, input.realm)
 
-        with closing(self.odb.session()) as session: # type: ignore
+        with closing(self.odb.session()) as session:
             try:
                 existing_one = session.query(HTTPBasicAuth).\
                     filter(HTTPBasicAuth.name==input.name)
@@ -237,7 +237,7 @@ class ChangePassword(ChangePasswordBase):
     password_required = False
 
     def handle(self):
-        def _auth(instance, password): # type: ignore
+        def _auth(instance, password):
             instance.password = password
 
         return self._handle(HTTPBasicAuth, _auth, SECURITY.BASIC_AUTH_CHANGE_PASSWORD.value)

@@ -45,8 +45,9 @@ from zato.common.rule_engine.vocabulary import TermType
 
 if 0:
     from zato.common.rule_engine.sql import RuleDefinitionRecord, RuleSQLBackend
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import anydict, stranydict
     anydict = anydict
+    stranydict = stranydict
     RuleDefinitionRecord = RuleDefinitionRecord
     RuleSQLBackend = RuleSQLBackend
 
@@ -459,7 +460,7 @@ def _upgrade_vocabulary(backend:'RuleSQLBackend') -> 'bool':
     shipped = alerting_vocabulary()
 
     # The stored entities by name, so the shipped ones can be matched up
-    stored_entities = {}
+    stored_entities: 'stranydict' = {}
 
     for entity in document['entities']:
         stored_entities[entity['name']] = entity

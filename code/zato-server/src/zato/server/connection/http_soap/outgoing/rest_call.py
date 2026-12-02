@@ -35,8 +35,9 @@ from zato.server.connection.http_soap.outgoing.common import get_rest_rejection_
 if 0:
     from zato.common.pubsub.outgoing import OutgoingPublisher
     from zato.common.pubsub.sql.backend import PublishResult
-    from zato.common.typing_ import any_, anytuple, callnone, dictnone, list_, stranydict, strstrdict, type_
+    from zato.common.typing_ import any_, anytuple, callnone, dictnone, list_, stranydict, strdictnone, strstrdict, type_
     callnone = callnone
+    strdictnone = strdictnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -518,10 +519,10 @@ class RESTCallMixin:
 
     def upload(
         self,
-        cid,  # type: str
-        item, # type: str
-        field_name = 'data',      # type: str
-        mime_type  = 'text/plain' # type: str
+        cid:'str',
+        item:'str',
+        field_name:'str' = 'data',
+        mime_type:'str' = 'text/plain'
     ) -> 'Response':
 
         # Make sure such a file exists
@@ -559,21 +560,21 @@ class RESTCallMixin:
     def rest_call(
         self,
         *,
-        cid,          # type: str
-        data='',      # type: any_
-        model=None,   # type: type_[Model] | None
-        callback,     # type: callnone
-        params=None,  # type: strdictnone
-        headers=None, # type: strdictnone
-        method='',    # type: str
-        sec_def_name=None,    # type: any_
-        auth_scopes=None,     # type: any_
-        log_response=False,   # type: bool
-        needs_exception=True, # type: bool
-        max_retries=None,     # type: int | None
-        retry_sleep_time=None,   # type: int | None
-        retry_backoff_threshold=None, # type: int | None
-        retry_backoff_multiplier=None, # type: int | None
+        cid:'str',
+        data:'any_' = '',
+        model:'type_[Model] | None' = None,
+        callback:'callnone',
+        params:'strdictnone' = None,
+        headers:'strdictnone' = None,
+        method:'str' = '',
+        sec_def_name:'any_' = None,
+        auth_scopes:'any_' = None,
+        log_response:'bool' = False,
+        needs_exception:'bool' = True,
+        max_retries:'int | None' = None,
+        retry_sleep_time:'int | None' = None,
+        retry_backoff_threshold:'int | None' = None,
+        retry_backoff_multiplier:'int | None' = None,
     ) -> 'any_':
 
         # Invoke the system ..

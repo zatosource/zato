@@ -34,9 +34,9 @@ if 0:
     from zato.common.ext.bunch import Bunch
     from zato.common.typing_ import anylist, stranydict, strnone
     from zato.server.base.parallel import ParallelServer
-    from zato.server.connection.llm.common import LLMClient
     anylist = anylist
-    LLMClient = LLMClient
+
+    provider_client = OpenAIClient | ClaudeClient | GeminiClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -123,7 +123,7 @@ class OutconnLLMWrapper(Wrapper):
         # A failed call is recorded too, before the caller learns about it ..
         try:
             with self.client() as client:
-                client = cast_('LLMClient', client)
+                client = cast_('provider_client', client)
                 out = client.invoke(messages)
         except Exception as e:
             duration_ms = int((monotonic() - start) * 1000)
@@ -285,7 +285,7 @@ class OutconnLLMWrapper(Wrapper):
 
     def ping(self) -> 'None':
         with self.client() as client:
-            client = cast_('LLMClient', client)
+            client = cast_('provider_client', client)
             client.ping()
 
 # ################################################################################################################################

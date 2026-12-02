@@ -116,7 +116,7 @@ class GetList(AdminService):
         '-client_auth_method', 'has_private_key', '-jwt_algorithm', '-key_id', '-assertion_audience', '-certificate'
 
     def get_data(self, session:'any_') -> 'anylist':
-        data = elems_with_opaque(self._search(oauth_list, session, False)) # type: ignore
+        data = elems_with_opaque(self._search(oauth_list, session, False))
 
         # The token itself is never returned - only a flag indicating whether the definition uses one ..
         for item in data:
@@ -169,9 +169,9 @@ class Create(AdminService):
                 definition.name = input.name
                 definition.is_active = input.is_active
                 definition.username = input.username
-                definition.proto_version = 'not-used' # type: ignore
-                definition.sig_method = 'not-used' # type: ignore
-                definition.max_nonce_log = 0 # type: ignore
+                definition.proto_version = 'not-used'
+                definition.sig_method = 'not-used'
+                definition.max_nonce_log = 0
 
                 set_instance_opaque_attrs(definition, input)
 

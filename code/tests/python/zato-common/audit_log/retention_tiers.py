@@ -26,19 +26,23 @@ from zato.common.audit_log import retention
 from zato.common.audit_log.query import outstanding_conditions
 from zato.common.audit_log.retention import Env_Archive_Dir, Env_Content_Retention_Days
 from zato.common.test.direct_sql.seed import seed_audit_events
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, strdictnone
+    from sqlalchemy.engine import Engine
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, intlist, strdictnone
     anylist = anylist
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
     anydict = anydict
     anydictnone = anydictnone
+    Engine = Engine
+    intlist = intlist
     strdictnone = strdictnone
 
 # ################################################################################################################################
@@ -137,8 +141,9 @@ def _count_rows(table:'any_', event_id_column:'any_', event_id:'int') -> 'int':
 
     with engine.connect() as connection:
         result = connection.execute(query)
-        out = result.scalar()
+        count = result.scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -159,8 +164,9 @@ def _count_outstanding(source:'str') -> 'int':
 
     with engine.connect() as connection:
         result = connection.execute(query)
-        out = result.scalar()
+        count = result.scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -331,12 +337,13 @@ def _run_chunk_order_checks(audit_log:'AuditLog') -> 'None':
     delete_events = retention._delete_events
     chunk_size = retention._chunk_size
 
-    def observing_delete_events(engine:'any_', ids:'any_') -> 'None':
+    def observing_delete_events(engine:'Engine', ids:'intlist') -> 'None':
         delete_events(engine, ids)
         outstanding_between_chunks.append(_count_outstanding(AuditSource.MLLP_Outgoing))
 
-    retention._delete_events = observing_delete_events
-    retention._chunk_size = _chunk_size
+    patched_retention = cast_('any_', retention)
+    patched_retention._delete_events = observing_delete_events
+    patched_retention._chunk_size = _chunk_size
 
     try:
         now = utcnow()

@@ -13,6 +13,7 @@ from unittest import TestCase
 # Zato
 from zato.common.json_internal import dumps, loads
 from zato.common.test import _test_identity, _test_public_name
+from zato.common.typing_ import cast_
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config, Size_Cap_Mode_Block
 from zato.server.connection.mcp.handler import MCPHandler, _mcp_protocol_version
@@ -24,6 +25,9 @@ from zato.server.connection.mcp.session import MCPSessionManager
 
 if 0:
     from zato.common.typing_ import anydict, anylist, callable_, stranydict, strnone
+    from zato.server.connection.mcp.registry import ToolRegistry
+
+    ToolRegistry = ToolRegistry
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -60,7 +64,9 @@ def _make_handler(invoke_func:'callable_', gateway_config:'stranydict') -> 'MCPH
     safeguard_config = build_safeguard_config(gateway_config)
     token_cap_config = build_token_cap_config(gateway_config)
 
-    out = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name) # ty: ignore[invalid-argument-type]
+    tool_registry = cast_('ToolRegistry', registry)
+
+    out = MCPHandler(tool_registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), _test_public_name)
     return out
 
 # ################################################################################################################################

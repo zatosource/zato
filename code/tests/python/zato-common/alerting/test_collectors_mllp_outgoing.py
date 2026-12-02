@@ -25,6 +25,7 @@ from zato.common.destination.constants import DestinationType
 from zato.common.destination.model import new_entry
 from zato.common.hl7.audit import audit_ack_received, audit_message_sent, ACKStatus
 from zato.common.hl7.mllp.ack import validate_ack
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -88,9 +89,10 @@ def _seed_message(
     else:
         error_text = _reject_text
 
-    out = audit_ack_received(audit_log, object_name, ack_code, cid=cid, msg_id=cid, duration_ms=duration_ms,
+    event_id = audit_ack_received(audit_log, object_name, ack_code, cid=cid, msg_id=cid, duration_ms=duration_ms,
         error_text=error_text)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

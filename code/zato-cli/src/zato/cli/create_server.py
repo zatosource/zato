@@ -272,6 +272,7 @@ class Create(ZatoCommand):
     """ Creates a new Zato server
     """
     needs_empty_dir = True
+    target_dir: 'str'
 
     opts:'any_' = []
 
@@ -370,7 +371,7 @@ class Create(ZatoCommand):
             if use_tls is NotGiven:
                 use_tls = False
 
-        out.scheduler_use_tls = use_tls # type: ignore
+        out.scheduler_use_tls = use_tls
 
         # .. finally, return the response to our caller.
         return out
@@ -432,12 +433,12 @@ class Create(ZatoCommand):
         default_http_port = default_http_port or http_plain_server_port
 
         engine = self._get_engine()
-        session = self._get_session(engine) # type: ignore
+        session = self._get_session(engine)
 
         server = Server()
         server.name = args.server_name
-        if isinstance(self.token, (bytes, bytearray)): # type: ignore
-            server.token = self.token.decode('utf8') # type: ignore
+        if isinstance(self.token, (bytes, bytearray)):
+            server.token = self.token.decode('utf8')
         else:
             server.token = self.token
         session.add(server)
@@ -634,7 +635,7 @@ You can now start it with the 'zato start {}' command.""".format(self.target_dir
         # This is optional - need only by quickstart.py and needs to be requested explicitly,
         # otherwise it would be construed as a non-0 return code from this process.
         if return_server_id:
-            return server.id # type: ignore
+            return server.id
 
 # ################################################################################################################################
 # ################################################################################################################################

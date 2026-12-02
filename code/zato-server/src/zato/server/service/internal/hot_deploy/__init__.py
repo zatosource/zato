@@ -37,7 +37,7 @@ from zato.server.service.internal import AdminService
 
 if 0:
     from types import ModuleType
-    from zato.common.typing_ import any_, anylist, anylistnone, commoniter, intlist, stranydict, strbytes, strlist, strset
+    from zato.common.typing_ import any_, anylistnone, commoniter, intlist, stranydict, strbytes, strlist, strset
     from zato.server.service.store import InRAMService
     strbytes = strbytes
     InRAMService = InRAMService
@@ -80,7 +80,7 @@ _tls_material_transports = ('plain_http', 'soap')
 @dataclass(init=False)
 class DeploymentCtx:
     connector_type_list: 'strlist'
-    model_name_list:     'strlist'
+    model_name_list:     'strset'
     service_id_list:     'intlist'
     service_name_list:   'strlist'
 
@@ -163,11 +163,11 @@ class Create(AdminService):
 
     def _backup_linear_log(
         self,
-        fs_now,           # type: str
-        current_work_dir, # type: str
-        backup_format,    # type: str
-        backup_work_dir,  # type: str
-        backup_history,   # type: int
+        fs_now:'str',
+        current_work_dir:'str',
+        backup_format:'str',
+        backup_work_dir:'str',
+        backup_history:'int',
     ) -> 'None':
 
         delete_previous_backups = False
@@ -362,7 +362,7 @@ class Create(AdminService):
         service_info_list = self.server.service_store.import_services_from_anywhere(service_file_name, current_work_dir)
 
         # .. if we have deployed any models ..
-        for service in service_info_list.to_process: # type: ignore
+        for service in service_info_list.to_process:
 
             # .. add type hints ..
             service = cast_('InRAMService', service)
@@ -380,11 +380,11 @@ class Create(AdminService):
 
     def _deploy_file(
         self,
-        current_work_dir, # type: str
-        payload,          # type: any_
-        file_name,        # type: str
-        should_deploy_in_place, # type: bool
-        is_importer,      # type: bool
+        current_work_dir:'str',
+        payload:'any_',
+        file_name:'str',
+        should_deploy_in_place:'bool',
+        is_importer:'bool',
     ) -> 'DeploymentCtx':
 
         if not should_deploy_in_place:
@@ -413,7 +413,7 @@ class Create(AdminService):
 
         ctx = DeploymentCtx()
         ctx.connector_type_list = connector_type_list
-        ctx.model_name_list = model_name_list # type: ignore
+        ctx.model_name_list = model_name_list
         ctx.service_id_list = service_id_list
         ctx.service_name_list = [self.server.service_store.get_service_name_by_id(elem) for elem in service_id_list]
 
@@ -423,9 +423,9 @@ class Create(AdminService):
 
     def _deploy_package(
         self,
-        payload,      # type: str
-        payload_name, # type: str
-        is_importer,  # type: bool
+        payload:'str',
+        payload_name:'str',
+        is_importer:'bool',
     ) -> 'anylistnone':
         """ Deploy a package, either a plain Python file or an archive, and update
         the deployment status.
@@ -471,7 +471,7 @@ class Create(AdminService):
 
 # ################################################################################################################################
 
-    def _report_deployment(self, file_name:'str', items:'anylist', noun:'str') -> 'None':
+    def _report_deployment(self, file_name:'str', items:'strlist | strset', noun:'str') -> 'None':
         msg = 'Deployed %s {}%sfrom `%s` -> %s'.format(noun)
         len_items = len(items)
         suffix = 's ' if len_items > 1 else ' '

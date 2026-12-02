@@ -80,7 +80,7 @@ class TestPubSubPermissionLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect console errors ..
-        console_errors = [] # type: list
+        console_errors: 'list' = []
         collect_console_errors(page, console_errors)
 
         # .. perform the full CRUD cycle ..
@@ -98,7 +98,7 @@ class TestPubSubPermissionLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect server errors ..
-        server_errors = [] # type: list
+        server_errors: 'list' = []
         collect_http_errors(page, server_errors)
 
         # .. perform the full CRUD cycle ..

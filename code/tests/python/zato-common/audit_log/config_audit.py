@@ -25,7 +25,9 @@ from zato.common.typing_ import cast_
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anydict, anylist
+    Row = Row
     any_ = any_
 
     # Dummy assignments to satisfy type checkers
@@ -61,6 +63,8 @@ def _get_event_row(event_id:'int') -> 'anydict':
     with engine.connect() as connection:
         result = connection.execute(query)
         row = result.first()
+
+    row = cast_('Row', row)
 
     out = dict(row._mapping)
     return out
@@ -260,6 +264,7 @@ def _run_view_event_checks(audit_log:'AuditLog') -> 'None':
     # The event whose body is about to be viewed
     viewed_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Message_Received, 'config.test.mllp',
         cid='cid-view-target', outcome=AuditOutcome.OK)
+    viewed_id = cast_('int', viewed_id)
 
     view_id = record_view_event(
         audit_log,

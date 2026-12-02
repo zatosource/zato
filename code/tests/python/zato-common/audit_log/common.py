@@ -23,6 +23,7 @@ from zato.common.audit_log.common import event_data, event_dedup_table, event_pa
 from zato.common.audit_log.search import build_search_conditions
 from zato.common.test.direct_sql.reset import reset_table_rows
 from zato.common.test.direct_sql.seed import seed_event_row
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -83,8 +84,9 @@ def _count_events(source:'str', object_name:'str', query:'str'='') -> 'int':
 
     with engine.connect() as connection:
         count_result = connection.execute(count_query)
-        out = count_result.scalar()
+        count = count_result.scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################

@@ -35,7 +35,7 @@ class AMQP(ConfigManagerImpl):
     """ AMQP-related functionality for config manager objects.
     """
     def amqp_connection_create(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         msg.password = self.server.decrypt(msg.password)
@@ -50,7 +50,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_amqp_channel_message(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         service_name:'str',
         body:'any_',
         **kwargs:'any_',
@@ -62,7 +62,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def amqp_stop_all(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
     ) -> 'None':
         """ Stops every AMQP connector along with its consumers and producers, which is what has to happen before
         the connectors are built anew from the configuration, or the consumers that exist now would keep reading
@@ -81,7 +81,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_OUTGOING_AMQP_CREATE(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         with self.update_lock:
@@ -92,7 +92,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_OUTGOING_AMQP_EDIT(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         """ Replaces the connector of an outgoing connection with one built from the new configuration,
@@ -114,7 +114,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_OUTGOING_AMQP_DELETE(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         """ Removes an outgoing connection along with its connector.
@@ -130,7 +130,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_CHANNEL_AMQP_CREATE(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         with self.update_lock:
@@ -140,7 +140,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_CHANNEL_AMQP_EDIT(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         """ Replaces the connector of a channel with one built from the new configuration,
@@ -160,7 +160,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_CHANNEL_AMQP_DELETE(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         msg:'Bunch',
     ) -> 'None':
         """ Removes a channel along with its connector.
@@ -175,7 +175,7 @@ class AMQP(ConfigManagerImpl):
 # ################################################################################################################################
 
     def amqp_invoke(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         out_name:'str',
         msg:'Bunch',
         exchange:'str'='/',
@@ -191,7 +191,7 @@ class AMQP(ConfigManagerImpl):
         return self.amqp_api.invoke(out_name, msg, exchange, routing_key, properties, headers, **kwargs)
 
     def amqp_ping(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         out_name:'str',
     ) -> 'None':
         """ Connects to the broker of a named outgoing connection without publishing anything.
@@ -199,7 +199,7 @@ class AMQP(ConfigManagerImpl):
         self.amqp_api.ping(out_name)
 
     def _amqp_invoke_async(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         *args:'any_',
         **kwargs:'any_',
     ) -> 'None':
@@ -209,7 +209,7 @@ class AMQP(ConfigManagerImpl):
             logger.warning(format_exc())
 
     def amqp_invoke_async(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         *args:'any_',
         **kwargs:'any_',
     ) -> 'None':

@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.destination.constants import Channel_Fan_Out_Fields, Default_Delivery_Mode, Respond_From_Service
 from zato.common.ext.bunch import Bunch
+from zato.common.typing_ import cast_
 from zato.server.connection.http_soap.url_data import URLData
 from zato.server.destination.channel import new_channel_item
 from zato.server.destination.hook import get_config
@@ -23,7 +24,10 @@ from zato.server.service.internal.http_soap.destination_settings import prepare_
 # ################################################################################################################################
 
 if 0:
+    from zato.common.destination.model import ChannelDestinationConfig
     from zato.common.typing_ import any_
+
+    ChannelDestinationConfig = ChannelDestinationConfig
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -113,8 +117,11 @@ class TestARestChannelItemHasTheFanOutItWasGiven(TestCase):
         self.assertIsNotNone(rest_config)
         self.assertIsNotNone(mllp_config_parsed)
 
-        rest_names = sorted(entry.name for entry in rest_config.entries) # type: ignore[union-attr]
-        mllp_names = sorted(entry.name for entry in mllp_config_parsed.entries) # type: ignore[union-attr]
+        rest_config = cast_('ChannelDestinationConfig', rest_config)
+        mllp_config_parsed = cast_('ChannelDestinationConfig', mllp_config_parsed)
+
+        rest_names = sorted(entry.name for entry in rest_config.entries)
+        mllp_names = sorted(entry.name for entry in mllp_config_parsed.entries)
 
         self.assertEqual(rest_names, mllp_names)
 

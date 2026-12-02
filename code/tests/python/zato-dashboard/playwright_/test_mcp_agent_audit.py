@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 from http.client import OK
+from importlib.util import module_from_spec, spec_from_file_location
 from urllib.parse import quote
 
 # PyYAML
@@ -46,12 +47,24 @@ import _agent
 import _mcp_wizard as wizard_page
 import ollama_containers
 
+# The client of the LLM-driven suite records each request and response for diagnostics. Its module
+# has the same name as the client of the live suite, which is imported first, so it is loaded under a name of its own.
+_llm_client_spec = cast_('ModuleSpec', spec_from_file_location(
+    'mcp_llm_live_client', os.path.join(_llm_live_directory, '_client.py')))
+_llm_client = module_from_spec(_llm_client_spec)
+cast_('Loader', _llm_client_spec.loader).exec_module(_llm_client)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from importlib.abc import Loader
+    from importlib.machinery import ModuleSpec
     from playwright.sync_api import Page
     from zato.common.typing_ import any_, anydict
+
+    Loader = Loader
+    ModuleSpec = ModuleSpec
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -142,7 +155,7 @@ def _run_agent_conversation(mcp_url:'str', auth:'any_') -> 'any_':
     _ = ollama_containers.ensure_ollama()
     ollama_containers.ensure_model()
 
-    client = MCPClient(mcp_url, auth=auth)
+    client = _llm_client.MCPClient(mcp_url, auth=auth)
 
     task = 'Use the echo tool to send back the message: Quarterly report ready.'
     out = _agent.run_agent(client, task)

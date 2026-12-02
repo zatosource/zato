@@ -6,12 +6,17 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from sqlalchemy.engine import Engine
+    from sqlalchemy.engine.interfaces import DBAPIConnection
 
+    DBAPIConnection = DBAPIConnection
     Engine = Engine
 
 # ################################################################################################################################
@@ -34,6 +39,7 @@ def test_ping_begins_no_transaction(engine:'Engine') -> 'None':
     """
     with engine.connect() as connection:
         dbapi_connection = connection.connection.dbapi_connection
+        dbapi_connection = cast_('DBAPIConnection', dbapi_connection)
 
         # The ping of the pool runs before the connection is handed out ..
         assert engine.dialect.do_ping(dbapi_connection)

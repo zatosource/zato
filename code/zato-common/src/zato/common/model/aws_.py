@@ -12,12 +12,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 class AWSConfigObject:
     def __init__(self):
         self._config_attrs = []
-        self.id   = -1          # type: int
-        self.name = ''          # type: str
-        self.is_active = True   # type: bool
-        self.region = ''        # type: str
-        self.access_key_id = '' # type: str
-        self.endpoint_url = ''  # type: str
+        self.id: 'int' = -1
+        self.name: 'str' = ''
+        self.is_active: 'bool' = True
+        self.region: 'str' = ''
+        self.access_key_id: 'str' = ''
+        self.endpoint_url: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

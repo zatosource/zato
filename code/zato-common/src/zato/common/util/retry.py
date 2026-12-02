@@ -42,12 +42,12 @@ class RetryPolicy:
 
     def __init__(
         self,
-        max_retries,        # type: int
-        sleep_time,         # type: int
-        backoff_threshold,  # type: int
-        backoff_multiplier, # type: int
-        max_sleep_time,     # type: int
-        jitter_percent,     # type: int
+        max_retries:'int',
+        sleep_time:'int',
+        backoff_threshold:'int',
+        backoff_multiplier:'int',
+        max_sleep_time:'int',
+        jitter_percent:'int',
     ) -> 'None':
         self.max_retries = max_retries
         self.sleep_time = sleep_time

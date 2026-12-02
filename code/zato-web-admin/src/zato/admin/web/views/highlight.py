@@ -11,8 +11,12 @@ import re
 
 # pygments
 from pygments import highlight as pygments_highlight
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import get_lexer_by_name, HtmlLexer, JsonLexer, SqlLexer, TextLexer, XmlLexer
+from pygments.formatters.html import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.lexers.data import JsonLexer
+from pygments.lexers.html import HtmlLexer, XmlLexer
+from pygments.lexers.special import TextLexer
+from pygments.lexers.sql import SqlLexer
 
 # Django
 from django.http import JsonResponse

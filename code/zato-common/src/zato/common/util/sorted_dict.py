@@ -6,7 +6,7 @@ Copyright (C) 2025, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-class SortedDict(dict): # type: ignore
+class SortedDict(dict):
     def __iter__(self):
         return iter(sorted(super().__iter__()))
 

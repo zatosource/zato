@@ -223,7 +223,7 @@ class _OnUpdate(Service):
             #
             # Step (2) - Save the file
             #
-            with self.lock('{}-{}-{}'.format(self.name, self.server.name, ctx.full_path)): # type: ignore
+            with self.lock('{}-{}-{}'.format(self.name, self.server.name, ctx.full_path)):
 
                 should_ignore_write = ctx.full_path.endswith(('.ini', '.zrules'))
 

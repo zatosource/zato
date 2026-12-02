@@ -23,6 +23,7 @@ from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditS
 from zato.common.audit_log.attachment import build_attachment
 from zato.common.ext.bunch import Bunch
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -71,6 +72,7 @@ def _event_with_attachments() -> 'envgen':
 
         event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
             cid='cid-dashboard-attachments-1', outcome=AuditOutcome.OK, attachments=envelopes)
+        event_id = cast_('int', event_id)
 
         yield event_id
 

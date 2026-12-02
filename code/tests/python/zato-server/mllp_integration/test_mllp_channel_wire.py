@@ -21,7 +21,10 @@ from conftest import wait_for_port_closed, wait_for_port_open
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.client import AdminClient
     from zato.common.typing_ import strlist
+
+    AdminClient = AdminClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -140,7 +143,7 @@ class TestMLLPChannelWire:
 
 # ################################################################################################################################
 
-    def test_01_create_echo_channel(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_01_create_echo_channel(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates an MLLP channel bound to the echo service, acting as the default route.
         """
         response = zato_client.create( # type: ignore[union-attr]
@@ -193,7 +196,7 @@ class TestMLLPChannelWire:
 
 # ################################################################################################################################
 
-    def test_03_service_received_full_message(self, zato_client:'object') -> 'None':
+    def test_03_service_received_full_message(self, zato_client:'AdminClient') -> 'None':
         """ Verifies the echo service actually received the full HL7 message text.
         """
         response = zato_client.invoke('test.hl7.mllp.inspect') # type: ignore[union-attr]
@@ -289,7 +292,7 @@ class TestMLLPChannelWire:
 
 # ################################################################################################################################
 
-    def test_06_lf_line_endings_normalized(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_06_lf_line_endings_normalized(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Sends a message with LF line endings and verifies the ACK and that the service received CR separators.
         """
 
@@ -392,7 +395,7 @@ class TestMLLPChannelWire:
 
     def test_08_service_error_returns_ar_ack(
         self,
-        zato_client:'object',
+        zato_client:'AdminClient',
         mllp_port:'int',
         expected_server_records:'strlist',
         ) -> 'None':
@@ -474,7 +477,7 @@ class TestMLLPChannelWire:
 
 # ################################################################################################################################
 
-    def test_10_delete_channel_closes_port(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_10_delete_channel_closes_port(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Deletes the last channel and verifies the shared MLLP listener is stopped.
         """
         zato_client.delete( # type: ignore[union-attr]

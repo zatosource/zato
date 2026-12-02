@@ -61,8 +61,8 @@ class BaseHTTPSOAPWrapper(AuthMixin, TransportMixin):
     """
     def __init__(
         self,
-        config, # type: stranydict
-        server=None # type: ParallelServer | None
+        config:'stranydict',
+        server:'ParallelServer | None' = None
     ) -> 'None':
         self.config = config
 
@@ -520,8 +520,8 @@ class HTTPSOAPWrapper(BaseHTTPSOAPWrapper, SOAPMixin, RESTCallMixin):
     """
     def __init__(
         self,
-        server, # type: ParallelServer
-        config, # type: stranydict
+        server:'ParallelServer',
+        config:'stranydict',
     ) -> 'None':
         super(HTTPSOAPWrapper, self).__init__(config, server)
         self.server = server

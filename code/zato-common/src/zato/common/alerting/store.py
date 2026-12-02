@@ -55,7 +55,7 @@ class RaiseResult:
     """ The result of raising one alert - either a new row or an incremented count
     on an existing one.
     """
-    alert_id: 'intnone' = None
+    alert_id: 'int'
     is_new: bool = False
     count: int = 0
 

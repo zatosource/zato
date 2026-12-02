@@ -30,10 +30,12 @@ if 0:
     from pathlib import Path
     from pytest import MonkeyPatch
     from zato.common.typing_ import any_, anylist, strdict, strlist
+    from zato.server.base.parallel import ParallelServer
 
     any_ = any_
     anylist = anylist
     MonkeyPatch = MonkeyPatch
+    ParallelServer = ParallelServer
     Path = Path
     strdict = strdict
     strlist = strlist
@@ -122,7 +124,7 @@ class _FakeHotDeployConfig:
     """ Only the pickup directory is ever read.
     """
     def __init__(self) -> 'None':
-        self.pickup_dir = _pickup_dir
+        self.pickup_dir:'str' = _pickup_dir
 
 # ################################################################################################################################
 
@@ -234,7 +236,8 @@ class TestGetDemoConfigDetails:
         }
 
         server = _FakeServer(rows_by_model)
-        out = get_demo_config_details(server) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = get_demo_config_details(parallel_server)
 
         sets = out['sets']
 
@@ -267,7 +270,8 @@ class TestDeleteHelpers:
         }
 
         server = _FakeServer(rows_by_model)
-        out = _delete_jobs(server, ['crm.sync-contacts', 'crm.sync-accounts']) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = _delete_jobs(parallel_server, ['crm.sync-contacts', 'crm.sync-accounts'])
 
         assert out == ['crm.sync-contacts', 'crm.sync-accounts']
         assert server.invoked == [
@@ -290,7 +294,8 @@ class TestDeleteHelpers:
         ]
 
         server = _FakeServer(rows_by_model)
-        out = _delete_generic_connections(server, connections) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = _delete_generic_connections(parallel_server, connections)
 
         assert out == ['demo.kafka.channel', 'demo.kafka.publisher']
 
@@ -309,7 +314,8 @@ class TestDeleteHelpers:
         }
 
         server = _FakeServer(rows_by_model)
-        out = _delete_http_soap(server, 'My REST Channel', 'channel') # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = _delete_http_soap(parallel_server, 'My REST Channel', 'channel')
 
         assert out == ['My REST Channel']
         assert server.invoked == [
@@ -327,7 +333,8 @@ class TestSaveDemoConfig:
         server = _FakeServer()
         states = _build_states()
 
-        out = save_demo_config(server, states) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = save_demo_config(parallel_server, states)
 
         assert out['success'] is True
         assert out['message'] == 'No changes to apply'
@@ -343,7 +350,8 @@ class TestSaveDemoConfig:
         server = _FakeServer()
         states = _build_states(scheduler=True)
 
-        out = save_demo_config(server, states) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = save_demo_config(parallel_server, states)
 
         assert out['success'] is True
         assert out['message'] == 'Imported: scheduler'
@@ -365,7 +373,8 @@ class TestSaveDemoConfig:
         server = _FakeServer(rows_by_model)
         states = _build_states(kafka=False)
 
-        out = save_demo_config(server, states) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = save_demo_config(parallel_server, states)
 
         assert out['success'] is True
         assert out['message'] == 'Removed: kafka'
@@ -389,7 +398,8 @@ class TestIsEnvironmentEmpty:
     def test_a_new_environment_is_empty(self):
 
         server = _FakeServer()
-        assert is_environment_empty(server) is True # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert is_environment_empty(parallel_server) is True
 
     def test_a_scheduler_job_makes_it_non_empty(self):
 
@@ -400,7 +410,8 @@ class TestIsEnvironmentEmpty:
         }
 
         server = _FakeServer(rows_by_model)
-        assert is_environment_empty(server) is False # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert is_environment_empty(parallel_server) is False
 
     def test_a_channel_makes_it_non_empty(self):
 
@@ -411,7 +422,8 @@ class TestIsEnvironmentEmpty:
         }
 
         server = _FakeServer(rows_by_model)
-        assert is_environment_empty(server) is False # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert is_environment_empty(parallel_server) is False
 
     def test_a_pubsub_topic_makes_it_non_empty(self):
 
@@ -422,7 +434,8 @@ class TestIsEnvironmentEmpty:
         }
 
         server = _FakeServer(rows_by_model)
-        assert is_environment_empty(server) is False # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert is_environment_empty(parallel_server) is False
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -432,21 +445,24 @@ class TestHasUserServices:
     def test_a_fresh_server_has_none(self):
 
         server = _FakeServer()
-        assert has_user_services(server) is False # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert has_user_services(parallel_server) is False
 
     def test_a_hot_deployment_source_counts(self):
 
         server = _FakeServer()
         server.service_sources = [os.path.join('/opt', 'my-project', 'src')]
 
-        assert has_user_services(server) is True # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert has_user_services(parallel_server) is True
 
     def test_an_auto_deployment_directory_counts(self):
 
         server = _FakeServer()
         server.deploy_auto_from = os.path.join('/opt', 'my-project')
 
-        assert has_user_services(server) is True # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert has_user_services(parallel_server) is True
 
     def test_a_file_in_the_pickup_directory_counts(self, tmp_path:'Path'):
 
@@ -458,7 +474,8 @@ class TestHasUserServices:
         server = _FakeServer()
         server.hot_deploy_config.pickup_dir = str(tmp_path)
 
-        assert has_user_services(server) is True # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        assert has_user_services(parallel_server) is True
 
 # ################################################################################################################################
 # ################################################################################################################################

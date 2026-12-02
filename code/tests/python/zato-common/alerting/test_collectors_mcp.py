@@ -26,6 +26,7 @@ from zato.common.audit_log.api import event_table, AuditEvent, AuditLog, AuditOu
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import MCPAttr
 from zato.common.json_internal import dumps
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -34,8 +35,10 @@ from zato.common.test.direct_sql.seed import SeedAuditLog
 
 if 0:
     from datetime import datetime
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import stranydict
     datetime = datetime
+    Row = Row
     stranydict = stranydict
 
 # ################################################################################################################################
@@ -72,7 +75,9 @@ def _newest_event_id() -> 'int':
     engine = get_database_engine()
 
     with engine.connect() as connection:
-        out = connection.execute(event_table.select().order_by(event_table.c.id.desc()).limit(1)).fetchone()[0]
+        result = connection.execute(event_table.select().order_by(event_table.c.id.desc()).limit(1)).fetchone()
+        row = cast_('Row', result)
+        out = row[0]
 
     return out
 

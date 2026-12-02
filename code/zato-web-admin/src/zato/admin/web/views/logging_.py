@@ -47,7 +47,7 @@ def json_response(data:'any_', success:'bool'=True) -> 'HttpResponse':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_logging_text(req:'HttpRequest') -> 'str':
+def _get_logging_text(req:'any_') -> 'str':
     """ Returns the current logger levels, one logger per line.
     """
     try:
@@ -77,7 +77,7 @@ def _get_logging_text(req:'HttpRequest') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_destinations(req:'HttpRequest') -> 'any_':
+def _get_destinations(req:'any_') -> 'any_':
     """ Returns all the configured log destinations, grouped by vendor.
     """
     try:
@@ -115,7 +115,7 @@ def index(req:'HttpRequest') -> 'TemplateResponse':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _invoke_with_text(req:'HttpRequest', func_name:'str') -> 'HttpResponse':
+def _invoke_with_text(req:'any_', func_name:'str') -> 'HttpResponse':
     """ Passes the text from the request to a server function and relays the result.
     """
     try:
@@ -158,7 +158,7 @@ def save(req:'HttpRequest') -> 'HttpResponse':
 # ################################################################################################################################
 
 @method_allowed('POST')
-def destination_save(req:'HttpRequest') -> 'HttpResponse':
+def destination_save(req:'any_') -> 'HttpResponse':
 
     try:
         body = req.body.decode('utf-8')
@@ -185,7 +185,7 @@ def destination_save(req:'HttpRequest') -> 'HttpResponse':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _invoke_with_destination_id(req:'HttpRequest', func_name:'str') -> 'HttpResponse':
+def _invoke_with_destination_id(req:'any_', func_name:'str') -> 'HttpResponse':
     """ Passes a vendor and a destination id to a server function and relays the result.
     """
     try:

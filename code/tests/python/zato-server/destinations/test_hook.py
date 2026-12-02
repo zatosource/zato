@@ -239,7 +239,8 @@ class TestNarrowingOneMessageToSomeDestinations:
         assert config.entries[0].name == _rest_connection
 
         # The channel itself is untouched, this being about one message only
-        assert len(get_config(channel_item).entries) == 2 # type: ignore[union-attr]
+        channel_config = cast_('ChannelDestinationConfig', get_config(channel_item))
+        assert len(channel_config.entries) == 2
 
 # ################################################################################################################################
 

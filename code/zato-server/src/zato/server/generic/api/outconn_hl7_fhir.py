@@ -569,7 +569,7 @@ class _HL7FHIRConnection(FHIRAuditMixin, SyncFHIRClient):
     def zato_get_oauth_header(self) -> 'str':
 
         # The server gives us access to security definitions and the bearer token manager
-        server = self.zato_config['server'] # type: ParallelServer
+        server: 'ParallelServer' = self.zato_config['server']
 
         # Each OAuth definition specifies its own data format and scopes ..
         sec_def = server.security_facade.get_bearer_token_by_id(self.zato_security_id)

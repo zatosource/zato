@@ -20,6 +20,13 @@ from zato.common.util.api import pluralize
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import callable_
+    callable_ = callable_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 logger = getLogger(__name__)
 
 # ################################################################################################################################
@@ -184,7 +191,7 @@ def find_haproxy_config(server_base_directory:'str') -> 'str':
 
 # ################################################################################################################################
 
-def _rewrite_blocks(config_path:'str', pattern:'re.Pattern', builder:'object', description:'str') -> 'int':
+def _rewrite_blocks(config_path:'str', pattern:'re.Pattern', builder:'callable_', description:'str') -> 'int':
     """ Rewrites every block the pattern marks out in the configuration file. Returns how many
     blocks were replaced, which is zero for a configuration that contains no markers and zero
     for one whose blocks already say what they are being set to.
@@ -194,7 +201,7 @@ def _rewrite_blocks(config_path:'str', pattern:'re.Pattern', builder:'object', d
 
     def replace_one(match:'re.Match') -> 'str':
         indent = match.group(1)
-        return builder(indent) # type: ignore[operator]
+        return builder(indent)
 
     updated_content, block_count = pattern.subn(replace_one, content)
 

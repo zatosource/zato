@@ -268,10 +268,10 @@ class ConfigManager(_ConfigManagerBase):
         self.sdk_connector_types = {}
 
         # Pub/sub push subscriptions keyed by sub_key -> list of sub config dicts
-        self._push_subs = {} # type: dict[str, list]
+        self._push_subs: 'dict[str, list]' = {}
 
         # Cache of service names that have already had their topic auto-created
-        self._service_topic_cache = set() # type: set[str]
+        self._service_topic_cache: 'set[str]' = set()
 
         # Lock to serialize service-topic setup/teardown
         self._service_topic_lock = RLock()
@@ -843,10 +843,10 @@ class ConfigManager(_ConfigManagerBase):
 
     def _update_auth(
         self,
-        msg,           # type: Bunch
-        action_name,   # type: str
-        sec_type,      # type: str
-        visit_wrapper, # type: callable_
+        msg:'Bunch',
+        action_name:'str',
+        sec_type:'str',
+        visit_wrapper:'callable_',
         keys:'tupnone'=None
     ) -> 'None':
         """ A common method for updating auth-related configuration.
@@ -1210,7 +1210,7 @@ class ConfigManager(_ConfigManagerBase):
         _ = replace_from_odb(self)
 
         _push = PubSub.Delivery_Type.Push
-        push_subs = {} # type: dict[str, list]
+        push_subs: 'dict[str, list]' = {}
 
         with closing(self.server.odb.session()) as session:
 
@@ -1296,7 +1296,7 @@ class ConfigManager(_ConfigManagerBase):
         _ = replace_from_odb(self)
 
         _push = PubSub.Delivery_Type.Push
-        push_subs = {} # type: dict[str, list]
+        push_subs: 'dict[str, list]' = {}
 
         with closing(self.server.odb.session()) as session:
 
@@ -2048,7 +2048,7 @@ class ConfigManager(_ConfigManagerBase):
         with self.update_lock:
             for outconn_value in self.config_store.out_plain_http.values():
                 if isinstance(outconn_value, dict):
-                    config = outconn_value['config'] # type: dict
+                    config: 'dict' = outconn_value['config']
                     if config[item_key] == value:
                         return outconn_value
 
@@ -2150,10 +2150,10 @@ class ConfigManager(_ConfigManagerBase):
 
     def _delete_config_close_wrapper(
         self,
-        name,        # type: str
+        name:'str',
         config_dict:'ConfigDict',
-        conn_type,   # type: str
-        log_func     # type: callable_
+        conn_type:'str',
+        log_func:'callable_'
     ) -> 'None':
         """ Deletes a wrapper-based connection's config and closes its underlying wrapper.
         """
@@ -2359,12 +2359,12 @@ class ConfigManager(_ConfigManagerBase):
 
     def on_config_event_hot_deploy(
         self,
-        msg,     # type: Bunch
-        service, # type: str
-        payload, # type: any_
-        action,  # type: str
-        *args,   # type: any_
-        **kwargs # type: any_
+        msg:'Bunch',
+        service:'str',
+        payload:'any_',
+        action:'str',
+        *args:'any_',
+        **kwargs:'any_'
     ) -> 'any_':
         msg.cid = new_cid_server()
         msg.service = service
@@ -2441,10 +2441,10 @@ class ConfigManager(_ConfigManagerBase):
 
     def _on_config_event_cloud_create_edit(
         self,
-        msg,          # type: Bunch
-        conn_type,    # type: str
+        msg:'Bunch',
+        conn_type:'str',
         config_dict:'ConfigDict',
-        wrapper_class # type: any_
+        wrapper_class:'any_'
     ) -> 'bunch_':
 
         # It might be a rename
@@ -2697,7 +2697,7 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def cleanup_security_pubsub(self, session:'any_', sec_base_id:'int', username:'str') -> 'None':
+    def cleanup_security_pubsub(self, session:'any_', sec_base_id:'int', username:'strnone') -> 'None':
         """ Cleans up all pub/sub state for subscriptions and permissions tied to a security definition.
         Called before the security definition is cascade-deleted from ODB.
         """

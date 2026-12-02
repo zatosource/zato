@@ -244,10 +244,10 @@ class SOAPMixin:
 
     def _send_or_queue_soap(
         self,
-        cid,          # type: str
-        operation,    # type: str
-        message,      # type: SOAPMessage
-        soap_headers, # type: dictnone
+        cid:'str',
+        operation:'str',
+        message:'SOAPMessage',
+        soap_headers:'dictnone',
     ) -> 'SendResult':
         """ An invocation with the queue switch on - a fault or any other answer that is not a response is a rejection.
         """

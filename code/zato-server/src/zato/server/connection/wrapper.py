@@ -56,8 +56,7 @@ class Wrapper:
     # A channel receives messages, which the config process of a server never builds a channel for
     is_channel = False
 
-    def __init__(self, config, server=None):
-        # type: (Bunch, ParallelServer)
+    def __init__(self, config:'Bunch', server:'ParallelServer' = None):
         self.config = config
         self.config.username_pretty = self.config.username or '(None)'
         self.server = server

@@ -128,21 +128,21 @@ class HTTPRequestData:
     __slots__ = 'method', 'GET', 'POST', 'path', 'params', 'user_agent', 'headers', '_request_ctx'
 
     def __init__(self, _Bunch=Bunch):
-        self.method = None # type: str
+        self.method: 'str' = None
         self.GET = _Bunch()
         self.POST = _Bunch()
-        self.path = None # type: str
+        self.path: 'str' = None
         self.params = _Bunch()
         self.user_agent = ''
         self.headers = _Bunch()
-        self._request_ctx = None # type: dict
+        self._request_ctx: 'dict' = None
 
     def init(self, request_ctx=None):
         self._request_ctx = request_ctx or {}
-        self.method = request_ctx.get('REQUEST_METHOD') # type: str
+        self.method: 'str' = request_ctx.get('REQUEST_METHOD')
         self.GET.update(request_ctx.get('zato.http.GET', {})) # type: dict
         self.POST.update(request_ctx.get('zato.http.POST', {}))
-        self.path = request_ctx.get('PATH_INFO') # type: str
+        self.path: 'str' = request_ctx.get('PATH_INFO')
         self.params.update(request_ctx.get('zato.http.path_params', {}))
         self.user_agent = request_ctx.get('HTTP_USER_AGENT')
         self._extract_headers()
@@ -177,8 +177,7 @@ class AMQPRequestData:
     """
     __slots__ = ('msg', 'ack', 'reject')
 
-    def __init__(self, msg):
-        # type: (KombuAMQPMessage)
+    def __init__(self, msg:'KombuAMQPMessage'):
         self.msg = msg
         self.ack = msg.ack
         self.reject = msg.reject
@@ -210,15 +209,15 @@ class Request:
 
     def __init__(
         self,
-        service, # type: Service
-        data_format=None, # type: strnone
-        transport=None    # type: strnone
+        service:'Service',
+        data_format:'strnone' = None,
+        transport:'strnone' = None
     ) -> 'None':
         self.service = service
         self.logger = cast_('Logger', None) # This is populated in a service's update_handle
         self.payload = ''
         self.raw = ''
-        self.input = None # type: any_
+        self.input: 'any_' = None
         self.cid = cast_('str', None)
         self.data_format = cast_('str', data_format)
         self.transport = cast_('str', transport)
@@ -227,13 +226,13 @@ class Request:
         self.channel_params = cast_('stranydict', {})
         self.merge_channel_params = True
         self.amqp = cast_('AMQPRequestData', None)
-        self.soap = None # type: any_
+        self.soap: 'any_' = None
 
         # The message a channel with the queue on stored, empty in every other invocation
         self.queue = QueueRequestData()
 
         # Message headers from queue bridge channels (e.g. IBM MQ MQMD and MQRFH2 fields)
-        self.headers = {} # type: stranydict
+        self.headers: 'stranydict' = {}
         self.encrypt_func = None
         self.encrypt_secrets = True
         self.bytes_to_str_encoding = cast_('str', None)
@@ -245,13 +244,13 @@ class Request:
 
     def init(
         self,
-        is_io,       # type: bool
-        cid,          # type: str
-        io_processor,          # type: IOProcessor | None
-        data_format,  # type: str
-        transport,    # type: str
-        request_ctx, # type: stranydict
-        encrypt_func  # type: callable_
+        is_io:'bool',
+        cid:'str',
+        io_processor:'IOProcessor | None',
+        data_format:'str',
+        transport:'str',
+        request_ctx:'stranydict',
+        encrypt_func:'callable_'
     ) -> 'None':
         """ Initializes the object with an invocation-specific data.
         """

@@ -27,6 +27,9 @@ from watchdog.observers import Observer
 from watchdog.observers.polling import PollingObserver
 from watchdog.observers.inotify import InotifyObserver
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -371,7 +374,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         and with polling, the stability checks do.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         # The files that a new directory contains when it appears were written before it was watched,
         # so with inotify no event follows their created event, and they are checked here instead.
@@ -396,7 +400,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         and with polling, the stability checks do.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         if self._is_event_relevant(event_path, 'modified'):
             if not os.path.isdir(event_path):
@@ -448,8 +453,9 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
     def on_closed(self, event:'FileSystemEvent') -> 'None':
         """ Handle closed events (file was written to and closed).
         """
-        if self._is_event_relevant(event.src_path, 'closed'): # type: ignore
-            event_path = event.src_path
+        event_path = cast_('str', event.src_path)
+
+        if self._is_event_relevant(event_path, 'closed'):
             logger.info('File closed: %s', event_path)
 
             # Check if this file was previously modified or created
@@ -457,7 +463,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
                 logger.info('File ready: %s', event_path)
 
                 # Publish the file-ready event
-                self.publish_file_ready_event(event_path) # type: ignore
+                self.publish_file_ready_event(event_path)
 
                 # Remove from modified files
                 self.modified_files.remove(event_path)
@@ -468,7 +474,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         """ Handle closed_no_write events (file was opened but not modified).
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         # Filter more strictly for closed_no_write events
         # First check if it's within our directory structure
@@ -492,7 +499,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         """ Handle deleted events and clean up tracking.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         if self._is_event_relevant(event_path, 'deleted'):
             logger.info('File deleted: %s', event_path)
@@ -506,7 +514,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
     def on_moved(self, event:'FileSystemEvent') -> 'None':
         """ Handle a file renamed into place, which is how a complete file replaces the previous one in a single step.
         """
-        event_path:'str' = event.dest_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.dest_path)
+        event_path = path.rstrip(os.path.sep)
 
         if self._is_event_relevant(event_path, 'created'):
             self.publish_file_ready_event(event_path)

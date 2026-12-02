@@ -80,7 +80,7 @@ def _connection_list_response(req:'any_', source_key:'str', config_key:'str') ->
     # .. and the JSON response goes out.
     serialized = dumps(items)
 
-    out = HttpResponse(serialized, content_type='application/json') # type: ignore
+    out = HttpResponse(serialized, content_type='application/json')
     return out
 
 # ################################################################################################################################

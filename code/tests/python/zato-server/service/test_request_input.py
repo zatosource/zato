@@ -16,12 +16,21 @@ from unittest.mock import MagicMock
 from zato.common.api import CHANNEL, DATA_FORMAT
 from zato.common.marshal_.api import Model
 from zato.common.soap.message import parse as parse_soap
+from zato.common.typing_ import cast_
 from zato.common.util.api import payload_from_request
 from zato.common.util.json_ import BasicParser
 from zato.hl7v2 import parse_hl7
 from zato.input_output import Decimal, Dict, Float, Int, IOProcessor, List, ServiceInput
 from zato.server.service import Service
 from zato.server.service.reqresp import Request
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.config_dispatcher import ConfigDispatcher
+
+    ConfigDispatcher = ConfigDispatcher
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -375,8 +384,9 @@ class TestServiceUpdateInput(unittest.TestCase):
 
         payload = {'customer': 'C-1001', 'quantity': 3}
         raw_request = '{"customer":"C-1001", "quantity":3}'
+        config_dispatcher = cast_('ConfigDispatcher', None)
 
-        service.update(service, CHANNEL.INVOKE, server, None, None, _test_cid, payload, raw_request, data_format='json')
+        service.update(service, CHANNEL.INVOKE, server, config_dispatcher, None, _test_cid, payload, raw_request, data_format='json')
 
         self.assertEqual(service.request.input['customer'], 'C-1001')
         self.assertEqual(service.request.input['quantity'], 3)
@@ -389,8 +399,9 @@ class TestServiceUpdateInput(unittest.TestCase):
         server = MagicMock()
 
         payload = 'UNB+UNOC:3+SENDER+RECIPIENT+260721:0130+REF-0001'
+        config_dispatcher = cast_('ConfigDispatcher', None)
 
-        service.update(service, CHANNEL.INVOKE, server, None, None, _test_cid, payload, payload)
+        service.update(service, CHANNEL.INVOKE, server, config_dispatcher, None, _test_cid, payload, payload)
 
         self.assertEqual(service.request.input, payload)
         self.assertEqual(service.request.raw, payload)
@@ -405,8 +416,9 @@ class TestServiceUpdateInput(unittest.TestCase):
         server = MagicMock()
 
         forwarded = ServiceInput({'customer': 'C-1001', 'quantity': 3})
+        config_dispatcher = cast_('ConfigDispatcher', None)
 
-        service.update(service, CHANNEL.INVOKE, server, None, None, _test_cid, forwarded, forwarded)
+        service.update(service, CHANNEL.INVOKE, server, config_dispatcher, None, _test_cid, forwarded, forwarded)
 
         self.assertEqual(service.request.input['customer'], 'C-1001')
         self.assertEqual(service.request.input['quantity'], 3)

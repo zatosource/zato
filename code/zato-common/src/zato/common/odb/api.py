@@ -174,10 +174,10 @@ class SessionWrapper:
 
     def __init__(self, *, audit_log:'AuditLog | None'=None) -> 'None':
         self.session_initialized = False
-        self.pool = None      # type: SQLConnectionPool
-        self.config = {}    # type: dict
-        self.is_oracle_db = False # type: bool
-        self.is_ms_sql_direct = False # type: bool
+        self.pool: 'SQLConnectionPool' = None
+        self.config: 'dict' = {}
+        self.is_oracle_db: 'bool' = False
+        self.is_ms_sql_direct: 'bool' = False
         self.logger = logging.getLogger(self.__class__.__name__)
 
         # Statement auditing - off unless the pool store attached a writer

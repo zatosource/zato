@@ -20,6 +20,7 @@ from zato.common.alerting.collectors import collect_ack_code_facts, collect_chan
 from zato.common.audit_log.api import AuditLog, AuditSource
 from zato.common.db_env.database import get_database_engine
 from zato.common.hl7.audit import audit_ack_sent, audit_message_received
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -70,9 +71,10 @@ def _seed_message(
 
     _ = audit_message_received(audit_log, object_name, _message_text, cid=cid, msg_id=cid, attrs=attrs)
 
-    out = audit_ack_sent(audit_log, object_name, ack_code, _ack_text.format(code=ack_code), cid=cid, msg_id=cid,
+    event_id = audit_ack_sent(audit_log, object_name, ack_code, _ack_text.format(code=ack_code), cid=cid, msg_id=cid,
         facility=_facility, duration_ms=duration_ms)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

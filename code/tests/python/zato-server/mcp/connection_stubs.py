@@ -28,6 +28,9 @@ from zato.server.generic.api.gateway_mcp import GatewayMCPWrapper
 
 if 0:
     from zato.common.typing_ import any_, anydict, strlist
+    from zato.server.base.parallel import ParallelServer
+
+    ParallelServer = ParallelServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -345,8 +348,9 @@ def make_gateway_wrapper(config_manager:'StubConfigManager', **config_keys:'any_
         config[key] = value
 
     server = StubServer(config_manager)
+    server = cast_('ParallelServer', server)
 
-    out = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+    out = GatewayMCPWrapper(config, server)
     out.build_wrapper()
 
     return out

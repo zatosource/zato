@@ -172,12 +172,12 @@ def validate_channel_url_path(url_path:'str') -> 'None':
 # ################################################################################################################################
 
 def find_channel_collision(
-    url_path,                # type: str
-    http_accept,             # type: strnone
-    http_method,             # type: strnone
-    existing_items,          # type: anylist
-    skip_id,                 # type: intnone
-    claims_whole_path=False, # type: bool
+    url_path:'str',
+    http_accept:'strnone',
+    http_method:'strnone',
+    existing_items:'anylist',
+    skip_id:'intnone',
+    claims_whole_path:'bool' = False,
 ) -> 'strnone':
     """ The one collision rule for HTTP channels - a candidate collides with an existing channel
     when both sit at the same URL path and their HTTP method and Accept header are equal too.
@@ -400,13 +400,13 @@ def _slots_overlap(first:'strnone', second:'strnone') -> 'bool':
 # ################################################################################################################################
 
 def find_channel_conflict(
-    url_path,       # type: str
-    http_accept,    # type: strnone
-    http_method,    # type: strnone
-    match_slash,    # type: bool
-    security,       # type: tuple
-    existing_items, # type: anylist
-    skip_id         # type: intnone
+    url_path:'str',
+    http_accept:'strnone',
+    http_method:'strnone',
+    match_slash:'bool',
+    security:'tuple',
+    existing_items:'anylist',
+    skip_id:'intnone'
 ) -> 'strnone':
     """ Returns the name of a channel that one request could reach either of, with the candidate,
     while the two secure that request differently and neither of them is the narrower one - or None

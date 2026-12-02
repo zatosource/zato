@@ -174,11 +174,11 @@ def create_wss_definition(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'username': username,
         'mode': mode,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)

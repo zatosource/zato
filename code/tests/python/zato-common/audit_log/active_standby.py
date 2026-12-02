@@ -30,6 +30,7 @@ from zato.common.audit_log.dedup import build_dedup_key, get_in_doubt
 from zato.common.audit_log.resubmit import run_once, Action_Resend, DuplicateResubmitException
 from zato.common.audit_log.retention import run_retention, Env_Content_Retention_Days
 from zato.common.test.direct_sql.seed import seed_audit_events
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
@@ -123,6 +124,7 @@ def _insert_events(audit_log:'AuditLog', count:'int', age_days:'int') -> 'intlis
             event_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
                 cid=f'cid-active-standby-{age_days}', data='active-standby', attrs={'age_days': f'{age_days}'},
                 bodies={'request': f'active-standby-{age_days}'})
+            event_id = cast_('int', event_id)
             out.append(event_id)
 
         return out
@@ -239,6 +241,7 @@ def _run_in_doubt_checks(audit_log:'AuditLog') -> 'None':
     """
     event_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Interchange_Received, _channel_name,
         cid=_resubmit_cid, data=_resubmit_payload)
+    event_id = cast_('int', event_id)
 
     work_dir = mkdtemp(prefix='zato-audit-active-standby-')
     marker_path = os.path.join(work_dir, 'dispatch-started')

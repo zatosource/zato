@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 
 # Zato
 from zato.common.api import HTTP_SOAP
+from zato.common.typing_ import cast_
 from zato.common.util.url_dispatcher import build_methods_allowed_re, get_match_target, to_internal_accept
 from zato.server.connection.http_soap.url_data import URLData
 from zato.server.connection.http_soap.url_dispatcher import Matcher
@@ -80,6 +81,7 @@ def _names_in_order(url_data:'URLData') -> 'strlist':
 
 def _matched_name(url_data:'URLData', url_path:'str', http_method:'str'='GET') -> 'str':
     _, channel_item = url_data.match(url_path, http_method, _any_accept)
+    channel_item = cast_('anydict', channel_item)
 
     out = channel_item['name']
     return out

@@ -469,12 +469,12 @@ def attach_diagnostics(page:'Page') -> 'anydict':
     """
 
     # All the captured facts go here ..
-    out = {
+    out: 'anydict' = {
         'console': [],
         'page_errors': [],
         'failed_requests': [],
         'poll_responses': [],
-    } # type: anydict
+    }
 
     # .. every console message is recorded with its severity ..
     def _on_console(message:'any_') -> 'None':
@@ -509,7 +509,7 @@ def format_diagnostics(diagnostics:'anydict') -> 'str':
     """ Turns the captured diagnostics into one readable block for assertion messages.
     """
 
-    lines = [] # type: anylist
+    lines: 'anylist' = []
 
     for key in ('page_errors', 'failed_requests', 'console', 'poll_responses'):
         for entry in diagnostics[key]:

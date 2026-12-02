@@ -20,15 +20,17 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import build_attachment, get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.body import resolve_body
 from zato.common.test.direct_sql.seed import seed_audit_events
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anylist
+    from zato.common.typing_ import anydict, anylist
 
     # Dummy assignments to satisfy type checkers
+    anydict = anydict
     anylist = anylist
 
 # ################################################################################################################################
@@ -80,8 +82,9 @@ def _count_attachment_rows(event_id:'int') -> 'int':
 
     with engine.connect() as connection:
         result = connection.execute(count_query)
-        out = result.scalar()
+        count = result.scalar()
 
+    out = cast_('int', count)
     return out
 
 # ################################################################################################################################
@@ -105,6 +108,7 @@ def run_attachment_scenario() -> 'None':
     event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
         cid='cid-attachment-1', outcome=AuditOutcome.OK, data='{"subject": "Attachment test"}',
         bodies={AuditBody.Request: 'the message body'}, attachments=envelopes)
+    event_id = cast_('int', event_id)
 
     # .. the metadata list contains each file's name, type, size and kept-flag, and never the bytes ..
     items = list_attachments(engine, event_id)
@@ -121,9 +125,11 @@ def run_attachment_scenario() -> 'None':
 
     # .. the bytes come back decoded through the body-row id the metadata names ..
     pdf_attachment = get_attachment(engine, items[0]['id'])
+    pdf_attachment = cast_('anydict', pdf_attachment)
     assert pdf_attachment['content'] == _pdf_content
 
     csv_attachment = get_attachment(engine, items[1]['id'])
+    csv_attachment = cast_('anydict', csv_attachment)
     assert csv_attachment['content'] == _csv_content
 
     # .. an id nothing was stored under answers with nothing ..
@@ -137,6 +143,7 @@ def run_attachment_scenario() -> 'None':
     with engine.connect() as connection:
         body_row_id = connection.execute(body_row_query).scalar()
 
+    body_row_id = cast_('int', body_row_id)
     assert get_attachment(engine, body_row_id) is None
 
     # The event still resolves its message body for an empty kind - the attachment rows,
@@ -158,6 +165,7 @@ def run_attachment_scenario() -> 'None':
 
     oversized_event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
         cid='cid-attachment-2', outcome=AuditOutcome.OK, attachments=[oversized])
+    oversized_event_id = cast_('int', oversized_event_id)
 
     oversized_items = list_attachments(engine, oversized_event_id)
 
@@ -165,6 +173,7 @@ def run_attachment_scenario() -> 'None':
     assert oversized_items[0]['is_content_kept'] is False
 
     oversized_attachment = get_attachment(engine, oversized_items[0]['id'])
+    oversized_attachment = cast_('anydict', oversized_attachment)
     assert oversized_attachment['content'] == b''
 
     # An event past the retention window takes its attachment rows with it ..
@@ -225,6 +234,7 @@ def run_raw_content_scenario() -> 'None':
 
     event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
         cid='cid-attachment-raw', outcome=AuditOutcome.OK, attachments=envelopes)
+    event_id = cast_('int', event_id)
 
     items = list_attachments(engine, event_id)
 
@@ -239,6 +249,7 @@ def run_raw_content_scenario() -> 'None':
 
         # .. the bytes read back are the bytes written ..
         attachment = get_attachment(engine, item['id'])
+        attachment = cast_('anydict', attachment)
         assert attachment['content'] == content
 
         # .. and the column itself stores them as they are.
@@ -248,6 +259,7 @@ def run_raw_content_scenario() -> 'None':
         with engine.connect() as connection:
             stored = connection.execute(content_query).scalar()
 
+        stored = cast_('bytes', stored)
         assert bytes(stored) == content
 
 # ################################################################################################################################

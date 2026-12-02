@@ -72,7 +72,7 @@ _Popover_Timeout = 5000
 def read_callback_entries(marker:'str') -> 'anylist':
     """ Returns every callback-store entry whose serialized form contains the given marker.
     """
-    out = [] # type: anylist
+    out: 'anylist' = []
 
     if not os.path.exists(Callback_Store_Path):
         return out
@@ -441,10 +441,10 @@ def invoke_rest_declarative_from_service(
     the 'post' mode makes an explicit .post(data) call that merges with the profile,
     and data - when given - is the request data the calling service passes in.
     """
-    request = {
+    request: 'anydict' = {
         'mode': mode,
         'outconn_name': outconn_name,
-    } # type: anydict
+    }
 
     if data is not None:
         request['data'] = data

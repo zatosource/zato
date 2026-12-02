@@ -112,7 +112,8 @@ class TestReplyParser:
         """ A result larger than one read of the socket returns every row in order.
         """
         connection = engine.raw_connection()
-        wire = connection.driver_connection._sock
+        driver_connection = cast_('any_', connection.driver_connection)
+        wire = driver_connection._sock
 
         counter = _ReadCounter(wire.read1)
         wire.read1 = counter
@@ -159,7 +160,7 @@ class TestReplyParser:
         """ A RAISE NOTICE between rows reaches the notice handler of the connection.
         """
         connection = engine.raw_connection()
-        driver_connection = connection.driver_connection
+        driver_connection = cast_('any_', connection.driver_connection)
         driver_connection.notices.clear()
 
         cursor = connection.cursor()
@@ -228,7 +229,8 @@ class TestReplyParser:
 
             backend_pid = connection.exec_driver_sql(ModuleCtx.Backend_PID).scalar_one()
 
-            wire = connection.connection.driver_connection._sock
+            driver_connection = cast_('any_', connection.connection.driver_connection)
+            wire = driver_connection._sock
             counter = _ReadCounter(wire.read1, reset_on=2)
             wire.read1 = counter
 

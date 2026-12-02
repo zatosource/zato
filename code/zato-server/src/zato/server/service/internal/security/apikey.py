@@ -40,7 +40,7 @@ class GetList(AdminService):
 
     def get_data(self, session:'SASession') -> 'any_':
         search_result = self._search(apikey_security_list, session, False)
-        return elems_with_opaque(search_result) # type: ignore
+        return elems_with_opaque(search_result)
 
     def handle(self) -> 'None':
         with closing(self.odb.session()) as session:

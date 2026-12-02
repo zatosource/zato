@@ -30,6 +30,236 @@ extra-paths = [
     "tests/python/zato-server",
 ]
 
+# The test directories whose modules import helper modules of other test directories.
+# The search paths of an entry are tried after the directory of the importing module.
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/rest_channel_perf"
+paths = [
+    "tests/python/zato-server/rest_channel_invocation",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/mllp_channels"
+paths = [
+    "tests/python/zato-common/mllp",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-dashboard/playwright_"
+paths = [
+    "tests/python/zato-server/es",
+    "tests/python/zato-server/mcp_microsoft_live",
+    "tests/python/zato-server/email_imap_scheduler",
+    "tests/python/zato-server/ibm_mq",
+    "tests/python/zato-server/mcp_live",
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mllp_outconn_third_party"
+paths = [
+    "tests/python/zato-server/mllp_languages",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/llm_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/llm_local_docker"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_local_docker"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+    "tests/python/zato-server/mcp_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_rest_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_soap_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_sql_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_microsoft_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+    "tests/python/zato-server/microsoft_cloud_live",
+    "tests/python/zato-server/power_automate_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_sap_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_confluence_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_odoo_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mcp_es_live"
+paths = [
+    "tests/python/zato-server/mcp_llm_live",
+    "tests/python/zato-server/es",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mongodb_simulated"
+paths = [
+    "tests/python/zato-server/mongodb",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/scheduler_audit"
+paths = [
+    "tests/python/zato-server/file_transfer_audit",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/sql_conformance/writers"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/reliability/database_file"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/sql_conformance/engines"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/pubsub_managed"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_pubsub_subscription"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/pubsub_subscription_flags"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/ha_pubsub_subscription",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/scheduler_failover"
+paths = [
+    "tests/python/zato-server/pubsub_failover",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_sqlite"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/pubsub_failover",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_sqlite_kubernetes"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/pubsub_failover",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_control_plane"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/pubsub_failover",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_postgresql"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/pubsub_failover",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/ha_postgresql_kubernetes"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+    "tests/python/zato-server/pubsub_failover",
+    "tests/python/zato-server/ha_postgresql",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/pubsub_exactly_once_takeover"
+paths = [
+    "tests/python/zato-server/pubsub_failover",
+    "tests/python/zato-server/ha_postgresql",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-common/pubsub_replication"
+paths = [
+    "tests/python/zato-common/pubsub_faults",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/service_audit"
+paths = [
+    "tests/python/zato-server/file_transfer_audit",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/http_channel_audit"
+paths = [
+    "tests/python/zato-server/file_transfer_audit",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/mllp_integration"
+paths = [
+    "tests/python/zato-common/mllp",
+]
+
+[[environment.directory-extra-paths]]
+root = "tests/python/zato-server/rest_outgoing_invocation_live"
+paths = [
+    "tests/python/zato-server/rest_outgoing_invocation",
+]
+
 [src]
 exclude = [
     "**/*_pb2.py",
@@ -375,6 +605,14 @@ exclude = [
     "zato-web-admin/src/zato/admin/web/views/stats/user.py",
     "zato-web-admin/src/zato/admin/web/views/updates.py",
     "zato-web-admin/src/zato/admin/zato_settings.py",
+]
+
+[analysis]
+# Compiled extension modules without type stubs. ty does not resolve compiled modules, so their imports have an unknown type.
+allowed-unresolved-imports = [
+    "lxml.etree",
+    "zato_*_core.zato_*_core",
+    "zato_pg_wire.zato_pg_wire",
 ]
 
 [rules]

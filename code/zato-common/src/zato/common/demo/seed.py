@@ -42,6 +42,7 @@ from zato.common.db_env.write_path import Mechanism, write_path
 from zato.common.hl7.audit import audit_ack_received, audit_ack_sent, audit_batch_received, audit_message_received, \
     audit_message_sent, get_audit_attrs, ACKStatus
 from zato.common.hl7.feed import generate_feed_items, rewrite_msh_field, FeedConfig, MSH3_Index, MSH4_Index, MSH10_Index
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.fhir.test import TestData
 from zato.hl7v2 import parse_hl7
@@ -249,7 +250,7 @@ class _PlannedMessage:
     """ One message the plan places in time before anything is written.
     """
 
-    when:'datetime' = None # type: ignore[assignment]
+    when:'datetime' = cast_('datetime', None)
     channel_name:'str' = ''
     text:'str' = ''
     control_id:'str' = ''
@@ -274,7 +275,7 @@ class _ResubmitSource:
     control_id:'str' = ''
     text:'str' = ''
     channel_name:'str' = ''
-    when:'datetime' = None # type: ignore[assignment]
+    when:'datetime' = cast_('datetime', None)
 
     # Filled in by the chain writer - the chain's cid, its stamped moments
     # and who asked for the resubmit
@@ -294,7 +295,7 @@ class _PlannedView:
 
     relative_event_id:'int' = 0
     actor:'str' = ''
-    when:'datetime' = None # type: ignore[assignment]
+    when:'datetime' = cast_('datetime', None)
 
     # Which channel's message was on the screen - the record names what was
     # viewed, not only which event row it was
@@ -726,6 +727,11 @@ def _write_messages(
         needs_chain = planned.channel_name in (Channel_Lab, Channel_Main) and planned.is_error
 
         if needs_chain and len(resubmit_sources) < Resubmit_Count:
+
+            # The resubmit chain refers to the receipt by the relative id that the bulk audit log returned for it
+            if received_id is None:
+                raise Exception(f'No relative id was returned for the receipt of `{cid}`')
+
             source = _ResubmitSource()
             source.relative_received_id = received_id
             source.cid = cid
@@ -1510,7 +1516,7 @@ def seed_demo_data(
     statement = select(func.count()).select_from(event_table).where(event_table.c.cid.like(Cid_Prefix + '%'))
 
     with engine.connect() as connection:
-        out.event_count = connection.execute(statement).scalar()
+        out.event_count = cast_('int', connection.execute(statement).scalar())
 
     return out
 

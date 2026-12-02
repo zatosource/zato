@@ -23,7 +23,7 @@ from gevent.server import StreamServer
 # ################################################################################################################################
 
 if 0:
-    from gevent.socket import socket
+    from gevent._socket3 import socket
     from zato.common.typing_ import any_, intnone, strstrdict
 
     request_head = tuple[strstrdict, bytes]

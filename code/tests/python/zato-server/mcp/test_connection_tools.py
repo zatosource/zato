@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from unittest import TestCase
 
 # Zato
+from zato.common.typing_ import cast_
 from zato.server.connection.mcp.connection_tools.api import build_tool_name, group_registry
 from zato.server.connection.mcp.registry import ToolRegistry
 
@@ -20,7 +21,14 @@ from connection_stubs import make_rest_item, StubConfigManager
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import anydict, strlist, strlistdict
+    from zato.server.base.config_manager import ConfigManager
+    from zato.server.service.store import ServiceStore
+
+    ConfigManager = ConfigManager
+    ServiceStore = ServiceStore
+    strlist = strlist
+    strlistdict = strlistdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,6 +52,23 @@ class _MockServiceStore:
             'service_class': service_class,
             'is_active': True,
         }
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _new_registry(
+    store:'_MockServiceStore',
+    allowed_services:'strlist',
+    connection_lists:'strlistdict',
+    config_manager:'StubConfigManager',
+    ) -> 'ToolRegistry':
+    """ Builds a ToolRegistry on the mock service store and the stub config manager.
+    """
+    service_store = cast_('ServiceStore', store)
+    stub_config_manager = cast_('ConfigManager', config_manager)
+
+    out = ToolRegistry(service_store, allowed_services, connection_lists, stub_config_manager)
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -139,7 +164,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': ['billing']}, config_manager)
         registry.rebuild()
 
         tools = registry.get_tools()
@@ -163,7 +188,7 @@ class ConnectionToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         config_manager = StubConfigManager()
 
-        registry = ToolRegistry(store, [], {'rest': ['nonexistent']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': ['nonexistent']}, config_manager)
 
         with self.assertRaises(Exception):
             registry.rebuild()
@@ -181,7 +206,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, ['crm.get-customer'], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, ['crm.get-customer'], {'rest': ['billing']}, config_manager)
         registry.rebuild()
 
         names = []
@@ -202,7 +227,7 @@ class ConnectionToolRegistryBuild(TestCase):
         store = _MockServiceStore()
         config_manager = StubConfigManager()
 
-        registry = ToolRegistry(store, [], {'rest': [], 'sql': []}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': [], 'sql': []}, config_manager)
         registry.rebuild()
 
         self.assertEqual(len(registry.get_tools()), 0)
@@ -220,7 +245,7 @@ class ConnectionToolRegistryBuild(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': ['billing']}, config_manager)
         registry.rebuild()
 
         out = registry.get_tool_schema('rest.billing')
@@ -244,7 +269,7 @@ class ConnectionToolAllowCheck(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': ['billing']}, config_manager)
         registry.rebuild()
 
         self.assertTrue(registry.is_tool_allowed('rest.billing'))
@@ -260,7 +285,7 @@ class ConnectionToolAllowCheck(TestCase):
         config_manager = StubConfigManager()
         config_manager.config_store.out_plain_http['billing'] = make_rest_item('https://example.com', '/api')
 
-        registry = ToolRegistry(store, [], {'rest': ['billing']}, config_manager) # ty: ignore[invalid-argument-type]
+        registry = _new_registry(store, [], {'rest': ['billing']}, config_manager)
         registry.rebuild()
 
         self.assertFalse(registry.is_tool_allowed('rest.other'))

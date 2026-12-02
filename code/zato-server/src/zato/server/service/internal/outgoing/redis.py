@@ -20,7 +20,7 @@ from zato.server.service.internal import AdminService, ChangePasswordBase
 if 0:
     from zato.common.ext.bunch import Bunch
     from zato.common.ext.configobj_ import ConfigObj
-    from zato.common.typing_ import any_, anylist, strdict
+    from zato.common.typing_ import any_, anylist, strdict, strlist
     Bunch = Bunch
     ConfigObj = ConfigObj
 
@@ -33,7 +33,7 @@ class ModuleCtx:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def set_redis_config(server_config:'strdict', input_data:'Bunch', redis_sentinels:'str') -> 'None':
+def set_redis_config(server_config:'strdict', input_data:'Bunch', redis_sentinels:'str | strlist') -> 'None':
 
     server_config['redis']['host'] = input_data.host or ''
     server_config['redis']['port'] = int(input_data.port) if input_data.port else ''
@@ -71,14 +71,14 @@ class GetList(AdminService):
         for elem in self.output:
 
             # Extract the embedded name or use it as is
-            name = elem.name if isinstance(elem, IOElem) else elem # type: ignore
+            name = elem.name if isinstance(elem, IOElem) else elem
             name = name.lstrip('-')
 
             # These will not exist in server.conf
             if name in ('id', 'is_active', 'name'):
                 continue
 
-            value = config[name] # type: ignore
+            value = config[name]
 
             if name == 'redis_sentinels':
                 value = '\n'.join(value)
@@ -123,13 +123,13 @@ class Edit(AdminService):
 
         server_conf_path = os.path.join(self.server.repo_location, 'server.conf')
         with open(server_conf_path, 'wb') as f:
-            _ = config.write(f) # type: ignore
+            _ = config.write(f)
 
         # .. assign new in-RAM server-wide configuration ..
         set_redis_config(self.server.fs_server_config, input, redis_sentinels)
 
         # .. and rebuild the Redis connection object.
-        self.server.redis_conn.reconfigure(self.server.fs_server_config.redis)
+        self.server.config_manager.reconfigure_redis_cache()
 
         # Our callers expect these two
         self.response.payload.id = ModuleCtx.StaticID
@@ -148,8 +148,11 @@ class ChangePassword(ChangePasswordBase):
         # Local alias
         input = self.request.input
 
-        # Encryption requires bytes
-        password = (input.password or '').encode('utf8')
+        # The in-RAM configuration keeps the password in the clear ..
+        clear_password = input.password or ''
+
+        # .. while encryption requires bytes.
+        password = clear_password.encode('utf8')
 
         # Now, encrypt the input password
         password = self.crypto.encrypt(password, needs_str=True)
@@ -158,13 +161,14 @@ class ChangePassword(ChangePasswordBase):
         config = get_config_object(self.server.repo_location, 'secrets.conf')
 
         # Set the new secret
-        config['zato']['server_conf.redis.password'] = password # type: ignore
+        config['zato']['server_conf.redis.password'] = password
 
         # Update the on-disk configuration
         update_config_file(config, self.server.repo_location, 'secrets.conf') # type: ignore
 
-        # Change in-RAM password
-        self.server.redis_conn.set_password(password) # type: ignore
+        # Change in-RAM password and rebuild the Redis connection object
+        self.server.fs_server_config.redis['password'] = clear_password
+        self.server.config_manager.reconfigure_redis_cache()
 
         self.response.payload.id = self.request.input.id
 

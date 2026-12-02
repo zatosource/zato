@@ -142,10 +142,10 @@ class MSSQLDirectAPI:
 
     def __init__(
         self,
-        name,      # type: str
-        pool_size, # type: int
-        connect_kwargs, # type: stranydict
-        extra           # type: stranydict
+        name:'str',
+        pool_size:'int',
+        connect_kwargs:'stranydict',
+        extra:'stranydict'
     ) -> 'None':
 
         # Max. overflow is user-configurable

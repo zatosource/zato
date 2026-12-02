@@ -165,7 +165,7 @@ hook = {
 
 # ################################################################################################################################
 
-def instance_hook(service:'Service', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
+def instance_hook(service:'AdminService', input:'Bunch', instance:'any_', attrs:'any_') -> 'None':
     """ Called before delete commit. Cleans up the HTTPSOAP channel for MCP and Rule engine API connections
     and deletes the scheduler jobs linked to the connection.
     """
@@ -396,6 +396,7 @@ class _CreateEdit(_BaseService):
                 if value is None:
                     value = 'auto.generic.{}'.format(uuid4().hex)
                 value = self.crypto.encrypt(value)
+                value = cast_('bytes', value)
                 value = value.decode('utf8')
 
             if key in extra_simple_type:
@@ -414,6 +415,7 @@ class _CreateEdit(_BaseService):
             # Encrypt with the well-known prefix included - this is what lets
             # self.server.decrypt recognize the value as encrypted later on.
             input_secret = self.server.encrypt(secret)
+            input_secret = cast_('str', input_secret)
 
         # If the is_active flag does exist but it is None, it should be treated as though it was set to False,
         # which is needed because None would be treated as NULL by the SQL database.
@@ -557,7 +559,9 @@ class _CreateEdit(_BaseService):
                 if has_input_secret:
                     secret = input_secret
                 else:
-                    secret = self.crypto.generate_secret().decode('utf8')
+                    secret = self.crypto.generate_secret()
+                    secret = cast_('bytes', secret)
+                    secret = secret.decode('utf8')
                     secret = self.server.encrypt(SECRETS.Auto_Generated_Prefix + secret)
                     secret = cast_('str', secret)
                 conn.secret = secret

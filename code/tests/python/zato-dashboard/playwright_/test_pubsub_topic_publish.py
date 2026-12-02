@@ -228,7 +228,7 @@ class TestPubSubTopicPublish:
 
         # .. collect all history item texts ..
         items = page.query_selector_all('#invoker-modal-history-list .invoker-history-item-wrapper .invoker-history-item-text')
-        texts = [] # type: list
+        texts: 'list' = []
 
         for item in items:
             texts.append(item.inner_text())

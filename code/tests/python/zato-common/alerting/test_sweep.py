@@ -24,6 +24,7 @@ from zato.common.audit_log.common import get_source_label
 from zato.common.monitoring.health import EndpointMetrics
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog, seed_event
 
@@ -34,12 +35,14 @@ if 0:
     from datetime import datetime
     from sqlalchemy.engine import Engine
     from zato.common.alerting.sweep import rule_engine_rule_list, SweepResult
+    from zato.common.rule_engine.models import Rule
     from zato.common.typing_ import any_, anydict, anylist, stranydict
     any_ = any_
     anydict = anydict
     anylist = anylist
     datetime = datetime
     Engine = Engine
+    Rule = Rule
     rule_engine_rule_list = rule_engine_rule_list
     stranydict = stranydict
     SweepResult = SweepResult
@@ -154,7 +157,8 @@ def _load_rules(text:'str', ruleset_name:'str'=_ruleset_name) -> 'rule_engine_ru
 
     out = []
     for full_name in loaded.rule_names:
-        out.append(loaded.manager[full_name])
+        rule = cast_('Rule', loaded.manager[full_name])
+        out.append(rule)
 
     return out
 
@@ -1026,9 +1030,10 @@ def _seed_hop_failure(audit_log:'AuditLog', cid:'str') -> 'int':
     """ Stores one failed per-hop delivery - the request-sent event type its source
     declared resubmittable.
     """
-    out = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Request_Sent, _connection_name,
+    event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Request_Sent, _connection_name,
         cid=cid, outcome=AuditOutcome.Error)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

@@ -236,7 +236,7 @@ class Model(BaseModel):
 
     @classmethod
     def zato_get_fields(class_:'any_') -> 'anydict':
-        fields = getattr(class_, _FIELDS) # type: anydict
+        fields: 'anydict' = getattr(class_, _FIELDS)
         return fields
 
     @classmethod
@@ -300,10 +300,10 @@ class Model(BaseModel):
 
     @staticmethod
     def build_model_from_flat_input(
-        server,            # type: ParallelServer
+        server:'ParallelServer',
         io_processor_class,       # type: ignore
-        name,  # type: str
-        input, # type: str | tuplist
+        name:'str',
+        input:'str | tuplist',
     ) -> 'type_[BaseModel]':
 
         # Local imports
@@ -417,11 +417,11 @@ class DictCtx:
         self.parent       = parent
 
         # .. while these we need to build ourselves in self.init.
-        self.has_init = None # type: boolnone
+        self.has_init: 'boolnone' = None
 
         # These are the Field object that we expect this dict will contain,
         # i.e. it will be possible to map ourselves to these Field objects.
-        self.fields = None # type: dictnone
+        self.fields: 'dictnone' = None
 
         # This will be populated with parameters to the dataclass's __init__ method, assuming that the class has one.
         self.init_attrs = {}
@@ -430,7 +430,7 @@ class DictCtx:
         self.setattr_attrs = {}
 
         # We can check it once upfront and make it point to either init_attrs or setattr_attrs
-        self.attrs_container = cast_('dict', None) # type: dictnone
+        self.attrs_container: 'dictnone' = cast_('dict', None)
 
 # ################################################################################################################################
 
@@ -441,36 +441,35 @@ class DictCtx:
         self.has_init = dataclass_params.init if dataclass_params else False
 
         self.attrs_container = self.init_attrs if self.has_init else self.setattr_attrs
-        self.fields = getattr(self.DataClass, _FIELDS) # type: dictnone
+        self.fields: 'dictnone' = getattr(self.DataClass, _FIELDS)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class FieldCtx:
-    def __init__(self, dict_ctx, field, parent):
-        # type: (DictCtx, Field, optional[FieldCtx]) -> None
+    def __init__(self, dict_ctx:'DictCtx', field:'Field', parent:'optional[FieldCtx]') -> 'None':
 
         # We get these on input ..
         self.dict_ctx   = dict_ctx
         self.field      = field
         self.parent     = parent
-        self.name       = self.field.name # type: str
+        self.name: 'str' = self.field.name
 
         # This will be the same as self.field.type unless self.field.type is a union (e.g. optional[str]).
         # In this case, self.field_type will be str whereas self.field.type will be the original type.
-        self.field_type = None # type: object
+        self.field_type: 'object' = None
 
         # .. by default, assume we have no type information (we do not know what model class it is)
-        self.model_class = None # type: object
+        self.model_class: 'object' = None
 
         # .. while these we need to build ourselves in self.init ..
-        self.value    = None # type: any_
-        self.is_class = None # type: boolnone
-        self.is_list  = None # type: boolnone
-        self.is_required = None # type: boolnone
+        self.value: 'any_' = None
+        self.is_class: 'boolnone' = None
+        self.is_list: 'boolnone' = None
+        self.is_required: 'boolnone' = None
 
         # This indicates if ourselves, we are a Model instance
-        self.is_model = None # type: boolnone
+        self.is_model: 'boolnone' = None
 
         # This indicates whether we are a list that contains a Model instance.
         # The value is based on whether self.model_class exists or not
@@ -584,8 +583,8 @@ class MarshalAPI:
 
     def get_validation_error(
         self,
-        field_ctx,                 # type: FieldCtx
-        error_class=ElementMissing # type: any_
+        field_ctx:'FieldCtx',
+        error_class:'any_' = ElementMissing
     ) -> 'ModelValidationError':
 
         # This will always exist
@@ -664,7 +663,7 @@ class MarshalAPI:
         dict_ctx.init()
 
         # All fields that we will visit
-        field_items = sorted(dict_ctx.fields.items()) # type: any_
+        field_items: 'any_' = sorted(dict_ctx.fields.items())
 
         for _ignored_name, _field in field_items:
 
@@ -789,7 +788,7 @@ class MarshalAPI:
             dict_ctx.attrs_container[field_ctx.name] = value # type: ignore
 
         # Create a new instance, potentially with attributes ..
-        instance = DataClass(**dict_ctx.init_attrs) # type: Model
+        instance: 'Model' = DataClass(**dict_ctx.init_attrs)
 
         # .. and add extra ones in case __init__ was not defined ..
         for k, v in dict_ctx.setattr_attrs.items():

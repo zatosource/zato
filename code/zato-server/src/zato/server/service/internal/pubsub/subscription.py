@@ -120,7 +120,7 @@ def _build_topic_objects_list(topic_data_list:'any_'=None, topics:'any_'=None, t
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_, anydict, anylist, intnone
+    from zato.common.typing_ import any_, anydict, anylist, intnone, strdictdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -473,6 +473,8 @@ class Create(AdminService):
                 # An API client subscribes through its security definition ..
                 if input.sec_base_id:
                     sec_base = session.query(SecurityBase).filter_by(id=input.sec_base_id).first()
+                    sec_base = cast_('SecurityBase', sec_base)
+
                     sec_name = sec_base.name
                     username = sec_base.username
                     subscriber_name = sec_name
@@ -493,7 +495,7 @@ class Create(AdminService):
 
                 # Get topics
                 topics = []
-                topic_data_by_name = {}
+                topic_data_by_name: 'strdictdict' = {}
 
                 for item in topic_data_list:
                     if isinstance(item, str):
@@ -532,14 +534,14 @@ class Create(AdminService):
 
                 # Create the subscription
                 sub = PubSubSubscription()
-                sub.sub_key = sub_key # type: ignore
+                sub.sub_key = sub_key
                 sub.is_pub_active = input.is_pub_active
                 sub.is_delivery_active = input.is_delivery_active
                 sub.sec_base = sec_base
                 sub.delivery_type = input.delivery_type
                 sub.push_type = input.push_type
                 sub.push_service_name = input.push_service_name
-                sub.push_batch_size = push_batch_size # type: ignore
+                sub.push_batch_size = push_batch_size
 
                 # For push subscriptions, set the endpoint
                 if input.delivery_type == 'push' and input.get('rest_push_endpoint_id'):
@@ -689,7 +691,7 @@ class Edit(AdminService):
 
                 topic_link_list = []
                 topics = []
-                topic_data_by_name = {}
+                topic_data_by_name: 'strdictdict' = {}
 
                 for item in topic_data_list:
                     topic_name = item['topic_name']

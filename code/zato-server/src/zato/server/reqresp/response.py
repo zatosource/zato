@@ -76,7 +76,7 @@ class Response:
 
     def init(self, cid, io:object, data_format, output_model_class:'any_'=None):
         self.cid = cid
-        self.io = io # type: IOProcessor
+        self.io: 'IOProcessor' = io
         self.data_format = data_format
 
         # A string-based I/O definition with output declared filters the payload through the declared names ..
@@ -117,7 +117,7 @@ class Response:
         self._content_type = value
         self.content_type_changed = True
 
-    content_type = property(_get_content_type, _set_content_type) # type: past_unicode
+    content_type: 'past_unicode' = property(_get_content_type, _set_content_type)
 
 # ################################################################################################################################
 
@@ -185,7 +185,7 @@ class Response:
                         else:
                             raise Exception('Cannot serialise value without I/O output declaration ({})'.format(value))
 
-    payload = property(_get_payload, _set_payload) # type: any_
+    payload: 'any_' = property(_get_payload, _set_payload)
 
 # ################################################################################################################################
 # ################################################################################################################################

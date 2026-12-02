@@ -13,6 +13,8 @@ schemathesis==4.14.3
 ty==1.0.0
 types-markdown
 types-pyyaml
+types-requests
+types-six
 types-ujson
 typing-extensions==4.12.2
 unify==0.5

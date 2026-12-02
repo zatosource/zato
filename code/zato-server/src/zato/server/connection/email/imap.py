@@ -362,7 +362,8 @@ class GenericIMAPConnection(_IMAPConnection):
         cid = new_cid_server()
 
         try:
-            with self.get_connection() as conn: # type: Imbox
+            conn: 'Imbox'
+            with self.get_connection() as conn:
                 _ = conn.connection.select(folder)
 
                 for uid, msg in conn.fetch_list(' '.join(self.config.get_criteria.splitlines())):
@@ -416,7 +417,8 @@ class GenericIMAPConnection(_IMAPConnection):
         # A failed ping is recorded too, before the caller learns about it -
         # a login rejection gets the auth-failed event type, which alerting counts separately
         try:
-            with self.get_connection() as conn: # type: Imbox
+            conn: 'Imbox'
+            with self.get_connection() as conn:
                 _ = conn.connection.noop()
         except Exception as e:
             if self.needs_audit:
@@ -444,7 +446,8 @@ class GenericIMAPConnection(_IMAPConnection):
         cid = new_cid_server()
 
         try:
-            with self.get_connection() as conn: # type: Imbox
+            conn: 'Imbox'
+            with self.get_connection() as conn:
                 for uid in uids:
 
                     # Flag the message as deleted first ..
@@ -475,7 +478,8 @@ class GenericIMAPConnection(_IMAPConnection):
         cid = new_cid_server()
 
         try:
-            with self.get_connection() as conn: # type: Imbox
+            conn: 'Imbox'
+            with self.get_connection() as conn:
                 for uid in uids:
 
                     # Flag the message as seen first ..

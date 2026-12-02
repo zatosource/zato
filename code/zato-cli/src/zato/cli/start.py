@@ -147,7 +147,7 @@ Examples:
 
         # We need for it to be an absolute path because the component
         # may want to listen for changes to its contents.
-        if env_file := self.args.env_file: # type: ignore
+        if env_file := self.args.env_file:
             if not os.path.abspath(env_file):
                 env_file = os.path.join(self.original_dir, env_file)
                 env_file = os.path.abspath(env_file)

@@ -29,6 +29,7 @@ from zato.common.test.pubsub_database import connect, get_database_address, pubs
     start_pubsub_database, stop_pubsub_database
 from zato.common.test.pubsub_replication import start_replicated_database, stop_replicated_database
 from zato.common.test.sql_conformance.forbidden import get_server_refusal_arguments, ModuleCtx as ForbiddenModuleCtx
+from zato.common.typing_ import cast_
 
 # Toxiproxy
 from toxiproxy import Database_Proxy, Stream_Downstream, Toxiproxy, Toxiproxy_Host
@@ -136,7 +137,9 @@ def _new_configuration_engine() -> 'Engine':
 
 def _get_session_level(engine:'Engine') -> 'str':
     with engine.connect() as connection:
-        out = connection.execute(text(f'show {ModuleCtx.Commit_Setting}')).scalar()
+        level = connection.execute(text(f'show {ModuleCtx.Commit_Setting}')).scalar()
+
+    out = cast_('str', level)
     return out
 
 # ################################################################################################################################

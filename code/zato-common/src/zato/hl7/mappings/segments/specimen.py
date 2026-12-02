@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # Zato
+from zato.common.typing_ import cast_
 from zato.fhir import Specimen
 from zato.hl7.mappings.concepts import cwe_to_codeable_concept, parse_number, quantity
 from zato.hl7.mappings.datatypes import ei_to_identifier
@@ -257,7 +258,11 @@ def merge_obr_specimen(obr_accessor:'SegmentAccessor', specimen:'Specimen', cont
         if spm_received is None:
             specimen.receivedTime = obr_received
         elif spm_received != obr_received:
+
+            # The OBR received time was parsed from this value, so the value is present.
             received_value = obr_accessor.value(14)
+            received_value = cast_('str', received_value)
+
             preserve_value(specimen, context, 'OBR', 14, received_value)
 
     # .. and whatever the OBR specimen preserved travels along.

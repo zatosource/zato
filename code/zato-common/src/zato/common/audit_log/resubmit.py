@@ -433,7 +433,7 @@ def resend_hop(event:'StoredEvent', send:'callable_', audit_log:'AuditLog', cid:
     except Exception as e:
         error_status = str(e)
 
-        error_options = {
+        error_options: 'stranydict' = {
             'outcome': AuditOutcome.Error,
             'status': error_status,
         }
@@ -451,7 +451,7 @@ def resend_hop(event:'StoredEvent', send:'callable_', audit_log:'AuditLog', cid:
     # the destination answered with before the caller is told about it.
     if result.is_rejected:
 
-        rejected_options = {
+        rejected_options: 'stranydict' = {
             'outcome': AuditOutcome.Error,
             'status': result.status,
             'classification': result.classification,
@@ -467,7 +467,7 @@ def resend_hop(event:'StoredEvent', send:'callable_', audit_log:'AuditLog', cid:
     out = HopResendResult()
     out.response = result.response
 
-    ok_options = {'outcome': AuditOutcome.OK}
+    ok_options: 'stranydict' = {'outcome': AuditOutcome.OK}
     ok_options.update(values)
 
     out.event_id = audit_log.insert(event.source, AuditEvent.Request_Sent, event.object_name, **ok_options)
@@ -633,7 +633,7 @@ def bulk_resubmit(
 
     rows_json = dumps({'rows': out.rows})
 
-    bulk_options = {
+    bulk_options: 'stranydict' = {
         'cid': cid,
         'outcome': bulk_outcome,
         'data': rows_json,

@@ -122,7 +122,7 @@ class ImportObjects(Service):
 
     def _get_rest_conn_id_by_item(self, item:'strdict') -> 'int | None':
 
-        if rest_connection := item.get('rest_connection'): # type: ignore
+        if rest_connection := item.get('rest_connection'):
             rest_connection_id = self._get_rest_conn_id_by_name(rest_connection)
             return rest_connection_id
 

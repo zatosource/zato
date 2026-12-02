@@ -15,7 +15,16 @@ from zato.common.exception import BadRequest
 from zato.common.ext.bunch import Bunch
 from zato.common.hl7.exception import HL7Exception
 from zato.common.hl7.mllp.tls import validate_client_paths
+from zato.common.typing_ import cast_
 from zato.server.service.internal.generic.connection import hook, on_mllp_outgoing_create_edit
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.server.service import Service
+
+    Service = Service
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -78,8 +87,10 @@ class TestOutgoingTLSPaths:
         data = Bunch(name='outgoing.mllp.mutual', address=_address, tls_ca_path='', tls_cert_path=_cert_path,
             tls_key_path=_key_path)
 
+        service = cast_('Service', _Service())
+
         with pytest.raises(BadRequest) as context:
-            on_mllp_outgoing_create_edit(_Service(), data, None, None)
+            on_mllp_outgoing_create_edit(service, data, None, None)
 
         message = str(context.value.msg)
 
@@ -92,7 +103,8 @@ class TestOutgoingTLSPaths:
         data = Bunch(name='outgoing.mllp.mutual', address=_address, tls_ca_path=_ca_path, tls_cert_path=_cert_path,
             tls_key_path=_key_path)
 
-        on_mllp_outgoing_create_edit(_Service(), data, None, None)
+        service = cast_('Service', _Service())
+        on_mllp_outgoing_create_edit(service, data, None, None)
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -149,8 +149,10 @@ def record_acked(
     ) -> 'None':
     """ Records in the audit log what the ack of a delivered file did with it.
     """
+    acked: 'stranydict'
+
     if destination:
-        acked:'stranydict' = {'moved_to': destination}
+        acked = {'moved_to': destination}
     else:
         acked = {'deleted': True}
 

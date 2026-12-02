@@ -210,7 +210,7 @@ def remote_address(req:'HttpRequest', id:'str') -> 'any_':
 # ################################################################################################################################
 
 @method_allowed('POST')
-def refresh(req:'HttpRequest') -> 'any_':
+def refresh(req:'any_') -> 'any_':
     """ Returns the runtime state of the gateways shown on the page, keyed by their IDs.
     """
     id_list = req.POST['id_list'].split(',')

@@ -78,19 +78,19 @@ def get_linked_job(service:'AdminService', job_id:'int') -> 'any_':
 # ################################################################################################################################
 
 def sync_one_linked_job(
-    service,        # type: AdminService
-    conn_id,        # type: int
-    link_conn_type, # type: str
-    is_active,      # type: bool
-    kind,           # type: str
-    has_config,     # type: bool
-    job_id,         # type: intnone
-    job_name,       # type: str
-    job_service,    # type: str
-    start_date,     # type: str
-    run_every,      # type: any_
-    run_unit,       # type: str
-    extra,          # type: str
+    service:'AdminService',
+    conn_id:'int',
+    link_conn_type:'str',
+    is_active:'bool',
+    kind:'str',
+    has_config:'bool',
+    job_id:'intnone',
+    job_name:'str',
+    job_service:'str',
+    start_date:'str',
+    run_every:'any_',
+    run_unit:'str',
+    extra:'str',
     ) -> 'None':
     """ Creates, updates or deletes one scheduler job linked to a connection, based on the input just committed.
     The link's connection type says which config store the job points back to.

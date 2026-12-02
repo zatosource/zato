@@ -91,20 +91,20 @@ class FTPClient:
         self.config = config
         self.server = server
 
-        self.id        = self.config.id        # type: int
-        self.name      = self.config.name      # type: str
-        self.is_active = self.config.is_active # type: bool
+        self.id: 'int' = self.config.id
+        self.name: 'str' = self.config.name
+        self.is_active: 'bool' = self.config.is_active
 
-        self.host     = self.config.host     # type: str
-        self.port     = self.config.port     # type: int
-        self.username = self.config.username # type: str
-        self.use_ssl  = self.config.use_ssl  # type: bool
+        self.host: 'str' = self.config.host
+        self.port: 'int' = self.config.port
+        self.username: 'str' = self.config.username
+        self.use_ssl: 'bool' = self.config.use_ssl
 
         # The connection's password - it may be missing if the connection was created without one
         password = self.config.secret
         if password is None:
             password = ''
-        self.password = password # type: str
+        self.password: 'str' = password
 
         self.is_connected = True
 

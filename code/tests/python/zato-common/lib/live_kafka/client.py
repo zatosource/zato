@@ -125,7 +125,8 @@ def produce(
 
     producer = Producer(config)
 
-    kwargs:'anydict' = {'key': key, 'headers': _to_header_list(headers), 'on_delivery': on_delivery}
+    header_list = _to_header_list(headers)
+    kwargs:'anydict' = {'key': key, 'headers': header_list, 'on_delivery': on_delivery}
 
     if partition is not None:
         kwargs['partition'] = partition
@@ -147,7 +148,7 @@ def produce(
         offset=message.offset(),
         key=key,
         value=value,
-        headers=dict(headers or {}), # type: ignore[arg-type]
+        headers=dict(header_list),
         timestamp=message.timestamp()[1],
     )
 

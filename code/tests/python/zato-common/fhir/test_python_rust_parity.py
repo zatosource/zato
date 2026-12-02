@@ -78,13 +78,13 @@ class TestEmptyResourceParity:
 class TestRustHandledResources:
 
     def test_rust_handles_all_python_resources(self):
-        py_types = set() # type: set[str]
+        py_types: 'set[str]' = set()
         for name in dir(r4):
             cls = getattr(r4, name)
             if isinstance(cls, type) and hasattr(cls, '_resource_type') and cls._resource_type:
                 py_types.add(cls._resource_type)
 
-        failures = [] # type: list[str]
+        failures: 'list[str]' = []
         for rt in sorted(py_types):
             cls = getattr(r4, rt, None)
             if cls is None:

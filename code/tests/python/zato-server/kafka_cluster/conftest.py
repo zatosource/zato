@@ -28,6 +28,7 @@ from live_kafka.bridge import local_requirements, start_bridge_parts
 from live_kafka.cluster import start_kafka_cluster
 from live_kafka.suite import KafkaSuite, ModuleCtx
 from zato.common.test.pubsub_database import pubsub_db_env
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,7 +46,7 @@ class ClusterSuite(KafkaSuite):
 
     @property
     def cluster(self) -> 'KafkaCluster':
-        out:'KafkaCluster' = self.kafka # type: ignore[assignment]
+        out = cast_('KafkaCluster', self.kafka)
         return out
 
 # ################################################################################################################################

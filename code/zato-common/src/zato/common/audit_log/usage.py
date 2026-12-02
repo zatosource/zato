@@ -33,8 +33,12 @@ from zato.common.audit_log.reports import get_range_cutoff
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
     from datetime import datetime
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anylist, anytuple, strlist
+
+    rowseq = Sequence[Row]
 
     # Dummy assignments to satisfy type checkers
     datetime = datetime
@@ -163,7 +167,7 @@ def _completed_exchange_matches(sources:'strlist') -> 'any_':
 
 # ################################################################################################################################
 
-def _load_usage_events(cutoff:'datetime', sources:'strlist', objects:'strlist') -> 'anylist':
+def _load_usage_events(cutoff:'datetime', sources:'strlist', objects:'strlist') -> 'rowseq':
     """ Reads all the completed exchanges recorded after the cutoff, oldest first -
     channel responses are audited after authentication, so each one knows its caller.
     """
@@ -205,10 +209,10 @@ def _load_usage_events(cutoff:'datetime', sources:'strlist', objects:'strlist') 
 # ################################################################################################################################
 
 def get_usage(
-    now,        # type: datetime
-    time_range, # type: str
-    sources,    # type: strlist
-    objects,    # type: strlist
+    now:'datetime',
+    time_range:'str',
+    sources:'strlist',
+    objects:'strlist',
 ) -> 'usage_row_list':
     """ Call counts per object and caller over the range - one row per object
     and security definition, with the first and last call times of each pair.

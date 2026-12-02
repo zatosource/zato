@@ -16,6 +16,9 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, load_pem_private_key, NoEncryption, PrivateFormat
 from cryptography.x509.oid import NameOID
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -65,18 +68,19 @@ def generate_self_signed_certificate_pem(private_key_pem:'str', common_name:'str
     """ Returns a self-signed certificate for the given private key, in PEM form.
     """
     key = load_pem_private_key(private_key_pem.encode('utf8'), password=None)
+    key = cast_('rsa.RSAPrivateKey | ec.EllipticCurvePrivateKey', key)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
     now = datetime.now(timezone.utc)
 
     builder = x509.CertificateBuilder()
     builder = builder.subject_name(name)
     builder = builder.issuer_name(name)
-    builder = builder.public_key(key.public_key()) # type: ignore[arg-type]
+    builder = builder.public_key(key.public_key())
     builder = builder.serial_number(x509.random_serial_number())
     builder = builder.not_valid_before(now)
     builder = builder.not_valid_after(now + Certificate_Validity)
 
-    certificate = builder.sign(key, SHA256()) # type: ignore[arg-type]
+    certificate = builder.sign(key, SHA256())
     out = certificate.public_bytes(Encoding.PEM).decode('utf8')
 
     return out

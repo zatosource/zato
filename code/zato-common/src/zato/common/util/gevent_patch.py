@@ -32,11 +32,15 @@ def patch_process() -> 'None':
     all_entry_points = metadata.entry_points()
     read_entry_points = metadata.entry_points
 
+    # .. the declared type of a function of the module does not admit a replacement,
+    # so the function is replaced through a name of the module typed as any_ ..
+    patched_metadata: 'any_' = metadata
+
     def select_entry_points(**params:'any_') -> 'metadata.EntryPoints':
         out = all_entry_points.select(**params)
         return out
 
-    metadata.entry_points = select_entry_points
+    patched_metadata.entry_points = select_entry_points
 
     # .. the patches are applied in the order that patch_all applies them ..
     patch_os()
@@ -53,7 +57,7 @@ def patch_process() -> 'None':
     patch_queue()
 
     # .. and anything that looks up entry points later reads the distributions installed at that time.
-    metadata.entry_points = read_entry_points
+    patched_metadata.entry_points = read_entry_points
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -23,6 +23,7 @@ from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.ext.bunch import Bunch
+from zato.common.typing_ import cast_
 from zato.server.connection.email import Microsoft365IMAPConnection, _build_attachment_envelopes, \
     _get_message_summary, _insert_imap_audit_event
 
@@ -34,7 +35,11 @@ from imap_stub import imap_audit_env, new_imap_connection, new_message_struct, n
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anylist
+    from O365.message import Message as MS365Message
+    from zato.common.typing_ import anydict, anylist
+
+    MS365Message = MS365Message
+    anydict = anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -91,6 +96,7 @@ def test_a_received_message_writes_one_event_with_its_attachments() -> 'None':
         assert items[0]['content_type'] == Attachment_Type
 
         stored = get_attachment(engine, items[0]['id'])
+        stored = cast_('anydict', stored)
         assert stored['content'] == Attachment_Content
 
 # ################################################################################################################################
@@ -147,6 +153,7 @@ def test_a_microsoft_365_message_writes_the_decoded_bytes() -> 'None':
 
         conn = _new_ms365_connection()
         native = new_native_ms365_message()
+        native = cast_('MS365Message', native)
 
         imap_message = conn._convert_to_imap_message('msg-365-1', native)
 
@@ -171,6 +178,7 @@ def test_a_microsoft_365_message_writes_the_decoded_bytes() -> 'None':
         assert len(items) == 1
 
         stored = get_attachment(engine, items[0]['id'])
+        stored = cast_('anydict', stored)
         assert stored['content'] == Attachment_Content
 
         # The stream the service reads afterwards is still intact

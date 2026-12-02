@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 from zato.common.api import DATA_FORMAT, URL_TYPE, ZATO_NONE
 from zato.common.exception import Forbidden
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.connection.http_soap.channel import logger as channel_logger, Portal_Caller_Key, RequestDispatcher, \
     status_response
 from zato.server.api_portal.invoke import _build_request_ctx
@@ -123,7 +124,8 @@ class PortalCallerSecurityTestCase(TestCase):
 
         _check_security(dispatcher, channel_item, {Portal_Caller_Key: True})
 
-        dispatcher.url_data.check_security.assert_not_called()
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.check_security.assert_not_called()
 
 # ################################################################################################################################
 
@@ -133,7 +135,8 @@ class PortalCallerSecurityTestCase(TestCase):
 
         _check_security(dispatcher, channel_item, {})
 
-        dispatcher.url_data.check_security.assert_called_once()
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.check_security.assert_called_once()
 
 # ################################################################################################################################
 
@@ -249,7 +252,9 @@ class RelayedRequestDispatchTestCase(TestCase):
         self.assertEqual(response, _response_body)
         self.assertEqual(request_ctx['zato.http.response.status'], status_response[200])
         self.assertEqual(request_ctx['zato.http.response.headers']['Content-Type'], 'application/json')
-        dispatcher.url_data.check_security.assert_not_called()
+
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.check_security.assert_not_called()
 
 # ################################################################################################################################
 

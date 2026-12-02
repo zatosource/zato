@@ -71,15 +71,15 @@ class SMBTestServer:
         self.share_name = Default_Share_Name
 
         # The server object and its thread, both populated in .start
-        self.server = None # type: SimpleSMBServer | None
-        self.server_thread = None # type: Thread | None
+        self.server: 'SimpleSMBServer | None' = None
+        self.server_thread: 'Thread | None' = None
 
         # The thread and the socket of each client connection, closed when the server stops
-        self.connections = [] # type: list[tuple[Thread, socket.socket]]
+        self.connections: 'list[tuple[Thread, socket.socket]]' = []
         self.connections_lock = Lock()
 
         # The DCE/RPC servers of the named pipes of the server, stopped along with it
-        self.rpc_servers = [] # type: list[any_]
+        self.rpc_servers: 'list[any_]' = []
 
 # ################################################################################################################################
 

@@ -29,6 +29,7 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.file_transfer import Operation_Read, Operation_Store, Status_Verified, Status_Verify_Failed
 from zato.common.file_transfer.api import VerifyHow
+from zato.common.typing_ import cast_
 from zato.server.connection.file_transfer_verify import FileTransferVerifyError
 
 # Test support
@@ -165,6 +166,7 @@ def _get_stored_content(event_id:'int') -> 'anydict':
 
     attachment_id = items[0]['id']
     out = get_attachment(engine, attachment_id)
+    out = cast_('anydict', out)
 
     return out
 

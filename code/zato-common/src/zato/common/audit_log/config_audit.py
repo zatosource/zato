@@ -179,7 +179,7 @@ def record_config_change(
 
     summary_json = dumps(summary)
 
-    insert_options = {
+    insert_options: 'stranydict' = {
         'cid': cid,
         'outcome': AuditOutcome.OK,
         'data': summary_json,
@@ -243,7 +243,7 @@ def record_view_event(
         'viewed_msg_id': viewed_msg_id,
     })
 
-    insert_options = {
+    insert_options: 'stranydict' = {
         'cid': cid,
         'outcome': AuditOutcome.OK,
         'data': data,

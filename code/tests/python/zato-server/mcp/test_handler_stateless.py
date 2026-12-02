@@ -14,6 +14,7 @@ from unittest import TestCase
 from zato.common.api import MCP
 from zato.common.json_internal import dumps
 from zato.common.test import _test_identity, _test_public_name
+from zato.common.typing_ import cast_
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config
 from zato.server.connection.mcp.handler import MCPHandler, _error_invalid_request, _error_method_not_found, \
@@ -27,7 +28,11 @@ from zato.server.connection.mcp.stateless import _error_header_mismatch, _error_
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, anylistnone, callable_, strnone
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, anylistnone, callnone, strnone
+    from zato.server.connection.mcp.registry import ToolRegistry
+
+    callnone = callnone
+    ToolRegistry = ToolRegistry
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -72,7 +77,7 @@ def _invoke_success(service_name:'str', payload:'anydict') -> 'anydict':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _make_handler(registry:'any_'=None, invoke_func:'callable_'=None) -> 'MCPHandler':
+def _make_handler(registry:'_MockToolRegistry | None'=None, invoke_func:'callnone'=None) -> 'MCPHandler':
     """ Creates an MCPHandler with defaults for tests.
     """
 
@@ -88,7 +93,9 @@ def _make_handler(registry:'any_'=None, invoke_func:'callable_'=None) -> 'MCPHan
     safeguard_config = build_safeguard_config({})
     token_cap_config = build_token_cap_config({})
 
-    out = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []),
+    tool_registry = cast_('ToolRegistry', registry)
+
+    out = MCPHandler(tool_registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []),
         _test_public_name)
     return out
 

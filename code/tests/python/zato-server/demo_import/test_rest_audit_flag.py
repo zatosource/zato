@@ -13,6 +13,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # Zato
 from zato.common.json_internal import dumps
+from zato.common.typing_ import cast_
 from zato.server.demo import ensure_demo_rest_objects, _build_archive_channel_request, _build_archive_outconn_request, \
     _is_rest_audit_on
 
@@ -21,8 +22,10 @@ from zato.server.demo import ensure_demo_rest_objects, _build_archive_channel_re
 
 if 0:
     from zato.common.typing_ import any_, anylist
+    from zato.server.base.parallel import ParallelServer
 
     any_ = any_
+    ParallelServer = ParallelServer
     anylist = anylist
 
 # ################################################################################################################################
@@ -131,7 +134,8 @@ class TestEnsureDemoRESTObjects:
     def test_a_fresh_environment_creates_both_with_the_audit_log_on(self):
 
         server = _FakeServer([])
-        out = ensure_demo_rest_objects(server) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = ensure_demo_rest_objects(parallel_server)
 
         assert out == [_outconn_name, _channel_name]
         assert len(server.invoked) == 2
@@ -152,7 +156,8 @@ class TestEnsureDemoRESTObjects:
         ]
 
         server = _FakeServer(rows)
-        out = ensure_demo_rest_objects(server) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = ensure_demo_rest_objects(parallel_server)
 
         assert out == [_outconn_name, _channel_name]
         assert len(server.invoked) == 2
@@ -177,7 +182,8 @@ class TestEnsureDemoRESTObjects:
         ]
 
         server = _FakeServer(rows)
-        out = ensure_demo_rest_objects(server) # type: ignore[arg-type]
+        parallel_server = cast_('ParallelServer', server)
+        out = ensure_demo_rest_objects(parallel_server)
 
         assert out == []
         assert server.invoked == []

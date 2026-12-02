@@ -231,10 +231,10 @@ def create_soap_outconn(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'host': host,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)

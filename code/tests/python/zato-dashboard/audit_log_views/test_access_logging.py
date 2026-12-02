@@ -32,13 +32,17 @@ from zato.common.audit_log.common import event_data
 from zato.common.ext.bunch import Bunch, bunchify
 from zato.common.pubsub.outgoing import Body_Mode_HL7, Key_CID, Key_Conn_Name, Key_Data, Key_Msg_ID, Key_Request
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from collections.abc import Iterator
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anydict
+
+    Row = Row
 
     envgen = Iterator[int]
 
@@ -81,6 +85,7 @@ def _event_to_view() -> 'envgen':
         event_id = audit_log.insert(AuditSource.Email_SMTP, AuditEvent.Message_Sent, _conn_name,
             cid='cid-access-logging-1', outcome=AuditOutcome.OK, data='The message body somebody reads',
             attachments=envelopes)
+        event_id = cast_('int', event_id)
 
         yield event_id
 
@@ -298,7 +303,10 @@ def test_a_queued_message_read_or_downloaded_writes_one_content_viewed_row_each(
         data_query = data_query.where(event_table.c.id == view_events[0]['id'])
 
         with engine.connect() as connection:
-            data, event_time = connection.execute(data_query).fetchone()
+            row = connection.execute(data_query).fetchone()
+
+        row = cast_('Row', row)
+        data, event_time = row
 
         rendered = render_view_record(engine, data, event_time)
 

@@ -9,6 +9,17 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 
+# Zato
+from zato.common.typing_ import cast_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
+
+    any_ = any_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -22,7 +33,10 @@ def silence_logging_teardown() -> 'None':
     and the logging module reinitializes the lock in each child process.
     """
     logging.shutdown()
-    del logging._handlerList[:] # type: ignore[attr-defined]
+
+    # The list of weak references to the handlers is private to the logging module and has no type stub.
+    logging_module = cast_('any_', logging)
+    del logging_module._handlerList[:]
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -84,7 +84,7 @@ class CachedRule:
 
         # Content-based cache keys per expression node, computed once because the
         # expression tree is immutable for as long as the rule is loaded.
-        self._expression_keys = {}  # type: dict_[int, str]
+        self._expression_keys: 'dict_[int, str]' = {}
 
     def _has_matched(self, match_data:'anydict', condition_cache:'dict_[str, any_]') -> 'bool':
         """ Evaluates the rule's when expression through the cache the whole cycle shares.

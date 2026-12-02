@@ -14,6 +14,14 @@ from unittest.mock import MagicMock
 # Zato
 from zato.cli.enmasse.exporters.pubsub_subscription import PubSubSubscriptionExporter
 from zato.common.api import PubSub
+from zato.common.typing_ import cast_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.cli.enmasse.exporter import EnmasseYAMLExporter
+    EnmasseYAMLExporter = EnmasseYAMLExporter
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,7 +55,8 @@ class TestEnmassePubSubSubscriptionFlagsExporter(TestCase):
         query.order_by.return_value = query
         query.all.return_value = [row]
 
-        exporter = PubSubSubscriptionExporter(None)
+        yaml_exporter = cast_('EnmasseYAMLExporter', None)
+        exporter = PubSubSubscriptionExporter(yaml_exporter)
         out = exporter.export(session)
 
         self.assertEqual(len(out), 1)

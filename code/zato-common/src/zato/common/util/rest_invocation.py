@@ -264,14 +264,14 @@ def clear_connection_opaque_fields(session:'SASession', conn_id:'int', link_conn
 # ################################################################################################################################
 
 def update_linked_job_fields(
-    session,        # type: SASession
-    conn_id,        # type: int
-    link_conn_type, # type: str
-    kind,           # type: str
-    run_every,  # type: int
-    run_unit,   # type: str
-    start_date, # type: str
-    job_id,     # type: int
+    session:'SASession',
+    conn_id:'int',
+    link_conn_type:'str',
+    kind:'str',
+    run_every:'int',
+    run_unit:'str',
+    start_date:'str',
+    job_id:'int',
     ) -> 'None':
     """ Writes the current state of a connection-linked scheduler job back to the opaque fields
     of the connection, no matter if the job describes scheduled invocations or health checks.

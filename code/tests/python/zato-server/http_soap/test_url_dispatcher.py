@@ -11,6 +11,7 @@ import unittest
 
 # Zato
 from zato.common.api import HTTP_SOAP
+from zato.common.typing_ import cast_
 from zato.common.util.url_dispatcher import build_methods_allowed_re, get_match_target, to_internal_accept
 from zato.server.connection.http_soap.url_dispatcher import Matcher, PyURLData, target_separator, Url_Path_Cache_Size
 
@@ -70,6 +71,8 @@ def _make_url_data(channel_data:'anylist') -> 'PyURLData':
 
 def _match(url_data:'PyURLData', url_path:'str') -> 'anydict':
     match, _ = url_data.match(url_path, 'POST', _any_accept)
+    match = cast_('anydict', match)
+
     return match
 
 # ################################################################################################################################
@@ -85,6 +88,7 @@ class StaticMatchTestCase(unittest.TestCase):
         url_data = _make_url_data([_make_channel_item('/api/invoice')])
 
         match, channel_item = url_data.match('/api/invoice', 'POST', _any_accept)
+        channel_item = cast_('anydict', channel_item)
 
         self.assertEqual(match, {})
         self.assertEqual(channel_item['name'], 'test.channel')
@@ -298,6 +302,7 @@ class ConfiguredPatternTestCase(unittest.TestCase):
         url_data = self._make_url_data('/api/invoice.list+all')
 
         match, channel_item = url_data.match('/api/invoice.list+all', 'GET', _any_accept)
+        channel_item = cast_('anydict', channel_item)
 
         self.assertEqual(match, {})
         self.assertEqual(channel_item['name'], 'test.channel')
@@ -309,6 +314,7 @@ class ConfiguredPatternTestCase(unittest.TestCase):
 
         accept = 'applicationHTTP_SEPvnd.api+json'
         match, channel_item = url_data.match('/api/invoice', 'GET', accept)
+        channel_item = cast_('anydict', channel_item)
 
         self.assertEqual(match, {})
         self.assertEqual(channel_item['name'], 'test.channel')
@@ -360,6 +366,7 @@ class MissCacheTestCase(unittest.TestCase):
         self.assertEqual(len(url_data.url_path_miss_cache), 0)
 
         _, channel_item = url_data.match('/api/payment', 'POST', _any_accept)
+        channel_item = cast_('anydict', channel_item)
         self.assertEqual(channel_item['name'], 'payment.channel')
 
 # ################################################################################################################################
@@ -463,6 +470,7 @@ class AcceptBucketTestCase(unittest.TestCase):
         url_data = _make_url_data([_make_channel_item('/api/invoice')])
 
         _, channel_item = url_data.match('/api/invoice', 'POST', 'textHTTP_SEPplain')
+        channel_item = cast_('anydict', channel_item)
 
         self.assertEqual(channel_item['name'], 'test.channel')
 
@@ -500,7 +508,9 @@ class AcceptBucketTestCase(unittest.TestCase):
         json_accept = to_internal_accept('application/json')
 
         _, json_channel = url_data.match('/api/invoice', 'POST', json_accept)
+        json_channel = cast_('anydict', json_channel)
         _, any_channel = url_data.match('/api/invoice', 'POST', 'textHTTP_SEPplain')
+        any_channel = cast_('anydict', any_channel)
 
         self.assertEqual(json_channel['name'], 'invoice.json')
         self.assertEqual(any_channel['name'], 'invoice.any')
@@ -529,6 +539,7 @@ class AcceptBucketTestCase(unittest.TestCase):
         # Until the channel that names it exists, that header is one of the many that reach
         # only the channels taking anything ..
         _, channel_item = url_data.match('/api/invoice', 'POST', json_accept)
+        channel_item = cast_('anydict', channel_item)
         self.assertEqual(channel_item['name'], 'invoice.any')
 
         # .. and once it does exist, the header is the one thing that reaches it.
@@ -538,6 +549,7 @@ class AcceptBucketTestCase(unittest.TestCase):
         url_data._remove_from_cache(json_channel['match_target'])
 
         _, channel_item = url_data.match('/api/invoice', 'POST', json_accept)
+        channel_item = cast_('anydict', channel_item)
         self.assertEqual(channel_item['name'], 'invoice.json')
 
 # ################################################################################################################################
@@ -564,6 +576,7 @@ class RemoveFromCacheTestCase(unittest.TestCase):
         self.assertEqual(len(url_data.url_path_cache), 1)
 
         _, channel_item = url_data.match('/api/payment', 'POST', _any_accept)
+        channel_item = cast_('anydict', channel_item)
         self.assertEqual(channel_item['name'], 'payment.channel')
 
 # ################################################################################################################################
@@ -588,6 +601,7 @@ class RemoveFromCacheTestCase(unittest.TestCase):
 
         # What is left is the payment channel's own entry.
         _, channel_item = url_data.match('/api/payment', 'POST', _any_accept)
+        channel_item = cast_('anydict', channel_item)
         self.assertEqual(channel_item['name'], 'payment.channel')
 
 # ################################################################################################################################

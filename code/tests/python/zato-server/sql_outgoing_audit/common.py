@@ -34,14 +34,18 @@ from zato.common.odb.api import PoolStore
 from zato.common.oracledb import RowsOut, StringIn, StringOut
 from zato.common.test.expected_records import expected_records
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from collections.abc import Iterator
+    from zato.common.mssql_direct import SimpleSession
     from zato.common.odb.api import SessionWrapper
     from zato.common.typing_ import any_, anylist, stranydict
+
+    SimpleSession = SimpleSession
 
     envgen = Iterator[None]
     conngen = Iterator['SessionWrapper']
@@ -729,7 +733,8 @@ def _check_session_execute_is_audited(details:'stranydict') -> 'None':
         with _new_connection(details, Engine_MSSQL, 'full') as conn:
 
             session = conn.session()
-            rows = session.execute(_select_by_code, _select_params) # type: ignore
+            session = cast_('SimpleSession', session)
+            rows = session.execute(_select_by_code, _select_params)
             session.close()
 
             assert rows == [_seed_rows[1]]
@@ -749,7 +754,8 @@ def _check_session_callproc_is_audited(details:'stranydict') -> 'None':
         with _new_connection(details, Engine_MSSQL, 'full') as conn:
 
             session = conn.session()
-            result_sets = session.callproc(_proc_by_code, _proc_params) # type: ignore
+            session = cast_('SimpleSession', session)
+            result_sets = session.callproc(_proc_by_code, _proc_params)
             session.close()
 
             assert result_sets == [[_seed_rows[1]]]

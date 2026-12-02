@@ -169,14 +169,14 @@ def _release_claim(
 # ################################################################################################################################
 
 def _quarantine_one_file(
-    service,       # type: Service
-    conn,          # type: any_
-    run,           # type: RunContext
-    schedule,      # type: stranydict
-    directory,     # type: str
-    file_name,     # type: str
-    current_path,  # type: str
-    failure,       # type: stranydict
+    service:'Service',
+    conn:'any_',
+    run:'RunContext',
+    schedule:'stranydict',
+    directory:'str',
+    file_name:'str',
+    current_path:'str',
+    failure:'stranydict',
     ) -> 'str':
     """ Moves a file to the quarantine directory and returns its new path, empty if the move failed.
     """
@@ -198,15 +198,15 @@ def _quarantine_one_file(
 # ################################################################################################################################
 
 def _process_one_file(
-    service,   # type: Service
-    conn,      # type: any_
-    context,   # type: stranydict
-    schedule,  # type: stranydict
-    directory, # type: str
-    entry,     # type: any_
-    attempt,   # type: int
-    first_failed_iso, # type: str
-    run,       # type: RunContext
+    service:'Service',
+    conn:'any_',
+    context:'stranydict',
+    schedule:'stranydict',
+    directory:'str',
+    entry:'any_',
+    attempt:'int',
+    first_failed_iso:'str',
+    run:'RunContext',
     ) -> 'FileResult':
     """ Claims, reads, delivers and acks one file, quarantining it after its last allowed attempt.
     """
@@ -518,12 +518,12 @@ def _note_file_result(run:'RunContext', entry:'any_', result:'FileResult', durat
 # ################################################################################################################################
 
 def _select_files(
-    service,   # type: Service
-    conn,      # type: any_
-    schedule,  # type: stranydict
-    directory, # type: str
-    entries,   # type: anylist
-    run,       # type: RunContext
+    service:'Service',
+    conn:'any_',
+    schedule:'stranydict',
+    directory:'str',
+    entries:'anylist',
+    run:'RunContext',
     ) -> 'anylist':
     """ The files the run takes, as (entry, attempt, first_failed_iso) triples, the rest go into the ledger.
     """

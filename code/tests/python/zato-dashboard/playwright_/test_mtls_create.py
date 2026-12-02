@@ -137,7 +137,7 @@ class TestMTLSCreate:
         # .. verify table headers (CSS text-transform may uppercase them).
         headers = page.query_selector_all('#data-table thead th a')
 
-        header_texts = [] # type: list
+        header_texts: 'list' = []
 
         for header in headers:
             raw_text = header.inner_text()
@@ -219,7 +219,7 @@ class TestMTLSCreate:
         _ = page.wait_for_selector('#data-table', state='visible')
 
         # .. create each definition ..
-        definitions = [] # type: list
+        definitions: 'list' = []
 
         for index in range(3):
             name = _Test_Name_Prefix + f'multi-{index}'

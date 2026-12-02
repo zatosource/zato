@@ -11,6 +11,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Zato
 from zato.common.db_env.database import dispose_database_engine, get_database_engine
 from zato.common.test.pubsub_database import PubSubDBMode, pubsub_db_env, start_pubsub_database, stop_pubsub_database
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,7 +43,9 @@ class ModuleCtx:
 def _read_synchronous_commit(connection:'SAConnection') -> 'str':
     """ Returns the synchronous commit level of one PostgreSQL connection.
     """
-    out = connection.exec_driver_sql('show synchronous_commit').scalar()
+    synchronous_commit = connection.exec_driver_sql('show synchronous_commit').scalar()
+
+    out = cast_('str', synchronous_commit)
     return out
 
 # ################################################################################################################################

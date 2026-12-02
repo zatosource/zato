@@ -63,9 +63,9 @@ class SetIDEPassword(ManageCommand):
         with closing(get_odb_session()) as session:
 
             # .. get our IDE invoker's security definition ..
-            security = session.query(HTTPBasicAuth).\
+            security: 'HTTPBasicAuth' = session.query(HTTPBasicAuth).\
                 filter(HTTPBasicAuth.username == IDEDeploy.Username).\
-                one() # type: HTTPBasicAuth
+                one()
 
             # .. extract the ID needed to change the password ..
             security_id = security.id

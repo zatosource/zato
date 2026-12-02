@@ -150,7 +150,7 @@ class DeleteObjectsImpl(Service):
         object_id_list:'anylist'
 
         # Local aliases
-        input = self.request.input # type: DeleteObjectsImplRequest
+        input: 'DeleteObjectsImplRequest' = self.request.input
 
         # We can be given several types of input elements in the incoming request
         # and we always need to build a list of IDs out of them, unless we already

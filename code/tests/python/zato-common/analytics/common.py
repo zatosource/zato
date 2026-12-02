@@ -19,13 +19,16 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.json_internal import loads
 from zato.common.test.direct_sql.reset import reset_table_rows
 from zato.common.test.direct_sql.seed import seed_rows
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import anydict, anylist, intlist
 
+    Row = Row
     anylist = anylist
     intlist = intlist
 
@@ -160,7 +163,7 @@ def _get_watermark() -> 'int':
 
     with engine.connect() as connection:
         result = connection.execute(statement)
-        row = result.fetchone()
+        row = cast_('Row', result.fetchone())
 
     out = row[0]
     return out
@@ -180,7 +183,7 @@ def _get_max_event_id() -> 'int':
 
     with engine.connect() as connection:
         result = connection.execute(statement)
-        row = result.fetchone()
+        row = cast_('Row', result.fetchone())
 
     out = row[0]
     return out

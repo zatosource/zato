@@ -138,7 +138,7 @@ def _load_spec_types():
         return set(json.load(f))
 
 def _collect_resource_types_from_files(scenario_dir):
-    types = set() # type: set[str]
+    types: 'set[str]' = set()
     for fp in scenario_dir.glob('*.json'):
         with open(fp, 'r', encoding='utf-8') as f:
             data = json.load(f)
@@ -168,7 +168,7 @@ class TestRegistryCoverage:
             f'Spec has {len(spec_types)} types, registry has {len(Resource_To_Scenario)}'
 
     def test_every_scenario_in_registry_is_defined(self):
-        all_scenarios_in_registry = set() # type: set[str]
+        all_scenarios_in_registry: 'set[str]' = set()
         for scenario_list in Resource_To_Scenario.values():
             all_scenarios_in_registry.update(scenario_list)
         defined = set(Scenario_Names)
@@ -207,7 +207,7 @@ class TestDataFileCoverage:
     def test_every_resource_passes_from_dict_round_trip(self):
         from zato.fhir.r4_0_1 import resources as r4_mod
 
-        failed = [] # type: list[str]
+        failed: 'list[str]' = []
         for scenario_name in _implemented_scenarios:
             scenario_dir = _data_dir / scenario_name
             if not scenario_dir.exists():

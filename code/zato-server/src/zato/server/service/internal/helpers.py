@@ -237,7 +237,7 @@ class APISpecHelperUser(Service):
     def handle(self):
 
         # Our request
-        request = self.request.input # type: GetUserRequest
+        request: 'GetUserRequest' = self.request.input
 
         # Response to produce
         out = GetUserResponse()

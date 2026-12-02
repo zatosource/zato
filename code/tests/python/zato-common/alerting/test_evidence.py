@@ -19,6 +19,7 @@ from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditS
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.file_transfer_run import Run_Status_Clean, Run_Status_Failed, Run_Status_Interrupted, \
     Run_Status_List_Failed
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -58,9 +59,10 @@ def _fact(object_name:'str'=_conn_name, source:'str'=AuditSource.File_Outgoing, 
 def _seed_transfer(audit_log:'AuditLog', cid:'str', outcome:'str', *, object_name:'str'=_conn_name, data:'str'='',
     endpoint:'str'='') -> 'int':
 
-    out = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Message_Sent, object_name, cid=cid, outcome=outcome,
+    event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Message_Sent, object_name, cid=cid, outcome=outcome,
         data=data, endpoint=endpoint)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################
@@ -69,18 +71,20 @@ def _seed_run(audit_log:'AuditLog', cid:'str', schedule:'str', outcome:'str', st
 
     run_data = dumps({'schedule': schedule, 'failed': 1})
 
-    out = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Run_Completed, _conn_name, cid=cid, outcome=outcome,
+    event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Run_Completed, _conn_name, cid=cid, outcome=outcome,
         status=status, data=run_data)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################
 
 def _seed_delivery(audit_log:'AuditLog', cid:'str', schedule:'str') -> 'int':
 
-    out = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, _conn_name, cid=cid, outcome=AuditOutcome.OK,
+    event_id = audit_log.insert(AuditSource.File_Outgoing, AuditEvent.Delivered, _conn_name, cid=cid, outcome=AuditOutcome.OK,
         attrs={'schedule': schedule}, endpoint=f'/incoming/{cid}.xml')
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################
@@ -385,9 +389,10 @@ def _seed_channel_call(audit_log:'AuditLog', cid:'str', status:'str', *, caller:
     _ = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Request_Received, _channel_name, cid=cid, outcome=AuditOutcome.OK,
         ext_client_id=caller)
 
-    out = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, _channel_name, cid=cid, outcome=outcome,
+    event_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Response_Sent, _channel_name, cid=cid, outcome=outcome,
         status=status, data=data, ext_client_id=caller, endpoint='orders.get')
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

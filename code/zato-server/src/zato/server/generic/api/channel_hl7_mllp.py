@@ -207,7 +207,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
     # that follows registers this channel on it again
     has_edit_aware_delete = True
 
-    def __init__(self, *args:'object', **kwargs:'object') -> 'None':
+    def __init__(self, *args:'any_', **kwargs:'any_') -> 'None':
         super().__init__(*args, **kwargs)
 
 # ################################################################################################################################
@@ -217,7 +217,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
         """ The server this channel runs on. The base class allows for one built without a server,
         which a channel never is, so this is where that is said once rather than at each use.
         """
-        return cast_('ParallelServer', self.server)
+        return self.server
 
 # ################################################################################################################################
 

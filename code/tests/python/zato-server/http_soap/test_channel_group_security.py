@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from zato.common.api import SEC_DEF_TYPE
 from zato.common.exception import Forbidden
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.connection.http_soap.channel import logger as channel_logger, RequestDispatcher
 
 # ################################################################################################################################
@@ -108,7 +109,8 @@ class MatchedCredentialWithoutADefinitionTestCase(TestCase):
     @expected_records(channel_logger.name)
     def test_basic_auth_without_a_definition(self) -> 'None':
         dispatcher = _make_dispatcher()
-        dispatcher.url_data.basic_auth_get_by_id.return_value = None
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.basic_auth_get_by_id.return_value = None
 
         ctx = _make_ctx()
         auth_header = _make_basic_auth_header()
@@ -125,7 +127,8 @@ class MatchedCredentialWithoutADefinitionTestCase(TestCase):
     @expected_records(channel_logger.name)
     def test_apikey_without_a_definition(self) -> 'None':
         dispatcher = _make_dispatcher()
-        dispatcher.url_data.apikey_get_by_id.return_value = None
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.apikey_get_by_id.return_value = None
 
         ctx = _make_ctx(apikey_header=_apikey_header)
         request_ctx:'stranydict' = {_apikey_header: _apikey}
@@ -140,7 +143,8 @@ class MatchedCredentialWithoutADefinitionTestCase(TestCase):
     @expected_records(channel_logger.name)
     def test_bearer_token_without_a_definition(self) -> 'None':
         dispatcher = _make_dispatcher()
-        dispatcher.url_data.oauth_get_by_id.return_value = None
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.oauth_get_by_id.return_value = None
 
         ctx = _make_ctx()
         request_ctx:'stranydict' = {'HTTP_AUTHORIZATION': 'Bearer test-token-0001'}
@@ -154,7 +158,8 @@ class MatchedCredentialWithoutADefinitionTestCase(TestCase):
 
     def test_a_definition_that_resolves_is_handed_on(self) -> 'None':
         dispatcher = _make_dispatcher()
-        dispatcher.url_data.basic_auth_get_by_id.return_value = _make_sec_def()
+        url_data = cast_('MagicMock', dispatcher.url_data)
+        url_data.basic_auth_get_by_id.return_value = _make_sec_def()
 
         ctx = _make_ctx()
         auth_header = _make_basic_auth_header()

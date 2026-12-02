@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 # Zato
 from zato.common.api import Sec_Def_Type
+from zato.common.typing_ import cast_
 from zato.server.groups.ctx import SecurityGroupsCtx
 
 # ################################################################################################################################
@@ -227,9 +228,10 @@ class MemberRemovedFromGroupTestCase(unittest.TestCase):
         """ Builds a ctx whose API key definition belongs to each of the given groups.
         """
         ctx = _make_ctx()
+        config_manager = cast_('MagicMock', ctx.server.config_manager)
 
-        ctx.server.config_manager.basic_auth_get_by_id.return_value = None
-        ctx.server.config_manager.apikey_get_by_id.return_value = {'sec_type': Sec_Def_Type.APIKEY}
+        config_manager.basic_auth_get_by_id.return_value = None
+        config_manager.apikey_get_by_id.return_value = {'sec_type': Sec_Def_Type.APIKEY}
 
         for group_id in group_id_list:
             ctx.on_apikey_created(group_id, _security_id1, _header_custom, _header_value1)
@@ -242,8 +244,9 @@ class MemberRemovedFromGroupTestCase(unittest.TestCase):
         """ Builds a ctx whose Basic Auth definition belongs to each of the given groups.
         """
         ctx = _make_ctx()
+        config_manager = cast_('MagicMock', ctx.server.config_manager)
 
-        ctx.server.config_manager.basic_auth_get_by_id.return_value = {'sec_type': Sec_Def_Type.BASIC_AUTH}
+        config_manager.basic_auth_get_by_id.return_value = {'sec_type': Sec_Def_Type.BASIC_AUTH}
 
         for group_id in group_id_list:
             ctx.on_basic_auth_created(group_id, _security_id1, _username, _password)

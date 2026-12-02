@@ -25,9 +25,12 @@ from zato.input_output import AsIs, Bool, CSV, Date, DateTime, Decimal, Dict, Di
 # ################################################################################################################################
 
 if 0:
+    from _typeshed import DataclassInstance
     from zato.common.typing_ import any_, anydict, stranydict
     from zato.common.typing_ import stranydict as _stranydict
     _stranydict = _stranydict
+
+    dataclass_type = type[DataclassInstance]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -250,7 +253,7 @@ def _is_field_required(field:'dataclasses.Field', annotation:'any_') -> 'bool':
         return False
 
     # .. same for default_factory ..
-    if field.default_factory is not dataclasses.MISSING: # ty: ignore[invalid-argument-type]
+    if field.default_factory is not dataclasses.MISSING:
         return False
 
     # .. if the type is Optional[T] (Union[T, None]) or T | None, it is not required.
@@ -269,7 +272,7 @@ def _is_field_required(field:'dataclasses.Field', annotation:'any_') -> 'bool':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def dataclass_model_to_schema(input_class:'type') -> 'stranydict':
+def dataclass_model_to_schema(input_class:'dataclass_type') -> 'stranydict':
     """ Converts a dataclass class to a JSON Schema dict.
     Walks dataclasses.fields() and __annotations__ to build properties and required lists.
     """

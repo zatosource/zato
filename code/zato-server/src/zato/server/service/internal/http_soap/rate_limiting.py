@@ -259,7 +259,7 @@ class ResponseCacheClear(AdminService):
     def handle(self) -> 'None':
 
         channel_id = self.request.input['id']
-        purge_response_cache(self.cache, channel_id)
+        purge_response_cache(self.server.config_manager.cache_api, channel_id)
 
 # ################################################################################################################################
 # ################################################################################################################################

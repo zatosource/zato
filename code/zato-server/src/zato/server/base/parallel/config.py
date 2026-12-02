@@ -30,9 +30,10 @@ from zato.server.connection.http_soap.url_dispatcher import Matcher
 
 if 0:
     from zato.common.odb.model import Server as ServerModel
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, anyset
     from zato.server.base.parallel import ParallelServer
     any_ = any_
+    anyset = anyset
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -145,7 +146,7 @@ class ConfigLoader:
 
     def set_up_config(
         self:'ParallelServer',  # type: ignore
-        server:'ServerModel'
+        server:'ServerModel | ParallelServer'
     ) -> 'None':
 
         # Services
@@ -331,7 +332,7 @@ class ConfigLoader:
 
     def _after_init_accepted(
         self: 'ParallelServer', # type: ignore
-        locally_deployed        # type: anyset
+        locally_deployed:'anyset'
     ) -> 'None':
 
         # Signal to ODB that we are done with deploying everything

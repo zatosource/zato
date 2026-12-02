@@ -79,14 +79,14 @@ def set_schedule_list(session:'SASession', conn_id:'int', schedules:'dictlist') 
 # ################################################################################################################################
 
 def update_schedule_job_fields(
-    session,     # type: SASession
-    conn_id,     # type: int
-    schedule_id, # type: str
-    run_every,   # type: int
-    run_unit,    # type: str
-    start_date,  # type: str
-    job_id,      # type: int
-    is_active,   # type: bool
+    session:'SASession',
+    conn_id:'int',
+    schedule_id:'str',
+    run_every:'int',
+    run_unit:'str',
+    start_date:'str',
+    job_id:'int',
+    is_active:'bool',
     ) -> 'None':
     """ Writes the current state of a scheduler job back to the schedule entry it is linked to,
     e.g. after an edit made directly in the scheduler's own UI.

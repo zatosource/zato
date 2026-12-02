@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from zato.hl7v2.v2_9 import validate_message as _validate_v2_9, ValidationResult, ValidationError  # type: ignore[attr-defined]  # ty: ignore[missing-module-member]
+from zato.hl7v2.v2_9 import validate_message as _validate_v2_9, ValidationResult, ValidationError  # type: ignore[attr-defined]
 
 __all__ = ["validate_message", "ValidationResult", "ValidationError"]
 

@@ -34,6 +34,7 @@ from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.ext.bunch import Bunch
 from zato.common.test.expected_records import expected_records
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 from zato.server.connection.email import Microsoft365SMTPConnection, SMTPConnection, SMTPConnStore
 from zato.server.connection.email.smtp import logger as smtp_logger
 
@@ -46,7 +47,9 @@ from teams_simulator import start_teams_server, TeamsGraphTestHandler
 
 if 0:
     from collections.abc import Iterator
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anydict, anylist
+
+    anydict = anydict
 
     envgen = Iterator[None]
 
@@ -274,6 +277,7 @@ def test_attachments_travel_inside_the_message_and_into_the_audit_log(
         assert items[0]['filename'] == _pdf_name
 
         stored = get_attachment(engine, items[0]['id'])
+        stored = cast_('anydict', stored)
         assert stored['content'] == _pdf_content
 
 # ################################################################################################################################

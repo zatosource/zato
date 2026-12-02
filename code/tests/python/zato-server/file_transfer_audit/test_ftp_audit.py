@@ -24,6 +24,7 @@ from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments, Env_Max_Attachment_Size
 from zato.common.audit_log.file_transfer import Operation_Delete, Operation_Move, Operation_Store
+from zato.common.typing_ import cast_
 
 # Test support
 from audit_env import audit_db_env
@@ -34,7 +35,9 @@ from ftp_stub import new_ftp_connection, ClientRecorder, Connection_Name, File_C
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anydict, anylist
+
+    anydict = anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -167,6 +170,7 @@ def test_the_flag_turned_on_stores_the_bytes() -> 'None':
 
         attachment_id = item['id']
         stored = get_attachment(engine, attachment_id)
+        stored = cast_('anydict', stored)
 
         assert stored['content'] == File_Content
 
@@ -218,6 +222,7 @@ def test_an_oversized_file_keeps_its_metadata_only(monkeypatch:'any_') -> 'None'
 
         attachment_id = item['id']
         stored = get_attachment(engine, attachment_id)
+        stored = cast_('anydict', stored)
 
         assert stored['content'] == b''
 

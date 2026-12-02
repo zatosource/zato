@@ -124,7 +124,7 @@ class TestRedis:
         _ = page.wait_for_selector('#redis-host', state='visible')
 
         # .. remember the original values so they can be restored at the end ..
-        original_values = {} # type: anydict
+        original_values: 'anydict' = {}
 
         for field in ('host', 'port', 'db'):
             original_values[field] = page.input_value(redis_field_selector(field))

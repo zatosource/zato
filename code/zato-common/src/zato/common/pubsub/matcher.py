@@ -29,10 +29,11 @@ logger = getLogger(__name__)
 
 if 0:
     from typing import Pattern
-    from zato.common.typing_ import anydict, strlist
+    from zato.common.typing_ import anydict, strlist, strnone
 
     anydict = anydict
     strlist = strlist
+    strnone = strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -210,7 +211,7 @@ class PatternMatcher:
 
 # ################################################################################################################################
 
-    def remove_client(self, client_id:'str') -> 'None':
+    def remove_client(self, client_id:'strnone') -> 'None':
         """ Remove a client and all its permissions.
         """
         with self._lock:

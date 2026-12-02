@@ -14,6 +14,9 @@ import socket
 import socketserver
 import sys
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -72,8 +75,9 @@ class HTTPEchoHandler(socketserver.BaseRequestHandler):
 
                 # .. record the request on the server if it supports tracking ..
                 if hasattr(self.server, 'request_count'):
-                    self.server.request_count += 1  # type: ignore[attr-defined]
-                    self.server.last_body = body    # type: ignore[attr-defined]
+                    tracking_server = cast_('any_', self.server)
+                    tracking_server.request_count += 1
+                    tracking_server.last_body = body
 
                 # .. send the echo response ..
                 body_length = len(body)

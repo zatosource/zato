@@ -441,7 +441,7 @@ class Create(ZatoCommand):
         #
         create_initial_data_args = self._bunch_from_args(args, admin_invoke_password)
         create_initial_data_args.secret_key = secret_key
-        create_initial_data.Create(create_initial_data_args).execute(create_initial_data_args, False) # type: ignore
+        create_initial_data.Create(create_initial_data_args).execute(create_initial_data_args, False)
 
         self.logger.info('[{}/{}] ODB initial data created'.format(next(next_step), total_steps))
 
@@ -489,7 +489,7 @@ class Create(ZatoCommand):
             create_server_args.scheduler_api_client_for_server_password = scheduler_api_client_for_server_password
 
             _ = create_server.Create(
-                create_server_args).execute(create_server_args, http_plain_server_port, False, True) # type: ignore
+                create_server_args).execute(create_server_args, http_plain_server_port, False, True)
 
             self.logger.info('[{}/{}] {} created'.format(next(next_step), total_steps, server_name))
 
@@ -510,7 +510,7 @@ class Create(ZatoCommand):
             if password:
                 web_admin_password:'bytes' = password.encode('utf8')
             else:
-                web_admin_password = CryptoManager.generate_password() # type: ignore
+                web_admin_password = CryptoManager.generate_password()
             admin_created = create_web_admin.Create(create_web_admin_args).execute(
                 create_web_admin_args, False, web_admin_password, True)
 

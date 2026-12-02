@@ -85,9 +85,9 @@ class RESTClient:
 
     def __init__(
         self,
-        needs_bunch=True,          # type: bool
-        needs_current_app=True,    # type: bool
-        payload_only_messages=True # type: bool
+        needs_bunch:'bool' = True,
+        needs_current_app:'bool' = True,
+        payload_only_messages:'bool' = True
         ) -> 'None':
 
         self.needs_bunch = needs_bunch
@@ -144,14 +144,14 @@ class RESTClient:
 
     def _invoke(
         self,
-        func,      # type: callable_
-        func_name, # type: str
-        url_path,  # type: str
-        request,   # type: any_
-        expect_ok, # type: bool
-        auth=None, # type: optional[anytuple]
-        qs=None,    # type: anydictnone
-        _unexpected=object() # type: any_
+        func:'callable_',
+        func_name:'str',
+        url_path:'str',
+        request:'any_',
+        expect_ok:'bool',
+        auth:'optional[anytuple]' = None,
+        qs:'anydictnone' = None,
+        _unexpected:'any_' = object()
         ) -> 'Bunch':
 
         if self.base_address != TestConfig.invalid_base_address:
@@ -169,7 +169,7 @@ class RESTClient:
         auth = auth or self._auth
 
         logger.info('Invoking %s %s with %s (%s) (%s)', func_name, address, data, auth, qs)
-        response = func(address, data=data, auth=auth, params=qs) # type: Response
+        response: 'Response' = func(address, data=data, auth=auth, params=qs)
 
         logger.info('Response received %s %s', response.status_code, response.text)
 

@@ -22,7 +22,7 @@ from zato.common.pubsub.sql.dedup import get_existing_fingerprints
 from zato.common.pubsub.sql.errors import PubSubDuplicateMsgID
 from zato.common.pubsub.sql.payloads import get_data_preview
 from zato.common.pubsub.sql.pending import new_pending_publication
-from zato.common.typing_ import cast_, list_
+from zato.common.typing_ import list_
 from zato.common.util.api import new_msg_id
 from zato.common.util.time_ import datetime_to_ms, parse_utc
 from zato.server.metrics import zato_pubsub_messages_published_total
@@ -31,12 +31,10 @@ from zato.server.metrics import zato_pubsub_messages_published_total
 # ################################################################################################################################
 
 if 0:
-    from zato.common.audit_log.api import AuditLog
     from zato.common.pubsub.sql.backend import SQLPubSubBackend
     from zato.common.pubsub.sql.pending import PendingPublication, pending_publication_list
     from zato.common.typing_ import any_, anydict, intnone, strnone
 
-    AuditLog = AuditLog
     PendingPublication = PendingPublication
     pending_publication_list = pending_publication_list
     SQLPubSubBackend = SQLPubSubBackend
@@ -278,7 +276,7 @@ def add_published_event(backend:'SQLPubSubBackend', built:'BuiltPublication') ->
     unless the audit log of its topic is off.
     """
     if _is_audited(backend, built):
-        audit_log = cast_('AuditLog', backend.audit_log)
+        audit_log = backend.audit_log
         topic_name = built.pending.message_values['topic_name']
         fields = _get_published_event_fields(backend, built)
 

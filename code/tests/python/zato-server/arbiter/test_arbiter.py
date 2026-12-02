@@ -18,6 +18,7 @@ import pytest
 from arbiter_common import Condition_Timeout, config_started, is_running, new_config, none_running, Probe, \
     Region_Config, start_arbiter, start_arbiter_process, Starts_Metric, stop_arbiter, wait_until, worker_replaced
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.arbiter import logger as arbiter_logger
 from zato_ipc_core.zato_ipc_core import SharedRegion
 
@@ -160,8 +161,10 @@ def test_the_processes_terminate_with_the_arbiter(tmp_path:'Path') -> 'None':
     assert config_started(probe)
     pids = [probe.worker_pid(), probe.config_pid.value]
 
+    arbiter_pid = cast_('int', arbiter.pid)
+
     # The arbiter is terminated with no chance to stop its processes ..
-    os.kill(arbiter.pid, signal.SIGKILL)
+    os.kill(arbiter_pid, signal.SIGKILL)
     arbiter.join(Condition_Timeout)
 
     # .. and the kernel terminates them.

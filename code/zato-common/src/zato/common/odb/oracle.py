@@ -24,9 +24,20 @@ import oracledb
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import any_
+
+    any_ = any_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The driver module, whose version attribute is replaced below
+_oracledb_module:'any_' = oracledb
+
 # The version the cx_Oracle dialect's minimum-version check parses - this is
 # the last cx_Oracle release, the one that python-oracledb replaced.
-oracledb.version = '8.3.0'
+_oracledb_module.version = '8.3.0'
 
 sys.modules['cx_Oracle'] = oracledb
 

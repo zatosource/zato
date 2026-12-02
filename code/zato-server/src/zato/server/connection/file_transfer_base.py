@@ -122,12 +122,12 @@ class FileInfo:
     __slots__ = 'type', 'name', 'size', 'last_modified'
 
     def __init__(self) -> 'None':
-        self.type = '' # type: str
-        self.name = '' # type: str
+        self.type: 'str' = ''
+        self.name: 'str' = ''
 
-        self.size = 0 # type: int
+        self.size: 'int' = 0
 
-        self.last_modified = None # type: any_
+        self.last_modified: 'any_' = None
 
 # ################################################################################################################################
 

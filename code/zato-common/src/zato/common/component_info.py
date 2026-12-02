@@ -21,7 +21,7 @@ from psutil import Process
 import yaml
 
 # pytz
-from pytz import UTC
+from pytz import utc
 
 # Texttable
 from texttable import Texttable
@@ -113,9 +113,9 @@ def get_info(component_path:'str', format:'str') -> 'stranydict':
         master_proc = Process(master_proc_pid)
         server_pids = sorted(elem.pid for elem in master_proc.children())
 
-        now = datetime.fromtimestamp(time(), UTC)
+        now = datetime.fromtimestamp(time(), utc)
         mater_proc_create_time = master_proc.create_time()
-        mater_proc_create_time_utc = datetime.fromtimestamp(mater_proc_create_time, UTC)
+        mater_proc_create_time_utc = datetime.fromtimestamp(mater_proc_create_time, utc)
 
         out['mater_proc_uptime'] = now - mater_proc_create_time_utc
         out['mater_proc_uptime_seconds'] = int(out['mater_proc_uptime'].total_seconds())
@@ -133,7 +133,7 @@ def get_info(component_path:'str', format:'str') -> 'stranydict':
             server_process = Process(pid)
 
             server_create_time = server_process.create_time()
-            server_create_time_utc = datetime.fromtimestamp(server_create_time, UTC)
+            server_create_time_utc = datetime.fromtimestamp(server_create_time, utc)
 
             out['server_{}_uptime'.format(pid)] = now - server_create_time_utc
             out['server_{}_uptime_seconds'.format(pid)] = int(out['server_{}_uptime'.format(pid)].total_seconds())

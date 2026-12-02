@@ -254,7 +254,7 @@ class Updater:
             entries = r.lrange(self.config.audit_log_key, 0, count - 1)
 
             out = []
-            for idx, entry_json in enumerate(entries, 1): # type: ignore
+            for idx, entry_json in enumerate(entries, 1):
                 entry = loads(entry_json)
                 end_time = datetime.fromisoformat(entry['end_time'])
 
@@ -700,7 +700,7 @@ class Updater:
 
             if schedule_json:
                 logger.info('load_schedule: found schedule in Redis')
-                schedule_data = loads(schedule_json) # type: ignore
+                schedule_data = loads(schedule_json)
                 return {
                     'success': True,
                     'schedule': schedule_data
@@ -777,7 +777,7 @@ class Updater:
             r = self.get_redis_connection()
             last_run = r.get('zato:autoupdate:last_run')
             if last_run:
-                return datetime.fromisoformat(last_run) # type: ignore
+                return datetime.fromisoformat(last_run)
             return None
         except Exception:
             logger.error('_get_last_update_time: exception: {}'.format(format_exc()))

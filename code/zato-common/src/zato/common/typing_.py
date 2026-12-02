@@ -37,7 +37,7 @@ from typing import           \
 # typing-extensions
 try:
     from typing_extensions import \
-        TypeAlias as typealias_ # type: ignore
+        TypeAlias as typealias_
 except Exception:
     typealias_ = None
 
@@ -48,7 +48,7 @@ except Exception:
     from_dict = None
 
 # stdlib - re-exported for other modules to import from here
-from dataclasses import * # type: ignore # noqa: F403
+from dataclasses import * # noqa: F403
 
 # Zato
 from zato.common.marshal_.model import BaseModel
@@ -194,13 +194,13 @@ def instance_from_dict(class_:'any_', data:'anydict') -> 'any_':
 # ################################################################################################################################
 
 def is_union(elem:'any_') -> 'bool':
-    origin = getattr(elem, '__origin__', None) # type: any_
+    origin: 'any_' = getattr(elem, '__origin__', None)
     return origin and getattr(origin, '_name', '') == 'Union'
 
 # ################################################################################################################################
 
 def extract_from_union(elem:'any_') -> 'anytuple':
-    field_type_args = elem.__args__ # type: anylist
+    field_type_args: 'anylist' = elem.__args__
     field_type = field_type_args[0]
     union_with = field_type_args[1]
 
@@ -208,12 +208,12 @@ def extract_from_union(elem:'any_') -> 'anytuple':
 
 # ################################################################################################################################
 
-def list_field() -> 'callable_[anylist]': # type: ignore
+def list_field() -> 'anylist':
     return field(default_factory=list) # noqa: F405
 
 # ################################################################################################################################
 
-def dict_field() -> 'callable_[anydict]': # type: ignore
+def dict_field() -> 'anydict':
     return field(default_factory=dict) # noqa: F405
 
 # ################################################################################################################################

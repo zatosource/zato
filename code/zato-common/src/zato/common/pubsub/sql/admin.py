@@ -22,6 +22,7 @@ from zato.common.pubsub.sql.pending import new_pending_update
 from zato.common.pubsub.sql.writes import Topic_Action_Delete, Topic_Action_Rename
 from zato.common.pubsub.sql.schema import delivery_table, message_table, publish_count_table, queue_count_table, \
     topic_count_table, topic_sub_table, trace_table
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -366,8 +367,9 @@ class SQLAdminAPI(SQLBrowseAPI):
         query = select(func.count(func.distinct(existing.c.publisher)))
 
         with self.engine.connect() as connection:
-            out = connection.execute(query).scalar()
+            count = connection.execute(query).scalar()
 
+        out = cast_('int', count)
         return out
 
 # ################################################################################################################################

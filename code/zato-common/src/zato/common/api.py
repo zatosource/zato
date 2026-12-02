@@ -22,10 +22,11 @@ from zato.common.defaults import http_plain_server_port
 
 if 0:
     from zato.common.documents.model import doclist
-    from zato.common.ext.imbox import Imbox
     from zato.common.typing_ import any_, iterator_, stranydict, strdictdict, strnone
+    from zato.server.connection.email.imap import Imbox, Microsoft365IMAPConnection
     doclist = doclist
     Imbox = Imbox
+    Microsoft365IMAPConnection = Microsoft365IMAPConnection
     iterator_ = iterator_
     stranydict = stranydict
     strnone = strnone
@@ -488,7 +489,7 @@ class Attrs(type):
     """ A container for class attributes that can be queried for an existence
     of an attribute using the .has class-method.
     """
-    attrs = NotGiven
+    attrs: 'any_' = NotGiven
 
     @classmethod
     def has(cls, attr:'any_') -> 'bool':
@@ -1132,12 +1133,12 @@ class ODOO:
 # ################################################################################################################################
 # ################################################################################################################################
 
-CONTENT_TYPE = Bunch(
+CONTENT_TYPE: 'Bunch' = Bunch(
     JSON = 'application/json',
     PLAIN_XML = 'application/xml',
     SOAP11 = 'text/xml; charset=UTF-8',
     SOAP12 = 'application/soap+xml; charset=utf-8',
-) # type: Bunch
+)
 
 class ContentType:
     FormURLEncoded = 'application/x-www-form-urlencoded'
@@ -1717,7 +1718,7 @@ class ODATA:
 
 # Each subtype is one full deployment of the OData implementation - the same client, screens and enmasse code
 # serve every subtype, differing only in what this configuration describes.
-ODATA_Subtype = {
+ODATA_Subtype: 'strdictdict' = {
     'odata': {
         'label': 'OData',
         'url_prefix': 'out-odata',
@@ -2071,14 +2072,14 @@ class SourceCodeInfo:
     __slots__ = 'source', 'source_html', 'len_source', 'path', 'hash', 'hash_method', 'server_name', 'line_number'
 
     def __init__(self):
-        self.source = b''       # type: bytes
-        self.source_html = ''   # type: str
-        self.len_source = 0     # type: int
-        self.path = None        # type: strnone
-        self.hash = None        # type: strnone
-        self.hash_method = None # type: strnone
-        self.server_name = None # type: strnone
-        self.line_number = 0    # type: int
+        self.source: 'bytes' = b''
+        self.source_html: 'str' = ''
+        self.len_source: 'int' = 0
+        self.path: 'strnone' = None
+        self.hash: 'strnone' = None
+        self.hash_method: 'strnone' = None
+        self.server_name: 'strnone' = None
+        self.line_number: 'int' = 0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -2138,7 +2139,7 @@ def _uid_as_str(uid:'any_') -> 'str':
 # ################################################################################################################################
 
 class IMAPMessage:
-    def __init__(self, uid:'str', conn:'Imbox', data:'any_') -> 'None':
+    def __init__(self, uid:'str', conn:'Imbox | Microsoft365IMAPConnection', data:'any_') -> 'None':
         self.uid = uid
         self.conn = conn
         self.data = data

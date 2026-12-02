@@ -22,15 +22,18 @@ from zato.common.audit_log.resubmit import get_resubmit_handler, load_event, Act
 from zato.common.hl7.resubmit import reprocess, resend, validate_payload, Reprocess_Destinations
 from zato.common.json_internal import dumps, loads
 from zato.common.test.zato_database import isolated_database_env
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anydict, anylist
     any_ = any_
     anydict = anydict
     anylist = anylist
+    Row = Row
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -103,6 +106,7 @@ def _seed_event(audit_log:'AuditLog', event_type:'str', object_name:'str', paylo
     out = audit_log.insert(source, event_type, object_name,
         cid='cid-original', msg_id='MSG000001', outcome=AuditOutcome.Error,
         status='Connection timeout', data=dumps({'payload': payload}))
+    out = cast_('int', out)
 
     return out
 
@@ -119,6 +123,8 @@ def _get_event_row(event_id:'int') -> 'anydict':
     with engine.connect() as connection:
         result = connection.execute(query)
         row = result.first()
+
+    row = cast_('Row', row)
 
     out = dict(row._mapping)
     return out
@@ -225,8 +231,10 @@ class TestResend:
         assert result.ack_status == 'AA'
         assert result.ack_outcome == AuditOutcome.OK
 
+        event_id = cast_('int', result.event_id)
+
         # .. the attempt is its own message-sent event linked to the original ..
-        row = _get_event_row(result.event_id)
+        row = _get_event_row(event_id)
 
         assert row['event_type'] == AuditEvent.Message_Sent
         assert row['object_name'] == _outconn_name
@@ -236,10 +244,10 @@ class TestResend:
         assert row['outcome'] == AuditOutcome.OK
         assert loads(row['data']) == {'payload': _adt_a01}
 
-        assert _get_parent_ids(result.event_id) == [original_id]
+        assert _get_parent_ids(event_id) == [original_id]
 
         # .. its attributes were extracted afresh, so the resend is searchable ..
-        attr_map = _get_attr_map(result.event_id)
+        attr_map = _get_attr_map(event_id)
 
         assert attr_map['msg_type'] == 'ADT^A01'
         assert attr_map['mrn'] == '445566'
@@ -268,12 +276,14 @@ class TestResend:
         # .. and the new event contains what the edit says now, not what the original said.
         assert result.control_id == 'MSG000099'
 
-        row = _get_event_row(result.event_id)
+        event_id = cast_('int', result.event_id)
+
+        row = _get_event_row(event_id)
 
         assert row['msg_id'] == 'MSG000099'
         assert loads(row['data']) == {'payload': _adt_a01_edited}
 
-        attr_map = _get_attr_map(result.event_id)
+        attr_map = _get_attr_map(event_id)
         assert attr_map['mrn'] == '999888'
 
 # ################################################################################################################################
@@ -360,8 +370,10 @@ class TestReprocess:
         assert result.control_id == 'MSG000001'
         assert result.service_name == _service_name
 
+        event_id = cast_('int', result.event_id)
+
         # The attempt is its own message-received event linked to the original.
-        row = _get_event_row(result.event_id)
+        row = _get_event_row(event_id)
 
         assert row['event_type'] == AuditEvent.Message_Received
         assert row['object_name'] == _channel_name
@@ -369,9 +381,9 @@ class TestReprocess:
         assert row['correl_id'] == 'cid-original'
         assert row['outcome'] == AuditOutcome.OK
 
-        assert _get_parent_ids(result.event_id) == [original_id]
+        assert _get_parent_ids(event_id) == [original_id]
 
-        attr_map = _get_attr_map(result.event_id)
+        attr_map = _get_attr_map(event_id)
         assert attr_map['mrn'] == '445566'
 
 # ################################################################################################################################
@@ -416,7 +428,9 @@ class TestReprocess:
         assert invoke.invoked == [(_service_name, _adt_a01_edited)]
         assert result.control_id == 'MSG000099'
 
-        attr_map = _get_attr_map(result.event_id)
+        event_id = cast_('int', result.event_id)
+
+        attr_map = _get_attr_map(event_id)
         assert attr_map['mrn'] == '999888'
 
 # ################################################################################################################################
@@ -431,8 +445,10 @@ class TestReprocess:
 
         assert result.destination_names == ['hl7.forward.ehr', 'rest.billing']
 
+        event_id = cast_('int', result.event_id)
+
         # The row says the message went to some of the channel's destinations rather than to all
-        attr_map = _get_attr_map(result.event_id)
+        attr_map = _get_attr_map(event_id)
         assert attr_map[Reprocess_Destinations] == 'hl7.forward.ehr, rest.billing'
 
 # ################################################################################################################################
@@ -446,7 +462,9 @@ class TestReprocess:
 
         assert result.destination_names == []
 
-        attr_map = _get_attr_map(result.event_id)
+        event_id = cast_('int', result.event_id)
+
+        attr_map = _get_attr_map(event_id)
         assert Reprocess_Destinations not in attr_map
 
 # ################################################################################################################################

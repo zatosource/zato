@@ -81,7 +81,7 @@ _TLS_Ready_Socket_Timeout = 2
 _Form_Fields = ('host', 'port', 'db', 'username')
 
 # State shared between the sequential tests of this module
-_shared_state = {} # type: dict
+_shared_state: 'dict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -223,7 +223,7 @@ class TestRedisLive:
         # Remember the original form values so the last test can restore them ..
         open_redis_screen(page, base_url)
 
-        original_values = {} # type: anydict
+        original_values: 'anydict' = {}
 
         for field in _Form_Fields:
             original_values[field] = page.input_value(redis_field_selector(field))

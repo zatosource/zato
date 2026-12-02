@@ -31,7 +31,12 @@ from connection_stubs import StubConfigManager
 # ################################################################################################################################
 
 if 0:
+    from zato.common.ext.bunch import Bunch
     from zato.common.typing_ import any_, anydict, anylist
+    from zato.server.base.parallel import ParallelServer
+
+    Bunch = Bunch
+    ParallelServer = ParallelServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -88,6 +93,18 @@ class _MockBunch(dict):
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _new_wrapper(config:'_MockBunch', server:'_MockServer') -> 'GatewayMCPWrapper':
+    """ Builds a GatewayMCPWrapper on the mock configuration and the mock server.
+    """
+    wrapper_config = cast_('Bunch', config)
+    parallel_server = cast_('ParallelServer', server)
+
+    out = GatewayMCPWrapper(wrapper_config, parallel_server)
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class GatewayMCPWrapperBuild(TestCase):
 
     def test_build_wrapper_creates_handler(self) -> 'None':
@@ -103,7 +120,7 @@ class GatewayMCPWrapperBuild(TestCase):
             'services': ['crm.get-customer'],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         self.assertIsNotNone(wrapper.handler)
@@ -120,7 +137,7 @@ class GatewayMCPWrapperBuild(TestCase):
             'name': 'empty-gateway',
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         self.assertIsNotNone(wrapper.handler)
@@ -137,7 +154,7 @@ class GatewayMCPWrapperBuild(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         self.assertIsNotNone(wrapper.handler)
@@ -158,7 +175,7 @@ class GatewayMCPWrapperBuild(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         self.assertIsNotNone(wrapper.handler)
@@ -186,7 +203,7 @@ class GatewayMCPWrapperInvoke(TestCase):
             'services': ['crm.get-customer'],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -316,7 +333,7 @@ def _make_endpoint(gateway_name:'str', wrapper:'GatewayMCPWrapper', is_authentic
     server = _MockEndpointServer()
     gateway_config = _MockBunch({'conn': wrapper})
     server.config_manager.gateway_mcp[gateway_name] = gateway_config
-    endpoint.server = server # ty: ignore[invalid-assignment]
+    endpoint.server = cast_('ParallelServer', server)
 
     out = endpoint
     return out
@@ -348,7 +365,7 @@ class MCPEndpointOriginValidation(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -376,7 +393,7 @@ class MCPEndpointOriginValidation(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -406,7 +423,7 @@ class MCPEndpointOriginValidation(TestCase):
             'allowed_origins': ['https://app.example.com'],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -444,7 +461,7 @@ class MCPEndpointNoHandler(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         # Simulate the gateway being deleted while a request is in flight ..
@@ -472,7 +489,7 @@ class MCPEndpointNoHandler(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
         wrapper.delete()
 
@@ -498,7 +515,7 @@ class MCPEndpointNoHandler(TestCase):
         })
 
         # The wrapper exists but build_wrapper was never called, so there is no handler ..
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
 
         # .. a request arriving now must get a clean 404 ..
         endpoint = _make_endpoint('unbuilt-gateway', wrapper)
@@ -522,7 +539,7 @@ class MCPEndpointNoHandler(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -561,7 +578,7 @@ class MCPEndpointServiceDispatch(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         request = {
@@ -595,7 +612,7 @@ class MCPEndpointServiceDispatch(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server) # ty: ignore[invalid-argument-type]
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         messages = [
@@ -653,7 +670,7 @@ class MCPEndpointWithoutCredentials(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server)
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         wrapper.handler = cast_('any_', _MockUntouchableHandler())
@@ -687,7 +704,7 @@ class MCPEndpointWithoutCredentials(TestCase):
             'services': [],
         })
 
-        wrapper = GatewayMCPWrapper(config, server)
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         assert wrapper.handler is not None
@@ -717,7 +734,7 @@ class MCPEndpointWithoutCredentials(TestCase):
             'is_audit_log_active': True,
         })
 
-        wrapper = GatewayMCPWrapper(config, server)
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         # The wrapper's cached audit log is this in-memory recorder
@@ -778,7 +795,7 @@ class MCPEndpointOAuthChallenge(TestCase):
             'url_path': '/mcp/billing',
         })
 
-        wrapper = GatewayMCPWrapper(config, server)
+        wrapper = _new_wrapper(config, server)
         wrapper.build_wrapper()
 
         audit_log = _MockAuditLog()

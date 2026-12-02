@@ -32,7 +32,9 @@ from live_environment.audit import new_database_engine
 # ################################################################################################################################
 
 if 0:
+    from zato.common.test.client import AdminClient
     from zato.common.typing_ import any_, anydict, anylist, strlist, strstrdict
+    AdminClient = AdminClient
     any_ = any_
     anydict = anydict
     anylist = anylist
@@ -320,7 +322,7 @@ class TestMLLPAudit:
 
 # ################################################################################################################################
 
-    def test_01_create_audited_channels(self, zato_client:'object', mllp_port:'int') -> 'None':
+    def test_01_create_audited_channels(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates the channels this module runs against - an audited default route
         with parsing on, an audited error route and an unaudited quiet route.
         """
@@ -531,7 +533,7 @@ class TestMLLPAudit:
 
     def test_06_outconn_writes_sent_and_ack_received(
         self,
-        zato_client:'object',
+        zato_client:'AdminClient',
         zato_server:'dict',
         mllp_port:'int',
         backend_port:'int',
@@ -610,7 +612,7 @@ class TestMLLPAudit:
 
 # ################################################################################################################################
 
-    def test_07_rest_channel_is_retagged_as_hl7(self, zato_client:'object', zato_server:'dict') -> 'None':
+    def test_07_rest_channel_is_retagged_as_hl7(self, zato_client:'AdminClient', zato_server:'dict') -> 'None':
         """ HL7 arriving over REST is re-tagged at the writer - the events land
         as the channel-side MLLP source with HL7 fields, not as rest-channel noise.
         """
@@ -670,7 +672,7 @@ class TestMLLPAudit:
 
     def test_08_fhir_outconn_writes_request_and_response(
         self,
-        zato_client:'object',
+        zato_client:'AdminClient',
         zato_server:'dict',
         ) -> 'None':
         """ A FHIR call through an audited outconn writes a request event
@@ -736,7 +738,7 @@ class TestMLLPAudit:
 
 # ################################################################################################################################
 
-    def test_09_cleanup(self, zato_client:'object', expected_server_records:'strlist') -> 'None':
+    def test_09_cleanup(self, zato_client:'AdminClient', expected_server_records:'strlist') -> 'None':
         """ Deletes everything this module created, so the other test modules
         start from the same clean slate as before.
         """

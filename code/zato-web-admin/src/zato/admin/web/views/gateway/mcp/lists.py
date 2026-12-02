@@ -93,7 +93,7 @@ def get_service_list(req:'any_') -> 'HttpResponse':
 
     # .. and return the JSON response.
     out = dumps(items)
-    return HttpResponse(out, content_type='application/json') # type: ignore
+    return HttpResponse(out, content_type='application/json')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -123,7 +123,7 @@ def get_security_list(req:'any_') -> 'HttpResponse':
             continue
 
         sec_type = item['sec_type']
-        sec_type_name = Sec_Def_Type_Name[sec_type] # type: ignore
+        sec_type_name = Sec_Def_Type_Name[sec_type]
         items.append({
             'id': item['id'],
             'name': name,
@@ -157,7 +157,7 @@ def get_security_list(req:'any_') -> 'HttpResponse':
 
     # .. and return the JSON response.
     out = dumps(items)
-    return HttpResponse(out, content_type='application/json') # type: ignore
+    return HttpResponse(out, content_type='application/json')
 
 # ################################################################################################################################
 # ################################################################################################################################

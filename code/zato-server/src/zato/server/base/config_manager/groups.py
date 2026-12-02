@@ -35,7 +35,7 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def _yield_security_groups_ctx_items(
-        self:'ConfigManager' # type: ignore
+        self:'ConfigManager'
     ) -> 'any_':
 
         for channel_item in self.config_store.http_soap:
@@ -45,7 +45,7 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def update_security_definition_in_groups(
-        self:'ConfigManager', # type: ignore
+        self:'ConfigManager',
         security_id:'int',
     ) -> 'None':
         """ Builds the security definition of the given id anew in the security groups of each channel,
@@ -66,16 +66,16 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_Groups_Edit(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
         logger_groups.info('on_config_event_Groups_Edit: msg=%s', msg)
 
 # ################################################################################################################################
 
     def on_config_event_Groups_Edit_Member_List(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
 
         logger_groups.info('on_config_event_Groups_Edit_Member_List: msg=%s', msg)
@@ -98,8 +98,8 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_Groups_Delete(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
 
         for security_groups_ctx in self._yield_security_groups_ctx_items():

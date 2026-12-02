@@ -102,6 +102,16 @@ class IOVisitor(ast.NodeVisitor):
         self.model_fields = {}
         self.handle_method_exists = False
 
+    def _reset_class_state(self) -> 'None':
+        """ Clears what was collected about the previous class before the next one is visited.
+        """
+        self.is_service = False
+        self.is_model = False
+        self.service_name = None
+        self.service_input = None
+        self.service_output = None
+        self.model_fields = {}
+
     def visit_ClassDef(self, node:'ast.ClassDef') -> 'None':
         """ Visit class definitions to identify services and models.
         """
@@ -111,12 +121,7 @@ class IOVisitor(ast.NodeVisitor):
         prev_model_fields = self.model_fields
 
         self.current_class = node.name
-        self.is_service = False
-        self.is_model = False
-        self.service_name = None
-        self.service_input = None
-        self.service_output = None
-        self.model_fields = {}
+        self._reset_class_state()
 
         # Check if the class inherits from Service, RESTAdapter, or WSXAdapter
         for base in node.bases:

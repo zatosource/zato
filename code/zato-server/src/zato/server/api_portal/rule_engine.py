@@ -13,6 +13,7 @@ import logging
 from zato.common.rule_engine.invocation import is_ruleset_allowed, Vocabulary_Key
 from zato.common.rule_engine.openapi import example_from_vocabulary, vocabulary_to_schema
 from zato.common.rule_engine.sql.document import deserialize_document
+from zato.common.typing_ import cast_
 from zato.server.rule_engine_api import get_backend
 
 # ################################################################################################################################
@@ -62,8 +63,11 @@ def _ruleset_operation(
     """ Builds the POST operation of one published ruleset, registering its request schema
     as a component along the way.
     """
-    # The live snapshot decides which vocabulary, if any, describes the inputs ..
-    live_version = backend.versions.get(definition.id, definition.live_version)
+    # A published ruleset always has a live version ..
+    version = cast_('int', definition.live_version)
+
+    # .. the live snapshot decides which vocabulary, if any, describes the inputs ..
+    live_version = backend.versions.get(definition.id, version)
     payload = deserialize_document(live_version.document)
     vocabulary_id = payload.get(Vocabulary_Key)
 

@@ -224,7 +224,7 @@ class TestOutgoingHL7MLLPWizard:
         receiver.start()
 
         # Collect console errors along the way ..
-        console_errors = [] # type: list
+        console_errors: 'list' = []
 
         def _on_console(msg:'any_') -> 'None':
             if msg.type == 'error':
@@ -233,7 +233,7 @@ class TestOutgoingHL7MLLPWizard:
         page.on('console', _on_console)
 
         # .. and server errors too.
-        server_errors = [] # type: list
+        server_errors: 'list' = []
 
         def _on_response(response:'any_') -> 'None':
             if response.status >= 500:
@@ -388,7 +388,7 @@ class TestOutgoingHL7MLLPWizard:
         receiver.stop()
 
         # No console or server errors along the way
-        real_errors = [] # type: list
+        real_errors: 'list' = []
 
         for error_text in console_errors:
             if 'favicon.ico' in error_text or 'Content-Security-Policy' in error_text:

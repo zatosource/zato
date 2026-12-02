@@ -27,6 +27,7 @@ from zato.common.destination.constants import DestinationOption, DestinationType
 from zato.common.destination.coordinator import deliver_hop, new_context, PlannedHop
 from zato.common.destination.model import DestinationEntry
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.connection.email.smtp import logger as smtp_logger
 from zato.server.destination.hook import build_transports
 
@@ -37,7 +38,9 @@ from smtp_stub import new_smtp_connection, smtp_audit_env, Connection_Name, Rais
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anydict, anylist
+
+    anydict = anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -143,10 +146,10 @@ def test_the_sent_attachments_are_stored_as_they_went_out() -> 'None':
         assert items[0]['filename'] == _pdf_name
         assert items[1]['filename'] == _txt_name
 
-        pdf_attachment = get_attachment(engine, items[0]['id'])
+        pdf_attachment = cast_('anydict', get_attachment(engine, items[0]['id']))
         assert pdf_attachment['content'] == _pdf_content
 
-        txt_attachment = get_attachment(engine, items[1]['id'])
+        txt_attachment = cast_('anydict', get_attachment(engine, items[1]['id']))
         assert txt_attachment['content'] == _txt_content
 
 # ################################################################################################################################

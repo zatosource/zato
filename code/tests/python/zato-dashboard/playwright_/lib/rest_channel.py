@@ -121,7 +121,7 @@ def get_row_cell_texts(row:'any_') -> 'list':
     """ Returns the stripped text of every cell in a row.
     """
 
-    out = [] # type: list
+    out: 'list' = []
 
     cells = row.query_selector_all('td')
     for cell in cells:
@@ -326,11 +326,11 @@ def create_channel(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'url_path': url_path,
         'service': service,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)
@@ -677,9 +677,9 @@ def create_mtls_definition(
     e.g. cert_path and key_path for outgoing connections or client_cert_fingerprint for channels.
     """
 
-    form_fields = {
+    form_fields: 'anydict' = {
         'name': name,
-    } # type: anydict
+    }
 
     if fields:
         form_fields.update(fields)
@@ -740,11 +740,11 @@ def create_spnego_definition(page:'Page', base_url:'str', name:'str', fields:'an
     details such as target_spn.
     """
 
-    form_fields = {
+    form_fields: 'anydict' = {
         'name': name,
         'principal': f'{name}@EXAMPLE.COM',
         'keytab_path': f'/opt/hot-deploy/krb5/{name}.keytab',
-    } # type: anydict
+    }
 
     if fields:
         form_fields.update(fields)

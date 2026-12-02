@@ -26,6 +26,7 @@ from zato.common.soap.mtom import build_mtom, parse_message, to_bytes_map
 from zato.common.soap.security.saml import add_assertion, new_assertion
 from zato.common.soap.security.wss import Mode
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.common.util.xml_.core import qname
 from zato.server.connection.http_soap.channel import logger as channel_logger, RequestDispatcher, RequestHandler, \
     SOAP_Max_Body_Size
@@ -556,7 +557,8 @@ class SetPayloadSOAPTestCase(unittest.TestCase):
 
         handler.set_payload(response, 'xml', URL_TYPE.SOAP, service_instance)
 
-        envelope = parse_envelope(response.payload)
+        payload = cast_('bytes', response.payload)
+        envelope = parse_envelope(payload)
         response_body = parse_body(envelope)
 
         self.assertEqual(response_body.submitSingleMessageResponse.status, 'Accepted')
@@ -584,7 +586,8 @@ class SetPayloadSOAPTestCase(unittest.TestCase):
 
                 handler.set_payload(response, 'xml', URL_TYPE.SOAP, service_instance)
 
-                envelope = parse_envelope(response.payload)
+                payload = cast_('bytes', response.payload)
+                envelope = parse_envelope(payload)
                 response_body = parse_body(envelope)
                 operation_response = response_body.submitSingleMessageResponse
 

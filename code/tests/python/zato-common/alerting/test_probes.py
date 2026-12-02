@@ -25,8 +25,13 @@ from zato.common.util.api import utcnow
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
     from datetime import datetime
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import anylist
+
+    rowseq = Sequence[Row]
+
     anylist = anylist
     datetime = datetime
 
@@ -45,7 +50,7 @@ _probes_logger_name = 'zato.common.alerting.probes'
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _load_events(source:'str') -> 'anylist':
+def _load_events(source:'str') -> 'rowseq':
     """ Returns every stored event of one source, oldest first.
     """
     engine = get_database_engine()

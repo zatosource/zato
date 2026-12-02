@@ -34,6 +34,7 @@ import pytest  # noqa: E402
 from zato.common.test import kill_server_process, rand_string  # noqa: E402
 from zato.common.test.conftest_base_pubsub import Expected_Record_Marker  # noqa: E402
 from zato.common.test.zato_database import create_test_database, drop_test_database  # noqa: E402
+from zato.common.typing_ import cast_  # noqa: E402
 from zato.common.util.config import get_config_object, update_config_file  # noqa: E402
 
 # Zato - test helpers
@@ -485,8 +486,8 @@ def zato_server(request:'any_') -> 'any_':
     server_directory = os.path.join(_temp_directory, 'server1')
     repo_location = os.path.join(server_directory, 'config', 'repo')
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
-    config['main']['bind'] = f'127.0.0.1:{port}' # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    config['main']['port'] = str(port)
+    config['main']['bind'] = f'127.0.0.1:{port}'
     update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     config_time = time.monotonic()
@@ -511,7 +512,7 @@ def zato_server(request:'any_') -> 'any_':
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
     if use_coverage:
-        server_env['COVERAGE_PROCESS_START'] = coveragerc_path # ty: ignore[invalid-argument-type]
+        server_env['COVERAGE_PROCESS_START'] = cast_('str', coveragerc_path)
 
     _server_process = subprocess.Popen(
         [_zato_bin, 'start', server_directory, '--fg'],

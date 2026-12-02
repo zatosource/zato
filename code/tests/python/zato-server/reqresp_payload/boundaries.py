@@ -52,14 +52,14 @@ _mllp_max_message_size = HL7.Default.max_msg_size
 # ################################################################################################################################
 
 def dispatch_service(
-    service_class, # type: any_
-    payload,       # type: any_
-    channel,       # type: str
-    data_format,   # type: str
-    transport=None,     # type: any_
-    request_ctx=None,  # type: stranydict | None
-    job_type='',        # type: str
-    **response_kwargs   # type: any_
+    service_class:'any_',
+    payload:'any_',
+    channel:'str',
+    data_format:'str',
+    transport:'any_' = None,
+    request_ctx:'stranydict | None' = None,
+    job_type:'str' = '',
+    **response_kwargs:'any_'
     ) -> 'tuple[any_, Service]':
     """ Runs one service through update_handle the way non-HTTP channels do it,
     returning what the channel's caller receives along with the service instance.

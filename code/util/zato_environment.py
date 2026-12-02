@@ -19,7 +19,7 @@ from subprocess import check_output, PIPE, Popen
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strlist, strnone # type: ignore
+    from zato.common.typing_ import any_, strlist, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -310,7 +310,7 @@ class EnvironmentManager:
 
         # Run the command ..
         try:
-            stdout = check_output(command) # type: bytes
+            stdout: 'bytes' = check_output(command)
         except Exception as e:
             stderr = e.args
             if log_stderr:
@@ -993,7 +993,7 @@ _path_created = {}
 # ################################################################################################################################
 # ################################################################################################################################
 
-def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
+def mkpath(name, mode=0o777, verbose=1, dry_run=0):
     """Create a directory and any missing ancestor directories.
 
     If the directory already exists (or if 'name' is the empty string, which
@@ -1047,7 +1047,7 @@ def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
             try:
                 os.mkdir(head, mode)
             except OSError as exc:
-                if not (exc.errno == errno.EEXIST and os.path.isdir(head)): # type: ignore
+                if not (exc.errno == errno.EEXIST and os.path.isdir(head)):
                     raise Exception("could not create '%s': %s" % (head, exc.args[-1]))
             created_dirs.append(head)
 
@@ -1057,8 +1057,8 @@ def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
-              preserve_symlinks=0, update=0, verbose=1, dry_run=0): # type: ignore
+def copy_tree(src, dst, preserve_mode=1, preserve_times=1,
+              preserve_symlinks=0, update=0, verbose=1, dry_run=0):
     """Copy an entire directory tree 'src' to a new location 'dst'.
 
     Both 'src' and 'dst' must be directory names.  If 'src' is not a
@@ -1090,7 +1090,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
             raise Exception("error listing files in '%s': %s" % (src, e.strerror))
 
     if not dry_run:
-        mkpath(dst, verbose=verbose) # type: ignore
+        mkpath(dst, verbose=verbose)
 
     outputs = []
 
@@ -1116,7 +1116,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
                           preserve_times, preserve_symlinks, update,
                           verbose=verbose, dry_run=dry_run))
         else:
-            copy_file(src_name, dst_name, preserve_mode, # type: ignore
+            copy_file(src_name, dst_name, preserve_mode,
                       preserve_times, update, verbose=verbose,
                       dry_run=dry_run)
             outputs.append(dst_name)
@@ -1126,7 +1126,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
+def _copy_file_contents(src, dst, buffer_size=16*1024):
     """Copy the file 'src' to 'dst'; both must be filenames.  Any error
     opening either file, reading from 'src', or writing to 'dst', raises
     DistutilsFileError.  Data is read/written in chunks of 'buffer_size'
@@ -1164,7 +1164,7 @@ def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
                 break
 
             try:
-                fdst.write(buf) # type: ignore
+                fdst.write(buf)
             except OSError as e:
                 raise Exception("could not write to '%s': %s" % (dst, e.strerror))
     finally:
@@ -1176,8 +1176,8 @@ def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def copy_file(src, dst, preserve_mode=1, preserve_times=1, update=0, # type: ignore
-              link=None, verbose=1, dry_run=0): # type: ignore
+def copy_file(src, dst, preserve_mode=1, preserve_times=1, update=0,
+              link=None, verbose=1, dry_run=0):
     """Copy a file 'src' to 'dst'.  If 'dst' is a directory, then 'src' is
     copied there with the same name; otherwise, it must be a filename.  (If
     the file exists, it will be ruthlessly clobbered.)  If 'preserve_mode'

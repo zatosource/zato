@@ -17,7 +17,11 @@ from zato.common.test import pubsub_db
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist
+    from typing import ClassVar
+    from zato.common.typing_ import any_, anylist, strlist
+
+    ClassVar = ClassVar
+    strlist = strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -105,6 +109,10 @@ class TestSecurityDeletePubSubCleanup:
     """ Verifies that deleting a security definition cleans up all pub/sub state (Gaps 18-25).
     """
 
+    # The subscription keys and the topics that the first test collects for the tests that follow it
+    _sub_keys_before: 'ClassVar[strlist]'
+    _topics_before: 'ClassVar[strlist]'
+
 # ################################################################################################################################
 
     def test_01_subscriptions_deleted_from_odb(self, zato_server:'any_') -> 'None':
@@ -118,8 +126,8 @@ class TestSecurityDeletePubSubCleanup:
         assert len(subs_before) >= 2, f'Expected at least 2 subscriptions before delete, got {len(subs_before)}'
 
         # .. collect sub_keys and topic info before delete for subsequent tests ..
-        self.__class__._sub_keys_before = _get_sub_keys_for_sec(admin, 'test.secdel.subscriber') # type: ignore[attr-defined]
-        self.__class__._topics_before = ['secdel.topic.alpha', 'secdel.topic.beta', 'secdel.topic.gamma'] # type: ignore[attr-defined]
+        self.__class__._sub_keys_before = _get_sub_keys_for_sec(admin, 'test.secdel.subscriber')
+        self.__class__._topics_before = ['secdel.topic.alpha', 'secdel.topic.beta', 'secdel.topic.gamma']
 
         # .. delete the security definition ..
         _delete_security_definition(admin)
@@ -135,8 +143,8 @@ class TestSecurityDeletePubSubCleanup:
         """ GAP 19: The pub/sub database subscription state is cleaned up
         for all subscriptions that belonged to the deleted security definition.
         """
-        sub_keys:'list[str]' = self.__class__._sub_keys_before # type: ignore[attr-defined]
-        topics:'list[str]' = self.__class__._topics_before # type: ignore[attr-defined]
+        sub_keys:'list[str]' = self.__class__._sub_keys_before
+        topics:'list[str]' = self.__class__._topics_before
 
         # .. verify no sub_key has remaining subscription rows ..
         for sub_key in sub_keys:
@@ -212,7 +220,7 @@ class TestSecurityDeletePubSubCleanup:
         """ GAPs 22+23: Push delivery config (_push_subs) is removed and delivery greenlets
         are stopped. Verified by confirming no pending messages accumulate after security delete.
         """
-        sub_keys:'list[str]' = self.__class__._sub_keys_before # type: ignore[attr-defined]
+        sub_keys:'list[str]' = self.__class__._sub_keys_before
 
         # .. verify no delivery rows remain for the old sub_keys ..
         for sub_key in sub_keys:
@@ -222,7 +230,7 @@ class TestSecurityDeletePubSubCleanup:
         # .. publish messages to the topics - they must not accumulate for deleted subs ..
         publisher = _get_publisher()
 
-        for topic_name in self.__class__._topics_before: # type: ignore[attr-defined]
+        for topic_name in self.__class__._topics_before:
             _ = publisher.publish(topic_name, 'no-subscriber-test-payload')
 
         time.sleep(_settle_time)

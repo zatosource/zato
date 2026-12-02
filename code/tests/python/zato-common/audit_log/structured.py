@@ -18,14 +18,17 @@ from zato.common.audit_log.api import event_attr_table, event_link_table, event_
 from zato.common.audit_log.common import event_data
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.body import register_body_resolver, resolve_body
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import anydict, anylist, intlist, strnone
 
     # Dummy assignments to satisfy type checkers
+    Row = Row
     anydict = anydict
     anylist = anylist
     intlist = intlist
@@ -58,6 +61,8 @@ def _get_event_row(event_id:'int') -> 'anydict':
     with engine.connect() as connection:
         result = connection.execute(query)
         row = result.first()
+
+    row = cast_('Row', row)
 
     out = dict(row._mapping)
     return out
@@ -182,6 +187,11 @@ def _run_cid_sequence_checks(audit_log:'AuditLog') -> 'None':
     other_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Request_Received, 'audit.test.sequence',
         cid='cid-sequence-b')
 
+    first_id = cast_('int', first_id)
+    second_id = cast_('int', second_id)
+    third_id = cast_('int', third_id)
+    other_id = cast_('int', other_id)
+
     assert _get_event_row(first_id)['cid_sequence'] == 1
     assert _get_event_row(second_id)['cid_sequence'] == 2
     assert _get_event_row(third_id)['cid_sequence'] == 3
@@ -197,6 +207,7 @@ def _run_classification_checks(audit_log:'AuditLog') -> 'None':
     # A timeout is transient - resubmitting as-is can work ..
     timeout_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.classify',
         cid='cid-classify-1', outcome=AuditOutcome.Error, status='Connection timeout after 30 seconds')
+    timeout_id = cast_('int', timeout_id)
 
     row = _get_event_row(timeout_id)
     assert row['classification'] == AuditClassification.Transient
@@ -204,6 +215,7 @@ def _run_classification_checks(audit_log:'AuditLog') -> 'None':
     # .. a validation failure is permanent - the message needs to change first ..
     validation_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.classify',
         cid='cid-classify-2', outcome=AuditOutcome.Error, application_outcome='Schema validation failed')
+    validation_id = cast_('int', validation_id)
 
     row = _get_event_row(validation_id)
     assert row['classification'] == AuditClassification.Permanent
@@ -213,6 +225,7 @@ def _run_classification_checks(audit_log:'AuditLog') -> 'None':
     explicit_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.classify',
         cid='cid-classify-3', outcome=AuditOutcome.Error, status='Connection timeout after 30 seconds',
         classification=AuditClassification.Operator_Fixable)
+    explicit_id = cast_('int', explicit_id)
 
     row = _get_event_row(explicit_id)
     assert row['classification'] == AuditClassification.Operator_Fixable
@@ -220,6 +233,7 @@ def _run_classification_checks(audit_log:'AuditLog') -> 'None':
     # .. and successful events are never classified.
     ok_id = audit_log.insert(AuditSource.REST_Outgoing, AuditEvent.Request_Sent, 'audit.test.classify',
         cid='cid-classify-4', outcome=AuditOutcome.OK, status='Connection timeout after 30 seconds')
+    ok_id = cast_('int', ok_id)
 
     row = _get_event_row(ok_id)
     assert row['classification'] == ''
@@ -247,6 +261,7 @@ def _run_body_checks(audit_log:'AuditLog') -> 'None':
             AuditBody.Response: '<the full response body>',
             AuditBody.Error: '<what the other side said when it failed>',
         })
+    event_id = cast_('int', event_id)
 
     # Each kind resolves to its own content ..
     body = resolve_body(engine, AuditSource.REST_Channel, event_id, AuditBody.Request)
@@ -262,6 +277,7 @@ def _run_body_checks(audit_log:'AuditLog') -> 'None':
     # .. an event with no bodies resolves to nothing ..
     empty_id = audit_log.insert(AuditSource.REST_Channel, AuditEvent.Request_Received, 'audit.test.bodies',
         cid='cid-bodies-2')
+    empty_id = cast_('int', empty_id)
 
     body = resolve_body(engine, AuditSource.REST_Channel, empty_id)
     assert body is None
@@ -302,10 +318,14 @@ def _run_lineage_checks(audit_log:'AuditLog') -> 'None':
     second_parent_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Message_Received, 'audit.test.lineage',
         cid='cid-lineage-parent-2')
 
+    first_parent_id = cast_('int', first_parent_id)
+    second_parent_id = cast_('int', second_parent_id)
+
     # One message aggregated out of two parents ..
     child_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Message_Sent, 'audit.test.lineage',
         cid='cid-lineage-child', parents=[first_parent_id, second_parent_id],
         parent_link_type=AuditLink.Aggregated_From)
+    child_id = cast_('int', child_id)
 
     links = _get_link_rows(child_id)
     assert links == [
@@ -316,6 +336,8 @@ def _run_lineage_checks(audit_log:'AuditLog') -> 'None':
     # .. and a resubmission linked to its original after both were written.
     resubmit_id = audit_log.insert(AuditSource.MLLP_Channel, AuditEvent.Message_Sent, 'audit.test.lineage',
         cid='cid-lineage-resubmit')
+    resubmit_id = cast_('int', resubmit_id)
+
     audit_log.add_links(resubmit_id, [child_id], AuditLink.Resubmit_Of)
 
     links = _get_link_rows(resubmit_id)

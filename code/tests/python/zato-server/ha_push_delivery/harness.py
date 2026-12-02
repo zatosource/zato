@@ -13,7 +13,7 @@ import subprocess
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Generator
+from typing import Generator, Sequence
 
 # SQLAlchemy
 from sqlalchemy import select
@@ -34,10 +34,14 @@ from zato.common.test.exactly_once.verify import count_deliveries, read_correl_i
 
 if 0:
     from ha_push_delivery.server import PushDeliveryServer
+    from sqlalchemy.engine import Row
     from zato.common.test.receiver import WebhookReceiver
-    from zato.common.typing_ import anydict, anylist, callable_, strlist, strnone, strstrdict, strtuple
+    from zato.common.typing_ import anydict, callable_, strlist, strnone, strstrdict, strtuple
+
+    Row = Row
 
 nonegen = Generator[None, None, None]
+rowseq  = Sequence['Row']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -330,7 +334,7 @@ def wait_until(check:'callable_', description:'str', timeout:'float'=ModuleCtx.W
 
 # ################################################################################################################################
 
-def get_audit_events(msg_id:'str', event_type:'str') -> 'anylist':
+def get_audit_events(msg_id:'str', event_type:'str') -> 'rowseq':
     """ Returns the events of one type that the audit log contains about one message.
     """
     engine = get_database_engine()

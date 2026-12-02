@@ -67,17 +67,17 @@ class PayloadCase:
 # ################################################################################################################################
 
 def make_case(
-    name,          # type: str
-    service_class, # type: any_
+    name:'str',
+    service_class:'any_',
     *,
-    request=None,       # type: any_
-    expected=None,      # type: any_
-    family=Family_Dict, # type: str
-    data_format=DATA_FORMAT.DICT, # type: str
-    is_model_shaped=False, # type: bool
-    as_bunch=False,        # type: bool
-    invoke_kwargs=None,    # type: anydictnone
-    verify=None            # type: callnone
+    request:'any_' = None,
+    expected:'any_' = None,
+    family:'str' = Family_Dict,
+    data_format:'str' = DATA_FORMAT.DICT,
+    is_model_shaped:'bool' = False,
+    as_bunch:'bool' = False,
+    invoke_kwargs:'anydictnone' = None,
+    verify:'callnone' = None
     ) -> 'PayloadCase':
     """ Builds one corpus case with all its fields filled in.
     """

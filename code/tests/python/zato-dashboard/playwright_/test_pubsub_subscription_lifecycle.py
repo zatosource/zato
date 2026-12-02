@@ -322,7 +322,7 @@ class TestPubSubSubscriptionLifecycle:
         open_subscription_edit(page, base_url, sec_name)
         set_edit_topic(page, topic_name, False)
 
-        alert_messages = [] # type: list
+        alert_messages: 'list' = []
 
         def handle_dialog(dialog:'any_') -> 'None':
             alert_messages.append(dialog.message)

@@ -80,7 +80,7 @@ action_to_template = {
     Action.CompareStats.value: 'zato/stats/user/browse.html',
 }
 
-default_action = Action.Index.value # type: str
+default_action: 'str' = Action.Index.value
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -27,7 +27,9 @@ from zato.server.service.internal.generic import connection as conn_module
 if 0:
     from zato.common.hl7.mllp.settings import RouteSettings
     from zato.common.typing_ import any_
+    from zato.hl7v2_rs import ToleranceConfig
     RouteSettings = RouteSettings
+    ToleranceConfig = ToleranceConfig
     any_ = any_
 
 # ################################################################################################################################
@@ -304,7 +306,8 @@ class TestRouteSettingsWiring(_WiringTestCase):
 
         wrapper._init_impl()
 
-        tolerance_config = self.get_only_route_settings().tolerance_config
+        route_settings = self.get_only_route_settings()
+        tolerance_config = cast_('ToleranceConfig', route_settings.tolerance_config)
 
         self.assertFalse(tolerance_config.normalize_obx2_value_type)
         self.assertTrue(tolerance_config.fix_off_by_one_field_index)

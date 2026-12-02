@@ -32,6 +32,7 @@ from zato.common.audit_log.file_transfer import Operation_Delete, Operation_Move
 from zato.common.file_transfer.api import Encoding, VerifyHow
 from zato.common.file_transfer.spool import Env_Spool_Directory
 from zato.common.test.file_transfer_harness.encoding_samples import sample_bytes
+from zato.common.typing_ import cast_
 from zato.server.connection.file_transfer_verify import FileTransferVerifyError
 
 # Test support
@@ -43,7 +44,9 @@ from sftp_stub import new_sftp_connection, Cid, ClientRecorder, Connection_Name,
 
 if 0:
     from zato.common.sftp import SFTPOutput
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anydict, anylist
+
+    anydict = anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -328,6 +331,7 @@ def test_the_flag_turned_on_stores_the_bytes(tmp_path:'os.PathLike') -> 'None':
         assert items[0]['is_content_kept'] is True
 
         stored = get_attachment(engine, items[0]['id'])
+        stored = cast_('anydict', stored)
         assert stored['content'] == _local_content
 
 # ################################################################################################################################
@@ -372,6 +376,7 @@ def test_a_read_to_spool_writes_the_file_and_one_event(tmp_path:'os.PathLike', m
         items = list_attachments(engine, event['id'])
 
         stored = get_attachment(engine, items[0]['id'])
+        stored = cast_('anydict', stored)
         assert stored['content'] == data
 
 # ################################################################################################################################

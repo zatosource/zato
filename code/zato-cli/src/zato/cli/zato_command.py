@@ -58,10 +58,10 @@ class CommandStore:
 
     def load_start_parser(
         self,
-        parser=None,         # type: ArgumentParser | None
-        base_parser=None,    # type: ArgumentParser | None
-        subs=None,           # type: any_
-        formatter_class=None # type: callnone
+        parser:'ArgumentParser | None' = None,
+        base_parser:'ArgumentParser | None' = None,
+        subs:'any_' = None,
+        formatter_class:'callnone' = None
     ) -> 'ArgumentParser':
 
         # Zato
@@ -460,8 +460,7 @@ command_store = CommandStore()
 
 # ################################################################################################################################
 
-def pre_process_sys_argv(sys_argv):
-    # type: (list) -> None
+def pre_process_sys_argv(sys_argv:'list') -> 'None':
 
     # stdlib
     import sys

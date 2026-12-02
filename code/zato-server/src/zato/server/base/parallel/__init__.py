@@ -124,7 +124,7 @@ if 0:
     ServerCryptoManager = ServerCryptoManager
     ServiceStore = ServiceStore
     URLData = URLData
-    IOProcessor = IOProcessor # type: ignore
+    IOProcessor = IOProcessor
     StartupCallableTool = StartupCallableTool
     WorkerRuntime = WorkerRuntime
 
@@ -481,7 +481,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         # Local variables
         path_patterns = path_patterns or HotDeploy.Default_Patterns
-        path_patterns = path_patterns if isinstance(path_patterns, list) else [path_patterns] # type: ignore
+        path_patterns = path_patterns if isinstance(path_patterns, list) else [path_patterns]
 
         # We have hot-deployment configuration to process ..
         if paths:
@@ -491,10 +491,10 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             logger.info(msg)
 
             # .. support multiple entries ..
-            paths = make_list_from_string_list(paths, ':') # type: ignore
+            path_list = make_list_from_string_list(paths, ':')
 
             # .. add  the actual configuration ..
-            for path in paths:
+            for path in path_list:
 
                 # .. make sure the path is actually given on input, e.g. it is not None or '' ..
                 if not path:
@@ -865,7 +865,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         self.set_up_api_key_config()
 
         # .. deploys services ..
-        locally_deployed = self._after_init_common(server) # type: ignore
+        locally_deployed = self._after_init_common(server)
 
         # .. the config manager with its connectors, the hot-deployment directories and the config dispatcher ..
         self._start_config_manager()
@@ -988,7 +988,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         # Reads in all configuration from ODB
         self.config_manager = ConfigManager(self.config, self)
-        self.set_up_config(server) # type: ignore
+        self.set_up_config(server)
 
 # ################################################################################################################################
 
@@ -2239,6 +2239,9 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
             for pattern_str, _access_type, username, sec_name in permissions:
 
+                # Publish/subscribe identifies its clients by the username of their security definitions.
+                username = cast_('str', username)
+
                 if username not in client_permissions:
                     client_permissions[username] = []
                     username_to_sec_name[username] = sec_name
@@ -2277,6 +2280,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             ).all()
 
             for sub_key, username, sec_name in subscriptions:
+                username = cast_('str', username)
                 _ = self.pubsub_subscriptions.register_user(username, sec_name, sub_key)
 
 # ################################################################################################################################
@@ -2315,7 +2319,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
             logger.debug('Config reloading')
 
         # .. actually set up the configuration ..
-        self.set_up_config(self) # type: ignore
+        self.set_up_config(self)
 
         # .. the AMQP connectors are built anew below, so the ones running now stop first,
         # or their consumers would keep reading from the queues alongside the new ones ..
@@ -2919,10 +2923,10 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         if isinstance(data, bytes):
             data = data.decode('utf8')
 
-        if data and data.startswith((_prefix, _marker)): # type: ignore
-            return self.decrypt_no_prefix(data.replace(_prefix, '', 1)) # type: ignore
+        if data and data.startswith((_prefix, _marker)):
+            return self.decrypt_no_prefix(data.replace(_prefix, '', 1))
         else:
-            return data # Already decrypted, return as is # type: ignore
+            return data # Already decrypted, return as is
 
 # ################################################################################################################################
 
@@ -3006,7 +3010,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         return self.config_manager.basic_auth_get_by_id(*args, **kwargs)
 
     def api_config_manager_reconnect_generic(self, *args:'any_', **kwargs:'any_') -> 'any_':
-        return self.config_manager.reconnect_generic(*args, **kwargs) # type: ignore
+        return self.config_manager.reconnect_generic(*args, **kwargs)
 
 # ################################################################################################################################
 

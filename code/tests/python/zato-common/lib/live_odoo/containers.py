@@ -79,7 +79,7 @@ def _check_login(port:'int', db_name:'str') -> 'bool':
     """ One login with the default credentials.
     """
     connection = odoolib.get_connection(
-        hostname='localhost', protocol='jsonrpc', port=port, # type: ignore
+        hostname='localhost', protocol='jsonrpc', port=port,
         database=db_name, login=ModuleCtx.Login, password=ModuleCtx.Password)
 
     connection.check_login()

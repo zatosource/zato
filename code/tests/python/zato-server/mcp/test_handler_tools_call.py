@@ -18,6 +18,7 @@ from zato.common.api import MCP
 from zato.common.json_internal import dumps
 from zato.common.test import _test_identity, _test_public_name
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config
 from zato.server.connection.mcp.handler import MCPHandler, _error_invalid_params, _error_method_not_found, \
@@ -31,7 +32,11 @@ from zato.server.connection.mcp.validate import _message_not_an_object
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, anylistnone, callable_, strnone
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, anylistnone, callnone, strnone
+    from zato.server.connection.mcp.registry import ToolRegistry
+
+    callnone = callnone
+    ToolRegistry = ToolRegistry
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -107,9 +112,9 @@ def _invoke_raises(service_name:'str', payload:'anydict') -> 'None':
 # ################################################################################################################################
 
 def _make_handler(
-    registry:'any_'=None,
-    invoke_func:'callable_'=None,
-    invoke_timeout:'int'=MCP.Default_Invoke_Timeout,
+    registry:'_MockToolRegistry | None' = None,
+    invoke_func:'callnone' = None,
+    invoke_timeout:'int' = MCP.Default_Invoke_Timeout,
     ) -> 'MCPHandler':
     """ Creates an MCPHandler with defaults for tests.
     """
@@ -126,7 +131,9 @@ def _make_handler(
     safeguard_config = build_safeguard_config({})
     token_cap_config = build_token_cap_config({})
 
-    out = MCPHandler(registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []), # ty: ignore[invalid-argument-type]
+    tool_registry = cast_('ToolRegistry', registry)
+
+    out = MCPHandler(tool_registry, invoke_func, session_manager, safeguard_config, token_cap_config, False, SkillPrompts('', []),
         _test_public_name, invoke_timeout=invoke_timeout)
     return out
 

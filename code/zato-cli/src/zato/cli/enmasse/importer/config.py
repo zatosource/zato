@@ -187,7 +187,7 @@ class ConfigSync:
                 raise ValueError(f'Key `{key}` is now called `{new_key}`')
 
         # Convert the raw YAML into a structured representation
-        result = {}
+        result: 'stranydict' = {}
 
         # Process each object type from the YAML
         for key, items in config.items():

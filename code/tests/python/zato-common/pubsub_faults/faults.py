@@ -112,7 +112,7 @@ class Fault:
 
     # The shortest time that the fault lasts once applied, in seconds, for a fault whose subject takes this long
     # to occur, such as the detection of a connection that the network stopped answering.
-    min_duration = 0
+    min_duration: 'float' = 0
 
 # ################################################################################################################################
 

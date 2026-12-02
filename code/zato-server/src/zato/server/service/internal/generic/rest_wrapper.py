@@ -28,7 +28,7 @@ if 0:
 
 def _replace_suffix_from_dict_name(data:'stranydict', wrapper_type:'str') -> 'str':
     _prefix = wrapper_type + '.'
-    _name = data['name'] # type: str
+    _name: 'str' = data['name']
     _name = _name.replace(_prefix, '', 1)
     return _name
 
@@ -52,7 +52,7 @@ class GetList(Service):
 
         # Filter by this wrapper type from input
         if isinstance(self.request.raw, dict):
-            wrapper_type = self.request.raw.get('wrapper_type', '') # type: str
+            wrapper_type: 'str' = self.request.raw.get('wrapper_type', '')
 
         # This response has all the REST connections possible ..
         response = self.invoke(service_name, {

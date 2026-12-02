@@ -81,7 +81,7 @@ def claim_own_pending(redis_conn:'Redis', stream:'str', group_name:'str', consum
             break
 
         # .. each batch is claimed with no minimum idle time, which returns the fields of its entries ..
-        msg_ids = [item['message_id'] for item in pending]
+        msg_ids: 'anylist' = [item['message_id'] for item in pending]
         claimed = redis_conn.xclaim(stream, group_name, consumer_name, min_idle_time=0, message_ids=msg_ids)
         out.extend(claimed)
 

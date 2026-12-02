@@ -42,10 +42,11 @@ from zato.server.demo_file_transfer.layout import Feeder_Name as _file_transfer_
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strbooldict, stranydict, strlist, strset
+    from zato.common.typing_ import any_, anylist, strbooldict, stranydict, strlist, strset
     from zato.server.base.parallel import ParallelServer
 
     any_ = any_
+    anylist = anylist
     ParallelServer = ParallelServer
     strbooldict = strbooldict
     stranydict = stranydict
@@ -685,7 +686,7 @@ def get_demo_config_details(server:'ParallelServer') -> 'stranydict':
 
     for set_name in Set_Names:
 
-        groups = []
+        groups: 'anylist' = []
 
         for manifest_group in _manifests[set_name]:
 

@@ -112,7 +112,7 @@ def get_row_cell_texts(row:'any_') -> 'list':
     """ Returns the stripped text of every cell in a row.
     """
 
-    out = [] # type: list
+    out: 'list' = []
 
     cells = row.query_selector_all('td')
     for cell in cells:
@@ -127,7 +127,7 @@ def get_row_hidden_cell_texts(row:'any_') -> 'list':
     """ Returns the stripped text content of every cell in a row, including the hidden ones.
     """
 
-    out = [] # type: list
+    out: 'list' = []
 
     cells = row.query_selector_all('td')
     for cell in cells:
@@ -200,10 +200,10 @@ def create_outconn(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'host': host,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)

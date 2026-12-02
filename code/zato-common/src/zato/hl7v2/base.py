@@ -12,11 +12,11 @@ from __future__ import annotations
 import json
 
 from enum import Enum
-from typing import Generic, NamedTuple, TypeVar, overload
+from typing import cast as cast_, Generic, NamedTuple, TypeVar, overload
 
 # Zato
 from zato.hl7v2.registry import register_component, register_field, register_segment, resolve_component, resolve_field
-from zato.hl7v2_rs import serialize as _rust_serialize  # ty: ignore[missing-module-member]
+from zato.hl7v2_rs import serialize as _rust_serialize
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -27,8 +27,8 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-_datatype_classes:'strtypedict' = {}
-_segment_classes:'strtypedict'  = {}
+_datatype_classes:'strdatatypedict' = {}
+_segment_classes:'strsegmentdict'   = {}
 
 # Deferred reference to zato_hl7v2.v2_9 module, populated on first use
 # to avoid circular imports (v2_9 imports from base, base cannot import v2_9 at module level).
@@ -48,15 +48,16 @@ _default_encoding_characters = '^~\\&'
 # ################################################################################################################################
 
 #  Type aliases following the zato.common.typing_ naming convention
-any_          = 'Any'
-intnone       = 'Optional[int]'
-strnone       = 'Optional[str]'
-strtypedict   = dict[str, type]
-stranydict    = dict[str, 'Any']
-intstrdict    = dict[int, str]
-strlist       = list[str]
-strlistlist   = list[list[str]]
-anylist       = list['Any']
+any_            = 'Any'
+intnone         = 'Optional[int]'
+strnone         = 'Optional[str]'
+strdatatypedict = dict[str, type['HL7DataType']]
+strsegmentdict  = dict[str, type['HL7Segment']]
+stranydict      = dict[str, 'Any']
+intstrdict      = dict[int, str]
+strlist         = list[str]
+strlistlist     = list[list[str]]
+anylist         = list['Any']
 
 T = TypeVar('T')
 
@@ -408,7 +409,8 @@ class HL7Field(Generic[T]):
     def __set_name__(self, owner:'type', name:'str') -> 'None':
         self.attr_name = name
         if hasattr(owner, '_segment_id'):
-            register_field(owner._segment_id, name, self.position, self.datatype)
+            segment_id = cast_('str', owner._segment_id)
+            register_field(segment_id, name, self.position, self.datatype)
 
 # ################################################################################################################################
 
@@ -515,7 +517,7 @@ class HL7Field(Generic[T]):
         # .. or build a full data type instance with all components ..
         datatype_class = _datatype_classes.get(self.datatype)
         if datatype_class is not None:
-            datatype_instance = datatype_class.__new__(datatype_class)  # type: ignore[call-overload]
+            datatype_instance = datatype_class.__new__(datatype_class)
             datatype_instance._raw_components = components
 
             # .. wiring up the parent references so the descriptor protocol
@@ -617,7 +619,7 @@ class HL7SegmentAttr(Generic[T]):
 
             for item in raw_segments:
                 if item.segment_id == self.segment_id:
-                    segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
+                    segment = segment_class.__new__(segment_class)
                     segment._raw_segment = item
                     segment._parent_message = instance
                     out.append(segment)
@@ -628,7 +630,7 @@ class HL7SegmentAttr(Generic[T]):
 
         for item in raw_segments:
             if item.segment_id == self.segment_id:
-                segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
+                segment = segment_class.__new__(segment_class)
                 segment._raw_segment = item
                 segment._parent_message = instance
                 cache[self.attr_name] = segment
@@ -1268,7 +1270,7 @@ class HL7Group:
                 if hasattr(item, 'segment_id'):
                     segment_class = _segment_classes.get(item.segment_id)
                     if segment_class:
-                        segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
+                        segment = segment_class.__new__(segment_class)
                         segment._raw_segment = item
                         segments.append(segment.to_dict(include_empty=include_empty))
 
@@ -1626,7 +1628,7 @@ def _resolve_segment(message:'HL7Message', segment_reference:'str') -> 'any_':
         if item.segment_id == segment_reference_upper:
             segment_class = _segment_classes.get(segment_reference_upper)
             if segment_class:
-                segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
+                segment = segment_class.__new__(segment_class)
                 segment._raw_segment = item
                 segment._parent_message = message
 

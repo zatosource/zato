@@ -26,9 +26,13 @@ from zato.common.audit_log.common import event_data
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
     from datetime import datetime
-    from sqlalchemy.engine import Engine
+    from sqlalchemy.engine import Engine, Row
     from zato.common.typing_ import anylist, dictlist, stranydict
+
+    rowseq = Sequence[Row]
+
     anylist = anylist
     datetime = datetime
     dictlist = dictlist
@@ -73,7 +77,7 @@ def window_start(fact:'stranydict', now:'datetime') -> 'datetime':
 
 # ################################################################################################################################
 
-def rows_from(result:'anylist') -> 'dictlist':
+def rows_from(result:'rowseq') -> 'dictlist':
     """ The rows of a query as evidence rows.
     """
 

@@ -258,16 +258,16 @@ class SFTPInfo:
     __slots__ = 'type', 'name', 'owner', 'group', 'size', 'permissions', 'permissions_oct', 'last_modified'
 
     def __init__(self) -> 'None':
-        self.type = '' # type: str
-        self.name = '' # type: str
+        self.type: 'str' = ''
+        self.name: 'str' = ''
 
-        self.size = 0 # type: int
+        self.size: 'int' = 0
 
-        self.owner = '' # type: str
-        self.group = '' # type: str
+        self.owner: 'str' = ''
+        self.group: 'str' = ''
 
-        self.permissions = 0      # type: int
-        self.permissions_oct = '' # type: str
+        self.permissions: 'int' = 0
+        self.permissions_oct: 'str' = ''
 
         self.last_modified:'any_' = None
 

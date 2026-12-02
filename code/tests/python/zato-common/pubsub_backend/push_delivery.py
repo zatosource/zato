@@ -18,6 +18,7 @@ from zato.common.api import DATA_FORMAT, PubSub
 from zato.common.pubsub.sql.backend import SQLPubSubBackend
 from zato.common.test.audit_log_ import new_test_audit_log
 from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
 from zato.server.base.parallel.delivery import logger as delivery_logger, PushDelivery
 from zato.server.base.parallel.delivery_message import logger as delivery_message_logger
 
@@ -26,6 +27,9 @@ from zato.server.base.parallel.delivery_message import logger as delivery_messag
 
 if 0:
     from zato.common.typing_ import any_, anydict, anylist, callable_
+    from zato.server.base.parallel import ParallelServer
+
+    ParallelServer = ParallelServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -146,7 +150,8 @@ def run_push_delivery_scenario() -> 'None':
 
     backend = SQLPubSubBackend(audit_log=new_test_audit_log())
     server = _StubServer()
-    delivery = PushDelivery(server, backend) # type: ignore[arg-type]
+    parallel_server = cast_('ParallelServer', server)
+    delivery = PushDelivery(parallel_server, backend)
 
     # The delivery is stopped however the scenario ends - a failure before its own stop would otherwise leave
     # a greenlet behind that keeps claiming from a database the process has since moved away from.

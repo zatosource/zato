@@ -19,6 +19,7 @@ from zato.common.pubsub.sql.counts import postgresql_function, register_triggers
 from zato.common.pubsub.sql.schema import metadata
 from zato.common.test.pubsub_database import get_suite_modes, pubsub_db_env, PubSubDBMode, start_pubsub_database, \
     stop_pubsub_database
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -139,7 +140,8 @@ def test_postgresql_schema(pubsub_database:'PubSubDatabase') -> 'None':
 
             index_names:'strlist' = []
             for index in inspector.get_indexes(table_name):
-                index_names.append(index['name'])
+                name = cast_('str', index['name'])
+                index_names.append(name)
 
             assert index_name in index_names, (table_name, index_names)
 

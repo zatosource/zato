@@ -406,13 +406,13 @@ def schedule_name_exists(req:'any_') -> 'HttpResponse':
 # ################################################################################################################################
 
 def _wizard_response(
-    req,           # type: any_
-    transfer_type, # type: str
-    conn_id,       # type: str
-    name_slug,     # type: str
-    form,          # type: CreateForm
-    is_edit,       # type: bool
-    schedule_id,   # type: str
+    req:'any_',
+    transfer_type:'str',
+    conn_id:'str',
+    name_slug:'str',
+    form:'CreateForm',
+    is_edit:'bool',
+    schedule_id:'str',
     ) -> 'TemplateResponse':
     """ Renders the schedule wizard - the same template serves both the create and the edit flow.
     """

@@ -512,8 +512,11 @@ def install() -> 'None':
     dbapi_class._in_transaction = property(in_transaction)
 
     # .. and so do the module-level functions that read the socket and convert placeholders.
-    core._read = _read
-    legacy.convert_paramstyle = _convert_paramstyle
+    core_module:'any_' = core
+    legacy_module:'any_' = legacy
+
+    core_module._read = _read
+    legacy_module.convert_paramstyle = _convert_paramstyle
 
 # ################################################################################################################################
 # ################################################################################################################################

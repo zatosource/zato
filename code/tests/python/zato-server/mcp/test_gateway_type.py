@@ -11,6 +11,7 @@ from unittest import TestCase
 
 # Zato
 from zato.common.api import GENERIC as COMMON_GENERIC
+from zato.common.typing_ import cast_
 from zato.server.service.internal.generic import connection as conn_module
 from zato.common.util.gateway import on_mcp_gateway_create_edit
 
@@ -18,7 +19,12 @@ from zato.common.util.gateway import on_mcp_gateway_create_edit
 # ################################################################################################################################
 
 if 0:
+    from zato.common.ext.bunch import Bunch
     from zato.common.typing_ import any_
+    from zato.server.service.internal import AdminService
+
+    AdminService = AdminService
+    Bunch = Bunch
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -71,7 +77,7 @@ class InstanceHookDispatch(TestCase):
         def _mock_delete(service:'any_', session:'any_', gateway_name:'str') -> 'None':
             calls.append((service, session, gateway_name))
 
-        conn_module.on_mcp_gateway_delete = _mock_delete
+        conn_module.on_mcp_gateway_delete = cast_('any_', _mock_delete)
 
         class _MockInstance:
             type_ = 'channel-kafka'
@@ -80,8 +86,11 @@ class InstanceHookDispatch(TestCase):
         class _MockAttrs:
             _meta_session = None
 
+        service = cast_('AdminService', None)
+        hook_input = cast_('Bunch', {})
+
         try:
-            conn_module.instance_hook(None, {}, _MockInstance(), _MockAttrs())
+            conn_module.instance_hook(service, hook_input, _MockInstance(), _MockAttrs())
         finally:
             conn_module.on_mcp_gateway_delete = original
 
@@ -110,10 +119,13 @@ class InstanceHookDispatch(TestCase):
         def _mock_delete(service:'any_', session:'any_', gateway_name:'str') -> 'None':
             calls.append((service, session, gateway_name))
 
-        conn_module.on_mcp_gateway_delete = _mock_delete
+        conn_module.on_mcp_gateway_delete = cast_('any_', _mock_delete)
+
+        service = cast_('AdminService', None)
+        hook_input = cast_('Bunch', {})
 
         try:
-            conn_module.instance_hook(None, {}, _MockInstance(), _MockAttrs())
+            conn_module.instance_hook(service, hook_input, _MockInstance(), _MockAttrs())
         finally:
             conn_module.on_mcp_gateway_delete = original
 

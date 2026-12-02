@@ -120,7 +120,7 @@ def _run_command(page:'Page', command:'str') -> 'anydict':
     assert status_class is not None, 'The status line must always have a class'
 
     # .. and text_content is what reads a pane whose tab is not the active one.
-    out = {
+    out: 'anydict' = {
         'status_code': response.status,
         'stdout': page.text_content('#file-shell-stdout'),
         'stderr': page.text_content('#file-shell-stderr'),
@@ -129,7 +129,7 @@ def _run_command(page:'Page', command:'str') -> 'anydict':
         'is_ok': _Status_Ok_Class in status_class,
         'timing': page.text_content('#file-shell-timing'),
         'active_tab': page.get_attribute('.file-shell-card .dashboard-tab-active', 'data-tab'),
-    } # type: anydict
+    }
 
     return out
 
@@ -217,7 +217,7 @@ class TestOutgoingSFTPCommandShell:
         remote_dir = sftp_shell['remote_dir']
 
         # Prepare three files before the page is even opened ..
-        file_names = [] # type: list
+        file_names: 'list' = []
 
         for index in range(3):
             file_name = f'listed-{index}-{CryptoManager.generate_hex_string(32)}.txt'
@@ -401,8 +401,8 @@ class TestOutgoingSFTPCommandShell:
         page = sftp_shell['page']
         remote_dir = sftp_shell['remote_dir']
 
-        console_errors = [] # type: list
-        server_errors = [] # type: list
+        console_errors: 'list' = []
+        server_errors: 'list' = []
 
         def _on_console(msg:'any_') -> 'None':
             if msg.type == 'error':
@@ -424,7 +424,7 @@ class TestOutgoingSFTPCommandShell:
         page.click('#file-shell-clear')
 
         # .. filter the console noise every dashboard page makes ..
-        real_errors = [] # type: list
+        real_errors: 'list' = []
 
         for error_text in console_errors:
             is_noise = False

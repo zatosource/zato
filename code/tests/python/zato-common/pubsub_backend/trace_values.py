@@ -24,7 +24,10 @@ from zato.common.test.audit_log_ import new_test_audit_log
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist, strlist
+    from collections.abc import Sequence
+    from zato.common.typing_ import any_, strlist
+
+    anyseq = Sequence[any_]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -93,7 +96,7 @@ def _get_message_row(topic_name:'str', msg_id:'str') -> 'any_':
 
 # ################################################################################################################################
 
-def _get_released_payload_ids() -> 'anylist':
+def _get_released_payload_ids() -> 'anyseq':
     """ Returns the payloads listed for the cleanup sweep, in the order they were released.
     """
     engine = get_database_engine()

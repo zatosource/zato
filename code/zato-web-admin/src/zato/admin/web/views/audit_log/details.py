@@ -28,6 +28,7 @@ from zato.common.audit_log.body import resolve_body
 from zato.common.audit_log.config_audit import record_view_event
 from zato.common.audit_log.export.state import ModuleCtx as ExportCtx, start_audit_export, stop_audit_export
 from zato.common.crypto.api import CryptoManager
+from zato.common.typing_ import cast_
 from zato.common.util.api import new_cid
 from zato.common.version import get_version
 
@@ -35,10 +36,13 @@ from zato.common.version import get_version
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist
+    from datetime import datetime
+    from zato.common.typing_ import any_, anydict, anylist, anytuple
     any_ = any_
     anydict = anydict
     anylist = anylist
+    anytuple = anytuple
+    datetime = datetime
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -169,7 +173,9 @@ def details(req:'any_') -> 'HttpResponse':
     # The sources in _source_render_by_event_id resolve against the database the same way.
     else:
         if source == AuditSource.Config:
-            parsed = render_view_record(engine, data, event_time)
+
+            # A source is known only for an event that was found, and such an event always has its time
+            parsed = render_view_record(engine, data, cast_('datetime', event_time))
         elif event_renderer := _source_render_by_event_id.get(source):
             parsed = event_renderer(engine, event_id, kind)
         elif renderer := _source_parse.get(source):
@@ -247,7 +253,8 @@ def attachment_download(req:'any_') -> 'HttpResponse':
     with engine.connect() as connection:
         owner_row = connection.execute(owner_query).fetchone()
 
-    source, object_name = owner_row
+    # An attachment always belongs to an event
+    source, object_name = cast_('anytuple', owner_row)
     _record_content_view(req, attachment['event_id'], source, object_name)
 
     # The stored filename goes through the character map first

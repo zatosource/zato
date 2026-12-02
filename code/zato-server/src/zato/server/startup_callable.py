@@ -29,11 +29,10 @@ logger = getLogger('zato')
 class PhaseCtx:
     """ Describes a particular phase of a server startup process.
     """
-    def __init__(self, phase, args, kwargs):
-        # type: (str, list, dict)
+    def __init__(self, phase:'str', args:'list', kwargs:'dict'):
         self.phase = phase
-        self.args = args or [] # type: list
-        self.kwargs = kwargs or {} # type: dict
+        self.args: 'list' = args or []
+        self.kwargs: 'dict' = kwargs or {}
 
 # ################################################################################################################################
 
@@ -42,9 +41,9 @@ class StartupCallableTool:
     """
     def __init__(self, server_config):
         # type: (Bunch)
-        self._callable_names = server_config.misc.startup_callable # type: list
-        self._callable_names = self._callable_names if isinstance(self._callable_names, list) else \
-            [self._callable_names] # type: list
+        self._callable_names: 'list' = server_config.misc.startup_callable
+        self._callable_names: 'list' = self._callable_names if isinstance(self._callable_names, list) else \
+            [self._callable_names]
         self.callable_list = []
 
         self.init()
@@ -64,8 +63,7 @@ class StartupCallableTool:
                 except Exception as e:
                     logger.warning('Could not import startup callable `%s`, e:`%s`', item, e)
 
-    def invoke(self, phase, args=None, kwargs=None):
-        # type: (PhaseCtx, list, dict)
+    def invoke(self, phase:'str', args:'list' = None, kwargs:'dict' = None):
         ctx = PhaseCtx(phase, args, kwargs)
         for callable_object in self.callable_list:
             try:

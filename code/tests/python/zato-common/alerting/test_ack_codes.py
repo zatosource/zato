@@ -22,6 +22,7 @@ from zato.common.alerting.seed.rules_mllp import mllp_channel_rules
 from zato.common.audit_log.api import AuditSource
 from zato.common.rule_engine.loading import load_documents
 from zato.common.rule_engine.parser import parse_data_details
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -49,7 +50,7 @@ def _load_rule(name:'str') -> 'Rule':
 
     loaded = load_documents(documents)
 
-    out = loaded.manager[f'{_ruleset_name}_{name}']
+    out = cast_('Rule', loaded.manager[f'{_ruleset_name}_{name}'])
     return out
 
 # ################################################################################################################################

@@ -17,7 +17,7 @@ from logging import getLogger
 # gevent
 import gevent
 from gevent.event import AsyncResult
-from gevent.socket import socket
+from gevent._socket3 import socket
 
 # Zato
 from zato.common.typing_ import cast_

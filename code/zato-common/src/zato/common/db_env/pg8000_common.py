@@ -63,7 +63,7 @@ def deferred_replies(connection:'Connection') -> 'noneiter':
     An error of such a statement is raised by that later read. The row count of a statement that returns no rows
     is not known within the block.
     """
-    dbapi_connection = connection.connection.dbapi_connection
+    dbapi_connection: 'any_' = connection.connection.dbapi_connection
     defers_replies = dbapi_connection._zato_defers_replies
     dbapi_connection._zato_defers_replies = True
 

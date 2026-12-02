@@ -460,7 +460,8 @@ def start_server_process(
 
     # .. stream server stdout in a background thread ..
     def _stream_server_output() -> 'None':
-        stdout = state.server_process.stdout # type: ignore[union-attr]
+        server_process = cast_('subprocess.Popen[bytes]', state.server_process)
+        stdout = server_process.stdout
         readline = stdout.readline # ty: ignore[missing-union-attribute]
 
         # Whether the current line belongs to a dump of the stacks
@@ -892,7 +893,8 @@ def create_zato_server_fixture(
             state.pubsub_database = None
 
     # .. attach state to the fixture function so conftest files can reference it ..
-    zato_server._state = state # type: ignore[attr-defined]
+    fixture_function = cast_('any_', zato_server)
+    fixture_function._state = state
 
     return zato_server
 

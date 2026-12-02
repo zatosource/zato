@@ -11,8 +11,19 @@ import socket
 
 # Zato
 from zato.common.hl7.mllp.codec import frame_encode
+from zato.common.typing_ import cast_
 
 from mllp_live_util import end_sequence, sample_adt_a01, start_sequence, start_server, stop_server
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from subprocess import Popen
+    from zato.common.typing_ import textio_
+
+    Popen = Popen
+    textio_ = textio_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,13 +44,14 @@ def _send_and_recv_on_socket(raw_socket:'socket.socket', message_bytes:'bytes') 
 
 # ################################################################################################################################
 
-def _count_echo_lines(process:'object') -> 'int':
+def _count_echo_lines(process:'Popen') -> 'int':
     """ Stops the server and counts all ECHO: lines from its stdout.
     Must be called exactly once per test, as it terminates the process.
     """
-    stop_server(process) # type: ignore[arg-type]
+    stop_server(process)
 
-    remaining_output = process.stdout.read() # type: ignore[union-attr]
+    stdout = cast_('textio_', process.stdout)
+    remaining_output = stdout.read()
 
     count = 0
 

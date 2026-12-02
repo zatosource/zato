@@ -9,17 +9,20 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import sys
+from socket import IPPROTO_TCP, TCP_NODELAY
 from socketserver import BaseServer
 
 # gevent
-from gevent import socket
 from gevent.pywsgi import WSGIServer
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from gevent._socket3 import socket as gevent_socket
     from zato.common.typing_ import any_
+
+    gevent_socket = gevent_socket
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -52,8 +55,8 @@ class NoDelayWSGIServer(WSGIServer):
     the acknowledgement of the headers, which the client delays by up to 40 ms, so each request on a connection
     takes at least that long.
     """
-    def handle(self, sock:'socket.socket', address:'any_') -> 'None':
-        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    def handle(self, sock:'gevent_socket', address:'any_') -> 'None':
+        sock.setsockopt(IPPROTO_TCP, TCP_NODELAY, 1)
         super().handle(sock, address)
 
 # ################################################################################################################################

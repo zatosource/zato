@@ -191,9 +191,9 @@ class DeploymentInfo:
     __slots__ = 'to_process', 'total_services', 'total_size', 'total_size_human'
 
     def __init__(self):
-        self.to_process = []       # type: anylist
-        self.total_size = 0        # type: int
-        self.total_size_human = '' # type: str
+        self.to_process: 'anylist' = []
+        self.total_size: 'int' = 0
+        self.total_size_human: 'str' = ''
 
 # ################################################################################################################################
 
@@ -263,21 +263,21 @@ class ServiceStore:
     def __init__(
         self,
         *,
-        services,   # type: strdictdict
-        odb,        # type: ODBManager
-        server,     # type: ParallelServer
-        is_testing, # type: bool
+        services:'strdictdict',
+        odb:'ODBManager',
+        server:'ParallelServer',
+        is_testing:'bool',
     ) -> 'None':
         self.services = services
         self.odb = odb
         self.server = server
         self.is_testing = is_testing
         self.max_batch_size = 0
-        self.models = {}            # type: stranydict
-        self.id_to_impl_name = {}   # type: intstrdict
-        self.impl_name_to_id = {}   # type: strintdict
-        self.name_to_impl_name = {} # type: stranydict
-        self.deployment_info = {}   # type: stranydict
+        self.models: 'stranydict' = {}
+        self.id_to_impl_name: 'intstrdict' = {}
+        self.impl_name_to_id: 'strintdict' = {}
+        self.name_to_impl_name: 'stranydict' = {}
+        self.deployment_info: 'stranydict' = {}
         self.update_lock = RLock()
         self.class_lines = ClassLines()
         self.needs_post_deploy_attr = 'needs_post_deploy'
@@ -294,7 +294,7 @@ class ServiceStore:
     def edit_service_data(self, config:'stranydict') -> 'None':
 
         # Udpate the ConfigDict object
-        config_dict = self.server.config.service[config['name']] # type: ConfigDict
+        config_dict: 'ConfigDict' = self.server.config.service[config['name']]
         config_dict['config'].update(config)
 
 # ################################################################################################################################
@@ -308,8 +308,8 @@ class ServiceStore:
 
     def _delete_service_data(self, name:'str', delete_from_odb:'bool'=False) -> 'None':
         try:
-            impl_name = self.name_to_impl_name[name]     # type: str
-            service_id = self.impl_name_to_id[impl_name] # type: int
+            impl_name: 'str' = self.name_to_impl_name[name]
+            service_id: 'int' = self.impl_name_to_id[impl_name]
             del self.id_to_impl_name[service_id]
             del self.impl_name_to_id[impl_name]
             del self.name_to_impl_name[name]
@@ -446,8 +446,8 @@ class ServiceStore:
     def set_up_class_attributes(self, class_:'type[Service]', service_store:'ServiceStore') -> 'None':
 
         # Local aliases
-        _Class_IO = None # type: ignore
-        _Class_IO = _Class_IO # type: ignore
+        _Class_IO = None
+        _Class_IO = _Class_IO
 
         # Set up enforcement of what other services a given service can invoke
         try:
@@ -552,9 +552,9 @@ class ServiceStore:
             if has_input_data_class or has_output_data_class:
                 IOClass = DataClassIO
             else:
-                IOClass = IOProcessor # type: ignore
+                IOClass = IOProcessor
 
-            _ = IOClass.attach_io(service_store.server, class_) # type: ignore
+            _ = IOClass.attach_io(service_store.server, class_)
 
         # May be None during unit-tests - not every test provides it.
         if service_store:
@@ -607,8 +607,8 @@ class ServiceStore:
         """
         with self.update_lock:
             service_id = self.get_service_id_by_name(service_name)
-            service_info = self.get_service_info_by_id(service_id) # type: stranydict
-            class_ = service_info['service_class'] # type: Service
+            service_info: 'stranydict' = self.get_service_info_by_id(service_id)
+            class_: 'Service' = service_info['service_class']
             return getattr(class_, 'has_io', False)
 
 # ################################################################################################################################
@@ -715,9 +715,9 @@ class ServiceStore:
 
     def import_internal_services(
         self,
-        items,         # type: stroriter
-        base_dir,      # type: str
-        sync_internal, # type: bool
+        items:'stroriter',
+        base_dir:'str',
+        sync_internal:'bool',
     ) -> 'anylist':
         """ Imports and optionally caches locally internal services.
         """
@@ -725,11 +725,11 @@ class ServiceStore:
         sql_services = {}
 
         for item in self.odb.get_sql_internal_service_list():
-            sql_services[item.impl_name] = { # type: ignore
-                'id': item.id,               # type: ignore
-                'impl_name': item.impl_name, # type: ignore
-                'is_active': item.is_active, # type: ignore
-                'slow_threshold': item.slow_threshold, # type: ignore
+            sql_services[item.impl_name] = {
+                'id': item.id,
+                'impl_name': item.impl_name,
+                'is_active': item.is_active,
+                'slow_threshold': item.slow_threshold,
             }
 
         service_info = []
@@ -737,7 +737,8 @@ class ServiceStore:
         logger.info('{} internal services (%s)'.format(self.action_internal_doing), self.server.name)
         info = self.import_services_from_anywhere(items, base_dir, is_internal=True)
 
-        for service in info.to_process: # type: InRAMService
+        service: 'InRAMService'
+        for service in info.to_process:
 
             class_ = service.service_class
             impl_name = service.impl_name
@@ -765,7 +766,8 @@ class ServiceStore:
         if self.is_testing:
             services = {}
 
-            for in_ram_service in to_process: # type: InRAMService
+            in_ram_service: 'InRAMService'
+            for in_ram_service in to_process:
                 service_info = {}
                 service_info['id'] = randint(0, 1000000)
                 services[in_ram_service.name] = service_info
@@ -785,7 +787,8 @@ class ServiceStore:
                     _ = session.close()
 
         with self.update_lock:
-            for item in to_process: # type: InRAMService
+            item: 'InRAMService'
+            for item in to_process:
 
                 service_dict = services[item.name]
                 service_id = service_dict['id']
@@ -816,9 +819,9 @@ class ServiceStore:
 
     def _store_services_in_odb(
         self,
-        session,       # type: any_
-        batch_indexes, # type: anylist
-        to_process     # type: anylist
+        session:'any_',
+        batch_indexes:'anylist',
+        to_process:'anylist'
     ) -> 'bool':
         """ Looks up all Service objects in ODB and if any of our local ones is not in the databaset yet, it is added.
         """
@@ -834,7 +837,8 @@ class ServiceStore:
             to_add = []
             batch_services = to_process[start_idx:end_idx]
 
-            for service in batch_services: # type: InRAMService
+            service: 'InRAMService'
+            for service in batch_services:
 
                 # No such Service object in ODB so we need to store it
                 if service.name not in services:
@@ -848,11 +852,12 @@ class ServiceStore:
                 self.odb.add_services(session, elems)
 
                 # Now that we have them, we can look up their IDs ..
-                service_id_list = self.odb.get_service_id_list(session,
-                    [elem['name'] for elem in elems]) # type: anydict
+                service_id_list: 'anydict' = self.odb.get_service_id_list(session,
+                    [elem['name'] for elem in elems])
 
                 # .. and add them for later use.
-                for item in service_id_list: # type: dict
+                item: 'dict'
+                for item in service_id_list:
                     self.impl_name_to_id[item.impl_name] = item.id
 
                 any_added = True
@@ -880,9 +885,9 @@ class ServiceStore:
 
     def _store_deployed_services_in_odb(
         self,
-        session,       # type: any_
-        batch_indexes, # type: anylist
-        to_process,    # type: anylist
+        session:'any_',
+        batch_indexes:'anylist',
+        to_process:'anylist',
     ) -> 'None':
         """ Looks up all Service objects in ODB, checks if any is not deployed locally and deploys it if it is not.
         """
@@ -915,7 +920,8 @@ class ServiceStore:
             # InRAMService objects to process in this iteration
             batch_services = to_process[start_idx:end_idx]
 
-            for service in batch_services: # type: InRAMService
+            service: 'InRAMService'
+            for service in batch_services:
 
                 # Ignore service we have already processed
                 if service.name in already_visited:
@@ -1008,9 +1014,9 @@ class ServiceStore:
 
     def import_services_from_anywhere(
         self,
-        items,             # type: stroriter
-        base_dir,          # type: str
-        is_internal=False, # type: bool
+        items:'stroriter',
+        base_dir:'str',
+        is_internal:'bool' = False,
     ) -> 'DeploymentInfo':
         """ Imports services from any of the supported sources.
         """
@@ -1117,7 +1123,7 @@ class ServiceStore:
         # Done with everything, we can commit it now, assuming we are not in a unittest
         finally:
             if session:
-                session.commit() # type: ignore
+                session.commit()
 
         # Done deploying, we can return
         return info
@@ -1137,8 +1143,8 @@ class ServiceStore:
 
         # .. and now we know for which services to create ConfigDict objects.
 
-        query = self.odb.get_service_list_with_include(
-            session, deployed_service_name_list, True) # type: anylist
+        query: 'anylist' = self.odb.get_service_list_with_include(
+            session, deployed_service_name_list, True)
 
         service_list = ConfigDict.from_query('service_list_after_import', query, decrypt_func=self.server.decrypt)
         self.server.config.service.update(service_list._impl)
@@ -1166,10 +1172,10 @@ class ServiceStore:
 
     def import_objects_from_file(
         self,
-        file_name,   # type: str
-        is_internal, # type: bool
-        base_dir,    # type: str
-        visit_func   # type: callable_
+        file_name:'str',
+        is_internal:'bool',
+        base_dir:'str',
+        visit_func:'callable_'
     ) -> 'anylist':
         """ Imports all the services or models from the path to a file.
         """
@@ -1207,9 +1213,9 @@ class ServiceStore:
 
     def import_models_from_file(
         self,
-        file_name,   # type: str
-        is_internal, # type: bool
-        base_dir,    # type: str
+        file_name:'str',
+        is_internal:'bool',
+        base_dir:'str',
     ) -> 'modelinfolist':
         """ Imports all the models from the path to a file.
         """
@@ -1346,7 +1352,7 @@ class ServiceStore:
         """
         source_info = SourceCodeInfo()
         try:
-            file_name = mod.__file__ or ''
+            file_name = mod.__file__
             if file_name[-1] in('c', 'o'):
                 file_name = file_name[:-1]
 
@@ -1372,10 +1378,10 @@ class ServiceStore:
 
     def _visit_class_for_model(
         self,
-        _ignored_mod,         # type: module_
-        class_,               # type: any_
-        fs_location,          # type: str
-        _ignored_is_internal  # type: any_
+        _ignored_mod:'module_',
+        class_:'any_',
+        fs_location:'str',
+        _ignored_is_internal:'any_'
     ) -> 'ModelInfo':
 
         # Reusable
@@ -1397,10 +1403,10 @@ class ServiceStore:
 
     def _visit_class_for_service(
         self,
-        mod,    # type: module_
-        class_, # type: type[Service]
-        fs_location, # type: str
-        is_internal  # type: bool
+        mod:'module_',
+        class_:'type[Service]',
+        fs_location:'str',
+        is_internal:'bool'
     ) -> 'InRAMService':
 
         # Populate the value of the module's name that this class is in
@@ -1484,12 +1490,12 @@ class ServiceStore:
 
     def _visit_module_for_objects(
         self,
-        mod,         # type: module_
-        is_internal, # type: bool
-        fs_location, # type: str
-        should_deploy_func, # type: callable_
-        visit_class_func,   # type: callable_
-        needs_before_add_to_store_result # type: bool
+        mod:'module_',
+        is_internal:'bool',
+        fs_location:'str',
+        should_deploy_func:'callable_',
+        visit_class_func:'callable_',
+        needs_before_add_to_store_result:'bool'
     ) -> 'anylist':
         """ Imports services or models from a module object.
         """

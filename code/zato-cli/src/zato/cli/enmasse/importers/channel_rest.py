@@ -64,7 +64,7 @@ class ChannelImporter:
 
         query = session.query(HTTPSOAP).\
             filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
-            filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP) # type: ignore
+            filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP)
         channels = to_json(query, return_as_dict=True)
         logger.info('Processing %d REST channels', len(channels))
 

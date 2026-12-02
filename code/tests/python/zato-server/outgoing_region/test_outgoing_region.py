@@ -33,12 +33,14 @@ from zato_ipc_core.zato_ipc_core import SharedRegion
 if 0:
     from pathlib import Path
     from zato.common.typing_ import anydict, anylist, generator_, list_, stranydict, strlist
+    from zato.server.base.parallel import ParallelServer
     from zato.server.base.parallel.delivery import PushDelivery
     from zato.server.control.client import ControlClient
 
     anydict = anydict
     anylist = anylist
     ControlClient = ControlClient
+    ParallelServer = ParallelServer
     Path = Path
     PushDelivery = PushDelivery
     stranydict = stranydict
@@ -131,7 +133,7 @@ def _new_config_manager(delivery:'FakeDelivery') -> 'OutgoingQueues':
     server = SimpleNamespace(pubsub_push_delivery=delivery)
 
     out = OutgoingQueues.__new__(OutgoingQueues)
-    out.server = server # type: ignore[assignment]
+    out.server = cast_('ParallelServer', server)
     out.init_outgoing_dlqs = lambda: None
     out.init_outgoing_queues()
 

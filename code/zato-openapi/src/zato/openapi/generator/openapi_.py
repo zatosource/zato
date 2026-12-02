@@ -528,13 +528,15 @@ class OpenAPIGenerator:
                 if deprecation_successor:
                     description_parts.append(f'Use `{deprecation_successor}` instead.')
 
+            ok_response:'anydict' = {
+                'description': 'Successful response'
+            }
+
             operation:'anydict' = {
                 'operationId': operation_ids[http_method, path],
                 'tags': [tag],
                 'responses': {
-                    '200': {
-                        'description': 'Successful response'
-                    },
+                    '200': ok_response,
                     '400': {
                         'description': 'Bad Request'
                     },
@@ -599,7 +601,7 @@ class OpenAPIGenerator:
 
             # Responses are JSON unless the endpoint is reached only by requests that accept a media type of its own ..
             if response_media_type := service.get('response_media_type'):
-                operation['responses']['200']['content'] = {response_media_type: {}}
+                ok_response['content'] = {response_media_type: {}}
             else:
                 response_media_type = _default_media_type
 
@@ -614,7 +616,7 @@ class OpenAPIGenerator:
                     if response_example:
                         response_content['example'] = response_example
 
-                    operation['responses']['200']['content'] = {
+                    ok_response['content'] = {
                         response_media_type: response_content
                     }
                 except TypeConversionError as e:

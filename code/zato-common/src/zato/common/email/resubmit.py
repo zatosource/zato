@@ -74,6 +74,14 @@ def load_attachments(event_id:'int') -> 'anylist':
 
         attachment = get_attachment(engine, item['id'])
 
+        # The attachment was listed a moment ago, so a row that is gone now stops the resend
+        if attachment is None:
+            filename = item['filename']
+            message = (
+                f'Audit event `{event_id}` no longer has attachment `{filename}`, '
+                f'so the message cannot be resubmitted')
+            raise ResubmitException(message)
+
         out.append({
             'name': attachment['filename'],
             'content_type': attachment['content_type'],

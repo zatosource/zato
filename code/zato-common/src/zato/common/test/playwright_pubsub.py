@@ -114,7 +114,7 @@ def submit_create_form(page:'Page', timeout:'int'=10000) -> 'None':
     """
 
     # Alert messages the page may show, e.g. client-side validation errors that block the submission
-    alert_messages = [] # type: list
+    alert_messages: 'list' = []
 
     def handle_dialog(dialog:'any_') -> 'None':
         alert_messages.append(dialog.message)
@@ -498,7 +498,7 @@ def filter_console_noise(errors:'list', noise_patterns:'list') -> 'list':
     """ Filters a list of error strings, removing those matching known noise patterns.
     """
 
-    out = [] # type: list
+    out: 'list' = []
 
     for error_text in errors:
         is_noise = False
@@ -532,7 +532,7 @@ def setup_alert_handler(page:'Page') -> 'list':
     Returns the list that messages will be appended to.
     """
 
-    alert_messages = [] # type: list
+    alert_messages: 'list' = []
 
     def handle_dialog(dialog:'any_') -> 'None':
         alert_messages.append(dialog.message)

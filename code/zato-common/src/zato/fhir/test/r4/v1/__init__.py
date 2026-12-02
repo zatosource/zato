@@ -18,7 +18,7 @@ from zato.fhir.test.r4._scenarios import Scenario_Names, Scenario_Classes
 # ################################################################################################################################
 
 _data_dir = Path(__file__).parent / 'data'
-_cache = {} # type: dict
+_cache: 'dict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,15 +56,15 @@ def _load_scenario_instance(scenario_name:'str', filepath:'Path') -> 'object':
 # ################################################################################################################################
 
 def _load_all() -> 'tuple[dict, dict]':
-    scenarios = {} # type: dict[str, list]
-    resources = {} # type: dict[str, list]
+    scenarios: 'dict[str, list]' = {}
+    resources: 'dict[str, list]' = {}
 
     for name in Scenario_Names:
         sdir = _data_dir / name
         if not sdir.exists():
             continue
 
-        instances = [] # type: list
+        instances: 'list' = []
         for fp in sorted(sdir.glob('*.json')):
             inst = _load_scenario_instance(name, fp)
             instances.append(inst)

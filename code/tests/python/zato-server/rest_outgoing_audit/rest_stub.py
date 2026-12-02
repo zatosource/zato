@@ -18,6 +18,7 @@ from http.client import BAD_REQUEST
 from zato.common.api import URL_TYPE
 from zato.common.soap.common import SOAPVersion
 from zato.common.test.zato_database import zato_database_engine
+from zato.common.typing_ import cast_
 from zato.server.connection.http_soap.outgoing import HTTPSOAPWrapper
 
 # ################################################################################################################################
@@ -25,8 +26,11 @@ from zato.server.connection.http_soap.outgoing import HTTPSOAPWrapper
 
 if 0:
     from collections.abc import Iterator
+    from zato.server.base.parallel import ParallelServer
 
     envgen = Iterator[None]
+
+    ParallelServer = ParallelServer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -106,6 +110,7 @@ def _new_wrapper(transport:'str', is_audit_log_active:'bool', url_path:'str'=Add
     }
 
     server = _ServerStub()
+    server = cast_('ParallelServer', server)
 
     out = HTTPSOAPWrapper(server, config)
 

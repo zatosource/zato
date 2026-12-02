@@ -70,10 +70,10 @@ def create_declarative_soap_outconn(
     open_create_dialog(page)
 
     # .. fill the base tabs ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
         'host': host,
-    } # type: anydict
+    }
     form_data.update(base_options)
 
     if 'security' not in form_data:

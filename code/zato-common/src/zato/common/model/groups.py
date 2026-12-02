@@ -19,14 +19,14 @@ if 0:
 class GroupObject:
     def __init__(self):
         self._config_attrs = []
-        self.id = ''               # type: str
-        self.is_active = True      # type: bool
-        self.type = ''             # type: str
-        self.name = ''             # type: str
-        self.name_slug = ''        # type: str
-        self.is_active = False     # type: bool
-        self.members = []          # type: strlist
-        self.quota_tier = ''       # type: str
+        self.id: 'str' = ''
+        self.is_active: 'bool' = True
+        self.type: 'str' = ''
+        self.name: 'str' = ''
+        self.name_slug: 'str' = ''
+        self.is_active: 'bool' = False
+        self.members: 'strlist' = []
+        self.quota_tier: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

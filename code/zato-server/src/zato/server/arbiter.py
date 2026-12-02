@@ -177,7 +177,7 @@ class Arbiter:
         gevent.reinit()
 
         loop = gevent.get_hub().loop
-        loop.reset_sigchld() # type: ignore
+        loop.reset_sigchld()
         loop.install_sigchld()
 
 # ################################################################################################################################

@@ -68,7 +68,7 @@ def get_api_list() -> 'list_[GoogleAPIDescription]':
             desc.version = api_version
             desc.title_full = '{} ({})'.format(desc.title, desc.version)
 
-            api_version_entry = version_cache.setdefault(desc.name, []) # type: list
+            api_version_entry: 'list' = version_cache.setdefault(desc.name, [])
             api_version_entry.append(desc)
 
             out.append(desc)

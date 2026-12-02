@@ -35,13 +35,14 @@ from zato.common.util.api import utcnow
 
 if 0:
     from sqlalchemy.engine import Engine
-    from sqlalchemy.sql.dml import Insert
+    from sqlalchemy.sql.dml import Insert, Update
     from sqlalchemy.sql.selectable import Select
     from zato.common.typing_ import any_, strlist, strtuple
 
     Engine = Engine
     Insert = Insert
     Select = Select
+    Update = Update
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -117,7 +118,7 @@ def _new_cte_write(insert:'Insert', name:'str') -> 'Select[any_]':
 
     return out
 
-def _execute_and_roll_back(engine:'Engine', statement:'Insert | Select[any_]') -> 'None':
+def _execute_and_roll_back(engine:'Engine', statement:'Insert | Select[any_] | Update') -> 'None':
     """ Executes a statement in a transaction that is rolled back, so that the statement leaves no rows behind.
     """
     with engine.connect() as connection:

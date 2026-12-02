@@ -39,6 +39,7 @@ import pytest  # noqa: E402
 from zato.common.crypto.api import CryptoManager  # noqa: E402
 from zato.common.test import kill_server_process  # noqa: E402
 from zato.common.test.zato_database import create_test_database, drop_test_database  # noqa: E402
+from zato.common.typing_ import cast_  # noqa: E402
 from zato.common.util.config import get_config_object, update_config_file  # noqa: E402
 
 # Test support
@@ -51,7 +52,9 @@ from live_config import Basic_Password, build_config_yaml, Client_Secret, Invoke
 
 if 0:
     from collections.abc import Iterator
-    from zato.common.typing_ import any_, strstrdict
+    from zato.common.typing_ import any_, iobytes_, strstrdict
+
+    iobytes_ = iobytes_
 
     endpointgen = Iterator[TestEndpoint]
 
@@ -196,8 +199,8 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     repo_location = os.path.join(server_directory, 'config', 'repo')
 
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
-    config['main']['bind'] = f'127.0.0.1:{port}' # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    config['main']['port'] = str(port)
+    config['main']['bind'] = f'127.0.0.1:{port}'
     update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     # .. the invocation service deploys from pickup during boot ..
@@ -222,7 +225,7 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     server_log_file = open(server_log_path, 'w')
 
     def _stream_server_output() -> 'None':
-        stdout = _state.server_process.stdout
+        stdout = cast_('iobytes_', _state.server_process.stdout)
         for line in iter(stdout.readline, b''):
             text = line.decode('utf8', errors='replace').rstrip()
             _ = server_log_file.write(text + '\n')

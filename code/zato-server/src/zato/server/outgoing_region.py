@@ -24,7 +24,7 @@ from logging import getLogger
 from gevent import spawn
 from gevent.event import Event
 from gevent.lock import RLock
-from gevent.socket import wait_read
+from gevent._hub_primitives import wait_read
 
 # Zato
 from zato.common.typing_ import cast_

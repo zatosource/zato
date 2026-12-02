@@ -25,7 +25,7 @@ from zato.common.destination.audit import record_hop
 from zato.common.destination.constants import Default_Retry_Count, Default_Retry_Sleep_Seconds, DeliveryMode, \
     Respond_From_Service
 from zato.common.destination.payload import resolve_payload
-from zato.common.typing_ import list_field
+from zato.common.typing_ import cast_, list_field
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -63,13 +63,13 @@ class DeliveryTransports:
     # a HopSendResult saying what the connection answered with and whether that answer was
     # a refusal. Only a delivery that got no answer at all raises. The cid ties the rows the
     # connection itself writes to the hop rows the coordinator writes.
-    send: 'callable_' = None
+    send: 'callable_' = cast_('callable_', None)
 
     # sleep(seconds) - waits between two attempts at the same destination.
-    sleep: 'callable_' = None
+    sleep: 'callable_' = cast_('callable_', None)
 
     # spawn(function, *args) - runs the deliveries the caller does not wait for.
-    spawn: 'callable_' = None
+    spawn: 'callable_' = cast_('callable_', None)
 
 # ################################################################################################################################
 

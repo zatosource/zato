@@ -62,7 +62,7 @@ class OutgoingRESTImporter:
 
         query = session.query(HTTPSOAP).\
             filter(HTTPSOAP.connection==CONNECTION.OUTGOING).\
-            filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP) # type: ignore
+            filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP)
         connections = to_json(query, return_as_dict=True)
         logger.info('Processing %d outgoing REST connections', len(connections))
 

@@ -38,8 +38,7 @@ class UnittestCursor:
 
 class UnittestSession:
 
-    def __init__(self, engine):
-        # type: (UnittestEngine)
+    def __init__(self, engine:'UnittestEngine'):
         self.engine = engine
 
     def execute(self, query, *args, **kwargs):
@@ -58,8 +57,7 @@ class UnittestEngine:
     """
     name = UNITTEST.SQL_ENGINE
 
-    def __init__(self, engine_url, config):
-        # type: (str, dict)
+    def __init__(self, engine_url:'str', config:'dict'):
         self.engine_url = engine_url
         self.config = config
 

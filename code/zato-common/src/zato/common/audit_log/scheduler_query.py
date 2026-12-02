@@ -31,7 +31,11 @@ from zato.common.audit_log.scheduler import Attr_Current_Run, Attr_Delay_Ms, Att
 # ################################################################################################################################
 
 if 0:
+    from collections.abc import Sequence
+    from sqlalchemy.engine import Row
     from zato.common.typing_ import any_, anydict, anylist, dictlist, intlistnone, intnone, strlist
+
+    rowseq = Sequence[Row]
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
@@ -160,7 +164,7 @@ def _job_events(job_name:'str') -> 'any_':
 
 # ################################################################################################################################
 
-def _rows_to_records(connection:'any_', rows:'anylist', job_id:'intnone'=None) -> 'dictlist':
+def _rows_to_records(connection:'any_', rows:'rowseq', job_id:'intnone'=None) -> 'dictlist':
     """ Turns event rows into the record dicts the history screens consume, joining in
     each run's attributes and per-level log line counts.
     """

@@ -352,7 +352,7 @@ class CheckSecurityTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': None})
         meta = _make_meta()
         request_ctx = _make_request_ctx()
@@ -374,7 +374,7 @@ class CheckSecurityTestCase(unittest.TestCase):
         sec = _make_sec('basic_auth')
         ctx = _make_dispatcher(sec=sec)
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
         request_ctx = _make_request_ctx()
@@ -395,7 +395,7 @@ class CheckSecurityTestCase(unittest.TestCase):
 
         ctx = _make_dispatcher()
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
         request_ctx = _make_request_ctx()
@@ -416,7 +416,7 @@ class CheckSecurityTestCase(unittest.TestCase):
         groups_ctx.has_members.return_value = True
 
         ctx = _make_dispatcher()
-        ctx.dispatcher.check_security_via_groups = MagicMock(side_effect=Forbidden(_test_cid, 'Denied')) # type: ignore
+        ctx.dispatcher.check_security_via_groups = MagicMock(side_effect=Forbidden(_test_cid, 'Denied'))
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
         request_ctx = _make_request_ctx()
@@ -939,8 +939,8 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
         """ When both HTTP_AUTHORIZATION and apikey header are present, BadRequest is raised.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.url_data.basic_auth_get_by_id = MagicMock()
-        ctx.dispatcher.url_data.apikey_get_by_id = MagicMock()
+        ctx.mock_url_data.basic_auth_get_by_id = MagicMock()
+        ctx.mock_url_data.apikey_get_by_id = MagicMock()
 
         request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
@@ -964,7 +964,7 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
         groups_ctx = MagicMock()
         groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_basic_auth.return_value = 123
-        ctx.dispatcher.url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
+        ctx.mock_url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
 
         request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
@@ -1009,7 +1009,7 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
         groups_ctx = MagicMock()
         groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_apikey.return_value = 456
-        ctx.dispatcher.url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
+        ctx.mock_url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
 
         request_ctx = _make_request_ctx({
             'HTTP_X_API_KEY': 'my-api-key',
@@ -1075,7 +1075,7 @@ class CheckSecurityGroupsCustomHeaderTestCase(unittest.TestCase):
         groups_ctx = MagicMock()
         groups_ctx.apikey_header = 'HTTP_X_CUSTOM_TOKEN'
         groups_ctx.check_security_apikey.return_value = 789
-        ctx.dispatcher.url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
+        ctx.mock_url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
 
         request_ctx = _make_request_ctx({
             'HTTP_X_CUSTOM_TOKEN': 'my-api-key',
@@ -1120,7 +1120,7 @@ class CheckSecurityGroupsCustomHeaderTestCase(unittest.TestCase):
         groups_ctx = MagicMock()
         groups_ctx.apikey_header = None
         groups_ctx.check_security_basic_auth.return_value = 123
-        ctx.dispatcher.url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
+        ctx.mock_url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
 
         request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
@@ -1272,7 +1272,7 @@ class LogIncomingRequestTestCase(unittest.TestCase):
         meta = _make_meta(path_info='/api/test')
 
         ctx.dispatcher._log_incoming_request(
-            _test_cid, meta, None, 'none-channel', b'', 'agent', '1.2.3.4')  # type: ignore
+            _test_cid, meta, None, 'none-channel', b'', 'agent', '1.2.3.4')
 
         call_args = mock_logger.info.call_args[0][0]
         self.assertIn('<no-channel>', call_args)
@@ -1560,17 +1560,6 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
         info_calls = [str(c) for c in mock_logger.info.call_args_list]
         traceback_logged = any('Caught an exception' in c for c in info_calls)
         self.assertTrue(traceback_logged)
-
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.stack_format')
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_stack_format_called_when_available(self, mock_logger:'MagicMock', mock_stack_format:'MagicMock') -> 'None':
-        mock_logger.isEnabledFor.return_value = False
-        mock_stack_format.return_value = 'formatted'
-        _ = self._call(RuntimeError('Err'))
-
-        mock_stack_format.assert_called_once()
 
 # ################################################################################################################################
 

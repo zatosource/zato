@@ -33,13 +33,14 @@ from zato.hl7v2 import parse_hl7, validate_message
 if 0:
     from zato.common.audit_log.api import AuditLog
     from zato.common.audit_log.resubmit import StoredEvent
-    from zato.common.typing_ import any_, callable_, intnone, strlist, strlistnone, strnone
+    from zato.common.typing_ import any_, callable_, intnone, stranydict, strlist, strlistnone, strnone
     from zato.hl7v2 import ValidationResult
     any_ = any_
     AuditLog = AuditLog
     callable_ = callable_
     intnone = intnone
     StoredEvent = StoredEvent
+    stranydict = stranydict
     strnone = strnone
     ValidationResult = ValidationResult
 
@@ -123,7 +124,7 @@ def resend(
     attrs = get_audit_attrs(msg)
     control_id = get_control_id(msg)
 
-    values = {
+    values: 'stranydict' = {
         'cid': cid,
         'msg_id': control_id,
         'correl_id': event.cid,
@@ -215,7 +216,7 @@ def reprocess(
     if destination_names:
         attrs[Reprocess_Destinations] = ', '.join(destination_names)
 
-    values = {
+    values: 'stranydict' = {
         'cid': cid,
         'msg_id': control_id,
         'correl_id': event.cid,

@@ -11,6 +11,7 @@ from zato.common.rule_engine.changes import Change_Definition_Created, Change_Ve
 from zato.common.rule_engine.ingestion import Outcome
 from zato.common.rule_engine.invocation import InvocationStatus
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Definition_Type_Vocabulary, Documents_Key
+from zato.common.typing_ import cast_
 
 # Local
 from invocation_test_data import author, create_ruleset, documents_of, new_invoker, publish, RecordingPublisher, \
@@ -20,7 +21,9 @@ from invocation_test_data import author, create_ruleset, documents_of, new_invok
 # ################################################################################################################################
 
 if 0:
+    from zato.common.rule_engine.changes import ChangePublisher
     from zato.common.rule_engine.sql import RuleSQLBackend
+    ChangePublisher = ChangePublisher
     RuleSQLBackend = RuleSQLBackend
 
 # ################################################################################################################################
@@ -118,7 +121,8 @@ def test_every_write_announces_itself(backend:'RuleSQLBackend') -> 'None':
     carrying the definition id, its name and its type.
     """
     publisher = RecordingPublisher()
-    backend.set_change_publisher(publisher)
+    change_publisher = cast_('ChangePublisher', publisher)
+    backend.set_change_publisher(change_publisher)
 
     # Creating a definition announces the creation ..
     definition = create_ruleset(backend)

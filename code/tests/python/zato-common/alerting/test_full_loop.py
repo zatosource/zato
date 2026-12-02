@@ -56,6 +56,7 @@ from zato.common.db_env.database import get_database_engine
 from zato.common.rule_engine.sql import RuleSQLBackend
 from zato.common.test.zato_database import zato_database_engine
 from zato.common.rule_engine.sql.constants import Definition_Type_Ruleset, Documents_Key
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import seed_event
 
@@ -153,6 +154,14 @@ then
 # ################################################################################################################################
 # ################################################################################################################################
 
+class WebhookTestServer(ThreadingHTTPServer):
+    """ A webhook receiver server with the list of the deliveries it accepted.
+    """
+    received: 'anylist'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class WebhookTestHandler(BaseHTTPRequestHandler):
     """ One webhook receiver - every JSON post lands in its server's own list,
     so each running instance keeps its deliveries to itself.
@@ -166,7 +175,8 @@ class WebhookTestHandler(BaseHTTPRequestHandler):
         content_length = int(self.headers['Content-Length'])
         payload = json.loads(self.rfile.read(content_length))
 
-        self.server.received.append({'path': self.path, 'payload': payload}) # type: ignore[attr-defined]
+        server = cast_('WebhookTestServer', self.server)
+        server.received.append({'path': self.path, 'payload': payload})
 
         data = json.dumps({'ok': True}).encode('utf-8')
 
@@ -177,11 +187,11 @@ class WebhookTestHandler(BaseHTTPRequestHandler):
 
 # ################################################################################################################################
 
-def start_webhook_server(port:'int') -> 'ThreadingHTTPServer':
+def start_webhook_server(port:'int') -> 'WebhookTestServer':
     """ Starts one webhook receiver in a background thread.
     """
-    out = ThreadingHTTPServer(('127.0.0.1', port), WebhookTestHandler)
-    out.received = [] # type: ignore[attr-defined]
+    out = WebhookTestServer(('127.0.0.1', port), WebhookTestHandler)
+    out.received = []
 
     thread = threading.Thread(target=out.serve_forever, daemon=True)
     thread.start()

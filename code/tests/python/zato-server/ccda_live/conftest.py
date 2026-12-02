@@ -269,8 +269,8 @@ def zato_server() -> 'any_':
     server_directory = os.path.join(_temp_directory, 'server1')
     repo_location = os.path.join(server_directory, 'config', 'repo')
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
-    config['main']['bind'] = f'127.0.0.1:{port}' # ty: ignore[not-subscriptable, invalid-assignment, invalid-argument-type]
+    config['main']['port'] = str(port)
+    config['main']['bind'] = f'127.0.0.1:{port}'
     update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     # .. the services the tests use deploy from pickup during boot ..

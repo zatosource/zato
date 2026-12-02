@@ -30,7 +30,7 @@ if 0:
     from multiprocessing.queues import SimpleQueue
     from redis import BlockingConnectionPool, Redis
     from zato.common.typing_ import any_, anylist, stranydict, strlist
-    from .conftest import RedisServer
+    from conftest import RedisServer
 
     any_ = any_
     anylist = anylist

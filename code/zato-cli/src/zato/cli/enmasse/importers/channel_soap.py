@@ -56,7 +56,7 @@ class ChannelSOAPImporter:
 
         query = session.query(HTTPSOAP).\
             filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
-            filter(HTTPSOAP.transport==URL_TYPE.SOAP) # type: ignore
+            filter(HTTPSOAP.transport==URL_TYPE.SOAP)
         channels = to_json(query, return_as_dict=True)
         logger.info('Processing %d SOAP channels', len(channels))
 

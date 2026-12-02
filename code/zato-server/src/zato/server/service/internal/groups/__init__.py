@@ -222,7 +222,7 @@ class GetList(Service):
                         })
                     members = new_members
 
-                members.sort(key=itemgetter('name')) # type: ignore
+                members.sort(key=itemgetter('name'))
                 if members:
                     item['members'] = members
 
@@ -386,7 +386,7 @@ class Delete(Service):
                     item['security_groups'] = security_groups
                     to_update.append(item)
 
-        for item in to_update: # type: ignore
+        for item in to_update:
             _= self.invoke('zato.http-soap.edit', item)
 
         # .. and so is the configuration of MCP gateways using it ..
@@ -498,7 +498,7 @@ class EditMemberList(Service):
         out:'strlist' = []
 
         # Make sure this is actually a list
-        member_name_list = member_name_list if isinstance(member_name_list, list) else [member_name_list] # type: ignore
+        member_name_list = member_name_list if isinstance(member_name_list, list) else [member_name_list]
 
         # Get a list of all the security definitions possible, out of which we will be building our IDs.
         security_list = self.invoke('zato.security.get-list', skip_response_elem=True)

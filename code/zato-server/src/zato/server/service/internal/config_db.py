@@ -190,7 +190,7 @@ class RedisSave(AdminService):
         encrypted = self.crypto.encrypt(password.encode('utf8'), needs_str=True)
 
         config = get_config_object(self.server.repo_location, 'secrets.conf')
-        config['zato']['server_conf.redis.password'] = encrypted # type: ignore
+        config['zato']['server_conf.redis.password'] = encrypted
 
         update_config_file(config, self.server.repo_location, 'secrets.conf') # type: ignore
 

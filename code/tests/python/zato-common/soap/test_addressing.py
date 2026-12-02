@@ -16,6 +16,7 @@ import pytest
 from zato.common.soap.addressing import add_addressing, AddressingInfo, Anonymous_Address, new_message_id, parse_addressing
 from zato.common.soap.common import Must_Understand_Value, NS, SOAPAddressingException, SOAPVersion
 from zato.common.soap.envelope import build_envelope, get_header, to_bytes
+from zato.common.typing_ import cast_
 from zato.common.util.xml_.core import qname
 
 # ################################################################################################################################
@@ -70,11 +71,12 @@ class TestAddressing:
         message_id = add_addressing(envelope, info)
 
         parsed = parse_addressing(_reparse(envelope))
+        parsed_message_id = cast_('str', parsed.message_id)
 
-        assert parsed.message_id.startswith('urn:uuid:')
+        assert parsed_message_id.startswith('urn:uuid:')
 
         # The generated id comes back to the caller ..
-        assert parsed.message_id == message_id
+        assert parsed_message_id == message_id
 
         # .. and the caller's own info is left alone, so reusing it for a second message
         # does not send that one under the first message's id.

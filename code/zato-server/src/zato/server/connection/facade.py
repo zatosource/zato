@@ -96,15 +96,15 @@ class SchedulerFacade:
 
     def onetime(
         self,
-        invoking_service, # type: Service
-        target_service,   # type: any_
-        name='',          # type: str
+        invoking_service:'Service',
+        target_service:'any_',
+        name:'str' = '',
         *,
-        prefix='',        # type: str
-        start_date='',    # type: any_
-        after_seconds=0,  # type: int
-        after_minutes=0,  # type: int
-        data=''           # type: any_
+        prefix:'str' = '',
+        start_date:'any_' = '',
+        after_seconds:'int' = 0,
+        after_minutes:'int' = 0,
+        data:'any_' = ''
         ) -> 'int':
         """ Schedules a service to run at a specific date and time or aftern N minutes or seconds.
         """
@@ -453,11 +453,11 @@ class KeysightHawkeyeFacade(RESTFacade):
 
     def before_call_func(
         self,
-        func_name, # type: str
-        conn_name, # type: str
-        conn,      # type: HTTPSOAPWrapper
-        *args,     # type: any_
-        **kwargs,  # type: str
+        func_name:'str',
+        conn_name:'str',
+        conn:'HTTPSOAPWrapper',
+        *args:'any_',
+        **kwargs:'str',
     ) -> 'any_':
         pass
 
@@ -465,12 +465,12 @@ class KeysightHawkeyeFacade(RESTFacade):
 
     def after_call_func(
         self,
-        func_name, # type: str
-        conn_name, # type: str
-        conn,      # type: HTTPSOAPWrapper
-        result,    # type: Response
-        *args,     # type: any_
-        **kwargs,  # type: str
+        func_name:'str',
+        conn_name:'str',
+        conn:'HTTPSOAPWrapper',
+        result:'Response',
+        *args:'any_',
+        **kwargs:'str',
     ) -> 'any_':
         pass
 
@@ -595,7 +595,7 @@ class IBMMQInvoker:
         else:
             to_send = json.dumps(data).encode('utf-8')
 
-        reply = self._queue_bridge.send_message(self._conn_name, to_send) # type: anydict
+        reply: 'anydict' = self._queue_bridge.send_message(self._conn_name, to_send)
 
         status = reply['status']
         if status == 'ok':

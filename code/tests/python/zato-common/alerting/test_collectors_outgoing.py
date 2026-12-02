@@ -21,6 +21,7 @@ from zato.common.alerting.collectors import channel_sources, collect_error_rate_
 from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.common import TransportStatus
+from zato.common.typing_ import cast_
 from zato.common.util.api import utcnow
 from zato.common.test.direct_sql.seed import SeedAuditLog
 
@@ -62,9 +63,10 @@ def _seed_call(audit_log:'AuditLog', cid:'str', status:'str', *, object_name:'st
 
     _ = audit_log.insert(source, AuditEvent.Request_Sent, object_name, cid=cid, outcome=AuditOutcome.OK)
 
-    out = audit_log.insert(source, AuditEvent.Response_Received, object_name, cid=cid, outcome=outcome, status=status,
+    event_id = audit_log.insert(source, AuditEvent.Response_Received, object_name, cid=cid, outcome=outcome, status=status,
         application_outcome=fault_code, duration_ms=20)
 
+    out = cast_('int', event_id)
     return out
 
 # ################################################################################################################################

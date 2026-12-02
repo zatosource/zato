@@ -61,7 +61,7 @@ headers = [('Content-Type', 'application/json')]
 class AuxServerConfig:
     """ Encapsulates configuration of various server-related layers.
     """
-    odb: 'ODBManager'
+    odb: 'ODBManager | None'
     username: 'str' = ''
     password: 'str' = ''
     env_key_username: 'str' = ''
@@ -128,12 +128,12 @@ class AuxServerConfig:
 
     @classmethod
     def from_repo_location(
-        class_,         # type: type_[AuxServerConfig]
-        server_type,    # type: str
-        repo_location,  # type: str
-        conf_file_name, # type: str
-        crypto_manager_class, # type: type_[CryptoManager]
-        needs_odb=True, # type: bool
+        class_:'type_[AuxServerConfig]',
+        server_type:'str',
+        repo_location:'str',
+        conf_file_name:'str',
+        crypto_manager_class:'type_[CryptoManager]',
+        needs_odb:'bool' = True,
     ) -> 'AuxServerConfig':
 
         # Zato
@@ -166,7 +166,7 @@ class AuxServerConfig:
             secrets_conf=secrets_conf,
             require_exists=True
         )
-        config.raw_config = raw_config # type: ignore
+        config.raw_config = raw_config
         config.main = cast_('Bunch', raw_config)
         config.main.crypto.use_tls = as_bool(config.main.crypto.use_tls)
 
@@ -190,11 +190,11 @@ class AuxServerConfig:
 
         # We want to have something set, even None, to make sure we do not get AttributeErrors when accessing config.odb
         if not has_odb:
-            config.odb = None # type: ignore
+            config.odb = None
 
         # Decrypt the password used to invoke servers
         if config.main.get('server'):
-            server_password = config.main.server.server_password or '' # type: str
+            server_password: 'str' = config.main.server.server_password or ''
             if server_password and server_password.startswith('gA'):
                 server_password = config.crypto_manager.decrypt(server_password)
                 config.main.server.server_password = server_password
@@ -291,9 +291,9 @@ class AuxServer:
 
     @classmethod
     def after_config_hook(
-        class_, # type: type_[AuxServer]
-        config, # type: AuxServerConfig
-        repo_location, # type: str
+        class_:'type_[AuxServer]',
+        config:'AuxServerConfig',
+        repo_location:'str',
     ) -> 'None':
 
         logger = getLogger(__name__)
@@ -308,17 +308,17 @@ class AuxServer:
 
     @classmethod
     def start_from_repo_location(
-        class_,                # type: type_[AuxServer]
+        class_:'type_[AuxServer]',
         *,
-        base_dir=None,         # type: strnone
-        bind_host='127.0.0.1', # type: str
-        bind_port=None,        # type: intnone
-        username='',           # type: str
-        password='',           # type: str
-        callback_func=None,    # type: callnone
-        server_type_suffix='', # type: str
-        parent_server_name='', # type: str
-        parent_server_pid=-1,  # type: int
+        base_dir:'strnone' = None,
+        bind_host:'str' = '127.0.0.1',
+        bind_port:'intnone' = None,
+        username:'str' = '',
+        password:'str' = '',
+        callback_func:'callnone' = None,
+        server_type_suffix:'str' = '',
+        parent_server_name:'str' = '',
+        parent_server_pid:'int' = -1,
     ) -> 'None':
 
         # Functionality that needs to run before configuration is created
@@ -419,7 +419,7 @@ class AuxServer:
         request = json_loads(data)
 
         # .. callback functions expect Bunch instances on input ..
-        request = Bunch(request) # type: ignore
+        request = Bunch(request)
 
         # .. first, check credentials ..
         if self.has_credentials:
@@ -427,13 +427,13 @@ class AuxServer:
                 self._check_credentials(credentials)
 
         # .. look up the action we need to invoke ..
-        action = request.get('action') # type: ignore
+        action = request.get('action')
 
         # .. make sure that the basic information was given on input ..
         if not action:
             raise Exception('No action key found in API request')
 
-        action_name = code_to_name[action] # type: ignore
+        action_name = code_to_name[action]
 
         # .. convert it to an actual method to invoke ..
         func = self.get_action_func_impl(action_name)

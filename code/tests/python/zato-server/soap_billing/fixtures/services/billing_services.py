@@ -150,10 +150,10 @@ class CreateInvoiceHeader(Service):
             """.encode('utf8')
 
         # Name of the SOAP connection to use..
-        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn # type: ignore
+        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn
 
         # ..send the SOAP request..
-        response = conn.send(self.cid, data) # type: ignore
+        response = conn.send(self.cid, data)
 
         # ..and return the response
         self.response.payload = response.data
@@ -237,10 +237,10 @@ class CreateInvoiceLines(Service):
             """.encode('utf8')
 
         # Name of the SOAP connection to use..
-        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn # type: ignore
+        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn
 
         # ..send the SOAP request..
-        response = conn.send(self.cid, data) # type: ignore
+        response = conn.send(self.cid, data)
 
         # ..and return the response
         self.response.payload = response.data
@@ -284,10 +284,10 @@ class RegisterPayment(Service):
             """.encode('utf8')
 
         # Name of the SOAP connection to use..
-        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn # type: ignore
+        conn:'HTTPSOAPWrapper' = self.out.soap[self.conn_name].conn
 
         # ..send the SOAP request..
-        response = conn.send(self.cid, data) # type: ignore
+        response = conn.send(self.cid, data)
 
         # ..and return the response
         self.response.payload = response.data
@@ -305,7 +305,7 @@ class ReceiveInvoice(Service):
     def handle(self) -> 'None':
 
         # Get the data from the payload ..
-        data = self.request.payload.decode('utf-8') # type: ignore
+        data = self.request.payload.decode('utf-8')
 
         # Services to Invoke
         forward_to_erp_service = 'test.soap.billing.erp.invoice-post'
@@ -347,7 +347,7 @@ class GetPaymentStatus(Service):
         env = _Default_Environment
 
         # Get the data from the payload ..
-        data = self.request.payload.decode('utf-8') # type: ignore
+        data = self.request.payload.decode('utf-8')
         soap_action = str(self.request.http._request_ctx.get('HTTP_SOAPACTION', ''))
 
         # Services to Invoke
@@ -415,7 +415,7 @@ class ErpPostInvoice(RESTAdapter):
         payload = self.request.payload
 
         # Extract the data
-        data = payload['data'] # type: ignore
+        data = payload['data']
 
         return data
 
@@ -455,7 +455,7 @@ class ErpGetPaymentStatus(RESTAdapter):
         payload = self.request.payload
 
         # Extract the data
-        data = payload['data'] # type: ignore
+        data = payload['data']
 
         return data
 

@@ -22,6 +22,7 @@ from zato.common.pubsub.sql.dedup import rewrite_fingerprints, write_dedup_recor
 from zato.common.pubsub.sql.errors import PubSubDuplicateMsgID
 from zato.common.pubsub.sql.payloads import get_chunks
 from zato.common.pubsub.sql.schema import delivery_table, message_table, topic_sub_table
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -252,7 +253,8 @@ class PublicationInserts:
             payload_ids = store_payloads(connection, payloads, search_texts)
 
             for pending in with_payloads:
-                pending.message_values['payload_id'] = payload_ids[pending.payload_digest]
+                payload_digest = cast_('str', pending.payload_digest)
+                pending.message_values['payload_id'] = payload_ids[payload_digest]
 
         # .. all the messages go in one statement, which returns the primary keys of those it inserted ..
         inserted:'anydict' = {}

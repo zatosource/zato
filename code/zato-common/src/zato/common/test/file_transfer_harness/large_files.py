@@ -18,6 +18,15 @@ from zato.common.audit_log.api import event_table
 from zato.common.db_env.database import get_database_engine
 from zato.common.audit_log.attachment import get_attachment, list_attachments
 from zato.common.file_transfer.spool import Chunk_Size
+from zato.common.typing_ import cast_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import anydict
+
+    anydict = anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -71,6 +80,8 @@ def get_kept_content(remote_path:'str') -> 'bytes':
     attachment_id = items[0]['id']
 
     attachment = get_attachment(engine, attachment_id)
+    attachment = cast_('anydict', attachment)
+
     out = attachment['content']
 
     return out

@@ -30,8 +30,9 @@ from zato.common.test.direct_sql.reset import reset_table_rows
 # ################################################################################################################################
 
 if 0:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
     from sqlalchemy import Column
+    from sqlalchemy.engine import Row
     from zato.common.db_env.commit_ticket import commit_ticket_list
     from zato.common.pubsub.sql.backend import SQLPubSubBackend
     from zato.common.typing_ import anylist, intset
@@ -43,6 +44,7 @@ if 0:
     SQLPubSubBackend = SQLPubSubBackend
 
     envgen = Iterator[None]
+    rowseq = Sequence[Row]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -140,7 +142,7 @@ def get_event_ids(column:'Column') -> 'intset':
 
 # ################################################################################################################################
 
-def get_message_rows(topic_name:'str') -> 'anylist':
+def get_message_rows(topic_name:'str') -> 'rowseq':
     """ Reads all of one topic's message rows straight from the database, each with the payload that it references
     in the payload table of the audit log under the name payload, or None if it dropped it or references none,
     bypassing the backend - what schema-level assertions look at.
@@ -158,7 +160,7 @@ def get_message_rows(topic_name:'str') -> 'anylist':
 
 # ################################################################################################################################
 
-def get_delivery_rows(sub_key:'str') -> 'anylist':
+def get_delivery_rows(sub_key:'str') -> 'rowseq':
     """ Reads all of one subscriber's delivery rows straight from the database.
     """
     engine = get_database_engine()
@@ -174,7 +176,7 @@ def get_delivery_rows(sub_key:'str') -> 'anylist':
 
 # ################################################################################################################################
 
-def get_trace_rows(topic_name:'str') -> 'anylist':
+def get_trace_rows(topic_name:'str') -> 'rowseq':
     """ Reads the delivered-message traces of one topic straight from the database, in the order of their messages.
     """
     engine = get_database_engine()
@@ -217,7 +219,7 @@ def write_in_one_commit(backend:'SQLPubSubBackend', items:'anylist') -> 'None':
 
 # ################################################################################################################################
 
-def get_sub_rows(sub_key:'str') -> 'anylist':
+def get_sub_rows(sub_key:'str') -> 'rowseq':
     """ Reads all of one subscriber's subscription rows straight from the database, which is
     what tells how many queues a connection has and what topic each of them is under.
     """

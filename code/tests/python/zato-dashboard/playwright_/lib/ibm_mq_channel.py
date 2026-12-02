@@ -186,9 +186,9 @@ def create_ibm_mq_channel(
     open_create_dialog(page)
 
     # .. combine the base fields with any extra options ..
-    form_data = {
+    form_data: 'anydict' = {
         'name': name,
-    } # type: anydict
+    }
 
     if options:
         form_data.update(options)

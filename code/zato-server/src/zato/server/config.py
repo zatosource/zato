@@ -31,7 +31,8 @@ from zato.common.util.sql import ElemsWithOpaqueMaker
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anylist, callnone, stranydict
+    from zato.common.typing_ import anydict, anylist, callnone, stranydict
+    anydict = anydict
     anylist = anylist
     callnone = callnone
     stranydict = stranydict
@@ -52,8 +53,8 @@ class ConfigDict:
     details.
     """
     def __init__(self, name, _bunch=None):
-        self.name = name    # type: unicode
-        self._impl = _bunch # type: Bunch
+        self.name: 'unicode' = name
+        self._impl: 'Bunch' = _bunch
         self.lock = RLock()
 
 # ################################################################################################################################
@@ -103,8 +104,7 @@ class ConfigDict:
 
 # ################################################################################################################################
 
-    def update(self, dict_):
-        # type: (dict_)
+    def update(self, dict_:'anydict'):
         with self.lock:
             self._impl.update(dict_)
 
@@ -302,33 +302,33 @@ class ConfigStore:
     def __init__(self):
 
         # Outgoing connections
-        self.out_odoo = None  # type: ConfigDict
-        self.out_soap = None  # type: ConfigDict
-        self.out_sql = None   # type: ConfigDict
-        self.out_plain_http = None # type: ConfigDict
-        self.out_amqp = None       # type: ConfigDict
-        self.email_smtp = None   # type: ConfigDict
-        self.email_imap = None   # type: ConfigDict
+        self.out_odoo: 'ConfigDict' = None
+        self.out_soap: 'ConfigDict' = None
+        self.out_sql: 'ConfigDict' = None
+        self.out_plain_http: 'ConfigDict' = None
+        self.out_amqp: 'ConfigDict' = None
+        self.email_smtp: 'ConfigDict' = None
+        self.email_imap: 'ConfigDict' = None
 
-        self.generic_connection = None   # type: ConfigDict
-        self.service = None   # type: ConfigDict
+        self.generic_connection: 'ConfigDict' = None
+        self.service: 'ConfigDict' = None
 
         # Local on-disk configuraion repository
-        self.repo_location = None # type: str
+        self.repo_location: 'str' = None
 
         # Security definitions
-        self.apikey = None   # type: ConfigDict
-        self.basic_auth = None # type: ConfigDict
-        self.mtls = None   # type: ConfigDict
-        self.ntlm = None   # type: ConfigDict
-        self.oauth = None   # type: ConfigDict
-        self.spnego = None   # type: ConfigDict
+        self.apikey: 'ConfigDict' = None
+        self.basic_auth: 'ConfigDict' = None
+        self.mtls: 'ConfigDict' = None
+        self.ntlm: 'ConfigDict' = None
+        self.oauth: 'ConfigDict' = None
+        self.spnego: 'ConfigDict' = None
 
         # URL security
-        self.url_sec = None # type: ConfigDict
+        self.url_sec: 'ConfigDict' = None
 
         # HTTP channels
-        self.http_soap = None # type: anylist
+        self.http_soap: 'anylist' = None
 
         # Configuration for broker clients
         self.broker_config = None
@@ -337,24 +337,23 @@ class ConfigStore:
         self.odb_data = Bunch()
 
         # I/O
-        self.io = None # type: stranydict
+        self.io: 'stranydict' = None
 
         # Services
-        self.service = None # type: ConfigDict
+        self.service: 'ConfigDict' = None
 
         # Pub/sub
-        self.pubsub_subs = None # type: ConfigDict
+        self.pubsub_subs: 'ConfigDict' = None
 
         # MQ
-        self.channel_amqp = None   # type: ConfigDict
+        self.channel_amqp: 'ConfigDict' = None
 
 # ################################################################################################################################
 
-    def get_config_by_item_id(self, attr_name, item_id):
-        # type: (str, object) -> dict
+    def get_config_by_item_id(self, attr_name:'str', item_id:'object') -> 'dict':
 
         item_id = int(item_id)
-        config = getattr(self, attr_name) # type: dict
+        config: 'dict' = getattr(self, attr_name)
 
         for value in config.values():
             config_dict = value['config']

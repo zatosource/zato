@@ -60,7 +60,7 @@ from zato.server.service.internal import AdminService
 if 0:
     from zato.common.config_dispatcher import ConfigDispatcher
     from zato.common.rate_limiting.cidr import SlottedCheckResult
-    from zato.common.typing_ import any_, anydict, callable_, dictnone, stranydict, strlist, strstrdict
+    from zato.common.typing_ import any_, anydict, anydictnone, callable_, dictnone, stranydict, strlist, strstrdict
     from zato.server.service import Service
     from zato.server.base.parallel import ParallelServer
     from zato.server.base.config_manager import ConfigManager
@@ -110,7 +110,6 @@ _response_indent = None
 
 # ################################################################################################################################
 
-stack_format = None
 _utcnow=utcnow
 
 # ################################################################################################################################
@@ -275,7 +274,7 @@ def client_json_error(cid:'str', details:'any_') -> 'str':
         if isinstance(exc_details, bytes):
             exc_details = exc_details.decode('utf8')
 
-    message = {'result':'Error', 'cid':cid} # type: stranydict
+    message: 'stranydict' = {'result':'Error', 'cid':cid}
     if details:
         message['details'] = exc_details
 
@@ -444,7 +443,7 @@ class RequestDispatcher:
         self,
         cid:'str',
         meta:'_RequestMeta',
-        channel_item:'anydict',
+        channel_item:'anydictnone',
         channel_name:'str',
         payload:'bytes',
         user_agent:'str',
@@ -912,10 +911,7 @@ class RequestDispatcher:
         if isinstance(e, ServiceMissingException):
             return
 
-        _exc_string = stack_format(e, style='color', show_vals='like_source', truncate_vals=5000,
-            add_summary=True, source_lines=20) if stack_format else _exc_formatted # type: str
-
-        logger.info('Caught an exception, cid:`%s`, status_code:`%s`, `%s`', cid, status_code, _exc_string)
+        logger.info('Caught an exception, cid:`%s`, status_code:`%s`, `%s`', cid, status_code, _exc_formatted)
 
 # ################################################################################################################################
 
@@ -1579,7 +1575,7 @@ class RequestHandler:
     def _get_flattened(self, params:'bytes') -> 'anydict':
         """ Returns a QueryDict of parameters with single-element lists unwrapped to point to the sole element directly.
         """
-        out = {} # type: anydict
+        out: 'anydict' = {}
 
         if params:
             query_params = QueryDict(params, encoding='utf-8')
