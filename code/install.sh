@@ -4,9 +4,14 @@ set -e
 set -o pipefail
 shopt -s compat31
 
-# Default python binary
-PY_BINARY="${PY_BINARY:-python3.12}"
+# Default python binary, the one that the operating system provides
+PY_BINARY="${PY_BINARY:-python3}"
 INSTALL_PYTHON="y"
+
+if [[ -n "$Zato_Python_Bin" ]]; then
+    PY_BINARY="$Zato_Python_Bin"
+    INSTALL_PYTHON="n"
+fi
 
 # Parse arguments
 SKIP_OS="n"

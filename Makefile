@@ -1,5 +1,5 @@
 .PHONY: build install clean default \
-	server-build ipc-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build mq-client \
+	server-build ipc-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build \
 	server-clean ipc-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune runner-lower-guard \
 	server-install ipc-install scheduler-install ha-node-install io-install common-core-install pg-wire-install queue-bridge-install \
 	health-install health-build health-clean \
@@ -59,7 +59,6 @@ ZATO_RUST_TARGET_MAX_MB ?= 6144
 
 # IBM MQ redistributable client, needed by the queue bridge at runtime
 MQ_CLIENT_DIR := $(CURDIR)/lib/mqm
-MQ_CLIENT_URL := https://zato.io/mqclient-linux-x64.tar.gz
 MQ_CLIENT_LIB := $(MQ_CLIENT_DIR)/lib64/libmqm_r.so
 
 # Scalar bundle for the API portal - the version is pinned in package.json
@@ -178,14 +177,14 @@ endif
 server-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building server"
 	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml
 
 ipc-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building the shared memory region of the server"
 	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_ipc_core/Cargo.toml
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_ipc_core/Cargo.toml
 
 scheduler-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building scheduler"
@@ -204,40 +203,24 @@ ha-node-build: runner-lower-guard rust-target-prune
 io-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building I/O"
 	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_input_output/Cargo.toml
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_input_output/Cargo.toml
 
 common-core-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building common-core"
 	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml
 
 pg-wire-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building pg-wire"
 	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --release --manifest-path $(ZATO_RUST)/zato_pg_wire/Cargo.toml
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_pg_wire/Cargo.toml
 
-mq-client:
-	@if [ ! -f $(MQ_CLIENT_LIB) ]; then \
-		echo ">>> Downloading IBM MQ client from $(MQ_CLIENT_URL) to $(MQ_CLIENT_DIR)"; \
-		if ! ( \
-			mkdir -p $(MQ_CLIENT_DIR) && \
-			retry_all_errors="$$(curl --help all 2>/dev/null | awk '/--retry-all-errors/{print $$1; exit}')" && \
-			curl -fL --http1.1 --retry 2 --retry-delay 1 $$retry_all_errors $(MQ_CLIENT_URL) -o $(MQ_CLIENT_DIR)/mqclient.tar.gz && \
-			tar -xzf $(MQ_CLIENT_DIR)/mqclient.tar.gz -C $(MQ_CLIENT_DIR) && \
-			rm $(MQ_CLIENT_DIR)/mqclient.tar.gz \
-		); then \
-			rm -f $(MQ_CLIENT_DIR)/mqclient.tar.gz; \
-			echo ">>> WARNING: IBM MQ client download failed"; \
-		fi; \
-	fi
-
-queue-bridge-build: runner-lower-guard rust-target-prune mq-client
+queue-bridge-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building queue-bridge"
 	$(LOAD_CARGO_ENV) && \
-	MQ_HOME=$(MQ_CLIENT_DIR) \
 	cargo build --release --manifest-path $(ZATO_RUST)/zato_queue_bridge/Cargo.toml --bin _zato_queue_bridge && \
 	rm -f $(CURDIR)/code/bin/_zato_queue_bridge && \
 	cp $(ZATO_RUST_TARGET)/release/_zato_queue_bridge $(CURDIR)/code/bin/_zato_queue_bridge

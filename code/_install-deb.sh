@@ -30,7 +30,7 @@ if [[ "$SKIP_OS" != "y" ]]; then
         build-essential cmake curl git haproxy \
         libffi-dev libkrb5-dev libldap2-dev \
         libsasl2-dev libssl-dev libxml2-dev libxslt1-dev libyaml-dev openssl \
-        lsb-release shellcheck ${PYTHON_DEPENDENCIES}
+        lsb-release pkg-config shellcheck ${PYTHON_DEPENDENCIES}
 
     # On Debian and Ubuntu the binary goes to /usr/sbin/haproxy so we need to
     # symlink it to a directory that can be easily found on PATH so that starting

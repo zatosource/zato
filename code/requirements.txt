@@ -122,7 +122,6 @@ websocket-client==1.9.2
 werkzeug==3.1.6
 
 zato-ext-concurrent-log-handler==0.9.1
-zato-ext-inotifyx==0.3.1; sys_platform == 'linux'
 zato-ext-paodate==1.3
 zato-ext-python-tds==1.11.2
 zato-ext-simple-rbac==0.1.1

@@ -142,7 +142,7 @@ class QueueBridgeHarness:
             raise Exception(f'Queue bridge binary not found at `{ModuleCtx.Bridge_Binary}`, run `make queue-bridge-build` first')
 
         if not os.path.exists(ModuleCtx.MQ_Client_Lib):
-            raise Exception(f'IBM MQ client library not found at `{ModuleCtx.MQ_Client_Lib}`, run `make mq-client` first')
+            raise Exception(f'IBM MQ client library not found at `{ModuleCtx.MQ_Client_Lib}`')
 
         # Each channel's messages arrive on a recv stream of its own ..
         for channel in channels:
