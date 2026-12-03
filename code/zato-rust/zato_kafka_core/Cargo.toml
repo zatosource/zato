@@ -1,0 +1,42 @@
+[package]
+name = "zato_kafka_core"
+version = "4.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "Kafka engine of the Zato server worker - API, ESB, SOA, iPaaS, integration platform, middleware, rule engine"
+repository = "https://github.com/zatosource/zato"
+readme = "README.md"
+keywords = ["zato", "api", "integration-platform", "ipaas", "rule-engine"]
+categories = ["development-tools"]
+
+[lib]
+name = "zato_kafka_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+base64 = "0.22.1"
+foldhash = "0.2.0"
+parking_lot = "0.12"
+pyo3 = "0.29.2"
+# Static libcurl for the OAUTHBEARER token endpoint, linked only by the cmake build of librdkafka.
+# zstd and libz make every compression type an outgoing connection offers work, snappy and lz4 are built in.
+rdkafka = { version = "0.38", features = ["tokio", "ssl", "curl-static", "cmake-build", "zstd", "libz"] }
+rustix = { version = "1.1.6", features = ["event", "std"] }
+tokio = { version = "1.52.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[profile.dev]
+incremental = false
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+overflow-checks = true
