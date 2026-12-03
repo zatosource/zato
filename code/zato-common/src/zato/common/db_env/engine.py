@@ -23,7 +23,7 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.pool import NullPool
 
 # Zato
-from zato.common.db_env.common import get_env_values
+from zato.common.db_env.common import check_env_values, get_env_values
 from zato.common.db_env.connection import build_connect_args_from_values, build_engine_url_from_values, \
     PostgreSQL_Connect_Timeout_Seconds, set_postgresql_keepalive, set_postgresql_no_delay, set_postgresql_read_timeout, \
     set_postgresql_session, verify_postgresql_server
@@ -229,6 +229,9 @@ def _new_env_engine(config:'EnvDBConfig') -> 'Engine':
     # Read the connection values out of the environment ..
     values = get_env_values(config)
 
+    # .. which select the database ..
+    check_env_values(config, values)
+
     # .. each transaction runs read committed, and a pooled connection that the server or a load balancer closed
     # .. in the meantime is replaced when it is checked out instead of failing the first statement sent on it ..
     engine_kwargs:'stranydict' = {}
@@ -294,6 +297,7 @@ def new_env_odb_engine(config:'EnvDBConfig', **engine_kwargs:'any_') -> 'Engine'
     as the engines of that store. Its writes are not subject to the mechanisms of the Zato database.
     """
     values = get_env_values(config)
+    check_env_values(config, values)
 
     out = _new_engine(values, engine_kwargs)
     return out

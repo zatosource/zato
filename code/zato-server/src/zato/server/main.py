@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning, message='.*multi-threaded.*fork.*')
 warnings.filterwarnings('ignore', category=UserWarning, message='.*pkg_resources is deprecated.*')
+warnings.filterwarnings('ignore', category=SyntaxWarning, message='.*invalid escape sequence.*', module='.*pytds.*')
 
 import gc
 import os
