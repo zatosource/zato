@@ -195,13 +195,16 @@ def _wait_for_members_holding_partitions(kafka_suite:'ClusterSuite', names:'Name
     """ Waits until the given number of members of the group hold partitions of the topic.
     """
     deadline = time.monotonic() + Join_Timeout
+    assignments = {}
 
     while time.monotonic() < deadline:
-        if _members_holding_partitions(kafka_suite, names) == expected:
+        assignments = group_assignments(kafka_suite.bootstrap, names.group)
+        if len([partitions for partitions in assignments.values() if partitions]) == expected:
             return
         time.sleep(Join_Poll_Interval)
 
-    raise Exception(f'Group {names.group} did not have {expected} members holding partitions within {Join_Timeout}s')
+    raise Exception(f'Group {names.group} did not have {expected} members holding partitions within {Join_Timeout}s, ' + \
+        f'last assignments: {assignments}')
 
 # ################################################################################################################################
 # ################################################################################################################################
