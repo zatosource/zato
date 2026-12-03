@@ -11,6 +11,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import json
 
+# pytest
+import pytest
+
 # Zato
 from zato.common.api import HTTP_SOAP, KAFKA
 from zato.common.crypto.api import CryptoManager
@@ -46,6 +49,13 @@ _Test_Name_Prefix = 'test.kafka.dashboard.tabs.' + CryptoManager.generate_hex_st
 
 # Never connected to by these tests
 _Address = '127.0.0.1:1'
+
+# The Kafka engine of the server logs the failed connections of the channels and outgoing connections that these tests
+# create, because no broker listens on their address
+_Expected_Log_Patterns = (
+    'librdkafka: ',
+    f'`{_Test_Name_Prefix}',
+)
 
 _Outconn_Page_Prefix = 'out-kafka'
 _Channel_Page_Prefix = 'channel-kafka'
@@ -333,6 +343,7 @@ class TestKafkaOutconnTabs:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors(*_Expected_Log_Patterns)
     def test_create_and_edit_store_the_producer_and_delivery_settings(
         self,
         logged_in_page:'Page',
@@ -470,6 +481,7 @@ class TestKafkaChannelTabs:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors(*_Expected_Log_Patterns)
     def test_create_and_edit_store_the_topics_consumer_routing_and_delivery_settings(
         self,
         logged_in_page:'Page',
@@ -601,6 +613,7 @@ class TestKafkaChannelTabs:
 
 # ################################################################################################################################
 
+    @pytest.mark.expect_log_errors(*_Expected_Log_Patterns)
     def test_the_list_links_to_the_dlq_page_of_a_channel(
         self,
         logged_in_page:'Page',

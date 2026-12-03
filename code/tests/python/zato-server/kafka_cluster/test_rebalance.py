@@ -61,7 +61,7 @@ Late_Wait = Receiver_Sleep * Max_In_Flight * 2
 # How long the group has to give the third channel its partitions
 Join_Timeout = 60.0
 
-# How often to check whether the third channel holds its partitions
+# How often to check whether the third channel is assigned its partitions
 Join_Poll_Interval = 0.5
 
 # ################################################################################################################################
@@ -133,10 +133,10 @@ def names(kafka_suite:'ClusterSuite') -> 'Names':
     )
     kafka_suite.import_yaml(yaml)
 
-    # Both channels hold their partitions before anything is written, the channel that joins first holds all of them
-    # until the other one joins too
+    # Both channels are assigned partitions before anything is written, the channel that joins first is assigned
+    # all of them until the other one joins too
     wait_for_assignment(kafka_suite.bootstrap, out.group, out.topic, partition_count=Partition_Count)
-    _wait_for_members_holding_partitions(kafka_suite, out, 2)
+    _wait_for_members_with_partitions(kafka_suite, out, 2)
 
     return out
 
@@ -193,8 +193,8 @@ def _members_holding_partitions(kafka_suite:'ClusterSuite', names:'Names') -> 'i
 
 # ################################################################################################################################
 
-def _wait_for_members_holding_partitions(kafka_suite:'ClusterSuite', names:'Names', expected:'int') -> 'None':
-    """ Waits until the given number of members of the group hold partitions of the topic.
+def _wait_for_members_with_partitions(kafka_suite:'ClusterSuite', names:'Names', expected:'int') -> 'None':
+    """ Waits until the given number of members of the group are assigned partitions of the topic.
     """
     deadline = time.monotonic() + Join_Timeout
     assignments = {}
@@ -205,7 +205,7 @@ def _wait_for_members_holding_partitions(kafka_suite:'ClusterSuite', names:'Name
             return
         time.sleep(Join_Poll_Interval)
 
-    raise Exception(f'Group {names.group} did not have {expected} members holding partitions within {Join_Timeout}s, ' + \
+    raise Exception(f'Group {names.group} did not have {expected} members with partitions within {Join_Timeout}s, ' + \
         f'last assignments: {assignments}')
 
 # ################################################################################################################################
@@ -221,7 +221,7 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     kafka_suite.set_behaviour(Receiver_One, sleep=Receiver_Sleep)
     kafka_suite.set_behaviour(Receiver_Two, sleep=Receiver_Sleep)
 
-    # Both channels hold partitions, so the group has two working members
+    # Both channels are assigned partitions, so the group has two working members
     assert _members_holding_partitions(kafka_suite, names) == 2
     members_before = group_instance_assignments(kafka_suite.bootstrap, names.group)
 
@@ -259,9 +259,9 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     )
     kafka_suite.import_yaml(yaml)
 
-    # .. and the third burst is written once each of the three channels holds partitions,
+    # .. and the third burst is written once each of the three channels is assigned partitions,
     # because a message in flight on a partition that moves is delivered again by the new owner
-    _wait_for_members_holding_partitions(kafka_suite, names, 3)
+    _wait_for_members_with_partitions(kafka_suite, names, 3)
 
     third = _burst(kafka_suite, names, 'third')
     _wait_for_burst(kafka_suite, third)
@@ -270,7 +270,7 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     time.sleep(Late_Wait)
     _assert_each_once(kafka_suite, first + second + third)
 
-    # Each receiver got some of the traffic - the partitions were shared, not held by one channel
+    # Each receiver got some of the traffic - the partitions were shared, not assigned to one channel
     assert kafka_suite.received(Receiver_One), 'Receiver one got nothing'
     assert kafka_suite.received(Receiver_Two), 'Receiver two got nothing'
 
