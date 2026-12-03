@@ -58,6 +58,9 @@ _worker_reload_poll_interval = 0.2
 _worker_pid_pattern = re.compile(r' - [A-Z]+ - (\d+):\S+ - zato\.server\.worker_runtime:\d+ - Worker, generation \d+, PID \d+ is ready')
 _config_loaded_pattern = re.compile(r' - [A-Z]+ - (\d+):\S+ - (?:.* - )?zato\.server\.base\.parallel:\d+ - Config loaded OK$')
 
+# The state of a process in /proc/<pid>/stat that has exited and that its parent has not reaped yet
+_process_state_zombie = 'Z'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -260,8 +263,26 @@ def get_worker_reload_counts(server_dir:'str') -> 'dict[str, int]':
 
 # ################################################################################################################################
 
+def _is_process_running(pid:'str') -> 'bool':
+    """ Whether a process with the given PID exists and has not exited, a process that exited and that its parent
+    has not reaped yet is a zombie.
+    """
+    try:
+        with open(f'/proc/{pid}/stat', encoding='utf8') as stat_file:
+            stat = stat_file.read()
+    except FileNotFoundError:
+        return False
+
+    # The state follows the name of the command, which is in parentheses and may contain spaces
+    state = stat.rsplit(')', 1)[1].split()[0]
+
+    out = state != _process_state_zombie
+    return out
+
+# ################################################################################################################################
+
 def wait_for_worker_reload(server_dir:'str', reload_counts:'dict[str, int]') -> 'None':
-    """ Waits until each worker of the server has loaded its configuration again since the given counts were read.
+    """ Waits until each running worker of the server has loaded its configuration again since the given counts were read.
     An import returns once the config process has reloaded, and each worker, which serves the requests, reloads after it.
     """
     deadline = time.monotonic() + _worker_reload_timeout
@@ -271,6 +292,12 @@ def wait_for_worker_reload(server_dir:'str', reload_counts:'dict[str, int]') -> 
         current_counts = get_worker_reload_counts(server_dir)
 
         for pid, reload_count in reload_counts.items():
+
+            # The log still names the workers of an earlier start of the server and the workers that a test killed,
+            # and such a worker never loads its configuration again.
+            if not _is_process_running(pid):
+                continue
+
             if current_counts[pid] <= reload_count:
                 break
         else:

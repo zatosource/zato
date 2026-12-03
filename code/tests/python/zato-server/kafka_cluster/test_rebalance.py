@@ -7,11 +7,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # A rebalance on a channel - two channels in one consumer group share the partitions of one topic, the instance that
-# coordinates the group is killed midway through the stream and started again later, and every message written
-# before, during and after reaches a service exactly once. The coordinator going away without a word leaves the group
-# without one for longer than the session timeout, so both channels drop their partitions and join again, which is
-# the partition movement the Kafka engine's pause and resume and its handling of offsets after a rebalance are tested against.
-# The receivers are slow and the channels take few messages in flight, so partitions are paused and resumed throughout.
+# coordinates the group is killed midway through the stream and started again later, a third channel joins the group
+# after that, and every message written before, during and after reaches a service exactly once. Each channel is
+# a static member of the group, so the coordinator that takes over keeps both members and their partitions, and
+# the join of the third channel is the partition movement the Kafka engine's pause and resume and its handling
+# of offsets after a rebalance are tested against. The receivers are slow and the channels take few messages
+# in flight, so partitions are paused and resumed throughout.
 
 # stdlib
 import time
@@ -57,6 +58,12 @@ Commit_Wait = 6.0
 # How long to wait at the end for anything that would still arrive twice
 Late_Wait = Receiver_Sleep * Max_In_Flight * 2
 
+# How long the group has to give the third channel its partitions
+Join_Timeout = 60.0
+
+# How often to check whether the third channel holds its partitions
+Join_Poll_Interval = 0.5
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -81,6 +88,18 @@ channel_kafka:
     max_in_flight: {max_in_flight}
 """
 
+_yaml_channel_three = """
+channel_kafka:
+  - name: {channel_three}
+    address: {address}
+    topics:
+      - {topic}
+    group_id: {group}
+    service: {receiver_one}
+    auto_offset_reset: earliest
+    max_in_flight: {max_in_flight}
+"""
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -89,6 +108,7 @@ class Names(NamedTuple):
     group: str
     channel_one: str
     channel_two: str
+    channel_three: str
 
 # ################################################################################################################################
 
@@ -99,6 +119,7 @@ def names(kafka_suite:'ClusterSuite') -> 'Names':
         group=kafka_suite.new_name('group.rebalance'),
         channel_one=kafka_suite.new_name('channel.rebalance.one'),
         channel_two=kafka_suite.new_name('channel.rebalance.two'),
+        channel_three=kafka_suite.new_name('channel.rebalance.three'),
     )
 
     kafka_suite.create_topic(out.topic, Partition_Count)
@@ -169,12 +190,26 @@ def _members_holding_partitions(kafka_suite:'ClusterSuite', names:'Names') -> 'i
     return out
 
 # ################################################################################################################################
+
+def _wait_for_members_holding_partitions(kafka_suite:'ClusterSuite', names:'Names', expected:'int') -> 'None':
+    """ Waits until the given number of members of the group hold partitions of the topic.
+    """
+    deadline = time.monotonic() + Join_Timeout
+
+    while time.monotonic() < deadline:
+        if _members_holding_partitions(kafka_suite, names) == expected:
+            return
+        time.sleep(Join_Poll_Interval)
+
+    raise Exception(f'Group {names.group} did not have {expected} members holding partitions within {Join_Timeout}s')
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 @pytest.mark.kafka_errors_expected
 def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'ClusterSuite', names:'Names') -> 'None':
-    """ Both channels share the topic, the group's coordinator is killed and started again, and the three bursts
-    around that are each received exactly once.
+    """ Both channels share the topic, the group's coordinator is killed and started again, a third channel joins,
+    and the three bursts around that are each received exactly once.
     """
     cluster = kafka_suite.cluster
 
@@ -190,27 +225,38 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     _wait_for_burst(kafka_suite, first)
     time.sleep(Commit_Wait)
 
-    # The coordinator goes away without a word, the group times out and both channels join again ..
+    # The coordinator goes away without a word and another instance takes over the group ..
     coordinator = cluster.coordinator_of(names.group)
     cluster.kill_instance(coordinator)
 
-    # .. the second burst is written while they are still finding their way back ..
+    # .. the second burst is written while the channels are still finding the new coordinator ..
     second = _burst(kafka_suite, names, 'second')
 
     wait_for_assignment(kafka_suite.bootstrap, names.group, names.topic, partition_count=Partition_Count)
     assert _members_holding_partitions(kafka_suite, names) == 2
 
-    # .. the members are new ones, so the partitions did move ..
+    # .. the static members are the same ones, so the new coordinator did not move the partitions ..
     members_after = set(group_assignments(kafka_suite.bootstrap, names.group))
-    assert members_after != members_before, (members_before, members_after)
+    assert members_after == members_before, (members_before, members_after)
 
     _wait_for_burst(kafka_suite, second)
 
-    # .. and the third burst comes with the instance back
+    # .. with the instance back, a third channel joins the group and the partitions move ..
     cluster.start_instance(coordinator)
     cluster.wait_until_all_in_sync(names.topic)
 
+    yaml = _yaml_channel_three.format(
+        address=kafka_suite.address,
+        receiver_one=Receiver_One,
+        max_in_flight=Max_In_Flight,
+        **names._asdict(),
+    )
+    kafka_suite.import_yaml(yaml)
+
+    # .. and the third burst is written while the group rebalances
     third = _burst(kafka_suite, names, 'third')
+
+    _wait_for_members_holding_partitions(kafka_suite, names, 3)
     _wait_for_burst(kafka_suite, third)
 
     # Nothing was lost and nothing came twice
