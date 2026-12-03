@@ -64,7 +64,7 @@ pygments==2.20.0
 pyrate-limiter==4.6.0
 pytest==9.0.3
 pytest-cov==7.1.0
-pyyaml==6.0.2
+pyyaml==6.0.4
 referencing==0.36.2
 requests==2.33.0
 requests-openapi==1.0.6
