@@ -1,13 +1,13 @@
 # zato_queue_bridge
 
-Standalone bridge connecting external message queues to the Zato integration platform.
-Kafka and IBM MQ are supported, each behind its own Cargo feature, and the bridge talks
-to the Zato server over Redis Streams only - the two processes share no memory and no ODB
-connection.
+Standalone bridge connecting IBM MQ queue managers to the Zato integration platform.
+IBM MQ is supported behind its own Cargo feature, and the bridge communicates with
+the Zato server over Redis Streams only - the two processes share no memory and no ODB
+connection. Kafka connections run in the Kafka engine of the server worker, `zato_kafka_core`.
 
 ## 1. Process layout
 
-The `_zato_queue_bridge` binary runs four threads plus a Tokio runtime:
+The `_zato_queue_bridge` binary runs five threads plus a Tokio runtime:
 
 ```
 +----------------------+------------------------------------------------------+
@@ -15,8 +15,9 @@ The `_zato_queue_bridge` binary runs four threads plus a Tokio runtime:
 +----------------------+------------------------------------------------------+
 | zato-cmd-listener    | Reads the command stream, applies config changes     |
 | zato-bridge-loop     | Owns the Tokio runtime and all consumer tasks        |
-| recv publisher       | Forwards consumed messages onto the recv stream      |
-| main                 | Serves the HTTP query API, waits for shutdown        |
+| zato-recv-pub        | Forwards consumed messages onto the recv streams     |
+| zato-reply-pub       | Publishes the replies to sends                       |
+| main                 | Waits for the other threads until the process stops  |
 +----------------------+------------------------------------------------------+
 ```
 
@@ -57,7 +58,6 @@ base64-encoded in both directions by the codec in `redis_streams.rs`.
 | edit_outgoing     | no               | Replaces the outgoing config         |
 | delete_channel    | no               | Cancels the consumer, drops config   |
 | delete_outgoing   | no               | Drops the outgoing config            |
-| ping              | yes              | Checks a connection is reachable     |
 | send_message      | yes              | Publishes to an outgoing connection  |
 | send_reply        | yes              | Replies to a received message        |
 +-------------------+------------------+--------------------------------------+
@@ -76,14 +76,3 @@ On start the bridge publishes `request_config` and waits for the server's initia
    have their header stripped and their properties surfaced as headers.
 4. Replies go to the `ReplyToQ` and `ReplyToQMgr` of the original message, with the reply's
    correlation ID set to the original message ID.
-
-## 5. HTTP query API
-
-An actix-web server on 127.0.0.1 exposes read-only state for the dashboard, on the port of `Zato_Queue_Bridge_Port`,
-which the bridge and the server both require:
-
-1. `/api/get_connections` - every registered channel and outgoing connection.
-2. `/api/get_connection_status` - reachability of one named connection.
-
-The server is awaited on the main thread's actix runtime and is never moved elsewhere,
-which is why its future is deliberately not `Send`.

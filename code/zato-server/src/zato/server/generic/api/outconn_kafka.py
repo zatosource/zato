@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from dataclasses import dataclass
-from json import dumps, loads
+from json import dumps
 from logging import getLogger
 from time import monotonic
 
@@ -22,7 +22,7 @@ from zato.common.pubsub.outgoing import Attempts_None, Key_Data, Key_Headers, Ke
 from zato.common.util.api import asbool, new_cid_server
 from zato.common.util.delivery_config import Delivery_Field_Defaults
 from zato.common.util.retry import RetryPolicy
-from zato.server.queue_bridge.client import ModuleCtx as BridgeCtx
+from zato.server.kafka.common import KafkaEngineTimeout
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,7 +32,7 @@ if 0:
     from zato.common.pubsub.sql.backend import PublishResult
     from zato.common.typing_ import any_, anydict, anydictnone, anylist, intnone, stranydict, strdict, strnone
     from zato.server.base.parallel import ParallelServer
-    from zato.server.queue_bridge.client import QueueBridgeClient
+    from zato.server.kafka.engine_client import KafkaEngineClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,9 +47,12 @@ _use_queue_field = HTTP_SOAP.Queue.Field_Use_Queue
 _audit_log_field = 'is_audit_log_active'
 _audit_log_default = True
 
-# What the bridge's description of an error contains when the error was the client's own, e.g. a timeout, rather than
+# What librdkafka's description of an error contains when the error was the client's own, e.g. a timeout, rather than
 # an answer of the Kafka instances - an answer is kept with the rejection, so a caller can tell the two apart
 _local_error_marker = '(Local: '
+
+# The encoding of the keys and the header values of a message
+_text_encoding = 'utf8'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -105,7 +108,7 @@ class SendOutcome:
 # ################################################################################################################################
 
 def to_header_text(headers:'anydictnone') -> 'strdict':
-    """ Headers as the text names and values the bridge takes.
+    """ Headers as the text names and values that the queue of the connection stores.
     """
     out:'strdict' = {}
 
@@ -148,7 +151,7 @@ def build_send_request(
 # ################################################################################################################################
 
 class OutconnKafkaWrapper:
-    """ An outgoing Kafka connection, sending through the queue bridge.
+    """ An outgoing Kafka connection, sending through the Kafka engine of the worker.
     """
     def __init__(self, config:'Bunch', server:'ParallelServer') -> 'None':
         self.config = config
@@ -160,7 +163,7 @@ class OutconnKafkaWrapper:
         # How a direct send that could not be delivered is tried again
         self.retry_policy = RetryPolicy.from_config(config, _retry)
 
-        # How long the bridge waits for the Kafka instances to acknowledge one send, in seconds
+        # How long the engine waits for the Kafka instances to acknowledge one send, in seconds
         self.send_timeout = config[_producer.Field_Send_Timeout]
 
         # A connection whose audit log is on writes a sent and a received event per attempt
@@ -185,8 +188,8 @@ class OutconnKafkaWrapper:
 # ################################################################################################################################
 
     @property
-    def bridge(self) -> 'QueueBridgeClient':
-        return self.server._queue_bridge
+    def engine(self) -> 'KafkaEngineClient':
+        return self.server.kafka_engine
 
 # ################################################################################################################################
 
@@ -201,33 +204,30 @@ class OutconnKafkaWrapper:
 # ################################################################################################################################
 
     def ping(self) -> 'None':
-        """ Fetches the metadata of the connection's Kafka instances through the bridge.
+        """ Fetches the metadata of the connection's Kafka instances through the engine.
         """
-        reply:'anydict' = self.bridge.ping(self.config.name)
-        self._check_reply(reply, 'ping')
+        try:
+            error = self.engine.ping(self.config.name)
+        except KafkaEngineTimeout:
+            raise SendRejected(f'Kafka ping through `{self.config.name}` timed out') from None
+
+        self._check_error(error, 'ping')
 
 # ################################################################################################################################
 
-    def _check_reply(self, reply:'anydict', what:'str') -> 'None':
-        """ Raises unless the bridge said the command went through.
+    def _check_error(self, error:'strnone', what:'str') -> 'None':
+        """ Raises unless the engine said the command went through.
         """
-        status = reply['status']
-
-        if status == BridgeCtx.Status_OK:
+        if error is None:
             return
 
-        if status == BridgeCtx.Status_Error:
-            error = reply['data']
+        # What the Kafka instances answered, if the error is their answer and not the client's own
+        if _local_error_marker in error:
+            response = None
+        else:
+            response = error
 
-            # What the Kafka instances answered, if the error is their answer and not the client's own
-            if _local_error_marker in error:
-                response = None
-            else:
-                response = error
-
-            raise SendRejected(f'Kafka {what} through `{self.config.name}` failed: {error}', response)
-
-        raise SendRejected(f'Kafka {what} through `{self.config.name}` timed out')
+        raise SendRejected(f'Kafka {what} through `{self.config.name}` failed: {error}', response)
 
 # ################################################################################################################################
 
@@ -258,7 +258,7 @@ class OutconnKafkaWrapper:
 # ################################################################################################################################
 
     def send_once(self, request:'stranydict', cid:'str'='') -> 'SendOutcome':
-        """ Makes one attempt to send one message through the bridge, raising when the Kafka instances did not acknowledge it.
+        """ Makes one attempt to send one message through the engine, raising when the Kafka instances did not acknowledge it.
         Each attempt writes a sent event and a received one, the latter with what Kafka answered or how the attempt failed.
         """
         data = request[Key_Data]
@@ -269,18 +269,31 @@ class OutconnKafkaWrapper:
         started = monotonic()
         self._audit(cid, AuditEvent.Request_Sent, AuditOutcome.OK, data)
 
-        try:
-            reply:'anydict' = self.bridge.send_message(
-                self.config.name,
-                data.encode('utf8'),
-                key=request[Key_Key],
-                headers=request[Key_Headers],
-                partition=request[Key_Partition],
-                is_tombstone=request[Key_Is_Tombstone],
-                send_timeout=self.send_timeout,
-            )
+        key = request[Key_Key]
+        if key is not None:
+            key = key.encode(_text_encoding)
 
-            self._check_reply(reply, 'send')
+        headers:'anylist' = []
+        for name, value in request[Key_Headers].items():
+            headers.append((name, value.encode(_text_encoding)))
+
+        payload = data.encode(_text_encoding)
+
+        try:
+            try:
+                error, partition, offset = self.engine.send(
+                    self.config.name,
+                    payload,
+                    key=key,
+                    headers=headers,
+                    partition=request[Key_Partition],
+                    is_tombstone=request[Key_Is_Tombstone],
+                    send_timeout=self.send_timeout,
+                )
+            except KafkaEngineTimeout:
+                raise SendRejected(f'Kafka send through `{self.config.name}` timed out') from None
+
+            self._check_error(error, 'send')
 
         except Exception as e:
             self._audit(cid, AuditEvent.Response_Received, AuditOutcome.Error, str(e), started)
@@ -288,15 +301,11 @@ class OutconnKafkaWrapper:
 
         out = SendOutcome()
         out.topic = self.config.topic
+        out.partition = partition
+        out.offset = offset
 
-        reply_data = reply['data']
-
-        if reply_data:
-            landed = loads(reply_data)
-            out.partition = landed['partition']
-            out.offset = landed['offset']
-
-        self._audit(cid, AuditEvent.Response_Received, AuditOutcome.OK, reply_data or '', started)
+        landed = dumps({'partition': partition, 'offset': offset})
+        self._audit(cid, AuditEvent.Response_Received, AuditOutcome.OK, landed, started)
 
         return out
 

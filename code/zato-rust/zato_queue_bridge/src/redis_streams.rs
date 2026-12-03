@@ -4,12 +4,11 @@
 //! to one `<prefix>:stream:recv:<channel_id>` stream per channel, and reply publishing
 //! to `<prefix>:stream:reply`, where the prefix is the per-environment stream key prefix.
 
-use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 
 use serde::Deserialize;
 
-use crate::bridge::{BridgeShared, ChannelConfig, OutgoingConfig, RecvEvent, ReplyEvent, SendRequest};
+use crate::bridge::{BridgeShared, ChannelConfig, OutgoingConfig, RecvEvent, ReplyEvent};
 use crate::outage::OutageLog;
 use crate::wire;
 
@@ -227,11 +226,6 @@ pub fn command_listener_loop(conn: &mut redis::Connection, shared: &Arc<BridgeSh
     let mut outage = OutageLog::new("Command listener".to_owned());
 
     loop {
-        if shared.stop_flag.load(std::sync::atomic::Ordering::Relaxed) {
-            tracing::info!("Command listener exiting (stop flag set)");
-            break;
-        }
-
         let result: Result<StreamReadResult, redis::RedisError> = redis::cmd("XREADGROUP")
             .arg("GROUP")
             .arg(CONSUMER_GROUP_NAME)
@@ -305,12 +299,7 @@ pub fn command_listener_loop(conn: &mut redis::Connection, shared: &Arc<BridgeSh
 
 /// Dispatches a single command to the appropriate handler.
 fn process_command(conn: &mut redis::Connection, shared: &Arc<BridgeShared>, command: &str, correlation_id: &str, payload: &str) {
-    // Commits arrive once per message and would drown the log at info level.
-    if command == "commit_offset" {
-        tracing::debug!("Command received: {command} payload={payload}");
-    } else {
-        tracing::info!("Command received: {command} correlation_id={correlation_id} payload={payload}");
-    }
+    tracing::info!("Command received: {command} correlation_id={correlation_id} payload={payload}");
 
     match command {
         "reload" => {
@@ -323,15 +312,8 @@ fn process_command(conn: &mut redis::Connection, shared: &Arc<BridgeShared>, com
         "delete_outgoing" => handle_delete_outgoing(shared, payload),
         "edit_channel" => handle_edit_channel(shared, payload),
         "edit_outgoing" => handle_edit_outgoing(shared, payload),
-        "commit_offset" => handle_commit_offset(shared, payload),
-        "ping" => handle_ping(shared, correlation_id, payload),
         "send_message" => handle_send_message(shared, correlation_id, payload),
         "send_reply" => handle_send_reply(conn, shared, correlation_id, payload),
-        "stop" => {
-            tracing::info!("Received stop command");
-            shared.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
-            publish_reply(conn, correlation_id, "ok");
-        }
         _ => {
             tracing::warn!("Unknown command: {command}");
         }
@@ -349,46 +331,13 @@ struct ReloadPayload {
     outgoing: Vec<OutgoingConfig>,
 }
 
-/// Payload for the `ping` command.
-#[derive(Deserialize)]
-struct PingPayload {
-    /// Outgoing connection name to target.
-    conn_name: String,
-}
-
 /// Payload for the `send_message` command.
 #[derive(Deserialize)]
 struct SendMessagePayload {
     /// Outgoing connection name to target.
     conn_name: String,
-    /// Base64-encoded payload, empty for a tombstone.
-    #[serde(default)]
+    /// Base64-encoded payload.
     data: String,
-    /// Message key as text, which decides the partition when none is given (Kafka only).
-    #[serde(default)]
-    key: Option<String>,
-    /// Message headers as text names and values (Kafka only).
-    #[serde(default)]
-    headers: HashMap<String, String>,
-    /// Partition to publish to, letting Kafka choose when absent (Kafka only).
-    #[serde(default)]
-    partition: Option<i32>,
-    /// Whether the message is a tombstone, i.e. a key with no value (Kafka only).
-    #[serde(default)]
-    is_tombstone: bool,
-}
-
-/// Payload for the `commit_offset` command.
-#[derive(Deserialize)]
-struct CommitOffsetPayload {
-    /// ID of the channel whose message is resolved.
-    channel_id: u64,
-    /// Topic the message came from.
-    topic: String,
-    /// Partition the message came from.
-    partition: i32,
-    /// Offset of the resolved message.
-    offset: i64,
 }
 
 /// Payload for the `delete_channel` and `delete_outgoing` commands.
@@ -427,9 +376,6 @@ fn handle_reload(shared: &BridgeShared, payload: &str) {
 
     shared.cancel_all_channels();
 
-    #[cfg(feature = "kafka")]
-    crate::kafka::clear_producers(shared);
-
     let mut state = shared.state.lock();
     state.channels.clear();
     state.outgoing.clear();
@@ -440,12 +386,6 @@ fn handle_reload(shared: &BridgeShared, payload: &str) {
         state.outgoing.insert(outgoing_config.name.clone(), outgoing_config.clone());
     }
     drop(state);
-
-    // Producers are built outside the state lock, since building one may take a moment.
-    #[cfg(feature = "kafka")]
-    for outgoing_config in &parsed.outgoing {
-        crate::kafka::refresh_producer(shared, outgoing_config);
-    }
 
     let channel_count = parsed.channels.len();
     let outgoing_count = parsed.outgoing.len();
@@ -486,10 +426,6 @@ fn handle_add_outgoing(shared: &BridgeShared, payload: &str) {
         }
     };
     let name = config.name.clone();
-
-    #[cfg(feature = "kafka")]
-    crate::kafka::refresh_producer(shared, &config);
-
     shared.state.lock().outgoing.insert(name.clone(), config);
     tracing::info!("Added outgoing: {name}");
 }
@@ -517,10 +453,6 @@ fn handle_delete_outgoing(shared: &BridgeShared, payload: &str) {
             return;
         }
     };
-
-    #[cfg(feature = "kafka")]
-    crate::kafka::drop_producer(shared, &parsed.name);
-
     shared.state.lock().outgoing.remove(&parsed.name);
     tracing::info!("Deleted outgoing: {}", parsed.name);
 }
@@ -551,52 +483,8 @@ fn handle_edit_outgoing(shared: &BridgeShared, payload: &str) {
         }
     };
     let name = config.name.clone();
-
-    #[cfg(feature = "kafka")]
-    crate::kafka::refresh_producer(shared, &config);
-
     shared.state.lock().outgoing.insert(name.clone(), config);
     tracing::info!("Edited outgoing: {name}");
-}
-
-/// Routes a resolved message's offset to the consume loop of its channel.
-fn handle_commit_offset(shared: &BridgeShared, payload: &str) {
-    let parsed: CommitOffsetPayload = match wire::parse_payload(payload) {
-        Ok(parsed) => parsed,
-        Err(err) => {
-            tracing::error!("Failed to parse commit_offset payload: {err}");
-            return;
-        }
-    };
-
-    let request = crate::bridge::CommitRequest {
-        topic: parsed.topic,
-        partition: parsed.partition,
-        offset: parsed.offset,
-    };
-
-    shared.commit_offset(parsed.channel_id, request);
-}
-
-/// Pings the outgoing connection named in the payload on the bridge runtime and replies with the outcome.
-fn handle_ping(shared: &Arc<BridgeShared>, correlation_id: &str, payload: &str) {
-    let parsed: PingPayload = match wire::parse_payload(payload) {
-        Ok(parsed) => parsed,
-        Err(err) => {
-            tracing::error!("Failed to parse ping payload: {err}");
-            shared.publish_reply(correlation_id, Err(format!("bad payload: {err}")));
-            return;
-        }
-    };
-
-    let shared_for_task = Arc::clone(shared);
-    let correlation_id = correlation_id.to_string();
-
-    // The ping may wait for a broker that is down, which must not stall the command thread.
-    shared.runtime_handle.spawn(async move {
-        let result = crate::bridge::ping(&shared_for_task, &parsed.conn_name).await;
-        shared_for_task.publish_reply(&correlation_id, result.map(|()| String::new()));
-    });
 }
 
 /// Sends one message through the outgoing connection named in the payload on the bridge runtime.
@@ -610,26 +498,15 @@ fn handle_send_message(shared: &Arc<BridgeShared>, correlation_id: &str, payload
         }
     };
 
-    let mut headers = Vec::with_capacity(parsed.headers.len());
-    for (name, value) in parsed.headers {
-        headers.push((name, value.into_bytes()));
-    }
-
-    let request = SendRequest {
-        payload: wire::base64_decode(&parsed.data),
-        key: parsed.key.map(String::into_bytes),
-        headers,
-        partition: parsed.partition,
-        is_tombstone: parsed.is_tombstone,
-    };
+    let message = wire::base64_decode(&parsed.data);
 
     let shared_for_task = Arc::clone(shared);
     let correlation_id = correlation_id.to_string();
 
-    // The send waits for the delivery report, which must not stall the command thread.
+    // The send waits for the queue manager, which must not stall the command thread.
     shared.runtime_handle.spawn(async move {
-        let result = crate::bridge::publish_message(&shared_for_task, &parsed.conn_name, request).await;
-        shared_for_task.publish_reply(&correlation_id, result.map(|outcome| outcome.to_reply_data()));
+        let result = crate::bridge::publish_message(&shared_for_task, &parsed.conn_name, message).await;
+        shared_for_task.publish_reply(&correlation_id, result.map(|()| String::new()));
     });
 }
 

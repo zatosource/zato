@@ -3,7 +3,7 @@ name = "zato_queue_bridge"
 version = "4.1.0"
 edition = "2024"
 license = "AGPL-3.0-only"
-description = "Queue bridge for Zato - connects Kafka, AWS SQS, and IBM MQ to the Zato integration platform"
+description = "Queue bridge for Zato - connects IBM MQ to the Zato integration platform"
 repository = "https://github.com/zatosource/zato"
 readme = "README.md"
 keywords = ["zato", "api", "integration-platform", "ipaas", "rule-engine"]
@@ -18,26 +18,19 @@ name = "_zato_queue_bridge"
 path = "src/bin/queue_bridge.rs"
 
 [features]
-default = ["kafka", "ibm-mq"]
-# Static libcurl for the OAUTHBEARER token endpoint, linked only by the cmake build of librdkafka.
-# zstd and libz make every compression type an outgoing connection offers work, snappy and lz4 are built in.
-kafka = ["rdkafka", "rdkafka/ssl", "rdkafka/curl-static", "rdkafka/cmake-build", "rdkafka/zstd", "rdkafka/libz"]
+default = ["ibm-mq"]
 ibm-mq = ["mqi", "libmqm-sys", "openssl"]
 
 [dependencies]
-# http2 is off on purpose - the API is loopback-only cleartext HTTP/1, actix uses HTTP/2
-# only over TLS, and dropping the feature removes the h2 crate (RUSTSEC-2026-0258) entirely
-actix-web = { version = "4.20.0", default-features = false, features = ["macros", "unicode"] }
 libmqm-sys = { version = "0.10", default-features = false, features = ["dlopen2", "mqc_9_3_0_0"], optional = true }
 # The mqai feature is needed because mqi 0.3.0 does not compile without it
 mqi = { version = "0.3", default-features = false, features = ["dlopen2", "mqai", "mqc_9_3_0_0"], optional = true }
 openssl = { version = "0.10.80", optional = true }
 parking_lot = "0.12"
-rdkafka = { version = "0.38", features = ["tokio"], optional = true }
 redis = "1.2.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
-tokio = { version = "1.52.1", features = ["rt-multi-thread", "macros", "signal", "time", "sync"] }
+tokio = { version = "1.52.1", features = ["rt-multi-thread", "macros", "sync"] }
 tokio-util = "0.7"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

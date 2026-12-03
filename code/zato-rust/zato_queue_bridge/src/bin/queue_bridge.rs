@@ -5,41 +5,18 @@
 
 //! Standalone Zato queue bridge binary.
 //!
-//! Communicates with the Zato server via Redis Streams for commands and
-//! recv events, and serves an HTTP query API on 127.0.0.1, on the port of
-//! `Zato_Queue_Bridge_Port`, for the server to read connection state.
+//! Communicates with the Zato server via Redis Streams for commands, replies and recv events.
 
 use std::sync::Arc;
 
 use tracing_subscriber::EnvFilter;
 
 use zato_queue_bridge::bridge;
-use zato_queue_bridge::http_api;
 use zato_queue_bridge::outage::OutageLog;
 use zato_queue_bridge::redis_streams;
 
-/// Environment variable with the port of the HTTP query API on 127.0.0.1, which the server reads as well.
-const PORT_VARIABLE: &str = "Zato_Queue_Bridge_Port";
-
 /// How long the startup waits before it requests the config again after Redis could not be used.
 const STARTUP_ERROR_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
-
-/// Reads a port number from an environment variable that must be set.
-fn required_port(variable: &str) -> std::io::Result<u16> {
-    // A missing variable stops the bridge, since the server could not find a port the bridge picked by itself
-    let text = std::env::var(variable)
-        .map_err(|err| std::io::Error::new(std::io::ErrorKind::NotFound, format!("{variable} is not set: {err}")))?;
-
-    // A value that is not a port number stops the bridge as well
-    let port = text.parse::<u16>().map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            format!("{variable} is not a port number: `{text}`, {err}"),
-        )
-    })?;
-
-    Ok(port)
-}
 
 /// Configuration read from `Zato_Queue_Bridge_*` environment variables.
 struct QueueBridgeConfig {
@@ -49,29 +26,22 @@ struct QueueBridgeConfig {
     redis_port: u16,
     /// Redis password (empty string if not set).
     redis_password: String,
-    /// Port of the HTTP query API on 127.0.0.1, which the server reads connection state from.
-    http_port: u16,
     /// Tracing log level filter.
     log_level: String,
 }
 
 impl QueueBridgeConfig {
     /// Reads configuration from environment variables.
-    ///
-    /// Fails when `Zato_Queue_Bridge_Port` is not set or does not hold a port number.
-    fn from_env() -> std::io::Result<Self> {
-        let http_port = required_port(PORT_VARIABLE)?;
-
-        Ok(Self {
+    fn from_env() -> Self {
+        Self {
             redis_host: std::env::var("Zato_Queue_Bridge_Redis_Host").unwrap_or_else(|_| "localhost".to_string()),
             redis_port: std::env::var("Zato_Queue_Bridge_Redis_Port")
                 .ok()
                 .and_then(|val| val.parse::<u16>().ok())
                 .unwrap_or(6379),
             redis_password: std::env::var("Zato_Queue_Bridge_Redis_Password").unwrap_or_default(),
-            http_port,
             log_level: std::env::var("Zato_Queue_Bridge_Log_Level").unwrap_or_else(|_| "info".to_string()),
-        })
+        }
     }
 
     /// Builds a Redis connection URL from the config.
@@ -192,9 +162,8 @@ fn wait_for_initial_reload(conn: &mut redis::Connection, shared: &bridge::Bridge
     }
 }
 
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
-    let config = QueueBridgeConfig::from_env()?;
+fn main() -> std::io::Result<()> {
+    let config = QueueBridgeConfig::from_env();
 
     tracing_subscriber::fmt().with_env_filter(EnvFilter::new(&config.log_level)).init();
 
@@ -238,7 +207,7 @@ async fn main() -> std::io::Result<()> {
     let (reply_sender, reply_receiver) = std::sync::mpsc::channel();
     let shared = Arc::new(bridge::BridgeShared::new(reply_sender, runtime.handle().clone()));
 
-    // Replies from sends and pings spawned on the runtime are published here, so the
+    // Replies from sends spawned on the runtime are published here, so the
     // command thread's own connection is never shared across threads. The thread lives
     // as long as the shared state keeps its sender, which is until the process exits,
     // so it is never joined.
@@ -283,16 +252,12 @@ async fn main() -> std::io::Result<()> {
         })
         .map_err(|err| std::io::Error::other(format!("Failed to spawn recv publisher: {err}")))?;
 
-    let shared_for_http = Arc::clone(&shared);
-    let http_result = http_api::start_http_server(shared_for_http, config.http_port).await;
-
-    shared.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
-
-    bridge_thread.join().ok();
+    // The threads run until the process is stopped by a signal.
     command_thread.join().ok();
+    bridge_thread.join().ok();
     recv_pub_thread.join().ok();
 
     tracing::info!("Zato queue bridge stopped");
 
-    http_result
+    Ok(())
 }

@@ -233,8 +233,9 @@ impl InFlight {
         self.count >= self.limit
     }
 
-    /// Records one message as resolved and says whether the partitions are to be resumed now -
-    /// only once they were paused and the count has dropped below the limit again.
+    /// Records one message as resolved and says whether the partitions are to be resumed now.
+    ///
+    /// They are resumed only once they were paused and the count has dropped below the limit again.
     const fn record_committed(&mut self) -> bool {
         self.count = self.count.saturating_sub(1);
         self.is_paused && self.count < self.limit

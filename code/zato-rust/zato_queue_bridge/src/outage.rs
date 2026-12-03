@@ -1,6 +1,6 @@
 //! The log of an outage of a resource that a component of the bridge retries until it is available again.
 //!
-//! The resource is e.g. Redis, a Kafka broker or an IBM MQ queue manager. The first failure of an outage is logged
+//! The resource is e.g. Redis or an IBM MQ queue manager. The first failure of an outage is logged
 //! as a warning, the failures that follow it as debug entries, and the end of the outage with its duration.
 
 use std::fmt::Display;

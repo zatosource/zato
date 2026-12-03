@@ -1,7 +1,7 @@
 //! IBM MQ consumer and producer wrappers for the standalone Zato queue bridge.
 //!
 //! The IBM MQ client library `libmqm_r.so` is loaded at runtime with dlopen2,
-//! so deployments that use only Kafka keep working without the client installed.
+//! so the bridge starts without the client installed until an IBM MQ connection is used.
 //! TLS connections build a PKCS#12 key repository on the fly from the PEM files
 //! given in the connection config.
 
@@ -20,7 +20,7 @@ use mqi::types::{ApplName, CertificateLabel, CipherSpec, KeyRepo, MQMT, QueueMan
 use mqi::{Connection, MqStr, Object, connection::MqServer, constants, structs, types};
 use tokio_util::sync::CancellationToken;
 
-use crate::bridge::{BridgeShared, ChannelConfig, OutgoingConfig, RecvEvent};
+use crate::bridge::{ChannelConfig, OutgoingConfig, RecvEvent};
 use crate::outage::OutageLog;
 use crate::rfh2;
 
@@ -441,11 +441,10 @@ fn build_recv_event(config: &ChannelConfig, data: Vec<u8>, descriptor: &structs:
 
 /// Runs the blocking consume loop body for one IBM MQ channel.
 ///
-/// Returns when the cancellation token or the global stop flag is set.
+/// Returns when the cancellation token is cancelled.
 fn consume_loop_blocking(
     config: &ChannelConfig,
     message_sender: &tokio::sync::mpsc::UnboundedSender<RecvEvent>,
-    shared: &BridgeShared,
     cancel: &CancellationToken,
 ) {
     let details = config.mq_details();
@@ -454,7 +453,7 @@ fn consume_loop_blocking(
     let mut outage = OutageLog::new(format!("IBM MQ consumer `{}`", config.name));
 
     loop {
-        if shared.stop_flag.load(Ordering::Relaxed) || cancel.is_cancelled() {
+        if cancel.is_cancelled() {
             tracing::info!("IBM MQ consumer `{}` stopping", config.name);
             return;
         }
@@ -493,7 +492,7 @@ fn consume_loop_blocking(
 
         // Keep getting messages until cancellation or a connection-level failure.
         loop {
-            if shared.stop_flag.load(Ordering::Relaxed) || cancel.is_cancelled() {
+            if cancel.is_cancelled() {
                 tracing::info!("IBM MQ consumer `{}` stopping", config.name);
                 return;
             }
@@ -534,16 +533,11 @@ fn consume_loop_blocking(
 
 /// Runs a consume loop for a single IBM MQ channel on a blocking thread.
 ///
-/// Exits when the `cancel` token is cancelled or the global stop flag is set.
-pub async fn consume_loop(
-    config: ChannelConfig,
-    message_sender: tokio::sync::mpsc::UnboundedSender<RecvEvent>,
-    shared: Arc<BridgeShared>,
-    cancel: CancellationToken,
-) {
+/// Exits when the `cancel` token is cancelled.
+pub async fn consume_loop(config: ChannelConfig, message_sender: tokio::sync::mpsc::UnboundedSender<RecvEvent>, cancel: CancellationToken) {
     // MQGET blocks the thread, so the whole loop runs on the blocking thread pool.
     let join_result = tokio::task::spawn_blocking(move || {
-        consume_loop_blocking(&config, &message_sender, &shared, &cancel);
+        consume_loop_blocking(&config, &message_sender, &cancel);
     })
     .await;
 
@@ -647,26 +641,6 @@ pub fn send_reply(
         .warn_as_error()
         .map_err(|err| format!("IBM MQ reply to `{reply_to_queue}` failed: {err}"))?;
 
-    let _ = connection.disconnect();
-
-    Ok(())
-}
-
-// ################################################################################################################################
-
-/// Pings an outgoing IBM MQ connection by connecting and opening its queue for inquiry.
-pub fn ping(config: &OutgoingConfig) -> Result<(), String> {
-    let details = config.mq_details();
-    let connection = connect(&details)?;
-
-    let queue_name = QueueName::from_str(&config.queue).map_err(|err| format!("Invalid queue name `{}`: {err}", config.queue))?;
-
-    let open_options = constants::MQOO_INQUIRE | constants::MQOO_FAIL_IF_QUIESCING;
-    let object = Object::open(&connection, &(queue_name, open_options))
-        .warn_as_error()
-        .map_err(|err| format!("Cannot open queue `{}` for inquiry: {err}", config.queue))?;
-
-    let _ = object.close();
     let _ = connection.disconnect();
 
     Ok(())

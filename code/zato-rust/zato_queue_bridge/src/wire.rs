@@ -3,7 +3,7 @@
 //! Redis stream fields hold text, so the Zato server and the queue bridge exchange their
 //! commands as JSON, and something has to parse it. The project-wide ban on the `serde_json`
 //! entry points exists to stop JSON being used as an intermediate format between Rust and
-//! Python, where PyO3 `extract()` does the job directly. That does not apply here: this crate
+//! Python, where `PyO3` `extract()` does the job directly. That does not apply here: this crate
 //! is a standalone binary with no Python objects in reach, and JSON is the wire format itself
 //! rather than a detour on the way to one.
 //!
