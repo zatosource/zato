@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # coordinates the group is killed midway through the stream and started again later, and every message written
 # before, during and after reaches a service exactly once. The coordinator going away without a word leaves the group
 # without one for longer than the session timeout, so both channels drop their partitions and join again, which is
-# the partition movement the bridge's pause and resume and its handling of offsets after a rebalance are tested against.
+# the partition movement the Kafka engine's pause and resume and its handling of offsets after a rebalance are tested against.
 # The receivers are slow and the channels take few messages in flight, so partitions are paused and resumed throughout.
 
 # stdlib
@@ -45,7 +45,7 @@ Burst_Size = 30
 # The receivers take this long over each message, so there are always messages in flight
 Receiver_Sleep = 0.1
 
-# How many messages each channel takes in flight before the bridge pauses its partitions
+# How many messages each channel takes in flight before the Kafka engine pauses its partitions
 Max_In_Flight = 3
 
 # How long a burst has to be received - the receivers are slow on purpose
@@ -171,7 +171,7 @@ def _members_holding_partitions(kafka_suite:'ClusterSuite', names:'Names') -> 'i
 # ################################################################################################################################
 # ################################################################################################################################
 
-@pytest.mark.bridge_errors_expected
+@pytest.mark.kafka_errors_expected
 def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'ClusterSuite', names:'Names') -> 'None':
     """ Both channels share the topic, the group's coordinator is killed and started again, and the three bursts
     around that are each received exactly once.

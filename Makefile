@@ -132,9 +132,6 @@ Zato_Libs   := $(CURDIR)/code/zato-libs
 
 Zato_Ty := $(Zato_Ty_Root)
 
-# The port of the HTTP query API of the queue bridge, which the bridge and every server require
-export Zato_Queue_Bridge_Port ?= 35111
-
 SKIP_PASSED_F   ?=
 FROM_LAST_F     ?=
 SLOW_F          ?=
@@ -2079,17 +2076,16 @@ test-ibm-mq: ## IBM MQ queue bridge tests against a live queue manager, plain an
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_ibm_mq \
 		$(PYTEST_ARGS) $(Zato_Log)
 
-test-kafka: rust-target-prune ## Kafka unit tests - the Rust bridge and the enmasse round trips, no live servers.
+test-kafka: rust-target-prune ## Kafka unit tests - the Kafka engine of the worker, its configuration and the enmasse round trips, no live servers.
 	$(Zato_Log_Reset)
-	-. $(HOME)/.cargo/env && cd $(ZATO_RUST)/zato_queue_bridge && cargo test $(PYTEST_ARGS) $(Zato_Log)
+	-. $(HOME)/.cargo/env && cd $(ZATO_RUST)/zato_kafka_core && cargo test $(PYTEST_ARGS) $(Zato_Log)
 	-$(ZATO_PY) -m pytest \
+		$(CURDIR)/code/zato-server/test/zato/kafka/ \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/test_enmasse_kafka.py \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_kafka \
 		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
-# The three suites below each start their own queue bridge, whose HTTP API listens on one fixed port,
-# which is why they run one after another and never side by side.
 test-kafka-live: ## Kafka tests against live Kafka in Docker - one instance plain and TLS, the three-instance cluster and queue delivery.
 	$(Zato_Log_Reset)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) Zato_Test_Kafka=1 $(ZATO_PY) -m pytest \
@@ -2639,6 +2635,7 @@ format-zato: ## Check Rust formatting across all public crates.
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_common_core/Cargo.toml    -- --check && \
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_pg_wire/Cargo.toml        -- --check && \
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    -- --check && \
+	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_kafka_core/Cargo.toml     -- --check && \
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_scheduler_core/Cargo.toml -- --check && \
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_ha_core/Cargo.toml        -- --check && \
 	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             -- --check && \
@@ -2652,6 +2649,7 @@ clippy-zato: rust-target-prune ## Clippy all public Rust crates.
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_pg_wire/Cargo.toml        --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_ipc_core/Cargo.toml       --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
+	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_kafka_core/Cargo.toml     --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_scheduler_core/Cargo.toml --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_ha_core/Cargo.toml        --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
 	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
@@ -2686,6 +2684,7 @@ dylint-zato: rust-target-prune ## Dylint all public Rust crates.
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_pg_wire/Cargo.toml        -- --tests && \
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    -- --tests && \
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_ipc_core/Cargo.toml       -- --tests && \
+	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_kafka_core/Cargo.toml     -- --tests && \
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_scheduler_core/Cargo.toml -- --tests && \
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_ha_core/Cargo.toml        -- --tests && \
 	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             -- --tests && \
@@ -2729,7 +2728,7 @@ GEIGER_NOISE := ^Failed to match \(ignoring source\) package:|^Failed to parse f
 
 geiger-zato: ## Report unsafe usage in public crate dependency trees.
 	. $(HOME)/.cargo/env && \
-	for crate in zato_common_core zato_pg_wire zato_server_core zato_scheduler_core zato_ha_core; do \
+	for crate in zato_common_core zato_pg_wire zato_server_core zato_kafka_core zato_scheduler_core zato_ha_core; do \
 		out=$$(cargo geiger --manifest-path $(ZATO_RUST_DIR)/$$crate/Cargo.toml 2>&1); \
 		status=$$?; \
 		echo "$$out" | grep -Ev '$(GEIGER_NOISE)'; \

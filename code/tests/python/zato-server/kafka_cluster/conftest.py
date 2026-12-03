@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# A Kafka cluster of several instances, one Redis, one queue bridge and one Zato server for the whole session -
+# A Kafka cluster of several instances, one Redis and one Zato server for the whole session -
 # the connections point at the first instance alone, so discovering the rest is under test from the first message on.
 
 # stdlib
@@ -24,9 +24,9 @@ import pytest
 # Zato
 from live_environment.parts import missing_requirements, Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
-from live_kafka.bridge import local_requirements, start_bridge_parts
 from live_kafka.cluster import start_kafka_cluster
 from live_kafka.suite import KafkaSuite, ModuleCtx
+from live_redis import local_requirements, start_local_redis
 from zato.common.test.pubsub_database import pubsub_db_env
 from zato.common.typing_ import cast_
 
@@ -35,7 +35,7 @@ from zato.common.typing_ import cast_
 
 if 0:
     from live_kafka.cluster import KafkaCluster
-    from zato.common.typing_ import any_, anylist, iterator_
+    from zato.common.typing_ import any_, anylist, iterator_, strstrdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -81,16 +81,15 @@ def kafka_suite() -> 'iterator_':
         cluster = start_kafka_cluster()
         parts.add('kafka cluster', cluster.stop)
 
-        # .. Redis and the bridge ..
-        bridge = start_bridge_parts()
-        parts.add('redis-server', bridge.stop_redis)
-        parts.add('queue bridge', bridge.stop_bridge)
+        # .. Redis, which the server keeps the deduplication keys of its channels in ..
+        redis = start_local_redis()
+        parts.add('redis-server', redis.stop)
 
-        # .. the server pointed at the same Redis ..
+        # .. the server pointed at that Redis ..
         directory = tempfile.mkdtemp(prefix='zato_kafka_cluster_')
         zato = ZatoEnvironment(directory, password_prefix='test.kafka.cluster')
         parts.add('zato environment', zato.stop)
-        zato.create()
+        zato.create(redis_port=redis.port)
 
         # .. the tests read the audit log of the server, so this process uses the server's database too ..
         database_scope = ExitStack()
@@ -98,7 +97,7 @@ def kafka_suite() -> 'iterator_':
         database_scope.enter_context(pubsub_db_env(zato.database_env))
 
         # The server gets a Zato database of its own, so nothing of an earlier session's DLQs is restored into it
-        environment = dict(bridge.server_environment)
+        environment:'strstrdict' = {}
 
         zato.start(environment)
 
@@ -106,7 +105,7 @@ def kafka_suite() -> 'iterator_':
         zato.deploy(ModuleCtx.Shared_Services_File.name, ModuleCtx.Shared_Services_File.read_text())
         zato.deploy(ModuleCtx.Services_File.name, ModuleCtx.Services_File.read_text())
 
-        suite = ClusterSuite(zato, cluster, bridge, environment)
+        suite = ClusterSuite(zato, cluster, redis, environment)
         suite.wait_until_deployed()
 
         yield suite
@@ -117,7 +116,7 @@ def kafka_suite() -> 'iterator_':
 # ################################################################################################################################
 
 def pytest_configure(config:'any_') -> 'None':
-    config.addinivalue_line('markers', 'bridge_errors_expected: the test stops, kills or pauses instances deliberately')
+    config.addinivalue_line('markers', 'kafka_errors_expected: the test stops, kills or pauses instances deliberately')
 
 # ################################################################################################################################
 
@@ -125,7 +124,7 @@ def pytest_configure(config:'any_') -> 'None':
 def clean_slate(request:'any_') -> 'iterator_':
     """ Every test starts with no recorded invocations, receivers that behave and every instance up and running,
     and leaves the cluster whole for the next one whatever it did to it. A test that takes instances down deliberately
-    has the output of the bridge marked as expected until the cluster is whole again.
+    has the output of the server marked as expected until the cluster is whole again.
     """
     used_suite:'ClusterSuite | None' = None
     scope = ExitStack()
@@ -137,8 +136,8 @@ def clean_slate(request:'any_') -> 'iterator_':
         suite.reset_behaviour()
         used_suite = suite
 
-        if request.node.get_closest_marker('bridge_errors_expected'):
-            scope.enter_context(suite.bridge.expected_errors())
+        if request.node.get_closest_marker('kafka_errors_expected'):
+            scope.enter_context(suite.expected_errors())
 
     with scope:
 

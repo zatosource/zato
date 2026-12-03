@@ -44,7 +44,6 @@ const EVENT_LOG: &str = "log";
 
 /// The consume loop of one channel and what the engine reaches it through.
 struct ChannelHandle {
-
     /// Cancelled when the channel is edited or deleted, or when the engine stops.
     cancel: CancellationToken,
 
@@ -57,7 +56,6 @@ struct ChannelHandle {
 
 /// One outgoing connection and its producer.
 struct OutgoingEntry {
-
     /// The configuration of the connection.
     config: Arc<OutgoingConfig>,
 
@@ -68,7 +66,6 @@ struct OutgoingEntry {
 /// The runtime that runs the Kafka channels and outgoing connections of one worker process.
 #[pyclass(module = "zato_kafka_core", frozen)]
 pub struct KafkaEngine {
-
     /// The events not yet taken by the worker.
     events: Arc<EventQueue>,
 
@@ -89,7 +86,6 @@ pub struct KafkaEngine {
 }
 
 impl KafkaEngine {
-
     /// Fails when the engine was stopped.
     fn ensure_running(&self) -> PyResult<()> {
         if self.is_stopped.load(Ordering::Acquire) {
@@ -240,7 +236,6 @@ impl KafkaEngine {
 
 #[pymethods]
 impl KafkaEngine {
-
     /// Starts the runtime of the engine with nothing configured.
     #[new]
     fn new() -> PyResult<Self> {

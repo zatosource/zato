@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-from json import dumps
 from time import monotonic, sleep
 from typing import NamedTuple
 
@@ -33,11 +32,7 @@ from zato.common.test.timing import Timer_Tolerance_Seconds
 
 if 0:
     from conftest import KafkaSuite
-    from redis.typing import EncodableT, FieldT
     from zato.common.typing_ import any_, anydict, callable_, strdict
-
-    # The fields of one Redis stream entry
-    stream_fields = dict[FieldT, EncodableT]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -342,41 +337,6 @@ def with_key(key:'str') -> 'callable_':
     return matches
 
 # ################################################################################################################################
-
-def poison_entry(kafka_suite:'KafkaSuite', conn_name:'str', topic:'str', *, payload:'str', headers:'str') -> 'int':
-    """ Writes one entry straight into a channel's recv stream, as the bridge would, with fields of the test's choosing.
-    """
-    connection = kafka_suite.connection(conn_name)
-    channel_id = connection['id']
-
-    fields:'stream_fields' = {
-        'channel_id': str(channel_id),
-        'channel_name': conn_name,
-        'topic': topic,
-        'service': Receiver,
-        'payload': payload,
-        'headers': headers,
-        'reply_to_queue': '',
-        'reply_to_queue_manager': '',
-        'message_id': '',
-    }
-    _ = kafka_suite.redis.xadd(kafka_suite.recv_stream(channel_id), fields)
-
-    return channel_id
-
-# ################################################################################################################################
-
-def wait_until_acked(kafka_suite:'KafkaSuite', channel_id:'int') -> 'None':
-    deadline = monotonic() + Round_Timeout
-
-    while monotonic() < deadline:
-        if kafka_suite.pending_count(channel_id) == 0:
-            return
-        sleep(0.2)
-
-    raise AssertionError(f'Channel {channel_id} still has pending entries: {kafka_suite.pending_count(channel_id)}')
-
-# ################################################################################################################################
 # ################################################################################################################################
 
 def test_exhausted_retries_move_the_message_to_the_dlq_and_commit(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
@@ -484,75 +444,6 @@ def test_with_the_dlq_off_a_failing_message_blocks_its_partition_only(kafka_suit
 
     assert behind_landed.offset == blocked_landed.offset + 1
     _ = wait_until_committed(kafka_suite.address, names.group_off, names.topic_off, 0, behind_landed.offset + 1)
-
-# ################################################################################################################################
-
-def test_a_payload_that_is_not_base64_goes_to_the_dlq_and_is_committed(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
-    """ An entry whose payload the server cannot decode is moved to the DLQ as one failed attempt with the decoding error,
-    its offset is committed and the next message follows.
-    """
-    first = kafka_suite.new_name('payload')
-    first_landed = produce(kafka_suite.address, names.topic_poison, first)
-    _ = kafka_suite.wait_for_payload(first)
-    _ = wait_until_committed(kafka_suite.address, names.group_poison, names.topic_poison, 0, first_landed.offset + 1)
-
-    before = dlq_ids(kafka_suite, names.channel_poison)
-
-    headers = {
-        _header.Topic: names.topic_poison,
-        _header.Partition: '0',
-        _header.Offset: str(first_landed.offset),
-        _header.Is_Tombstone: 'false',
-        'x-poison': 'yes',
-    }
-    channel_id = poison_entry(kafka_suite, names.channel_poison, names.topic_poison, payload='not*base64', headers=dumps(headers))
-
-    message = wait_for_new_dlq_message(kafka_suite, names.channel_poison, before)
-    document = message['document']
-    dlq_header = document[Key_DLQ]
-
-    assert document[Key_Request][Key_Data] == 'not*base64'
-    assert document[Key_Request][Key_Headers][_header.Topic] == names.topic_poison
-    assert document[Key_Request][Key_Headers][_header.Offset] == str(first_landed.offset)
-    assert dlq_header[Header_Error].startswith('Cannot decode message')
-    assert dlq_header[Header_Error_Class] == 'Error'
-    assert dlq_header[Header_Attempts] == 1
-    assert dlq_header[Header_Source] == {
-        _header.Topic: names.topic_poison, _header.Partition: 0, _header.Offset: first_landed.offset}
-
-    wait_until_acked(kafka_suite, channel_id)
-    assert committed_offset(kafka_suite.address, names.group_poison, names.topic_poison, 0) == first_landed.offset + 1
-
-    # The listener goes on with the next entry
-    following = kafka_suite.new_name('payload')
-    following_landed = produce(kafka_suite.address, names.topic_poison, following)
-    _ = kafka_suite.wait_for_payload(following)
-    _ = wait_until_committed(kafka_suite.address, names.group_poison, names.topic_poison, 0, following_landed.offset + 1)
-
-# ################################################################################################################################
-
-def test_a_headers_field_that_is_not_json_goes_to_the_dlq(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
-    """ An entry whose headers cannot be read goes to the DLQ with the error, without a position, and is acknowledged.
-    """
-    before = dlq_ids(kafka_suite, names.channel_poison)
-
-    channel_id = poison_entry(kafka_suite, names.channel_poison, names.topic_poison, payload='YWJj', headers='not json')
-
-    message = wait_for_new_dlq_message(kafka_suite, names.channel_poison, before)
-    document = message['document']
-    dlq_header = document[Key_DLQ]
-
-    assert document[Key_Request][Key_Data] == 'YWJj'
-    assert document[Key_Request][Key_Headers] == {_header.Channel: names.channel_poison, _header.Topic: names.topic_poison}
-    assert dlq_header[Header_Error].startswith('Cannot decode message')
-    assert dlq_header[Header_Error_Class] == 'JSONDecodeError'
-    assert Header_Source not in dlq_header
-
-    wait_until_acked(kafka_suite, channel_id)
-
-    following = kafka_suite.new_name('payload')
-    _ = produce(kafka_suite.address, names.topic_poison, following)
-    _ = kafka_suite.wait_for_payload(following)
 
 # ################################################################################################################################
 
@@ -832,7 +723,7 @@ def test_the_delivery_page_lists_searches_shows_and_acts_on_the_dlq(kafka_suite:
 
 def test_the_dlq_survives_a_restart_a_rename_and_goes_away_with_the_channel(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
     """ A message in a channel's DLQ is still there after a server restart and the rule still acts on it, a renamed channel
-    takes its DLQ along, and a deleted channel leaves no DLQ topic, no sub key and no recv stream behind.
+    takes its DLQ along, and a deleted channel leaves no DLQ topic and no sub key behind.
     """
     _, message = send_to_dlq(kafka_suite, names.channel_lifecycle, names.topic_lifecycle, Receiver)
     payload = message['document'][Key_Request][Key_Data]
@@ -876,7 +767,6 @@ def test_the_dlq_survives_a_restart_a_rename_and_goes_away_with_the_channel(kafk
     kafka_suite.delete_connection(new_name)
 
     assert kafka_suite.topic_subscribers(renamed['topic_name']) == []
-    assert kafka_suite.redis.exists(kafka_suite.recv_stream(channel_id)) == 0
 
     queues = kafka_suite.client.invoke('zato.pubsub.outgoing.get-queue-list')['items']
     assert not [elem for elem in queues if elem['conn_type'] == InboundType.KAFKA and elem['conn_id'] == channel_id], queues

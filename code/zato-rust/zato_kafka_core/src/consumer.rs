@@ -58,7 +58,6 @@ type ChannelConsumer = StreamConsumer<EngineContext>;
 /// A request of the worker to mark one message of a channel as resolved.
 #[derive(Debug)]
 pub struct CommitRequest {
-
     /// Topic the message came from.
     pub topic: String,
 
@@ -77,7 +76,6 @@ pub type CommitReceiver = tokio::sync::mpsc::UnboundedReceiver<CommitRequest>;
 
 /// What one consume loop works with.
 pub struct ConsumeTask {
-
     /// The configuration of the channel.
     pub config: ChannelConfig,
 
@@ -98,7 +96,6 @@ pub struct ConsumeTask {
 /// The first failure is logged as a warning, the failures that follow it as debug entries,
 /// and the end of the outage with its duration.
 struct OutageLog {
-
     /// What the log entries name, i.e. the consumer of a channel.
     component: String,
 
@@ -107,7 +104,6 @@ struct OutageLog {
 }
 
 impl OutageLog {
-
     /// Creates the log of a consumer that has not failed yet.
     const fn new(component: String) -> Self {
         Self {
@@ -202,7 +198,6 @@ fn build_received(channel_id: u64, message: &BorrowedMessage<'_>) -> ReceivedMes
 
 /// Tracks how many messages a consumer handed to the worker and whether its partitions are paused.
 struct InFlight {
-
     /// Messages handed to the worker and not yet resolved by a commit.
     count: u64,
 
@@ -214,7 +209,6 @@ struct InFlight {
 }
 
 impl InFlight {
-
     /// Starts tracking with nothing in flight.
     const fn new(limit: u64) -> Self {
         Self {
@@ -385,7 +379,6 @@ async fn wait_before_retry(cancel: &CancellationToken) -> bool {
 
 /// How one consumer stopped serving the channel.
 enum ConsumerEnd {
-
     /// The channel was cancelled, and the loop exits.
     Cancelled,
 

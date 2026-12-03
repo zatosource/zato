@@ -33,7 +33,7 @@ if 0:
 # ################################################################################################################################
 
 # Kafka answers a produce request it cannot complete within this long with a timeout, the record it appended staying
-# where it is - the default of the client library, which the bridge does not change
+# where it is - the default of the client library, which the Kafka engine does not change
 Broker_Request_Timeout = 30.0
 
 # The frozen instance is thawed this long after the send started - past the timeout above, so the attempt Kafka had
@@ -141,7 +141,7 @@ def _count_on_topic(kafka_suite:'ClusterSuite', topic:'str', payload:'str') -> '
 # ################################################################################################################################
 # ################################################################################################################################
 
-@pytest.mark.bridge_errors_expected
+@pytest.mark.kafka_errors_expected
 def test_with_exactly_once_on_a_message_stored_but_not_confirmed_is_on_the_topic_once(
     kafka_suite:'ClusterSuite',
     names:'Names',
@@ -159,7 +159,7 @@ def test_with_exactly_once_on_a_message_stored_but_not_confirmed_is_on_the_topic
 
 # ################################################################################################################################
 
-@pytest.mark.bridge_errors_expected
+@pytest.mark.kafka_errors_expected
 def test_with_exactly_once_off_the_same_message_is_on_the_topic_twice(
     kafka_suite:'ClusterSuite',
     names:'Names',

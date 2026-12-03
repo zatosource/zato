@@ -6,8 +6,8 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# How a channel delivers - retries with backoff and the rounds after them with the DLQ off, deduplication
-# and one slow channel leaving another alone.
+# How a channel delivers - retries with backoff and the rounds after them with the DLQ off, deduplication,
+# one slow channel leaving another alone and a message in progress when the worker is killed.
 
 # stdlib
 from time import sleep
@@ -31,6 +31,7 @@ if 0:
 # ################################################################################################################################
 
 _consumer = KAFKA.Consumer
+_header = KAFKA.Header
 
 Receiver = 'test.kafka.receiver'
 Receiver_Two = 'test.kafka.receiver.two'
@@ -97,6 +98,14 @@ channel_kafka:
     group_id: {group_fast}
     service: {receiver_three}
     auto_offset_reset: earliest
+
+  - name: {channel_kill}
+    address: {address}
+    topics:
+      - {topic_kill}
+    group_id: {group_kill}
+    service: {receiver_three}
+    auto_offset_reset: earliest
 """
 
 # ################################################################################################################################
@@ -107,14 +116,17 @@ class Names(NamedTuple):
     channel_dedup: str
     channel_slow: str
     channel_fast: str
+    channel_kill: str
     topic_retry: str
     topic_dedup: str
     topic_slow: str
     topic_fast: str
+    topic_kill: str
     group_retry: str
     group_dedup: str
     group_slow: str
     group_fast: str
+    group_kill: str
 
 # ################################################################################################################################
 
@@ -127,17 +139,20 @@ def names(kafka_suite:'KafkaSuite') -> 'Names':
         channel_dedup=kafka_suite.new_name('channel.dedup'),
         channel_slow=kafka_suite.new_name('channel.slow'),
         channel_fast=kafka_suite.new_name('channel.fast'),
+        channel_kill=kafka_suite.new_name('channel.kill'),
         topic_retry=kafka_suite.new_name('topic.retry'),
         topic_dedup=kafka_suite.new_name('topic.dedup'),
         topic_slow=kafka_suite.new_name('topic.slow'),
         topic_fast=kafka_suite.new_name('topic.fast'),
+        topic_kill=kafka_suite.new_name('topic.kill'),
         group_retry=kafka_suite.new_name('group.retry'),
         group_dedup=kafka_suite.new_name('group.dedup'),
         group_slow=kafka_suite.new_name('group.slow'),
         group_fast=kafka_suite.new_name('group.fast'),
+        group_kill=kafka_suite.new_name('group.kill'),
     )
 
-    for topic in (out.topic_retry, out.topic_dedup, out.topic_slow, out.topic_fast):
+    for topic in (out.topic_retry, out.topic_dedup, out.topic_slow, out.topic_fast, out.topic_kill):
         kafka_suite.create_topic(topic)
 
     yaml = _yaml.format(
@@ -261,6 +276,38 @@ def test_a_slow_channel_does_not_delay_another(kafka_suite:'KafkaSuite', names:'
     # .. and the busy service completes once released.
     kafka_suite.set_behaviour(Receiver_Two)
     _ = kafka_suite.wait_for_received(is_slow_delivered, timeout=Delivery_Timeout)
+
+# ################################################################################################################################
+
+def test_a_message_in_progress_when_the_worker_is_killed_is_delivered_again(
+    kafka_suite:'KafkaSuite',
+    names:'Names',
+    ) -> 'None':
+    """ The worker is killed while the service handles a message, so the offset of the message is not committed,
+    and the worker that the arbiter starts next reclaims the partition under the same static member ID
+    and delivers the message again.
+    """
+    old_pid = kafka_suite.worker_pid()
+    kafka_suite.set_behaviour(Receiver_Three, kill_worker=True)
+
+    payload = kafka_suite.new_name('payload')
+
+    # The arbiter reports the death of the worker, which this test causes on purpose ..
+    with kafka_suite.expected_errors():
+        landed = produce(kafka_suite.address, names.topic_kill, payload)
+        _ = kafka_suite.wait_until_worker_replaced(old_pid)
+
+        # .. the new worker starts without the recorded invocations of the old one, so this is the delivery again ..
+        received = kafka_suite.wait_for_payload(payload, timeout=Delivery_Timeout)
+
+    item = received[0]
+
+    assert item['service'] == Receiver_Three
+    assert item['outcome'] == Outcome_OK
+    assert item['headers'][_header.Offset] == str(landed.offset)
+
+    # .. and the offset is committed once the new worker resolved the message.
+    _ = wait_until_committed(kafka_suite.address, names.group_kill, names.topic_kill, 0, landed.offset + 1)
 
 # ################################################################################################################################
 # ################################################################################################################################

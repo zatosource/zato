@@ -131,9 +131,6 @@ class TypeUnderTest:
     # The audit source the type's connections write under - what the alerts about them are filed under too
     audit_source = ''
 
-    # What the type's server needs in its environment beyond what every server gets, e.g. where a bridge of its own is
-    server_environment:'strstrdict' = {}
-
 # ################################################################################################################################
 
     def body_of(self, request:'RecordedRequest') -> 'any_':

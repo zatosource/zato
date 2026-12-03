@@ -75,10 +75,6 @@ class ModuleCtx:
     Redis_Port          = 6379
     Scheduler_HTTP_Port = 35202
 
-    # The HTTP port of the queue bridge, which the server requires in its environment - the published image
-    # defines it only from the build that added the variable to the image
-    Queue_Bridge_Port = 35111
-
     # The ports of each node, the same on both, as each node has an address of its own
     Server_Port = 17010
     Role_Port   = 35201
@@ -249,7 +245,6 @@ class Node:
             'Zato_Scheduler_Redis_Port': str(ModuleCtx.Redis_Port),
             'Zato_Scheduler_HTTP_Port': str(ModuleCtx.Scheduler_HTTP_Port),
             'Zato_Scheduler_Log_Level': 'info',
-            'Zato_Queue_Bridge_Port': str(ModuleCtx.Queue_Bridge_Port),
             'Zato_Test_HA_Node_Binary': ModuleCtx.Node_Binary,
             'Zato_Test_Server_Launcher': ModuleCtx.Server_Launcher,
             'Zato_Test_Scheduler_Binary': ModuleCtx.Scheduler_Binary,

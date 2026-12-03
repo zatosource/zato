@@ -30,7 +30,7 @@ from zato.openapi.portal.client import APIPortalClient  # noqa: E402
 # Live environment
 from live_environment.parts import Parts, tear_down  # noqa: E402
 from live_environment.quickstart import find_free_port, Host, ZatoEnvironment  # noqa: E402
-from live_kafka.bridge import start_redis  # noqa: E402
+from live_redis import start_redis  # noqa: E402
 
 # ################################################################################################################################
 # ################################################################################################################################

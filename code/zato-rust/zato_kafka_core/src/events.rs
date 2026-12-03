@@ -33,7 +33,6 @@ const PYTHON_LEVEL_ERROR: u8 = 40;
 /// The level of a log entry that the engine hands to the logger of the worker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
-
     /// Details that only matter when the behavior of a connection is investigated.
     Debug,
 
@@ -48,7 +47,6 @@ pub enum LogLevel {
 }
 
 impl LogLevel {
-
     /// Returns the numeric level of the Python `logging` module that the entry is logged at.
     #[must_use]
     pub const fn python_level(self) -> u8 {
@@ -66,7 +64,6 @@ impl LogLevel {
 /// One message that a Kafka channel consumed, to be handed to the service of the channel.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ReceivedMessage {
-
     /// The ID of the channel that consumed the message.
     pub channel_id: u64,
 
@@ -89,7 +86,6 @@ pub struct ReceivedMessage {
 /// The partition and the offset that a message sent through an outgoing connection was written at.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SendOutcome {
-
     /// The partition that the message was written to.
     pub partition: i32,
 
@@ -100,13 +96,11 @@ pub struct SendOutcome {
 /// One event that the engine hands to the worker.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
-
     /// A channel consumed a message.
     Received(ReceivedMessage),
 
     /// A send through an outgoing connection completed, with its outcome or the text of its error.
     SendDone {
-
         /// The ID that the worker submitted the send with.
         job_id: u64,
 
@@ -116,7 +110,6 @@ pub enum Event {
 
     /// A ping of an outgoing connection completed, with the text of its error if it failed.
     PingDone {
-
         /// The ID that the worker submitted the ping with.
         job_id: u64,
 
@@ -126,7 +119,6 @@ pub enum Event {
 
     /// An entry for the log of the worker.
     Log {
-
         /// The level that the entry is logged at.
         level: LogLevel,
 
@@ -139,7 +131,6 @@ pub enum Event {
 
 /// The events not yet taken by the worker, and the eventfd that wakes the greenlet that takes them.
 pub struct EventQueue {
-
     /// The events in the order they were queued.
     events: Mutex<VecDeque<Event>>,
 
@@ -148,7 +139,6 @@ pub struct EventQueue {
 }
 
 impl EventQueue {
-
     /// Creates an empty queue with its eventfd.
     ///
     /// # Errors

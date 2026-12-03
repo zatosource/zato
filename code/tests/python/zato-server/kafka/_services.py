@@ -10,6 +10,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # invoked with and failing or dawdling when a test tells it to, and the invoker a test drives the outgoing connections through.
 
 # stdlib
+import os
+import signal
 from json import dumps, loads
 from time import monotonic, sleep
 
@@ -80,6 +82,11 @@ def _behave(service:'Service') -> 'None':
     """ Fails or sleeps as the receiver was told to, recording the invocation either way.
     """
     settings = _behaviour.get(service.name) or {}
+
+    # A receiver told to kill the worker does so while the message is in progress, without resolving it -
+    # the settings exist only in the memory of the worker, so the worker that the arbiter starts next does not repeat it.
+    if settings.get('kill_worker'):
+        os.kill(os.getpid(), signal.SIGKILL)
 
     # A held receiver records that it is busy and waits until a test sets its behaviour again,
     # for no longer than the time it was given ..
@@ -209,7 +216,7 @@ class Invoker(Service):
 # ################################################################################################################################
 
     def _ping(self) -> 'anydict':
-        return {'is_ready': True}
+        return {'is_ready': True, 'pid': os.getpid()}
 
 # ################################################################################################################################
 
@@ -284,6 +291,7 @@ class Invoker(Service):
             'sleep': request.get('sleep', 0),
             'hold': request.get('hold', 0),
             'parse_json': request.get('parse_json', False),
+            'kill_worker': request.get('kill_worker', False),
         }
         _behaviour[service_name] = settings
 

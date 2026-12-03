@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import time
+from contextlib import contextmanager
 from json import dumps
 from pathlib import Path
 
@@ -27,18 +28,19 @@ from live_kafka.cluster import KafkaCluster
 from live_kafka.containers import create_topic
 from zato.common.audit_log.api import event_table
 from zato.common.crypto.api import CryptoManager
-from zato.common.queue_bridge import QueueBridgeStreams
 from zato.common.util.api import pluralize
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
+    from typing import Generator
     from live_environment.quickstart import ZatoEnvironment
-    from live_kafka.bridge import BridgeParts
     from live_kafka.containers import KafkaServer
+    from live_redis import LocalRedis
     from zato.common.test.client import AdminClient
     from zato.common.typing_ import any_, anydict, anylist, callable_
+    nonegen = Generator[None, None, None]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -48,7 +50,7 @@ class ModuleCtx:
     # The variable that turns the skip into a failure when the suite runs on purpose
     Required_Variable = 'Zato_Test_Kafka'
 
-    # What the bridge answers about a connection it has not been told of yet
+    # What the Kafka engine of the worker answers about a connection it has not been told of yet
     Unknown_Connection_Text = 'Unknown outgoing connection'
 
     # The services the suites drive, deployed to the test server - they live next to the single-instance suite
@@ -66,20 +68,20 @@ class ModuleCtx:
     Receive_Timeout = 30.0
     Poll_Interval = 0.2
 
-    # The stream the bridge writes a channel's messages to, the channel's id follows
-    Recv_Stream_Prefix = QueueBridgeStreams.Recv_Prefix
-
-    # The consumer group the server reads a recv stream as
-    Recv_Group = 'server-recv'
-
     # What the server logs for each round in which a message of a channel with the DLQ off failed
     Record_Round_Failed = 'of channel `{channel_name}` failed, cid `'
+
+    # A Kafka instance that has started allocates producer ids only after it obtains a block of them from the controller,
+    # and until then it answers each idempotent producer with a retriable error, which librdkafka logs as a warning.
+    Expected_Records = (
+        'Broker: Coordinator load in progress: retrying',
+    )
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class KafkaSuite:
-    """ Everything a test case reaches - the server, Kafka, the bridge's Redis and the helpers around them.
+    """ Everything a test case reaches - the server, Kafka, the server's Redis and the helpers around them.
     Kafka is either one container or a cluster of them, the subclasses say which.
     """
 
@@ -87,15 +89,16 @@ class KafkaSuite:
         self,
         zato:'ZatoEnvironment',
         kafka:'KafkaServer | KafkaCluster',
-        bridge:'BridgeParts',
+        redis:'LocalRedis',
         server_environment:'dict[str, str]',
         ) -> 'None':
         self.zato = zato
         self.kafka = kafka
-        self.bridge = bridge
         self.server_environment = server_environment
         self.client:'AdminClient' = zato.client()
-        self.redis = Redis(host=Host, port=bridge.redis_port, decode_responses=True)
+        self.redis = Redis(host=Host, port=redis.port, decode_responses=True)
+
+        self.zato.expect_records(*ModuleCtx.Expected_Records)
 
 # ################################################################################################################################
 
@@ -161,6 +164,37 @@ class KafkaSuite:
 
 # ################################################################################################################################
 
+    def worker_pid(self) -> 'int':
+        """ The process ID of the worker that answers the invoker.
+        """
+        out = self.invoke('ping')['pid']
+        return out
+
+# ################################################################################################################################
+
+    def wait_until_worker_replaced(self, old_pid:'int') -> 'int':
+        """ Waits until a worker other than the one with the given process ID answers the invoker,
+        and returns the process ID of the new worker.
+        """
+        deadline = time.monotonic() + ModuleCtx.Deploy_Timeout
+        last_error = ''
+
+        while time.monotonic() < deadline:
+            try:
+                pid = self.worker_pid()
+            except Exception as e:
+                last_error = repr(e)
+            else:
+                if pid != old_pid:
+                    return pid
+                last_error = f'worker {old_pid} still answers'
+
+            time.sleep(ModuleCtx.Poll_Interval)
+
+        raise Exception(f'No new worker replaced worker {old_pid} within {ModuleCtx.Deploy_Timeout}s, last: {last_error}')
+
+# ################################################################################################################################
+
     def new_name(self, what:'str') -> 'str':
         """ A name no earlier test used, for a connection, a topic or a group.
         """
@@ -178,8 +212,8 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def import_yaml(self, definitions:'str') -> 'None':
-        """ Imports the definitions and waits until the bridge knows each outgoing connection among them - the server
-        tells the bridge of them a moment after the import, and a send before that is a send through an unknown connection.
+        """ Imports the definitions and waits until the Kafka engine of the worker knows each outgoing connection
+        among them - a send before that is a send through an unknown connection.
         """
         file_name = f'kafka_{CryptoManager.generate_hex_string()}.yaml'
         _ = self.zato.import_yaml(file_name, definitions)
@@ -190,7 +224,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def wait_until_connection_known(self, conn_name:'str') -> 'None':
-        """ Waits until the bridge has the definition of an outgoing connection - a ping through it either goes through
+        """ Waits until the Kafka engine has the definition of an outgoing connection - a ping through it either goes through
         or fails for a reason of the connection's own, e.g. a key password that is wrong on purpose.
         """
         deadline = time.monotonic() + ModuleCtx.Deploy_Timeout
@@ -320,33 +354,13 @@ class KafkaSuite:
 
 # ################################################################################################################################
 
-    def recv_stream(self, channel_id:'int') -> 'str':
-        out = f'{ModuleCtx.Recv_Stream_Prefix}{channel_id}'
-        return out
-
-# ################################################################################################################################
-
-    def pending_count(self, channel_id:'int') -> 'int':
-        """ How many entries of a channel's recv stream the server has read but not acknowledged yet.
+    @contextmanager
+    def expected_errors(self) -> 'nonegen':
+        """ Marks each line of the server's output as provoked deliberately while the block runs,
+        for a test that stops, kills or pauses Kafka instances on purpose.
         """
-        stream = self.recv_stream(channel_id)
-
-        if not self.redis.exists(stream):
-            return 0
-
-        try:
-            info = self.redis.xpending(stream, ModuleCtx.Recv_Group)
-        except Exception:
-            return 0
-
-        out = int(info['pending'])
-        return out
-
-# ################################################################################################################################
-
-    def stream_length(self, channel_id:'int') -> 'int':
-        out = int(self.redis.xlen(self.recv_stream(channel_id)))
-        return out
+        with self.zato.expected_errors():
+            yield
 
 # ################################################################################################################################
 
@@ -495,7 +509,7 @@ class KafkaSuite:
 # ################################################################################################################################
 
     def restart_server(self) -> 'None':
-        """ Stops the server and starts it again, the broker, Redis and the bridge stay as they are.
+        """ Stops the server and starts it again, the broker and Redis stay as they are.
         """
         self.zato.restart(self.server_environment)
         self.client = self.zato.client()

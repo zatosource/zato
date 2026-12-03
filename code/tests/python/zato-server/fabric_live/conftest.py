@@ -22,9 +22,6 @@ from zato.common.crypto.api import CryptoManager
 from live_environment.parts import Parts, skip_or_fail, tear_down
 from live_environment.quickstart import ZatoEnvironment
 
-# Live Kafka
-from live_kafka.bridge import local_requirements, start_bridge_parts
-
 # Live Fabric
 from live_fabric.common import ModuleCtx as FabricCtx
 from live_fabric.state import describe, missing_requirements
@@ -113,13 +110,10 @@ def _wait_until_deployed(client:'AdminClient') -> 'None':
 
 @pytest.fixture(scope='session')
 def fabric_live() -> 'iterator_':
-    """ One Redis, one queue bridge and one Zato server for the whole session.
+    """ One Zato server for the whole session, whose worker runs the Kafka engine.
     """
     # Skip or fail when anything the suite needs is missing ..
-    missing_fabric = missing_requirements()
-    missing_local = local_requirements()
-    missing = missing_fabric + missing_local
-    skip_or_fail(missing, FabricCtx.Required_Variable)
+    skip_or_fail(missing_requirements(), FabricCtx.Required_Variable)
 
     parts = Parts()
 
@@ -127,18 +121,13 @@ def fabric_live() -> 'iterator_':
         # .. read what the setup recorded ..
         fabric = describe()
 
-        # .. start Redis and the bridge pointed at it ..
-        bridge = start_bridge_parts()
-        parts.add('redis-server', bridge.stop_redis)
-        parts.add('queue bridge', bridge.stop_bridge)
-
-        # .. start the server pointed at the same Redis and at the bridge's HTTP query API ..
+        # .. start the server ..
         directory = tempfile.mkdtemp(prefix='zato_fabric_live_')
         zato = ZatoEnvironment(directory, password_prefix='test.fabric')
         parts.add('zato environment', zato.stop)
         zato.create()
 
-        zato.start(dict(bridge.server_environment))
+        zato.start({})
 
         # .. import the connections under test ..
         _ = zato.import_yaml('fabric_live.yaml', _render_template(fabric))

@@ -284,9 +284,9 @@ class KafkaRecordingReceiver(RecordingReceiver[KafkaRecordedRequest]):
     instance_host = _host
     instance_port = 0
 
-    # Set while the output of the queue bridge is expected to report errors - the suite sets it before any endpoint
-    # is started, and it is set while any endpoint is stopped, until the bridge has connected through it again
-    bridge_is_expected:'threading.Event'
+    # Set while the output of the server is expected to report errors of Kafka - the suite sets it before any endpoint
+    # is started, and it is set while any endpoint is stopped, until the Kafka engine has connected through it again
+    kafka_errors_are_expected:'threading.Event'
     stopped_ports:'set[int]' = set()
 
     def __init__(self, port:'int') -> 'None':
@@ -330,7 +330,7 @@ class KafkaRecordingReceiver(RecordingReceiver[KafkaRecordedRequest]):
             KafkaRecordingReceiver.stopped_ports.discard(self.port)
 
             if not KafkaRecordingReceiver.stopped_ports:
-                KafkaRecordingReceiver.bridge_is_expected.clear()
+                KafkaRecordingReceiver.kafka_errors_are_expected.clear()
 
 # ################################################################################################################################
 
@@ -338,7 +338,7 @@ class KafkaRecordingReceiver(RecordingReceiver[KafkaRecordedRequest]):
         """ Stops listening and cuts every connection through the endpoint - nothing answers on the port once this returns.
         """
         KafkaRecordingReceiver.stopped_ports.add(self.port)
-        KafkaRecordingReceiver.bridge_is_expected.set()
+        KafkaRecordingReceiver.kafka_errors_are_expected.set()
 
         self._is_running = False
 

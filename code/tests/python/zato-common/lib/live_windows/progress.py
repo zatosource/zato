@@ -89,7 +89,6 @@ class ModuleCtx:
         'Could not determine version',
         'on-prem gateway hub',
         'listener loop exception',
-        'queue bridge recv listener',
     )
 
 # ################################################################################################################################

@@ -16,7 +16,7 @@ from zato.server.kafka.config import build_channel_config, build_outgoing_config
      normalize_channel_config, normalize_outgoing_config
 
 # Kafka engine
-from zato_kafka_core import KafkaEngine
+from zato_kafka_core.zato_kafka_core import KafkaEngine
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,7 +32,7 @@ _consumer = KAFKA.Consumer
 _producer = KAFKA.Producer
 
 # Connections without a security definition never reach the configuration manager
-_no_config_manager = cast_('ConfigManager', None)
+_no_config_manager:'ConfigManager' = cast_('ConfigManager', None)
 
 # How long the engine of a test has to stop its threads
 _engine_stop_timeout = 1.0

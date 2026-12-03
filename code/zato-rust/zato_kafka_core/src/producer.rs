@@ -24,7 +24,6 @@ pub type EngineProducer = FutureProducer<EngineContext>;
 #[derive(FromPyObject)]
 #[pyo3(from_item_all)]
 pub struct SendRequest {
-
     /// The name of the outgoing connection that publishes the message.
     pub conn_name: String,
 

@@ -37,7 +37,6 @@ const DEFAULT_RECEIVE_MESSAGE_MAX_BYTES: u64 = 100_000_000;
 #[derive(Clone, Debug, FromPyObject)]
 #[pyo3(from_item_all)]
 pub struct SecurityConfig {
-
     /// Whether the broker connection is wrapped in TLS.
     pub ssl: bool,
 
@@ -79,7 +78,6 @@ pub struct SecurityConfig {
 #[derive(Clone, Debug, FromPyObject)]
 #[pyo3(from_item_all)]
 pub struct ChannelConfig {
-
     /// The ID of the channel in the ODB.
     pub id: u64,
 
@@ -112,7 +110,6 @@ pub struct ChannelConfig {
 }
 
 impl ChannelConfig {
-
     /// Returns the topics as one comma-separated text for log entries.
     #[must_use]
     pub fn topics_text(&self) -> String {
@@ -124,7 +121,6 @@ impl ChannelConfig {
 #[derive(Clone, Debug, FromPyObject)]
 #[pyo3(from_item_all)]
 pub struct OutgoingConfig {
-
     /// The name of the outgoing connection.
     pub name: String,
 

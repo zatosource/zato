@@ -111,10 +111,6 @@ _database_env_names = (
     FenceCtx.Env_Generation_File,
 )
 
-# The port of the HTTP API of the queue bridge, which the Makefile exports and each worker of a server reads at its start,
-# as the image of Zato declares it for its servers
-_queue_bridge_port_env_name = 'Zato_Queue_Bridge_Port'
-
 # The variable with which Python writes the perf map of its functions, so that the stacks that perf records name them
 _python_perf_support_env_name = 'PYTHONPERFSUPPORT'
 
@@ -176,6 +172,9 @@ class SessionState:
         # Fragments of the server output records that the tests provoke deliberately. A record arrives after the call
         # that provoked it returns, so a fragment remains registered for the rest of the session.
         self.expected_server_records:'strlist' = []
+
+        # Set while a test provokes errors of the server deliberately, every line of the server output is then marked
+        self.server_errors_expected = threading.Event()
 
         self._logger = logging.getLogger(logger_name)
         self._server_log_copy_name = server_log_copy_name
@@ -401,7 +400,7 @@ def get_server_environment(
     extra_server_env:'strstrdict',
     ) -> 'strstrdict':
     """ Builds the environment of a server process from an explicit mapping - the variables of the operating system,
-    those that select the Zato database, the ports of the server and of the queue bridge and the variables
+    those that select the Zato database, the ports of the server and the variables
     that the caller gives, so that no other variable of the environment of the test process reaches the server.
     """
     out = get_process_environment()
@@ -409,7 +408,6 @@ def get_server_environment(
     out['Zato_Config_Bind_Port'] = str(server_port)
     out['Zato_Broker_HTTP_Port'] = str(broker_port)
     out[MLLP_Env_Port_Name] = str(mllp_port)
-    out[_queue_bridge_port_env_name] = os.environ[_queue_bridge_port_env_name]
 
     out.update(extra_server_env)
 
@@ -483,7 +481,7 @@ def start_server_process(
 
                 elapsed = time.monotonic() - popen_time
 
-                if any(record in text for record in state.expected_server_records):
+                if state.server_errors_expected.is_set() or any(record in text for record in state.expected_server_records):
                     logger.debug('[SERVER %6.1fs] %s %s', elapsed, Expected_Record_Marker, text)
                 else:
                     logger.debug('[SERVER %6.1fs] %s', elapsed, text)

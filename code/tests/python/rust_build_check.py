@@ -69,6 +69,7 @@ Crates = [
     _crate('zato_pg_wire',        'pg-wire-build',      True,  'zato_pg_wire'),
     _crate('zato_server_core',    'server-build',       True,  'zato_server_core'),
     _crate('zato_ipc_core',       'ipc-build',          True,  'zato_ipc_core'),
+    _crate('zato_kafka_core',     'kafka-build',        True,  'zato_kafka_core'),
     _crate('zato_input_output',   'io-build',           True,  'zato_input_output'),
     _crate('zato_scheduler_core', 'scheduler-build',    False, '_zato_scheduler'),
     _crate('zato_ha_core',        'ha-node-build',      False, '_zato_ha_node'),

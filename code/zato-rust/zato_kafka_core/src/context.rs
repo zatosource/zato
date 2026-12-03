@@ -11,13 +11,11 @@ use crate::events::{EventQueue, LogLevel};
 
 /// The context of every consumer and producer of the engine.
 pub struct EngineContext {
-
     /// The queue that the log entries of librdkafka are handed to the worker through.
     events: Arc<EventQueue>,
 }
 
 impl EngineContext {
-
     /// Creates the context of one consumer or producer.
     #[must_use]
     pub const fn new(events: Arc<EventQueue>) -> Self {

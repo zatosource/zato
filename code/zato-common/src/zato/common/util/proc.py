@@ -58,7 +58,6 @@ async_keyword = 'async_'
 # These messages may be returned by 'zato start' from underlying libraries
 # but they do not indicate a genuine error.
 stderr_ignore = [
-    'pykafka.rdkafka',
     'Auto-created primary key used when not defining a primary key type',
     'Linux distribution found',
 ]
@@ -84,12 +83,6 @@ def get_executable() -> 'str':
 
 class _StdErr:
 
-    # Some log messages (like the ones produced by PyKafka) go to stderr but they are not really errors,
-    # in which case we need to ignore them.
-    ignored = [
-        'Could not load pykafka.rdkafka extension.'
-    ]
-
     def __init__(self, path:'str', timeout:'float') -> 'None':
         self.path = path
         self.timeout = timeout
@@ -103,19 +96,10 @@ class _StdErr:
             sleep(0.1)
             _stderr = open_r(self.path)
             _err = _stderr.read()
-            if _err and (not self.should_ignore(_err)):
+            if _err:
                 return _err
             else:
                 _stderr.close()
-
-# ################################################################################################################################
-
-    def should_ignore(self, err:'str') -> 'bool':
-        for item in self.ignored:
-            if err.endswith(item):
-                return True
-        else:
-            return False
 
 # ################################################################################################################################
 

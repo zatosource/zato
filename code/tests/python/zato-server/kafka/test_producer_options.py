@@ -32,7 +32,7 @@ Receiver = 'test.kafka.receiver'
 
 Compression_Types = tuple(elem.id for elem in KAFKA.COMPRESSION())
 
-# What the bridge logs on each reload for the connection whose key password is wrong on purpose
+# What the Kafka engine of the worker logs on each reload for the connection whose key password is wrong on purpose
 Record_Producer_Not_Created = 'Kafka producer `{conn_name}` not created'
 
 # ################################################################################################################################
@@ -161,7 +161,7 @@ def names(kafka_suite:'KafkaSuite') -> 'Names':
     )
 
     record_not_created = Record_Producer_Not_Created.format(conn_name=out.outgoing_tls_wrong_password)
-    kafka_suite.bridge.expect_records(record_not_created)
+    kafka_suite.zato.expect_records(record_not_created)
 
     kafka_suite.import_yaml(yaml)
 
@@ -216,7 +216,7 @@ def test_no_confirmation(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
 # ################################################################################################################################
 
 def test_exactly_once_sends_once(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
-    """ With exactly once on, a connection set to one confirmation still delivers - the bridge raises the confirmations
+    """ With exactly once on, a connection set to one confirmation still delivers - the Kafka engine raises the confirmations
     to all Kafka instances, which exactly once needs - and the topic contains the message once.
     """
     payload = kafka_suite.new_name('payload.exactly.once')

@@ -14,7 +14,9 @@ import socket
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from http.client import OK
+from typing import Generator
 from urllib.request import Request, urlopen
 
 # Zato
@@ -40,6 +42,7 @@ if 0:
 # ################################################################################################################################
 
 environment_list = list['ZatoEnvironment']
+nonegen = Generator[None, None, None]
 reservation_list = list['PortReservation']
 
 # ################################################################################################################################
@@ -77,10 +80,6 @@ _deploy_error_marker = 'Could not deploy file: '
 _purpose_server = 'zato-environment-server'
 _purpose_mllp   = 'zato-environment-mllp'
 _purpose_broker = 'zato-environment-broker'
-_purpose_queue_bridge = 'zato-environment-queue-bridge'
-
-# The port of the read-only state of the queue bridge, which the server reads its address from
-_queue_bridge_port_variable = 'Zato_Queue_Bridge_Port'
 
 # Every environment this process started, so the atexit handler can end what a killed run left behind
 _environments:'environment_list' = []
@@ -176,14 +175,11 @@ class ZatoEnvironment:
         server_reservation = reserve_port(_purpose_server)
         mllp_reservation = reserve_port(_purpose_mllp)
         broker_reservation = reserve_port(_purpose_broker)
-        queue_bridge_reservation = reserve_port(_purpose_queue_bridge)
 
-        self._reservations:'reservation_list' = [
-            server_reservation, mllp_reservation, broker_reservation, queue_bridge_reservation]
+        self._reservations:'reservation_list' = [server_reservation, mllp_reservation, broker_reservation]
 
         self.server_port = server_reservation.port
         self.broker_port = broker_reservation.port
-        self.queue_bridge_port = queue_bridge_reservation.port
 
         # Where the server's own MLLP listener sits - settled on here so that whatever fronts it
         # can name the port before the server has started
@@ -202,6 +198,9 @@ class ZatoEnvironment:
         # The fragments of the output lines that a test provokes deliberately, which the output is marked with
         # so that the log counter of the run does not count them as errors or warnings
         self._expected_records:'list[str]' = []
+
+        # Set while a test provokes errors deliberately, every output line is then marked as provoked
+        self._is_expected = threading.Event()
 
         _environments.append(self)
 
@@ -271,7 +270,7 @@ class ZatoEnvironment:
         for line in iter(process.stdout.readline, b''):
             text = line.decode('utf8', errors='replace').rstrip()
 
-            if any(record in text for record in self._expected_records):
+            if self._is_expected.is_set() or any(record in text for record in self._expected_records):
                 print_relayed_line(f'[{label}] {Expected_Record_Marker} {text}')
             else:
                 print_relayed_line(f'[{label}] {text}')
@@ -330,7 +329,6 @@ class ZatoEnvironment:
         environment['Zato_Config_Bind_Port'] = str(self.server_port)
         environment['Zato_Broker_HTTP_Port'] = str(self.broker_port)
         environment['Zato_HL7_MLLP_Port'] = str(self.mllp_internal_port)
-        environment[_queue_bridge_port_variable] = str(self.queue_bridge_port)
         environment.update(self.database_env)
         environment.update(extra_environment)
 
@@ -375,6 +373,20 @@ class ZatoEnvironment:
         that provoked it has already completed.
         """
         self._expected_records.extend(fragments)
+
+# ################################################################################################################################
+
+    @contextmanager
+    def expected_errors(self) -> 'nonegen':
+        """ Marks each output line as provoked deliberately while the block runs, for a test that makes
+        the server report errors on purpose, e.g. by stopping Kafka.
+        """
+        self._is_expected.set()
+
+        try:
+            yield
+        finally:
+            self._is_expected.clear()
 
 # ################################################################################################################################
 

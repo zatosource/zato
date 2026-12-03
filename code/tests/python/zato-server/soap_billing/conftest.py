@@ -452,7 +452,6 @@ _Log_Noise_Patterns = [
     # The quickstart environment runs without a broker or scheduler,
     # so their connection listeners keep retrying in the background.
     'listener loop exception',
-    'queue bridge recv listener',
     'scheduler request listener',
 ]
 

@@ -11,7 +11,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from base64 import b64encode
-from time import sleep
 from typing import NamedTuple
 
 # pytest
@@ -252,8 +251,8 @@ def test_tombstones_are_skipped_unless_the_channel_delivers_them(kafka_suite:'Ka
 # ################################################################################################################################
 
 def test_a_delivered_message_is_committed_and_not_delivered_again(kafka_suite:'KafkaSuite', names:'Names') -> 'None':
-    """ Once the service took a message its offset is committed, the recv stream has nothing pending
-    and the message does not come back.
+    """ Once the service took a message, its offset is committed in Kafka, and the message does not come back,
+    not even after a restart of the server.
     """
     payload = kafka_suite.new_name('payload')
     landed = produce(kafka_suite.address, names.topic_tombstones, payload)
@@ -262,16 +261,23 @@ def test_a_delivered_message_is_committed_and_not_delivered_again(kafka_suite:'K
 
     committed = wait_until_committed(kafka_suite.address, names.group_tombstones, names.topic_tombstones, 0, landed.offset + 1)
 
-    channel_id = kafka_suite.connection(names.channel_tombstones)['id']
-    assert kafka_suite.pending_count(channel_id) == 0
-
-    # The topic contains the message once, so does the receiver, and nothing else arrives.
+    # The topic contains the message once, so does the receiver ..
     on_topic = read_topic(kafka_suite.address, names.topic_tombstones, committed, timeout=5)
     assert [elem for elem in on_topic if elem.value == payload.encode('utf8')] == [on_topic[landed.offset]]
 
-    sleep(2)
     deliveries = [elem for elem in kafka_suite.received() if elem['data'] == payload]
     assert len(deliveries) == 1, deliveries
+
+    # .. and the restarted server reads the channel from the committed offset onwards - the partition is read in order,
+    # so once a message produced after the restart arrives, the first one would have arrived before it.
+    kafka_suite.restart_server()
+
+    after_restart = kafka_suite.new_name('payload.after.restart')
+    _ = produce(kafka_suite.address, names.topic_tombstones, after_restart)
+    _ = kafka_suite.wait_for_payload(after_restart)
+
+    deliveries = [elem for elem in kafka_suite.received() if elem['data'] == payload]
+    assert not deliveries, deliveries
 
     assert committed_offset(kafka_suite.address, names.group_tombstones, names.topic_tombstones, 0) == committed
 

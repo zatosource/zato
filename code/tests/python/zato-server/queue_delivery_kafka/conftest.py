@@ -18,7 +18,6 @@ import pytest
 
 # Test support
 from live_environment.parts import missing_requirements, skip_or_fail
-from live_kafka.bridge import local_requirements, start_bridge_parts
 from live_kafka.containers import create_topic, start_kafka, stop_kafka
 from live_kafka.suite import ModuleCtx as KafkaCtx
 from queue_delivery.session import reset_after_test, reset_before_test, Session
@@ -40,8 +39,6 @@ if 0:
 
 def _requirements() -> 'list[str]':
     out = missing_requirements(wants_docker=True, wants_haproxy=False)
-    out.extend(local_requirements())
-
     return out
 
 # ################################################################################################################################
@@ -72,24 +69,18 @@ def kafka_instance() -> 'kafkagen':
 
 @pytest.fixture(scope='session', autouse=True)
 def zato_server(kafka_instance:'KafkaServer') -> 'any_':
-    """ One quickstart server with a Redis and a queue bridge of its own.
+    """ One quickstart server whose worker runs the Kafka engine.
     """
-    bridge = start_bridge_parts()
-    kafka_type.server_environment = bridge.server_environment
-    KafkaRecordingReceiver.bridge_is_expected = bridge.is_expected
     session = Session(kafka_type)
+    KafkaRecordingReceiver.kafka_errors_are_expected = session.state.server_errors_expected
 
     try:
         session.start()
 
         yield
 
-    # The bridge stops after the server and before the endpoints it is connected through
     finally:
-        session.state.kill_server()
-        bridge.stop_bridge()
         session.stop()
-        bridge.stop_redis()
 
 # ################################################################################################################################
 # ################################################################################################################################
