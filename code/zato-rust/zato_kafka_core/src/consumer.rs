@@ -47,9 +47,6 @@ const RECONNECT_WAIT: Duration = Duration::from_secs(5);
 /// How long a consumer waits after one receive error before polling again.
 const RECEIVE_ERROR_WAIT: Duration = Duration::from_secs(1);
 
-/// How many receive errors in a row make a consumer rebuild its connection.
-const MAX_CONSECUTIVE_ERRORS: u32 = 5;
-
 /// The consumer of one channel.
 type ChannelConsumer = StreamConsumer<EngineContext>;
 
@@ -382,7 +379,7 @@ enum ConsumerEnd {
     /// The channel was cancelled, and the loop exits.
     Cancelled,
 
-    /// The consumer failed too many times in a row, and a new one is built.
+    /// The consumer failed with an error that librdkafka does not recover from, and a new one is built.
     Rebuild,
 }
 
@@ -401,10 +398,9 @@ fn subscribe(task: &ConsumeTask) -> Result<ChannelConsumer, KafkaError> {
     Ok(consumer)
 }
 
-/// Serves the channel with one consumer until it is cancelled or fails too many times in a row.
+/// Serves the channel with one consumer until it is cancelled or fails with a fatal error.
 async fn serve(consumer: &ChannelConsumer, task: &mut ConsumeTask, outage: &mut OutageLog) -> ConsumerEnd {
     let channel_id = task.config.id;
-    let mut consecutive_errors: u32 = 0;
 
     // Every rebuilt consumer starts with nothing in flight - commits for messages the previous
     // one handed over still arrive and are stored, since they are valid positions for the group
@@ -427,7 +423,6 @@ async fn serve(consumer: &ChannelConsumer, task: &mut ConsumeTask, outage: &mut 
             result = consumer.recv() => {
                 match result {
                     Ok(borrowed_message) => {
-                        consecutive_errors = 0;
                         outage.on_success(&task.events);
 
                         let received = build_received(channel_id, &borrowed_message);
@@ -435,14 +430,15 @@ async fn serve(consumer: &ChannelConsumer, task: &mut ConsumeTask, outage: &mut 
                         in_flight.on_forwarded(consumer, &task.events, &task.config.name);
                     }
                     Err(err) => {
-                        consecutive_errors = consecutive_errors.saturating_add(1);
                         outage.on_failure(&task.events, &err);
 
-                        // A consumer that keeps failing is rebuilt, which is a part of the same outage
-                        if consecutive_errors >= MAX_CONSECUTIVE_ERRORS {
+                        // librdkafka reconnects to the brokers and rejoins the group by itself after any other error,
+                        // and a rebuilt consumer would rejoin the group under the same static instance id
+                        // and start the join over each time, so only a fatal error makes the consumer be rebuilt.
+                        if let KafkaError::MessageConsumptionFatal(_) = err {
                             task.events.log(
                                 LogLevel::Info,
-                                format!("Kafka consumer `{}`: reconnecting after repeated failures", task.config.name),
+                                format!("Kafka consumer `{}`: rebuilding after a fatal error", task.config.name),
                             );
                             return ConsumerEnd::Rebuild;
                         }
@@ -456,7 +452,8 @@ async fn serve(consumer: &ChannelConsumer, task: &mut ConsumeTask, outage: &mut 
 
 /// Runs the consume loop of one channel until the channel is cancelled.
 ///
-/// A consumer that cannot be created, cannot subscribe or keeps failing is built again after a wait.
+/// A consumer that cannot be created or cannot subscribe is built again after a wait,
+/// and one that fails with a fatal error is built again at once.
 pub async fn consume_loop(mut task: ConsumeTask) {
     if task.config.topics.is_empty() {
         task.events.log(

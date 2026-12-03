@@ -297,6 +297,24 @@ def group_assignments(address:'str', group_id:'str', tls:'KafkaTLS | None'=None)
 
 # ################################################################################################################################
 
+def group_instance_assignments(address:'str', group_id:'str') -> 'dict[str, list[tuple[str, int]]]':
+    """ The partitions each static member of a consumer group is assigned, sorted, by its group instance id.
+    The coordinator gives a static member a new member id each time it rejoins, and the instance id stays the same.
+    """
+    admin = AdminClient(base_config(address))
+    futures = admin.describe_consumer_groups([group_id], request_timeout=ModuleCtx.Admin_Timeout)
+    description = futures[group_id].result()
+
+    out:'dict[str, list[tuple[str, int]]]' = {}
+
+    for member in description.members:
+        partitions = sorted((elem.topic, elem.partition) for elem in member.assignment.topic_partitions)
+        out[member.group_instance_id] = partitions
+
+    return out
+
+# ################################################################################################################################
+
 def wait_for_assignment(
     address:'str',
     group_id:'str',

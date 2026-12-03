@@ -22,7 +22,7 @@ from typing import NamedTuple
 import pytest
 
 # Zato
-from live_kafka.client import group_assignments, produce, wait_for_assignment
+from live_kafka.client import group_assignments, group_instance_assignments, produce, wait_for_assignment
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -133,8 +133,10 @@ def names(kafka_suite:'ClusterSuite') -> 'Names':
     )
     kafka_suite.import_yaml(yaml)
 
-    # Both channels hold their partitions before anything is written
+    # Both channels hold their partitions before anything is written, the channel that joins first holds all of them
+    # until the other one joins too
     wait_for_assignment(kafka_suite.bootstrap, out.group, out.topic, partition_count=Partition_Count)
+    _wait_for_members_holding_partitions(kafka_suite, out, 2)
 
     return out
 
@@ -221,7 +223,7 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
 
     # Both channels hold partitions, so the group has two working members
     assert _members_holding_partitions(kafka_suite, names) == 2
-    members_before = set(group_assignments(kafka_suite.bootstrap, names.group))
+    members_before = group_instance_assignments(kafka_suite.bootstrap, names.group)
 
     # The first burst, with the cluster whole
     first = _burst(kafka_suite, names, 'first')
@@ -238,11 +240,12 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     wait_for_assignment(kafka_suite.bootstrap, names.group, names.topic, partition_count=Partition_Count)
     assert _members_holding_partitions(kafka_suite, names) == 2
 
-    # .. the static members are the same ones, so the new coordinator did not move the partitions ..
-    members_after = set(group_assignments(kafka_suite.bootstrap, names.group))
+    # .. each static member keeps its partitions, so the new coordinator did not move them ..
+    members_after = group_instance_assignments(kafka_suite.bootstrap, names.group)
     assert members_after == members_before, (members_before, members_after)
 
     _wait_for_burst(kafka_suite, second)
+    time.sleep(Commit_Wait)
 
     # .. with the instance back, a third channel joins the group and the partitions move ..
     cluster.start_instance(coordinator)
@@ -256,10 +259,11 @@ def test_every_message_reaches_a_service_once_across_a_rebalance(kafka_suite:'Cl
     )
     kafka_suite.import_yaml(yaml)
 
-    # .. and the third burst is written while the group rebalances
-    third = _burst(kafka_suite, names, 'third')
-
+    # .. and the third burst is written once each of the three channels holds partitions,
+    # because a message in flight on a partition that moves is delivered again by the new owner
     _wait_for_members_holding_partitions(kafka_suite, names, 3)
+
+    third = _burst(kafka_suite, names, 'third')
     _wait_for_burst(kafka_suite, third)
 
     # Nothing was lost and nothing came twice

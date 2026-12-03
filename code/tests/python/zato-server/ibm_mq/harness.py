@@ -218,14 +218,6 @@ class QueueBridgeHarness:
 
 # ################################################################################################################################
 
-    def ping(self, conn_name:'str') -> 'anydict':
-        """ Pings a named outgoing connection through the bridge.
-        """
-        out = self.invoke('ping', {'conn_name': conn_name})
-        return out
-
-# ################################################################################################################################
-
     def send_message(self, conn_name:'str', data:'bytes') -> 'anydict':
         """ Sends a message through a named outgoing connection.
         """

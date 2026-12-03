@@ -47,16 +47,12 @@ def test_ibm_mq_ssl(ibm_mq_ssl_server:'MQServer', certificate_paths:'Certificate
     harness.start([channel], [publisher, plain_publisher])
 
     try:
-        # The TLS connection can reach its queue ..
-        reply = harness.ping('test.ibm-mq.publisher')
-        assert reply['status'] == 'ok', f'Ping failed: {reply}'
-
-        # .. a message sent over TLS is consumed by the TLS channel ..
+        # A message sent over TLS is consumed by the TLS channel ..
         run_send_and_consume_scenario(harness, 'test.ibm-mq.channel')
 
         # .. and a connection without TLS is rejected by the TLS-only channel.
-        reply = harness.ping('test.ibm-mq.publisher.plain')
-        assert reply['status'] == 'error', f'Expected the non-TLS ping to fail: {reply}'
+        reply = harness.send_message('test.ibm-mq.publisher.plain', b'test.ibm-mq.plain')
+        assert reply['status'] == 'error', f'Expected the non-TLS send to fail: {reply}'
 
     finally:
         harness.stop()

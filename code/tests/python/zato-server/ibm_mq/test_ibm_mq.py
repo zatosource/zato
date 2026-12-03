@@ -23,7 +23,7 @@ if 0:
 # ################################################################################################################################
 
 def test_ibm_mq(ibm_mq_server:'MQServer') -> 'None':
-    """ The complete IBM MQ scenario against a live queue manager - ping, an outgoing send consumed
+    """ The complete IBM MQ scenario against a live queue manager - an outgoing send consumed
     by a channel with MQMD headers, a reply-to round trip and MQRFH2 messages with header removal on and off.
     """
 
@@ -63,11 +63,7 @@ def test_ibm_mq(ibm_mq_server:'MQServer') -> 'None':
     client.connect()
 
     try:
-        # The outgoing connection can reach its queue ..
-        reply = harness.ping('test.ibm-mq.publisher')
-        assert reply['status'] == 'ok', f'Ping failed: {reply}'
-
-        # .. an outgoing send is consumed by the channel ..
+        # An outgoing send is consumed by the channel ..
         run_send_and_consume_scenario(harness, 'test.ibm-mq.channel')
 
         # .. a request with a reply-to queue receives a correlated reply ..
