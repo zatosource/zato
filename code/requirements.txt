@@ -130,4 +130,4 @@ ciso8601==2.2.0; sys_platform == 'linux'
 sh==2.3.0; sys_platform == 'linux'
 portalocker==2.6.0; sys_platform == 'linux'
 python-ldap==3.4.5; sys_platform == 'linux'
-pywin32==305; platform_system == "Windows"
+pywin32==312; platform_system == "Windows"
