@@ -291,8 +291,9 @@ class WorkerRuntime:
 # ################################################################################################################################
 
     def drain(self) -> 'None':
-        """ Stops accepting connections, waits for the requests in progress and pauses every subscriber between two of its
-        batches, all within the grace period of the arbiter. Every audit event was committed by the call that wrote it.
+        """ Stops accepting connections, waits for the requests in progress, stops the Kafka engine and pauses every subscriber
+        between two of its batches, all within the grace period of the arbiter. Every audit event was committed by the call
+        that wrote it.
         """
         if self.is_draining:
             return
@@ -315,6 +316,10 @@ class WorkerRuntime:
                 logger.warning('Worker stops with %s requests in progress', self.in_flight)
                 break
             sleep(ModuleCtx.Drain_Check_Interval)
+
+        # .. the Kafka consumers commit the messages that were resolved, the ones that were not are delivered again
+        # .. to the next consumer of their partitions, and the Kafka producers deliver what they queued ..
+        _ = self.server.kafka_engine.stop(ArbiterCtx.Kafka_Stop_Period)
 
         # .. and a message whose delivery is in progress remains in its queue for the next worker.
         self.server.pubsub_push_delivery.pause_all(ArbiterCtx.Delivery_Pause_Period)

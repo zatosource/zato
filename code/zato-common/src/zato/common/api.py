@@ -467,7 +467,7 @@ class KAFKA:
         # A header whose value is not text arrives base64-encoded under its name with this suffix.
         B64_Suffix = '.b64'
 
-        # The bridge's value of a tombstone header.
+        # The value of the tombstone header of a consumed message.
         Is_Tombstone_True = 'true'
 
     class Default:

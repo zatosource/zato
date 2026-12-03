@@ -16,7 +16,7 @@ from typing import NamedTuple
 from zato.common.ext.bunch import Bunch
 
 # Zato
-from zato.common.api import GENERIC as COMMON_GENERIC, HL7, HTTP_SOAP, LDAP, ZATO_NONE
+from zato.common.api import GENERIC as COMMON_GENERIC, HL7, LDAP, ZATO_NONE
 from zato.common.broker_message import GENERIC as GENERIC_BROKER_MSG
 from zato.common.const import SECRETS
 from zato.common.exception import PingNotSupported
@@ -27,8 +27,6 @@ from zato.common.util.api import as_bool, parse_simple_type
 from zato.common.util.config import replace_query_string_items_in_dict
 from zato.server.base.config_manager.common import ConfigManagerImpl
 from zato.server.generic.api.channel_hl7_mllp import channel_config_defaults, channel_int_config_keys
-from zato.server.generic.api.channel_kafka import channel_bool_config_keys as channel_kafka_bool_config_keys, \
-    channel_config_defaults as channel_kafka_config_defaults, channel_int_config_keys as channel_kafka_int_config_keys
 from zato.server.generic.api.chat_discord import discord_config_defaults, discord_int_config_keys
 from zato.server.generic.api.cloud_salesforce import cloud_salesforce_config_defaults
 from zato.server.generic.api.config_defaults import cloud_atlassian_config_defaults, cloud_aws_config_defaults, \
@@ -38,8 +36,6 @@ from zato.server.generic.api.config_defaults import cloud_atlassian_config_defau
     outconn_smb_bool_config_keys, outconn_smb_config_defaults, outconn_smb_int_config_keys, outconn_smb_string_config_keys
 from zato.server.generic.api.outconn_hl7_mllp import outconn_bool_config_keys, outconn_config_defaults, \
     outconn_int_config_keys
-from zato.server.generic.api.outconn_kafka import outconn_bool_config_keys as outconn_kafka_bool_config_keys, \
-    outconn_config_defaults as outconn_kafka_config_defaults, outconn_int_config_keys as     outconn_kafka_int_config_keys
 from zato.server.generic.api.outconn_llm import llm_config_defaults, llm_int_config_keys
 from zato.server.generic.api.outconn_odata import outconn_odata_bool_config_keys, outconn_odata_config_defaults, \
     outconn_odata_int_config_keys, outconn_sap_config_defaults
@@ -50,13 +46,15 @@ from zato.server.generic.api.outconn_sftp import outconn_sftp_bool_config_keys, 
     outconn_sftp_int_config_keys, outconn_sftp_string_config_keys
 from zato.server.generic.connection import GenericConnection
 from zato.server.connection.outgoing_delivery import inbound_generic_types, publishable_generic_types
+from zato.server.kafka.config import normalize_channel_config as normalize_kafka_channel_config, \
+    normalize_outgoing_config as normalize_kafka_outgoing_config
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from logging import Logger
-    from zato.common.typing_ import any_, anytuple, callable_, stranydict, strnone, tuple_
+    from zato.common.typing_ import any_, callable_, stranydict, strnone, tuple_
     from zato.server.connection.queue import Wrapper
     Wrapper = Wrapper
 
@@ -131,6 +129,10 @@ class Generic(ConfigManagerImpl):
     delete_outgoing_subscription: 'callable_'
     rename_outgoing_dlq: 'callable_'
     delete_outgoing_dlq: 'callable_'
+    _notify_kafka_channel: 'callable_'
+    _notify_kafka_outconn: 'callable_'
+    _notify_queue_bridge_channel: 'callable_'
+    _notify_queue_bridge_outconn: 'callable_'
 
 # ################################################################################################################################
 
@@ -411,15 +413,21 @@ class Generic(ConfigManagerImpl):
         # Now, edit the connection which will actually delete it and create again
         self._edit_generic_connection(edit_msg, secret=msg['password'])
 
-        # Connections managed by the queue bridge also need the new secret pushed there -
+        # Kafka connections and the IBM MQ connections of the queue bridge also need the new secret -
         # the edit above only rebuilt the server-side wrapper. The edit call stored
         # the new secret in the message, which is what the notifiers read.
         type_ = edit_msg['type_']
 
-        if type_ in (COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA, COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ):
+        if type_ == COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA:
+            self._notify_kafka_channel('edit', edit_msg)
+
+        elif type_ == COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA:
+            self._notify_kafka_outconn('edit', edit_msg)
+
+        elif type_ == COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ:
             self._notify_queue_bridge_channel('edit', edit_msg)
 
-        elif type_ in (COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA, COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ):
+        elif type_ == COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ:
             self._notify_queue_bridge_outconn('edit', edit_msg)
 
 # ################################################################################################################################
@@ -508,54 +516,13 @@ class Generic(ConfigManagerImpl):
 
 # ################################################################################################################################
 
-    def _normalize_kafka_config(
-        self,
-        config:'stranydict',
-        defaults:'stranydict',
-        int_keys:'anytuple',
-        bool_keys:'anytuple',
-        ) -> 'None':
-        """ Fills in defaults for fields the create path did not supply and makes integers and booleans
-        out of fields that arrive as strings from opaque storage.
-        """
-
-        # Apply a default for every field that is missing or None ..
-        for key, default in defaults.items():
-            if config.get(key) is None:
-                config[key] = default
-
-        # .. make sure numeric fields are integers, an empty string takes the default ..
-        for key in int_keys:
-            value = config[key]
-            if isinstance(value, str):
-                if value:
-                    config[key] = int(value)
-                else:
-                    config[key] = defaults[key]
-
-        # .. and make sure boolean fields are booleans.
-        for key in bool_keys:
-            value = config[key]
-            if isinstance(value, str):
-                if value:
-                    config[key] = as_bool(value)
-                else:
-                    config[key] = defaults[key]
-
-# ################################################################################################################################
-
     def _generic_normalize_config_channel_kafka(self, config:'stranydict') -> 'None':
-        self._normalize_kafka_config(
-            config, channel_kafka_config_defaults, channel_kafka_int_config_keys, channel_kafka_bool_config_keys)
-
-        # A channel never has a queue in front of it.
-        config[HTTP_SOAP.Queue.Field_Use_Queue] = False
+        normalize_kafka_channel_config(config)
 
 # ################################################################################################################################
 
     def _generic_normalize_config_outconn_kafka(self, config:'stranydict') -> 'None':
-        self._normalize_kafka_config(
-            config, outconn_kafka_config_defaults, outconn_kafka_int_config_keys, outconn_kafka_bool_config_keys)
+        normalize_kafka_outgoing_config(config)
 
 # ################################################################################################################################
 

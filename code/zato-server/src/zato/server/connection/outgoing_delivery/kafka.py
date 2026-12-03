@@ -12,7 +12,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from zato.common.api import KAFKA
 from zato.common.pubsub.outgoing import detect_body_mode, Key_Data, Key_Headers, Key_Is_Base64, Key_Key, Key_Partition, \
     Key_Service, OutgoingPage
-from zato.server.queue_bridge.recv import invoke_channel_request
+from zato.server.kafka.channel import invoke_channel_request
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -100,8 +100,10 @@ _needs_details = asbool(os.environ.get('Zato_Needs_Details'))
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Connection config keys that are not sent to the queue bridge.
-_queue_bridge_skipped_keys = ('conn', 'parent')
+# The actions that a channel or an outgoing connection of the Kafka engine is notified of
+_action_create = 'create'
+_action_edit   = 'edit'
+_action_delete = 'delete'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1067,8 +1069,8 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def _get_channel_listener_config(self, msg:'any_') -> 'any_':
-        """ The configuration a channel's listener runs with - the normalized one the config manager keeps.
+    def _get_normalized_config(self, msg:'any_') -> 'any_':
+        """ The normalized configuration of a generic connection that the config manager keeps.
         """
         out = self.generic_conn_api[msg['type_']][msg['name']]
         return out
@@ -1087,10 +1089,10 @@ class ConfigManager(_ConfigManagerBase):
 
             # The listener starts before and stops after the bridge is told.
             if action == 'create':
-                self.server.on_queue_bridge_channel_created(self._get_channel_listener_config(msg))
+                self.server.on_queue_bridge_channel_created(self._get_normalized_config(msg))
                 bridge.add_channel(config)
             elif action == 'edit':
-                self.server.on_queue_bridge_channel_edited(self._get_channel_listener_config(msg))
+                self.server.on_queue_bridge_channel_edited(self._get_normalized_config(msg))
                 bridge.edit_channel(config)
             elif action == 'delete':
                 bridge.delete_channel(name)
@@ -1118,12 +1120,60 @@ class ConfigManager(_ConfigManagerBase):
 
 # ################################################################################################################################
 
-    def _update_queue_bridge_security(self, security_id:'int') -> 'None':
-        """ Sends Kafka connections that use the given security definition to the bridge again.
+    def _notify_kafka_channel(self, action:'str', msg:'any_') -> 'None':
+        """ Tells the Kafka engine of the worker about a channel that was created, edited or deleted.
+        """
+        engine = self.server.kafka_engine
+        name = msg['name']
+
+        try:
+            self.logger.info('Kafka channel %s: %s', action, name)
+
+            if action == _action_create:
+                engine.add_channel(self._get_normalized_config(msg))
+
+            elif action == _action_edit:
+                engine.edit_channel(self._get_normalized_config(msg))
+
+            # .. the only other action is a delete.
+            else:
+                engine.delete_channel(msg['id'])
+
+        except Exception:
+            self.logger.warning('Could not apply %s of Kafka channel `%s`: %s', action, name, format_exc())
+
+# ################################################################################################################################
+
+    def _notify_kafka_outconn(self, action:'str', msg:'any_') -> 'None':
+        """ Tells the Kafka engine of the worker about an outgoing connection that was created, edited or deleted.
+        """
+        engine = self.server.kafka_engine
+        name = msg['name']
+
+        try:
+            self.logger.info('Kafka outgoing connection %s: %s', action, name)
+
+            if action == _action_create:
+                engine.add_outgoing(self._get_normalized_config(msg))
+
+            elif action == _action_edit:
+                engine.edit_outgoing(self._get_normalized_config(msg))
+
+            # .. the only other action is a delete.
+            else:
+                engine.delete_outgoing(msg['id'])
+
+        except Exception:
+            self.logger.warning('Could not apply %s of Kafka outgoing connection `%s`: %s', action, name, format_exc())
+
+# ################################################################################################################################
+
+    def _update_kafka_security(self, security_id:'int') -> 'None':
+        """ Gives the Kafka engine the connections that use the given security definition again, with its new credentials.
         """
         kafka_types = (
-            (COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA, self._notify_queue_bridge_channel),
-            (COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA, self._notify_queue_bridge_outconn),
+            (COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA, self._notify_kafka_channel),
+            (COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA, self._notify_kafka_outconn),
         )
 
         for conn_type, notify_func in kafka_types:
@@ -1133,40 +1183,33 @@ class ConfigManager(_ConfigManagerBase):
                 if conn_dict.get('security_id') != security_id:
                     continue
 
-                # The connection object and its parent are not sent to the bridge.
-                edit_msg = Bunch()
-                for key, value in conn_dict.items():
-                    if key in _queue_bridge_skipped_keys:
-                        continue
-                    edit_msg[key] = value
-
-                notify_func('edit', edit_msg)
+                notify_func(_action_edit, conn_dict)
 
 # ################################################################################################################################
 
     def _create_kafka_channel(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._create_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_channel('create', msg)
+        self._notify_kafka_channel(_action_create, msg)
 
     def _edit_kafka_channel(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._edit_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_channel('edit', msg)
+        self._notify_kafka_channel(_action_edit, msg)
 
     def _delete_kafka_channel(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._delete_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_channel('delete', msg)
+        self._notify_kafka_channel(_action_delete, msg)
 
     def _create_kafka_outconn(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._create_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_outconn('create', msg)
+        self._notify_kafka_outconn(_action_create, msg)
 
     def _edit_kafka_outconn(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._edit_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_outconn('edit', msg)
+        self._notify_kafka_outconn(_action_edit, msg)
 
     def _delete_kafka_outconn(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._delete_generic_connection(msg, *args, **kwargs)
-        self._notify_queue_bridge_outconn('delete', msg)
+        self._notify_kafka_outconn(_action_delete, msg)
 
     def _create_ibm_mq_channel(self, msg:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self._create_generic_connection(msg, *args, **kwargs)
@@ -1464,7 +1507,7 @@ class ConfigManager(_ConfigManagerBase):
         self._update_pubsub_security_rename(msg)
 
         # .. and Kafka connections that authenticate with this definition.
-        self._update_queue_bridge_security(msg.id)
+        self._update_kafka_security(msg.id)
 
 # ################################################################################################################################
 
@@ -1495,7 +1538,7 @@ class ConfigManager(_ConfigManagerBase):
                 security_groups_ctx.set_current_basic_auth(msg.id, sec_def['username'], sec_def['password'])
 
             # .. and Kafka connections that authenticate with this definition.
-            self._update_queue_bridge_security(msg.id)
+            self._update_kafka_security(msg.id)
 
 # ################################################################################################################################
 
@@ -1800,7 +1843,7 @@ class ConfigManager(_ConfigManagerBase):
         self.update_security_definition_in_groups(msg.id)
 
         # .. and Kafka connections that authenticate with this definition.
-        self._update_queue_bridge_security(msg.id)
+        self._update_kafka_security(msg.id)
 
     def on_config_event_SECURITY_OAUTH_DELETE(self, msg:'bunch_', *args:'any_') -> 'None':
         """ Deletes an OAuth security definition.
@@ -1835,7 +1878,7 @@ class ConfigManager(_ConfigManagerBase):
                 security_groups_ctx.set_current_bearer_token(msg.id, sec_def)
 
             # .. and Kafka connections that authenticate with this definition.
-            self._update_queue_bridge_security(msg.id)
+            self._update_kafka_security(msg.id)
 
 # ################################################################################################################################
 

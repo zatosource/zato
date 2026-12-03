@@ -545,7 +545,7 @@ class KafkaInvoker:
 # ################################################################################################################################
 
     def ping(self) -> 'None':
-        """ Fetches the metadata of the connection's Kafka instances through the bridge.
+        """ Fetches the metadata of the connection's Kafka instances through the Kafka engine of the worker.
         """
         self._wrapper.ping()
 

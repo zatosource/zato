@@ -6,7 +6,8 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The server's listeners for the channels the queue bridge consumes.
+# The server's listeners for the IBM MQ channels the queue bridge consumes, and the helpers that channels
+# of all the transports invoke their services with.
 
 # stdlib
 from base64 import b64decode
@@ -20,15 +21,10 @@ from gevent import sleep, spawn
 from gevent.queue import Queue
 
 # Zato
-from zato.common.api import DATA_FORMAT, GENERIC, HTTP_SOAP, KAFKA, PubSub
-from zato.common.audit_log.common import AuditBody, AuditEvent, AuditOutcome, AuditSource
-from zato.common.pubsub.delivery import deliver_with_policy, DeliveryExhausted, DeliveryInterrupted, wait_between_rounds
-from zato.common.pubsub.dlq import move_to_dlq
-from zato.common.pubsub.outgoing import Attempts_None, build_envelope, decode_payload, encode_payload, InboundType, Key_Data, \
-    Key_Headers, Key_Is_Base64, Key_Service
+from zato.common.api import DATA_FORMAT, KAFKA, PubSub
+from zato.common.pubsub.outgoing import decode_payload, Key_Data, Key_Headers, Key_Is_Base64, Key_Service
 from zato.common.typing_ import cast_
 from zato.common.util.api import new_cid_server
-from zato.common.util.retry import RetryPolicy
 from zato.common.worker_slot import is_worker_process
 from zato.server.queue_bridge.client import get_recv_stream
 
@@ -37,7 +33,7 @@ from zato.server.queue_bridge.client import get_recv_stream
 
 if 0:
     from redis import Redis
-    from zato.common.typing_ import any_, anydict, anylist, anynone, anytuple, stranydict, strdict, strnone
+    from zato.common.typing_ import any_, anydict, anylist, anynone, anytuple, stranydict, strdict
     from zato.server.base.parallel import ParallelServer
 
 # ################################################################################################################################
@@ -45,12 +41,7 @@ if 0:
 
 logger = getLogger(__name__)
 
-_consumer = KAFKA.Consumer
-_header = KAFKA.Header
 _routing = KAFKA.Routing
-_retry = HTTP_SOAP.Retry
-
-_channel_kafka = GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA
 
 # The consumer group and consumer every channel listener reads its stream as
 Group_Name = 'server-recv'
@@ -69,12 +60,6 @@ _error_sleep = PubSub.Delivery.Fetch_Error_Sleep
 
 # How often, at most, a failing listener logs a reminder, in seconds
 _error_log_interval = 60.0
-
-# Why a round of attempts was interrupted
-Interrupt_Stopped = 'stopped'
-
-# A message that cannot be decoded counts as one failed attempt
-Attempts_Poison = 1
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -103,75 +88,6 @@ def invoke_channel_service(server:'ParallelServer', cid:'str', service:'str', pa
 
     return out
 
-# ################################################################################################################################
-
-def invoke_kafka_service(server:'ParallelServer', cid:'str', service:'str', payload:'bytes', headers:'strdict') -> 'any_':
-    """ One attempt at the service a Kafka channel's message was routed to, recorded in the audit log under the message's cid,
-    so that a replay from the DLQ lines up with the first attempts.
-    """
-    start = monotonic()
-
-    try:
-        out = invoke_channel_service(server, cid, service, payload, headers)
-    except Exception as e:
-        _audit_kafka_attempt(server, cid, service, payload, headers, start, AuditOutcome.Error, str(e))
-        raise
-    else:
-        _audit_kafka_attempt(server, cid, service, payload, headers, start, AuditOutcome.OK, '')
-        return out
-
-# ################################################################################################################################
-
-def _audit_kafka_attempt(
-    server:'ParallelServer',
-    cid:'str',
-    service:'str',
-    payload:'bytes',
-    headers:'strdict',
-    start:'float',
-    outcome:'str',
-    status:'str',
-    ) -> 'None':
-    """ Records one attempt at a Kafka channel's service - the channel is the object, the topic is the endpoint.
-    """
-    audit_log = server.service_audit_log
-
-    if not audit_log:
-        return
-
-    data, _ = decode_payload(payload)
-    duration_ms = int((monotonic() - start) * 1000)
-
-    attrs = {
-        _header.Topic: headers.get(_header.Topic, ''),
-        _header.Partition: headers.get(_header.Partition, ''),
-        _header.Offset: headers.get(_header.Offset, ''),
-        Key_Service: service,
-    }
-
-    _ = audit_log.insert(
-        AuditSource.Kafka_Channel,
-        AuditEvent.Message_Received,
-        headers.get(_header.Channel, ''),
-        cid=cid,
-        endpoint=headers.get(_header.Topic, ''),
-        size=len(payload),
-        outcome=outcome,
-        status=status,
-        duration_ms=duration_ms,
-        attrs=attrs,
-        bodies={AuditBody.Request: data},
-    )
-
-# ################################################################################################################################
-
-def invoke_channel_request(server:'ParallelServer', cid:'str', request:'stranydict') -> 'any_':
-    """ Invokes the service of a stored channel message.
-    """
-    out = invoke_kafka_service(server, cid, request[Key_Service], encode_payload(request), request[Key_Headers])
-    return out
-
-# ################################################################################################################################
 # ################################################################################################################################
 
 def parse_routing(value:'str') -> 'anylist':
@@ -214,27 +130,21 @@ def route_message(rules:'anylist', default_service:'str', topic:'str', headers:'
 # ################################################################################################################################
 
 class ChannelListener:
-    """ One greenlet reading the recv stream of one channel the queue bridge consumes.
+    """ One greenlet reading the recv stream of one IBM MQ channel the queue bridge consumes, and one greenlet
+    handling its entries in the order they were read in.
     """
 
     def __init__(self, server:'ParallelServer', config:'anydict') -> 'None':
         self.server = server
         self.channel_id = config['id']
         self.stream = get_recv_stream(self.channel_id)
-        self.is_kafka = config['type_'] == _channel_kafka
-
-        self.config:'anydict' = {}
-        self.routing:'anylist' = []
-        self.policy:'RetryPolicy'
-        self.update_config(config)
+        self.config = config
 
         self.redis:'Redis' = server._queue_bridge.new_redis_conn()
         self._greenlet:'anynone' = None
+        self._lane_greenlet:'anynone' = None
+        self._lane = Queue()
         self._is_stopped = False
-
-        # One lane per partition, so that a message stuck in its rounds delays its own partition only
-        self._lanes:'dict[anytuple, Queue]' = {}
-        self._lane_greenlets:'anylist' = []
 
 # ################################################################################################################################
 
@@ -247,10 +157,6 @@ class ChannelListener:
         """ Takes the channel's configuration, an edit applies from the next message on.
         """
         self.config = config
-        self.policy = RetryPolicy.from_config(config, _retry)
-
-        if self.is_kafka:
-            self.routing = parse_routing(config[_consumer.Field_Routing])
 
 # ################################################################################################################################
 
@@ -263,6 +169,7 @@ class ChannelListener:
 
     def start(self) -> 'None':
         self.ensure_group()
+        self._lane_greenlet = spawn(self._run_lane)
         self._greenlet = spawn(self._loop)
         logger.info('Channel listener started for `%s` (%s), stream `%s`', self.config['name'], self.channel_id, self.stream)
 
@@ -275,11 +182,9 @@ class ChannelListener:
             self._greenlet.kill()
             self._greenlet = None
 
-        for greenlet in self._lane_greenlets:
-            greenlet.kill()
-
-        self._lane_greenlets.clear()
-        self._lanes.clear()
+        if self._lane_greenlet:
+            self._lane_greenlet.kill()
+            self._lane_greenlet = None
 
         logger.info('Channel listener stopped for `%s` (%s)', self.config['name'], self.channel_id)
 
@@ -335,7 +240,7 @@ class ChannelListener:
                         if self._is_stopped:
                             return
 
-                        self._dispatch(msg_id, fields)
+                        self._lane.put((msg_id, fields))
 
             except Exception as exc:
                 error_since, last_logged = self._on_read_error(exc, error_since, last_logged)
@@ -343,42 +248,11 @@ class ChannelListener:
 
 # ################################################################################################################################
 
-    def _dispatch(self, msg_id:'str', fields:'strdict') -> 'None':
-        """ Hands one entry to the lane of its partition - a Kafka message waits behind the ones of its own partition only,
-        while anything else is handled in the order it was read in.
-        """
-        if self.is_kafka:
-            lane_key = self._get_lane_key(fields)
-        else:
-            lane_key = ()
-
-        if not (lane := self._lanes.get(lane_key)):
-            lane = Queue()
-            self._lanes[lane_key] = lane
-            self._lane_greenlets.append(spawn(self._run_lane, lane))
-
-        lane.put((msg_id, fields))
-
-# ################################################################################################################################
-
-    def _get_lane_key(self, fields:'strdict') -> 'anytuple':
-        """ The topic and partition an entry came from, or an empty key for one whose headers cannot be read.
-        """
-        try:
-            headers = loads(fields['headers'])
-            out = (fields['topic'], int(headers[_header.Partition]))
-        except Exception:
-            out = ()
-
-        return out
-
-# ################################################################################################################################
-
-    def _run_lane(self, lane:'Queue') -> 'None':
-        """ Handles the entries of one lane, one after another, until stopped.
+    def _run_lane(self) -> 'None':
+        """ Handles the entries one after another, until stopped.
         """
         while not self._is_stopped:
-            msg_id, fields = lane.get()
+            msg_id, fields = self._lane.get()
             self._handle_entry(msg_id, fields)
 
 # ################################################################################################################################
@@ -448,17 +322,11 @@ class ChannelListener:
 
         while not self._is_stopped:
             try:
-                if self.is_kafka:
-                    self._handle_kafka(msg_id, fields)
-                else:
-                    self._handle_ibm_mq(msg_id, fields)
+                self._handle_ibm_mq(msg_id, fields)
 
                 if attempts_failed:
                     logger.info('Handled entry `%s` of `%s` after %d failed attempts', msg_id, self.stream, attempts_failed)
 
-                return
-
-            except DeliveryInterrupted:
                 return
 
             except Exception:
@@ -474,185 +342,6 @@ class ChannelListener:
 
     def _ack(self, msg_id:'str') -> 'None':
         _ = self.redis.xack(self.stream, Group_Name, msg_id)
-
-# ################################################################################################################################
-
-    def _should_continue(self) -> 'str':
-        """ A round of attempts stops between two of them once the listener is stopped.
-        """
-        if self._is_stopped:
-            out = Interrupt_Stopped
-        else:
-            out = ''
-
-        return out
-
-# ################################################################################################################################
-
-    def _handle_kafka(self, msg_id:'str', fields:'strdict') -> 'None':
-        """ One message of a Kafka channel, from the stream entry to its commit.
-        """
-        config = self.config
-        channel_name = fields['channel_name']
-        topic = fields['topic']
-
-        # A message the entry cannot be decoded into is poison - it goes to the DLQ as it is and the next one follows.
-        try:
-            payload = b64decode(fields['payload'], validate=True)
-            headers:'strdict' = loads(fields['headers'])
-            partition = int(headers[_header.Partition])
-            offset = int(headers[_header.Offset])
-        except Exception as e:
-            self._handle_poison(msg_id, fields, e)
-            return
-
-        headers[_header.Channel] = channel_name
-
-        def resolve() -> 'None':
-            self.server._queue_bridge.commit_offset(self.channel_id, topic, partition, offset)
-            self._ack(msg_id)
-
-        # A tombstone goes to the service only if the channel says so ..
-        if headers[_header.Is_Tombstone] == _header.Is_Tombstone_True:
-            if not config[_consumer.Field_Should_Deliver_Tombstones]:
-                logger.info('Skipping tombstone from `%s` at %s/%s, channel `%s`', topic, partition, offset, channel_name)
-                resolve()
-                return
-
-        # .. a message no rule and no service takes goes nowhere ..
-        service = route_message(self.routing, config['service'], topic, headers)
-
-        if not service:
-            logger.info('Skipping message from `%s` at %s/%s, channel `%s` has no service for it',
-                topic, partition, offset, channel_name)
-            resolve()
-            return
-
-        # .. and a repeat of a message that was already delivered is not delivered again.
-        dedup_key = self._get_dedup_key(headers)
-
-        if dedup_key:
-            if self.redis.exists(dedup_key):
-                logger.info('Skipping duplicate from `%s` at %s/%s, channel `%s`, key `%s`',
-                    topic, partition, offset, channel_name, dedup_key)
-                resolve()
-                return
-
-        # Each message has a correlation id of its own.
-        cid = new_cid_server()
-
-        request = build_channel_request(service, payload, headers)
-
-        def attempt() -> 'None':
-            _ = invoke_kafka_service(self.server, cid, service, payload, headers)
-
-        # The rounds go on until the message is delivered or moved to the DLQ.
-        while not self._is_stopped:
-
-            try:
-                deliver_with_policy(self.policy, Attempts_None, cid, channel_name, attempt, self._should_continue)
-
-            except DeliveryExhausted as e:
-
-                envelope = build_envelope(InboundType.KAFKA, self.channel_id, channel_name, cid, e.attempts, request)
-
-                source = {
-                    _header.Topic: topic,
-                    _header.Partition: partition,
-                    _header.Offset: offset,
-                }
-
-                if move_to_dlq(self.server, cid, envelope, e, source_topic=topic, source=source):
-                    resolve()
-                    return
-
-                logger.warning('Message from `%s` at %s/%s of channel `%s` failed, cid `%s`, next round in %ss: %s',
-                    topic, partition, offset, channel_name, cid, PubSub.Delivery.Retry_Round_Wait, e.error)
-
-                wait_between_rounds()
-
-            else:
-                if dedup_key:
-                    _ = self.redis.set(dedup_key, '1', ex=self._get_dedup_ttl())
-
-                resolve()
-                return
-
-# ################################################################################################################################
-
-    def _handle_poison(self, msg_id:'str', fields:'strdict', error:'Exception') -> 'None':
-        """ An entry that cannot be decoded goes to the DLQ as one failed attempt, with what little is known of it,
-        its offset is committed if the headers said where it was, and the listener goes on with the next entry.
-        """
-        channel_name = fields['channel_name']
-        topic = fields['topic']
-        cid = new_cid_server()
-
-        headers:'strdict' = {
-            _header.Channel: channel_name,
-            _header.Topic: topic,
-        }
-
-        # The position is known only if the headers themselves could be read.
-        try:
-            raw_headers = loads(fields['headers'])
-            partition = int(raw_headers[_header.Partition])
-            offset = int(raw_headers[_header.Offset])
-        except Exception:
-            source = None
-        else:
-            headers[_header.Partition] = str(partition)
-            headers[_header.Offset] = str(offset)
-            source = {
-                _header.Topic: topic,
-                _header.Partition: partition,
-                _header.Offset: offset,
-            }
-
-        # The payload is stored as the bridge sent it, the one thing that is certain about it.
-        request = {
-            Key_Service: fields['service'] or self.config['service'],
-            Key_Data: fields['payload'],
-            Key_Is_Base64: False,
-            Key_Headers: headers,
-        }
-
-        exhausted = DeliveryExhausted(f'Cannot decode message: {error}', Attempts_Poison, error.__class__.__name__)
-        envelope = build_envelope(InboundType.KAFKA, self.channel_id, channel_name, cid, Attempts_Poison, request)
-
-        if not move_to_dlq(self.server, cid, envelope, exhausted, source_topic=topic, source=source):
-            logger.warning('Dropping message `%s` of channel `%s` from `%s` that cannot be decoded and has no DLQ, cid `%s`: %s',
-                msg_id, channel_name, topic, cid, error)
-
-        if source:
-            self.server._queue_bridge.commit_offset(self.channel_id, topic, source[_header.Partition], source[_header.Offset])
-
-        self._ack(msg_id)
-
-# ################################################################################################################################
-
-    def _get_dedup_key(self, headers:'strdict') -> 'strnone':
-        """ The Redis key of this message once delivered, or None for a channel without deduplication
-        or a message without the header.
-        """
-        dedup_header = self.config[_consumer.Field_Dedup_Header]
-
-        if not dedup_header:
-            return None
-
-        if dedup_header not in headers:
-            return None
-
-        out = f'{_consumer.Dedup_Key_Prefix}{self.channel_id}:{headers[dedup_header]}'
-        return out
-
-# ################################################################################################################################
-
-    def _get_dedup_ttl(self) -> 'int':
-        """ How long a delivered message's dedup value is kept, in seconds.
-        """
-        out = self.config[_consumer.Field_Dedup_TTL]
-        return out
 
 # ################################################################################################################################
 
@@ -694,7 +383,7 @@ class ChannelListener:
 # ################################################################################################################################
 
 class ChannelListeners:
-    """ The listeners of every channel the queue bridge consumes, by channel id.
+    """ The listeners of every IBM MQ channel the queue bridge consumes, by channel id.
     """
 
     def __init__(self, server:'ParallelServer') -> 'None':

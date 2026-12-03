@@ -23,9 +23,6 @@ from gevent.lock import RLock
 from redis import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
-# requests
-import requests
-
 # Zato
 from zato.common.db_env.outage import OutageTracker
 from zato.common.queue_bridge import QueueBridgeStreams
@@ -35,8 +32,7 @@ from zato.common.typing_ import cast_
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, floatnone, intnone, stranydict, strdict, \
-        strdictnone, strnone
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist, floatnone, strdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -56,14 +52,9 @@ class ModuleCtx:
 
     Consumer_Group = 'server'
     Consumer_Name = 'server-0'
-    # The variable with the port of the queue bridge's HTTP query API on 127.0.0.1
-    Port_Variable = 'Zato_Queue_Bridge_Port'
 
     # How long a command's reply is waited for by default, in seconds
     Reply_Timeout = 1.0
-
-    # How many seconds longer than its own timeout a send is waited for
-    Send_Timeout_Margin = 2.0
 
     # How many entries the command and reply streams keep
     Stream_Max_Len = 100_000
@@ -90,27 +81,13 @@ def get_recv_stream(channel_id:'int') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
-class QueueBridgeNotConfigured(Exception):
-    """ Raised when the environment of the server does not name the port of the queue bridge.
-    """
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 class QueueBridgeClient:
-    """ The server's side of the queue bridge binary.
+    """ The server's side of the queue bridge binary, which serves IBM MQ connections.
 
-    Write commands go via Redis Streams (XADD to the command stream) and their replies come back through the reply
-    stream. Read queries go via HTTP GET to the queue bridge's actix-web API.
+    Commands go via Redis Streams (XADD to the command stream) and their replies come back through the reply stream.
     """
 
     def __init__(self, redis_conn:'Redis | None'=None) -> 'None':
-
-        # The bridge binds its HTTP query API on the port of the same variable, without which there is no bridge to reach
-        if not (http_port := os.environ.get(ModuleCtx.Port_Variable)):
-            raise QueueBridgeNotConfigured(f'Environment variable `{ModuleCtx.Port_Variable}` is not set')
-
-        self.http_base = f'http://127.0.0.1:{http_port}'
 
         if redis_conn:
             self.redis = redis_conn
@@ -288,26 +265,6 @@ class QueueBridgeClient:
 
 # ################################################################################################################################
 
-    def _http_get(self, path:'str', params:'anydict | None'=None) -> 'any_':
-        """ Sends a GET request to the queue bridge's HTTP API. """
-        url = f'{self.http_base}{path}'
-        response = requests.get(url, params=params, timeout=10.0)
-        response.raise_for_status()
-        return response.json()
-
-# ################################################################################################################################
-
-    def start(self, config:'anydict') -> 'None':
-        """ No-op - the queue bridge binary is started externally. """
-        pass
-
-# ################################################################################################################################
-
-    def stop(self, timeout_s:'float'=30.0) -> 'None':
-        _ = self.invoke('stop', needs_reply=True, timeout=timeout_s)
-
-# ################################################################################################################################
-
     def reload(self, *, channels:'anylist', outgoing:'anylist', needs_reply:'bool') -> 'None':
         """ Sends the full connection config to the queue bridge. With needs_reply, returns once the queue bridge
         acknowledges the reload or the reply timeout elapses.
@@ -350,64 +307,18 @@ class QueueBridgeClient:
 
 # ################################################################################################################################
 
-    def commit_offset(self, channel_id:'int', topic:'str', partition:'int', offset:'int') -> 'None':
-        """ Tells the bridge to commit one offset of a channel.
+    def send_message(self, conn_name:'str', data:'bytes') -> 'anydict':
+        """ Sends a message through a named outgoing connection, returns reply dict.
         """
         payload = {
-            'channel_id': channel_id,
-            'topic': topic,
-            'partition': partition,
-            'offset': offset,
-        }
-        _ = self.invoke('commit_offset', payload)
-
-# ################################################################################################################################
-
-    def ping(self, conn_name:'str', timeout:'floatnone'=None) -> 'anydict':
-        """ Pings a named outgoing connection, returns reply dict with status. """
-        out = self.invoke('ping', {'conn_name': conn_name}, needs_reply=True, timeout=timeout)
-        return out # type: ignore
-
-# ################################################################################################################################
-
-    def send_message(
-        self,
-        conn_name:'str',
-        data:'bytes',
-        *,
-        key:'strnone'=None,
-        headers:'strdictnone'=None,
-        partition:'intnone'=None,
-        is_tombstone:'bool'=False,
-        send_timeout:'floatnone'=None,
-        ) -> 'anydict':
-        """ Sends a message through a named outgoing connection, returns reply dict. The reply of a send that went through
-        contains the partition and offset the message landed at.
-        """
-        if headers is None:
-            headers = {}
-
-        payload:'stranydict' = {
             'conn_name': conn_name,
             'data': b64encode(data).decode('ascii'),
-            'headers': headers,
-            'is_tombstone': is_tombstone,
         }
 
-        if key is not None:
-            payload['key'] = key
+        reply = self.invoke('send_message', payload, needs_reply=True)
 
-        if partition is not None:
-            payload['partition'] = partition
-
-        # The bridge gives up on a send after its own timeout first.
-        if send_timeout is not None:
-            timeout:'floatnone' = send_timeout + ModuleCtx.Send_Timeout_Margin
-        else:
-            timeout = None
-
-        out = self.invoke('send_message', payload, needs_reply=True, timeout=timeout)
-        return out # type: ignore
+        out = cast_('anydict', reply)
+        return out
 
 # ################################################################################################################################
 
@@ -429,16 +340,6 @@ class QueueBridgeClient:
             'data': data_b64,
         }
         return self.invoke('send_reply', payload, needs_reply=True) # type: ignore
-
-# ################################################################################################################################
-
-    def get_connections(self) -> 'anylist':
-        return self._http_get('/api/get_connections')
-
-# ################################################################################################################################
-
-    def get_connection_status(self, name:'str') -> 'anydict':
-        return self._http_get('/api/get_connection_status', {'name': name})
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -269,6 +269,24 @@ class OutconnKafkaWrapper:
         started = monotonic()
         self._audit(cid, AuditEvent.Request_Sent, AuditOutcome.OK, data)
 
+        try:
+            out = self._send_to_engine(request)
+        except Exception as e:
+            self._audit(cid, AuditEvent.Response_Received, AuditOutcome.Error, str(e), started)
+            raise
+
+        landed = dumps({'partition': out.partition, 'offset': out.offset})
+        self._audit(cid, AuditEvent.Response_Received, AuditOutcome.OK, landed, started)
+
+        return out
+
+# ################################################################################################################################
+
+    def _send_to_engine(self, request:'stranydict') -> 'SendOutcome':
+        """ Hands one message to the engine and returns where the Kafka instances wrote it.
+        """
+        payload = request[Key_Data].encode(_text_encoding)
+
         key = request[Key_Key]
         if key is not None:
             key = key.encode(_text_encoding)
@@ -277,35 +295,25 @@ class OutconnKafkaWrapper:
         for name, value in request[Key_Headers].items():
             headers.append((name, value.encode(_text_encoding)))
 
-        payload = data.encode(_text_encoding)
-
         try:
-            try:
-                error, partition, offset = self.engine.send(
-                    self.config.name,
-                    payload,
-                    key=key,
-                    headers=headers,
-                    partition=request[Key_Partition],
-                    is_tombstone=request[Key_Is_Tombstone],
-                    send_timeout=self.send_timeout,
-                )
-            except KafkaEngineTimeout:
-                raise SendRejected(f'Kafka send through `{self.config.name}` timed out') from None
+            error, partition, offset = self.engine.send(
+                self.config.name,
+                payload,
+                key=key,
+                headers=headers,
+                partition=request[Key_Partition],
+                is_tombstone=request[Key_Is_Tombstone],
+                send_timeout=self.send_timeout,
+            )
+        except KafkaEngineTimeout:
+            raise SendRejected(f'Kafka send through `{self.config.name}` timed out') from None
 
-            self._check_error(error, 'send')
-
-        except Exception as e:
-            self._audit(cid, AuditEvent.Response_Received, AuditOutcome.Error, str(e), started)
-            raise
+        self._check_error(error, 'send')
 
         out = SendOutcome()
         out.topic = self.config.topic
         out.partition = partition
         out.offset = offset
-
-        landed = dumps({'partition': partition, 'offset': offset})
-        self._audit(cid, AuditEvent.Response_Received, AuditOutcome.OK, landed, started)
 
         return out
 

@@ -31,11 +31,11 @@ from redis.exceptions import RedisError
 # Zato
 from zato.common.config_dispatcher import ConfigDispatchReceiver, ConfigDispatcher
 from zato.common.ext.bunch import Bunch, bunchify
-from zato.common.api import API_Key, DATA_FORMAT, EnvFile, EnvVariable, GENERIC, Groups, HotDeploy, KAFKA, \
-    OAuth, On_Prem_Gateway, PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, ZATO_ODB_POOL_NAME
+from zato.common.api import API_Key, DATA_FORMAT, EnvFile, EnvVariable, GENERIC, Groups, HotDeploy, On_Prem_Gateway, \
+    PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, ZATO_ODB_POOL_NAME
 from zato.common.audit_log.api import AuditLog
 from zato.common.audit_log.scheduler import record_job_complete, record_job_start, record_job_timeout
-from zato.common.bearer_token import BearerTokenManager, normalize_scopes
+from zato.common.bearer_token import BearerTokenManager
 from zato.common.broker_message import HOT_DEPLOY, PUBSUB, SCHEDULER as SCHEDULER_MSG, Server as BrokerMessageServer
 from zato.common.common_db.store import SharedObjectStore
 from zato.common.const import SECRETS
@@ -88,7 +88,8 @@ from zato.server.connection.outgoing_delivery import register_delivery_handlers
 from zato.server.generic.connection import GenericConnection
 from zato.server.groups.base import GroupsManager
 from zato.server.groups.ctx import SecurityGroupsCtxBuilder
-from zato.server.queue_bridge.client import ModuleCtx as QueueBridgeStreamCtx, QueueBridgeClient, QueueBridgeNotConfigured
+from zato.server.kafka.engine_client import KafkaEngineClient
+from zato.server.queue_bridge.client import ModuleCtx as QueueBridgeStreamCtx, QueueBridgeClient
 from zato.server.queue_bridge.recv import ChannelListeners
 from zato.server.quota_tiers import QuotaTiersManager
 from zato.server.rule_engine_api import start_rule_engine_change_listener
@@ -107,8 +108,8 @@ if 0:
     from zato.common.ext.bunch import Bunch as bunch_
     from zato.common.crypto.api import ServerCryptoManager
     from zato.common.odb.api import ODBManager
-    from zato.common.typing_ import any_, anydict, anylist, anyset, callable_, intset, list_, strdict, strbytes, \
-        strlist, strorlistnone, strnone, strorlist, strset, strstrdict, strtuple
+    from zato.common.typing_ import any_, anydict, anylist, anyset, anytuple, callable_, intset, list_, strdict, \
+        strbytes, strlist, strorlistnone, strnone, strorlist, strset, strstrdict, strtuple
     from zato.server.connection.http_soap.url_data import URLData
     from zato.server.scheduler_.run_state import ClaimResult
     from zato.server.service.store import ServiceStore
@@ -165,47 +166,14 @@ _scheduler_fire_group = 'server-fire'
 # The prefixes of an encrypted secret
 _secret_prefixes = (SECRETS.Encrypted_Indicator, SECRETS.PREFIX)
 
-# The OAuth scope sent to the token endpoint when the definition has none.
-_default_kafka_oauth_scope = ''
+# The types of the connections of the queue bridge and of the Kafka engine
+_channel_ibm_mq = GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ
+_outconn_ibm_mq = GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ
+_channel_kafka  = GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA
+_outconn_kafka  = GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA
 
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _enrich_kafka_basic_auth(config_manager:'ConfigManager', config:'anydict', security_id:'int') -> 'None':
-    """ Fills in the SASL username and password from a Basic Auth definition.
-    """
-    sec_def = config_manager.basic_auth_get_by_id(security_id)
-    config['username'] = sec_def['username']
-    config['password'] = sec_def['password']
-
-# ################################################################################################################################
-
-def _enrich_kafka_oauth(config_manager:'ConfigManager', config:'anydict', security_id:'int') -> 'None':
-    """ Fills in the OAuth client credentials and token endpoint from a Bearer token definition.
-    """
-    sec_def = config_manager.oauth_get_by_id(security_id)
-
-    # Kafka clients authenticate with a client secret only, so a definition that signs assertions cannot be used here
-    if sec_def.get('client_auth_method') == OAuth.Client_Auth_Method.Private_Key_JWT:
-        raise Exception(f'Kafka connection `{config["name"]}` cannot use bearer token definition `{sec_def["name"]}` ' + \
-            'because it authenticates with a private key JWT and Kafka supports client secrets only')
-
-    if scopes := sec_def.get('scopes'):
-        scopes = normalize_scopes(scopes)
-    else:
-        scopes = _default_kafka_oauth_scope
-
-    config['oauth_token_url'] = sec_def['auth_server_url']
-    config['oauth_client_id'] = sec_def['username']
-    config['oauth_client_secret'] = sec_def['password']
-    config['oauth_scope'] = scopes
-
-# ################################################################################################################################
-
-_kafka_enrich_by_auth_type = {
-    SEC_DEF_TYPE.BASIC_AUTH: _enrich_kafka_basic_auth,
-    SEC_DEF_TYPE.OAUTH: _enrich_kafka_oauth,
-}
+_queue_bridge_channel_types  = (_channel_ibm_mq,)
+_queue_bridge_outgoing_types = (_outconn_ibm_mq,)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -334,6 +302,10 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         self._queue_bridge = cast_('QueueBridgeClient', None)
         self._queue_bridge_started = False
         self._channel_listeners = cast_('ChannelListeners', None)
+
+        # The Kafka channels and outgoing Kafka connections, whose engine runs in the worker process only
+        self.kafka_engine = KafkaEngineClient(self)
+        self._kafka_engine_started = False
         self._scheduler_started = False
         self.rate_limiting_manager = RateLimitingManager()
 
@@ -1141,12 +1113,13 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 # ################################################################################################################################
 
     def _start_listeners(self) -> 'None':
-        """ Starts the listeners of the queue bridge, of the API portal and of the rule engine.
+        """ Starts the Kafka engine and the listeners of the queue bridge, of the API portal and of the rule engine.
         """
 
-        # The config process processes no messages, so it starts no listener of the queue bridge,
+        # The config process processes no messages, so it starts no Kafka engine and no listener of the queue bridge,
         # of the API portal or of the rule engine.
         if not is_config_process():
+            self._start_kafka_engine()
             self._start_queue_bridge()
             self._start_api_portal_listener()
             self._start_rule_engine_change_listener()
@@ -1778,7 +1751,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 # ################################################################################################################################
 
     def _enrich_queue_bridge_config(self, config:'anydict') -> 'None':
-        """ Resolves the connection's secret and its security definition into the credential fields the bridge expects.
+        """ Resolves the connection's secret into the password the bridge expects.
         """
         if secret := config.get('secret'):
 
@@ -1788,56 +1761,49 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
             config['password'] = secret
 
-        # The TLS key's password is stored encrypted, IBM MQ connections do not have it.
-        if key_password := config.get(KAFKA.Field_SSL_Key_Password):
-            if key_password.startswith(_secret_prefixes):
-                config[KAFKA.Field_SSL_Key_Password] = self.decrypt(key_password)
+# ################################################################################################################################
 
-        # Connections without a security definition have no such key.
-        security_id = config.get('security_id')
-        if not security_id:
-            return
+    def _load_queue_bridge_config(self) -> 'anytuple':
+        """ The channels and the outgoing connections of the queue bridge, out of the ODB.
+        """
+        channels:'anylist' = []
+        outgoing:'anylist' = []
 
-        auth_type = config['auth_type']
-        enrich_func = _kafka_enrich_by_auth_type[auth_type]
-        enrich_func(self.config_manager, config, security_id)
+        with closing(self.odb.session()) as session:
+            for type_ in _queue_bridge_channel_types + _queue_bridge_outgoing_types:
+                items = connection_list(session, type_, False)
+                for item in items:
+                    conn = GenericConnection.from_model(item)
+                    config = conn.to_dict()
+                    self._enrich_queue_bridge_config(config)
+
+                    if type_ in _queue_bridge_channel_types:
+                        channels.append(config)
+                    else:
+                        outgoing.append(config)
+
+        out = (channels, outgoing)
+        return out
 
 # ################################################################################################################################
 
     def _start_queue_bridge(self) -> 'None':
-        """ Connect to the standalone queue bridge binary via Redis Streams and HTTP.
+        """ Connect to the standalone queue bridge binary, which serves IBM MQ connections, via Redis Streams.
         """
         try:
             logger.info('Connecting to queue bridge')
 
-            channels = []
-            outgoing = []
-
-            channel_types = (GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA, GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ)
-            outgoing_types = (GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA, GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ)
-
-            with closing(self.odb.session()) as session:
-                for type_ in channel_types + outgoing_types:
-                    items = connection_list(session, type_, False)
-                    for item in items:
-                        conn = GenericConnection.from_model(item)
-                        config = conn.to_dict()
-                        self._enrich_queue_bridge_config(config)
-                        logger.info('Queue bridge loading %s', type_)
-
-                        if type_ in channel_types:
-                            channels.append(config)
-                        else:
-                            outgoing.append(config)
+            channels, outgoing = self._load_queue_bridge_config()
 
             self._queue_bridge = QueueBridgeClient()
             self._channel_listeners = ChannelListeners(self)
-            self._start_channel_listeners(channel_types)
+            self._start_channel_listeners()
 
             channel_noun = 'channel' if len(channels) == 1 else 'channels'
             outgoing_noun = 'outgoing connection' if len(outgoing) == 1 else 'outgoing connections'
             logger.info('Sending reload to queue bridge with %d %s and %d %s',
                 len(channels), channel_noun, len(outgoing), outgoing_noun)
+
             # The queue bridge applies the commands of its stream in order, so the start does not wait for the reply.
             self._queue_bridge.reload(channels=channels, outgoing=outgoing, needs_reply=False)
             self._queue_bridge_started = True
@@ -1846,11 +1812,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
             logger.info('Queue bridge client connected, channel listeners started')
 
-        # A server without the configuration of the queue bridge says what is missing, without a traceback ..
-        except QueueBridgeNotConfigured as e:
-            logger.warning('Queue bridge could not be started -> %s', e)
-
-        # .. whereas any other exception is a failure of the start.
         except Exception:
             logger.warning('Queue bridge could not be started: %s', format_exc())
 
@@ -1858,23 +1819,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
     def _reload_queue_bridge(self) -> 'None':
 
-        channels = []
-        outgoing = []
-
-        channel_types = (GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA, GENERIC.CONNECTION.TYPE.CHANNEL_IBM_MQ)
-        outgoing_types = (GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA, GENERIC.CONNECTION.TYPE.OUTCONN_IBM_MQ)
-
-        with closing(self.odb.session()) as session:
-            for type_ in channel_types + outgoing_types:
-                items = connection_list(session, type_, False)
-                for item in items:
-                    conn = GenericConnection.from_model(item)
-                    config = conn.to_dict()
-                    self._enrich_queue_bridge_config(config)
-                    if type_ in channel_types:
-                        channels.append(config)
-                    else:
-                        outgoing.append(config)
+        channels, outgoing = self._load_queue_bridge_config()
 
         channel_noun = 'channel' if len(channels) == 1 else 'channels'
         outgoing_noun = 'outgoing connection' if len(outgoing) == 1 else 'outgoing connections'
@@ -1883,10 +1828,31 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         # The listeners follow the channels the config manager has now - the normalized configurations, not the raw rows.
         if self._channel_listeners:
-            listener_configs = []
-            for type_ in channel_types:
-                listener_configs.extend(self.config_manager.generic_conn_api[type_].values())
-            self._channel_listeners.sync(listener_configs)
+            listener_configs = self.config_manager.generic_conn_api[_channel_ibm_mq].values()
+            self._channel_listeners.sync(list(listener_configs))
+
+# ################################################################################################################################
+
+    def _start_kafka_engine(self) -> 'None':
+        """ Starts the Kafka channels and the outgoing Kafka connections in the Kafka engine of the worker.
+        """
+        try:
+            self._sync_kafka_engine()
+            self._kafka_engine_started = True
+        except Exception:
+            logger.warning('Kafka engine could not be started: %s', format_exc())
+
+# ################################################################################################################################
+
+    def _sync_kafka_engine(self) -> 'None':
+        """ Makes the Kafka engine run the Kafka connections that the config manager has now.
+        """
+        generic_conn_api = self.config_manager.generic_conn_api
+
+        channels = list(generic_conn_api[_channel_kafka].values())
+        outgoing = list(generic_conn_api[_outconn_kafka].values())
+
+        self.kafka_engine.sync(channels, outgoing)
 
 # ################################################################################################################################
 
@@ -2020,15 +1986,14 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
-    def _start_channel_listeners(self, channel_types:'strtuple') -> 'None':
+    def _start_channel_listeners(self) -> 'None':
         """ Starts one listener per channel the queue bridge consumes, out of the channels the config manager knows.
         """
-        for type_ in channel_types:
-            for config in self.config_manager.generic_conn_api[type_].values():
-                try:
-                    self._channel_listeners.start(config)
-                except Exception:
-                    logger.warning('Channel listener could not be started for `%s`: %s', config['name'], format_exc())
+        for config in self.config_manager.generic_conn_api[_channel_ibm_mq].values():
+            try:
+                self._channel_listeners.start(config)
+            except Exception:
+                logger.warning('Channel listener could not be started for `%s`: %s', config['name'], format_exc())
 
 # ################################################################################################################################
 
@@ -2355,6 +2320,10 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         # .. reload the queue bridge if it was started ..
         if self._queue_bridge_started:
             self._reload_queue_bridge()
+
+        # .. give the Kafka engine the Kafka connections the configuration has now, if it was started ..
+        if self._kafka_engine_started:
+            self._sync_kafka_engine()
 
         # .. finally, log what happened.
         logger.info('Config loaded OK')

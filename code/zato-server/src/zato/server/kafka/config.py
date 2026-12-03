@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # and the Dashboard store, and the configuration that the Kafka engine of the worker runs a connection with.
 
 # Zato
-from zato.common.api import KAFKA, OAuth, SEC_DEF_TYPE
+from zato.common.api import HTTP_SOAP, KAFKA, OAuth, SEC_DEF_TYPE
 from zato.common.bearer_token import normalize_scopes
 from zato.common.util.api import as_bool
 from zato.server.generic.api.channel_kafka import channel_bool_config_keys, channel_config_defaults, channel_int_config_keys
@@ -146,6 +146,9 @@ def normalize_channel_config(config:'stranydict') -> 'None':
     )
 
     config[_consumer.Field_Topics] = parse_topics(config)
+
+    # A channel never has a queue in front of it.
+    config[HTTP_SOAP.Queue.Field_Use_Queue] = False
 
 # ################################################################################################################################
 

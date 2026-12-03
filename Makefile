@@ -1,7 +1,9 @@
 .PHONY: build install clean default \
-	server-build ipc-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build \
-	server-clean ipc-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune runner-lower-guard \
-	server-install ipc-install scheduler-install ha-node-install io-install common-core-install pg-wire-install queue-bridge-install \
+	server-build ipc-build kafka-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build \
+	server-clean ipc-clean kafka-clean scheduler-clean io-clean common-core-clean pg-wire-clean queue-bridge-clean rust-target-prune \
+	runner-lower-guard \
+	server-install ipc-install kafka-install scheduler-install ha-node-install io-install common-core-install pg-wire-install \
+	queue-bridge-install \
 	health-install health-build health-clean \
 	ruff ty ty-all test-lint test-static test-static-python test-static-rust test-static-js \
 	qa-reqs-install rust-lint-tools-install ty-install unify \
@@ -156,7 +158,7 @@ PERF_ARGS     := $(if $(HEAVY),heavy,) $(if $(JSON),json,) $(PERF_TIER)
 
 default: dev
 
-build: common-core-build pg-wire-build server-build ipc-build scheduler-build ha-node-build io-build queue-bridge-build
+build: common-core-build pg-wire-build server-build ipc-build kafka-build scheduler-build ha-node-build io-build queue-bridge-build
 # build: ... fhir-rust-build  # FHIR commented out for now
 
 # A test runner mounts the home directory with an overlay whose lower directory is the directory of the host.
@@ -185,6 +187,12 @@ ipc-build: runner-lower-guard rust-target-prune
 	$(LOAD_CARGO_ENV) && \
 	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
 	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_ipc_core/Cargo.toml
+
+kafka-build: runner-lower-guard rust-target-prune
+	@echo ">>> Building the Kafka engine of the server worker"
+	$(LOAD_CARGO_ENV) && \
+	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
+	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_kafka_core/Cargo.toml
 
 scheduler-build: runner-lower-guard rust-target-prune
 	@echo ">>> Building scheduler"
@@ -411,6 +419,8 @@ server-install: server-build
 
 ipc-install: ipc-build
 
+kafka-install: kafka-build
+
 scheduler-install: scheduler-build
 
 ha-node-install: ha-node-build
@@ -435,6 +445,9 @@ server-clean:
 
 ipc-clean:
 	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_ipc_core/Cargo.toml -p zato_ipc_core
+
+kafka-clean:
+	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_kafka_core/Cargo.toml -p zato_kafka_core
 
 scheduler-clean:
 	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_scheduler_core/Cargo.toml -p zato_scheduler_core
