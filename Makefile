@@ -312,7 +312,9 @@ mcp-demo: ## A Zato container with the MCP healthcare demo - the main tutorial, 
 # Quickstart dev targets
 # ############################################################################
 
+# Zato_Database_Setup_Script names a script that prepares the role and the database that the Zato_Database_* variables select
 quickstart:
+	if [ -n "$$Zato_Database_Setup_Script" ]; then "$$Zato_Database_Setup_Script"; fi
 	Zato_Metrics_Password=$(Zato_Metrics_Password) zato quickstart ~/env/qs-1 --force --password=$(Zato_Password) --verbose
 
 dashboard:

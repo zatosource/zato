@@ -218,6 +218,13 @@ def get_env_value(name:'str', alias_names:'strtuple') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
+class DatabaseConfigError(Exception):
+    """ Raised when an environment variable that selects a database is not set.
+    """
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class EnvDBConfig:
     """ Describes one environment-configured database - the environment variables
     selecting it and the schemas it needs.
@@ -321,6 +328,29 @@ def get_env_values(config:'EnvDBConfig') -> 'stranydict':
     out['ssl_key_file']  = config.get_value(config.env_ssl_key_file)
 
     return out
+
+# ################################################################################################################################
+
+def check_env_values(config:'EnvDBConfig', values:'stranydict') -> 'None':
+    """ Raises DatabaseConfigError naming each environment variable that selects the database and is not set.
+    """
+    required = (
+        ('host',     config.env_host),
+        ('username', config.env_username),
+        ('name',     config.env_name),
+    )
+
+    missing:'strlist' = []
+
+    for key, env_name in required:
+        if not values[key]:
+            missing.append(env_name)
+
+    if missing:
+        missing_count = len(missing)
+        noun = 'variable' if missing_count == 1 else 'variables'
+        names = ', '.join(missing)
+        raise DatabaseConfigError(f'Environment {noun} of the Zato database not set -> {names}')
 
 # ################################################################################################################################
 # ################################################################################################################################
