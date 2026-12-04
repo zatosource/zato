@@ -77,6 +77,10 @@ Durability_Level_Setting = 'zato.durability_level'
 # that the server configures.
 Durability_Level_Relaxed = 'relaxed'
 
+# The level of durability of a server whose data is retained, which Zato accepts only with each of the durability
+# settings turned on. A server that does not declare a level is treated the same way.
+Durability_Level_Durable = 'durable'
+
 _durability_level_query = """
 select current_setting('{}', true)
 """.strip().format(Durability_Level_Setting)

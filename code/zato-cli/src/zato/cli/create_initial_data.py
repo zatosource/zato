@@ -44,18 +44,33 @@ class Create(ZatoCommand):
         engine = self._get_engine()
         session = self._get_session(engine)
 
+        # admin.invoke user's password may be possibly in one of these attributes,
+        # but if it is now, generate a new one.
+
+        admin_invoke_password = getattr(args, 'admin-invoke-password', None)
+
+        if not admin_invoke_password:
+            admin_invoke_password = getattr(args, 'admin_invoke_password', None)
+
+        if not admin_invoke_password:
+            admin_invoke_password = self.generate_password()
+
+        # A database that keeps its data across the creations of an environment already has the initial data,
+        # and only its admin.invoke user receives the password of the new environment.
+        existing_admin_invoke_sec = session.query(HTTPBasicAuth).\
+            filter(HTTPBasicAuth.name == ServiceConst.API_Admin_Invoke_Username).\
+            one_or_none()
+
+        if existing_admin_invoke_sec:
+            existing_admin_invoke_sec.password = admin_invoke_password
+            session.commit()
+
+            if show_output:
+                self.logger.info('Initial data already exists in the ODB, the password of admin.invoke was updated')
+
+            return
+
         with session.no_autoflush:
-
-            # admin.invoke user's password may be possibly in one of these attributes,
-            # but if it is now, generate a new one.
-
-            admin_invoke_password = getattr(args, 'admin-invoke-password', None)
-
-            if not admin_invoke_password:
-                admin_invoke_password = getattr(args, 'admin_invoke_password', None)
-
-            if not admin_invoke_password:
-                admin_invoke_password = self.generate_password()
 
             admin_invoke_sec = HTTPBasicAuth(
                 None, ServiceConst.API_Admin_Invoke_Username, True, ServiceConst.API_Admin_Invoke_Username,

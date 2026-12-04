@@ -435,13 +435,20 @@ class Create(ZatoCommand):
         engine = self._get_engine()
         session = self._get_session(engine)
 
-        server = Server()
-        server.name = args.server_name
+        # A database that keeps its data across the creations of an environment already has the server,
+        # which then receives the token of the new environment, the one it finds its row by ..
+        server = session.query(Server).filter(Server.name == args.server_name).one_or_none()
+
+        # .. while any other database receives a new server.
+        if not server:
+            server = Server()
+            server.name = args.server_name
+            session.add(server)
+
         if isinstance(self.token, (bytes, bytearray)):
             server.token = self.token.decode('utf8')
         else:
             server.token = self.token
-        session.add(server)
 
         try:
             if not self.dirs_prepared:
