@@ -797,6 +797,7 @@ test-scheduler: ## All scheduler tests.
 	$(Zato_Log_Reset)
 	$(MAKE) scheduler-build $(Zato_Log)
 	-. $(HOME)/.cargo/env && cd $(ZATO_RUST)/zato_scheduler_core && cargo test $(PYTEST_ARGS) $(Zato_Log)
+	-. $(HOME)/.cargo/env && cargo test --manifest-path $(CURDIR)/code/tests/rust/zato-scheduler/rust-unit-tests/Cargo.toml $(PYTEST_ARGS) $(Zato_Log)
 	-$(ZATO_PY) -m pytest $(CURDIR)/code/tests/python/zato-scheduler/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_scheduler -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
@@ -987,6 +988,7 @@ test-arbiter: ## The arbiter, the config process, the control channel and the re
 test-rate-limiting: rust-target-prune ## All rate limiting tests.
 	$(Zato_Log_Reset)
 	-. $(HOME)/.cargo/env && cd $(ZATO_RUST)/zato_rate_limiting_core && cargo test $(PYTEST_ARGS) $(Zato_Log)
+	-. $(HOME)/.cargo/env && cargo test --manifest-path $(CURDIR)/code/tests/rust/zato-rate-limiting/rust-unit-tests/Cargo.toml $(PYTEST_ARGS) $(Zato_Log)
 	-$(ZATO_PY) -m pytest $(CURDIR)/code/tests/python/zato-rate-limiting/python-unit-tests \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_rate_limiting_py -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)

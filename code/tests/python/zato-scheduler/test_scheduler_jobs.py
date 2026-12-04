@@ -342,3 +342,84 @@ class TestSchedulerJobsNewFields:
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+class TestSchedulerJobsStartDate:
+    """ Start dates with an offset, stored as a local time of the timezone of the job,
+    and the range of the interval parts.
+    """
+    created_ids = []
+
+    def _create(self, client:'any_', name:'str', start_date:'str', **extra:'any_') -> 'any_':
+        out = client.create(f'{SERVICE}.create',
+            name=name,
+            is_active=True,
+            job_type='interval_based',
+            service='demo.ping',
+            start_date=start_date,
+            **extra,
+        )
+        return out
+
+    # ##############################################################################################################################
+
+    def _stored_start_date(self, client:'any_', item_id:'int') -> 'str':
+        response = client.invoke(f'{SERVICE}.get-by-id', {'id': item_id})
+        return response['start_date']
+
+    # ##############################################################################################################################
+
+    def test_01_offset_is_converted_to_timezone_of_job(self, client:'any_'):
+        response = self._create(client, 'test-sched-offset-tz', '2030-07-01T08:00:00-04:00',
+            minutes=10, timezone='Europe/Prague')
+        self.__class__.created_ids.append(response['id'])
+
+        # 12:00 in UTC is 14:00 in Prague under its summer time
+        assert self._stored_start_date(client, response['id']) == '2030-07-01T14:00:00'
+
+    # ##############################################################################################################################
+
+    def test_02_offset_is_converted_to_utc_without_timezone(self, client:'any_'):
+        response = self._create(client, 'test-sched-offset-utc', '2030-07-01T08:00:00-04:00', minutes=10)
+        self.__class__.created_ids.append(response['id'])
+        assert self._stored_start_date(client, response['id']) == '2030-07-01T12:00:00'
+
+    # ##############################################################################################################################
+
+    def test_03_start_date_without_offset_is_kept(self, client:'any_'):
+        response = self._create(client, 'test-sched-no-offset', '2030-07-01T08:00:00',
+            minutes=10, timezone='Europe/Prague')
+        self.__class__.created_ids.append(response['id'])
+        assert self._stored_start_date(client, response['id']) == '2030-07-01T08:00:00'
+
+    # ##############################################################################################################################
+
+    def test_04_offset_with_unknown_timezone_is_refused(self, client:'any_'):
+        with pytest.raises(Exception, match='Timezone `Mars/Olympus` does not exist'):
+            _ = self._create(client, 'test-sched-unknown-tz', '2030-07-01T08:00:00-04:00',
+                minutes=10, timezone='Mars/Olympus')
+
+    # ##############################################################################################################################
+
+    def test_05_interval_part_above_range_is_refused(self, client:'any_'):
+        with pytest.raises(Exception, match='`seconds` must be between 0 and 2147483647, not 2147483648'):
+            _ = self._create(client, 'test-sched-too-long', '2030-07-01T08:00:00', seconds=2147483648)
+
+    # ##############################################################################################################################
+
+    def test_06_negative_interval_part_is_refused(self, client:'any_'):
+        with pytest.raises(Exception, match='`minutes` must be between 0 and 2147483647, not -5'):
+            _ = self._create(client, 'test-sched-negative', '2030-07-01T08:00:00', minutes=-5)
+
+    # ##############################################################################################################################
+
+    def test_07_cleanup(self, client:'any_'):
+        for item_id in self.__class__.created_ids[:]:
+            client.delete(f'{SERVICE}.delete', id=item_id)
+            self.__class__.created_ids.remove(item_id)
+
+        data, _meta = client.get_list(f'{SERVICE}.get-list')
+        names = [item['name'] for item in data]
+        assert not [name for name in names if name.startswith('test-sched-offset') or name.startswith('test-sched-no-')]
+
+# ################################################################################################################################
+# ################################################################################################################################

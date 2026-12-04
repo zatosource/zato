@@ -161,8 +161,7 @@ fn test_collect_due_skips_in_flight() {
     let job = make_interval_job(13, "cd4", 5);
     let mut rj = RunningJob::from_scheduler_job(&job);
     rj.next_fire_utc = Some(Timestamp::now() - SignedDuration::from_secs(1));
-    rj.in_flight = true;
-    rj.in_flight_since = Some(Instant::now());
+    rj.start_run(1, Instant::now());
     state.jobs.insert(13, rj);
 
     let mut deferred = DeferredLog::default();
@@ -170,7 +169,7 @@ fn test_collect_due_skips_in_flight() {
     assert!(batch.is_empty());
 
     let rj = state.jobs.get(&13).unwrap();
-    assert!(rj.in_flight);
+    assert!(rj.is_in_flight());
 }
 
 #[test]
@@ -185,8 +184,7 @@ fn test_collect_due_marks_in_flight() {
     let _batch = collect_due_jobs(&mut state, Timestamp::now(), 0, &mut deferred);
 
     let rj = state.jobs.get(&14).unwrap();
-    assert!(rj.in_flight);
-    assert!(rj.in_flight_since.is_some());
+    assert_eq!(rj.in_flight_runs.keys().copied().collect::<Vec<u32>>(), vec![1]);
     assert_eq!(rj.current_run, 1);
 }
 
@@ -251,15 +249,14 @@ fn test_timeout_not_triggered_within_limit() {
     let mut state = SchedulerState::new();
     let job = make_interval_job(20, "to1", 5);
     let mut rj = RunningJob::from_scheduler_job(&job);
-    rj.in_flight = true;
-    rj.in_flight_since = Some(Instant::now());
+    rj.start_run(1, Instant::now());
     state.jobs.insert(20, rj);
 
     let mut deferred = DeferredLog::default();
     let timeout_events = check_in_flight_timeouts(&mut state, &mut deferred);
 
     let rj = state.jobs.get(&20).unwrap();
-    assert!(rj.in_flight);
+    assert!(rj.is_in_flight());
     assert!(timeout_events.is_empty());
 }
 
@@ -269,20 +266,38 @@ fn test_timeout_triggered_past_limit() {
     let mut job = make_interval_job(21, "to2", 5);
     job.max_execution_time_ms = Some(1_000);
     let mut rj = RunningJob::from_scheduler_job(&job);
-    rj.in_flight = true;
-    rj.in_flight_since = Some(Instant::now() - std::time::Duration::from_millis(2_000));
-    rj.in_flight_run = Some(1);
+    rj.start_run(1, Instant::now() - std::time::Duration::from_millis(2_000));
     state.jobs.insert(21, rj);
 
     let mut deferred = DeferredLog::default();
     let timeout_events = check_in_flight_timeouts(&mut state, &mut deferred);
 
     let rj = state.jobs.get(&21).unwrap();
-    assert!(!rj.in_flight);
-    assert!(rj.in_flight_since.is_none());
+    assert!(!rj.is_in_flight());
+    assert!(rj.earliest_in_flight_since().is_none());
     // The timed-out run travels to the server as an event for the audit log.
     assert_eq!(timeout_events.len(), 1);
     assert_eq!(timeout_events[0].job_id, 21);
+    assert_eq!(timeout_events[0].current_run, 1);
+}
+
+#[test]
+fn test_timeout_of_one_run_keeps_later_run_in_flight() {
+    let mut state = SchedulerState::new();
+    let mut job = make_interval_job(23, "to4", 5);
+    job.max_execution_time_ms = Some(1_000);
+    let mut rj = RunningJob::from_scheduler_job(&job);
+    rj.start_run(1, Instant::now() - std::time::Duration::from_millis(2_000));
+    rj.start_run(2, Instant::now());
+    state.jobs.insert(23, rj);
+
+    let mut deferred = DeferredLog::default();
+    let timeout_events = check_in_flight_timeouts(&mut state, &mut deferred);
+
+    // Each run has its own limit, so only the run fired first times out.
+    let rj = state.jobs.get(&23).unwrap();
+    assert_eq!(rj.in_flight_runs.keys().copied().collect::<Vec<u32>>(), vec![2]);
+    assert_eq!(timeout_events.len(), 1);
     assert_eq!(timeout_events[0].current_run, 1);
 }
 
@@ -297,7 +312,7 @@ fn test_timeout_ignores_not_in_flight() {
     let timeout_events = check_in_flight_timeouts(&mut state, &mut deferred);
 
     let rj = state.jobs.get(&22).unwrap();
-    assert!(!rj.in_flight);
+    assert!(!rj.is_in_flight());
     assert!(timeout_events.is_empty());
 }
 

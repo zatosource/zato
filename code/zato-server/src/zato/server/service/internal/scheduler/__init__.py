@@ -11,6 +11,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from json import loads
 from traceback import format_exc
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # requests
 from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -78,6 +79,9 @@ _not_sent = ('', None, ZATO_NONE)
 # A job nobody said anything about is on
 _default_is_active = True
 
+# The largest interval part or number of repeats that an Integer column stores on every supported database
+_interval_part_max = 2_147_483_647
+
 default_page = 1
 default_page_size = 50
 
@@ -100,6 +104,29 @@ def _parse_optional_time(value:'any_') -> 'datetime | None':
     else:
         out = parse_utc(value)
 
+    return out
+
+# ################################################################################################################################
+
+def _local_start_date(cid:'str', start_date:'datetime', timezone_name:'any_') -> 'datetime':
+    """ Returns the start date of a job as a local time of the timezone of the job, or of UTC for a job without one,
+    which is the form that the column of the start date and the scheduler both read.
+    """
+    # A start date without an offset is a local time of the job already ..
+    if start_date.tzinfo is None:
+        return start_date
+
+    # .. a start date with an offset is converted to the timezone of the job ..
+    if timezone_name in _not_sent:
+        zone = timezone.utc
+    else:
+        try:
+            zone = ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ZatoException(cid, f'Timezone `{timezone_name}` does not exist')
+
+    # .. and its offset is dropped, since the column of the start date has none.
+    out = start_date.astimezone(zone).replace(tzinfo=None)
     return out
 
 # ################################################################################################################################
@@ -323,6 +350,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
         is_active = _default_is_active
 
     start_date = parse_datetime(input.start_date)
+    start_date = _local_start_date(cid, start_date, input.timezone)
     start_iso = start_date.isoformat()
 
     if action == 'edit':
@@ -365,7 +393,12 @@ def _create_edit(self:'any_', action:'str') -> 'None':
             if value == ZATO_NONE or value is None or value == '':
                 data[param] = 0
             else:
-                data[param] = int(value)
+                value = int(value)
+                if not 0 <= value <= _interval_part_max:
+                    msg = f'`{param}` must be between 0 and {_interval_part_max}, not {value}'
+                    logger.error(msg)
+                    raise ZatoException(cid, msg)
+                data[param] = value
     else:
         for param in _ib_params + ('repeats',):
             data[param] = None

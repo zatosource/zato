@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use jiff::civil::DateTime;
-use jiff::tz::{AmbiguousOffset, TimeZone};
+use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use rand::rngs::SmallRng;
 use rand::{RngExt, SeedableRng};
@@ -23,9 +23,6 @@ const START_DATE_FORMATS: [&str; 4] = [
 
 /// RFC 3339 form of a UTC instant, with the offset written as `+00:00`.
 const RFC3339_UTC_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.f+00:00";
-
-/// Shift applied to a start date that falls into a gap of its timezone, such as the hour skipped by daylight saving time.
-const DST_GAP_SHIFT: SignedDuration = SignedDuration::from_hours(1);
 
 /// Formats a UTC instant as RFC 3339, the form in which slots and fire times travel to the server.
 #[must_use]
@@ -509,14 +506,20 @@ impl RunningJob {
         weeks_ms + days_ms + hours_ms + mins_ms + secs_ms
     }
 
-    /// Parses a start-date string into a UTC instant, optionally interpreting it in a timezone.
+    /// Parses a start-date string into a UTC instant.
+    ///
+    /// A start date with an offset, such as `Z`, `+02:00` or `-05:00`, is the instant that the offset names,
+    /// whatever the timezone of the job. A start date without an offset is read in the timezone of the job,
+    /// or in UTC for a job without a timezone.
     fn parse_start_date(raw: &str, zone: Option<&Timezone>) -> Option<Timestamp> {
         if raw.is_empty() {
             return None;
         }
-        let clean = raw.split('+').next().unwrap_or(raw).trim_end_matches('Z');
+        if let Ok(instant) = raw.parse::<Timestamp>() {
+            return Some(instant);
+        }
         for fmt in &START_DATE_FORMATS {
-            if let Ok(civil) = DateTime::strptime(fmt, clean) {
+            if let Ok(civil) = DateTime::strptime(fmt, raw) {
                 if let Some(tz_ref) = zone {
                     return Self::civil_to_utc_in_tz(civil, tz_ref);
                 }
@@ -526,28 +529,13 @@ impl RunningJob {
         None
     }
 
-    /// Returns the instant of a civil datetime in a timezone, picking the earliest for ambiguous results.
+    /// Converts a civil datetime to UTC by interpreting it in a timezone.
     ///
-    /// Returns `None` when the civil datetime falls into a gap of the timezone.
-    fn earliest_instant_in_tz(civil: DateTime, zone: &Timezone) -> Option<Timestamp> {
-        match zone.to_ambiguous_timestamp(civil).offset() {
-            AmbiguousOffset::Unambiguous { offset } | AmbiguousOffset::Fold { before: offset, .. } => offset.to_timestamp(civil).ok(),
-            AmbiguousOffset::Gap { .. } => None,
-        }
-    }
-
-    /// Converts a civil datetime to UTC by interpreting it in a timezone, with a DST-gap fallback.
+    /// A datetime that occurs twice, in the period repeated when the offset of the timezone moves back,
+    /// is its first occurrence. A datetime that a forward move of the offset skips is moved later by the
+    /// length of the skipped period, e.g. 02:15 in a period from 02:00 to 02:30 that is skipped becomes 02:45.
     fn civil_to_utc_in_tz(civil: DateTime, zone: &Timezone) -> Option<Timestamp> {
-        if let Some(utc) = Self::earliest_instant_in_tz(civil, zone) {
-            return Some(utc);
-        }
-        // A datetime skipped by the timezone exists one shift later.
-        if let Ok(advanced) = civil.checked_add(DST_GAP_SHIFT)
-            && let Some(utc) = Self::earliest_instant_in_tz(advanced, zone)
-        {
-            return Some(utc);
-        }
-        TimeZone::UTC.to_timestamp(civil).ok()
+        zone.to_ambiguous_timestamp(civil).compatible().ok()
     }
 }
 
@@ -588,5 +576,79 @@ mod tests {
     fn test_parse_start_date_iso() {
         let dt = RunningJob::parse_start_date("2026-04-10T12:00:00", None);
         assert!(dt.is_some());
+    }
+
+    /// The start date resolved from a start-date string and the name of a timezone.
+    fn resolved_start(raw: &str, zone_name: Option<&str>) -> Option<Timestamp> {
+        let zone = zone_name.and_then(|name| Timezone::get(name).ok());
+        RunningJob::parse_start_date(raw, zone.as_ref())
+    }
+
+    /// A moment written in RFC 3339.
+    fn moment(text: &str) -> Option<Timestamp> {
+        text.parse::<Timestamp>().ok()
+    }
+
+    #[test]
+    fn test_start_date_with_offset_is_that_instant() {
+        assert_eq!(resolved_start("2026-04-10T12:30:45Z", None), moment("2026-04-10T12:30:45Z"));
+        assert_eq!(resolved_start("2026-04-10T12:30:45+02:00", None), moment("2026-04-10T10:30:45Z"));
+        assert_eq!(resolved_start("2026-04-10T12:30:45-05:00", None), moment("2026-04-10T17:30:45Z"));
+        assert_eq!(
+            resolved_start("2026-04-10 12:30:45.250-05:00", None),
+            moment("2026-04-10T17:30:45.250Z")
+        );
+    }
+
+    #[test]
+    fn test_offset_of_start_date_takes_precedence_over_timezone() {
+        assert_eq!(
+            resolved_start("2026-04-10T12:30:45+00:00", Some("America/New_York")),
+            moment("2026-04-10T12:30:45Z")
+        );
+        assert_eq!(
+            resolved_start("2026-04-10T12:30:45-05:00", Some("Europe/Prague")),
+            moment("2026-04-10T17:30:45Z")
+        );
+    }
+
+    #[test]
+    fn test_start_date_without_offset_is_read_in_timezone() {
+        // 12:30 in London under British Summer Time is 11:30 in UTC
+        assert_eq!(
+            resolved_start("2026-04-10T12:30:45", Some("Europe/London")),
+            moment("2026-04-10T11:30:45Z")
+        );
+        assert_eq!(resolved_start("2026-04-10 12:30:45", None), moment("2026-04-10T12:30:45Z"));
+    }
+
+    #[test]
+    fn test_start_date_in_skipped_period_moves_later_by_length_of_period() {
+        // London skips the hour from 01:00 to 02:00 on 2026-03-29, and 01:30 becomes 02:30 under British Summer Time
+        assert_eq!(
+            resolved_start("2026-03-29T01:30:00", Some("Europe/London")),
+            moment("2026-03-29T01:30:00Z")
+        );
+
+        // Lord Howe Island skips the 30 minutes from 02:00 to 02:30 on 2026-10-04, and 02:15 becomes 02:45 at +11:00
+        assert_eq!(
+            resolved_start("2026-10-04T02:15:00", Some("Australia/Lord_Howe")),
+            moment("2026-10-03T15:45:00Z")
+        );
+
+        // Samoa skipped the whole of 2011-12-30, and 12:00 on that day becomes 12:00 on 2011-12-31 at +14:00
+        assert_eq!(
+            resolved_start("2011-12-30T12:00:00", Some("Pacific/Apia")),
+            moment("2011-12-30T22:00:00Z")
+        );
+    }
+
+    #[test]
+    fn test_start_date_in_repeated_period_is_its_first_occurrence() {
+        // London repeats the hour from 01:00 to 02:00 on 2026-10-25, and 01:30 is the first, under British Summer Time
+        assert_eq!(
+            resolved_start("2026-10-25T01:30:00", Some("Europe/London")),
+            moment("2026-10-25T00:30:00Z")
+        );
     }
 }

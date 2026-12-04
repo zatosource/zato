@@ -351,8 +351,8 @@ fn test_update_deactivates_job() {
 fn test_initial_not_in_flight() {
     let job = make_interval_job(100, "inf1", 10);
     let rj = RunningJob::from_scheduler_job(&job);
-    assert!(!rj.in_flight);
-    assert!(rj.in_flight_since.is_none());
+    assert!(!rj.is_in_flight());
+    assert!(rj.earliest_in_flight_since().is_none());
 }
 
 #[test]
