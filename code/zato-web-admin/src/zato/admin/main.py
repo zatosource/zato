@@ -50,6 +50,7 @@ needs_migrate = True
 def update_password(base_dir:'str') -> 'None':
 
     # stdlib
+    import subprocess
     import sys
     from json import loads
 
@@ -77,11 +78,12 @@ def update_password(base_dir:'str') -> 'None':
     bin_dir = os.path.dirname(sys.executable)
     zato_cmd = os.path.join(bin_dir, 'zato')
 
-    # .. build the command to use ..
-    command = f'{zato_cmd} update password {base_dir} admin --password {password}'
+    # .. build the command to use, with the password in the same argument as its option,
+    # .. because the command line parser reads a separate argument that begins with a dash as an option ..
+    command = [zato_cmd, 'update', 'password', base_dir, 'admin', f'--password={password}']
 
     # .. and do run it.
-    _ = os.system(command)
+    _ = subprocess.run(command, check=False)
 
 # ################################################################################################################################
 # ################################################################################################################################
