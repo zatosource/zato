@@ -123,7 +123,7 @@ class KafkaChannelOptionsTestCase(TestCase):
 
         # The options the Dashboard stores, the numbers as text ..
         config = _new_channel(topic='orders', auto_offset_reset='earliest', max_message_size='2000000', max_in_flight=5)
-        engine_config = build_channel_config(_no_config_manager, 'server1', config)
+        engine_config = build_channel_config(_no_config_manager, '', 'server1', config)
 
         self.assertEqual(engine_config['auto_offset_reset'], 'earliest')
         self.assertEqual(engine_config['max_message_size'], 2_000_000)
@@ -132,11 +132,20 @@ class KafkaChannelOptionsTestCase(TestCase):
 
         # .. and the empty values that each mean the default.
         config = _new_channel(topic='orders', auto_offset_reset='', max_message_size=None, max_in_flight=0)
-        engine_config = build_channel_config(_no_config_manager, 'server1', config)
+        engine_config = build_channel_config(_no_config_manager, '', 'server1', config)
 
         self.assertEqual(engine_config['auto_offset_reset'], _consumer.Default_Auto_Offset_Reset)
         self.assertEqual(engine_config['max_message_size'], _consumer.Default_Max_Message_Size)
         self.assertEqual(engine_config['max_in_flight'], _consumer.Default_Max_In_Flight)
+
+# ################################################################################################################################
+
+    def test_channel_instance_id_includes_the_environment_name(self) -> 'None':
+
+        config = _new_channel(topic='orders')
+        engine_config = build_channel_config(_no_config_manager, 'production', 'server1', config)
+
+        self.assertEqual(engine_config['group_instance_id'], 'zato.production.server1.17')
 
 # ################################################################################################################################
 

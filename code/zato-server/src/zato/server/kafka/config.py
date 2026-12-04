@@ -51,7 +51,8 @@ _empty_text = ''
 # The OAuth scope sent to the token endpoint when the definition has none
 _default_oauth_scope = ''
 
-# The prefix of the static member ID of a channel's consumer, the name of the server and the channel's ID follow
+# The prefix of the static member ID of a channel's consumer, the name of the environment, if any,
+# the name of the server and the channel's ID follow
 _group_instance_prefix = 'zato'
 
 # ################################################################################################################################
@@ -255,15 +256,21 @@ def build_security_config(config_manager:'ConfigManager', config:'any_') -> 'str
 
 # ################################################################################################################################
 
-def get_group_instance_id(server_name:'str', channel_id:'int') -> 'str':
+def get_group_instance_id(env_name:'str', server_name:'str', channel_id:'int') -> 'str':
     """ The static member ID of a channel's consumer, the same in every worker that the server starts.
+    The name of the environment from Zato_Env_Name keeps apart the IDs of environments whose servers and channels
+    have the same names and IDs and that use the same Kafka cluster and consumer group.
     """
-    out = f'{_group_instance_prefix}.{server_name}.{channel_id}'
+    if env_name:
+        out = f'{_group_instance_prefix}.{env_name}.{server_name}.{channel_id}'
+    else:
+        out = f'{_group_instance_prefix}.{server_name}.{channel_id}'
+
     return out
 
 # ################################################################################################################################
 
-def build_channel_config(config_manager:'ConfigManager', server_name:'str', config:'any_') -> 'stranydict':
+def build_channel_config(config_manager:'ConfigManager', env_name:'str', server_name:'str', config:'any_') -> 'stranydict':
     """ The configuration that the Kafka engine runs the consumer of a normalized channel with.
     """
     channel_id = config['id']
@@ -275,7 +282,7 @@ def build_channel_config(config_manager:'ConfigManager', server_name:'str', conf
         'address': config['address'],
         'topics': config[_consumer.Field_Topics],
         'group_id': config['group_id'],
-        'group_instance_id': get_group_instance_id(server_name, channel_id),
+        'group_instance_id': get_group_instance_id(env_name, server_name, channel_id),
         'auto_offset_reset': config[_consumer.Field_Auto_Offset_Reset],
         'max_message_size': config[_consumer.Field_Max_Message_Size],
         'max_in_flight': config[_consumer.Field_Max_In_Flight],

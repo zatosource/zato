@@ -264,7 +264,7 @@ class KafkaEngineClient:
         if not is_worker_process():
             return
 
-        engine_config = build_channel_config(self.server.config_manager, self.server.name, config)
+        engine_config = build_channel_config(self.server.config_manager, self.server.env_name, self.server.name, config)
 
         self.consumers.start(config)
         self._get_engine().add_channel(engine_config)
@@ -280,7 +280,7 @@ class KafkaEngineClient:
             return
 
         channel_id = config['id']
-        engine_config = build_channel_config(self.server.config_manager, self.server.name, config)
+        engine_config = build_channel_config(self.server.config_manager, self.server.env_name, self.server.name, config)
 
         self.consumers.update(config)
 
