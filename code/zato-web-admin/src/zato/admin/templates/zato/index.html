@@ -261,6 +261,14 @@
                                     <li class="child"><a class="menu-link" href="{% url "service-config-tables" %}">Config tables</a></li>
                                 </ul>
                             </li>
+                            {% if is_workflows_enabled %}
+                            <li class="first-level" >
+                                <a class="menu-link"  style="padding-left: 0.3rem" href="#">Workflows &darr;</a>
+                                <ul>
+                                    <li class="child"><a class="menu-link" href="{% url "workflows-integrations" %}">Integrations</a></li>
+                                </ul>
+                            </li>
+                            {% endif %}
                             <li class="first-level" >
                                 <a class="menu-link"  style="padding-left: 0.3rem" href="#">AI &darr;</a>
                                 <ul>

@@ -29,7 +29,7 @@ nav.menu ul {
 
 nav.menu ul.left {
    float: left;
-   width: 60%;
+   flex-wrap: nowrap;
 }
 
 nav.menu ul.right {

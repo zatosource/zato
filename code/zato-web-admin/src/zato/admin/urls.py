@@ -15,7 +15,7 @@ from django.views.static import serve as static_serve
 from zato.admin import settings
 from zato.admin.web.views import account, datadog, demo_config, destinations, env_repo, env_variables, \
     grafana_cloud, highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, log_streaming, logging_, \
-    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, ssl_config, updates
+    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, ssl_config, updates, workflows
 from zato.admin.web.views.channel import amqp_ as channel_amqp
 from zato.admin.web.views.channel.hl7 import dashboard as channel_hl7_dashboard
 from zato.admin.web.views.channel.hl7 import mllp as channel_hl7_mllp
@@ -1825,6 +1825,18 @@ urlpatterns += [
         login_required(demo_config.index), name='demo-config'),
     url(r'^zato/demo-config/save$',
         login_required(demo_config.save), name='demo-config-save'),
+]
+
+# ################################################################################################################################
+
+urlpatterns += [
+
+    # Workflows - Integrations
+
+    url(r'^zato/workflows/integrations/$',
+        login_required(workflows.integrations), name='workflows-integrations'),
+    url(r'^zato/extra-root/(?P<path>.+)$',
+        login_required(workflows.extra_root_file), name='extra-root-file'),
 ]
 # ################################################################################################################################
 # ################################################################################################################################

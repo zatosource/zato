@@ -1,0 +1,30 @@
+/* ------------------------------------------------------------ */
+/* Workflows - integrations                                      */
+/* ------------------------------------------------------------ */
+
+html, body {
+    overflow: hidden;
+    height: 100%;
+}
+
+html {
+    scrollbar-gutter: auto;
+}
+
+/* The page fills the window below the header, whatever height the header has */
+body > div:has(> #bd) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#bd {
+    flex: 1;
+    min-height: 0;
+}
+
+#yui-main,
+#yui-main > .yui-b,
+.workflows-integrations {
+    height: 100%;
+}
