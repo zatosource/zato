@@ -8,11 +8,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+import sys
+from importlib import import_module
 from posixpath import normpath
 
 # Django
 from django.http import Http404
-from django.template.response import TemplateResponse
 from django.views.static import serve as static_serve
 
 # Zato
@@ -40,6 +41,12 @@ _extra_root_served = 'dist/dashboard/'
 
 _extra_root = os.environ.get(Extra_Root_Env_Key)
 
+if _extra_root is None:
+    _screens = None
+else:
+    sys.path.append(_extra_root)
+    _screens = import_module('workflows.views')
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -50,13 +57,14 @@ def menu_context(req:'any_') -> 'stranydict':
 # ################################################################################################################################
 # ################################################################################################################################
 
-@method_allowed('GET')
-def integrations(req:'any_') -> 'TemplateResponse':
+@method_allowed('GET', 'POST')
+def screen(req:'any_', path:'str') -> 'HttpResponse':
 
-    if _extra_root is None:
+    if _screens is None:
         raise Http404()
 
-    return TemplateResponse(req, 'zato/workflows/integrations.html')
+    response = _screens.dispatch(req, path)
+    return response
 
 # ################################################################################################################################
 # ################################################################################################################################

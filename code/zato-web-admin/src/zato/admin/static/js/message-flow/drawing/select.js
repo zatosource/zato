@@ -71,6 +71,9 @@ drawing.wirePanning = function() {
         // A new grab takes over from any glide still running
         stopGlide();
 
+        // A drawing laid out while its canvas was hidden has no room to be pulled into until now
+        drawing.ensureRoom();
+
         isPressed = true;
         hasDragged = false;
 

@@ -1834,7 +1834,9 @@ urlpatterns += [
     # Workflows - Integrations
 
     url(r'^zato/workflows/integrations/$',
-        login_required(workflows.integrations), name='workflows-integrations'),
+        login_required(workflows.screen), {'path': 'integrations/'}, name='workflows-integrations'),
+    url(r'^zato/workflows/(?P<path>.*)$',
+        login_required(workflows.screen), name='workflows-screen'),
     url(r'^zato/extra-root/(?P<path>.+)$',
         login_required(workflows.extra_root_file), name='extra-root-file'),
 ]

@@ -119,8 +119,25 @@
 
             event.preventDefault();
 
+            var host = config.host();
+            var svg = host.querySelector('svg');
+
+            /* No drawing on screen yet */
+            if(svg === null) {
+                return;
+            }
+
+            /* The point of the drawing under the pointer stays under the pointer */
+            var before = svg.getBoundingClientRect();
+            var shareX = (event.clientX - before.left) / before.width;
+            var shareY = (event.clientY - before.top) / before.height;
+
             var isCloser = event.deltaY < 0;
             zoom.step(isCloser);
+
+            var after = svg.getBoundingClientRect();
+            host.scrollLeft += after.left + shareX * after.width - event.clientX;
+            host.scrollTop += after.top + shareY * after.height - event.clientY;
         };
 
         // ////////////////////////////////////////////////////////////////////////
