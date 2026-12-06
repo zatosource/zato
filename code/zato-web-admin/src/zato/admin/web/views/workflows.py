@@ -41,11 +41,8 @@ _extra_root_served = 'dist/dashboard/'
 
 _extra_root = os.environ.get(Extra_Root_Env_Key)
 
-if _extra_root is None:
-    _screens = None
-else:
+if _extra_root is not None:
     sys.path.append(_extra_root)
-    _screens = import_module('workflows.views')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -60,10 +57,11 @@ def menu_context(req:'any_') -> 'stranydict':
 @method_allowed('GET', 'POST')
 def screen(req:'any_', path:'str') -> 'HttpResponse':
 
-    if _screens is None:
+    if _extra_root is None:
         raise Http404()
 
-    response = _screens.dispatch(req, path)
+    screens = import_module('workflows.views')
+    response = screens.dispatch(req, path)
     return response
 
 # ################################################################################################################################
