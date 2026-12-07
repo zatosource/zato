@@ -28,3 +28,12 @@ body > div:has(> #bd) {
 .workflows-integrations {
     height: 100%;
 }
+
+/* The default integration on its canvas over the listing, which takes the larger share of the room */
+.workflows-integrations-drawing {
+    display: flex;
+    flex: 1.5 1 0;
+    flex-direction: column;
+    min-height: 0;
+    padding: 18px var(--page-gutter) 0;
+}
