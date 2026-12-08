@@ -25,6 +25,7 @@
 	test-sql test-oracle-db test-mssql-db test-aws test-sdk test-microsoft-cloud test-salesforce test-discord \
 	test-hl7 test-ccda test-documents hl7-scenario-hie hl7-scenario-registration hl7-scenario-lab hl7-scenarios test-ui \
 	test-common test-pg-wire-rust test-distlock test-truncate test-message-filters test-safeguards test-request-response \
+	test-http-server-rust test-response-encoding \
 	test-audit-log test-audit-export test-alerting test-lets-encrypt test-destinations test-analytics test-demo-seed test-logging \
 	test-ibm-mq test-kafka test-kafka-live test-mongodb test-es test-ftp test-sftp test-file-transfer test-smb test-smb-ui test-smb-windows-build \
 	test-rule-engine test-hot-deployment \
@@ -70,6 +71,9 @@ SCALAR_BUNDLE := $(CURDIR)/code/zato-openapi/src/zato/openapi/app/static/scalar/
 SITE_PACKAGES := $(shell $(CURDIR)/code/bin/python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])" 2>/dev/null)
 
 ZATO_PY := $(CURDIR)/code/bin/python
+
+# The directory of the Python shared library, which the test binaries of zato_server_core load at startup
+ZATO_PY_LIBDIR = $(shell $(ZATO_PY) -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")
 
 # Tests and their subprocesses resolve the zato command of this repository from PATH
 export PATH := $(CURDIR)/code/bin:$(PATH)
@@ -734,7 +738,7 @@ test-rest-outgoing: ## Outgoing REST invocation tests, in-process and through a 
 
 test-rest-redirects: ## Pub/sub push redirects - the network scopes in Rust, the redirect policy, the follow loop against local endpoints and the delivery through a running server.
 	$(Zato_Log_Reset)
-	-$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing::scope $(Zato_Log)
+	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing::scope $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/pubsub_push_redirect/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pubsub_push_redirect -W ignore::DeprecationWarning \
@@ -1471,12 +1475,25 @@ test-sql-conformance-static: ## The static scans of SQL conformance.
 test-pubsub-encoding-rust: ## The Rust unit tests of the split push envelope encoder and of the vectored writes of the outgoing HTTP transport.
 	$(Zato_Log_Reset)
 	-$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml --lib json $(Zato_Log)
-	-$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing $(Zato_Log)
+	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-http-server-rust: ## The Rust unit tests of the HTTP server - its responses, their heads and the vectored writes of large bodies.
+	$(Zato_Log_Reset)
+	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib http $(Zato_Log)
+	$(Zato_Target_Status)
+
+test-response-encoding: ## The JSON serialization of service response payloads - dicts, lists, models, dates, decimals and bytes.
+	$(Zato_Log_Reset)
+	-$(ZATO_PY) -m pytest \
+		$(CURDIR)/code/tests/python/zato-common/response_encoding/ \
+		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_response_encoding -W ignore::DeprecationWarning \
+		$(PYTEST_ARGS) $(Zato_Log)
 	$(Zato_Target_Status)
 
 test-pubsub-push-engine-rust: ## The Rust unit tests of the push engine - its threads, its queue of jobs, redirects, timeouts, its wake-ups of the server and its stop.
 	$(Zato_Log_Reset)
-	$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib push_engine $(Zato_Log)
+	$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib push_engine $(Zato_Log)
 
 test-pubsub-encoding: ## Push payload encoding once per message - the Rust unit tests, the Python unit tests and the live tests of broadcast, edit, retry and the vectored transport, which test-pubsub runs as a step of its own.
 	$(Zato_Log_Reset)
@@ -2462,6 +2479,7 @@ test-request-response: ## Unified service I/O tests - messages, request.raw, req
 		$(CURDIR)/code/tests/python/zato-server/service/test_request_raw.py \
 		$(CURDIR)/code/tests/python/zato-server/service/test_request_input.py \
 		$(CURDIR)/code/tests/python/zato-server/service/test_response_payload.py \
+		$(CURDIR)/code/tests/python/zato-server/service/test_response_kinds.py \
 		$(CURDIR)/code/tests/python/zato-server/service/test_io_payload.py \
 		$(CURDIR)/code/tests/python/zato-server/service/test_model_payload.py \
 		$(CURDIR)/code/tests/python/zato-server/reqresp_payload/ \
@@ -2477,7 +2495,7 @@ Zato_Test_Static := test-lint
 Zato_Test_Offline := \
 	test-message-filters test-demo-seed test-truncate test-safeguards \
 	test-edifact test-alerting test-request-response test-destinations \
-	test-soap test-openapi
+	test-soap test-openapi test-response-encoding
 
 # Rust toolchain suites and the database matrices
 Zato_Test_Toolchain := \

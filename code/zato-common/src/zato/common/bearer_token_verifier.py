@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from logging import getLogger
+from threading import Lock
 from urllib.parse import urlsplit
 
 # PyJWT
@@ -170,6 +171,9 @@ class BearerTokenVerifier:
     def __init__(self, cache:'CacheAPI') -> 'None':
         self.cache = cache
 
+        # One lock per JWKS URL, under which a caller fetches the document while concurrent callers wait for it
+        self._fetch_locks:'dict[str, Lock]' = {}
+
 # ################################################################################################################################
 
     def verify(self, cid:'str', channel_name:'str', token:'str', config:'BearerTokenVerifyConfig') -> 'anydictnone':
@@ -279,7 +283,7 @@ class BearerTokenVerifier:
         # .. the key lives in the issuer's JWKS document, so a definition that names none of them
         # .. has nothing to verify against ..
         if not config.jwks_url:
-            logger.info('Bearer token definition `%s` has no JWKS URL and no issuer to derive one from; '
+            logger.info('Bearer token definition `%s` has no JWKS URL and no issuer to derive one from; ' + \
                 'channel=%s; cid=%s', config.sec_def_name, channel_name, cid)
             out = _refused(BearerRefusalReason.Unknown_Key, unverified)
             return out
@@ -431,29 +435,39 @@ class BearerTokenVerifier:
             if cached_document := self.cache.get(cache_key):
                 return cached_document
 
-        # .. the document has to come over the network, which is what the interval limits - it is
-        # .. what a caller can drive, both through a key ID that no cached document contains and
-        # .. through a URL that never answers, since neither of those two ever fills the cache ..
-        fetch_key = _jwks_fetch_key_prefix + jwks_url
+        # .. one caller at a time fetches a given URL, and the callers that arrive during the fetch wait for it ..
+        fetch_lock = self._fetch_locks.setdefault(jwks_url, Lock())
 
-        if self.cache.get(fetch_key):
-            logger.info('JWKS document from `%s` was fetched less than %s seconds ago',
-                jwks_url, JWKS_Fetch_Interval)
-            return {'keys': []}
+        with fetch_lock:
 
-        # .. the interval starts when the fetch is attempted rather than when it comes back,
-        # .. so a URL that answers slowly or not at all is subject to it too ..
-        self.cache.set(fetch_key, True, expiry=JWKS_Fetch_Interval)
+            # .. and then find in the cache the document that the fetch stored ..
+            if not force_refetch:
+                if cached_document := self.cache.get(cache_key):
+                    return cached_document
 
-        # .. fetch the document from the IdP ..
-        document = self._fetch_jwks_document(jwks_url)
+            # .. the document has to come over the network, which is what the interval limits - it is
+            # .. what a caller can drive, both through a key ID that no cached document contains and
+            # .. through a URL that never answers, since neither of those two ever fills the cache ..
+            fetch_key = _jwks_fetch_key_prefix + jwks_url
 
-        # .. cache it only if it actually has keys - failures must not lock callers out for the whole TTL ..
-        if document['keys']:
-            self.cache.set(cache_key, document, expiry=JWKS_Cache_TTL)
+            if self.cache.get(fetch_key):
+                logger.info('JWKS document from `%s` was fetched less than %s seconds ago',
+                    jwks_url, JWKS_Fetch_Interval)
+                return {'keys': []}
 
-        # .. and return it to our caller.
-        return document
+            # .. the interval starts when the fetch is attempted rather than when it comes back,
+            # .. so a URL that answers slowly or not at all is subject to it too ..
+            self.cache.set(fetch_key, True, expiry=JWKS_Fetch_Interval)
+
+            # .. fetch the document from the IdP ..
+            document = self._fetch_jwks_document(jwks_url)
+
+            # .. cache it only if it actually has keys - failures must not lock callers out for the whole TTL ..
+            if document['keys']:
+                self.cache.set(cache_key, document, expiry=JWKS_Cache_TTL)
+
+            # .. and return it to our caller.
+            return document
 
 # ################################################################################################################################
 

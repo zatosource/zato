@@ -13,12 +13,6 @@ pub mod compat;
 /// Internal service-input handling.
 mod service_input;
 
-/// Payload construction and access.
-pub mod payload;
-
-/// Response envelope construction.
-pub mod response;
-
 /// Core I/O processing logic.
 pub mod io_processor;
 
@@ -47,8 +41,6 @@ fn is_io_int(value: &Bound<'_, PyAny>) -> bool {
 /// Registers all I/O types, aliases, and helper functions with the Python module.
 #[pymodule]
 fn zato_input_output(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add_class::<payload::Payload>()?;
-    module.add_class::<response::Response>()?;
     module.add_class::<io_processor::IOProcessor>()?;
     module.add_class::<service_input::ServiceInput>()?;
     module.add_class::<service_input::ServiceInputKeyIter>()?;

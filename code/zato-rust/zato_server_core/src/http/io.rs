@@ -3,6 +3,8 @@
 //! Each operation retries on `EWOULDBLOCK` by registering a gevent IO watcher and
 //! yielding the current greenlet until the fd becomes ready.
 
+use std::io::IoSlice;
+
 use pyo3::intern;
 use pyo3::prelude::*;
 
@@ -131,6 +133,41 @@ pub(super) fn fd_write_all(py: Python<'_>, fd: i32, data: &[u8], gev: &GeventLoo
             return Err(pyo3::exceptions::PyConnectionError::new_err("write returned 0"));
         }
         offset += written.cast_unsigned();
+    }
+    Ok(())
+}
+
+/// Writes the head of a response and then its body to `fd` through vectored writes, without joining them
+/// into one buffer, yielding to gevent as needed until everything is flushed.
+pub(super) fn fd_write_all_vectored(py: Python<'_>, fd: i32, head: &[u8], body: &[u8], gev: &GeventLoop<'_>) -> PyResult<()> {
+    let wait = IoWait {
+        event: GEVENT_IO_WRITE,
+        timeout: None,
+    };
+    let mut slices = [IoSlice::new(head), IoSlice::new(body)];
+    let mut remaining: &mut [IoSlice<'_>] = &mut slices;
+
+    // Empty slices at the front would make a write of zero bytes look like a closed connection
+    IoSlice::advance_slices(&mut remaining, 0);
+
+    while !remaining.is_empty() {
+        let current: &[IoSlice<'_>] = remaining;
+
+        // There are at most two slices, so the count always fits
+        let count = libc::c_int::try_from(current.len()).unwrap_or(libc::c_int::MAX);
+
+        let written = with_gevent_io(py, fd, wait, gev, || {
+            // SAFETY: fd is a valid socket, and IoSlice is guaranteed to be ABI compatible with iovec on Unix,
+            // so the pointer and the count describe the slices that remain to be written. libc::writev returns -1
+            // on error (handled above) or the number of bytes written.
+            unsafe { libc::writev(fd, current.as_ptr().cast::<libc::iovec>(), count) }
+        })?;
+        if written == 0 {
+            return Err(pyo3::exceptions::PyConnectionError::new_err("write returned 0"));
+        }
+
+        // A partial write advances past the bytes that were sent, possibly within one of the slices
+        IoSlice::advance_slices(&mut remaining, written.cast_unsigned());
     }
     Ok(())
 }

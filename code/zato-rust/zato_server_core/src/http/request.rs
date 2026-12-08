@@ -8,9 +8,11 @@ use std::sync::OnceLock;
 
 use jiff::tz::{Offset, TimeZone};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
+use parking_lot::Mutex;
 use pyo3::exceptions::PyValueError;
 use pyo3::intern;
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyDateTime, PyDict, PyString, PyTuple, PyTzInfo};
 
 use crate::logging::{AccessLogEntry, RestLogEntry, log_access, log_rest_summary};
@@ -55,6 +57,60 @@ struct CachedServerAttrs {
 
 /// Lazily initialized server attributes.
 static CACHED_ATTRS: OnceLock<CachedServerAttrs> = OnceLock::new();
+
+/// Name of the module with the Prometheus metrics of the server.
+const METRICS_MODULE_NAME: &str = "zato.server.metrics";
+
+/// The module with the Prometheus metrics of the server, imported on first use.
+static METRICS_MODULE: PyOnceLock<Py<PyModule>> = PyOnceLock::new();
+
+/// The gauge counting requests currently being processed, read on first use.
+static REQUESTS_IN_FLIGHT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
+/// The `datetime` module and its UTC timezone, imported on first use.
+static DATETIME_MODULE: PyOnceLock<DatetimeModule> = PyOnceLock::new();
+
+/// The Prometheus metrics of REST channels and services, read on first use.
+static PROMETHEUS_METRICS: PyOnceLock<PrometheusMetrics> = PyOnceLock::new();
+
+/// The prefixes of the paths excluded from the REST summary, as last read from the server.
+static REST_LOG_IGNORE: Mutex<Option<RestLogIgnore>> = Mutex::new(None);
+
+/// The `datetime` module, which builds the timezones of request timestamps.
+struct DatetimeModule {
+    /// The module itself, for the classes of timezones with an offset.
+    module: Py<PyModule>,
+    /// `datetime.timezone.utc`.
+    utc: Py<PyTzInfo>,
+}
+
+/// The Prometheus metrics that each request of a REST channel updates, and the helpers that build their labels.
+struct PrometheusMetrics {
+    /// The counter of requests per REST channel.
+    channel_requests: Py<PyAny>,
+    /// The histogram of request durations per REST channel.
+    channel_duration: Py<PyAny>,
+    /// The counter of invocations per service.
+    service_invocations: Py<PyAny>,
+    /// The histogram of invocation durations per service.
+    service_duration: Py<PyAny>,
+    /// Returns the class of a status code, such as `2xx`.
+    get_status_code_class: Py<PyAny>,
+    /// Returns the source of an error from the class of a status code.
+    get_error_source: Py<PyAny>,
+}
+
+/// The prefixes of the paths excluded from the REST summary, with what identifies the set they were read from.
+///
+/// The server fills the set in place while it reads its configuration, so its length is compared too.
+struct RestLogIgnore {
+    /// The set of prefixes on the server, which keeps its address valid.
+    source: Py<PyAny>,
+    /// The number of prefixes in the set when they were read.
+    length: usize,
+    /// The prefixes themselves.
+    prefixes: Vec<String>,
+}
 
 /// What the access log, the REST summary and the Prometheus metrics report about one finished request.
 struct RequestSummary<'req> {
@@ -130,9 +186,9 @@ fn zoned_to_py_datetime<'py>(py: Python<'py>, dt: &ZonedDateTime, tz_utc: &Bound
     let py_offset = if offset_secs == 0 {
         tz_utc.clone().into_any()
     } else {
-        let timedelta = py.import("datetime")?.getattr("timedelta")?;
-        let delta = timedelta.call1((0, offset_secs))?;
-        py.import("datetime")?.getattr("timezone")?.call1((delta,))?
+        let datetime = datetime_module(py)?.module.bind(py);
+        let delta = datetime.getattr(intern!(py, "timedelta"))?.call1((0, offset_secs))?;
+        datetime.getattr(intern!(py, "timezone"))?.call1((delta,))?
     };
     let py_tz: &Bound<'_, PyTzInfo> = py_offset.cast()?;
     PyDateTime::new(
@@ -167,12 +223,47 @@ pub fn fractional_micros(delta: SignedDuration) -> i64 {
     i64::from(delta.subsec_micros())
 }
 
+/// Returns the Prometheus metrics module of the server, imported on first use.
+fn metrics_module(py: Python<'_>) -> PyResult<&Bound<'_, PyModule>> {
+    METRICS_MODULE
+        .get_or_try_init(py, || Ok::<_, PyErr>(py.import(METRICS_MODULE_NAME)?.unbind()))
+        .map(|module| module.bind(py))
+}
+
 /// Calls `inc` or `dec` on the gauge counting requests currently being processed.
 fn adjust_requests_in_flight(py: Python<'_>, method: &str) -> PyResult<()> {
-    let prom_mod = py.import("zato.server.metrics")?;
-    let in_flight = prom_mod.getattr("zato_server_requests_in_flight")?;
-    in_flight.call_method0(method)?;
+    let in_flight = REQUESTS_IN_FLIGHT.get_or_try_init(py, || {
+        Ok::<_, PyErr>(metrics_module(py)?.getattr("zato_server_requests_in_flight")?.unbind())
+    })?;
+    in_flight.bind(py).call_method0(method)?;
     Ok(())
+}
+
+/// Returns the `datetime` module and its `timezone.utc`, imported on first use.
+fn datetime_module(py: Python<'_>) -> PyResult<&DatetimeModule> {
+    DATETIME_MODULE.get_or_try_init(py, || {
+        let module = py.import("datetime")?;
+        let utc: Bound<'_, PyTzInfo> = module.getattr("timezone")?.getattr("utc")?.cast_into()?;
+        Ok::<_, PyErr>(DatetimeModule {
+            module: module.unbind(),
+            utc: utc.unbind(),
+        })
+    })
+}
+
+/// Returns the Prometheus metrics of REST channels and services and their helpers, read on first use.
+fn prometheus_metrics(py: Python<'_>) -> PyResult<&PrometheusMetrics> {
+    PROMETHEUS_METRICS.get_or_try_init(py, || {
+        let module = metrics_module(py)?;
+        Ok::<_, PyErr>(PrometheusMetrics {
+            channel_requests: module.getattr("zato_rest_channel_requests_total")?.unbind(),
+            channel_duration: module.getattr("zato_rest_channel_request_duration_seconds")?.unbind(),
+            service_invocations: module.getattr("zato_service_invocations_total")?.unbind(),
+            service_duration: module.getattr("zato_service_duration_seconds")?.unbind(),
+            get_status_code_class: module.getattr("get_status_code_class")?.unbind(),
+            get_error_source: module.getattr("get_error_source_from_status_class")?.unbind(),
+        })
+    })
 }
 
 /// Stores the UTC and local request timestamps and the local timezone in the request context.
@@ -184,10 +275,10 @@ fn set_request_timestamps<'py>(
     request_ts_local: &ZonedDateTime,
 ) -> PyResult<Bound<'py, PyDateTime>> {
     let py = request_ctx.py();
-    let tz_utc: Bound<'_, PyTzInfo> = py.import("datetime")?.getattr("timezone")?.getattr("utc")?.cast_into()?;
+    let tz_utc = datetime_module(py)?.utc.bind(py);
 
-    let py_ts_utc = zoned_to_py_datetime(py, &ZonedDateTime::new(request_ts_utc, TimeZone::UTC), &tz_utc)?;
-    let py_ts_local = zoned_to_py_datetime(py, request_ts_local, &tz_utc)?;
+    let py_ts_utc = zoned_to_py_datetime(py, &ZonedDateTime::new(request_ts_utc, TimeZone::UTC), tz_utc)?;
+    let py_ts_local = zoned_to_py_datetime(py, request_ts_local, tz_utc)?;
 
     request_ctx.set_item("zato.local_tz", &py_ts_local.getattr("tzinfo")?)?;
     request_ctx.set_item("zato.request_timestamp_utc", &py_ts_utc)?;
@@ -240,9 +331,9 @@ fn payload_to_bytes(payload: &Bound<'_, PyAny>) -> PyResult<Py<PyBytes>> {
         Ok(PyBytes::new(py, b"").unbind())
     } else if payload.is_instance_of::<PyBytes>() {
         Ok(payload.extract::<Py<PyBytes>>()?)
-    } else if payload.is_instance_of::<PyString>() {
-        let text: String = payload.extract()?;
-        Ok(PyBytes::new(py, text.as_bytes()).unbind())
+    } else if let Ok(text) = payload.cast::<PyString>() {
+        // The UTF-8 form of the string is borrowed, so its bytes are copied once, into the body
+        Ok(PyBytes::new(py, text.to_str()?.as_bytes()).unbind())
     } else {
         Ok(payload.call_method1("encode", ("utf-8",))?.extract::<Py<PyBytes>>()?)
     }
@@ -302,16 +393,13 @@ fn record_prometheus_metrics(server: &Bound<'_, PyAny>, summary: &RequestSummary
     }
 
     let py = server.py();
-    let prom_mod = py.import("zato.server.metrics")?;
-    let counter = prom_mod.getattr("zato_rest_channel_requests_total")?;
-    let hist = prom_mod.getattr("zato_rest_channel_request_duration_seconds")?;
+    let metrics = prometheus_metrics(py)?;
+    let counter = metrics.channel_requests.bind(py);
+    let hist = metrics.channel_duration.bind(py);
     let response_time_secs = elapsed.as_secs_f64();
 
-    let get_status_code_class = prom_mod.getattr("get_status_code_class")?;
-    let status_class: String = get_status_code_class.call1((summary.status_code,))?.extract()?;
-
-    let get_error_source = prom_mod.getattr("get_error_source_from_status_class")?;
-    let error_source: String = get_error_source.call1((&status_class,))?.extract()?;
+    let status_class: String = metrics.get_status_code_class.bind(py).call1((summary.status_code,))?.extract()?;
+    let error_source: String = metrics.get_error_source.bind(py).call1((&status_class,))?.extract()?;
 
     let labels_kwargs = PyDict::new(py);
     labels_kwargs.set_item("channel_name", summary.channel_name)?;
@@ -324,8 +412,8 @@ fn record_prometheus_metrics(server: &Bound<'_, PyAny>, summary: &RequestSummary
     hist.call_method("labels", (), Some(&hist_kwargs))?
         .call_method1("observe", (response_time_secs,))?;
 
-    let svc_counter = prom_mod.getattr("zato_service_invocations_total")?;
-    let svc_hist = prom_mod.getattr("zato_service_duration_seconds")?;
+    let svc_counter = metrics.service_invocations.bind(py);
+    let svc_hist = metrics.service_duration.bind(py);
     let outcome = if summary.dispatch_had_error { "error" } else { "ok" };
 
     let svc_labels = PyDict::new(py);
@@ -342,12 +430,42 @@ fn record_prometheus_metrics(server: &Bound<'_, PyAny>, summary: &RequestSummary
     Ok(())
 }
 
+/// Returns whether a path starts with one of the prefixes excluded from the REST summary.
+///
+/// The prefixes are read from the server again only when the server has a different set or the set changed its length.
+fn is_rest_log_ignored(server: &Bound<'_, PyAny>, path_info: &str) -> PyResult<bool> {
+    let py = server.py();
+    let source = server.getattr(intern!(py, "rest_log_ignore"))?;
+    let length = source.len()?;
+
+    // The lock is released before any Python code runs, so no other thread waits for it while it has the GIL ..
+    {
+        let guard = REST_LOG_IGNORE.lock();
+        if let Some(cached) = guard.as_ref()
+            && cached.source.is(&source)
+            && cached.length == length
+        {
+            return Ok(cached.prefixes.iter().any(|prefix| path_info.starts_with(prefix.as_str())));
+        }
+    }
+
+    // .. the prefixes are read without the lock and stored together with the set they were read from.
+    let prefixes = extract_string_list(&source)?;
+    let out = prefixes.iter().any(|prefix| path_info.starts_with(prefix.as_str()));
+
+    *REST_LOG_IGNORE.lock() = Some(RestLogIgnore {
+        source: source.unbind(),
+        length,
+        prefixes,
+    });
+
+    Ok(out)
+}
+
 /// Writes the REST summary line for the request, unless it is an internal invocation or its path is ignored.
 fn write_rest_summary(server: &Bound<'_, PyAny>, summary: &RequestSummary<'_>, elapsed: SignedDuration) -> PyResult<()> {
-    let rest_log_ignore = extract_string_list(&server.getattr("rest_log_ignore")?)?;
-
     let is_internal_invoke = summary.channel_name == "zato.api.invoke" && summary.path_info.starts_with("/zato");
-    let is_ignored = rest_log_ignore.iter().any(|prefix| summary.path_info.starts_with(prefix.as_str()));
+    let is_ignored = is_rest_log_ignored(server, summary.path_info)?;
     if is_internal_invoke || is_ignored {
         return Ok(());
     }

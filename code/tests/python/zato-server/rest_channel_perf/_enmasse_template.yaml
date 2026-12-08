@@ -83,6 +83,36 @@ channel_rest:
     data_format: json
     is_audit_log_active: true
 
+  - name: test.perf.channel.response.model
+    service: test.channel.response.model
+    url_path: /test/perf/response/model
+    data_format: json
+    is_audit_log_active: false
+
+  - name: test.perf.channel.response.model-list
+    service: test.channel.perf.model-list
+    url_path: /test/perf/response/model-list
+    data_format: json
+    is_audit_log_active: false
+
+  - name: test.perf.channel.response.message
+    service: test.channel.perf.message
+    url_path: /test/perf/response/message
+    data_format: json
+    is_audit_log_active: false
+
+  - name: test.perf.channel.response.large-dict
+    service: test.channel.perf.large-dict
+    url_path: /test/perf/response/large-dict
+    data_format: json
+    is_audit_log_active: false
+
+  - name: test.perf.channel.response.invoke-model
+    service: test.channel.perf.invoke-model
+    url_path: /test/perf/response/invoke-model
+    data_format: json
+    is_audit_log_active: false
+
   - name: test.perf.channel.handle-cost
     service: test.channel.handle-cost
     url_path: /test/perf/handle-cost

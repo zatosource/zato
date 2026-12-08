@@ -9,6 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import base64
 import json
+import time
 from urllib.request import urlopen
 
 # Zato
@@ -31,6 +32,10 @@ class ModuleCtx:
 
     # How long the server is left to finish the imports that it runs in the background after it starts, in seconds
     Settle_Seconds = 30
+
+    # How long the database is left running after the measurement, so that the recorders of a perf run,
+    # which sample once per second, record at least one sample after its end, in seconds
+    After_Window_Seconds = 2
 
     # The connections of each scenario other than the concurrent one
     Connections = 4
@@ -105,6 +110,16 @@ def _build_scenarios(provider:'IdentityProvider', credentials:'strdict') -> 'lis
             build_request('GET', '/test/perf/missing', {}, b''), ModuleCtx.Status_Not_Found, connections),
         new_scenario('audit-log', 'Channel with the audit log active',
             build_request('GET', '/test/perf/audit', {}, b''), ok, connections),
+        new_scenario('response-model', 'Response with a dataclass model',
+            build_request('GET', '/test/perf/response/model', {}, b''), ok, connections),
+        new_scenario('response-model-list', 'Response with a list of 100 dataclass models',
+            build_request('GET', '/test/perf/response/model-list', {}, b''), ok, connections),
+        new_scenario('response-message', 'Response with a nested free-form message',
+            build_request('GET', '/test/perf/response/message', {}, b''), ok, connections),
+        new_scenario('response-large-dict', 'Response with a dict of about 100 KB',
+            build_request('GET', '/test/perf/response/large-dict', {}, b''), ok, connections),
+        new_scenario('response-invoke-model', 'Response with a model returned by an invoked service',
+            build_request('GET', '/test/perf/response/invoke-model', {}, b''), ok, connections),
         new_scenario('concurrent-50', '50 concurrent keep-alive connections',
             build_request('GET', '/test/perf/ping', {}, b''), ok, ModuleCtx.Concurrent_Connections),
     ]
@@ -140,6 +155,8 @@ def test_rest_channel_cpu_per_request(
 
     scenarios = _build_scenarios(identity_provider, credentials)
 
+    window_start = time.time()
+
     figures = measure_scenarios(
         load_client,
         data_dir,
@@ -149,7 +166,12 @@ def test_rest_channel_cpu_per_request(
         ModuleCtx.Settle_Seconds,
     )
 
+    # The recorders of the run are read over the period in which the scenarios ran, in seconds since the epoch.
+    figures['window_start'] = window_start
+    figures['window_end'] = time.time()
     figures['handle_microseconds'] = _get_handle_microseconds(zato_server['host'], zato_server['port'])
+
+    time.sleep(ModuleCtx.After_Window_Seconds)
 
     _ = report_result(measurement, 'rest-channel', figures)
 

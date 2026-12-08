@@ -73,6 +73,17 @@ pub(super) struct ResponseParts<'resp, 'py> {
     pub is_head: bool,
 }
 
+/// Size in bytes from which a response body is written after its head by one vectored write
+/// instead of being copied after the head into one buffer.
+pub(super) const VECTORED_BODY_MIN_SIZE: usize = 16_384;
+
+/// Whether the body of a response is written after its head by a vectored write, without being copied.
+///
+/// The response to a `HEAD` request has no body, so its head alone is written.
+pub(super) const fn is_body_written_separately(parts: &ResponseParts<'_, '_>) -> bool {
+    !parts.is_head && parts.body.len() >= VECTORED_BODY_MIN_SIZE
+}
+
 /// Writes the status line of a response into `buf`, which is cleared first.
 fn write_status_line(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) {
     let status = parse_status_code(parts.status_str);
@@ -151,6 +162,19 @@ fn write_connection_header(keep_alive: bool, buf: &mut Vec<u8>) {
 /// Adds `Content-Length` and `Connection` headers if not already present.
 /// The response to a `HEAD` request has the `Content-Length` of the body and no body.
 pub(super) fn build_response(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -> PyResult<()> {
+    write_response_head(parts, buf)?;
+
+    if !parts.is_head {
+        buf.extend_from_slice(parts.body);
+    }
+
+    Ok(())
+}
+
+/// Serializes the status line and the headers of a complete HTTP response into `buf`, without its body.
+///
+/// Adds `Content-Length` of the body and `Connection` headers if not already present.
+pub(super) fn write_response_head(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -> PyResult<()> {
     write_status_line(parts, buf);
 
     let handler_set = write_handler_headers(parts.py_headers, buf)?;
@@ -164,10 +188,6 @@ pub(super) fn build_response(parts: &ResponseParts<'_, '_>, buf: &mut Vec<u8>) -
         write_connection_header(parts.keep_alive, buf);
     }
     buf.extend_from_slice(b"\r\n");
-
-    if !parts.is_head {
-        buf.extend_from_slice(parts.body);
-    }
 
     Ok(())
 }
@@ -232,10 +252,8 @@ pub fn build_response_head<'py>(
     if is_streaming {
         let _is_chunked = build_response_headers_only(&parts, &mut buf)?;
     } else {
-        // .. and a regular one is written in full, of which the body that follows the header block is not part of the result.
-        build_response(&parts, &mut buf)?;
-        let head_len = buf.len().saturating_sub(body.len());
-        buf.truncate(head_len);
+        // .. and a regular one is written without the body that follows the header block.
+        write_response_head(&parts, &mut buf)?;
     }
 
     Ok(PyBytes::new(headers.py(), &buf))
@@ -577,5 +595,71 @@ body = Body()
             };
             assert!(error.is_instance_of::<PyTypeError>(py), "must raise TypeError");
         });
+    }
+
+    /// Helper to build the parts of a response with a body and without Python headers.
+    fn make_parts_with_body(body: &[u8], is_head: bool) -> ResponseParts<'_, '_> {
+        ResponseParts {
+            version: 1,
+            status_str: "200 OK",
+            py_headers: None,
+            body,
+            keep_alive: true,
+            is_head,
+        }
+    }
+
+    #[test]
+    fn body_below_threshold_is_copied_after_head() {
+        let body = vec![b'a'; VECTORED_BODY_MIN_SIZE - 1];
+        let parts = make_parts_with_body(&body, false);
+        assert!(
+            !is_body_written_separately(&parts),
+            "a body below the threshold must be copied after the head"
+        );
+    }
+
+    #[test]
+    fn body_at_threshold_is_written_separately() {
+        let body = vec![b'a'; VECTORED_BODY_MIN_SIZE];
+        let parts = make_parts_with_body(&body, false);
+        assert!(
+            is_body_written_separately(&parts),
+            "a body at the threshold must be written by a vectored write"
+        );
+    }
+
+    #[test]
+    fn head_request_with_large_body_writes_head_alone() {
+        let body = vec![b'a'; VECTORED_BODY_MIN_SIZE * 2];
+        let parts = make_parts_with_body(&body, true);
+        assert!(
+            !is_body_written_separately(&parts),
+            "the response to HEAD must have no body to write"
+        );
+    }
+
+    #[test]
+    fn head_and_body_written_separately_match_full_response() {
+        let body = vec![b'a'; VECTORED_BODY_MIN_SIZE];
+        let parts = make_parts_with_body(&body, false);
+        let mut full = Vec::new();
+        let mut head = Vec::new();
+
+        pyo3::Python::initialize();
+        pyo3::Python::attach(|_py| {
+            build_response(&parts, &mut full).expect("should serialize the full response");
+            write_response_head(&parts, &mut head).expect("should serialize the head");
+        });
+
+        let content_length = format!("content-length: {}\r\n", body.len());
+        assert!(
+            String::from_utf8_lossy(&head).contains(&content_length),
+            "the head must announce the length of the body"
+        );
+        assert!(head.ends_with(b"\r\n\r\n"), "the head must end with the blank line");
+
+        head.extend_from_slice(&body);
+        assert_eq!(head, full, "the head followed by the body must equal the full response");
     }
 }

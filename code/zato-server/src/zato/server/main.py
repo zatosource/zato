@@ -14,6 +14,7 @@ warnings.filterwarnings('ignore', category=SyntaxWarning, message='.*invalid esc
 
 import gc
 import os
+import threading
 from importlib import metadata
 from typing import cast as typing_cast
 
@@ -51,6 +52,10 @@ patch_subprocess()
 patch_builtins()
 patch_signal()
 patch_queue()
+
+# A patched thread is a greenlet in the main thread of the process, so the name that each started thread would give
+# to the operating system thread it runs in would replace the name of the process.
+typing_cast('any_', threading)._set_name = None
 
 # Anything that looks up entry points later reads the distributions installed at that time.
 metadata.entry_points = _read_entry_points

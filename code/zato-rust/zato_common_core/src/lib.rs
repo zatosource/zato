@@ -15,6 +15,9 @@ pub mod pulled_messages;
 /// The subscriber and topic pairs of every pub/sub subscription in the configuration database.
 pub mod pubsub_subscription_list;
 
+/// The response of one invocation of a service, with its payload, status, headers and content type.
+pub mod response;
+
 /// Extraction of the words of audit log payloads that the free-text search indexes.
 pub mod search_text;
 
@@ -30,6 +33,8 @@ fn zato_common_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<marshal::plan::ModelPlan>()?;
     module.add_class::<pulled_messages::PulledMessageBuilder>()?;
     module.add_class::<pubsub_subscription_list::SubscriptionList>()?;
+    module.add_class::<response::Response>()?;
+    module.add_function(wrap_pyfunction!(response::types::configure_response_types, module)?)?;
     module.add_function(wrap_pyfunction!(json::encode_pull_response, module)?)?;
     module.add_function(wrap_pyfunction!(json::escape_push_payload, module)?)?;
     module.add_function(wrap_pyfunction!(json::encode_push_envelope_parts, module)?)?;

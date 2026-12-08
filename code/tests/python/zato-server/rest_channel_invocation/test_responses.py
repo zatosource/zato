@@ -47,9 +47,9 @@ _customer_model_list = [
 # ################################################################################################################################
 
 def _json_bytes(value:'any_') -> 'bytes':
-    """ Returns the bytes a value is serialized to in a JSON response.
+    """ Returns the bytes a value is serialized to in a JSON response, which is compact UTF-8.
     """
-    out = json.dumps(value).encode('utf-8')
+    out = json.dumps(value, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
     return out
 
 # ################################################################################################################################

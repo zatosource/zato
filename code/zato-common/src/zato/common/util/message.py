@@ -31,6 +31,12 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+# What a child value converts to when it has no content
+_no_content = object()
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class Message:
     """ A dynamic, dot-accessed message node - a tree of named children built through plain attribute access.
     """
@@ -104,10 +110,11 @@ class Message:
         for name, value in self._children.items():
 
             # A node that never received any content is as good as absent.
-            if not _value_has_content(value):
+            item = _value_to_content(value)
+            if item is _no_content:
                 continue
 
-            out[name] = _value_to_dict(value)
+            out[name] = item
 
         return out
 
@@ -153,18 +160,31 @@ def _value_has_content(value:'any_') -> 'bool':
 
 # ################################################################################################################################
 
-def _value_to_dict(value:'any_') -> 'any_':
-    """ Returns the dict form of a child value - nodes recurse, lists keep their order
-    with contentless items pruned, scalars pass through as they are.
+def _value_to_content(value:'any_') -> 'any_':
+    """ Returns the dict form of a child value, or _no_content if the value has no content, in one pass
+    over the value - nodes recurse, lists keep their order with contentless items pruned,
+    scalars pass through as they are.
     """
+    # A node has content if at least one of its children has ..
     if isinstance(value, Message):
         out = value.to_dict()
+        if not out:
+            out = _no_content
+
+    # .. a list has content if at least one of its items has ..
     elif isinstance(value, list):
-        out = []
+        items = []
         for item in value:
-            if _value_has_content(item):
-                item_value = _value_to_dict(item)
-                out.append(item_value)
+            item_value = _value_to_content(item)
+            if item_value is not _no_content:
+                items.append(item_value)
+
+        if items:
+            out = items
+        else:
+            out = _no_content
+
+    # .. and a scalar always has content because only an assignment can have put it there.
     else:
         out = value
 

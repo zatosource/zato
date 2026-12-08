@@ -15,16 +15,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 from datetime import date, timezone
 from decimal import Decimal
-from json import load, loads
+from json import dump, dumps as json_dumps, load, loads
 
 # BSON
 from bson import ObjectId
 
-# uJSON
-try:
-    from ujson import dump, dumps as json_dumps
-except ImportError:
-    from json import dump, dumps as json_dumps
+# orjson
+from orjson import dumps as orjson_dumps, OPT_NON_STR_KEYS, OPT_PASSTHROUGH_DATETIME
 
 # Zato
 from zato.common.typing_ import datetime_, datetimez
@@ -33,10 +30,11 @@ from zato.common.typing_ import datetime_, datetimez
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, intnone
+    from zato.common.typing_ import any_, callable_, intnone
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
+    callable_ = callable_
     intnone = intnone
 
 # ################################################################################################################################
@@ -55,10 +53,13 @@ loads = loads
 
 _utc = timezone.utc
 
+# Response bodies accept dict keys other than strings, and their dates go through the default handler
+Response_JSON_Options = OPT_NON_STR_KEYS | OPT_PASSTHROUGH_DATETIME
+
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _default_handler(value):
+def _default_handler(value:'any_') -> 'any_':
 
     # Useful in various contexts
     if isinstance(value, (date, datetime_, datetimez)):
@@ -96,5 +97,13 @@ def _default_handler(value):
 
 def dumps(data:'any_', indent:'intnone'=4) -> 'str':
     return json_dumps(data, indent=indent, default=_default_handler)
+
+# ################################################################################################################################
+
+def dumps_response(data:'any_', default:'callable_'=_default_handler) -> 'bytes':
+    """ Serializes the payload of a service response, including dataclass models, into compact UTF-8 JSON.
+    """
+    out = orjson_dumps(data, default=default, option=Response_JSON_Options)
+    return out
 
 # ################################################################################################################################

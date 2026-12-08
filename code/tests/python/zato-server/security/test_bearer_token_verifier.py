@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import sys
 from datetime import datetime, timedelta, timezone
+from threading import Event, Thread
 from unittest import main, TestCase
 
 # PyJWT
@@ -24,8 +25,14 @@ sys.path.insert(0, _this_directory)
 
 # Zato - test helpers
 from bearer_token_helpers import FakeCache, has_cached_document, let_fetch_interval_pass, make_config, make_jwk, \
-    make_token, make_verifier, Issuer, Rotated_Key, Rotated_Key_ID, Signing_Key, Signing_Key_ID, \
+    make_token, make_verifier, Issuer, Rotated_Key, Rotated_Key_ID, Signing_Key, Signing_Key_ID, TestVerifier, \
     Unpublished_Key  # noqa: E402
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import anylist, stranydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -35,6 +42,15 @@ _channel_name = 'test.channel'
 
 # How many seconds into the future test tokens expire by default
 _default_expires_in = 300
+
+# How many callers arrive while the first JWKS fetch is in progress
+_concurrent_caller_count = 3
+
+# How long the callers that arrive during the first fetch are given to finish without its document, in seconds
+_concurrent_wait_seconds = 0.2
+
+# How long a thread of the concurrent fetch test is waited for at most, in seconds
+_concurrent_fetch_timeout = 10
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -464,6 +480,70 @@ class JWKSURLMissing(TestCase):
         _ = verifier.verify(_cid, _channel_name, token, config)
 
         self.assertEqual(verifier.fetch_count, 0)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class PausedFetchVerifier(TestVerifier):
+    """ A test verifier whose first JWKS fetch does not return until the test releases it.
+    """
+
+    # This is not a test case for pytest to collect
+    __test__ = False
+
+    def __init__(self) -> 'None':
+        super().__init__(FakeCache(), {'keys': [make_jwk(Signing_Key, Signing_Key_ID)]})
+        self.fetch_started = Event()
+        self.fetch_released = Event()
+
+    def _fetch_jwks_document(self, jwks_url:'str') -> 'stranydict':
+        self.fetch_started.set()
+        _ = self.fetch_released.wait(_concurrent_fetch_timeout)
+        out = super()._fetch_jwks_document(jwks_url)
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class JWKSConcurrentFetch(TestCase):
+    """ Callers that arrive while the first fetch of a JWKS URL is in progress.
+    """
+
+    def test_callers_during_the_first_fetch_wait_for_its_document(self) -> 'None':
+        config = make_config()
+        verifier = PausedFetchVerifier()
+        token = make_token(Signing_Key)
+
+        results:'anylist' = []
+
+        def verify() -> 'None':
+            claims = verifier.verify(_cid, _channel_name, token, config)
+            results.append(claims)
+
+        # The first caller starts the fetch, which does not return yet ..
+        first = Thread(target=verify)
+        first.start()
+        _ = verifier.fetch_started.wait(_concurrent_fetch_timeout)
+
+        # .. the callers that arrive in the meantime are given the time to finish without the document ..
+        waiting = [Thread(target=verify) for _ in range(_concurrent_caller_count)]
+        for thread in waiting:
+            thread.start()
+
+        waiting[0].join(_concurrent_wait_seconds)
+
+        # .. and once the fetch returns, every caller has been accepted, with one fetch in all.
+        verifier.fetch_released.set()
+
+        for thread in [first, *waiting]:
+            thread.join(_concurrent_fetch_timeout)
+
+        self.assertEqual(len(results), _concurrent_caller_count + 1)
+
+        for claims in results:
+            self.assertIsNotNone(claims)
+
+        self.assertEqual(verifier.fetch_count, 1)
 
 # ################################################################################################################################
 # ################################################################################################################################

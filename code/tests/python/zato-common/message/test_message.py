@@ -202,6 +202,60 @@ class TestToDict:
 
         assert message.getvalue() == message.to_dict()
 
+    def test_deep_tree_with_empty_subtrees(self):
+        message = Message()
+        message.order.customer.address.city = 'Springfield'
+        _ = message.order.customer.contact.phone.mobile
+        _ = message.order.shipping.carrier
+        _ = message.invoice.lines.first
+
+        assert message.to_dict() == {'order': {'customer': {'address': {'city': 'Springfield'}}}}
+
+    def test_deep_tree_without_content_is_empty(self):
+        message = Message()
+        _ = message.order.customer.address.city
+        _ = message.order.shipping.carrier
+
+        assert message.to_dict() == {}
+
+    def test_list_of_only_empty_messages_is_pruned(self):
+        message = Message()
+        message.customer = 'C-1001'
+        message.item = [Message(), Message()]
+
+        assert message.to_dict() == {'customer': 'C-1001'}
+
+    def test_list_of_messages_with_empty_subtrees(self):
+        first = Message()
+        first.sku = 'AB-12'
+        _ = first.warehouse.location
+
+        second = Message()
+        _ = second.warehouse.location
+
+        message = Message()
+        message.item = [first, second]
+
+        assert message.to_dict() == {'item': [{'sku': 'AB-12'}]}
+
+    def test_nested_lists_with_empty_messages(self):
+        line = Message()
+        line.quantity = 3
+
+        message = Message()
+        message.batches = [[line, Message()], [Message()], []]
+
+        assert message.to_dict() == {'batches': [[{'quantity': 3}]]}
+
+    def test_falsy_scalars_are_content(self):
+        message = Message()
+        message.quantity = 0
+        message.note = ''
+        message.is_shipped = False
+        message.discount = None
+
+        assert message.to_dict() == {'quantity': 0, 'note': '', 'is_shipped': False, 'discount': None}
+
 # ################################################################################################################################
 # ################################################################################################################################
 

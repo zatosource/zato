@@ -30,7 +30,7 @@ from zato.common.const import ServiceConst
 from zato.common.model.security import BearerAuthInfo, BearerRefusalReason
 from zato.common.exception import HTTP_RESPONSES, BackendInvocationError, ServiceMissingException
 from zato.common.hl7.ccda.exception import CCDAError
-from zato.common.json_ import dumps
+from zato.common.json_ import dumps, dumps_response
 from zato.common.marshal_.api import Model, ModelValidationError
 from zato.common.rate_limiting.common import current_time_us
 from zato.common.rate_limiting.headers import build_rate_limit_headers, Header_Rate_Limit_Limit, Header_Rate_Limit_Remaining, \
@@ -292,27 +292,17 @@ def _serialize_payload(payload:'any_') -> 'any_':
     if isinstance(payload, Model):
         out = payload.to_json()
 
-    # .. a SimpleIO payload is recognised by rendering itself rather than by its class, there
-    # .. being several unrelated ones, and what it renders to may still need serialising ..
+    # .. a payload of an output declaration is recognised by rendering itself rather than by its class, there
+    # .. being several unrelated ones, and what it renders to may still need serializing ..
     elif hasattr(payload, 'getvalue'):
         out = payload.getvalue()
 
         if isinstance(out, (dict, list)):
-            out = dumps(out, indent=_response_indent)
+            out = dumps_response(out)
 
-    # .. a list of models is turned into dicts element by element, json knowing nothing
-    # .. about a model ..
-    elif isinstance(payload, list) and isinstance(payload[0], Model):
-        rows = []
-
-        for item in payload:
-            rows.append(item.to_dict())
-
-        out = dumps(rows, indent=_response_indent)
-
-    # .. and anything else is left to json.
+    # .. and anything else, including a list of models, is serialized as JSON.
     else:
-        out = dumps(payload, indent=_response_indent)
+        out = dumps_response(payload)
 
     return out
 
@@ -327,9 +317,9 @@ def serialize_response_payload(payload:'any_', data_format:'str') -> 'any_':
     if isinstance(payload, (str, bytes)):
         out = payload
 
-    # .. a dict behind a channel whose data format is dict-like is serialised as it is ..
+    # .. a dict behind a channel whose data format is dict-like is serialized as it is ..
     elif isinstance(payload, dict) and data_format in ModuleCtx.Dict_Like:
-        out = dumps(payload, indent=_response_indent)
+        out = dumps_response(payload)
 
     elif payload:
         out = _serialize_payload(payload)
@@ -1740,27 +1730,31 @@ class RequestHandler:
         This includes converting dictionaries into JSON or adding Zato metadata.
         """
 
-        # A model that was vivified by a read but never given any field is the same
+        # The payload is taken as the service stored it - a model assigned under the JSON data format
+        # is serialized as the model itself, not as a dict ..
+        payload = response.raw_payload()
+
+        # .. a model that was vivified by a read but never given any field is the same
         # as no response at all - the wire transmits an empty response, never a half-built instance.
-        # The payload has to be read first because it is that read that vivifies the model.
-        payload = response.payload
-        if response._payload_vivified and isinstance(payload, Model) and not payload.zato_has_content():
-            response.payload = ''
+        if response.payload_vivified:
+            if not payload.zato_has_content():
+                payload = ''
+                response.set_encoded(payload)
 
         # A message assigned by a service behind a SOAP channel is wrapped in an envelope
         # matching the request - strings and bytes keep passing through as they are.
         if transport == _transport_soap:
 
             # A dict becomes the children of the response element, the same as a message with these children.
-            if isinstance(response.payload, dict):
-                response.payload = from_plain_dict(response.payload)
+            if isinstance(payload, dict):
+                payload = from_plain_dict(payload)
 
-            if isinstance(response.payload, SOAPMessage):
+            if isinstance(payload, SOAPMessage):
 
                 soap_context = service_instance.request.soap
-                body, content_type = build_soap_response(soap_context, response.payload)
+                body, content_type = build_soap_response(soap_context, payload)
 
-                response.payload = body
+                response.set_encoded(body)
                 response.content_type = content_type
 
                 return
@@ -1768,17 +1762,22 @@ class RequestHandler:
         if self._needs_admin_response(service_instance):
             if data_format in {ModuleCtx.IO_JSON, ModuleCtx.IO_FORM_DATA}:
                 zato_env = {'zato_env':{'result':response.result, 'cid':service_instance.cid, 'details':response.result_details}}
-                is_not_str = not isinstance(response.payload, str)
-                if is_not_str and response.payload:
-                    payload = response.payload.getvalue()
-                    payload.update(zato_env)
+
+                # A payload with content has the environment added to what it renders to ..
+                if not isinstance(payload, str):
+                    if payload:
+                        payload = payload.getvalue()
+                        payload.update(zato_env)
+                    else:
+                        payload = zato_env
+
+                # .. and an empty one consists of the environment alone.
                 else:
                     payload = zato_env
 
-                response.payload = dumps(payload, indent=_response_indent)
+                response.set_encoded(dumps_response(payload))
         else:
-            # Read once here - the vivified-model check above may have replaced it already.
-            response.payload = serialize_response_payload(response.payload, data_format)
+            response.set_encoded(serialize_response_payload(payload, data_format))
 
 # ################################################################################################################################
 

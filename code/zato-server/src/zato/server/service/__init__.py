@@ -745,7 +745,7 @@ class Service:
         # A model that was vivified by a read but never given any field is the same
         # as no response at all - the caller receives an empty response, never a half-built instance.
         # Reading a field can vivify it too, so emptiness is about what the service assigned, not about __dict__.
-        if service.response._payload_vivified and isinstance(response, Model) and not response.zato_has_content():
+        if service.response.payload_vivified and isinstance(response, Model) and not response.zato_has_content():
             service.response.payload = ''
             return ''
 

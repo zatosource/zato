@@ -14,7 +14,8 @@ from traceback import format_exc
 
 # Zato
 from zato.common.audit_log.common import AuditBody, AuditEvent, AuditOutcome, AuditSource
-from zato.common.json_internal import dumps
+from zato.common.json_ import dumps_response
+from zato.common.json_internal import handle_default
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -73,7 +74,8 @@ def to_body_text(value:'any_') -> 'str':
         out = to_body_text(payload)
 
     else:
-        out = dumps(value)
+        out = dumps_response(value, handle_default)
+        out = out.decode('utf8')
 
     return out
 

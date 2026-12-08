@@ -57,6 +57,12 @@ _cost_iterations = 100_000
 # The events that the requests of the sleep service with a hold key wait for, by their hold keys
 _held_requests:'streventdict' = {}
 
+# How many models the model list service of the performance suite returns
+_model_list_size = 100
+
+# How many customer records the large dict of the performance suite contains, about 100 KB in JSON
+_large_dict_size = 400
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -530,6 +536,89 @@ class HandleCost(Service):
         elapsed = perf_counter_ns() - start
 
         self.response.payload = {'nanoseconds_per_call': elapsed / _cost_iterations}
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _build_large_dict() -> 'anydict':
+    """ Returns a response of about 100 KB in JSON, with customer records keyed by their identifiers.
+    """
+    customers:'anylist' = []
+
+    for customer_id in range(_large_dict_size):
+        customers.append({
+            'customer_id': customer_id,
+            'name': 'John Smith',
+            'email': 'john.smith@example.com',
+            'city': 'Springfield',
+            'segment': 'retail',
+            'balance': 1250.75,
+            'is_active': True,
+            'tags': ['priority', 'newsletter'],
+        })
+
+    out = {'customers': customers, 'count': _large_dict_size}
+    return out
+
+# The response of the large dict service, built once when the module is deployed
+_large_dict = _build_large_dict()
+
+# ################################################################################################################################
+
+class PerfModelList(Service):
+    """ Returns a list of models built for each request.
+    """
+    name = 'test.channel.perf.model-list'
+
+    def handle(self) -> 'None':
+
+        customers:'anylist' = []
+
+        for customer_id in range(_model_list_size):
+            customer = CustomerResponse()
+            customer.customer_id = customer_id
+            customer.name = 'John Smith'
+            customer.is_active = True
+            customers.append(customer)
+
+        self.response.payload = customers
+
+# ################################################################################################################################
+
+class PerfMessage(Service):
+    """ Returns a nested free-form message built through dot access.
+    """
+    name = 'test.channel.perf.message'
+
+    def handle(self) -> 'None':
+        payload = self.response.payload
+        payload.customer.customer_id = 123
+        payload.customer.name = 'John Smith'
+        payload.customer.address.street = 'Main Street'
+        payload.customer.address.city = 'Springfield'
+        payload.customer.account.balance = 1250.75
+        payload.customer.account.currency = 'USD'
+        payload.status = 'active'
+
+# ################################################################################################################################
+
+class PerfLargeDict(Service):
+    """ Returns a dict of about 100 KB in JSON.
+    """
+    name = 'test.channel.perf.large-dict'
+
+    def handle(self) -> 'None':
+        self.response.payload = _large_dict
+
+# ################################################################################################################################
+
+class PerfInvokeModel(Service):
+    """ Invokes the model service and returns the model that it responded with.
+    """
+    name = 'test.channel.perf.invoke-model'
+
+    def handle(self) -> 'None':
+        self.response.payload = self.invoke(ResponseModel.name)
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import threading
 from importlib import metadata
 
 # gevent
@@ -55,6 +56,11 @@ def patch_process() -> 'None':
     patch_builtins()
     patch_signal()
     patch_queue()
+
+    # .. a patched thread is a greenlet in the main thread of the process, so the name that each started thread
+    # .. would give to the operating system thread it runs in would replace the name of the process ..
+    patched_threading: 'any_' = threading
+    patched_threading._set_name = None
 
     # .. and anything that looks up entry points later reads the distributions installed at that time.
     patched_metadata.entry_points = read_entry_points

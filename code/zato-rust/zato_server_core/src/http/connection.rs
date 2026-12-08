@@ -8,8 +8,11 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 
 use super::headers::set_header;
-use super::io::{GeventLoop, fd_read, fd_write_all, header_value_eq, parse_content_length};
-use super::response::{KEEP_ALIVE_TOKEN, PyHeaders, ResponseParts, build_response, build_response_headers_only, close_body_iterator};
+use super::io::{GeventLoop, fd_read, fd_write_all, fd_write_all_vectored, header_value_eq, parse_content_length};
+use super::response::{
+    KEEP_ALIVE_TOKEN, PyHeaders, ResponseParts, build_response, build_response_headers_only, close_body_iterator,
+    is_body_written_separately, write_response_head,
+};
 use super::{MAX_HEADERS, PyObject};
 
 /// Limits on how long a connection waits for data from its client.
@@ -265,18 +268,25 @@ pub(super) fn handle_connection(py: Python<'_>, ctx: &ConnectionCtx<'_>) -> PyRe
             if body_obj.is_instance_of::<PyBytes>() {
                 // Normal request/response path - full body available ..
                 let body: &[u8] = body_obj.extract()?;
-                build_response(
-                    &ResponseParts {
-                        version,
-                        status_str: status,
-                        py_headers,
-                        body,
-                        keep_alive,
-                        is_head,
-                    },
-                    &mut resp,
-                )?;
-                fd_write_all(py, ctx.fd, &resp, &gev)?;
+                let parts = ResponseParts {
+                    version,
+                    status_str: status,
+                    py_headers,
+                    body,
+                    keep_alive,
+                    is_head,
+                };
+
+                // .. a large body is written after the head in the same syscall, without being copied first ..
+                if is_body_written_separately(&parts) {
+                    write_response_head(&parts, &mut resp)?;
+                    fd_write_all_vectored(py, ctx.fd, &resp, body, &gev)?;
+                }
+                // .. and a small one is copied after the head and written with it.
+                else {
+                    build_response(&parts, &mut resp)?;
+                    fd_write_all(py, ctx.fd, &resp, &gev)?;
+                }
             } else {
                 // .. streaming path - element 2 is a Python iterator yielding bytes chunks ..
                 let is_chunked = build_response_headers_only(

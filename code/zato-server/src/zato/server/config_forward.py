@@ -187,7 +187,7 @@ def apply_forward_result(service:'Service', result:'anydict') -> 'None':
 
     # The payload is the output of the service as the config process produced it already,
     # so the declaration of the output of the service does not apply to it a second time.
-    response._has_io_output = False
+    response.has_io_output = False
     response.payload = loads(result['payload'])
 
     response.status_code = result['status_code']

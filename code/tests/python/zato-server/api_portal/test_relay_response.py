@@ -597,7 +597,7 @@ class RESTChannelBodyTestCase(TestCase):
 # ################################################################################################################################
 
     def test_an_empty_dict_depends_on_the_data_format(self) -> 'None':
-        self.assertEqual(serialize_response_payload({}, DATA_FORMAT.JSON), '{}')
+        self.assertEqual(serialize_response_payload({}, DATA_FORMAT.JSON), b'{}')
         self.assertEqual(serialize_response_payload({}, ''), '')
 
 # ################################################################################################################################
