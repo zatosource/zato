@@ -1,0 +1,104 @@
+/* ------------------------------------------------------------ */
+/* Workflows - skeleton                                          */
+/* ------------------------------------------------------------ */
+
+/* The fill of each ghost, the band that passes over it, the corners of a ghost and the time the band takes */
+[data-skeleton-variant] {
+    --skeleton-fill: rgba(255, 255, 255, 0.055);
+    --skeleton-band: rgba(255, 255, 255, 0.075);
+    --skeleton-glint: rgba(255, 255, 255, 0.2);
+    --skeleton-radius: 3px;
+    --skeleton-band-size: 300%;
+    --skeleton-duration: 1.6s;
+    --skeleton-glint-duration: 2.4s;
+    --skeleton-search-width: 100%;
+    --skeleton-search-height: 24px;
+}
+
+/* ------------------------------------------------------------ */
+/* Workflows - skeleton - ghosts                                 */
+/* ------------------------------------------------------------ */
+
+.skeleton {
+    pointer-events: none;
+    user-select: none;
+}
+
+/* A ghost keeps the box of the element it stands for, of which neither the text nor the marks nor the borders are drawn */
+[data-skeleton-variant] .skeleton .skeleton-ghost {
+    border-color: transparent;
+    border-radius: var(--skeleton-radius);
+    color: transparent;
+    text-shadow: none;
+    background-color: var(--skeleton-fill);
+    background-repeat: no-repeat;
+    background-size: var(--skeleton-band-size) 100%;
+    box-shadow: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    animation: skeleton-pass var(--skeleton-duration) linear infinite;
+}
+
+[data-skeleton-variant] .skeleton .skeleton-ghost * {
+    visibility: hidden;
+}
+
+/* The ghost of the search is as wide and as high as the search it stands for */
+.workflows-skeleton-search {
+    display: block;
+    width: var(--skeleton-search-width);
+    height: var(--skeleton-search-height);
+}
+
+/* ------------------------------------------------------------ */
+/* Workflows - skeleton - shimmer                                */
+/* ------------------------------------------------------------ */
+
+/* The band passes over each ghost on its own, or over the whole window, each ghost showing the part of it that passes over the ghost */
+[data-skeleton-variant="band"] .skeleton .skeleton-ghost,
+[data-skeleton-variant="sweep"] .skeleton .skeleton-ghost {
+    background-image: linear-gradient(90deg, transparent 40%, var(--skeleton-band) 50%, transparent 60%);
+}
+
+[data-skeleton-variant="sweep"] .skeleton .skeleton-ghost,
+[data-skeleton-variant="diagonal"] .skeleton .skeleton-ghost,
+[data-skeleton-variant="glint"] .skeleton .skeleton-ghost {
+    background-attachment: fixed;
+}
+
+[data-skeleton-variant="diagonal"] .skeleton .skeleton-ghost {
+    background-image: linear-gradient(110deg, transparent 40%, var(--skeleton-band) 50%, transparent 60%);
+}
+
+/* The glint is a narrow and bright band that passes over the window and rests before it passes again */
+[data-skeleton-variant="glint"] .skeleton .skeleton-ghost {
+    background-image: linear-gradient(90deg, transparent 47%, var(--skeleton-glint) 50%, transparent 53%);
+    animation-name: skeleton-glint;
+    animation-duration: var(--skeleton-glint-duration);
+}
+
+@keyframes skeleton-pass {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: 0 0;
+    }
+}
+
+@keyframes skeleton-glint {
+    0% {
+        background-position: 100% 0;
+    }
+    60%,
+    100% {
+        background-position: 0 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-skeleton-variant] .skeleton .skeleton-ghost {
+        background-image: none;
+        animation: none;
+    }
+}
