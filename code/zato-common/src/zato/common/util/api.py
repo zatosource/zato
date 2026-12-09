@@ -1018,8 +1018,8 @@ def parse_literal_dict(value:'str') -> 'str | anydict':
         value = literal_eval(value)
     except Exception:
         pass
-    finally:
-        return value
+
+    return value
 
 # ################################################################################################################################
 

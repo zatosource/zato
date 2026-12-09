@@ -31,6 +31,10 @@ Tail_Lines=80
 Line_Max_Bytes=4000
 Test_Lib_Dir="${0%/*}/python/zato-common/lib"
 
+# The prefix of the path of the log of each target, which a Makefile of another project that runs its tests
+# through this script sets in Zato_Test_Log_Prefix
+Default_Log_Prefix=/tmp/logs-
+
 target="${1#--target=}"
 shift
 
@@ -45,7 +49,13 @@ if [ -z "$Zato_Test_Console_Is_Terminal" ] && [ -t 1 ]; then
 fi
 
 line="${*: -1}"
-log_path="/tmp/logs-$target.txt"
+if [ -n "$Zato_Test_Log_Prefix" ]; then
+    log_prefix="$Zato_Test_Log_Prefix"
+else
+    log_prefix="$Default_Log_Prefix"
+fi
+
+log_path="$log_prefix$target.txt"
 capture_path=''
 
 # The state file of the goal is rewritten under a lock that the pytest plugin appends its entries under too
