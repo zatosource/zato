@@ -1833,10 +1833,16 @@ urlpatterns += [
 
     # Workflows - Integrations
 
+    url(r'^zato/workflows/$',
+        login_required(workflows.screen), {'path': ''}, name='workflows-default'),
     url(r'^zato/workflows/integrations/$',
         login_required(workflows.screen), {'path': 'integrations/'}, name='workflows-integrations'),
-    url(r'^zato/workflows/(?P<path>.*)$',
-        login_required(workflows.screen), name='workflows-screen'),
+    url(r'^zato/workflows/(?P<path>integration/.+)$',
+        login_required(workflows.screen), name='workflows-integration'),
+    url(r'^zato/workflows/(?P<path>instances/)$',
+        login_required(workflows.screen), name='workflows-instances'),
+    url(r'^zato/workflows/(?P<path>instance/.+)$',
+        login_required(workflows.screen), name='workflows-instance'),
     url(r'^zato/extra-root/(?P<path>.+)$',
         login_required(workflows.extra_root_file), name='extra-root-file'),
 ]

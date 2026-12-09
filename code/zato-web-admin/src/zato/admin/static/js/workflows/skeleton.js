@@ -1,10 +1,12 @@
 'use strict';
 
-// The skeleton that stands in place of the screen of the workflows while the screen chosen in the navigation is read
-// from the server. The item chosen is marked at once, and the screen shown is kept in place until the screen chosen
-// is read, or until it has been read for longer than the configured time, when the skeleton is put in its place,
-// so that a screen read at once replaces the screen shown with nothing drawn in between. The address of the screen
-// read is added to the history of the browser, and moving back or forward in the history reads its screen the same way.
+// The skeleton that stands in place of the screen of the workflows while the next screen is read from the server -
+// the screen of an item of the navigation, of a link or a row of the screen shown, or of a search of the screen shown.
+// An item of the navigation is marked at once, and the screen shown is kept in place until the next screen is read,
+// or until it has been read for longer than the configured time, when the skeleton is put in its place, so that
+// a screen read at once replaces the screen shown with nothing drawn in between. The address of the screen read
+// is added to the history of the browser, and moving back or forward in the history reads its screen the same way.
+// A form that posts an action is sent by the browser as a page of its own.
 
 (function() {
 
@@ -13,11 +15,24 @@
 var skeleton = {};
 
 skeleton.config = {
-    navigationSelector: '.workflows-navigation',
+    holderId: 'workflows-integrations',
     itemSelector: '.workflows-navigation-item',
     activeItemClass: 'workflows-navigation-item-active',
     screenId: 'workflows-screen',
     templateId: 'workflows-skeleton',
+
+    // The addresses whose screens are read in place of the screen shown
+    basePath: '/zato/workflows/',
+
+    // A row that opens an address, the elements of a row that a click on them leaves to themselves,
+    // and the links that act in the page instead of opening their address
+    rowSelector: '[data-href]',
+    rowAddressAttribute: 'data-href',
+    rowExemptSelector: 'a, button, input, label, select, textarea, [data-copy]',
+    linkExemptSelector: '[data-form], [data-copy], [data-confirm]',
+
+    // The method of a form whose screen is read in place of the screen shown
+    readMethod: 'get',
 
     // The attributes of an item naming its screen, and of a screen read naming the item it belongs to and its title
     routeAttribute: 'data-route',
@@ -187,24 +202,84 @@ skeleton.read = function(address, isAddedToHistory) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// A click on an item of the navigation reads its screen, while a click that opens the item elsewhere,
-// with a modifier key or with a button other than the main one, is left to the browser.
+// Whether an address is that of a screen of the workflows, other than a place in the screen shown.
+skeleton.isScreenAddress = function(url) {
+
+    var isOwn = url.origin === window.location.origin && url.pathname.indexOf(skeleton.config.basePath) === 0;
+    var isPlace = url.hash !== '' && url.pathname === window.location.pathname && url.search === window.location.search;
+
+    var out = isOwn && !isPlace;
+    return out;
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+// A click on a link or on a row of a screen reads its screen, an item of the navigation marked at once, while a click
+// that opens the address elsewhere, with a modifier key or with a button other than the main one, is left
+// to the browser, as is a link that acts in the page.
 skeleton.onClick = function(event) {
 
     var config = skeleton.config;
-    var item = event.target.closest(config.itemSelector);
-
-    if (item === null) {
-        return;
-    }
 
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
         return;
     }
 
+    var link = event.target.closest('a[href]');
+
+    if (link !== null) {
+
+        if (link.target !== '' || link.hasAttribute('download') || link.matches(config.linkExemptSelector)) {
+            return;
+        }
+
+        var url = new URL(link.href);
+
+        if (!skeleton.isScreenAddress(url)) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (link.matches(config.itemSelector)) {
+            skeleton.markItem(link.getAttribute(config.routeAttribute));
+        }
+
+        skeleton.read(url.href, true);
+        return;
+    }
+
+    var row = event.target.closest(config.rowSelector);
+
+    if (row === null || event.target.closest(config.rowExemptSelector) !== null) {
+        return;
+    }
+
+    skeleton.read(new URL(row.getAttribute(config.rowAddressAttribute), window.location.href).href, true);
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+// A search of a screen reads the screen of its address and of its fields, while a form that posts an action
+// is left to the browser.
+skeleton.onSubmit = function(event) {
+
+    var form = event.target;
+
+    if (form.method !== skeleton.config.readMethod) {
+        return;
+    }
+
+    var url = new URL(form.action);
+
+    if (!skeleton.isScreenAddress(url)) {
+        return;
+    }
+
     event.preventDefault();
-    skeleton.markItem(item.getAttribute(config.routeAttribute));
-    skeleton.read(item.href, true);
+
+    url.search = new URLSearchParams(new FormData(form, event.submitter)).toString();
+    skeleton.read(url.href, true);
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -217,9 +292,10 @@ skeleton.onHistory = function() {
 
 skeleton.init = function() {
 
-    var navigation = document.querySelector(skeleton.config.navigationSelector);
+    var holder = document.getElementById(skeleton.config.holderId);
 
-    navigation.addEventListener('click', skeleton.onClick);
+    holder.addEventListener('click', skeleton.onClick);
+    holder.addEventListener('submit', skeleton.onSubmit);
     window.addEventListener('popstate', skeleton.onHistory);
 };
 
