@@ -22,9 +22,6 @@ from traceback import format_exc
 # Bunch
 from zato.common.ext.bunch import bunchify
 
-# orjson
-from orjson import dumps
-
 # Zato
 from zato.common.ext.bunch import Bunch
 from zato.common import broker_message
@@ -34,6 +31,7 @@ from zato.common.broker_message import code_to_name, GENERIC as BROKER_MSG_GENER
 from zato.common.const import SECRETS
 from zato.common.dispatch import dispatcher
 from zato.common.facade import _service_name_to_topic, _service_sub_key_prefix, add_service_topic
+from zato.common.json_ import dumps_response
 from zato.common.json_internal import loads
 from zato.common.odb.api import PoolStore, SessionWrapper
 from zato.common.pubsub.outgoing import http_soap_outgoing_types
@@ -1943,7 +1941,7 @@ class ConfigManager(_ConfigManagerBase):
             zato_response_headers_container=msg.get('zato_response_headers_container'))
 
         if skip_response_elem:
-            response = dumps(response)
+            response = dumps_response(response)
             response = response.decode('utf8')
 
         # Invoke the callback, if any.

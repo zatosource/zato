@@ -26,9 +26,6 @@ from bson import ObjectId
 # dateutil
 from dateutil.parser import parse as dt_parse
 
-# orjson
-from orjson import dumps
-
 # SQLAlchemy
 from sqlalchemy.sql.schema import Table
 
@@ -38,6 +35,7 @@ from typing_utils import issubtype
 # Zato
 from zato.common.api import ZatoNotGiven
 from zato.common.exception import BackendInvocationError
+from zato.common.json_ import dumps_response
 from zato.common.marshal_.model import BaseModel
 from zato.common.typing_ import cast_, date_, datetime_, datetimez, extract_from_union, isotimestamp, is_union, optional, \
      type_
@@ -47,10 +45,11 @@ from zato.common.typing_ import cast_, date_, datetime_, datetimez, extract_from
 
 if 0:
     from dataclasses import Field
-    from zato.common.typing_ import any_, anydict, anylist, boolnone, dictnone, intnone, strset, tuplist
+    from zato.common.typing_ import any_, anydict, anylist, boolnone, callable_, dictnone, intnone, strset, tuplist
     from zato.server.base.parallel import ParallelServer
     from zato.server.service import Service
     boolnone = boolnone
+    callable_ = callable_
     tuplist = tuplist
     Field = Field
     ParallelServer = ParallelServer
@@ -290,8 +289,8 @@ class Model(BaseModel):
         # We do not know how to serialize it
         return value
 
-    def to_json(self, default=None, impl_extra=0):
-        return dumps(self, default=default or self._json_default_serializer, option=impl_extra)
+    def to_json(self, default:'callable_ | None'=None) -> 'bytes':
+        return dumps_response(self, default or self._json_default_serializer)
 
     def clone(self) -> 'any_':
         data = self.to_dict()

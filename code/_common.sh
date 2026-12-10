@@ -46,6 +46,7 @@ function pip_install() {
     # Delete packages no longer needed
     $uv_bin pip uninstall \
         imbox \
+        orjson \
         pycrypto \
         python-keyczar \
         2> /dev/null || true
