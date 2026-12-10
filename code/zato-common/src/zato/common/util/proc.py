@@ -173,9 +173,8 @@ def start_process(
             on_keyboard_interrupt()
         sys.exit(0)
 
-    finally:
-        # We can now return the exit code to our caller
-        return exit_code
+    # We can now return the exit code to our caller
+    return exit_code
 
 # ################################################################################################################################
 
