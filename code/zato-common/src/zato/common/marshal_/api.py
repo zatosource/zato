@@ -24,9 +24,6 @@ except ImportError:
 # BSON (MongoDB)
 from bson import ObjectId
 
-# orjson
-from orjson import dumps
-
 # SQLAlchemy
 from sqlalchemy.sql.schema import Table
 
@@ -36,6 +33,7 @@ from typing_utils import issubtype
 # Zato
 from zato.common.api import ZatoNotGiven
 from zato.common.exception import BackendInvocationError
+from zato.common.json_ import dumps_response
 from zato.common.marshal_.model import BaseModel
 from zato.common.typing_ import cast_, datetimez, extract_from_union, is_union, isotimestamp, optional, type_
 from zato.common.util.time_ import parse_datetime
@@ -509,8 +507,8 @@ class Model(BaseModel):
         # We do not know how to serialize it
         return value
 
-    def to_json(self, default=None, impl_extra=0):
-        return dumps(self, default=default or self._json_default_serializer, option=impl_extra)
+    def to_json(self, default:'callable_ | None'=None) -> 'bytes':
+        return dumps_response(self, default or self._json_default_serializer)
 
     def clone(self) -> 'any_':
         data = self.to_dict()

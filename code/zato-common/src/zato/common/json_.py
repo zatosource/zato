@@ -13,15 +13,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # import their own required library themselves.
 
 # stdlib
+from dataclasses import is_dataclass
 from datetime import date, timezone
 from decimal import Decimal
+from enum import Enum
 from json import dump, dumps as json_dumps, load, loads
+from uuid import UUID
 
 # BSON
 from bson import ObjectId
-
-# orjson
-from orjson import dumps as orjson_dumps, OPT_NON_STR_KEYS, OPT_PASSTHROUGH_DATETIME
 
 # Zato
 from zato.common.typing_ import datetime_, datetimez
@@ -53,8 +53,8 @@ loads = loads
 
 _utc = timezone.utc
 
-# Response bodies accept dict keys other than strings, and their dates go through the default handler
-Response_JSON_Options = OPT_NON_STR_KEYS | OPT_PASSTHROUGH_DATETIME
+# Response bodies are compact JSON, with no whitespace after separators
+_compact_separators = (',', ':')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -103,7 +103,27 @@ def dumps(data:'any_', indent:'intnone'=4) -> 'str':
 def dumps_response(data:'any_', default:'callable_'=_default_handler) -> 'bytes':
     """ Serializes the payload of a service response, including dataclass models, into compact UTF-8 JSON.
     """
-    out = orjson_dumps(data, default=default, option=Response_JSON_Options)
+
+    # Dataclass instances, UUIDs and enums are serialized directly, all the other values go to the default handler ..
+    def _response_handler(value:'any_') -> 'any_':
+
+        if is_dataclass(value) and not isinstance(value, type):
+            return value.__dict__
+
+        elif isinstance(value, UUID):
+            return str(value)
+
+        elif isinstance(value, Enum):
+            return value.value
+
+        else:
+            return default(value)
+
+    # .. serialize the payload with non-ASCII characters kept as they are ..
+    out = json_dumps(data, default=_response_handler, ensure_ascii=False, separators=_compact_separators)
+
+    # .. and encode it, because response bodies are bytes.
+    out = out.encode('utf8')
     return out
 
 # ################################################################################################################################

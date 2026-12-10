@@ -466,6 +466,7 @@ class EnvironmentManager:
         # Packages that will be uninstalled, e.g. no longer needed
         packages = [
             'imbox',
+            'orjson',
             'pycrypto',
             'python-keyczar',
         ]

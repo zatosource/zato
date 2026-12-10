@@ -7,11 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from json import loads
 from logging import getLogger
 from traceback import format_exc
-
-# orjson
-from orjson import loads
 
 # Zato
 from zato.common import DATA_FORMAT
