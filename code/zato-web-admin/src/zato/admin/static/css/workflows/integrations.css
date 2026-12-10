@@ -23,6 +23,12 @@ body > div:has(> #bd) {
     min-height: 0;
 }
 
+/* A screen whose drawing takes the whole window, and every screen of an instance, leaves out the header of the
+   Dashboard */
+body:has(.workflows-screen-focused, .workflows-screen-bare) #hd {
+    display: none;
+}
+
 #yui-main,
 #yui-main > .yui-b,
 .workflows-integrations {
