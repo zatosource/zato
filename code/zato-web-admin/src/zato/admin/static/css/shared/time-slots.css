@@ -55,17 +55,18 @@
     transition-delay: var(--time-slot-hover-delay);
 }
 
+/* The dot of a slot is centered on the rail, whatever the box sizing of the page */
 .time-slot::before {
     content: '';
     position: absolute;
     top: 50%;
-    left: -7px;
+    left: calc(var(--time-slot-rail-width) / 2);
     width: 8px;
     height: 8px;
     border: 2px solid color-mix(in srgb, var(--time-slot-accent) 40%, var(--time-slot-dot));
     border-radius: 50%;
     background: var(--time-slot-surface);
-    transform: translateY(-50%);
+    transform: translate(-50%, -50%);
     transition: border-color 0.15s, background 0.15s;
 }
 

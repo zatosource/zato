@@ -330,9 +330,9 @@ table.rate-limiting-form select:focus,
 .time-slot[data-disallowed="true"]::after {
     content: '';
     position: absolute;
-    left: -9px;
+    left: calc(var(--time-slot-rail-width) / 2);
     top: 50%;
-    transform: translateY(-50%);
+    transform: translate(-50%, -50%);
     width: 16px;
     height: 2px;
     background: #c0392b;
