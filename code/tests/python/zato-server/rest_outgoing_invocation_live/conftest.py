@@ -52,8 +52,10 @@ from live_config import Basic_Password, build_config_yaml, Client_Secret, Invoke
 
 if 0:
     from collections.abc import Iterator
+    from zato.common.ext.configobj_ import ConfigObj
     from zato.common.typing_ import any_, iobytes_, strstrdict
 
+    ConfigObj = ConfigObj
     iobytes_ = iobytes_
 
     endpointgen = Iterator[TestEndpoint]
@@ -199,9 +201,11 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     repo_location = os.path.join(server_directory, 'config', 'repo')
 
     config = get_config_object(repo_location, 'server.conf')
+    config = cast_('ConfigObj', config)
+
     config['main']['port'] = str(port)
     config['main']['bind'] = f'127.0.0.1:{port}'
-    update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
+    update_config_file(config, repo_location, 'server.conf')
 
     # .. the invocation service deploys from pickup during boot ..
     pickup_directory = os.path.join(server_directory, 'pickup', 'incoming', 'services')
@@ -251,6 +255,7 @@ def zato_server(endpoint:'TestEndpoint') -> 'any_':
     yield {
         'base_url': f'http://{host}:{port}',
         'server_directory': server_directory,
+        'database_env': _state.database_env,
     }
 
     _state.cleanup()
