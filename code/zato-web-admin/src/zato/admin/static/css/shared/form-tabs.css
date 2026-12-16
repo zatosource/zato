@@ -63,7 +63,7 @@
  * --form-tab-border-width    Bottom border thickness
  */
 
-/* Variables scoped to .data-popup so they never leak to the dashboard. */
+/* Variables scoped to .data-popup so they never spill to the dashboard. */
 .data-popup {
     --form-tab-bg: #052238;
     --form-tab-color: #ffffffb3;
@@ -131,22 +131,72 @@
     text-shadow: 0 0 8px var(--form-tab-glow);
 }
 
-/* Smaller toggle switch inside dialog forms. The off-state track
-   uses a darker shade so it stands out against the form background. */
-.data-popup {
-    --toggle-width: 32px;
-    --toggle-height: 16px;
-    --toggle-knob-size: 12px;
-    --toggle-knob-offset: 2px;
-    --toggle-travel: 16px;
-    --toggle-off-bg: #999;
-    --toggle-on-bg: #2d6392;
-}
-
-/* Read-only inputs in the routing tab when "Default" is active. */
-.data-popup input.routing-disabled {
+/* Read-only inputs in the routing tab when "Default" is active,
+   also inputs and selects disabled by a master toggle. */
+.data-popup input.routing-disabled,
+.data-popup select.routing-disabled {
     background-color: #e8e8e8;
     color: #888;
     cursor: not-allowed;
 }
 
+/* ------------------------------------------------------------ */
+/* Form data - section headers and label cells                   */
+/* ------------------------------------------------------------ */
+
+/* A group heading row inside a form-data table, e.g. "Unicode"
+   or "URL policy" in a tab holding several groups of fields. */
+.data-popup .form-data td.form-data-section {
+    padding-top: 12px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #d0d0d0;
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #052238;
+}
+
+/* The first group heading sits right under the tab strip,
+   only the later ones need the separation from fields above. */
+.data-popup .form-data tr:first-child td.form-data-section {
+    padding-top: 6px;
+}
+
+/* A group heading with a switch of its own, e.g. "SSL" with "Use SSL" - the
+   heading stands in the label column and the switch in the value column, where
+   the fields under it start, the two cells sharing the heading's rule. The switch
+   is written the way the fields are, not the way the heading is, and being a
+   checkbox it is taller than the heading's text, so it is what sets the row's
+   height - the heading's own padding stays. */
+.data-popup .form-data td.form-data-section.form-data-label {
+    vertical-align: middle;
+}
+
+.data-popup .form-data td.form-data-section .form-data-section-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.data-popup .form-data td.form-data-section .form-data-section-toggle input[type="checkbox"] {
+    margin: 0;
+}
+
+/* A label cell as wide as its longest label and no wider. */
+.data-popup .form-data td.form-data-label {
+    width: 1%;
+    white-space: nowrap;
+    padding-right: 14px;
+    vertical-align: middle;
+}
+
+/* The label of a textarea stands at its top line */
+.data-popup .form-data td.form-data-label.form-data-label-top {
+    padding-top: 7px;
+    vertical-align: top;
+}

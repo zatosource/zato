@@ -10,11 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 import time
 
-# redis
-from redis import Redis
-
 # Zato
-from zato.common.api import PubSub
+from zato.common.db_env.connection import PostgreSQL_Statement_Timeout_Ms
+from zato.common.test import pubsub_db
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -29,12 +27,8 @@ logger = logging.getLogger('zato.test.pubsub_sub_delete_mismatch')
 
 _settle_time = 0.5
 
-_test_redis_host = 'localhost'
-_test_redis_port = 6379
-_test_redis_db   = PubSub.Test_Redis_DB
-
-_Subs_Prefix       = 'zato:pubsub:subs:'
-_Topic_Subs_Prefix = 'zato:pubsub:topic_subs:'
+# The rows of a deleted subscription are removed by one statement of the worker, which the database cancels after this long.
+_removal_timeout = PostgreSQL_Statement_Timeout_Ms / 1000
 
 _security_name = 'test.mismatch.security.subscriber'
 
@@ -57,16 +51,10 @@ def _get_publisher() -> 'any_':
 
 # ################################################################################################################################
 
-def _get_redis() -> 'Redis':
-    redis = Redis(host=_test_redis_host, port=_test_redis_port, db=_test_redis_db, decode_responses=True)
-    return redis
-
-# ################################################################################################################################
-
 def _get_subscriptions(admin:'any_', sec_name:'str') -> 'anylist':
     """ Returns all subscriptions for a given security definition name.
     """
-    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {'cluster_id': 1})
+    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {})
 
     if isinstance(sub_list, list):
         items:'anylist' = sub_list
@@ -126,7 +114,6 @@ def _create_subscription(admin:'any_', topic_names:'list[str]') -> 'anydict':
     from zato.common.test.config_pubsub_sub_delete_mismatch import TestConfig
 
     response = admin.invoke('zato.pubsub.subscription.create', {
-        'cluster_id': 1,
         'topic_name_list': topic_names,
         'sec_base_id': TestConfig.subscriber_sec_base_id,
         'delivery_type': 'pull',
@@ -142,6 +129,18 @@ def _delete_subscription(admin:'any_', sub_id:'int') -> 'None':
     _ = admin.invoke('zato.pubsub.subscription.delete', {'id': sub_id})
 
 # ################################################################################################################################
+
+def _wait_until_unsubscribed(sub_key:'str') -> 'None':
+    """ Waits until the pub/sub database has no subscription rows of the given sub_key.
+    """
+    deadline = time.monotonic() + _removal_timeout
+
+    while topics := pubsub_db.get_subscribed_topics(sub_key):
+        assert time.monotonic() < deadline, \
+            f'Expected no subscriptions left {_removal_timeout}s after subscription delete, found {topics}'
+        time.sleep(_settle_time)
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 class TestSubscriptionDeleteMismatch:
@@ -153,12 +152,11 @@ class TestSubscriptionDeleteMismatch:
 
 # ################################################################################################################################
 
-    def test_01_delete_cleans_redis(self, zato_server:'any_') -> 'None':
+    def test_01_delete_cleans_subscription_state(self, zato_server:'any_') -> 'None':
         """ Delete a subscription whose security definition has name != username,
-        verify that Redis sets are cleaned up correctly.
+        verify that the pub/sub database state is cleaned up correctly.
         """
         admin = _get_admin()
-        redis = _get_redis()
 
         topic_name = 'mismatch.topic.delete'
 
@@ -166,28 +164,19 @@ class TestSubscriptionDeleteMismatch:
         sub_key = _get_sub_key_for_topics(admin, [topic_name])
         sub = _find_subscription_by_topics(admin, [topic_name])
 
-        # .. verify Redis sets exist before delete ..
-        subs_key = f'{_Subs_Prefix}{sub_key}'
-        topic_subs_key = f'{_Topic_Subs_Prefix}{topic_name}'
+        # .. verify the subscription state exists before delete ..
+        assert topic_name in pubsub_db.get_subscribed_topics(sub_key), \
+            'Expected the topic among the sub_key subscriptions before delete'
+        assert sub_key in pubsub_db.get_topic_subscribers(topic_name), \
+            'Expected sub_key among the topic subscribers before delete'
 
-        assert redis.sismember(subs_key, topic_name) == 1, \
-            'Expected sub_key to be member of subs set before delete'
-        assert redis.sismember(topic_subs_key, sub_key) == 1, \
-            'Expected sub_key to be member of topic_subs set before delete'
-
-        # .. delete the subscription ..
+        # .. delete the subscription, whose rows the worker removes in a greenlet of its own after the delete returns ..
         _delete_subscription(admin, sub['id'])
-        time.sleep(_settle_time)
+        _wait_until_unsubscribed(sub_key)
 
-        # .. verify Redis sets are cleaned ..
-        assert redis.sismember(subs_key, topic_name) == 0, \
-            'Expected topic removed from subs set after delete'
-        assert redis.sismember(topic_subs_key, sub_key) == 0, \
-            'Expected sub_key removed from topic_subs set after delete'
-
-        # .. verify the subs key has no remaining members.
-        assert redis.scard(subs_key) == 0, \
-            'Expected subs set to be empty after subscription delete'
+        # .. verify the subscription state is cleaned.
+        assert sub_key not in pubsub_db.get_topic_subscribers(topic_name), \
+            'Expected sub_key removed from the topic subscribers after delete'
 
 # ################################################################################################################################
 

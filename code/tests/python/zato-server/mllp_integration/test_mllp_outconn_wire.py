@@ -13,11 +13,18 @@ import time
 # Zato
 from zato.common.hl7.mllp.codec import FrameDecoder, frame_encode
 
+# Zato - test helpers
+from conftest import wait_for_port_open
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from conftest import BackendHandle
+    from zato.common.test.client import AdminClient
+    from zato.common.typing_ import strlist
+
+    AdminClient = AdminClient
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,7 +39,9 @@ _connection_type_channel = 'channel-hl7-mllp'
 _connection_type_outconn = 'outconn-hl7-mllp'
 _generic_service_name    = 'zato.generic.connection'
 
-_listener_bind_wait_seconds = 2
+# The channel that forwards to a dead port, and what the server logs for each message whose service on it raised
+_dead_channel_name   = 'test-mllp-wire-forward-dead'
+_dead_channel_record = f'Service callback error for message on channel `{_dead_channel_name}`'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,6 +51,7 @@ def _build_adt_a01(control_id:'str') -> 'bytes':
     """
     message = (
         f'MSH|^~\\&|TestSend|TestFac|ZatoRecv|ZatoFac|20260507120000||ADT^A01|{control_id}|P|2.5\r'
+        f'EVN|A01|20260507120000\r'
         f'PID|||12345^^^MRN||Doe^John||19800101|M\r'
         f'PV1||I|ICU^Room1'
     )
@@ -132,6 +142,10 @@ def _find_free_port() -> 'int':
 
 class TestMLLPOutconnWire:
     """ Wire-level tests for MLLP outbound connections running inside a live Zato server.
+
+    Inbound channels share one MLLP listener - the forward channel is the default route
+    and messages are sent to the shared internal port, known upfront through
+    the Zato_HL7_MLLP_Port environment variable.
     """
 
     outconn_id:'int' = 0
@@ -141,12 +155,16 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_01_create_outconn(self, zato_client:'object', backend_port:'int', mllp_backend:'BackendHandle') -> 'None':
+    def test_01_create_outconn(
+        self,
+        zato_client:'AdminClient',
+        backend_port:'int',
+        mllp_backend:'BackendHandle',
+        ) -> 'None':
         """ Creates an MLLP outconn pointing to the standalone backend.
         """
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-mllp-wire-outconn',
             type_=_connection_type_outconn,
             is_active=True,
@@ -164,12 +182,11 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_02_create_forward_channel(self, zato_client:'object', forward_channel_port:'int') -> 'None':
+    def test_02_create_forward_channel(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates an MLLP channel that forwards messages through the outconn.
         """
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-mllp-wire-forward',
             type_=_connection_type_channel,
             is_active=True,
@@ -177,22 +194,26 @@ class TestMLLPOutconnWire:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.forward',
-            address=f'127.0.0.1:{forward_channel_port}',
+            is_default=True,
             pool_size=1,
+
+            # The forward service needs the raw ER7 text to send it through the outconn
+            should_parse_on_input=False,
         )
 
         assert 'id' in response
         self.__class__.forward_channel_id = response['id']
 
-        time.sleep(_listener_bind_wait_seconds)
+        # Wait for the shared MLLP listener to bind its port
+        wait_for_port_open(mllp_port)
 
 # ################################################################################################################################
 
-    def test_03_forward_via_outconn_gets_aa(self, forward_channel_port:'int') -> 'None':
+    def test_03_forward_via_outconn_gets_aa(self, mllp_port:'int') -> 'None':
         """ Sends a message to the forward channel and verifies AA ACK (backend accepted it).
         """
         message_bytes = _build_adt_a01('FWD-001')
-        ack_bytes = _send_and_receive('127.0.0.1', forward_channel_port, message_bytes)
+        ack_bytes = _send_and_receive('127.0.0.1', mllp_port, message_bytes)
         segments = _parse_ack_segments(ack_bytes)
 
         msa_segment = _find_segment(segments, 'MSA|')
@@ -221,7 +242,7 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_05_delete_outconn_and_channel(self, zato_client:'object') -> 'None':
+    def test_05_delete_outconn_and_channel(self, zato_client:'AdminClient') -> 'None':
         """ Deletes the forward channel and the outconn, then verifies via get-list.
         """
 
@@ -242,7 +263,6 @@ class TestMLLPOutconnWire:
         # .. verify the channel is gone ..
         channel_data, _ = zato_client.get_list( # type: ignore[union-attr]
             f'{_generic_service_name}.get-list',
-            cluster_id=1,
             type_=_connection_type_channel,
         )
 
@@ -256,7 +276,6 @@ class TestMLLPOutconnWire:
         # .. verify the outconn is gone ..
         outconn_data, _ = zato_client.get_list( # type: ignore[union-attr]
             f'{_generic_service_name}.get-list',
-            cluster_id=1,
             type_=_connection_type_outconn,
         )
 
@@ -269,17 +288,22 @@ class TestMLLPOutconnWire:
 
 # ################################################################################################################################
 
-    def test_06_outconn_to_dead_port_returns_ae(self, zato_client:'object') -> 'None':
-        """ Creates an outconn pointing to a dead port and verifies AE ACK when the forward service tries to use it.
+    def test_06_outconn_to_dead_port_returns_ar(
+        self,
+        zato_client:'AdminClient',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
+        """ Creates an outconn pointing to a dead port and verifies an AR ACK when the forward service
+        tries to use it - the service failing on the dead port is a transient failure the sender may retry.
         """
+        expected_server_records.append(_dead_channel_record)
 
         dead_port = _find_free_port()
-        dead_channel_port = _find_free_port()
 
         # Create an outconn pointing to the dead port ..
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-mllp-wire-outconn',
             type_=_connection_type_outconn,
             is_active=True,
@@ -296,30 +320,36 @@ class TestMLLPOutconnWire:
         # .. create a forward channel that will use this dead outconn ..
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
-            name='test-mllp-wire-forward-dead',
+            name=_dead_channel_name,
             type_=_connection_type_channel,
             is_active=True,
             is_internal=False,
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.forward',
-            address=f'127.0.0.1:{dead_channel_port}',
+            is_default=True,
             pool_size=1,
+
+            # The forward service needs the raw ER7 text to send it through the outconn
+            should_parse_on_input=False,
+
+            # The test asserts the ERR segment contains error details
+            should_return_errors=True,
         )
 
         assert 'id' in response
         self.__class__.dead_channel_id = response['id']
 
-        time.sleep(_listener_bind_wait_seconds)
+        # The previous channel was deleted in test_05, so wait until the listener is up again
+        wait_for_port_open(mllp_port)
 
-        # .. send a message and expect AE ACK ..
+        # .. send a message and expect AR ACK ..
         message_bytes = _build_adt_a01('DEAD-001')
-        ack_bytes = _send_and_receive('127.0.0.1', dead_channel_port, message_bytes)
+        ack_bytes = _send_and_receive('127.0.0.1', mllp_port, message_bytes)
         segments = _parse_ack_segments(ack_bytes)
 
         msa_segment = _find_segment(segments, 'MSA|')
-        assert 'MSA|AE|DEAD-001' in msa_segment
+        assert 'MSA|AR|DEAD-001' in msa_segment
 
         err_segment = _find_segment(segments, 'ERR|')
         assert err_segment

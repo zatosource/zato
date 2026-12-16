@@ -16,6 +16,7 @@ from sqlalchemy import and_, func, select
 # Zato
 from zato.common.api import GENERIC, Groups, SEC_DEF_TYPE
 from zato.common.groups import Member
+from zato.common.json_internal import dumps, loads
 from zato.common.odb.model import GenericObject as ModelGenericObject
 from zato.common.odb.query.generic import GroupsWrapper
 
@@ -27,6 +28,7 @@ logger_groups = logging.getLogger('zato.groups.manager')
 if 0:
     from zato.common.typing_ import any_, anydict, anylist, intnone, list_, strlist
     from zato.server.base.parallel import ParallelServer
+    from zato.server.connection.http_soap.url_data import URLData
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,7 +44,6 @@ class GroupsManager:
     def __init__(self, server:'ParallelServer', session:'any_'=None) -> 'None':
         self.server = server
         self.session = session or self.server.odb.session
-        self.cluster_id = self.server.cluster_id
 
 # ################################################################################################################################
 
@@ -52,7 +53,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
             wrapper.type_ = Groups.Type.Group_Parent
             wrapper.subtype = group_type
 
@@ -80,7 +81,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
             wrapper.type_ = Groups.Type.Group_Parent
             wrapper.subtype = group_type
 
@@ -97,6 +98,36 @@ class GroupsManager:
 
 # ################################################################################################################################
 
+    def set_group_quota_tier(self, group_id:'int', tier_id:'intnone') -> 'None':
+        """ Sets or removes the quota tier reference of a group, preserving other opaque attributes.
+        """
+
+        logger_groups.info('GroupsManager.set_group_quota_tier: group_id=%s, tier_id=%s', group_id, tier_id)
+
+        # Work in a new SQL transaction ..
+        with closing(self.session()) as session:
+
+            # .. read the group row to preserve its other opaque attributes ..
+            row = session.query(ModelGenericObject).filter_by(id=group_id).one()
+
+            if row.opaque1:
+                opaque = loads(row.opaque1)
+            else:
+                opaque = {}
+
+            # .. set or remove the reference ..
+            if tier_id:
+                opaque['quota_tier'] = tier_id
+            else:
+                _ = opaque.pop('quota_tier', None)
+
+            # .. and commit the changes now.
+            row.opaque1 = dumps(opaque)
+            session.add(row)
+            session.commit()
+
+# ################################################################################################################################
+
     def delete_group(self, group_id:'int') -> 'None':
 
         logger_groups.info('GroupsManager.delete_group: group_id=%s', group_id)
@@ -105,7 +136,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
 
             # .. delete the group ..
             delete_group = wrapper.delete_by_id(group_id)
@@ -131,7 +162,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
             wrapper.type_ = Groups.Type.Group_Parent
             wrapper.subtype = group_type
 
@@ -146,7 +177,10 @@ class GroupsManager:
 
 # ################################################################################################################################
 
-    def get_member_list(self, group_type:'str', group_id:'intnone'=None) -> 'list_[Member]':
+    def get_member_list(self, group_type:'str', url_data:'URLData', group_id:'intnone'=None) -> 'list_[Member]':
+        """ Returns the members of the groups of a type, or of one group, with each member's definition
+        resolved through the security definitions of the given URLData.
+        """
 
         # Our reponse to produce
         out:'list_[Member]' = []
@@ -155,7 +189,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
 
             # .. get all the results ..
             results = wrapper.get_list(Groups.Type.Group_Member, group_type, parent_object_id=group_id)
@@ -169,10 +203,16 @@ class GroupsManager:
             sec_type, security_id, _ignored_sql_group_id = sec_info
             security_id = int(security_id)
 
+            # Bearer token members may be stored under their YAML type name - normalize it here
+            if sec_type == 'bearer_token':
+                sec_type = SEC_DEF_TYPE.OAUTH
+
             if sec_type == SEC_DEF_TYPE.BASIC_AUTH:
-                get_sec_func = self.server.config_manager.basic_auth_get_by_id
+                get_sec_func = url_data.basic_auth_get_by_id
             elif sec_type == SEC_DEF_TYPE.APIKEY:
-                get_sec_func = self.server.config_manager.apikey_get_by_id
+                get_sec_func = url_data.apikey_get_by_id
+            elif sec_type == SEC_DEF_TYPE.OAUTH:
+                get_sec_func = url_data.oauth_get_by_id
             else:
                 raise Exception(f'Unrecognized sec_type: {sec_type}')
 
@@ -207,10 +247,10 @@ class GroupsManager:
         # Work in a new SQL transaction ..
         with closing(self.session()) as session:
 
-            q = select([
+            q = select(
                 ModelGenericObjectTable.c.parent_object_id,
                 func.count(ModelGenericObjectTable.c.parent_object_id),
-                ]).\
+                ).\
                 where(and_(
                     ModelGenericObjectTable.c.type_ == Groups.Type.Group_Member,
                     ModelGenericObjectTable.c.subtype == group_type,
@@ -250,7 +290,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
 
             # .. do add the members to the group now ..
             insert = wrapper.create_many(
@@ -279,7 +319,7 @@ class GroupsManager:
         with closing(self.session()) as session:
 
             # .. build and object that will wrap access to the SQL database ..
-            wrapper = GroupsWrapper(session, self.cluster_id)
+            wrapper = GroupsWrapper(session)
 
             # .. delete members from the group now ..
             for member_id in member_id_list:

@@ -8,20 +8,26 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.cli.enmasse.importers.pubsub_topic import PubSubTopicImporter
-from zato.cli.enmasse.importers.pubsub_subscription import PubSubSubscriptionImporter
+from zato.cli.enmasse.importers.pubsub_subscription import get_push_batch_size, PubSubSubscriptionImporter
 from zato.cli.enmasse.importers.outgoing_rest import OutgoingRESTImporter
+from zato.common.api import PubSub
 from zato.common.odb.model import PubSubSubscriptionTopic
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,6 +39,12 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The number of messages per push request of the REST push subscription of the template
+_push_batch_size_template = 10
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class TestEnmassePubSubSubscriptionFromYAML(TestCase):
     """ Tests importing pubsub subscription definitions from YAML files using enmasse.
     """
@@ -40,7 +52,8 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
     def setUp(self) -> 'None':
 
         # Server path for database connection
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         # Create a temporary file using the existing template which already contains subscription definitions
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
@@ -66,7 +79,7 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -133,11 +146,33 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
         self.assertEqual(push_rest_sub.push_type, 'rest')
         self.assertIsNotNone(push_rest_sub.rest_push_endpoint_id)
 
+        # The REST push subscription sends the number of messages per request that its definition gives
+        self.assertEqual(push_rest_sub.push_batch_size, _push_batch_size_template)
+
         # Verify push service subscription
         self.assertIsNotNone(push_service_sub)
         self.assertEqual(push_service_sub.delivery_type, 'push')
         self.assertEqual(push_service_sub.push_type, 'service')
         self.assertEqual(push_service_sub.push_service_name, 'demo.echo')
+
+        # A definition without push_batch_size has the default one
+        self.assertEqual(push_service_sub.push_batch_size, PubSub.Delivery.Push_Batch_Size_Default)
+
+# ################################################################################################################################
+
+    def test_pubsub_subscription_push_batch_size_validation(self):
+        """ Test that a push_batch_size outside of the allowed range is rejected.
+        """
+        for value in (0, -1, PubSub.Delivery.Push_Batch_Size_Max + 1, '10', 2.5):
+            with self.assertRaises(Exception) as context:
+                _ = get_push_batch_size({'security': 'enmasse.basic_auth.2', 'push_batch_size': value})
+
+            self.assertIn('push_batch_size must be an integer from 1 to', str(context.exception))
+
+        # The limits themselves are accepted
+        self.assertEqual(get_push_batch_size({'push_batch_size': 1}), 1)
+        self.assertEqual(get_push_batch_size({'push_batch_size': PubSub.Delivery.Push_Batch_Size_Max}),
+            PubSub.Delivery.Push_Batch_Size_Max)
 
 # ################################################################################################################################
 
@@ -156,17 +191,21 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
 
         # Get topic IDs
         topic_id_list = []
+        topic_entries = []
         for topic_name in subscription_def['topic_list']:
             topic_id = self.pubsub_subscription_importer.get_topic_id_by_name(topic_name, self.session)
             topic_id_list.append(topic_id)
+            topic_entries.append({'topic_id': topic_id, 'is_pub_enabled': True, 'is_delivery_enabled': True})
 
         # Prepare subscription definition
         sub_def = {
             'sec_base_id': sec_base_id,
             'delivery_type': subscription_def['delivery_type'],
             'topic_id_list': topic_id_list,
+            'topic_entries': topic_entries,
             'is_active': subscription_def.get('is_active', True),
             'max_retry_time': subscription_def.get('max_retry_time', '365d'),
+            'push_batch_size': get_push_batch_size(subscription_def),
             'name': subscription_def['security']
         }
 
@@ -183,7 +222,9 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
             'delivery_type': 'push',  # Changed delivery type
             'push_type': 'service',
             'push_service_name': 'demo.updated-service',
+            'push_batch_size': _push_batch_size_template,  # Changed push_batch_size
             'topic_id_list': topic_id_list,
+            'topic_entries': topic_entries,
             'is_delivery_active': False  # Changed is_delivery_active
         }
 
@@ -195,6 +236,7 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
         self.assertEqual(updated_instance.delivery_type, 'push')
         self.assertEqual(updated_instance.push_type, 'service')
         self.assertEqual(updated_instance.push_service_name, 'demo.updated-service')
+        self.assertEqual(updated_instance.push_batch_size, _push_batch_size_template)
         self.assertFalse(updated_instance.is_delivery_active)
 
         # Make sure sub_key was preserved
@@ -305,10 +347,6 @@ class TestEnmassePubSubSubscriptionFromYAML(TestCase):
         all_subs = subscription_created + subscription_updated
         for sub in all_subs:
             self.assertTrue(sub.is_delivery_active)
-
-        # Verify cluster_id is set correctly
-        for sub in all_subs:
-            self.assertEqual(sub.cluster_id, self.importer.cluster_id)
 
         # Verify each subscription has a unique sub_key
         sub_keys = [sub.sub_key for sub in all_subs]

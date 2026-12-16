@@ -7,24 +7,61 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import os
 import time
+
+# Playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+# Zato
+from zato.common.crypto.api import CryptoManager
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from playwright.sync_api import Page
-    from zato.common.typing_ import any_, anylist, strlist
+    from playwright.sync_api import ConsoleMessage, Page, Response
+    from zato.common.typing_ import any_, anytuple, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-_Basic_Auth_Page_Url = '/zato/security/basic-auth/?cluster=1'
-_Topic_Page_Url = '/zato/pubsub/topic/?cluster=1'
-_Permission_Page_Url = '/zato/pubsub/permission/?cluster=1'
-_Subscription_Page_Url = '/zato/pubsub/subscription/?cluster=1'
-_Outgoing_REST_Page_Url = '/zato/http-soap/?cluster=1&connection=outgoing&transport=plain_http'
+_Basic_Auth_Page_Url = '/zato/security/basic-auth/'
+_Topic_Page_Url = '/zato/pubsub/topic/'
+_Permission_Page_Url = '/zato/pubsub/permission/'
+_Subscription_Page_Url = '/zato/pubsub/subscription/'
+_Outgoing_REST_Page_Url = '/zato/http-soap/?connection=outgoing&transport=plain_http'
+_Channel_REST_Page_Url = '/zato/http-soap/?connection=channel&transport=plain_http'
+_Outgoing_AMQP_Page_Url = '/zato/outgoing/amqp/'
+_Channel_AMQP_Page_Url = '/zato/channel/amqp/'
+
+_Subscription_Create_Link_Text       = 'Create a new pub/sub subscription'
+_Subscription_Create_Subscriber      = '#pubsub-subscription-create-subscriber'
+_Subscription_Create_Services        = _Subscription_Create_Subscriber + ' .pubsub-subscription-create-services'
+_Subscription_Create_Search          = '#pubsub-subscription-create-search'
+_Subscription_Create_Cards           = '#pubsub-subscription-create-cards'
+_Subscription_Create_Pane            = '#pubsub-subscription-create-pane'
+_Subscription_Create_Toggles         = '#pubsub-subscription-create-topics'
+_Subscription_Create_Submit          = '#pubsub-subscription-create-submit'
+_Subscription_Create_Layout_Toggles  = 'toggles'
+
+_Subscriber_Kind_Service = 'service'
+
+_Delivery_Pull = 'pull'
+_Delivery_Push = 'push'
+
+_Dropdown_Menu        = '.zato-dropdown-menu'
+_Dropdown_Menu_Filter = _Dropdown_Menu + ' .dashboard-select-filter'
+
+# How long a request of the dialog creating a subscription may take, in milliseconds
+_Subscription_Create_Timeout = 15000
+
+# How long the menu of services is given to render its rows, in milliseconds
+_Dropdown_Menu_Render_Wait = 300
+
+# How long a deleted row may take to leave the table - the delete request and the 200 ms fade-out of the row,
+# in milliseconds
+Row_Removed_Timeout = 1000
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -42,7 +79,7 @@ def navigate_to_page(page:'Page', base_url:'str', url_path:'str') -> 'None':
     _ = page.goto(f'{base_url}{url_path}')
 
     # .. and wait for the table to appear.
-    page.wait_for_selector('#data-table', state='visible')
+    _ = page.wait_for_selector('#data-table', state='visible')
 
 # ################################################################################################################################
 
@@ -54,7 +91,7 @@ def open_create_dialog(page:'Page') -> 'None':
     page.click('#markup .page_prompt a')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
 # ################################################################################################################################
 
@@ -66,19 +103,51 @@ def open_create_dialog_via_js(page:'Page', namespace:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.create()')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
 # ################################################################################################################################
 
 def submit_create_form(page:'Page', timeout:'int'=10000) -> 'None':
     """ Clicks submit on the create form and waits for the dialog to close.
+    If the dialog does not close in time, any alert messages the page showed are included in the error,
+    which makes client-side validation failures diagnosable instead of a bare timeout.
     """
 
-    # Click submit ..
-    page.click('#create-div input[type="submit"]')
+    # Alert messages the page may show, e.g. client-side validation errors that block the submission
+    alert_messages: 'list' = []
 
-    # .. and wait for the dialog to close.
-    page.wait_for_selector('#create-div', state='hidden', timeout=timeout)
+    def handle_dialog(dialog:'any_') -> 'None':
+        alert_messages.append(dialog.message)
+        dialog.accept()
+
+    # Capture alerts for as long as the form is being submitted ..
+    page.on('dialog', handle_dialog)
+
+    try:
+        # .. click submit ..
+        page.click('#create-div input[type="submit"]')
+
+        # .. and wait for the dialog to close.
+        _ = page.wait_for_selector('#create-div', state='hidden', timeout=timeout)
+
+    except PlaywrightTimeoutError as e:
+        raise Exception(f'Create dialog did not close within {timeout} ms, alert messages: {alert_messages}') from e
+
+    finally:
+        page.remove_listener('dialog', handle_dialog)
+
+# ################################################################################################################################
+
+def wait_for_row_removed(page:'Page', item_id:'str') -> 'None':
+    """ Waits until the row of a deleted item leaves the data table, which the page does once the server confirmed
+    the deletion, and fails if the row is still there after the request and the fade-out of the row.
+    """
+    selector = f'#data-table td.item_id_{item_id}, #tr_{item_id}'
+
+    try:
+        _ = page.wait_for_selector(selector, state='detached', timeout=Row_Removed_Timeout)
+    except PlaywrightTimeoutError as e:
+        raise Exception(f'The row of item {item_id} is still in the table {Row_Removed_Timeout} ms after its deletion') from e
 
 # ################################################################################################################################
 
@@ -90,7 +159,7 @@ def close_dialog_via_jquery(page:'Page', dialog_id:'str'='create-div') -> 'None'
     page.evaluate(f'$("#{dialog_id}").dialog("close")')
 
     # .. and wait for it to be hidden.
-    page.wait_for_function(f'!document.querySelector("#{dialog_id}").offsetParent')
+    _ = page.wait_for_function(f'!document.querySelector("#{dialog_id}").offsetParent')
 
 # ################################################################################################################################
 
@@ -98,31 +167,206 @@ def wait_for_sec_def_dropdown(page:'Page') -> 'None':
     """ Waits for the security definitions AJAX dropdown to be populated.
     """
 
-    page.wait_for_function(
+    _ = page.wait_for_function(
         'document.querySelector("#id_sec_base_id") && document.querySelector("#id_sec_base_id").options.length > 1',
         timeout=10000
     )
 
 # ################################################################################################################################
+# ################################################################################################################################
+#
+# The dialog creating a pub/sub subscription
+#
+# ################################################################################################################################
+# ################################################################################################################################
 
-def select_sec_def_and_wait_for_topics(page:'Page', sec_name:'str') -> 'None':
-    """ Selects a security definition in the create dialog and waits for topic checkboxes to appear.
+def subscription_create_field_selector(state_key:'str') -> 'str':
+    """ Returns the selector of the select bound to one key of the subscription create form, e.g. kind, client, delivery or endpoint.
+    """
+    out = f'{_Subscription_Create_Subscriber} select[data-key="{state_key}"]'
+    return out
+
+# ################################################################################################################################
+
+def open_subscription_create_dialog(page:'Page', base_url:'str') -> 'None':
+    """ Opens the subscriptions page and the dialog creating a subscription.
     """
 
-    # Wait for the security definitions dropdown to be populated ..
-    wait_for_sec_def_dropdown(page)
+    # Go to the subscriptions page ..
+    navigate_to_page(page, base_url, _Subscription_Page_Url)
 
-    # .. select the security definition ..
-    page.select_option('#id_sec_base_id', label=sec_name)
+    # .. open the dialog ..
+    page.click(f'#markup .page_prompt a:text-is("{_Subscription_Create_Link_Text}")')
+    _ = page.wait_for_selector('#create-div', state='visible', timeout=_Subscription_Create_Timeout)
 
-    # .. trigger the change event so topics load ..
-    page.evaluate('$("#id_sec_base_id").trigger("change")')
+    # .. and wait for the form to be built from the data it loads.
+    kind_selector = subscription_create_field_selector('kind')
+    _ = page.wait_for_selector(kind_selector, state='visible', timeout=_Subscription_Create_Timeout)
 
-    # .. wait for topic checkboxes to appear.
-    page.wait_for_function(
-        'document.querySelectorAll("#multi-select-div input[name=\\"topic_name\\"]").length > 0',
-        timeout=15000
-    )
+# ################################################################################################################################
+
+def choose_subscriber_kind(page:'Page', kind:'str') -> 'None':
+    """ Chooses whether the subscriber is an API client or a service.
+    """
+    kind_selector = subscription_create_field_selector('kind')
+    _ = page.select_option(kind_selector, value=kind)
+
+    if kind == _Subscriber_Kind_Service:
+        field_selector = _Subscription_Create_Services
+    else:
+        field_selector = subscription_create_field_selector('client')
+
+    _ = page.wait_for_selector(field_selector, state='visible', timeout=_Subscription_Create_Timeout)
+
+# ################################################################################################################################
+
+def select_subscription_create_option(page:'Page', state_key:'str', label:'str') -> 'None':
+    """ Selects an option by its label in one of the selects of the subscriber row.
+    """
+    field_selector = subscription_create_field_selector(state_key)
+    _ = page.select_option(field_selector, label=label)
+
+# ################################################################################################################################
+
+def _open_subscription_services_menu(page:'Page') -> 'None':
+    page.click(_Subscription_Create_Services)
+    _ = page.wait_for_selector(_Dropdown_Menu, state='visible', timeout=_Subscription_Create_Timeout)
+
+# ################################################################################################################################
+
+def _close_subscription_services_menu(page:'Page') -> 'None':
+    page.click(_Subscription_Create_Services)
+    _ = page.wait_for_selector(_Dropdown_Menu, state='detached', timeout=_Subscription_Create_Timeout)
+
+# ################################################################################################################################
+
+def _filter_subscription_services_menu(page:'Page', service_name:'str') -> 'None':
+    """ Narrows the menu of services down to the name, if the menu is long enough to have a filter box.
+    """
+    filter_input = page.query_selector(_Dropdown_Menu_Filter)
+
+    if filter_input:
+        filter_input.fill(service_name)
+
+    page.wait_for_timeout(_Dropdown_Menu_Render_Wait)
+
+# ################################################################################################################################
+
+def _subscription_service_item_selector(service_name:'str') -> 'str':
+    out = f'{_Dropdown_Menu} .zato-dropdown-item[data-value="{service_name}"]'
+    return out
+
+# ################################################################################################################################
+
+def pick_subscription_services(page:'Page', service_names:'strlist') -> 'None':
+    """ Picks each of the services in the multi-select of services, each to receive a subscription of its own.
+    """
+    _open_subscription_services_menu(page)
+
+    for service_name in service_names:
+        _filter_subscription_services_menu(page, service_name)
+        page.click(_subscription_service_item_selector(service_name))
+
+    _close_subscription_services_menu(page)
+
+# ################################################################################################################################
+
+def is_subscription_service_offered(page:'Page', service_name:'str') -> 'bool':
+    """ Tells whether the multi-select of services offers the service.
+    """
+    _open_subscription_services_menu(page)
+    _filter_subscription_services_menu(page, service_name)
+
+    item = page.query_selector(_subscription_service_item_selector(service_name))
+
+    _close_subscription_services_menu(page)
+
+    out = item is not None
+    return out
+
+# ################################################################################################################################
+
+def get_subscription_topics_area(page:'Page') -> 'str':
+    """ Returns the selector of the part of the form that shows the topics, which depends on how many topics there are.
+    """
+    layout = page.get_attribute('#create-form', 'data-layout')
+
+    if layout == _Subscription_Create_Layout_Toggles:
+        out = _Subscription_Create_Toggles
+    else:
+        out = _Subscription_Create_Cards
+
+    return out
+
+# ################################################################################################################################
+
+def get_subscription_topic_selectors(page:'Page', topic_name:'str') -> 'anytuple':
+    """ Returns the selectors of a topic and of the same topic picked, searching for it if the topics are shown in cards.
+    """
+    layout = page.get_attribute('#create-form', 'data-layout')
+
+    if layout == _Subscription_Create_Layout_Toggles:
+        topic_selector = f'{_Subscription_Create_Toggles} [data-topic="{topic_name}"]'
+        on_selector = topic_selector + '.mcp-masking-card-on'
+    else:
+        page.fill(_Subscription_Create_Search, topic_name)
+        topic_selector = f'{_Subscription_Create_Pane} .mcp-masking-pane-field[data-topic="{topic_name}"]'
+        on_selector = topic_selector + ' .mcp-masking-switch-on'
+
+    _ = page.wait_for_selector(topic_selector, state='visible', timeout=_Subscription_Create_Timeout)
+
+    out = topic_selector, on_selector
+    return out
+
+# ################################################################################################################################
+
+def pick_subscription_topic(page:'Page', topic_name:'str') -> 'None':
+    """ Picks the topic, unless the form picked it already as the only one the subscriber sees.
+    """
+    topic_selector, on_selector = get_subscription_topic_selectors(page, topic_name)
+
+    if page.query_selector(on_selector) is None:
+        page.click(topic_selector)
+
+    _ = page.wait_for_selector(on_selector, state='attached', timeout=_Subscription_Create_Timeout)
+
+# ################################################################################################################################
+
+def unpick_subscription_topic(page:'Page', topic_name:'str') -> 'None':
+    """ Lets go of the topic if it is picked.
+    """
+    topic_selector, on_selector = get_subscription_topic_selectors(page, topic_name)
+
+    if page.query_selector(on_selector) is not None:
+        page.click(topic_selector)
+
+    _ = page.wait_for_selector(on_selector, state='detached', timeout=_Subscription_Create_Timeout)
+
+# ################################################################################################################################
+
+def submit_subscription_create_dialog(page:'Page') -> 'None':
+    """ Submits the dialog creating a subscription and waits for it to close.
+    """
+    page.click(_Subscription_Create_Submit)
+
+    try:
+        _ = page.wait_for_selector('#create-div', state='hidden', timeout=_Subscription_Create_Timeout)
+
+    except PlaywrightTimeoutError as e:
+        attention_html = page.eval_on_selector_all(
+            '#create-div .zato-validator-attention', 'elements => elements.map(element => element.outerHTML.slice(0, 200))')
+        raise Exception(f'Create dialog did not close, the parts pointed to as missing: {attention_html}') from e
+
+# ################################################################################################################################
+
+def create_service_subscription(page:'Page', base_url:'str', service_names:'strlist', topic_name:'str') -> 'None':
+    """ Creates a subscription to the topic for each of the services through the dialog, without reloading the page.
+    """
+    open_subscription_create_dialog(page, base_url)
+    choose_subscriber_kind(page, _Subscriber_Kind_Service)
+    pick_subscription_services(page, service_names)
+    pick_subscription_topic(page, topic_name)
+    submit_subscription_create_dialog(page)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -140,7 +384,7 @@ def open_edit_dialog(page:'Page', namespace:'str', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.edit("{item_id}")')
 
     # .. and wait for the dialog to appear.
-    page.wait_for_selector('#edit-div', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#edit-div', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -152,7 +396,7 @@ def submit_edit_form(page:'Page', timeout:'int'=10000) -> 'None':
     page.click('#edit-div input[type="submit"]')
 
     # .. and wait for the dialog to close.
-    page.wait_for_selector('#edit-div', state='hidden', timeout=timeout)
+    _ = page.wait_for_selector('#edit-div', state='hidden', timeout=timeout)
 
 # ################################################################################################################################
 
@@ -164,7 +408,7 @@ def trigger_delete(page:'Page', namespace:'str', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.{namespace}.delete_("{item_id}")')
 
     # .. and wait for the confirmation dialog.
-    page.wait_for_selector('#popup_container', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -191,7 +435,7 @@ def get_item_id(page:'Page', name:'str') -> 'str':
     """
 
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    row = page.query_selector(row_selector)
+    row = cast_('any_', page.query_selector(row_selector))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -242,7 +486,7 @@ def collect_console_errors(page:'Page', callback_list:'list') -> 'None':
     """ Registers a console event handler that appends error messages to the list.
     """
 
-    def _on_console(msg:'object') -> 'None':
+    def _on_console(msg:'ConsoleMessage') -> 'None':
         if msg.type == 'error':
             callback_list.append(msg.text)
 
@@ -254,7 +498,7 @@ def filter_console_noise(errors:'list', noise_patterns:'list') -> 'list':
     """ Filters a list of error strings, removing those matching known noise patterns.
     """
 
-    out = [] # type: list
+    out: 'list' = []
 
     for error_text in errors:
         is_noise = False
@@ -275,7 +519,7 @@ def collect_http_errors(page:'Page', callback_list:'list') -> 'None':
     """ Registers a response handler that appends HTTP 500+ errors to the list.
     """
 
-    def _on_response(response:'object') -> 'None':
+    def _on_response(response:'Response') -> 'None':
         if response.status >= 500:
             callback_list.append(f'{response.status} {response.url}')
 
@@ -288,7 +532,7 @@ def setup_alert_handler(page:'Page') -> 'list':
     Returns the list that messages will be appended to.
     """
 
-    alert_messages = [] # type: list
+    alert_messages: 'list' = []
 
     def handle_dialog(dialog:'any_') -> 'None':
         alert_messages.append(dialog.message)
@@ -314,7 +558,7 @@ def open_publish_overlay(page:'Page', item_id:'str') -> 'None':
     page.evaluate(f'$.fn.zato.pubsub.topic.publishMessage("{item_id}")')
 
     # .. and wait for it to become visible.
-    page.wait_for_selector('#invoker-modal-overlay:not(.hidden)', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#invoker-modal-overlay:not(.hidden)', state='visible', timeout=5000)
 
 # ################################################################################################################################
 
@@ -322,15 +566,14 @@ def publish_via_overlay(page:'Page', payload:'str') -> 'None':
     """ Types a payload into the request pane and clicks Publish, then waits for the response.
     """
 
-    # Set the request pane content ..
-    escaped = payload.replace('\\', '\\\\').replace("'", "\\'").replace('\n', '\\n')
-    page.evaluate(f"$.fn.zato.invoker._request_pane.setValue('{escaped}')")
+    # Set the request pane content, the payload being an argument of the script so that it reaches the pane unchanged ..
+    page.evaluate('payload => $.fn.zato.invoker._request_pane.setValue(payload)', payload)
 
     # .. click the Publish button ..
     page.click('#invoker-modal-invoke-button')
 
     # .. wait for the status line to show a result (not "Invoking...").
-    page.wait_for_function(
+    _ = page.wait_for_function(
         '''() => {
             let status = document.querySelector("#invoker-modal-status");
             if (!status) return false;
@@ -348,12 +591,13 @@ def publish_via_overlay(page:'Page', payload:'str') -> 'None':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def create_basic_auth(page:'Page', base_url:'str', name_prefix:'str', suffix:'str') -> 'str':
-    """ Creates a Basic Auth security definition via the UI and returns its name.
+def create_basic_auth(page:'Page', base_url:'str', name_prefix:'str', suffix:'str') -> 'dict':
+    """ Creates a Basic Auth security definition via the UI and returns a dict with name, username, and password.
     """
 
     name = name_prefix + 'auth.' + suffix
-    password = 'password.' + os.urandom(8).hex()
+    username = 'user.' + name
+    password = 'password.' + CryptoManager.generate_hex_string()
 
     # Navigate to the Basic Auth page ..
     navigate_to_page(page, base_url, _Basic_Auth_Page_Url)
@@ -363,7 +607,7 @@ def create_basic_auth(page:'Page', base_url:'str', name_prefix:'str', suffix:'st
 
     # .. fill in the form fields ..
     page.fill('#id_name', name)
-    page.fill('#id_username', 'user.' + name)
+    page.fill('#id_username', username)
     page.fill('#id_realm', 'API')
     page.fill('#id_password', password)
 
@@ -372,9 +616,15 @@ def create_basic_auth(page:'Page', base_url:'str', name_prefix:'str', suffix:'st
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
-    return name
+    out = {
+        'name': name,
+        'username': username,
+        'password': password,
+    }
+
+    return out
 
 # ################################################################################################################################
 
@@ -400,10 +650,10 @@ def create_topic(page:'Page', base_url:'str', name_prefix:'str', suffix:'str', d
 
     # .. wait for the row to appear ..
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
     # .. extract the item_id.
-    row = page.query_selector(row_selector)
+    row = cast_('any_', page.query_selector(row_selector))
     id_cell = row.query_selector('td[class*="item_id_"]')
     item_id = id_cell.inner_text().strip()
 
@@ -438,14 +688,14 @@ def create_permission(
     wait_for_sec_def_dropdown(page)
 
     # .. select the security definition by its visible text ..
-    page.select_option('#id_sec_base_id', label=sec_name)
+    _ = page.select_option('#id_sec_base_id', label=sec_name)
 
     # .. set the access type ..
-    page.select_option('#id_access_type', value=access_type)
+    _ = page.select_option('#id_access_type', value=access_type)
     time.sleep(0.3)
 
     # .. set the pattern type ..
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value=pattern_type)
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value=pattern_type)
 
     # .. fill in the pattern value ..
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', pattern_value)
@@ -455,7 +705,7 @@ def create_permission(
 
     # .. find the row and extract the item_id.
     row_selector = f'#data-table tbody tr:has(td:has(a:text-is("{sec_name}")))'
-    row = page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    row = cast_('any_', page.wait_for_selector(row_selector, state='visible', timeout=5000))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -492,7 +742,7 @@ def create_outgoing_rest(page:'Page', base_url:'str', name_prefix:'str', suffix:
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=10000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
 
     return name
 
@@ -504,7 +754,8 @@ def create_all_subscription_prerequisites(page:'Page', base_url:'str', name_pref
     """
 
     # Create the security definition ..
-    sec_name = create_basic_auth(page, base_url, name_prefix, suffix)
+    sec_info = create_basic_auth(page, base_url, name_prefix, suffix)
+    sec_name = sec_info['name']
 
     # .. create the topic ..
     topic_info = create_topic(page, base_url, name_prefix + 'topic.', suffix)
@@ -542,20 +793,20 @@ def create_permission_with_two_patterns(
     wait_for_sec_def_dropdown(page)
 
     # .. select the security definition ..
-    page.select_option('#id_sec_base_id', label=sec_name)
+    _ = page.select_option('#id_sec_base_id', label=sec_name)
 
     # .. set the access type to publisher-subscriber ..
-    page.select_option('#id_access_type', value='publisher-subscriber')
+    _ = page.select_option('#id_access_type', value='publisher-subscriber')
     time.sleep(0.3)
 
     # .. first row = pub pattern ..
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='pub')
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='pub')
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', pub_pattern)
 
     # .. add second row = sub pattern ..
     page.click('#create-patterns-container .pattern-row:first-child .pattern-add-button')
     time.sleep(0.2)
-    page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='sub')
+    _ = page.select_option('#create-patterns-container .pattern-row:first-child .pattern-type-select', value='sub')
     page.fill('#create-patterns-container .pattern-row:first-child .pattern-input', sub_pattern)
 
     # .. submit ..
@@ -563,7 +814,7 @@ def create_permission_with_two_patterns(
 
     # .. get the item_id.
     row_selector = f'#data-table tbody tr:has(td:has(a:text-is("{sec_name}")))'
-    row = page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    row = cast_('any_', page.wait_for_selector(row_selector, state='visible', timeout=5000))
     id_cell = row.query_selector('td[class*="item_id_"]')
 
     out = id_cell.inner_text().strip()
@@ -571,27 +822,246 @@ def create_permission_with_two_patterns(
 
 # ################################################################################################################################
 
-def create_pull_subscription(page:'Page', base_url:'str', sec_name:'str', topic_name:'str') -> 'None':
-    """ Creates a pull subscription via the UI.
+def set_select_value(page:'Page', selector:'str', value:'str') -> 'None':
+    """ Sets a select's value via JS - needed because Chosen.js hides the underlying select element.
+    """
+    page.evaluate(f'$("{selector}").val("{value}").trigger("chosen:updated").trigger("change")')
+
+# ################################################################################################################################
+
+def reveal_more_options(page:'Page', dialog_id:'str', probe_selector:'str') -> 'None':
+    """ Makes sure the collapsed "more options" rows of an AMQP dialog are visible, clicking their toggler if needed.
     """
 
-    # Navigate to the subscriptions page ..
-    navigate_to_page(page, base_url, _Subscription_Page_Url)
+    probe = cast_('any_', page.query_selector(probe_selector))
+
+    # The rows may have been toggled by a previous dialog interaction, only click when they are hidden.
+    if not probe.is_visible():
+        page.click(f'#{dialog_id} a[href*="more-options-block"]')
+        _ = page.wait_for_selector(probe_selector, state='visible', timeout=5000)
+
+# ################################################################################################################################
+
+def create_outgoing_amqp(
+    page:'Page',
+    base_url:'str',
+    name:'str',
+    address:'str',
+    username:'str',
+    password:'str',
+    *,
+    is_active:'bool' = True,
+    ) -> 'str':
+    """ Creates an outgoing AMQP connection via the UI and returns its item_id.
+    """
+
+    # Navigate to the outgoing AMQP page ..
+    navigate_to_page(page, base_url, _Outgoing_AMQP_Page_Url)
 
     # .. open the create dialog ..
-    open_create_dialog_via_js(page, 'subscription')
+    open_create_dialog(page)
 
-    # .. select the sec def and wait for topics ..
-    select_sec_def_and_wait_for_topics(page, sec_name)
+    # .. fill in the form fields ..
+    page.fill('#id_name', name)
+    page.fill('#id_address', address)
+    page.fill('#id_username', username)
+    page.fill('#id_password', password)
 
-    # .. check the topic checkbox ..
-    page.click(f'#multi-select-div input[name="topic_name"][value="{topic_name}"]')
+    # .. the form opens with the Active box ticked among the collapsed options,
+    # so it is revealed and unticked only when the connection is to be inactive ..
+    if not is_active:
+        reveal_more_options(page, 'create-div', '#id_is_active')
+        page.uncheck('#id_is_active')
 
-    # .. set delivery type to pull ..
-    page.select_option('#id_delivery_type', value='pull')
-
-    # .. submit the form.
+    # .. submit and wait for the dialog to close ..
     submit_create_form(page)
+
+    # .. wait for the row to appear ..
+    row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
+
+    # .. and extract the item_id.
+    out = get_item_id(page, name)
+    return out
+
+# ################################################################################################################################
+
+def create_amqp_channel(
+    page:'Page',
+    base_url:'str',
+    name:'str',
+    address:'str',
+    username:'str',
+    password:'str',
+    queue:'str',
+    service_name:'str',
+    *,
+    is_active:'bool' = True,
+    ) -> 'str':
+    """ Creates an AMQP channel via the UI and returns its item_id.
+    """
+
+    # Navigate to the AMQP channels page ..
+    navigate_to_page(page, base_url, _Channel_AMQP_Page_Url)
+
+    # .. open the create dialog ..
+    open_create_dialog(page)
+
+    # .. fill in the form fields ..
+    page.fill('#id_name', name)
+    page.fill('#id_address', address)
+    page.fill('#id_username', username)
+    page.fill('#id_password', password)
+    page.fill('#id_queue', queue)
+
+    # .. pick the service the channel will invoke ..
+    set_select_value(page, '#id_service', service_name)
+
+    # .. the form opens with the Active box ticked among the collapsed options,
+    # so it is revealed and unticked only when the channel is to be inactive ..
+    if not is_active:
+        reveal_more_options(page, 'create-div', '#id_is_active')
+        page.uncheck('#id_is_active')
+
+    # .. submit and wait for the dialog to close ..
+    submit_create_form(page)
+
+    # .. wait for the row to appear ..
+    row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
+
+    # .. and extract the item_id.
+    out = get_item_id(page, name)
+    return out
+
+# ################################################################################################################################
+
+def create_rest_channel(page:'Page', base_url:'str', name:'str', service_name:'str', url_path:'str') -> 'None':
+    """ Creates a REST channel via the UI, pointing at the given service.
+    """
+
+    # Zato
+    from zato.common.api import ZATO_NONE
+
+    # Navigate to the REST channels page ..
+    navigate_to_page(page, base_url, _Channel_REST_Page_Url)
+
+    # .. open the create dialog ..
+    open_create_dialog(page)
+
+    # .. fill in the form fields ..
+    page.fill('#id_name', name)
+    page.fill('#id_url_path', url_path)
+
+    # .. pick the service the channel will invoke ..
+    set_select_value(page, '#id_service', service_name)
+
+    # .. no security definition, the channel is open for tests ..
+    set_select_value(page, '#id_security', ZATO_NONE)
+
+    # .. submit and wait for the dialog to close ..
+    submit_create_form(page)
+
+    # .. wait for the row to appear.
+    row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
+
+# ################################################################################################################################
+
+def select_option_by_label(page:'Page', selector:'str', label:'str') -> 'None':
+    """ Selects an option by its visible label via JS - needed because Chosen.js hides the underlying select element.
+    """
+    was_found = page.evaluate("""([selector, label]) => {
+        var sel = document.querySelector(selector);
+        for (var i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].text === label) {
+                sel.value = sel.options[i].value;
+                $(sel).trigger('chosen:updated').trigger('change');
+                return true;
+            }
+        }
+        return false;
+    }""", [selector, label])
+    if not was_found:
+        raise Exception(f'Option with label `{label}` not found in `{selector}`')
+
+# ################################################################################################################################
+
+def create_outgoing_rest_with_address(page:'Page', base_url:'str', name:'str', host:'str', url_path:'str') -> 'None':
+    """ Creates an outgoing REST connection via the UI, pointing at the given host and URL path.
+    """
+
+    # Zato
+    from zato.common.api import ZATO_NONE
+
+    # Navigate to the outgoing REST page ..
+    navigate_to_page(page, base_url, _Outgoing_REST_Page_Url)
+
+    # .. open the create dialog ..
+    open_create_dialog(page)
+
+    # .. fill in the form fields ..
+    page.fill('#id_name', name)
+    page.fill('#id_host', host)
+    page.fill('#id_url_path', url_path)
+
+    # .. no security definition ..
+    set_select_value(page, '#id_security', ZATO_NONE)
+
+    # .. submit and wait for the dialog to close ..
+    submit_create_form(page)
+
+    # .. wait for the row to appear.
+    row_selector = f'#data-table tbody tr:has(span.name-value:text-is("{name}"))'
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=10000)
+
+# ################################################################################################################################
+
+def create_push_rest_subscription(
+    page:'Page',
+    base_url:'str',
+    sec_name:'str',
+    topic_name:'str',
+    rest_endpoint_name:'str',
+    ) -> 'None':
+    """ Creates a push subscription of an API client, its messages pushed to an outgoing REST connection, via the UI.
+    """
+
+    # Open the dialog with the API client as the subscriber ..
+    open_subscription_create_dialog(page, base_url)
+    select_subscription_create_option(page, 'client', sec_name)
+
+    # .. choose push delivery, which builds the select of REST endpoints ..
+    delivery_selector = subscription_create_field_selector('delivery')
+    _ = page.select_option(delivery_selector, value=_Delivery_Push)
+
+    endpoint_selector = subscription_create_field_selector('endpoint')
+    _ = page.wait_for_selector(endpoint_selector, state='visible', timeout=_Subscription_Create_Timeout)
+
+    # .. select the endpoint by its visible name ..
+    select_subscription_create_option(page, 'endpoint', rest_endpoint_name)
+
+    # .. pick the topic and submit the form.
+    pick_subscription_topic(page, topic_name)
+    submit_subscription_create_dialog(page)
+
+# ################################################################################################################################
+
+def create_pull_subscription(page:'Page', base_url:'str', sec_name:'str', topic_name:'str') -> 'None':
+    """ Creates a pull subscription of an API client via the UI.
+    """
+
+    # Open the dialog with the API client as the subscriber ..
+    open_subscription_create_dialog(page, base_url)
+    select_subscription_create_option(page, 'client', sec_name)
+
+    # .. choose pull delivery ..
+    delivery_selector = subscription_create_field_selector('delivery')
+    _ = page.select_option(delivery_selector, value=_Delivery_Pull)
+
+    # .. pick the topic and submit the form.
+    pick_subscription_topic(page, topic_name)
+    submit_subscription_create_dialog(page)
 
 # ################################################################################################################################
 # ################################################################################################################################

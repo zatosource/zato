@@ -8,11 +8,17 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 import yaml
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.exporters.pubsub_topic import PubSubTopicExporter
@@ -21,7 +27,6 @@ from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,7 +50,8 @@ class TestEnmassePubSubTopicExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -72,9 +78,6 @@ class TestEnmassePubSubTopicExporter(TestCase):
 
         if not self.yaml_config:
             self.yaml_config = self.importer.from_path(self.temp_file.name)
-
-        # Ensure importer has cluster context
-        _ = self.importer.get_cluster(self.session)
 
         # Import security definitions first, as pubsub topics may depend on them
         security_defs_from_yaml = self.yaml_config['security']
@@ -113,7 +116,7 @@ class TestEnmassePubSubTopicExporter(TestCase):
         _ = self.session.commit()
 
         # Now test the export functionality
-        all_exported_topics = self.pubsub_topic_exporter.export(self.session, self.exporter.cluster_id)
+        all_exported_topics = self.pubsub_topic_exporter.export(self.session)
 
         # Filter exported topics to only include those with names starting with "enmasse"
         exported_topics = [topic for topic in all_exported_topics if topic['name'].startswith('enmasse')]
@@ -143,6 +146,10 @@ class TestEnmassePubSubTopicExporter(TestCase):
             if 'description' in topic_def and topic_def['description']:
                 topic_required['description'] = topic_def['description']
 
+            # The audit log flag is exported only when it is off
+            if topic_def.get('is_audit_log_active') is False:
+                topic_required['is_audit_log_active'] = False
+
             # Add this topic's requirements to our dictionary
             required_topic_fields[topic_name] = topic_required
 
@@ -166,8 +173,11 @@ class TestEnmassePubSubTopicExporter(TestCase):
                             f'Field {field} has incorrect value in topic {name}, expected {value}, got {topic[field]}')
                     else:
                         logger.info(f'Optional field {field} not found in exported topic {name}, but was in template')
-        else:
-            logger.warning('No pubsub topic definitions found in test YAML template')
+
+        # The template turns the audit log off for topic.2 only, the other topics do not export the flag
+        exported_by_name = {topic['name']: topic for topic in exported_topics}
+        self.assertIs(exported_by_name['enmasse.topic.2']['is_audit_log_active'], False)
+        self.assertNotIn('is_audit_log_active', exported_by_name['enmasse.topic.1'])
 
 # ################################################################################################################################
 
@@ -175,7 +185,7 @@ class TestEnmassePubSubTopicExporter(TestCase):
         if self.session:
             _ = self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 # ################################################################################################################################

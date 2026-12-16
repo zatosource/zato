@@ -53,6 +53,7 @@ pubsub_subscription:
   - security: test.td.push.subscriber
     delivery_type: push
     push_rest_endpoint: test.td.out.push
+    push_batch_size: 1
     topic_list:
       - td.push.single
 
@@ -70,6 +71,7 @@ pubsub_subscription:
   - security: test.td.push.subscriber
     delivery_type: push
     push_rest_endpoint: test.td.out.push
+    push_batch_size: 1
     topic_list:
       - td.push.multi.first
       - td.push.multi.second

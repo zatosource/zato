@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import socket
 import subprocess
 import sys
 import tempfile
@@ -22,9 +21,25 @@ sys.path.insert(0, os.path.dirname(__file__))
 import pytest
 
 # Zato
+from zato.common.api import PubSub
+from zato.common.crypto.api import CryptoManager
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker
+from zato.common.test.reservation import find_free_port
+from zato.common.test.process_util import kill_process_tree
 from zato.common.util.config import get_config_object, update_config_file
+from zato.common.typing_ import cast_
+from zato.common.test.zato_database import use_process_database
 
-def pytest_addoption(parser):
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_, strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def pytest_addoption(parser:'any_'):
     parser.addoption('--with-coverage', action='store_true', default=False,
                      help='Enable coverage collection on the Zato server subprocess')
 
@@ -32,7 +47,7 @@ _ZATO_BASE = os.environ['ZATO_TEST_BASE_DIR']
 _ZATO_BIN = os.path.join(_ZATO_BASE, 'code', 'bin', 'zato')
 _ZATO_PY = os.path.join(_ZATO_BASE, 'code', 'bin', 'python')
 
-_PASSWORD = 'test.invoke.' + os.urandom(8).hex()
+_PASSWORD = 'test.invoke.' + CryptoManager.generate_hex_string()
 
 _REPORTS_DIR = os.path.join(_ZATO_BASE, 'code', 'tests', 'python', 'zato-server', 'config_store', 'reports')
 
@@ -42,26 +57,15 @@ _COVERAGE_SOURCE = os.path.join(
 _server_proc = None
 _tmpdir = None
 
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_free_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+# Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
+_expected_server_records:'strlist' = []
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 def _kill_server():
     global _server_proc
-    if _server_proc and _server_proc.poll() is None:
-        _server_proc.terminate()
-        try:
-            _server_proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            _server_proc.kill()
-            _server_proc.wait(timeout=5)
+    kill_process_tree(_server_proc)
     _server_proc = None
 
 # ################################################################################################################################
@@ -74,12 +78,12 @@ def _cleanup():
         shutil.rmtree(_tmpdir, ignore_errors=True)
     _tmpdir = None
 
-atexit.register(_cleanup)
+_ = atexit.register(_cleanup)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _wait_for_server(host, port, timeout=60):
+def _wait_for_server(host:'any_', port:'any_', server_proc:'any_', timeout:'any_' = 60):
     from urllib.request import Request, urlopen
 
     url = f'http://{host}:{port}/zato/ping'
@@ -88,6 +92,13 @@ def _wait_for_server(host, port, timeout=60):
     attempt = 0
 
     while time.monotonic() < deadline:
+
+        # A server process that has exited does not answer, so the wait ends immediately ..
+        exit_code = server_proc.poll()
+        if exit_code is not None:
+            raise Exception(f'Server process exited with code {exit_code} before responding at {host}:{port}')
+
+        # .. otherwise the ping is attempted again.
         attempt += 1
         elapsed = time.monotonic() - t0
         try:
@@ -106,7 +117,7 @@ def _wait_for_server(host, port, timeout=60):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _setup_coverage(tmpdir):
+def _setup_coverage(tmpdir:'any_'):
     """Set up .coveragerc for subprocess instrumentation via the installed a1_coverage.pth."""
 
     cov_data_dir = os.path.join(tmpdir, 'coverage')
@@ -114,7 +125,7 @@ def _setup_coverage(tmpdir):
 
     coveragerc_path = os.path.join(cov_data_dir, '.coveragerc')
     with open(coveragerc_path, 'w') as f:
-        f.write(f"""\
+        _ = f.write(f"""\
 [run]
 source = {_COVERAGE_SOURCE}
 data_file = {cov_data_dir}/.coverage
@@ -136,12 +147,12 @@ title = ConfigStore REST Test Coverage
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _generate_coverage_report(cov_data_dir, coveragerc_path):
+def _generate_coverage_report(cov_data_dir:'any_', coveragerc_path:'any_'):
     """Combine coverage data and generate the HTML report."""
 
     os.makedirs(_REPORTS_DIR, exist_ok=True)
 
-    subprocess.run(
+    _ = subprocess.run(
         [_ZATO_PY, '-m', 'coverage', 'combine', '--rcfile', coveragerc_path, cov_data_dir],
         capture_output=True,
         timeout=30,
@@ -163,23 +174,25 @@ def _generate_coverage_report(cov_data_dir, coveragerc_path):
 # ################################################################################################################################
 
 @pytest.fixture(scope='session')
-def zato_server(request):
+def zato_server(request:'any_'):
     global _server_proc, _tmpdir
+
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
 
     use_coverage = request.config.getoption('--with-coverage')
 
     t0 = time.monotonic()
 
-    port = _find_free_port()
+    port = find_free_port()
     _tmpdir = tempfile.mkdtemp(prefix='zato_test_')
 
     # 1) Create quickstart (with a clean env to avoid stale COVERAGE_PROCESS_START interference)
     qs_env = os.environ.copy()
-    qs_env.pop('COVERAGE_PROCESS_START', None)
+    _ = qs_env.pop('COVERAGE_PROCESS_START', None)
 
     qs_cmd = [
         _ZATO_BIN, 'quickstart', 'create', _tmpdir,
-        '--servers', '1',
         '--password', _PASSWORD,
         '--server-api-client-for-scheduler-password', _PASSWORD,
         '--no-scheduler',
@@ -195,9 +208,17 @@ def zato_server(request):
     server_dir = os.path.join(_tmpdir, 'server1')
     repo_location = os.path.join(server_dir, 'config', 'repo')
 
-    config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port)
+    # .. and to the Redis database of the tests, whose keys, unlike those of the default database,
+    # .. are not deleted by a quickstart that a test process running at the same time creates.
+    config = cast_('any_', get_config_object(repo_location, 'server.conf'))
+    config['main']['bind'] = f'0.0.0.0:{port}'
+    config['redis']['db'] = PubSub.Test_Redis_DB
     update_config_file(config, repo_location, 'server.conf')
+
+    # Add SQLite to sql.conf so SQL ping tests can use a file-based database
+    sql_conf_path = os.path.join(repo_location, 'sql.conf')
+    with open(sql_conf_path, 'a') as f:
+        _ = f.write('\n[sqlite]\ndisplay_name=SQLite\nping_query=SELECT 1\n')
 
     t2 = time.monotonic()
     print(f'[TIMING] config patch: {t2 - t1:.1f}s')
@@ -209,13 +230,13 @@ def zato_server(request):
         coveragerc_path, cov_data_dir = _setup_coverage(_tmpdir)
 
     # 4) Start the server in foreground mode
-    broker_port = _find_free_port()
+    broker_port = find_free_port()
 
     env = os.environ.copy()
     env['Zato_Config_Bind_Port'] = str(port)
     env['Zato_Broker_HTTP_Port'] = str(broker_port)
-    env.pop('COVERAGE_PROCESS_START', None)
-    if use_coverage:
+    _ = env.pop('COVERAGE_PROCESS_START', None)
+    if coveragerc_path:
         env['COVERAGE_PROCESS_START'] = coveragerc_path
 
     _server_proc = subprocess.Popen(
@@ -223,6 +244,7 @@ def zato_server(request):
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
     t3 = time.monotonic()
@@ -232,10 +254,13 @@ def zato_server(request):
     import threading
 
     def _stream_server_output():
-        for line in iter(_server_proc.stdout.readline, b''):
+        for line in iter(cast_('any_', _server_proc).stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - t3
-            print(f'[SERVER {elapsed:6.1f}s] {text}')
+            if any(record in text for record in _expected_server_records):
+                print(f'[SERVER {elapsed:6.1f}s] {Expected_Record_Marker} {text}')
+            else:
+                print(f'[SERVER {elapsed:6.1f}s] {text}')
 
     _stdout_thread = threading.Thread(target=_stream_server_output, daemon=True)
     _stdout_thread.start()
@@ -243,7 +268,7 @@ def zato_server(request):
     # 6) Wait for the server to come up
     host = '127.0.0.1'
     try:
-        _wait_for_server(host, port)
+        _wait_for_server(host, port, _server_proc)
         t4 = time.monotonic()
         print(f'[TIMING] server ready: {t4 - t3:.1f}s')
         print(f'[TIMING] total setup: {t4 - t0:.1f}s')
@@ -258,6 +283,7 @@ def zato_server(request):
         'password': _PASSWORD,
         'server_dir': server_dir,
         'tmpdir': _tmpdir,
+        'expected_server_records': _expected_server_records,
     }
 
     # 6) Teardown: stop server, optionally generate coverage report
@@ -270,6 +296,27 @@ def zato_server(request):
     if _tmpdir and os.path.isdir(_tmpdir):
         shutil.rmtree(_tmpdir, ignore_errors=True)
     _tmpdir = None
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@pytest.fixture(scope='session')
+def amqp_address() -> 'any_':
+    """ The address of a private RabbitMQ node on a random port, started only for the tests that request it.
+    """
+
+    # The import binds subprocess.Popen through sarge, so it must follow the gevent monkey-patching
+    # that other test packages in the same run apply during collection.
+    from zato.common.test.rabbitmq_ import RabbitMQProcess
+
+    # Start the node with its data in a temporary directory ..
+    broker = RabbitMQProcess()
+    broker.start()
+
+    yield f'amqp://127.0.0.1:{broker.amqp_port}'
+
+    # .. and stop it and remove the directory on teardown.
+    broker.stop()
 
 # ################################################################################################################################
 # ################################################################################################################################

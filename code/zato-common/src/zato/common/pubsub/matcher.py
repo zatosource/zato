@@ -29,10 +29,11 @@ logger = getLogger(__name__)
 
 if 0:
     from typing import Pattern
-    from zato.common.typing_ import anydict, strlist
+    from zato.common.typing_ import anydict, strlist, strnone
 
     anydict = anydict
     strlist = strlist
+    strnone = strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -210,7 +211,7 @@ class PatternMatcher:
 
 # ################################################################################################################################
 
-    def remove_client(self, client_id:'str') -> 'None':
+    def remove_client(self, client_id:'strnone') -> 'None':
         """ Remove a client and all its permissions.
         """
         with self._lock:
@@ -311,7 +312,15 @@ class PatternMatcher:
                 return self._create_success_result(client_id, topic, operation, pattern)
         return None
 
-    def _evaluate_and_cache_match(self, cache_key:'str', matches:'bool', client_id:'str', topic:'str', operation:'str', pattern:'str') -> 'EvaluationResult | None':
+    def _evaluate_and_cache_match(
+        self,
+        cache_key:'str',
+        matches:'bool',
+        client_id:'str',
+        topic:'str',
+        operation:'str',
+        pattern:'str',
+        ) -> 'EvaluationResult | None':
         """ Cache match result and return success result if matched.
         """
         self._evaluation_cache[cache_key] = matches

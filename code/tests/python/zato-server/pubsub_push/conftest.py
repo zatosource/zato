@@ -14,6 +14,7 @@ import tempfile
 import pytest
 
 # Zato
+from zato.common.crypto.api import CryptoManager
 from zato.common.test.conftest_base_pubsub import create_zato_server_fixture, find_free_port
 
 # ################################################################################################################################
@@ -65,14 +66,14 @@ def _build_config(
     from zato.common.test.receiver import WebhookReceiver
     from zato.common.test.config_pubsub_push import EndpointConfig
 
-    publisher_password = 'test.pub.' + os.urandom(8).hex()
-    puller_password    = 'test.pull.' + os.urandom(8).hex()
+    publisher_password = 'test.pub.' + CryptoManager.generate_hex_string()
+    puller_password    = 'test.pull.' + CryptoManager.generate_hex_string()
 
     subscriber_passwords:'strstrdict' = {}
 
     for topic_name in _topic_names:
         key = _topic_to_key(topic_name)
-        subscriber_passwords[key] = 'test.sub.' + os.urandom(8).hex()
+        subscriber_passwords[key] = 'test.sub.' + CryptoManager.generate_hex_string()
 
     # .. allocate ports and start receivers ..
     state.test_data_directory = tempfile.mkdtemp(prefix='zato_pubsub_push_data_')
@@ -142,7 +143,7 @@ def _build_config(
 
 zato_server = create_zato_server_fixture(
     logger_name='zato.test.pubsub_push.conftest',
-    server_log_copy_name='server-logs.txt',
+    server_log_copy_name='server-logs-pubsub-push.txt',
     template_path=_template_path,
     quickstart_prefix='zato_pubsub_push_qs_',
     extra_server_env={},
@@ -155,26 +156,28 @@ zato_server = create_zato_server_fixture(
 
 @pytest.fixture(autouse=True)
 def clear_all_outputs() -> 'any_':
-    """ Trims Redis pub/sub streams and clears all delivered message files before each test.
+    """ Clears the pub/sub database and all delivered message files before each test.
     """
-    # redis
-    from redis import Redis
-
     # Zato
-    from zato.common.api import PubSub
+    from zato.common.test import pubsub_db
     from zato.common.test.config_pubsub_push import TestConfig
+    from zato.common.test.receiver import receiver_list, wait_until_receivers_quiet
 
-    # .. trim all pub/sub streams to 0 so no in-flight deliveries leak across tests ..
-    redis_client = Redis(host='localhost', port=6379, db=PubSub.Test_Redis_DB, decode_responses=True)
+    # .. remove all message and delivery rows so no in-flight deliveries persist across tests ..
+    pubsub_db.delete_all_messages()
 
-    for key in redis_client.scan_iter('zato:pubsub:stream:*'):
-        _ = redis_client.xtrim(key, maxlen=0)
+    receivers:'receiver_list' = []
 
-    redis_client.close()
+    for endpoint_config in TestConfig.endpoints.values():
+        receivers.append(endpoint_config.receiver)
+
+    # .. let whatever the server is already pushing arrive before we clear - a delivery landing
+    # .. after the clear would be counted as a message published by the test that is about to run ..
+    wait_until_receivers_quiet(receivers)
 
     # .. then clear receiver output directories ..
-    for endpoint_config in TestConfig.endpoints.values():
-        endpoint_config.receiver.clear_output()
+    for receiver in receivers:
+        receiver.clear_output()
 
     yield
 

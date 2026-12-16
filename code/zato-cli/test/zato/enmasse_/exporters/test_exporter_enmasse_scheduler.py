@@ -8,17 +8,24 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
+from zato.cli.enmasse.exporters.scheduler import SchedulerExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.scheduler import SchedulerImporter
+from zato.common.api import SCHEDULER, SchedulerLink
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,7 +43,8 @@ class TestEnmasseSchedulerExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -55,7 +63,7 @@ class TestEnmasseSchedulerExporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -76,7 +84,6 @@ class TestEnmasseSchedulerExporter(TestCase):
         scheduler_list_from_yaml = self.yaml_config.get('scheduler', [])
 
         # 2. Import these definitions into the database to have something to export
-        _ = self.importer.get_cluster(self.session) # Ensure importer has cluster context
         created_scheduler_jobs, _ = self.scheduler_importer.sync_job_definitions(scheduler_list_from_yaml, self.session)
         self.session.commit()
 
@@ -112,6 +119,60 @@ class TestEnmasseSchedulerExporter(TestCase):
             for attr in ['weeks', 'days', 'hours', 'minutes', 'seconds', 'repeats']:
                 if attr in yaml_def and yaml_def[attr] is not None:
                     self.assertEqual(exported_def.get(attr), yaml_def.get(attr), f'Mismatch for interval attribute "{attr}" in scheduler job "{name}"')
+
+# ################################################################################################################################
+
+    def test_scheduler_export_skips_connection_linked_jobs(self):
+        """ Jobs auto-created for connections - whether through the generic link attributes
+        or the IMAP-specific one - are not exported on their own, while regular jobs are.
+        """
+        self._setup_test_environment()
+
+        # A job linked to a connection through the generic link attributes ..
+        linked_job_def = {
+            'name': 'enmasse.job.linked.connection',
+            'service': 'demo.ping',
+            'job_type': SCHEDULER.JOB_TYPE.INTERVAL_BASED,
+            'is_active': True,
+            'minutes': 15,
+            SchedulerLink.Conn_Type: SchedulerLink.ConnType.REST_Outgoing,
+            SchedulerLink.Conn_ID: 12345,
+            SchedulerLink.Kind: SchedulerLink.KindType.Scheduler,
+        }
+
+        # .. a job linked to an IMAP connection ..
+        imap_job_def = {
+            'name': 'enmasse.job.linked.imap',
+            'service': 'demo.ping',
+            'job_type': SCHEDULER.JOB_TYPE.INTERVAL_BASED,
+            'is_active': True,
+            'minutes': 15,
+            'imap_conn_id': 23456,
+        }
+
+        # .. and a regular job with no link to any connection.
+        plain_job_def = {
+            'name': 'enmasse.job.plain',
+            'service': 'demo.ping',
+            'job_type': SCHEDULER.JOB_TYPE.INTERVAL_BASED,
+            'is_active': True,
+            'minutes': 15,
+        }
+
+        for job_def in (linked_job_def, imap_job_def, plain_job_def):
+            _ = self.scheduler_importer.create_job_definition(job_def, self.session)
+
+        self.session.commit()
+
+        # Export the jobs and index them by name
+        scheduler_exporter = SchedulerExporter(EnmasseYAMLExporter())
+        exported_jobs = scheduler_exporter.export(self.session)
+        exported_names = {item['name'] for item in exported_jobs}
+
+        # Both connection-linked jobs are skipped, the regular one is exported
+        self.assertNotIn('enmasse.job.linked.connection', exported_names)
+        self.assertNotIn('enmasse.job.linked.imap', exported_names)
+        self.assertIn('enmasse.job.plain', exported_names)
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from logging import getLogger
-from datetime import datetime, timedelta
+from datetime import timedelta
 from time import sleep
 from traceback import format_exc
 
@@ -18,7 +18,6 @@ from gevent.lock import RLock
 from gevent.queue import Empty, Queue
 
 # Zato
-from zato.common.api import GENERIC as COMMON_GENERIC
 from zato.common.typing_ import cast_
 from zato.common.util.config import resolve_name, replace_query_string_items
 from zato.common.util.python_ import get_python_id
@@ -64,7 +63,7 @@ class _Connection:
         self.should_block = should_block
         self.block_timeout = block_timeout
 
-    def __enter__(self) -> 'None':
+    def __enter__(self) -> 'any_':
         try:
             self.client = self.queue.get(self.should_block, self.block_timeout)
         except Empty:
@@ -156,15 +155,14 @@ class ConnectionQueue:
             if self.queue.full():
                 is_accepted = False
                 msg = 'Skipped adding a superfluous `%s` client to %s (%s)'
-                log_func = self.logger.info
             else:
                 self.queue.put(client)
                 is_accepted = True
                 msg = 'Added `%s` client to `%s` (%s)'
-                log_func = self.logger.info
 
+            # One message per client of the queue - the queue as a whole is logged at the info level once it is built
             if self.connection_exists():
-                log_func(msg, self.conn_name, self.address_masked, self.conn_type)
+                self.logger.debug(msg, self.conn_name, self.address_masked, self.conn_type)
 
             return is_accepted
 
@@ -424,8 +422,9 @@ class Wrapper:
 
     def delete_queue_connections(self, reason:'strnone'=None) -> 'None':
 
-        # These are connections that are already connected
-        items = self.client.queue.queue
+        # These are connections that are already connected. Deleting one of them yields to other greenlets,
+        # which take clients out of the queue and put them back, so it is a copy of the queue that is iterated.
+        items = list(self.client.queue.queue)
 
         for item in items:
             try:
@@ -468,7 +467,8 @@ class Wrapper:
             if self.client.is_building_conn_queue:
                 while not self.client.queue_building_stopped:
                     sleep(1)
-                    if not self.client.connection_exists():
+                    connection_exists = self.client.connection_exists()
+                    if not connection_exists:
                         return
                     else:
                         self.logger.info('Waiting for queue building stopped flag `%s` (%s %s)',

@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+from typing import TypeVar
 
 # Django
 from django import template
@@ -17,12 +18,31 @@ from django.utils.safestring import mark_safe
 
 register = template.Library()
 
+# A function that the library registers and returns unchanged
+_template_function = TypeVar('_template_function')
+
+# ################################################################################################################################
+
+def _filter(function:'_template_function') -> '_template_function':
+    """ Registers a function as a template filter under the name of the function.
+    """
+    out = register.filter(function)
+    return out
+
+# ################################################################################################################################
+
+def _simple_tag(function:'_template_function') -> '_template_function':
+    """ Registers a function as a simple template tag under the name of the function.
+    """
+    out = register.simple_tag(function)
+    return out
+
 # ################################################################################################################################
 
 # Taken from https://djangosnippets.org/snippets/38/ and slightly updated
 
-@register.filter
-def bunchget(obj, args): # type: ignore
+@_filter
+def bunchget(obj, args):
     """ Try to get an attribute from an object.
 
     Example: {% if block|bunchget:"editable,True" %}
@@ -46,8 +66,8 @@ def bunchget(obj, args): # type: ignore
 
 # Taken from https://stackoverflow.com/a/16609498
 
-@register.simple_tag
-def url_replace(request, field, value): # type: ignore
+@_simple_tag
+def url_replace(request, field, value):
     dict_ = request.GET.copy()
     dict_[field] = value
 
@@ -55,14 +75,14 @@ def url_replace(request, field, value): # type: ignore
 
 # ################################################################################################################################
 
-@register.filter
-def no_value_indicator(value): # type: ignore
+@_filter
+def no_value_indicator(value):
     return value or mark_safe('<span class="form_hint">---</span>')
 
 # ################################################################################################################################
 
-@register.filter
-def format_float(value, digits=5): # type: ignore
+@_filter
+def format_float(value, digits=5):
 
     if not value:
         return 0
@@ -82,8 +102,8 @@ def format_float(value, digits=5): # type: ignore
 
 # ################################################################################################################################
 
-@register.filter
-def get_item(elems, idx): # type: ignore
+@_filter
+def get_item(elems, idx):
     try:
         value = elems[idx]
         return value
@@ -92,21 +112,21 @@ def get_item(elems, idx): # type: ignore
 
 # ################################################################################################################################
 
-@register.filter
-def endswith(value, suffix): # type: ignore
+@_filter
+def endswith(value, suffix):
     if value and suffix:
         return value.endswith(suffix)
 
 # ################################################################################################################################
 
-@register.filter
-def get_os_variable(_ignored, name): # type: ignore
+@_filter
+def get_os_variable(_ignored, name):
     return os.environ.get(name)
 
 # ################################################################################################################################
 
-@register.filter
-def replace_in_string(item, config): # type: ignore
+@_filter
+def replace_in_string(item, config):
     config = config.strip()
     config = config.split(',')
     config = [elem.strip() for elem in config]

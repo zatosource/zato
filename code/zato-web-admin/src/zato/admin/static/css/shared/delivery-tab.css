@@ -1,0 +1,42 @@
+/* ------------------------------------------------------------ */
+/* Delivery tab - the popovers                                    */
+/* ------------------------------------------------------------ */
+
+.delivery-tab-popover {
+    --delivery-tab-unit-select-min-width: 7.5em;
+    --delivery-tab-column-gap: 10px;
+}
+
+.delivery-tab-popover .micro-form-unit {
+    min-width: var(--delivery-tab-unit-select-min-width);
+}
+
+.delivery-tab-popover .micro-form-body {
+    display: grid;
+    grid-template-columns: max-content minmax(max-content, 1fr);
+    column-gap: var(--delivery-tab-column-gap);
+}
+
+.delivery-tab-popover .micro-form-row {
+    display: contents;
+}
+
+/* A row the action does not need is hidden */
+.delivery-tab-popover .micro-form-row[hidden],
+.delivery-tab-popover .micro-form-field[hidden] {
+    display: none;
+}
+
+.delivery-tab-popover .micro-form-body > .micro-form-field,
+.delivery-tab-popover .micro-form-buttons {
+    grid-column: 1 / -1;
+}
+
+.delivery-tab-popover .micro-form-checkbox-text {
+    flex: 0 0 auto;
+}
+
+/* The popover is outside the dialog's .ui-widget, so the buttons' font is set here */
+.delivery-tab-popover .micro-form-buttons button {
+    font-family: Verdana, Arial, sans-serif;
+}

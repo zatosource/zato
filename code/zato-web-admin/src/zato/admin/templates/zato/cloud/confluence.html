@@ -8,6 +8,7 @@
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -21,6 +22,7 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/cloud/confluence.js"></script>
 
@@ -58,15 +60,11 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-<h2 class="zato">Confluence connections</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with logo="confluence" %}Confluence connections</h2>
 
 {% with has_generic="1" generic_type="outconn-confluence" %}
     {% include "zato/search-form.html" with page_prompt="Show connections"%}
@@ -152,10 +150,10 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "cloud-confluence-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:17%">
-                                <label for="id_name">
+                            <td style="vertical-align:middle">
+                                <label for="{{ create_form.name.id_for_label }}">
                                 Name
                                 </label>
                             </td>
@@ -164,21 +162,21 @@
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.is_active.id_for_label }}">
                                 Active
                                 {{ create_form.is_active }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_form.is_cloud.id_for_label }}">
                                 Cloud edition
                                 {{ create_form.is_cloud }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_form.api_version.id_for_label }}">
                                 API version
                                 {{ create_form.api_version }}
                                 </label>
@@ -186,7 +184,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_address">
+                                <label for="{{ create_form.address.id_for_label }}">
                                 Address
                                 </label>
                             </td>
@@ -196,7 +194,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_username">
+                                <label for="{{ create_form.username.id_for_label }}">
                                 Username
                                 </label>
                             </td>
@@ -205,13 +203,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -219,10 +219,10 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "cloud-confluence-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:17%">
-                                <label for="id_name">
+                            <td style="vertical-align:middle">
+                                <label for="{{ edit_form.name.id_for_label }}">
                                 Name
                                 </label>
                             </td>
@@ -231,21 +231,21 @@
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.is_active.id_for_label }}">
                                 Active
                                 {{ edit_form.is_active }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_form.is_cloud.id_for_label }}">
                                 Cloud edition
                                 {{ edit_form.is_cloud }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_form.api_version.id_for_label }}">
                                 API version
                                 {{ edit_form.api_version }}
                                 </label>
@@ -253,7 +253,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_address">
+                                <label for="{{ edit_form.address.id_for_label }}">
                                 Address
                                 </label>
                             </td>
@@ -263,7 +263,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_username">
+                                <label for="{{ edit_form.username.id_for_label }}">
                                 Username
                                 </label>
                             </td>
@@ -272,13 +272,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
@@ -293,10 +295,9 @@
                             <td id="change-password-name"></td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:middle">API token</td>
+                            <td style="vertical-align:middle"><label for="{{ change_password_form.password.id_for_label }}">API token</label></td>
                             <td>{{ change_password_form.password }}
                                 <input type="hidden" id="id_change_password-id" name="id" />
-                                <input type="hidden" id="id_change_password-cluster_id" name="cluster_id" value='{{ cluster_id}}' />
                             </td>
                         </tr>
                         <tr>
@@ -310,9 +311,7 @@
             </div>
         </div>
 
-        {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

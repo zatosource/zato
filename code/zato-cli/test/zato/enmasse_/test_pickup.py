@@ -9,7 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import shutil
+import re
 import socket
 import subprocess
 import sys
@@ -19,6 +19,12 @@ import time
 import yaml
 from logging import basicConfig, getLogger, WARN
 from unittest import main, TestCase
+
+# Zato
+from zato.common.test.kept_dirs import keep_test_dir, make_test_dir, remove_test_dir
+from zato.common.test.process_util import kill_process_tree
+from zato.common.test.zato_database import isolated_database_env
+from zato.common.util.api import pluralize
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,6 +40,9 @@ _ZATO_BIN = os.path.join(_ZATO_BASE, 'bin', 'zato')
 _PYTHON_BIN = os.path.join(_ZATO_BASE, 'bin', 'py')
 _LISTENER_PATH = os.path.join(_ZATO_BASE, 'zato-common', 'src', 'zato', 'common', 'file_transfer', 'listener.py')
 _PASSWORD = 'test.enmasse.pickup.' + os.urandom(8).hex()
+
+# The beginning of each record in server.log
+_log_record_start = re.compile(r'^\d{4}-\d{2}-\d{2} ')
 
 _server_proc = None
 _listener_proc = None
@@ -51,13 +60,7 @@ def _find_free_port():
 # ################################################################################################################################
 
 def _kill_proc(proc):
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
+    kill_process_tree(proc)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -122,7 +125,7 @@ class TestEnmassePickup(TestCase):
 
         cls.port = _find_free_port()
         broker_port = _find_free_port()
-        _tmpdir = tempfile.mkdtemp(prefix='zato_enmasse_pickup_test_')
+        _tmpdir = make_test_dir('zato_enmasse_pickup_test_')
 
         # Quickstart needs an empty directory
         qs_dir = os.path.join(_tmpdir, 'qs')
@@ -132,19 +135,22 @@ class TestEnmassePickup(TestCase):
         # The file listener watches this directory and processes enmasse YAML files
         # via the server's REST API, just like in production.
 
+        # The environment has a PostgreSQL database of its own, which the Zato_Database_* variables of this process
+        # select until the class completes, so quickstart, the server and the enmasse calls all read the same database.
+        _ = cls.enterClassContext(isolated_database_env())
+
         qs_env = os.environ.copy()
         qs_env.pop('COVERAGE_PROCESS_START', None)
 
         qs_cmd = [
             _ZATO_BIN, 'quickstart', 'create', qs_dir,
-            '--servers', '1',
             '--server-api-client-for-scheduler-password', _PASSWORD,
             '--no-scheduler',
         ]
 
         result = subprocess.run(qs_cmd, capture_output=True, text=True, timeout=120, env=qs_env)
         if result.returncode != 0:
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            keep_test_dir(_tmpdir, 'quickstart create failed')
             _tmpdir = None
             raise SkipTest(
                 f'ZATO ENMASSE PICKUP TESTS SKIPPED - quickstart create failed:\n{result.stdout}\n{result.stderr}')
@@ -169,6 +175,7 @@ class TestEnmassePickup(TestCase):
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
 
         cls._server_output_lines = []
@@ -213,7 +220,20 @@ class TestEnmassePickup(TestCase):
             env=listener_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
+
+        # .. capture the listener's output so it can be shown on failure
+        # .. and so the listener never blocks on a full stdout pipe ..
+        cls._listener_output_lines = []
+
+        def _capture_listener():
+            for line in iter(_listener_proc.stdout.readline, b''):
+                text = line.decode('utf-8', errors='replace').rstrip()
+                cls._listener_output_lines.append(text)
+
+        cls._listener_thread = threading.Thread(target=_capture_listener, daemon=True)
+        cls._listener_thread.start()
 
         # .. give the listener time to initialize.
         time.sleep(2)
@@ -221,12 +241,23 @@ class TestEnmassePickup(TestCase):
     @classmethod
     def tearDownClass(cls):
         global _tmpdir, _server_proc, _listener_proc
+
+        # Stop the listener, wait for its capture thread to drain the pipe and only then close it ..
         _kill_proc(_listener_proc)
+        cls._listener_thread.join(timeout=5)
+        _listener_proc.stdout.close()
         _listener_proc = None
+
+        # .. stop the server, wait for the capture thread to drain the pipe and only then close it,
+        # .. otherwise close() could block on the buffered reader's lock held by the thread ..
         _kill_proc(_server_proc)
+        cls._server_thread.join(timeout=5)
+        _server_proc.stdout.close()
         _server_proc = None
+
+        # .. and remove the temporary directory, unless a test failed in it.
         if _tmpdir and os.path.isdir(_tmpdir):
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            remove_test_dir(_tmpdir)
         _tmpdir = None
 
 # ################################################################################################################################
@@ -258,17 +289,13 @@ class TestEnmassePickup(TestCase):
         """
         deadline = time.monotonic() + timeout
         last_data = {}
-        poll_idx = 0
         while time.monotonic() < deadline:
             last_data = self._export_to_dict()
             items = last_data.get(section_name, [])
             names = [item['name'] for item in items if isinstance(item, dict) and 'name' in item]
-            print(f'--- DEBUG _wait_for_named_item poll={poll_idx} section={section_name} '
-                  f'looking_for={item_name} got_names={names}', file=sys.stderr)
             if item_name in names:
                 return last_data
             time.sleep(2)
-            poll_idx += 1
 
         print('\n--- Server stdout at time of failure: ---', file=sys.stderr)
         for line in self._server_output_lines[-30:]:
@@ -277,7 +304,7 @@ class TestEnmassePickup(TestCase):
 
         server_log = os.path.join(self.server_dir, 'logs', 'server.log')
         if os.path.isfile(server_log):
-            print(f'\n--- server.log tail: ---', file=sys.stderr)
+            print('\n--- server.log tail: ---', file=sys.stderr)
             with open(server_log) as f:
                 for line in f.readlines()[-30:]:
                     print(line.rstrip(), file=sys.stderr)
@@ -291,6 +318,95 @@ class TestEnmassePickup(TestCase):
         self.fail(
             f'Timeout waiting for item "{item_name}" in section "{section_name}". '
             f'Current data sections: {list(last_data.keys())}')
+
+    def _count_import_markers(self):
+        """ Returns how many enmasse imports the server has started and completed so far, and the log records
+        of the imports that failed, based on the markers its commands facade writes to server.log.
+        """
+        server_log = os.path.join(self.server_dir, 'logs', 'server.log')
+        if not os.path.isfile(server_log):
+            return 0, 0, []
+        started = 0
+        completed = 0
+        failures = []
+        in_failure = False
+        with open(server_log) as f:
+            for line in f:
+
+                # A line without a timestamp continues the record before it, such as the stderr of a failed import ..
+                is_record_start = _log_record_start.match(line) is not None
+                if in_failure and not is_record_start:
+                    failures[-1] += line
+                    continue
+                in_failure = False
+
+                # .. while each record is one of the markers of an import.
+                if 'Invoking command' in line and '--import' in line:
+                    started += 1
+                elif 'Enmasse stdout' in line:
+                    completed += 1
+                elif 'Enmasse import failed' in line:
+                    failures.append(line)
+                    in_failure = True
+        return started, completed, failures
+
+    def _wait_for_imports_done(self, min_completed, timeout=120):
+        """ Waits until at least min_completed enmasse imports have finished and none is still
+        running. The listener may deploy the same file more than once, and a new import must
+        never run concurrently with a previous one, which is why both counts are checked.
+        An import that fails ends the wait at once with the record of its failure.
+        """
+        deadline = time.monotonic() + timeout
+        started, completed = 0, 0
+        while time.monotonic() < deadline:
+            started, completed, failures = self._count_import_markers()
+            if failures:
+                self.fail('Enmasse import failed on the server:\n' + '\n'.join(failures))
+            if completed >= min_completed and started == completed:
+                return completed
+            time.sleep(1)
+
+        self.fail(
+            f'Timeout waiting for {pluralize(min_completed, "completed enmasse import")}, '
+            f'started={started} completed={completed}')
+
+    def _wait_for_edited_es_timeout(self, timeout=90):
+        """ Polls the export until every elastic_search item shows the edited timeout,
+        which is how we know the asynchronous enmasse import of the modified file completed.
+        """
+        deadline = time.monotonic() + timeout
+        last_data = {}
+        while time.monotonic() < deadline:
+            last_data = self._export_to_dict()
+            items = last_data.get('elastic_search', [])
+            if items and all(item.get('timeout', 0) >= 100 for item in items):
+                return last_data
+            time.sleep(2)
+
+        print('\n--- Listener output at time of failure: ---', file=sys.stderr)
+        for line in self._listener_output_lines:
+            print(line, file=sys.stderr)
+        print('--- End of listener output ---\n', file=sys.stderr)
+
+        print('\n--- Server stdout at time of failure: ---', file=sys.stderr)
+        for line in self._server_output_lines[-30:]:
+            print(line, file=sys.stderr)
+        print('--- End of server stdout ---\n', file=sys.stderr)
+
+        server_log = os.path.join(self.server_dir, 'logs', 'server.log')
+        if os.path.isfile(server_log):
+
+            # The enmasse import runs as a subprocess of the server and its complete
+            # stdout and stderr are logged in server.log - these lines are the evidence
+            # of what the import actually did, so they are printed in full.
+            print('\n--- server.log enmasse-related lines: ---', file=sys.stderr)
+            with open(server_log) as f:
+                for line in f:
+                    if 'nmasse' in line or 'Invoking command' in line or 'ERROR' in line:
+                        print(line.rstrip(), file=sys.stderr)
+            print('--- End of server.log enmasse-related lines ---\n', file=sys.stderr)
+
+        return last_data
 
 # ################################################################################################################################
 
@@ -317,6 +433,14 @@ class TestEnmassePickup(TestCase):
         # .. wait for channel_rest.4 which depends on security groups,
         # so if it's there, everything before it succeeded too ..
         data = self._wait_for_named_item('channel_rest', 'enmasse.channel.rest.4', timeout=30)
+
+        # .. channel_rest is synced in the middle of an import, so the import that brought it
+        # may still be running - wait until it fully completes, otherwise its remaining sections,
+        # elastic_search among them, would race with the edits made below and overwrite them ..
+        completed_imports = self._wait_for_imports_done(min_completed=1)
+
+        # .. re-export now that the whole import is done ..
+        data = self._export_to_dict()
 
         # .. verify all sections are present ..
         for section_name in section_names:
@@ -351,11 +475,15 @@ class TestEnmassePickup(TestCase):
         modified_yaml = yaml.dump(modified_data, default_flow_style=False, sort_keys=True)
         self._place_enmasse_file('enmasse.yaml', modified_yaml)
 
-        # .. wait for edits to be picked up ..
-        time.sleep(15)
-
-        full_data_round2 = self._export_to_dict()
+        # .. wait for edits to be picked up - the import runs asynchronously in a subprocess,
+        # so poll until the edited elastic_search timeout becomes visible in the export ..
+        full_data_round2 = self._wait_for_edited_es_timeout(timeout=90)
         self.assertTrue(full_data_round2, 'Full export after edits is empty')
+
+        # .. elastic_search is synced before outgoing_rest, so its edit becoming visible only means
+        # the import is under way - wait for it to finish, then re-export to see every section ..
+        _ = self._wait_for_imports_done(min_completed=completed_imports + 1)
+        full_data_round2 = self._export_to_dict()
 
         # .. verify edits took effect for verifiable sections ..
         for item in full_data_round2['elastic_search']:

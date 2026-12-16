@@ -5,14 +5,23 @@
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/shared/form-tabs.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/shared/toggle-switch.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
     <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/badge.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tippy-buttons.css">
+
+    {% comment %} The Match column edits the matchers in the wizard's own popover {% endcomment %}
+    <link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+
+    {% comment %} The Service and Destinations columns edit in the wizard's own panels {% endcomment %}
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/channel/hl7/mllp-wizard-controls.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -24,15 +33,37 @@
 
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/mode-hl7.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/invoker.js"></script>
+
+    {% comment %} What the Match column's popover is built from - the wizard kit's popover
+    engine, the chrome it wears and the matchers both pages edit {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/mllp-descriptions.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/mllp-matchers.js"></script>
+
+    {% comment %} mllp.js stands in for the wizard the two files below read {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/destinations.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/badge-picker.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/mllp.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/mllp-wizard/destinations.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/mllp-wizard/destination-panels.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}">
+    $.fn.zato.channel.hl7.mllp.config.mllp_port = '{{ mllp_port }}';
+    $.fn.zato.channel.hl7.mllp.config.mllps_port = '{{ mllps_port }}';
+    </script>
 
     <script nonce="{{ CSP_NONCE }}">
     $.fn.zato.data_table.get_columns = function() {
@@ -41,52 +72,18 @@
             '_selection',
             'name',
             '_is_active',
-            '_use_rest',
+            '_is_default',
+            '_match',
             '_service',
+            '_destinations',
+            '_audit_log',
+            '_usage',
             '_edit',
             '_delete',
             '_invoke',
             'id',
             'is_active',
-            'service',
-            'should_parse_on_input',
-            'should_validate',
-            'should_return_errors',
-            'should_log_messages',
-            'logging_level',
-            'max_msg_size',
-            'max_msg_size_unit',
-            'read_buffer_size',
-            'recv_timeout',
-            'start_seq',
-            'end_seq',
-            'msh3_sending_app',
-            'msh4_sending_facility',
-            'msh5_receiving_app',
-            'msh6_receiving_facility',
-            'msh9_message_type',
-            'msh9_trigger_event',
-            'msh11_processing_id',
-            'msh12_version_id',
             'is_default',
-            'dedup_ttl_value',
-            'dedup_ttl_unit',
-            'default_character_encoding',
-            'normalize_line_endings',
-            'force_standard_delimiters',
-            'repair_truncated_msh',
-            'split_concatenated_messages',
-            'use_msh18_encoding',
-            'normalize_obx2_value_type',
-            'replace_invalid_obx2_value_type',
-            'normalize_invalid_escape_sequences',
-            'normalize_obx8_abnormal_flags',
-            'normalize_quadruple_quoted_empty',
-            'allow_short_encoding_characters',
-            'fix_off_by_one_field_index',
-            'use_rest',
-            'rest_only',
-            'rest_channel_id',
         ]
     }
     </script>
@@ -95,23 +92,25 @@
 
 {% block "content" %}
 
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-            <h2 class="zato">HL7 MLLP channels</h2>
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="HL7" %}HL7 MLLP channels</h2>
 
 {% with has_generic="1" generic_type="channel-hl7-mllp" %}
     {% include "zato/search-form.html" with page_prompt="Show channels"%}
 {% endwith %}
 
         <div class='page_prompt' style="clear:left">
-            <a href="javascript:$.fn.zato.channel.hl7.mllp.create()">Create a new channel</a>
+            <a href="{% url "channel-hl7-mllp-wizard-create" %}">Create a new channel</a> |
+
+            <a href="javascript:void(0)" id="mllp-copy-address-link" class="common">Copy address</a> |
+
+            <a href="javascript:$.fn.zato.channel.hl7.mllp.import_demo_config()" class="common">Import demo config</a> |
+            <a href="{% url "channel-hl7-dashboard" %}" class="common">Go to analytics</a>
+
         </div>
 
 
@@ -121,25 +120,19 @@
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
 
-                        {% comment %} 1 {% endcomment %}
                         <th><a href="#">Name</a></th>
                         <th><a href="#">Active</a></th>
-                        <th><a href="#">REST</a></th>
+                        <th><a href="#">Default</a></th>
+                        <th><a href="#">Match</a></th>
 
                         <th><a href="#">Service</a></th>
+                        <th><a href="#">Destinations</a></th>
 
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        <th class='ignore'>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
                 </thead>
@@ -147,540 +140,94 @@
                 <tbody>
                 {% if items %}
                 {% for item in items %}
-                    <tr id='tr_{{ item.id }}'>
+                    {# What the row's editor opens on #}
+                    <tr id='tr_{{ item.id }}' data-service="{{ item.service }}" data-destinations="{{ item.destinations }}"
+                        data-respond-from="{{ item.respond_from }}" data-delivery-mode="{{ item.delivery_mode }}">
                         <td class='numbering'>&nbsp;</td>
                         <td class="impexp"><input type="checkbox" /></td>
 
-                        {% comment %} 1 {% endcomment %}
-                        <td>{{ item.name }}</td>
-                        <td>{{ item.is_active|yesno:'Yes,No' }}</td>
-                        <td>{{ item.use_rest|yesno:'Yes,No' }}</td>
+                        <td>
+                            {{ item.name }}
+                            {% if 0 %}
+                                {% if not item.rest_only %}
+                                    <span class="zato-badge zato-badge-blue zato-badge-inline">MLLP</span>
+                                {% endif %}
+                                {% if item.use_rest %}
+                                    <span class="zato-badge zato-badge-amber zato-badge-inline">REST</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        {# Both flags are turned over where they are read #}
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.channel.hl7.mllp.toggle_active('{{ item.id }}', this)">{{ item.is_active|yesno:'Yes,No' }}</a></td>
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.channel.hl7.mllp.toggle_default('{{ item.id }}', this)">{{ item.is_default|yesno:'Yes,No' }}</a></td>
 
-                        <td><a href="{% url "service-overview" item.service %}?cluster={{ cluster_id }}">{{ item.service }}</a></td>
+                        {# Which messages the channel takes, the line opening the very editor the wizard uses #}
+                        <td><a href="javascript:void(0)" class="zato-table-note" data-id="{{ item.id }}" data-match="{{ item.match_json }}"
+                            onclick="$.fn.zato.channel.hl7.mllp.match.open(this)">{{ item.match_label }}</a></td>
 
-                        <td><a href="javascript:$.fn.zato.channel.hl7.mllp.edit('{{ item.id }}')">Edit</a></td>
+                        {# The service each message is handed to, what can be done with it opening on a click #}
+                        <td><a href="javascript:void(0)" class="mllp-service-cell" id="mllp-service-{{ item.id }}"
+                            data-id="{{ item.id }}">{% if item.service %}{{ item.service }}{% else %}Click to add{% endif %}</a></td>
+
+                        {# The outgoing connections each message is delivered to, written in by the page #}
+                        <td id="mllp-destinations-cell-{{ item.id }}"></td>
+
+                        <td><a href="/zato/audit-log/?source=mllp-channel&amp;object_name={{ item.name|urlencode }}">Audit log</a></td>
+                        <td><a href="/zato/channel-usage/?sources=mllp-channel&amp;objects={{ item.name|urlencode }}">Usage</a></td>
+                        <td><a href="{% url "channel-hl7-mllp-wizard-edit" item.id %}">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.channel.hl7.mllp.delete_('{{ item.id }}')">Delete</a></td>
                         <td><a href="javascript:$.fn.zato.channel.hl7.mllp.invoke('{{ item.id }}')">Invoke</a></td>
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
 
+                        {# What the two flags stand at #}
                         <td class='ignore'>{{ item.is_active }}</td>
-                        <td class='ignore'>{{ item.service }}</td>
-
-                        <td class='ignore'>{{ item.should_parse_on_input }}</td>
-                        <td class='ignore'>{{ item.should_validate }}</td>
-
-                        <td class='ignore'>{{ item.should_return_errors }}</td>
-
-                        <td class='ignore'>{{ item.should_log_messages }}</td>
-                        <td class='ignore'>{{ item.logging_level }}</td>
-
-                        <td class='ignore'>{{ item.max_msg_size }}</td>
-                        <td class='ignore'>{{ item.max_msg_size_unit }}</td>
-                        <td class='ignore'>{{ item.read_buffer_size }}</td>
-                        <td class='ignore'>{{ item.recv_timeout }}</td>
-
-                        <td class='ignore'>{{ item.start_seq }}</td>
-                        <td class='ignore'>{{ item.end_seq }}</td>
-
-                        <td class='ignore'>{{ item.msh3_sending_app }}</td>
-                        <td class='ignore'>{{ item.msh4_sending_facility }}</td>
-                        <td class='ignore'>{{ item.msh5_receiving_app }}</td>
-                        <td class='ignore'>{{ item.msh6_receiving_facility }}</td>
-                        <td class='ignore'>{{ item.msh9_message_type }}</td>
-                        <td class='ignore'>{{ item.msh9_trigger_event }}</td>
-                        <td class='ignore'>{{ item.msh11_processing_id }}</td>
-                        <td class='ignore'>{{ item.msh12_version_id }}</td>
                         <td class='ignore'>{{ item.is_default }}</td>
-
-                        <td class='ignore'>{{ item.dedup_ttl_value }}</td>
-                        <td class='ignore'>{{ item.dedup_ttl_unit }}</td>
-
-                        <td class='ignore'>{{ item.default_character_encoding }}</td>
-
-                        <td class='ignore'>{{ item.normalize_line_endings }}</td>
-                        <td class='ignore'>{{ item.force_standard_delimiters }}</td>
-                        <td class='ignore'>{{ item.repair_truncated_msh }}</td>
-                        <td class='ignore'>{{ item.split_concatenated_messages }}</td>
-                        <td class='ignore'>{{ item.use_msh18_encoding }}</td>
-
-                        <td class='ignore'>{{ item.normalize_obx2_value_type }}</td>
-                        <td class='ignore'>{{ item.replace_invalid_obx2_value_type }}</td>
-                        <td class='ignore'>{{ item.normalize_invalid_escape_sequences }}</td>
-                        <td class='ignore'>{{ item.normalize_obx8_abnormal_flags }}</td>
-                        <td class='ignore'>{{ item.normalize_quadruple_quoted_empty }}</td>
-                        <td class='ignore'>{{ item.allow_short_encoding_characters }}</td>
-                        <td class='ignore'>{{ item.fix_off_by_one_field_index }}</td>
-
-                        <td class='ignore'>{{ item.use_rest }}</td>
-                        <td class='ignore'>{{ item.rest_only }}</td>
-                        <td class='ignore'>{{ item.rest_channel_id }}</td>
 
                     </tr>
                 {% endfor %}
                 {% else %}
                     <tr class='ignore'>
-                        <td colspan='22'>No results</td>
+                        <td colspan='15'>No results</td>
                     </tr>
                 {% endif %}
 
                 </tbody>
             </table>
 
+{% comment %}
+The matchers of whichever row is being edited. The popover reads and writes fields
+rather than rows, the same as it does on the wizard's own form, so one set of them
+serves the whole table - the row clicked fills them in before the popover opens.
+{% endcomment %}
+<div id="mllp-match-fields" hidden>
+    <input type="hidden" id="id_mllp-match-msh3_sending_app">
+    <input type="hidden" id="id_mllp-match-msh4_sending_facility">
+    <input type="hidden" id="id_mllp-match-msh5_receiving_app">
+    <input type="hidden" id="id_mllp-match-msh6_receiving_facility">
+    <input type="hidden" id="id_mllp-match-msh9_message_type">
+    <input type="hidden" id="id_mllp-match-msh9_trigger_event">
+    <input type="hidden" id="id_mllp-match-msh11_processing_id">
+    <input type="hidden" id="id_mllp-match-msh12_version_id">
+</div>
+
+{# The fields and slots the wizard's panels edit a row's target through #}
+<div id="mllp-row-fields" hidden>
+    {{ row_form.service }}
+    {{ row_form.destinations }}
+    {{ row_form.respond_from }}
+    {{ row_form.delivery_mode }}
+
+    <span id="mllp-row-slot-destinations"></span>
+    <span id="mllp-row-slot-service"></span>
+    <span id="mllp-row-slot-delivery"></span>
+    <span id="mllp-row-slot-reply"></span>
+</div>
+
 {% include "zato/paginate/action-panel.html" %}
 
         </div>
 
-        <div id="create-div" class='data-popup ignore'>
-            <div class="bd">
-                <form novalidate action="{% url "channel-hl7-mllp-create" %}" method="post" id="create-form">
-
-                    <div class="dashboard-tabs" role="tablist" aria-label="Channel settings">
-                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
-                        <button type="button" class="dashboard-tab" data-tab="routing" role="tab" aria-selected="false">Routing</button>
-                        <button type="button" class="dashboard-tab" data-tab="protocol" role="tab" aria-selected="false">Protocol</button>
-                        <button type="button" class="dashboard-tab" data-tab="tolerance" role="tab" aria-selected="false">Tolerance</button>
-                        <button type="button" class="dashboard-tab" data-tab="dedup" role="tab" aria-selected="false">Deduplication</button>
-                        <button type="button" class="dashboard-tab" data-tab="logging" role="tab" aria-selected="false">Logging</button>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-main" role="tabpanel">
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:11%"><label for="id_name">Name</label></td>
-                                <td>{{ create_form.name }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_is_active">Active</label></td>
-                                <td><label class="toggle-switch">{{ create_form.is_active }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_service">Service</label></td>
-                                <td>{{ create_form.service }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_use_rest">Use REST</label></td>
-                                <td><label class="toggle-switch">{{ create_form.use_rest }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_rest_only">REST only?</label></td>
-                                <td><label class="toggle-switch">{{ create_form.rest_only }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_rest_url_path">URL path</label></td>
-                                <td>{{ create_form.rest_url_path }}</td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_rest_security_id">Security</label></td>
-                                <td>{{ create_form.rest_security_id }}</td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td style="vertical-align:middle"><label for="id_rest_security_groups">Security groups</label></td>
-                                <td>
-                                    <a id="id_rest_security_groups" href="javascript:$.fn.zato.channel.hl7.mllp._toggle_groups('.mllp-create-groups-block')">Toggle options</a>
-                                </td>
-                            </tr>
-                            <tr class="mllp-create-groups-block" style="display:none">
-                                <td class="to-ignore"></td>
-                                <td>
-                                    <div class="multi-select-div" id="mllp-multi-select-div-create"></div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-routing" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:16%"><label for="id_is_default">Default</label></td>
-                                <td><label class="toggle-switch">{{ create_form.is_default }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh3_sending_app">Sending app</label></td>
-                                <td>{{ create_form.msh3_sending_app }} <span class="form_hint">MSH-3</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh4_sending_facility">Sending facility</label></td>
-                                <td>{{ create_form.msh4_sending_facility }} <span class="form_hint">MSH-4</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh5_receiving_app">Receiving app</label></td>
-                                <td>{{ create_form.msh5_receiving_app }} <span class="form_hint">MSH-5</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh6_receiving_facility">Receiving facility</label></td>
-                                <td>{{ create_form.msh6_receiving_facility }} <span class="form_hint">MSH-6</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh9_message_type">Message type</label></td>
-                                <td>{{ create_form.msh9_message_type }} <span class="form_hint">MSH-9.1</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh9_trigger_event">Trigger event</label></td>
-                                <td>{{ create_form.msh9_trigger_event }} <span class="form_hint">MSH-9.2</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh11_processing_id">Processing ID</label></td>
-                                <td>{{ create_form.msh11_processing_id }} <span class="form_hint">MSH-11</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_msh12_version_id">Version</label></td>
-                                <td>{{ create_form.msh12_version_id }} <span class="form_hint">MSH-12</span></td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-protocol" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:16%"><label for="id_use_msh18_encoding">Use MSH-18 encoding</label></td>
-                                <td><label class="toggle-switch">{{ create_form.use_msh18_encoding }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_default_character_encoding">Encoding</label></td>
-                                <td>{{ create_form.default_character_encoding }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_recv_timeout">Recv. timeout</label></td>
-                                <td>{{ create_form.recv_timeout }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_max_msg_size">Max. msg. size</label></td>
-                                <td>{{ create_form.max_msg_size }} {{ create_form.max_msg_size_unit }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_start_seq">Start separator</label></td>
-                                <td>{{ create_form.start_seq }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_end_seq">End separator</label></td>
-                                <td>{{ create_form.end_seq }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-tolerance" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:30%"><label for="id_normalize_line_endings">Normalize line endings</label></td>
-                                <td><label class="toggle-switch">{{ create_form.normalize_line_endings }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_force_standard_delimiters">Force standard delimiters</label></td>
-                                <td><label class="toggle-switch">{{ create_form.force_standard_delimiters }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_repair_truncated_msh">Repair truncated MSH</label></td>
-                                <td><label class="toggle-switch">{{ create_form.repair_truncated_msh }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_split_concatenated_messages">Split concatenated messages</label></td>
-                                <td><label class="toggle-switch">{{ create_form.split_concatenated_messages }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_normalize_obx2_value_type">Fill empty OBX-2 value type</label></td>
-                                <td><label class="toggle-switch">{{ create_form.normalize_obx2_value_type }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_replace_invalid_obx2_value_type">Replace invalid OBX-2 value type</label></td>
-                                <td><label class="toggle-switch">{{ create_form.replace_invalid_obx2_value_type }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_normalize_invalid_escape_sequences">Strip orphan escape characters</label></td>
-                                <td><label class="toggle-switch">{{ create_form.normalize_invalid_escape_sequences }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_normalize_obx8_abnormal_flags">Clear OBX-8 literal null</label></td>
-                                <td><label class="toggle-switch">{{ create_form.normalize_obx8_abnormal_flags }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_normalize_quadruple_quoted_empty">Strip multi-quote sequences</label></td>
-                                <td><label class="toggle-switch">{{ create_form.normalize_quadruple_quoted_empty }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_allow_short_encoding_characters">Pad short encoding characters</label></td>
-                                <td><label class="toggle-switch">{{ create_form.allow_short_encoding_characters }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_fix_off_by_one_field_index">Fix off-by-one field index</label></td>
-                                <td><label class="toggle-switch">{{ create_form.fix_off_by_one_field_index }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-dedup" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:6%"><label for="id_dedup_ttl_value">TTL</label></td>
-                                <td>{{ create_form.dedup_ttl_value }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_dedup_ttl_unit">Unit</label></td>
-                                <td>{{ create_form.dedup_ttl_unit }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-create-tab-panel-logging" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:9%"><label for="id_should_return_errors">Return errors</label></td>
-                                <td><label class="toggle-switch">{{ create_form.should_return_errors }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_should_log_messages">Log I/O</label></td>
-                                <td><label class="toggle-switch">{{ create_form.should_log_messages }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_logging_level">Log level</label></td>
-                                <td>{{ create_form.logging_level }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <table class="form-data">
-                        <tr>
-                            <td style="text-align:left;vertical-align:middle">
-                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
-                            </td>
-                            <td style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
-                </form>
-            </div>
-        </div>
-
-        <div id="edit-div" class='data-popup ignore'>
-            <div class="bd">
-                <form novalidate action="{% url "channel-hl7-mllp-edit" %}" method="post" id="edit-form">
-
-                    <div class="dashboard-tabs" role="tablist" aria-label="Channel settings">
-                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
-                        <button type="button" class="dashboard-tab" data-tab="routing" role="tab" aria-selected="false">Routing</button>
-                        <button type="button" class="dashboard-tab" data-tab="protocol" role="tab" aria-selected="false">Protocol</button>
-                        <button type="button" class="dashboard-tab" data-tab="tolerance" role="tab" aria-selected="false">Tolerance</button>
-                        <button type="button" class="dashboard-tab" data-tab="dedup" role="tab" aria-selected="false">Deduplication</button>
-                        <button type="button" class="dashboard-tab" data-tab="logging" role="tab" aria-selected="false">Logging</button>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-main" role="tabpanel">
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:9%"><label for="id_edit-name">Name</label></td>
-                                <td>{{ edit_form.name }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-is_active">Active</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.is_active }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-service">Service</label></td>
-                                <td>{{ edit_form.service }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-use_rest">Use REST</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.use_rest }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_edit-rest_only">REST only?</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.rest_only }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_edit-rest_url_path">URL path</label></td>
-                                <td>{{ edit_form.rest_url_path }}</td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td><label for="id_edit-rest_security_id">Security</label></td>
-                                <td>{{ edit_form.rest_security_id }}</td>
-                            </tr>
-                            <tr class="rest-field" style="display:none">
-                                <td style="vertical-align:middle"><label for="id_edit-rest_security_groups">Security groups</label></td>
-                                <td>
-                                    <a id="id_edit-rest_security_groups" href="javascript:$.fn.zato.channel.hl7.mllp._toggle_groups('.mllp-edit-groups-block')">Toggle options</a>
-                                </td>
-                            </tr>
-                            <tr class="mllp-edit-groups-block" style="display:none">
-                                <td class="to-ignore"></td>
-                                <td>
-                                    <div class="multi-select-div" id="mllp-multi-select-div-edit"></div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-routing" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:16%"><label for="id_edit-is_default">Default</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.is_default }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh3_sending_app">Sending app</label></td>
-                                <td>{{ edit_form.msh3_sending_app }} <span class="form_hint">MSH-3</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh4_sending_facility">Sending facility</label></td>
-                                <td>{{ edit_form.msh4_sending_facility }} <span class="form_hint">MSH-4</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh5_receiving_app">Receiving app</label></td>
-                                <td>{{ edit_form.msh5_receiving_app }} <span class="form_hint">MSH-5</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh6_receiving_facility">Receiving facility</label></td>
-                                <td>{{ edit_form.msh6_receiving_facility }} <span class="form_hint">MSH-6</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh9_message_type">Message type</label></td>
-                                <td>{{ edit_form.msh9_message_type }} <span class="form_hint">MSH-9.1</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh9_trigger_event">Trigger event</label></td>
-                                <td>{{ edit_form.msh9_trigger_event }} <span class="form_hint">MSH-9.2</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh11_processing_id">Processing ID</label></td>
-                                <td>{{ edit_form.msh11_processing_id }} <span class="form_hint">MSH-11</span></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-msh12_version_id">Version</label></td>
-                                <td>{{ edit_form.msh12_version_id }} <span class="form_hint">MSH-12</span></td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-protocol" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:16%"><label for="id_edit-use_msh18_encoding">Use MSH-18 encoding</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.use_msh18_encoding }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-default_character_encoding">Encoding</label></td>
-                                <td>{{ edit_form.default_character_encoding }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-recv_timeout">Recv. timeout</label></td>
-                                <td>{{ edit_form.recv_timeout }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-max_msg_size">Max. msg. size</label></td>
-                                <td>{{ edit_form.max_msg_size }} {{ edit_form.max_msg_size_unit }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-start_seq">Start separator</label></td>
-                                <td>{{ edit_form.start_seq }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-end_seq">End separator</label></td>
-                                <td>{{ edit_form.end_seq }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-tolerance" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:30%"><label for="id_edit-normalize_line_endings">Normalize line endings</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.normalize_line_endings }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-force_standard_delimiters">Force standard delimiters</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.force_standard_delimiters }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-repair_truncated_msh">Repair truncated MSH</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.repair_truncated_msh }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-split_concatenated_messages">Split concatenated messages</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.split_concatenated_messages }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-normalize_obx2_value_type">Fill empty OBX-2 value type</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.normalize_obx2_value_type }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-replace_invalid_obx2_value_type">Replace invalid OBX-2 value type</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.replace_invalid_obx2_value_type }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-normalize_invalid_escape_sequences">Strip orphan escape characters</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.normalize_invalid_escape_sequences }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-normalize_obx8_abnormal_flags">Clear OBX-8 literal null</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.normalize_obx8_abnormal_flags }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-normalize_quadruple_quoted_empty">Strip multi-quote sequences</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.normalize_quadruple_quoted_empty }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-allow_short_encoding_characters">Pad short encoding characters</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.allow_short_encoding_characters }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-fix_off_by_one_field_index">Fix off-by-one field index</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.fix_off_by_one_field_index }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-dedup" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:6%"><label for="id_edit-dedup_ttl_value">TTL</label></td>
-                                <td>{{ edit_form.dedup_ttl_value }}</td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-dedup_ttl_unit">Unit</label></td>
-                                <td>{{ edit_form.dedup_ttl_unit }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="dashboard-tab-panel" id="mllp-edit-tab-panel-logging" role="tabpanel" hidden>
-                        <table class="form-data">
-                            <tr>
-                                <td style="width:9%"><label for="id_edit-should_return_errors">Return errors</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.should_return_errors }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-should_log_messages">Log I/O</label></td>
-                                <td><label class="toggle-switch">{{ edit_form.should_log_messages }}<span class="toggle-slider"></span></label></td>
-                            </tr>
-                            <tr>
-                                <td><label for="id_edit-logging_level">Log level</label></td>
-                                <td>{{ edit_form.logging_level }}</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <table class="form-data">
-                        <tr>
-                            <td style="text-align:left;vertical-align:middle">
-                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
-                            </td>
-                            <td style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
-                    <input type="hidden" id="id_edit-id" name="id" />
-                </form>
-            </div>
-        </div>
-    {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

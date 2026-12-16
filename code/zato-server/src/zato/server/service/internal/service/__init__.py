@@ -16,11 +16,8 @@ from operator import attrgetter
 from traceback import format_exc
 from uuid import uuid4
 
-# Python 2/3 compatibility
-from builtins import bytes
-
 # Zato
-from zato.common.api import query_parameters
+from zato.common.api import DATA_FORMAT, EMAIL, HL7, HTTP_SOAP, query_parameters
 from zato.common.broker_message import SERVICE
 from zato.common.const import ServiceConst
 from zato.common.exception import BadRequest, ZatoException
@@ -29,7 +26,7 @@ from zato.common.json_internal import dumps, loads
 from zato.common.marshal_.api import Model
 
 logger = logging.getLogger(__name__)
-from zato.common.odb.model import Cluster, ChannelAMQP, DeployedService, HTTPSOAP, Server, Service as ODBService
+from zato.common.odb.model import ChannelAMQP, DeployedService, HTTPSOAP, Server, Service as ODBService
 from zato.common.odb.query import service_deployment_list, service_list
 from zato.common.scheduler import get_startup_job_services
 from zato.common.util.api import hot_deploy
@@ -53,12 +50,23 @@ Service = Service
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The internal services that scheduler jobs auto-created for connections invoke. They must be offered
+# by the scheduler's own UI so a linked job can be edited there, even though they are internal.
+_linked_job_services = [
+    EMAIL.IMAP.Scheduler.Dispatch_Service,
+    HTTP_SOAP.HealthCheck.Dispatch_Service,
+    HTTP_SOAP.Invocation.Dispatch_Service,
+]
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class GetList(AdminService):
     """ Returns a list of services.
     """
     _filter_by = ODBService.name,
 
-    input = 'cluster_id', '-should_include_scheduler', *query_parameters
+    input = '-should_include_scheduler', *query_parameters
     output = 'id', 'name', 'is_active', 'impl_name', 'is_internal', Boolean('may_be_deleted')
 
 # ################################################################################################################################
@@ -67,7 +75,7 @@ class GetList(AdminService):
 
         out = []
 
-        search_result = self._search(service_list, session, self.request.input.cluster_id, return_internal, include_list, False)
+        search_result = self._search(service_list, session, return_internal, include_list, False)
         search_result = elems_with_opaque(search_result)
 
         for item in search_result:
@@ -102,9 +110,10 @@ class GetList(AdminService):
         # We issue one or two queries to populate this list - the latter case only if we are to return scheduler's jobs.
         out = []
 
-        # Confirm if we are to return services for the scheduler
+        # Confirm if we are to return services for the scheduler - the list combines the startup jobs
+        # with the dispatch services that connection-linked jobs invoke.
         if self.request.input.should_include_scheduler:
-            scheduler_service_list = get_startup_job_services()
+            scheduler_service_list = get_startup_job_services() + _linked_job_services
         else:
             scheduler_service_list = []
 
@@ -144,14 +153,11 @@ class IsDeployed(Service):
 
 class _Get(AdminService):
 
-    input = 'cluster_id',
-    output = 'id', 'name', 'is_active', 'impl_name', 'is_internal', Boolean('may_be_deleted')
+    output = 'id', 'name', 'is_active', 'impl_name', 'is_internal', Integer('slow_threshold'), Boolean('may_be_deleted')
 
     def get_data(self, session): # type: ignore
         query = session.query(ODBService.id, ODBService.name, ODBService.is_active,
-            ODBService.impl_name, ODBService.is_internal, ODBService.slow_threshold).\
-            filter(Cluster.id==ODBService.cluster_id).\
-            filter(Cluster.id==self.request.input.cluster_id)
+            ODBService.impl_name, ODBService.is_internal, ODBService.slow_threshold)
 
         query = self.add_filter(query) # type: ignore
         return query.one()
@@ -176,7 +182,7 @@ class _Get(AdminService):
 class GetByName(_Get):
     """ Returns a particular service by its name.
     """
-    input = 'cluster_id', 'name'
+    input = 'name'
 
     def add_filter(self, query): # type: ignore
         return query.\
@@ -188,7 +194,7 @@ class GetByName(_Get):
 class GetByID(_Get):
     """ Returns a particular service by its ID.
     """
-    input = 'cluster_id', 'id'
+    input = Integer('id')
 
     def add_filter(self, query): # type: ignore
         return query.\
@@ -200,7 +206,8 @@ class GetByID(_Get):
 class Edit(AdminService):
     """ Updates a service.
     """
-    input = 'id', 'is_active', Integer('slow_threshold')
+    changes_config = True
+    input = Integer('id'), 'is_active', Integer('slow_threshold')
     output = '-id', '-name', '-impl_name', '-is_internal', Boolean('-may_be_deleted')
 
     def handle(self):
@@ -208,7 +215,7 @@ class Edit(AdminService):
 
         with closing(self.odb.session()) as session:
             try:
-                service = session.query(ODBService).filter_by(id=input.id).one() # type: ODBService
+                service: 'ODBService' = session.query(ODBService).filter_by(id=input.id).one()
                 service.is_active = input.is_active
                 service.slow_threshold = input.slow_threshold
 
@@ -238,14 +245,15 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes a service.
     """
-    input = 'id',
+    changes_config = True
+    input = Integer('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
             try:
-                service = session.query(ODBService).\
+                service: 'ODBService' = session.query(ODBService).\
                     filter(ODBService.id==self.request.input.id).\
-                    one() # type: ODBService
+                    one()
 
                 internal_del = is_boolean(self.server.fs_server_config.misc.internal_services_may_be_deleted)
 
@@ -280,10 +288,17 @@ class Delete(AdminService):
 class GetChannelList(AdminService):
     """ Returns a list of channels of a given type through which the service is exposed.
     """
-    input = 'id', 'channel_type'
+    input = Integer('id'), 'channel_type'
     output = 'id', 'name'
 
     def handle(self):
+
+        # HL7 MLLP channels are generic connections - they live in the config manager,
+        # not in a dedicated ODB table the way REST and AMQP channels do.
+        if self.request.input.channel_type == 'hl7-mllp':
+            self.response.payload[:] = self._get_hl7_mllp_channels()
+            return
+
         channel_type_class = {
             'plain_http': HTTPSOAP,
             'amqp': ChannelAMQP,
@@ -304,12 +319,32 @@ class GetChannelList(AdminService):
             self.response.payload[:] = q.all()
 
 # ################################################################################################################################
+
+    def _get_hl7_mllp_channels(self):
+        """ Returns the id and name of every HL7 MLLP channel routing to the service.
+        """
+
+        # The input has the service's id, the channel configs have its name
+        with closing(self.odb.session()) as session:
+            service_name = session.query(ODBService.name).\
+                filter(ODBService.id == self.request.input.id).\
+                one()[0]
+
+        out = []
+
+        for config in self.server.config_manager.channel_hl7_mllp.values():
+            if config['service'] == service_name:
+                out.append({'id': config['id'], 'name': config['name']})
+
+        return out
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 class GetDeploymentInfoList(AdminService):
     """ Returns detailed information regarding the service's deployment status on each of the servers it's been deployed to.
     """
-    input = '-id', '-needs_details', Boolean('-include_internal')
+    input = Integer('-id'), '-needs_details', Boolean('-include_internal')
     output = 'server_id', 'server_name', 'service_id', 'service_name', 'fs_location', 'file_name', \
         Integer('line_number'), '-details'
 
@@ -319,7 +354,7 @@ class GetDeploymentInfoList(AdminService):
         out = []
 
         # This is optional and if it does not exist we assume that it is True
-        if not 'include_internal' in self.request.input:
+        if 'include_internal' not in self.request.input:
             include_internal = True
         else:
             include_internal = self.request.input.get('include_internal')
@@ -367,15 +402,13 @@ class GetDeploymentInfoList(AdminService):
 class GetSourceInfo(AdminService):
     """ Returns information on the service's source code.
     """
-    input = 'cluster_id', 'name'
+    input = 'name'
     output = '-service_id', '-server_name', '-source', '-source_path', '-source_hash', '-source_hash_method'
 
     def get_data(self, session): # type: ignore
         return session.query(ODBService.id.label('service_id'), Server.name.label('server_name'), # type: ignore
             DeployedService.source, DeployedService.source_path,
             DeployedService.source_hash, DeployedService.source_hash_method).\
-            filter(Cluster.id==ODBService.cluster_id).\
-            filter(Cluster.id==self.request.input.cluster_id).\
             filter(ODBService.name==self.request.input.name).\
             filter(ODBService.id==DeployedService.service_id).\
             filter(Server.id==DeployedService.server_id).\
@@ -398,7 +431,7 @@ class GetSourceInfo(AdminService):
 class UploadPackage(AdminService):
     """ Uploads a package with service(s) to be hot-deployed.
     """
-    input = 'cluster_id', 'payload', 'payload_name'
+    input = 'payload', 'payload_name'
 
     def handle(self):
 
@@ -454,15 +487,42 @@ class ServiceInvoker(Service):
 # ################################################################################################################################
 
     def _extract_payload_from_request(self):
-        payload = self.request.raw_request
+        payload = self.request.raw
         payload = loads(payload) if payload else None
         return payload
 
 # ################################################################################################################################
 
+    def _parse_ide_hl7_payload(self, payload):
+        """ Parses ER7 text from the IDE into the same object shape an MLLP channel
+        callback receives, so a channel-style service can be developed with no channel.
+        """
+        from zato.common.hl7.mllp.preprocess import parse_with_channel_defaults
+
+        try:
+            out = parse_with_channel_defaults(payload)
+        except Exception as e:
+            raise BadRequest(self.cid, 'HL7 payload could not be parsed -> {}'.format(e))
+
+        return out
+
+# ################################################################################################################################
+
+    def _parse_ide_json_payload(self, payload:'any_') -> 'any_':
+        """ Parses JSON text from the IDE into the object that a REST channel with JSON delivers to its service.
+        """
+        try:
+            out = loads(payload)
+        except ValueError as e:
+            raise BadRequest(self.cid, 'JSON payload could not be parsed -> {}'.format(e))
+
+        return out
+
+# ################################################################################################################################
+
     def _check_gateway_allowed(self, service_name):
-        """ Checks whether the service is allowed for the current channel's gateway allowlist.
-        If the allowlist is empty, all services are allowed.
+        """ Checks whether the service is allowed for the current channel's gateway allow list.
+        If the allow list is empty, all services are allowed.
         """
         channel_id = self.channel.id
 
@@ -477,13 +537,13 @@ class ServiceInvoker(Service):
     def handle(self, _internal=('zato', 'pub.zato')): # type: ignore
 
         # We track response time for all invocations
-        start_time = self.time.utcnow(needs_format=False)
+        start_time = self.time.utcnow(format=False)
 
         # ODBService name is given in URL path
         service_name = self.request.http.params.service_name
 
         # Are we invoking a Zato built-in service or a user-defined one?
-        is_internal = service_name.startswith(_internal) # type: bool
+        is_internal: 'bool' = service_name.startswith(_internal)
 
         # Before invoking a service that is potentially internal we need to confirm
         # that our channel can be used for such invocations.
@@ -495,7 +555,7 @@ class ServiceInvoker(Service):
                 self.response.data_format = 'text/plain'
                 raise BadRequest(self.cid, 'No such service `{}`'.format(service_name))
 
-        # Per-channel service allowlist enforcement
+        # Per-channel service allow list enforcement
         self._check_gateway_allowed(service_name)
 
         # Make sure the service exists
@@ -507,28 +567,47 @@ class ServiceInvoker(Service):
             else:
                 payload = self._extract_payload_from_request()
 
+            # The IDE's payload-format selector may ask for channel-equivalent input,
+            # e.g. ER7 text parsed into the same object an MLLP channel delivers.
+            ide_data_format = self.request_ctx.get('HTTP_X_ZATO_IDE_DATA_FORMAT', '')
+
+            if ide_data_format == HL7.Const.Version.v2.id:
+                payload = self._parse_ide_hl7_payload(payload)
+
+            # JSON text from the IDE is parsed into the same object a REST channel with JSON delivers,
+            # an empty request having no text to parse.
+            elif ide_data_format == DATA_FORMAT.JSON and payload is not None:
+                payload = self._parse_ide_json_payload(payload)
+
             # A dictionary of headers that the target service may want to produce
             zato_response_headers_container = {}
 
-            # Build the wsgi_environ for the target service ..
-            target_wsgi_environ = {'HTTP_METHOD':self.request.http.method}
+            # Build the request_ctx for the target service ..
+            target_request_ctx = {'HTTP_METHOD':self.request.http.method}
 
             # .. propagate context headers so the target service can read them ..
             for key in ('HTTP_X_ZATO_USER', 'HTTP_X_ZATO_CORRELATION_ID', 'HTTP_X_ZATO_FORWARDED_FOR'):
-                if value := self.wsgi_environ.get(key):
-                    target_wsgi_environ[key] = value
+                if value := self.request_ctx.get(key):
+                    target_request_ctx[key] = value
+
+            # .. the authenticated identity travels with the invocation too,
+            # so config-audit events record who actually made the call ..
+            if self.channel.security.username:
+                target_request_ctx['zato.channel_security_username'] = self.channel.security.username
 
             # Invoke the service now
             response = self.invoke(
                 service_name,
                 payload,
-                wsgi_environ=target_wsgi_environ,
+                request_ctx=target_request_ctx,
                 zato_response_headers_container=zato_response_headers_container
                 )
 
-            logger.info('invoker: self.invoke returned type=%s, is_str=%s, keys=%s',
-                type(response).__name__, isinstance(response, str),
-                list(response.keys()) if hasattr(response, 'keys') else 'N/A')
+            # A channel-style HL7 service may return a parsed message - it leaves as ER7 text
+            if ide_data_format == HL7.Const.Version.v2.id:
+                from zato.hl7v2 import HL7Message
+                if isinstance(response, HL7Message):
+                    response = response.to_er7()
 
             # Take dataclass-based models into account
             response = response.to_dict() if isinstance(response, Model) else response
@@ -539,7 +618,7 @@ class ServiceInvoker(Service):
             self.response.headers.update(zato_response_headers_container)
 
             # Compute and attach response time headers
-            elapsed = self.time.utcnow(needs_format=False) - start_time
+            elapsed = self.time.utcnow(format=False) - start_time
             total_ms = elapsed.total_seconds() * 1000
 
             if total_ms < 1:
@@ -566,7 +645,7 @@ class RPCServiceInvoker(Service):
     """ An invoker making use of the API that Redis-based communication used to use.
     """
     def handle(self):
-        self.server.on_broker_msg(self.request.raw_request)
+        self.server.on_broker_msg(self.request.raw)
 
 # ################################################################################################################################
 # ################################################################################################################################

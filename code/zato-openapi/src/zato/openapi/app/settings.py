@@ -1,95 +1,44 @@
 # -*- coding: utf-8 -*-
 
 """
-Copyright (C) 2025, Zato Source s.r.o. https://zato.io
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 
 This file is a proprietary product, not an open-source one.
 """
 
-# stdlib
-import os
+# Zato
+from zato.common.webapp.settings import build_settings, build_templates, get_csrf_trusted_origins
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-# Build paths inside the project like this: os.path.join(BASE_DIR, ...)
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The origins of reverse proxies that serve the portal under names and ports of their own
+_csrf_trusted_origins_env_key = 'Zato_API_Portal_CSRF_Trusted_Origins'
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'zato-openapi-secret-key-for-development-only'
+# ################################################################################################################################
+# ################################################################################################################################
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+globals().update(build_settings(
+    root_urlconf='zato.openapi.app.urls',
+    cookie_name='zato-session',
+    extra_apps=['zato.openapi.app', 'zato.common.webapp.ui'],
+    extra_middleware=[],
+))
 
-ALLOWED_HOSTS = ['*']
-
-# Application definition
-INSTALLED_APPS = [
-    'django.contrib.staticfiles',
-    'zato.openapi.app',
-]
-
-MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-]
-
-ROOT_URLCONF = 'zato.openapi.app.urls'
-
-TEMPLATES = [
-    {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [os.path.join(BASE_DIR, 'templates')],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-            ],
-        },
-    },
-]
+# ################################################################################################################################
+# ################################################################################################################################
 
 WSGI_APPLICATION = 'zato.openapi.app.wsgi.application'
 
-# Internationalization
-LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
-USE_I18N = True
-USE_L10N = True
-USE_TZ = True
+# HAProxy terminates TLS and reports the scheme of the browser's connection in this header,
+# which it sets on every request, so a value sent by the browser itself never reaches the portal.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# Static files (CSS, JavaScript, Images)
-STATIC_URL = '/static/'
+CSRF_TRUSTED_ORIGINS = get_csrf_trusted_origins(_csrf_trusted_origins_env_key)
 
-# App directory path (app module path)
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# List of directories where Django will look for static files
-STATICFILES_DIRS = [
-    os.path.join(APP_DIR, 'static'),
-]
-
-# The absolute path to the directory where collectstatic will collect static files for deployment
-STATIC_ROOT = os.path.join(BASE_DIR, 'collected_static')
-
-# Set content types for static files
-MIMETYPES = {
-    '.css': 'text/css',
-    '.js': 'application/javascript',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon',
-}
-
-# Swagger version to use
-SWAGGER_VERSION = '5.19.0'
-
-# Path to the OpenAPI specification file
-OPENAPI_PATH = os.environ.get('Zato_OpenAPI_Path', '/tmp/openapi.yaml')
+TEMPLATES = build_templates(context_processors=[
+    'django.template.context_processors.request',
+])
 
 # ################################################################################################################################
 # ################################################################################################################################

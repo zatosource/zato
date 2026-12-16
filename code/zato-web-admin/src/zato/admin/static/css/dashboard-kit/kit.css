@@ -5,8 +5,132 @@
    hero strip, section wrappers, responsive breakpoints, skeleton
    shimmer. Nothing in here is specific to scheduler or pub/sub. */
 
+/* The tokens every kit component reads - the dark frame a payload is shown in,
+   the lines and the muted text around it, and the type a value is set in. */
+
+:root {
+    --dashboard-panel-background: #232336;
+    --dashboard-panel-border: #3a3a52;
+    --dashboard-panel-text: #e6e6ef;
+    --dashboard-payload-height: 320px;
+
+    /* What a thing that can be clicked on the dark frame is set in - at rest it has to be read
+       across the panel without being shouted, being pointed at brings it forward, and the one
+       of a row of them standing open stays forward whether it is pointed at or not */
+
+    --dashboard-badge-dark-text: #c8c8d6;
+    --dashboard-badge-dark-fill: rgba(255, 255, 255, 0.12);
+    --dashboard-badge-dark-fill-hover: rgba(255, 255, 255, 0.22);
+    --dashboard-badge-dark-fill-active: rgba(255, 255, 255, 0.30);
+
+    /* A badge standing open in a row of them is raised off the bar - its fill barely
+       apart from the flat badges, lit along its top edge and standing on a shadow - while
+       the ones not chosen sink into it, a touch darker under an inward shadow, so the pair
+       reads as one thing pressed out and the others pressed in. The raised badge has
+       a sheen rather than a wash - one soft pool of light centred under its lit edge,
+       thinning out towards the sides and the foot, the way a curved surface catches light. */
+    --dashboard-chosen-badge-fill: radial-gradient(120% 130% at 50% 0%,
+        rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.09));
+    --dashboard-chosen-badge-text: var(--dashboard-panel-text);
+    --dashboard-chosen-badge-shadow: 0 1px 4px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.30);
+
+    --dashboard-unchosen-badge-fill: rgba(255, 255, 255, 0.07);
+    --dashboard-unchosen-badge-fill-hover: rgba(255, 255, 255, 0.14);
+    --dashboard-unchosen-badge-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+
+    --dashboard-line: #e4e8ee;
+    --dashboard-line-strong: #012845;
+    --dashboard-muted: #6b7280;
+    --dashboard-accent: var(--zato-seablue);
+    --dashboard-row-hover: #f3f8fc;
+    --dashboard-row-selected: #e0f0ff;
+
+    --dashboard-mono: 'Menlo', 'Consolas', 'Monaco', monospace;
+
+    /* The tones a chip, a tile or a step can have, each an ink and a fill. */
+    --dashboard-tone-good: #1b813e;
+    --dashboard-tone-good-fill: rgba(27, 129, 62, 0.10);
+    --dashboard-tone-bad: #e0226e;
+    --dashboard-tone-bad-fill: rgba(224, 34, 110, 0.12);
+    --dashboard-tone-bad-line: rgba(224, 34, 110, 0.35);
+    --dashboard-tone-warning: #b35e00;
+    --dashboard-tone-warning-fill: rgba(179, 94, 0, 0.10);
+    --dashboard-tone-accent: #0f6ea8;
+    --dashboard-tone-accent-fill: #e0f0ff;
+    --dashboard-tone-accent-bar: rgba(15, 110, 168, 0.18);
+    --dashboard-tone-dim: #a8aebc;
+    --dashboard-tone-dim-fill: rgba(110, 110, 115, 0.10);
+    --dashboard-tone-accent-dark: #8fc6ee;
+    --dashboard-tone-accent-dark-fill: rgba(111, 182, 232, 0.16);
+    --dashboard-frame-fill: rgba(1, 40, 69, 0.08);
+    --dashboard-frame-fill-soft: rgba(1, 40, 69, 0.05);
+    --dashboard-frame-line: rgba(1, 40, 69, 0.10);
+    --dashboard-frame-line-strong: rgba(1, 40, 69, 0.18);
+    --dashboard-frame-dark-fill: rgba(255, 255, 255, 0.05);
+    --dashboard-frame-dark-fill-strong: rgba(255, 255, 255, 0.06);
+    --dashboard-frame-dark-line: rgba(255, 255, 255, 0.10);
+    --dashboard-frame-dark-line-strong: rgba(255, 255, 255, 0.16);
+    --dashboard-error-ink: #c0392b;
+    --dashboard-error-ink-dark: #ff8a80;
+
+    /* The type sizes the kit's small print is set in. */
+    --dashboard-font-tiny: 9px;
+    --dashboard-font-small: 10px;
+    --dashboard-font-caption: 11px;
+    --dashboard-font-body: 12px;
+    --dashboard-font-sentence: 12.5px;
+    --dashboard-font-figure: 18px;
+
+    /* How long a kit element takes to move. */
+    --dashboard-motion: 200ms;
+    --dashboard-motion-quick: 180ms;
+    --dashboard-hover-delay: 60ms;
+}
+
 .dashboard-page {
     min-height: calc(100vh - 60px);
+}
+
+/* What a row that has just arrived does, and what a panel that has just opened does */
+
+@keyframes kit-puff {
+    0%   { transform: scale(1); background: rgba(218, 165, 32, 0.5); color: #7a5c00; }
+    50%  { transform: scale(1.12); background: rgba(218, 165, 32, 0.3); color: #7a5c00; }
+    100% { transform: scale(1); }
+}
+
+.kit-puff {
+    animation: kit-puff 0.7s ease-out;
+}
+
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the pulse of a chip whose words changed       */
+/* ------------------------------------------------------------ */
+
+@keyframes kit-pulse {
+    0%   { opacity: 0.55; transform: scale(0.97); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+.kit-pulse {
+    animation: kit-pulse 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kit-puff,
+    .kit-pulse {
+        animation: none;
+    }
+}
+
+@keyframes kit-fade-in {
+    from { opacity: 0; transform: translateY(-2px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.kit-fade-in {
+    animation: kit-fade-in 0.35s ease-out;
 }
 
 /* Hide the top nav border-bottom on pages that host a dashboard */
@@ -276,6 +400,95 @@ a.dashboard-hero-pill-link:not(.menu-link):not(.chosen-single):hover {
     text-align: center;
     box-sizing: border-box;
     user-select: none;
+}
+
+/* A badge that leads somewhere is a real link, so it can be opened in a tab of its own. The
+   page dresses its links with a face of their own - near-black ink and a dotted underline
+   drawn as a background image - and reaches them at a:not(...), which counts like a class,
+   so one class on a tag is not enough to stand above it. A badge that is a link names both
+   of its classes on the tag and outweighs the page's face in every state - a badge reads
+   the same whether it acts where it stands or leads away. */
+
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-dark,
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-dark:visited {
+    padding: 1px 6px;
+    text-decoration: none;
+
+    /* The page's element reset hands every anchor a face of its own, so wearing the
+       letters of whatever panel the badge stands on has to be said in as many words */
+    font-family: inherit;
+
+    color: var(--dashboard-badge-dark-text);
+    background: var(--dashboard-badge-dark-fill);
+}
+
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-dark:hover {
+    padding: 1px 6px;
+    text-decoration: none;
+    color: var(--dashboard-panel-text);
+    background: var(--dashboard-badge-dark-fill-hover);
+}
+
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-light,
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-light:visited {
+    padding: 1px 6px;
+    text-decoration: none;
+    font-family: inherit;
+    color: var(--dashboard-muted);
+    background: rgba(0, 0, 0, 0.05);
+}
+
+a.dashboard-panel-action-badge.dashboard-panel-action-badge-light:hover {
+    padding: 1px 6px;
+    text-decoration: none;
+    color: var(--dashboard-line-strong);
+    background: rgba(0, 0, 0, 0.10);
+}
+
+/* What one of these looks like on a dark panel, which is where most of them are */
+
+.dashboard-panel-action-badge-dark {
+    color: var(--dashboard-badge-dark-text);
+    background: var(--dashboard-badge-dark-fill);
+}
+
+.dashboard-panel-action-badge-dark:hover {
+    color: var(--dashboard-panel-text);
+    background: var(--dashboard-badge-dark-fill-hover);
+}
+
+/* And what one looks like on a light panel, where it stands beside what it acts on
+   and has to stay quieter than it */
+
+.dashboard-panel-action-badge-light {
+    color: var(--dashboard-muted);
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.dashboard-panel-action-badge-light:hover {
+    color: var(--dashboard-line-strong);
+    background: rgba(0, 0, 0, 0.10);
+}
+
+/* A badge that is not acted on but chosen - one of a row of them, the one standing open.
+   It stays lit whether it is being pointed at or not, which is what tells it from the rest. */
+
+.dashboard-panel-action-badge-active,
+.dashboard-panel-action-badge-active:hover {
+    color: var(--dashboard-panel-text);
+    background: var(--dashboard-badge-dark-fill-active);
+}
+
+/* The spinner before the kit's loading label, wherever the label is shown */
+
+.detail-spinner {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+    margin-right: 6px;
+    animation: zato-spin 0.6s linear infinite;
+    filter: brightness(0) saturate(100%) invert(8%) sepia(91%) saturate(2593%)
+            hue-rotate(194deg) brightness(96%) contrast(99%);
 }
 
 .badge-running-spinner {

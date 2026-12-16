@@ -12,7 +12,8 @@ from unittest import main, TestCase
 
 # Zato
 from zato.common.rate_limiting.cidr import SlottedCIDRRule
-from zato.common.rate_limiting.common import hh_mm_to_minutes, RateLimitError, TimeRange
+from zato.common.rate_limiting.common import RateLimitError, TimeRange
+from zato.common.util.time_of_day import hh_mm_to_minutes
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -102,7 +103,7 @@ class SlottedCIDRRuleConstructionTestCase(TestCase):
         """ An empty time_range list raises RateLimitError.
         """
         with self.assertRaises(RateLimitError):
-            SlottedCIDRRule.from_parts(['10.0.0.0/8'], [])
+            _ = SlottedCIDRRule.from_parts(['10.0.0.0/8'], [])
 
 # ################################################################################################################################
 
@@ -112,7 +113,7 @@ class SlottedCIDRRuleConstructionTestCase(TestCase):
         specific = _make_specific_range()
 
         with self.assertRaises(RateLimitError):
-            SlottedCIDRRule.from_parts(['10.0.0.0/8'], [specific])
+            _ = SlottedCIDRRule.from_parts(['10.0.0.0/8'], [specific])
 
 # ################################################################################################################################
 
@@ -122,7 +123,7 @@ class SlottedCIDRRuleConstructionTestCase(TestCase):
         all_day = _make_all_day_range()
 
         with self.assertRaises(RateLimitError):
-            SlottedCIDRRule.from_parts(['not-a-cidr'], [all_day])
+            _ = SlottedCIDRRule.from_parts(['not-a-cidr'], [all_day])
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -139,7 +140,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -166,7 +167,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -180,7 +181,7 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry = rule.match(address)
 
         self.assertIsNotNone(entry)
-        self.assertEqual(entry.key, 'fd00::/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry.key, 'fd00::/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -195,14 +196,14 @@ class SlottedCIDRRuleMatchTestCase(TestCase):
         entry_v4   = rule.match(address_v4)
 
         self.assertIsNotNone(entry_v4)
-        self.assertEqual(entry_v4.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry_v4.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
         # .. IPv6 address should skip the IPv4 entry and match the IPv6 entry.
         address_v6 = ipaddress.ip_address('fd00::1')
         entry_v6   = rule.match(address_v6)
 
         self.assertIsNotNone(entry_v6)
-        self.assertEqual(entry_v6.key, 'fd00::/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(entry_v6.key, 'fd00::/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################

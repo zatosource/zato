@@ -18,6 +18,7 @@ from gevent.lock import RLock
 
 # Zato
 from zato.common.util.api import spawn_greenlet
+from zato.common.worker_slot import is_config_process
 
 # ################################################################################################################################
 
@@ -52,8 +53,10 @@ class Wrapper:
     required_secret_label = None
     build_if_not_active = False
 
-    def __init__(self, config, server=None):
-        # type: (Bunch, ParallelServer)
+    # A channel receives messages, which the config process of a server never builds a channel for
+    is_channel = False
+
+    def __init__(self, config:'Bunch', server:'ParallelServer' = None):
         self.config = config
         self.config.username_pretty = self.config.username or '(None)'
         self.server = server
@@ -71,6 +74,10 @@ class Wrapper:
 # ################################################################################################################################
 
     def build_wrapper(self, should_spawn=True):
+
+        if self.is_channel and is_config_process():
+            logger.info('Skipped building a %s in the config process (%s)', self.wrapper_type, self.config.name)
+            return
 
         if not self.config.is_active:
             if not self.build_if_not_active:

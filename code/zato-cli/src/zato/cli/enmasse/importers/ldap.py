@@ -53,5 +53,7 @@ class LDAPImporter(GenericConnectionImporter):
     connection_secret_keys = ['password', 'secret']
     connection_required_attrs = ['name', 'username', 'server_list']
 
+    text_list_keys = ('server_list',)
+
 # ################################################################################################################################
 # ################################################################################################################################

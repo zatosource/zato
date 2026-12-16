@@ -12,7 +12,7 @@ from logging import getLogger
 
 # Zato
 from zato.common import CHANNEL
-from zato.common.util import spawn_greenlet
+from zato.common.util.api import spawn_greenlet
 from zato.server.pattern.model import CacheEntry, InvocationResponse, ParallelCtx, Target
 
 # ################################################################################################################################
@@ -21,6 +21,7 @@ if 0:
     from gevent.lock import RLock
     from zato.server.service import Service
 
+    RLock = RLock
     Service = Service
 
 # ################################################################################################################################
@@ -38,8 +39,7 @@ class ParallelBase:
     on_final_channel = '<parallel-base-final-channel-not-set>'
     needs_on_final = False
 
-    def __init__(self, source, cache, lock):
-        # type: (Service, dict, RLock) -> None
+    def __init__(self, source:'Service', cache:'dict', lock:'RLock') -> 'None':
         self.source = source
         self.cache = cache
         self.lock = lock
@@ -47,8 +47,7 @@ class ParallelBase:
 
 # ################################################################################################################################
 
-    def _invoke(self, ctx):
-        # type: (ParallelCtx)
+    def _invoke(self, ctx:'ParallelCtx'):
 
         # Store metadata about our invocation ..
         with self.lock:
@@ -69,7 +68,8 @@ class ParallelBase:
 
         # Now that metadata is stored, we can actually invoke each of the serviced from our list of targets.
 
-        for item in ctx.target_list: # type: Target
+        item: 'Target'
+        for item in ctx.target_list:
             self.source.invoke_async(item.name, item.payload, channel=self.call_channel, cid=ctx.cid)
 
 # ################################################################################################################################
@@ -119,14 +119,13 @@ class ParallelBase:
 
 # ################################################################################################################################
 
-    def on_call_finished(self, invoked_service, response, exception, _utcnow=datetime.utcnow):
-        # type: (Service, object, Exception, object)
+    def on_call_finished(self, invoked_service:'Service', response:'object', exception:'Exception', _utcnow:'object' = datetime.utcnow):
 
         # Update metadata about the current parallel execution under a server-wide lock ..
         with self.lock:
 
             # .. find our cache entry ..
-            entry = self.cache.get(invoked_service.cid) # type: CacheEntry
+            entry: 'CacheEntry' = self.cache.get(invoked_service.cid)
 
             # .. exit early if we cannot find the entry for any reason ..
             if not entry:
@@ -171,7 +170,8 @@ class ParallelBase:
                     # Updates the dictionary in-place
                     dict_payload['phase'] = 'on-target'
 
-                    for on_target_item in entry.on_target_list: # type: str
+                    on_target_item: 'str'
+                    for on_target_item in entry.on_target_list:
                         invoked_service.invoke_async(
                             on_target_item, dict_payload, channel=self.on_target_channel, cid=invoked_service.cid)
 
@@ -193,7 +193,8 @@ class ParallelBase:
                                 'data': entry.target_responses,
                             }
 
-                            for on_final_item in entry.on_final_list: # type: str
+                            on_final_item: 'str'
+                            for on_final_item in entry.on_final_list:
                                 invoked_service.invoke_async(
                                     on_final_item, on_final_message,
                                     channel=self.on_final_channel, cid=invoked_service.cid)

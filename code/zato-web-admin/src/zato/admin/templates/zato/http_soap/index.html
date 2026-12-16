@@ -1,4 +1,5 @@
 {% extends "zato/index.html" %}
+{% load extras %}
 
 {% block html_title %}
 
@@ -23,12 +24,33 @@
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
     <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/panel-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tippy-buttons.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-chips.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
     {% if connection == 'channel' and transport == 'plain_http' %}
     <link rel="stylesheet" type="text/css" href="/static/css/http_soap/channel.css">
+    {% endif %}
+    {% if has_alerts_tab %}
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/form-tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/summary-link.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/time-slots.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/alerts-tab.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/delivery-tab.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
     {% endif %}
     {% if connection == 'outgoing' and transport == 'plain_http' %}
     <link rel="stylesheet" type="text/css" href="/static/css/data-table-widget.css">
     <link rel="stylesheet" type="text/css" href="/static/css/http_soap/openapi.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/http_soap/invocation.css">
+    {% endif %}
+    {% if transport == 'plain_http' %}
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/datetime-picker.css">
     {% endif %}
 {% endblock %}
 
@@ -48,7 +70,50 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/invoker.js"></script>
+
+    {% comment %} What the inline editors are built from - the shared popup chrome, the wizard
+    kit's panels, the badge picker and the page's own inline machinery {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/badge-picker.js"></script>
+    {% if transport == 'plain_http' %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker-format.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker.js"></script>
+    {% endif %}
+    {% if connection == 'outgoing' and transport == 'plain_http' %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/health-check.js"></script>
+    {% endif %}
+    {% if has_alerts_tab %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+    {{ alerts_tab_config|json_script:"http-soap-alerts-tab-config" }}
+    {% endif %}
+    {% if has_delivery_tab %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
+    {{ delivery_tab_config|json_script:"delivery-tab-config" }}
+    {% endif %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/tabs.js"></script>
+    {% comment %}
+    {% if connection == 'channel' and transport == 'soap' %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/ebxml-tab.js"></script>
+    {% endif %}
+    {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/row.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/index.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/inline.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/inline-pickers.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/data-table-widget.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/openapi.js"></script>
 
@@ -57,6 +122,8 @@
     $.fn.zato.data_table.internal_services = {
         {% for svc in internal_services %}"{{ svc }}": true{% if not forloop.last %}, {% endif %}{% endfor %}
     };
+    $.fn.zato.http_soap.inline.config.connection = '{{ connection }}';
+    $.fn.zato.http_soap.inline.config.transport = '{{ transport }}';
     $.fn.zato.data_table.get_columns = function() {
         return [
 
@@ -83,27 +150,25 @@
                 '_service',
             {% endif %}
 
-            // 9, 9b
+            // 9
             '_security',
-            {% if connection == 'channel' %}
-                '_security_groups',
-            {% endif %}
 
-            // 10, 11
+            // 10, 11, 11a
             {% if transport == 'soap' %}
                 'soap_action',
                 'soap_version',
+                'use_mtom',
             {% endif %}
 
             // 12, 13
             {% if connection == 'channel' %}
                 'service',
-                'content_encoding',
             {% endif %}
 
-            // 14, 15, 16
+            // 14, 15, 15a, 16
             'id',
             'is_active',
+            'is_audit_log_active',
             'security',
 
             // 17, 18, 19
@@ -122,12 +187,17 @@
                 'match_slash',
                 'http_accept',
             {% endif %}
+            {% if connection == 'channel' and transport == 'plain_http' %}
+                'should_include_in_openapi',
+                'is_deprecated',
+                'deprecation_sunset',
+                'deprecation_successor',
+            {% endif %}
 
             // 24, 25, 26, 27
             {% if connection == 'outgoing' %}
                 'ping_method',
                 'pool_size',
-                'serialization_type',
                 'content_type',
             {% endif %}
 
@@ -144,6 +214,26 @@
                 '_rate_limiting',
             {% endif %}
 
+            // Response caching link (channel only)
+            {% if connection == 'channel' %}
+                '_response_caching',
+            {% endif %}
+
+            // Audit log link (REST channels, SOAP channels and REST outgoing connections)
+            {% if transport == 'plain_http' or connection == 'channel' %}
+                '_audit_log',
+            {% endif %}
+
+            // Usage report link (REST channels and REST outgoing connections)
+            {% if transport == 'plain_http' %}
+                '_usage',
+            {% endif %}
+
+            // Delivery queue link (REST outgoing connections, REST and SOAP channels)
+            {% if has_delivery_tab %}
+                '_delivery',
+            {% endif %}
+
             // 31, 32
             '_edit',
             '_delete',
@@ -154,7 +244,7 @@
             {% endif %}
 
             // 34 - Invoke
-            {% if transport == 'plain_http' %}
+            {% if transport == 'plain_http' or connection == 'channel' %}
                 '_invoke',
             {% endif %}
 
@@ -166,23 +256,40 @@
                 'gateway_service_list',
             {% endif %}
 
-        ]
+            // 40 - declarative invocation and health check fields for REST outgoing connections
+            {% if connection == 'outgoing' and transport == 'plain_http' %}
+                'scheduler_run_every',
+                'scheduler_run_unit',
+                'scheduler_start_date',
+                'scheduler_job_id',
+                'request_method',
+                'request_query_string',
+                'request_path_params',
+                'request_headers',
+                'request_data',
+                'request_data_mode',
+                'response_map',
+                'response_map_mode',
+                'callback_type',
+                'callback_name',
+                'health_check_run_every',
+                'health_check_run_unit',
+                'health_check_job_id',
+            {% endif %}
+
+        ]{% if has_delivery_tab %}.concat($.fn.zato.delivery_tab.columns()){% endif %}{% if has_alerts_tab %}.concat($.fn.zato.alerts_tab.columns()){% endif %}
     }
     </script>
 
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-<h2 class="zato">{{ transport_label }} {{ connection_label_plural }}</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge=transport_label %}{{ transport_label }} {{ connection_label_plural }}</h2>
 
 {% with full_prompt="Show "|add:transport_label|add:" "|add:connection_label_plural %}
     {% include "zato/search-form.html" with page_prompt=full_prompt %}
@@ -193,6 +300,10 @@
             {% if connection == 'outgoing' and transport == 'plain_http' %}
             |
             <a href="javascript:void(0)" id="openapi-import-link" class="common">Import OpenAPI</a>
+            {% endif %}
+            {% if connection == 'channel' and transport == 'plain_http' %}
+            |
+            <a href="{% url "analytics" %}" class="common">Go to analytics</a>
             {% endif %}
         </div>
 
@@ -224,27 +335,25 @@
                             <th class='ignore'><a href="#">Cache</a></th>
                         {% endif %}
 
-                        <!-- 9, 9b -->
+                        <!-- 9 -->
                         <th><a href="#">Security</a></th>
-                        {% if connection == 'channel' %}
-                            <th><a href="#">Security groups</a></th>
-                        {% endif %}
 
-                        <!-- 10, 11 -->
+                        <!-- 10, 11, 11a -->
                         {% if transport == 'soap' %}
                             <th><a href="#">SOAP action</a></th>
                             <th><a href="#">SOAP version</a></th>
+                            <th class='ignore'>&nbsp;</th> {% comment %} use_mtom {% endcomment %}
                         {% endif %}
 
                         <!-- 12, 13, 13a -->
                         {% if connection == 'channel' %}
                             <th class='ignore'>&nbsp;</th> {% comment %} service {% endcomment %}
-                            <th class='ignore'>&nbsp;</th> {% comment %} content_encoding {% endcomment %}
                         {% endif %}
 
-                        <!-- 14, 15, 16 -->
+                        <!-- 14, 15, 15a, 16 -->
                         <th class='ignore'>&nbsp;</th> {% comment %} id {% endcomment %}
                         <th class='ignore'>&nbsp;</th> {% comment %} is_active {% endcomment %}
+                        <th class='ignore'>&nbsp;</th> {% comment %} is_audit_log_active {% endcomment %}
                         <th class='ignore'>&nbsp;</th> {% comment %} security {% endcomment %}
 
                         <!-- 17, 18, 19 -->
@@ -263,12 +372,17 @@
                             <th class='ignore'>&nbsp;</th> {% comment %} match_slash {% endcomment %}
                             <th class='ignore'>&nbsp;</th> {% comment %} http_accept {% endcomment %}
                         {% endif %}
+                        {% if connection == 'channel' and transport == 'plain_http' %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} should_include_in_openapi {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} is_deprecated {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} deprecation_sunset {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} deprecation_successor {% endcomment %}
+                        {% endif %}
 
                         <!-- 24, 25, 26, 27 -->
                         {% if connection == 'outgoing' %}
                             <th class='ignore'>&nbsp;</th> {% comment %} ping_method {% endcomment %}
                             <th class='ignore'>&nbsp;</th> {% comment %} pool_size {% endcomment %}
-                            <th class='ignore'>&nbsp;</th> {% comment %} serialization_type {% endcomment %}
                             <th class='ignore'>&nbsp;</th> {% comment %} content_type {% endcomment %}
                         {% endif %}
 
@@ -284,6 +398,22 @@
                         <th>&nbsp;</th> {% comment %} _rate_limiting {% endcomment %}
                         {% endif %}
 
+                        {% if connection == 'channel' %}
+                        <th>&nbsp;</th> {% comment %} _response_caching {% endcomment %}
+                        {% endif %}
+
+                        {% if transport == 'plain_http' or connection == 'channel' %}
+                        <th>&nbsp;</th> {% comment %} _audit_log {% endcomment %}
+                        {% endif %}
+
+                        {% if transport == 'plain_http' %}
+                        <th>&nbsp;</th> {% comment %} _usage {% endcomment %}
+                        {% endif %}
+
+                        {% if has_delivery_tab %}
+                        <th>&nbsp;</th> {% comment %} _delivery {% endcomment %}
+                        {% endif %}
+
                         <!-- 31, 32 -->
                         <th>&nbsp;</th> {% comment %} _edit {% endcomment %}
                         <th>&nbsp;</th> {% comment %} _delete {% endcomment %}
@@ -293,15 +423,8 @@
                             <th>&nbsp;</th> {% comment %} _ping {% endcomment %}
                         {% endif %}
 
-                        <!-- 34 -->
-                        {% if connection == 'outgoing' %}
-                          {% if transport == 'soap' %}
-                            <th>&nbsp;</th> {% comment %} _reload_wsdl {% endcomment %}
-                          {% endif %}
-                        {% endif %}
-
                         <!-- Invoke -->
-                        {% if transport == 'plain_http' %}
+                        {% if transport == 'plain_http' or connection == 'channel' %}
                             <th>&nbsp;</th> {% comment %} _invoke {% endcomment %}
                         {% endif %}
 
@@ -312,6 +435,32 @@
                         <!-- 39 - gateway_service_list for REST channels -->
                         {% if connection == 'channel' and transport == 'plain_http' %}
                             <th class='ignore'>&nbsp;</th>
+                        {% endif %}
+
+                        <!-- 40 - declarative invocation and health check fields for REST outgoing connections -->
+                        {% if connection == 'outgoing' and transport == 'plain_http' %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} scheduler_run_every {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} scheduler_run_unit {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} scheduler_start_date {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} scheduler_job_id {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_method {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_query_string {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_path_params {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_headers {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_data {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} request_data_mode {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} response_map {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} response_map_mode {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} callback_type {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} callback_name {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} health_check_run_every {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} health_check_run_unit {% endcomment %}
+                            <th class='ignore'>&nbsp;</th> {% comment %} health_check_job_id {% endcomment %}
+                        {% endif %}
+
+                        <!-- 41 - the Delivery tab of REST outgoing connections and of REST and SOAP channels -->
+                        {% if has_delivery_tab %}
+                            {% include "zato/include/delivery-tab-headers.html" %}
                         {% endif %}
 
                 </thead>
@@ -326,12 +475,10 @@
                         <td class="impexp"><input type="checkbox" /></td>
 
                         <!-- 3 -->
-                        <td>
-                            {% if connection == 'channel' %}<span class="gateway-badge" id="gw-badge-{{ item.id }}">GW</span>{% endif %}<span class="name-value">{{ item.name }}</span>
-                        </td>
+                        <td>{% if connection == 'channel' and transport == 'plain_http' and item.service_name == gateway_trigger_service %}<span class="gateway-badge">GW</span>{% endif %}{% if connection == 'channel' and transport == 'plain_http' and item.is_deprecated %}<span class="deprecated-badge">Deprecated</span>{% endif %}<a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.edit_name('{{ item.id }}', this)"><span class="name-value">{{ item.name }}</span></a></td>
 
                         <!-- 4 -->
-                        <td>{{ item.is_active|yesno:'Yes,No' }}</td>
+                        <td><a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.toggle_active('{{ item.id }}', this)">{{ item.is_active|yesno:'Yes,No' }}</a></td>
 
                         <!-- 5 -->
                         {% if connection == 'outgoing' %}
@@ -339,47 +486,32 @@
                         {% endif %}
 
                         <!-- 6 -->
-                        <td>{{ item.url_path }}</td>
+                        <td><a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.edit_url_path('{{ item.id }}', this)">{{ item.url_path }}</a></td>
 
                         <!-- 7, 8 -->
                         {% if connection == 'channel' %}
-                            <td>{% if item.service_name in internal_services %}{{ item.service_name }}{% else %}<a href="{% url "service-ide" "service" item.service_name %}?cluster={{ cluster_id }}">{{ item.service_name }}</a>{% endif %}</td>
+                            <td>{% if item.service_name in internal_services %}{{ item.service_name }}{% else %}<a href="javascript:void(0)" class="http-soap-service-cell" data-id="{{ item.id }}">{{ item.service_name }}</a>{% endif %}</td>
                         {% endif %}
 
-                        <!-- 9, 9b -->
-                        <td>
-                            {% if item.security_name == "Delegated to RBAC" %}
-                                <span class="form_hint">Delegated to RBAC</span>
-                            {% else %}
-                                {{ item.security_name|safe }}
-                            {% endif %}
-                        </td>
+                        <!-- 9 -->
+                        <td>{% if item.security_name == "Delegated to RBAC" %}<span class="form_hint">Delegated to RBAC</span>{% elif connection == 'channel' %}<a href="javascript:void(0)" class="http-soap-security-tabs-cell" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.open_security_menu(this)">{% if item.security_name %}{{ item.security_name }}{% if item.security_group_count %}<br/>{% endif %}{% endif %}{% if item.security_group_count %}{{ item.security_groups_info }}{% endif %}{% if not item.security_name and not item.security_group_count %}Click to add{% endif %}</a>{% else %}<a href="javascript:void(0)" class="http-soap-security-cell" data-id="{{ item.id }}" data-href="{{ item.security_href }}">{% if item.security_name %}{{ item.security_name }}{% else %}Click to add{% endif %}</a>{% endif %}</td>
 
-                        {% if connection == 'channel' %}
-                            <td>
-                                {% if item.security_group_count %}
-                                    {{ item.security_group_count }} group{% if item.security_group_count == 0 or item.security_group_count > 1 %}s{% endif %}, {{ item.security_group_member_count }} client{% if item.security_group_member_count == 0 or item.security_group_member_count > 1 %}s{% endif %}
-                                {% else %}
-                                <span class="form_hint">---</span>
-                                {% endif %}
-                            </td>
-                        {% endif %}
-
-                        <!-- 10, 11 -->
+                        <!-- 10, 11, 11a -->
                         {% if transport == 'soap' %}
                             <td>{{ item.soap_action }}</td>
                             <td>{{ item.soap_version }}</td>
+                            <td class='ignore'>{{ item.use_mtom }}</td>
                         {% endif %}
 
                         <!-- 12, 13 -->
                         {% if connection == 'channel' %}
                             <td class='ignore'>{{ item.service_name }}</td>
-                            <td class='ignore'>{{ item.content_encoding|default:'' }}</td>
                         {% endif %}
 
-                        <!-- 14, 15, 16 -->
+                        <!-- 14, 15, 15a, 16 -->
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
                         <td class='ignore'>{{ item.is_active }}</td>
+                        <td class='ignore'>{{ item.is_audit_log_active }}</td>
                         <td class='ignore'>{{ item.security_id }}</td>
 
                         <!-- 17, 18, 19 -->
@@ -398,12 +530,17 @@
                             <td class='ignore'>{{ item.match_slash }}</td>
                             <td class='ignore'>{{ item.http_accept|default:"" }}</td>
                         {% endif %}
+                        {% if connection == 'channel' and transport == 'plain_http' %}
+                            <td class='ignore'>{{ item.should_include_in_openapi }}</td>
+                            <td class='ignore'>{{ item.is_deprecated }}</td>
+                            <td class='ignore'>{{ item.deprecation_sunset }}</td>
+                            <td class='ignore'>{{ item.deprecation_successor }}</td>
+                        {% endif %}
 
                         <!-- 24, 25, 26, 27 -->
                         {% if connection == 'outgoing' %}
                             <td class='ignore'>{{ item.ping_method }}</td>
                             <td class='ignore'>{{ item.pool_size }}</td>
-                            <td class='ignore'>{{ item.serialization_type }}</td>
                             <td class='ignore'>{{ item.content_type|default:"" }}</td>
                         {% endif %}
 
@@ -416,12 +553,33 @@
                         {% endif %}
 
                         {% if connection == 'channel' %}
-                        <td><a href="/zato/http-soap/rate-limiting/{{ item.id }}/?cluster={{ cluster_id }}">Rate limiting</a></td>
+                        <td><a href="/zato/http-soap/rate-limiting/{{ item.id }}/">Rate limiting</a></td>
+                        {% endif %}
+
+                        {% if connection == 'channel' %}
+                        <td style="white-space:nowrap"><a href="/zato/http-soap/response-caching/{{ item.id }}/">Cache</a></td>
+                        {% endif %}
+
+                        {% if connection == 'channel' and transport == 'plain_http' %}
+                        <td style="white-space:nowrap">{% if item.is_internal %}<span class="form_hint">Audit log</span>{% else %}<a href="/zato/audit-log/?source=rest-channel&amp;object_name={{ item.name|urlencode }}">Audit log</a>{% endif %}</td>
+                        <td style="white-space:nowrap">{% if item.is_internal %}<span class="form_hint">Usage</span>{% else %}<a href="/zato/channel-usage/?sources=rest-channel&amp;objects={{ item.name|urlencode }}">Usage</a>{% endif %}</td>
+                        {% include "zato/include/delivery-queue-link.html" with conn_type="rest-channel" %}
+                        {% endif %}
+
+                        {% if connection == 'channel' and transport == 'soap' %}
+                        <td style="white-space:nowrap">{% if item.is_internal %}<span class="form_hint">Audit log</span>{% else %}<a href="/zato/audit-log/?source=soap-channel&amp;object_name={{ item.name|urlencode }}">Audit log</a>{% endif %}</td>
+                        {% include "zato/include/delivery-queue-link.html" with conn_type="soap-channel" %}
+                        {% endif %}
+
+                        {% if connection == 'outgoing' and transport == 'plain_http' %}
+                        <td style="white-space:nowrap">{% if item.is_internal %}<span class="form_hint">Audit log</span>{% else %}<a href="/zato/audit-log/?source=rest-outgoing&amp;object_name={{ item.name|urlencode }}">Audit log</a>{% endif %}</td>
+                        <td style="white-space:nowrap">{% if item.is_internal %}<span class="form_hint">Usage</span>{% else %}<a href="/zato/channel-usage/?sources=rest-outgoing&amp;objects={{ item.name|urlencode }}">Usage</a>{% endif %}</td>
+                        {% include "zato/include/delivery-queue-link.html" with conn_type="rest" %}
                         {% endif %}
 
                         <!-- 31, 32 -->
-                        <td><a href="javascript:$.fn.zato.http_soap.edit('{{ item.id }}')">Edit</a></td>
-                        <td><a href="javascript:$.fn.zato.http_soap.delete_('{{ item.id }}')">Delete</a></td>
+                        <td style="white-space:nowrap"><a href="javascript:$.fn.zato.http_soap.edit('{{ item.id }}')">Edit</a></td>
+                        <td style="white-space:nowrap"><a href="javascript:$.fn.zato.http_soap.delete_('{{ item.id }}')">Delete</a></td>
 
                         <!-- 33 -->
                         {% if connection == 'outgoing' %}
@@ -429,8 +587,8 @@
                         {% endif %}
 
                         <!-- Invoke -->
-                        {% if transport == 'plain_http' %}
-                            <td><a href="javascript:$.fn.zato.http_soap.invoke('{{ item.id }}')">Invoke</a></td>
+                        {% if transport == 'plain_http' or connection == 'channel' %}
+                            <td style="white-space:nowrap">{% if connection == 'channel' and item.is_internal %}<span class="form_hint">Invoke</span>{% else %}<a href="javascript:$.fn.zato.http_soap.invoke('{{ item.id }}')">Invoke</a>{% endif %}</td>
                         {% endif %}
 
                         <!-- 38a -->
@@ -439,6 +597,39 @@
                         <!-- 39 - gateway_service_list for REST channels -->
                         {% if connection == 'channel' and transport == 'plain_http' %}
                             <td class='ignore'>{{ item.gateway_service_list|default:"" }}</td>
+                        {% endif %}
+
+                        <!-- 40 - declarative invocation and health check fields for REST outgoing connections -->
+                        {% if connection == 'outgoing' and transport == 'plain_http' %}
+                            <td class='ignore'>{{ item.scheduler_run_every|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.scheduler_run_unit|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.scheduler_start_date|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.scheduler_job_id|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_method|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_query_string|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_path_params|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_headers|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_data|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.request_data_mode|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.response_map|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.response_map_mode|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.callback_type|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.callback_name|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.health_check_run_every|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.health_check_run_unit|default_if_none:"" }}</td>
+                            <td class='ignore'>{{ item.health_check_job_id|default_if_none:"" }}</td>
+                        {% endif %}
+
+                        <!-- 41 - the Delivery tab of REST outgoing connections and of REST and SOAP channels -->
+                        {% if has_delivery_tab %}
+                            {% include "zato/include/delivery-tab-cells.html" %}
+                        {% endif %}
+
+                        <!-- 42 - the Alerts tab of REST and SOAP channels and of REST outgoing connections -->
+                        {% if has_alerts_tab %}
+                            {% for field_name in alerts_tab_config.storage_field_names %}
+                            <td class='ignore'>{{ item|get_item:field_name }}</td>
+                            {% endfor %}
                         {% endif %}
 
                     </tr>
@@ -458,22 +649,66 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "http-soap-create" %}?connection={{ connection }}&amp;transport={{ transport }}" method="post" id="create-form">
-                    <table class="form-data">
+
+                    {% if connection == 'outgoing' and transport == 'plain_http' %}
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="config" role="tab" aria-selected="true">Config</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ create_alerts_tab.tab_label }}</button>
+                        <button type="button" class="dashboard-tab" data-tab="scheduler" role="tab" aria-selected="false">Scheduler</button>
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        <button type="button" class="dashboard-tab" data-tab="request" role="tab" aria-selected="false">Request</button>
+                        <button type="button" class="dashboard-tab" data-tab="response" role="tab" aria-selected="false">Response</button>
+                        <button type="button" class="dashboard-tab" data-tab="callback" role="tab" aria-selected="false">Callback</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-config" role="tabpanel">
+                    {% endif %}
+
+                    {% if has_channel_tabs %}
+                    <div class="dashboard-tabs" role="tablist" aria-label="Channel settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        {% comment %}
+                        {% if transport == 'soap' %}
+                        <button type="button" class="dashboard-tab" data-tab="ebxml" role="tab" aria-selected="false">ebXML</button>
+                        {% endif %}
+                        {% endcomment %}
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ create_alerts_tab.tab_label }}</button>
+                        {% if has_delivery_tab %}
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        {% endif %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-main" role="tabpanel">
+                    {% endif %}
+
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:19%">Name</td>
+                            <td style="vertical-align:middle"><label for="id_name">Name</label></td>
                             <td>{{ create_form.name }}</td>
                         </tr>
 
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="id_is_active">
                                     Active
                                     {{ create_form.is_active }}
                                 </label>
+                                |
+                                <label for="id_is_audit_log_active">
+                                    Audit log
+                                    {{ create_form.is_audit_log_active }}
+                                </label>
+                                {% if connection == 'channel' and transport == 'plain_http' %}
+                                    |
+                                    <label for="id_should_include_in_openapi">
+                                        OpenAPI
+                                        {{ create_form.should_include_in_openapi }}
+                                    </label>
+                                {% endif %}
                                 {% if transport == 'plain_http' %}
                                     |
-                                    <label>
+                                    <label for="{{ create_form.data_format.id_for_label }}">
                                         Data format
                                         {{ create_form.data_format }}
                                     </label>
@@ -483,13 +718,13 @@
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Host</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.host.id_for_label }}">Host</label></td>
                             <td>{{ create_form.host }}</td>
                         </tr>
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">URL path</td>
+                            <td style="vertical-align:middle"><label for="id_url_path">URL path</label></td>
                             <td>
                                 {{ create_form.url_path }}
                             </td>
@@ -497,13 +732,13 @@
 
                         {% if connection == 'channel' %}
                         <tr>
-                            <td style="vertical-align:middle">Service</td>
+                            <td style="vertical-align:middle"><label for="id_service">Service</label></td>
                             <td>{{ create_form.service }}</td>
                         </tr>
 
                         {% if transport == 'plain_http' %}
                         <tr class="gateway-service-list-row" id="gateway-service-list-row-create">
-                            <td style="vertical-align:middle">Gateway services</td>
+                            <td style="vertical-align:middle"><label for="id_gateway_service_list">Gateway services</label></td>
                             <td>
                                 <textarea id="id_gateway_service_list" name="gateway_service_list" rows="4" cols="40"></textarea>
                                 <br/>
@@ -514,7 +749,7 @@
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">Security</td>
+                            <td style="vertical-align:middle"><label for="id_security">Security</label></td>
                             <td>
                                 {{ create_form.security }}
                             </td>
@@ -541,19 +776,25 @@
 
                         {% if transport == 'soap' %}
                         <tr>
-                            <td style="vertical-align:middle">SOAP action</td>
+                            <td style="vertical-align:middle"><label for="id_soap_action">SOAP action</label></td>
                             <td>{{ create_form.soap_action }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">SOAP version</td>
+                            <td style="vertical-align:middle"><label for="id_soap_version">SOAP version</label></td>
                             <td>{{ create_form.soap_version }}</td>
                         </tr>
+
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_use_mtom">MTOM</label></td>
+                            <td>{{ create_form.use_mtom }}</td>
+                        </tr>
+
                         {% endif %}
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Ping method
+                            <td style="vertical-align:middle"><label for="{{ create_form.ping_method.id_for_label }}">Ping method</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_ping_method }} </span>
                             </td>
@@ -562,7 +803,7 @@
 
                         {% if transport == 'plain_http' %}
                         <tr>
-                            <td style="vertical-align:middle">Pool size
+                            <td style="vertical-align:middle"><label for="{{ create_form.pool_size.id_for_label }}">Pool size</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_pool_size }} </span>
                             </td>
@@ -571,7 +812,7 @@
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">Timeout (s)
+                            <td style="vertical-align:middle"><label for="{{ create_form.timeout.id_for_label }}">Timeout (s)</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_timeout }} </span>
                             </td>
@@ -580,11 +821,42 @@
 
                         {% if transport == 'plain_http' %}
                         <tr>
-                            <td style="vertical-align:middle">Content type</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.content_type.id_for_label }}">Content type</label></td>
                             <td>{{ create_form.content_type }}</td>
                         </tr>
                         {% endif %}
 
+                        {% endif %}
+
+                        {% if connection == 'channel' and transport == 'plain_http' %}
+                        <tr>
+                            <td style="vertical-align:middle">
+                            API versioning
+                            </td>
+                            <td>
+                            <a href="javascript:$.fn.zato.toggle_visibility('.api-versioning-block')">Toggle options</a>
+                            </td>
+                        </tr>
+
+                        <tr class="api-versioning-block hidden">
+                            <td></td>
+                            <td>
+                                <label for="id_is_deprecated">
+                                    Deprecated
+                                    {{ create_form.is_deprecated }}
+                                </label>
+                                |
+                                <label for="id_deprecation_sunset">
+                                    Sunset date
+                                    {{ create_form.deprecation_sunset }}
+                                </label>
+                            </td>
+                        </tr>
+
+                        <tr class="api-versioning-block hidden">
+                            <td style="vertical-align:middle"><label for="id_deprecation_successor">Successor path</label></td>
+                            <td>{{ create_form.deprecation_successor }}</td>
+                        </tr>
                         {% endif %}
 
                         {% if connection == 'channel' %}
@@ -600,11 +872,11 @@
 
                         {% if connection == 'channel' %}
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">URL params</td>
+                            <td style="vertical-align:middle"><label for="id_url_params_pri">URL params</label></td>
                             <td>
                                 {{ create_form.url_params_pri }}
                                 |
-                                <label>
+                                <label for="{{ create_form.merge_url_params_req.id_for_label }}">
                                 Merge to request
                                 {{ create_form.merge_url_params_req }}
                                 </label>
@@ -612,12 +884,12 @@
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Params priority</td>
+                            <td style="vertical-align:middle"><label for="id_params_pri">Params priority</label></td>
                             <td>
                                 {{ create_form.params_pri }}
                                 {% if connection == 'channel' %}
                                     |
-                                    <label>Match slash
+                                    <label for="{{ create_form.match_slash.id_for_label }}">Match slash
                                     {{ create_form.match_slash }}
                                     </label>
                                 {% endif %}
@@ -625,19 +897,14 @@
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Method</td>
+                            <td style="vertical-align:middle"><label for="id_method">Method</label></td>
                             <td>
                                 {{ create_form.method }}
-                                |
-                                <label>
-                                    Encoding
-                                    {{ create_form.content_encoding }}
-                                </label>
                             </td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Accept header</td>
+                            <td style="vertical-align:middle"><label for="id_http_accept">Accept header</label></td>
                             <td>
                                 {{ create_form.http_accept }}
                             </td>
@@ -647,25 +914,100 @@
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Validate SSL/TLS</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.validate_tls.id_for_label }}">Validate SSL/TLS</label></td>
                             <td>{{ create_form.validate_tls }}</td>
                         </tr>
                         {% endif %}
 
+                        {% if connection != 'outgoing' or transport != 'plain_http' %}
+                        {% if not has_alerts_tab %}
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                {% if transport == 'soap' %}
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                {% endif %}
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
 
                         </tr>
+                        {% endif %}
+                        {% endif %}
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
+
+                    {% if has_channel_tabs %}
+                    </div>
+
+                    {% comment %}
+                    {% if transport == 'soap' %}
+                    {% include "zato/http_soap/ebxml-tab.html" with panel_id="http-soap-create-tab-panel-ebxml" %}
+                    {% endif %}
+                    {% endcomment %}
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="http-soap-create-tab-panel-alerts" alerts_tab=create_alerts_tab %}
+
+                    {% if has_delivery_tab %}
+                    {% include "zato/include/delivery-tab.html" with panel_id="http-soap-create-tab-panel-delivery" form=create_form %}
+                    {% endif %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                    {% endif %}
+
+                    {% if connection == 'outgoing' and transport == 'plain_http' %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-scheduler" role="tabpanel" hidden>
+                        {% include "zato/http_soap/scheduler-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    {% include "zato/include/delivery-tab.html" with panel_id="http-soap-create-tab-panel-delivery" form=create_form %}
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-request" role="tabpanel" hidden>
+                        {% include "zato/http_soap/request-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-response" role="tabpanel" hidden>
+                        {% include "zato/http_soap/response-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-create-tab-panel-callback" role="tabpanel" hidden>
+                        {% include "zato/http_soap/callback-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    {% comment %} The health check is a line of the Alerts tab, its job id rides along hidden {% endcomment %}
+                    {{ create_form.health_check_job_id }}
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="http-soap-create-tab-panel-alerts" alerts_tab=create_alerts_tab %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                    {% endif %}
+
                     <input type="hidden" name="connection" value="{{ connection }}" />
                     <input type="hidden" name="transport" value="{{ transport }}" />
 
                     {{ create_form.data_encoding }}
-                    {{ create_form.serialization_type }}
                     {% if transport == 'soap' %}
                     <input type="hidden" name="pool_size" value="20" />
                     <input type="hidden" name="content_type" value="" />
@@ -678,21 +1020,60 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "http-soap-edit" %}?connection={{ connection }}&amp;transport={{ transport }}" method="post" id="edit-form">
-                    <table class="form-data">
+
+                    {% if connection == 'outgoing' and transport == 'plain_http' %}
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="config" role="tab" aria-selected="true">Config</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ edit_alerts_tab.tab_label }}</button>
+                        <button type="button" class="dashboard-tab" data-tab="scheduler" role="tab" aria-selected="false">Scheduler</button>
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        <button type="button" class="dashboard-tab" data-tab="request" role="tab" aria-selected="false">Request</button>
+                        <button type="button" class="dashboard-tab" data-tab="response" role="tab" aria-selected="false">Response</button>
+                        <button type="button" class="dashboard-tab" data-tab="callback" role="tab" aria-selected="false">Callback</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-config" role="tabpanel">
+                    {% endif %}
+
+                    {% if has_channel_tabs %}
+                    <div class="dashboard-tabs" role="tablist" aria-label="Channel settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ edit_alerts_tab.tab_label }}</button>
+                        {% if has_delivery_tab %}
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        {% endif %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-main" role="tabpanel">
+                    {% endif %}
+
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:20%">Name</td>
+                            <td style="vertical-align:middle"><label for="id_edit-name">Name</label></td>
                             <td>{{ edit_form.name }}</td>
                         </tr>
 
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="id_edit-is_active">
                                     Active
                                     {{ edit_form.is_active }}
                                 </label>
                                 |
-                                <label>
+                                <label for="id_edit-is_audit_log_active">
+                                    Audit log
+                                    {{ edit_form.is_audit_log_active }}
+                                </label>
+                                {% if connection == 'channel' and transport == 'plain_http' %}
+                                    |
+                                    <label for="id_edit-should_include_in_openapi">
+                                        OpenAPI
+                                        {{ edit_form.should_include_in_openapi }}
+                                    </label>
+                                {% endif %}
+                                |
+                                <label for="{{ edit_form.data_format.id_for_label }}">
                                     Data format
                                     {{ edit_form.data_format }}
                                 </label>
@@ -701,13 +1082,13 @@
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Host</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.host.id_for_label }}">Host</label></td>
                             <td>{{ edit_form.host }}</td>
                         </tr>
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">URL path</td>
+                            <td style="vertical-align:middle"><label for="id_edit-url_path">URL path</label></td>
                             <td>
                                 {{ edit_form.url_path }}
                             </td>
@@ -715,13 +1096,13 @@
 
                         {% if connection == 'channel' %}
                         <tr>
-                            <td style="vertical-align:middle">Service</td>
+                            <td style="vertical-align:middle"><label for="id_edit-service">Service</label></td>
                             <td>{{ edit_form.service }}</td>
                         </tr>
 
                         {% if transport == 'plain_http' %}
                         <tr class="gateway-service-list-row" id="gateway-service-list-row-edit">
-                            <td style="vertical-align:middle">Gateway services</td>
+                            <td style="vertical-align:middle"><label for="id_edit-gateway_service_list">Gateway services</label></td>
                             <td>
                                 <textarea id="id_edit-gateway_service_list" name="edit-gateway_service_list" rows="4" cols="40"></textarea>
                                 <br/>
@@ -732,7 +1113,7 @@
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">Security<br/>definition</td>
+                            <td style="vertical-align:middle"><label for="id_edit-security">Security<br/>definition</label></td>
                             <td>
                                 {{ edit_form.security }}
                             </td>
@@ -759,19 +1140,24 @@
 
                         {% if transport == 'soap' %}
                         <tr>
-                            <td style="vertical-align:middle">SOAP action</td>
+                            <td style="vertical-align:middle"><label for="id_edit-soap_action">SOAP action</label></td>
                             <td>{{ edit_form.soap_action }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">SOAP version</td>
+                            <td style="vertical-align:middle"><label for="id_edit-soap_version">SOAP version</label></td>
                             <td>{{ edit_form.soap_version }}</td>
+                        </tr>
+
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_edit-use_mtom">MTOM</label></td>
+                            <td>{{ edit_form.use_mtom }}</td>
                         </tr>
                         {% endif %}
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Ping method
+                            <td style="vertical-align:middle"><label for="{{ edit_form.ping_method.id_for_label }}">Ping method</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_ping_method }} </span>
                             </td>
@@ -780,7 +1166,7 @@
 
                         {% if transport == 'plain_http' %}
                         <tr>
-                            <td style="vertical-align:middle">Pool size
+                            <td style="vertical-align:middle"><label for="{{ edit_form.pool_size.id_for_label }}">Pool size</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_pool_size }} </span>
                             </td>
@@ -789,7 +1175,7 @@
                         {% endif %}
 
                         <tr>
-                            <td style="vertical-align:middle">Timeout (s)
+                            <td style="vertical-align:middle"><label for="{{ edit_form.timeout.id_for_label }}">Timeout (s)</label>
                             <br/>
                             <span class="form_hint">default: {{ default_http_timeout }} </span>
                             </td>
@@ -798,7 +1184,7 @@
 
                         {% if transport == 'plain_http' %}
                         <tr>
-                            <td style="vertical-align:middle">Content type</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.content_type.id_for_label }}">Content type</label></td>
                             <td>{{ edit_form.content_type }}</td>
                         </tr>
                         {% endif %}
@@ -807,8 +1193,39 @@
 
                         {% if connection == 'outgoing' %}
                         <tr>
-                            <td style="vertical-align:middle">Validate SSL/TLS</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.validate_tls.id_for_label }}">Validate SSL/TLS</label></td>
                             <td>{{ edit_form.validate_tls }}</td>
+                        </tr>
+                        {% endif %}
+
+                        {% if connection == 'channel' and transport == 'plain_http' %}
+                        <tr>
+                            <td style="vertical-align:middle">
+                            API versioning
+                            </td>
+                            <td>
+                            <a href="javascript:$.fn.zato.toggle_visibility('.api-versioning-block')">Toggle options</a>
+                            </td>
+                        </tr>
+
+                        <tr class="api-versioning-block hidden">
+                            <td></td>
+                            <td>
+                                <label for="id_edit-is_deprecated">
+                                    Deprecated
+                                    {{ edit_form.is_deprecated }}
+                                </label>
+                                |
+                                <label for="id_edit-deprecation_sunset">
+                                    Sunset date
+                                    {{ edit_form.deprecation_sunset }}
+                                </label>
+                            </td>
+                        </tr>
+
+                        <tr class="api-versioning-block hidden">
+                            <td style="vertical-align:middle"><label for="id_edit-deprecation_successor">Successor path</label></td>
+                            <td>{{ edit_form.deprecation_successor }}</td>
                         </tr>
                         {% endif %}
 
@@ -825,11 +1242,11 @@
 
                         {% if connection == 'channel' %}
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">URL params</td>
+                            <td style="vertical-align:middle"><label for="id_edit-url_params_pri">URL params</label></td>
                             <td>
                                 {{ edit_form.url_params_pri }}
                                 |
-                                <label>
+                                <label for="{{ edit_form.merge_url_params_req.id_for_label }}">
                                 Merge to request
                                 {{ edit_form.merge_url_params_req }}
                                 </label>
@@ -837,12 +1254,12 @@
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Params priority</td>
+                            <td style="vertical-align:middle"><label for="id_edit-params_pri">Params priority</label></td>
                             <td>
                                 {{ edit_form.params_pri }}
                                 {% if connection == 'channel' %}
                                     |
-                                    <label>Match slash
+                                    <label for="{{ edit_form.match_slash.id_for_label }}">Match slash
                                     {{ edit_form.match_slash }}
                                     </label>
                                 {% endif %}
@@ -850,19 +1267,14 @@
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Method</td>
+                            <td style="vertical-align:middle"><label for="id_edit-method">Method</label></td>
                             <td>
                                 {{ edit_form.method }}
-                                |
-                                <label>
-                                    Encoding
-                                    {{ edit_form.content_encoding }}
-                                </label>
                             </td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Accept header</td>
+                            <td style="vertical-align:middle"><label for="id_edit-http_accept">Accept header</label></td>
                             <td>
                                 {{ edit_form.http_accept }}
                             </td>
@@ -870,20 +1282,89 @@
 
                         {% endif %}
 
+                        {% if connection != 'outgoing' or transport != 'plain_http' %}
+                        {% if not has_alerts_tab %}
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                {% if transport == 'soap' %}
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                {% endif %}
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endif %}
+                    </table>
+
+                    {% if has_channel_tabs %}
+                    </div>
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="http-soap-edit-tab-panel-alerts" alerts_tab=edit_alerts_tab %}
+
+                    {% if has_delivery_tab %}
+                    {% include "zato/include/delivery-tab.html" with panel_id="http-soap-edit-tab-panel-delivery" form=edit_form %}
+                    {% endif %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
+                    {% endif %}
+
+                    {% if connection == 'outgoing' and transport == 'plain_http' %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-scheduler" role="tabpanel" hidden>
+                        {% include "zato/http_soap/scheduler-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    {% include "zato/include/delivery-tab.html" with panel_id="http-soap-edit-tab-panel-delivery" form=edit_form %}
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-request" role="tabpanel" hidden>
+                        {% include "zato/http_soap/request-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-response" role="tabpanel" hidden>
+                        {% include "zato/http_soap/response-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="http-soap-edit-tab-panel-callback" role="tabpanel" hidden>
+                        {% include "zato/http_soap/callback-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    {% comment %} The health check is a line of the Alerts tab, its job id rides along hidden {% endcomment %}
+                    {{ edit_form.health_check_job_id }}
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="http-soap-edit-tab-panel-alerts" alerts_tab=edit_alerts_tab %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                    {% endif %}
+
                     <input type="hidden" id="id_edit-id" name="id" />
                     <input type="hidden" name="connection" value="{{ connection }}" />
                     <input type="hidden" name="transport" value="{{ transport }}" />
 
                     {{ edit_form.data_encoding }}
-                    {{ edit_form.serialization_type }}
                     {% if transport == 'soap' %}
                     <input type="hidden" name="edit-pool_size" value="20" />
                     <input type="hidden" name="edit-content_type" value="" />
@@ -893,9 +1374,15 @@
             </div>
         </div>
 
-    {% endif %}
+        {% if transport == 'plain_http' %}
+        <form>
+            <input type="hidden" id="js_date_format" value="{{ js_date_format }}" />
+            <input type="hidden" id="js_time_format" value="{{ js_time_format }}" />
+            <input type="hidden" id="js_ampm" value="{{ js_ampm }}" />
+        </form>
+        {% endif %}
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
+
 
 {% if connection == 'outgoing' and transport == 'plain_http' %}
 <div id="openapi-copy-paste-overlay" class="openapi-overlay hidden">

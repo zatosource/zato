@@ -7,30 +7,40 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import dataclasses
-from http.client import NO_CONTENT, NOT_FOUND, OK
+from http.client import ACCEPTED, BAD_REQUEST, NOT_FOUND, OK
 from logging import getLogger
+from traceback import format_exc
+from typing import NamedTuple
 
 # Zato
-from zato.common.json_internal import dumps, loads
+from zato.common.api import MCP
+from zato.common.json_internal import loads
+from zato.server.connection.mcp import stateless
+from zato.server.connection.mcp.common import _error_invalid_params, _error_invalid_request, _error_method_not_found, \
+    _error_parse, _error_request_rejected, _error_response_rejected, _jsonrpc_version, _message_bad_request, \
+    _message_invalid_cursor, _message_invalid_params, _message_invalid_request, _message_missing_jsonrpc_version, \
+    _message_missing_method, _message_missing_tool_name, _message_parse_error, _message_prompt_not_found, \
+    _message_request_rejected, _message_response_rejected, \
+    _method_prompts_get, _method_prompts_list, _method_tools_call, _server_version, get_depth, InvalidCursor, \
+    make_error_response, make_success_response, MCPResponse, printable
+from zato.server.connection.mcp.session import Session_Invalid_Identity, Session_Valid
+from zato.server.connection.mcp.tools_call import add_response_filter_property, handle_tools_call
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from collections.abc import Generator
-    from zato.common.typing_ import any_, anydict, strdictlist, stranydict, strnone
+    from zato.common.typing_ import any_, anydict, anydictnone, callable_, stranydict, strnone
+    from zato.common.util.safeguards.common import SafeguardConfig
+    from zato.common.util.truncate.tokens import TokenCapConfig
+    from zato.server.connection.mcp.prompts import SkillPrompts
     from zato.server.connection.mcp.registry import ToolRegistry
     from zato.server.connection.mcp.session import MCPSessionManager
     from zato.server.service.store import ServiceStore
 
-    Generator = Generator
     MCPSessionManager = MCPSessionManager
     ServiceStore = ServiceStore
-    strdictlist = strdictlist
-
-# Type alias for the SSE bytes generator
-sse_bytes_gen = 'Generator[bytes, None, None]'
+    SkillPrompts = SkillPrompts
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -40,205 +50,351 @@ logger = getLogger('zato')
 # ################################################################################################################################
 # ################################################################################################################################
 
-# JSON-RPC 2.0 error codes
-_error_parse       = -32700
-_error_invalid_req = -32600
-_error_method_not_found = -32601
-_error_invalid_params   = -32602
-
-# JSON-RPC 2.0 version string
-_jsonrpc_version = '2.0'
-
 # MCP protocol version negotiated during initialize
-_mcp_protocol_version = '2025-11-05'
+_mcp_protocol_version = MCP.Protocol_Version_Sessions
 
-# Server metadata returned in the initialize response
-_server_name = 'Apache'
-_server_version = '2.4'
+# The initialize method is the only one that may run without an existing session
+_method_initialize = 'initialize'
 
-# HTTP status code for invalid/unknown session
+# Error message returned when protocolVersion is absent from initialize params
+_message_missing_protocol_version = 'Missing required parameter: protocolVersion'
+
+# HTTP status code and message for a session that is unknown, expired or not the caller's,
+# the status code also for an absent session resource on DELETE/GET
 _http_not_found = NOT_FOUND
+_message_session_not_found = 'Session not found'
 
-# SSE data line prefix
-_sse_data_prefix = b'data: '
+# HTTP status code for a protocol-level rejection, e.g. a request without the session it requires
+_http_bad_request = BAD_REQUEST
 
-# SSE line terminator
-_sse_line_end = b'\n\n'
+# What a request body over the published size bound is refused with
+_message_request_too_large = 'Request body exceeds the maximum size'
+
+# What a request body nested past the published depth bound is refused with
+_message_request_too_deep = 'Request body exceeds the maximum depth'
+
+# What a protocol version header that does not match the session's negotiated version is refused with
+_message_protocol_version_mismatch = 'Protocol version mismatch'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-@dataclasses.dataclass(init=False)
-class MCPResponse:
-    """ Wraps a JSON-RPC response body, HTTP status code, and optional session ID.
+class DispatchResult(NamedTuple):
+    """ Contains a single JSON-RPC response body plus the ID of a session
+    created during dispatch (only initialize creates one, all other methods yield None)
+    and the trace of what shaping did to a tools/call response (None for all other methods).
     """
-    body:         'any_'
-    status_code:  'int'
-    session_id:   'strnone'  = None
-    is_streaming: 'bool'     = False
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _make_error_response(request_id:'any_', code:'int', message:'str') -> 'stranydict':
-    """ Builds a JSON-RPC 2.0 error response.
-    """
-
-    out:'stranydict' = {
-        'jsonrpc': _jsonrpc_version,
-        'id': request_id,
-        'error': {
-            'code': code,
-            'message': message,
-        },
-    }
-
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _make_success_response(request_id:'any_', result:'any_') -> 'stranydict':
-    """ Builds a JSON-RPC 2.0 success response.
-    """
-
-    out:'stranydict' = {
-        'jsonrpc': _jsonrpc_version,
-        'id': request_id,
-        'result': result,
-    }
-
-    return out
+    body:       'stranydict'
+    session_id: 'strnone'
+    trace:      'anydictnone' = None
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class MCPHandler:
-    """ Handles MCP JSON-RPC 2.0 dispatch for a single MCP channel.
-    Routes initialize, tools/list, tools/call, and ping methods.
+    """ Handles MCP JSON-RPC 2.0 dispatch for a single MCP gateway.
+    Routes initialize, tools/list, tools/call, prompts/list, prompts/get, and ping methods.
     """
-    def __init__(self, tool_registry:'ToolRegistry', invoke_func:'any_', session_manager:'MCPSessionManager') -> 'None':
+
+    def __init__(
+        self,
+        tool_registry:'ToolRegistry',
+        invoke_func:'any_',
+        session_manager:'MCPSessionManager',
+        safeguard_config:'SafeguardConfig',
+        token_cap_config:'TokenCapConfig',
+        validate_input:'bool',
+        skill_prompts:'SkillPrompts',
+        public_name:'str',
+        allow_agent_filters:'bool' = False,
+        invoke_timeout:'int' = MCP.Default_Invoke_Timeout,
+        request_hook_func:'callable_ | None' = None,
+        response_hook_func:'callable_ | None' = None,
+        ) -> 'None':
         self.tool_registry = tool_registry
         self.invoke_func = invoke_func
         self.session_manager = session_manager
-        self._pending_session_id:'strnone' = None
+        self.safeguard_config = safeguard_config
+        self.token_cap_config = token_cap_config
+        self.validate_input = validate_input
+        self.skill_prompts = skill_prompts
+        self.allow_agent_filters = allow_agent_filters
+        self.invoke_timeout = invoke_timeout
+
+        # The gateway's hook services - the request hook receives the identity and each parsed message
+        # and returns the message to process, the response hook receives the message, None when the body
+        # could not be parsed into one, and the reply body, and returns the body to send.
+        self.request_hook_func = request_hook_func
+        self.response_hook_func = response_hook_func
+
+        # The name the gateway introduces itself with to MCP clients, in the serverInfo of every result that has one
+        self.public_name = public_name
 
 # ################################################################################################################################
 
-    def handle_raw_request(self, raw_data:'bytes', session_id:'strnone'=None, remote_address:'str'='') -> 'MCPResponse':
+    def _validate_session(
+        self,
+        session_id:'strnone',
+        protocol_version_header:'strnone',
+        identity:'str',
+        ) -> 'MCPResponse | None':
+        """ Validates session existence, identity, and protocol version match. Returns None if everything is fine,
+        or an MCPResponse with a 404 error, the same for a session that was terminated, never existed, expired
+        or belongs to a different identity, so the client opens a new session in reply.
+        """
+
+        # If a session id was supplied, it must be valid ..
+        if session_id:
+
+            validation_result = self.session_manager.validate(session_id, identity)
+
+            if validation_result != Session_Valid:
+                logger.info('MCP: Invalid or expired session `%s`', printable(session_id))
+                out = MCPResponse()
+                out.body = make_error_response(None, _error_invalid_request, _message_session_not_found)
+                out.status_code = _http_not_found
+                return out
+
+            # .. when the session is valid, check the protocol version header ..
+            return self._validate_protocol_version(session_id, protocol_version_header)
+
+        # .. validation passed.
+        return None
+
+# ################################################################################################################################
+
+    def _validate_protocol_version(self, session_id:'str', protocol_version_header:'strnone') -> 'MCPResponse | None':
+        """ Checks that the MCP-Protocol-Version header matches the negotiated version.
+        Returns an MCPResponse with a 400 error on mismatch, or None if fine.
+        """
+
+        if protocol_version_header is None:
+            return None
+
+        negotiated_version = self.session_manager.get_protocol_version(session_id)
+
+        if protocol_version_header != negotiated_version:
+            out = MCPResponse()
+            out.body = make_error_response(None, _error_invalid_request, _message_protocol_version_mismatch)
+            out.status_code = _http_bad_request
+            return out
+
+        return None
+
+# ################################################################################################################################
+
+    def handle_raw_request(
+        self,
+        raw_data:'bytes',
+        identity:'str',
+        session_id:'strnone' = None,
+        remote_address:'str' = '',
+        protocol_version_header:'strnone' = None,
+        mcp_method_header:'strnone' = None,
+        mcp_name_header:'strnone' = None,
+        ) -> 'MCPResponse':
+        """ Parses raw bytes into JSON and dispatches, passing each message through the request hook service
+        and every reply body, the early errors included, through the response hook service.
+        """
+
+        # The message the response hook service receives - it stays None when the body never parsed into an object ..
+        hook_context:'anydict' = {'request': None}
+
+        # .. process the request ..
+        out = self._handle_raw_request(raw_data, identity, hook_context, session_id, remote_address,
+            protocol_version_header, mcp_method_header, mcp_name_header)
+
+        # .. and hand the reply to the response hook service, unless it is a notification's empty one -
+        # a reply the service refuses is never sent as it was, an error takes its place.
+        if self.response_hook_func is not None:
+            if out.body is not None:
+                try:
+                    out.body = self.response_hook_func(hook_context['request'], out.body)
+                except Exception:
+                    logger.info('MCP: Response hook refused a reply:\n%s', format_exc())
+
+                    request_id = out.body.get('id')
+                    out.body = make_error_response(request_id, _error_response_rejected, _message_response_rejected)
+
+        return out
+
+# ################################################################################################################################
+
+    def _handle_raw_request(
+        self,
+        raw_data:'bytes',
+        identity:'str',
+        hook_context:'anydict',
+        session_id:'strnone',
+        remote_address:'str',
+        protocol_version_header:'strnone',
+        mcp_method_header:'strnone',
+        mcp_name_header:'strnone',
+        ) -> 'MCPResponse':
         """ Parses raw bytes into JSON and dispatches.
+        Requests of the stateless protocol revision are self-contained, while in the
+        session-based revision every method other than initialize requires a valid session.
         """
 
         # Our response to produce
         out = MCPResponse()
 
-        # Try to parse the incoming data as JSON ..
-        try:
-            parsed = loads(raw_data)
-        except Exception:
-            logger.debug('MCP: Failed to parse JSON body', exc_info=True)
+        # A request past the published size bound is refused before it is parsed at all ..
+        request_size = len(raw_data)
 
-            out.body = _make_error_response(None, _error_parse, 'Parse error')
+        if request_size > MCP.Max_Request_Size:
+
+            out.body = make_error_response(None, _error_invalid_request, _message_request_too_large)
             out.status_code = OK
             return out
 
-        # .. if a session ID was provided, validate it ..
-        if session_id:
-            if not self.session_manager.validate(session_id):
+        # .. try to parse the incoming data as JSON ..
+        try:
+            parsed = loads(raw_data)
+        except Exception:
+            logger.info('MCP: Could not parse the JSON body:\n%s', format_exc())
 
-                out.body = _make_error_response(None, _error_invalid_req, 'Invalid or expired session')
-                out.status_code = _http_not_found
-                return out
+            out.body = make_error_response(None, _error_parse, _message_parse_error)
+            out.status_code = OK
+            return out
 
-        # .. clear any pending session ID from a previous request
-        # and store the remote address for session creation logging ..
-        self._pending_session_id = None
-        self._remote_address = remote_address
+        # .. a body nested past the published depth bound is an invalid request ..
+        request_depth = get_depth(parsed)
 
-        # .. handle batch (array) vs single (object) ..
+        if request_depth > MCP.Max_Request_Depth:
+
+            out.body = make_error_response(None, _error_invalid_request, _message_request_too_deep)
+            out.status_code = OK
+            return out
+
+        # .. an array body is an invalid request - batching is not part of any supported revision ..
         if isinstance(parsed, list):
 
-            out = self._handle_batch(parsed)
-            out.session_id = self._pending_session_id
+            out.body = make_error_response(None, _error_invalid_request, _message_invalid_request)
+            out.status_code = OK
             return out
 
         if isinstance(parsed, dict):
 
-            out.body = self._dispatch_single(parsed)
+            # .. the request hook service sees each message before anything else processes it,
+            # and whatever it returns is what is processed, while an exception refuses the message ..
+            if self.request_hook_func is not None:
+                try:
+                    parsed = self.request_hook_func(identity, parsed)
+                except Exception:
+                    logger.info('MCP: Request hook refused a message:\n%s', format_exc())
+
+                    out.body = make_error_response(parsed.get('id'), _error_request_rejected, _message_request_rejected)
+                    out.status_code = OK
+                    return out
+
+            hook_context['request'] = parsed
+
+            method = parsed.get('method')
+
+            # .. record what is being dispatched for the audit log - the method for every
+            # request and, for tool calls and prompt reads, the name being asked for ..
+            if isinstance(method, str):
+                out.method = method
+
+                if method in (_method_tools_call, _method_prompts_get):
+                    params = parsed.get('params')
+
+                    if isinstance(params, dict):
+                        tool_name = params.get('name')
+
+                        if isinstance(tool_name, str):
+                            out.tool_name = tool_name
+
+            # .. resolve the protocol version this request asks for, out of the header or _meta ..
+            requested_version = stateless.resolve_protocol_version(protocol_version_header, parsed)
+
+            # .. requests of the stateless revision are self-contained ..
+            is_stateless = requested_version == stateless._protocol_version
+
+            # .. and so are server/discover probes, whatever version they specify ..
+            if method == stateless._method_discover:
+                is_stateless = True
+
+            # .. both dispatch with no session at all ..
+            if is_stateless:
+                out = stateless.dispatch(self, parsed, mcp_method_header, mcp_name_header)
+                return out
+
+            # .. a version this gateway does not speak is rejected outright, unless a session exists,
+            # in which case the session's own version consistency check below reports the mismatch ..
+            if requested_version:
+                if requested_version != _mcp_protocol_version:
+                    if not session_id:
+
+                        request_id = parsed.get('id')
+                        supported = ', '.join(MCP.Protocol_Versions_Supported)
+                        error_message = f'Unsupported protocol version, supported: {supported}'
+                        code = stateless._error_unsupported_protocol_version
+
+                        out.body = make_error_response(request_id, code, error_message)
+                        out.status_code = OK
+                        return out
+
+            # .. validate session and protocol version ..
+            validation_error = self._validate_session(session_id, protocol_version_header, identity)
+
+            if validation_error:
+                return validation_error
+
+            # .. if validation passed and a session_id was provided, the session is valid
+            # (otherwise _validate_session would have returned an error) ..
+            session_is_valid = bool(session_id)
+
+            # .. a gated method without a valid session is a protocol error and must have HTTP 400 ..
+            if method != _method_initialize:
+                if not session_is_valid:
+
+                    logger.info('MCP: Session required but not provided')
+                    request_id = parsed.get('id')
+                    out.body = make_error_response(request_id, _error_invalid_request, _message_bad_request)
+                    out.status_code = _http_bad_request
+                    out.session_id = None
+                    return out
+
+            # .. a well-formed message without an id is a notification - it is accepted with 202
+            # and no body at all, the same contract the stateless revision follows ..
+            if 'id' not in parsed:
+                if parsed.get('jsonrpc') == _jsonrpc_version:
+                    if method:
+
+                        logger.info('MCP: Received notification `%s`', printable(method))
+                        out.body = None
+                        out.status_code = ACCEPTED
+                        return out
+
+            # .. dispatch the request, receiving both the body and the ID of any session
+            # that initialize may have created, keeping all state local to this call ..
+            dispatch_result = self._dispatch_single(parsed, session_is_valid, identity, remote_address)
+
+            out.body = dispatch_result.body
             out.status_code = OK
-            out.session_id = self._pending_session_id
+            out.session_id = dispatch_result.session_id
+            out.trace = dispatch_result.trace
             return out
 
         # .. anything else is an invalid request.
-        out.body = _make_error_response(None, _error_invalid_req, 'Invalid request')
+        out.body = make_error_response(None, _error_invalid_request, _message_invalid_request)
         out.status_code = OK
         return out
 
 # ################################################################################################################################
 
-    def _handle_batch(self, messages:'list') -> 'MCPResponse':
-        """ Handles a JSON-RPC batch request (array of messages).
-        """
-
-        # Our response to produce
-        out = MCPResponse()
-
-        # Empty array is an invalid request per the JSON-RPC spec ..
-        if not messages:
-
-            out.body = _make_error_response(None, _error_invalid_req, 'Invalid request: empty batch')
-            out.status_code = OK
-            return out
-
-        # .. dispatch each message independently and collect responses for requests (not notifications).
-        responses:'strdictlist' = []
-
-        for message in messages:
-
-            # Notifications have no 'id' field and produce no response ..
-            if 'id' not in message:
-                self._handle_notification(message)
-                continue
-
-            # .. requests produce a response.
-            response = self._dispatch_single(message)
-            responses.append(response)
-
-        # If every message was a notification, return 204 ..
-        if not responses:
-
-            out.body = None
-            out.status_code = NO_CONTENT
-            return out
-
-        # .. otherwise return the batch response array.
-        out.body = responses
-        out.status_code = OK
-        return out
-
-# ################################################################################################################################
-
-    def _handle_notification(self, message:'anydict') -> 'None':
-        """ Processes a JSON-RPC notification (no response expected).
-        """
-
-        method = message.get('method')
-
-        if not method:
-            return
-
-        # notifications/initialized is a no-op acknowledgment
-        if method == 'notifications/initialized':
-            logger.info('MCP: Received initialized notification')
-
-        # .. log unknown notifications but do not error.
-        else:
-            logger.info('MCP: Received notification `%s`', method)
-
-# ################################################################################################################################
-
-    def _dispatch_single(self, message:'anydict') -> 'stranydict':
+    def _dispatch_single(
+        self,
+        message:'anydict',
+        session_is_valid:'bool',
+        identity:'str',
+        remote_address:'str',
+        ) -> 'DispatchResult':
         """ Routes a single JSON-RPC request to the appropriate handler method.
+        Every method other than initialize requires a valid session.
+        Returns the response body plus the ID of any session that initialize created.
         """
 
         # Validate basic JSON-RPC structure ..
@@ -247,70 +403,131 @@ class MCPHandler:
 
         if jsonrpc != _jsonrpc_version:
 
-            out = _make_error_response(request_id, _error_invalid_req, 'Invalid request: missing or wrong jsonrpc version')
+            body = make_error_response(request_id, _error_invalid_request, _message_missing_jsonrpc_version)
+            out = DispatchResult(body, None)
             return out
 
         method = message.get('method')
 
         if not method:
 
-            out = _make_error_response(request_id, _error_invalid_req, 'Invalid request: missing method')
+            body = make_error_response(request_id, _error_invalid_request, _message_missing_method)
+            out = DispatchResult(body, None)
             return out
+
+        # .. only initialize may run without an established session, every other method is gated ..
+        if method != _method_initialize:
+            if not session_is_valid:
+
+                body = make_error_response(request_id, _error_invalid_request, _message_bad_request)
+                out = DispatchResult(body, None)
+                return out
 
         # Params is optional per JSON-RPC 2.0 spec - a client may omit it entirely
         params = message.get('params', {})
 
-        # .. route to the handler for this method.
-        if method == 'initialize':
+        # .. but when present, it must be an object, otherwise the handlers cannot read it ..
+        if not isinstance(params, dict):
 
-            out = self._handle_initialize(request_id, params)
+            body = make_error_response(request_id, _error_invalid_params, _message_invalid_params)
+            out = DispatchResult(body, None)
+            return out
+
+        # .. route to the handler for this method.
+        if method == _method_initialize:
+
+            out = self._handle_initialize(request_id, params, identity, remote_address)
             return out
 
         if method == 'tools/list':
 
-            out = self._handle_tools_list(request_id, params)
+            body = self._handle_tools_list(request_id, params)
+            out = DispatchResult(body, None)
             return out
 
-        if method == 'tools/call':
+        if method == _method_tools_call:
 
-            out = self._handle_tools_call(request_id, params)
+            body, trace = self._handle_tools_call(request_id, params)
+            out = DispatchResult(body, None, trace)
+            return out
+
+        if method == _method_prompts_list:
+
+            body = self._handle_prompts_list(request_id, params)
+            out = DispatchResult(body, None)
+            return out
+
+        if method == _method_prompts_get:
+
+            body = self._handle_prompts_get(request_id, params)
+            out = DispatchResult(body, None)
             return out
 
         if method == 'ping':
 
-            out = self._handle_ping(request_id)
+            body = self._handle_ping(request_id)
+            out = DispatchResult(body, None)
             return out
 
         # .. anything else is an unknown method.
-        out = _make_error_response(request_id, _error_method_not_found, f'Method not found: `{method}`')
+        error_message = f'Method not found: `{printable(method)}`'
+        body = make_error_response(request_id, _error_method_not_found, error_message)
+
+        out = DispatchResult(body, None)
         return out
 
 # ################################################################################################################################
 
-    def _handle_initialize(self, request_id:'any_', params:'anydict') -> 'stranydict':
+    def _handle_initialize(
+        self,
+        request_id:'any_',
+        params:'anydict',
+        identity:'str',
+        remote_address:'str',
+        ) -> 'DispatchResult':
         """ Handles the MCP initialize request.
-        Returns server capabilities and negotiated protocol version.
-        Creates a new session and stores its ID on _pending_session_id
-        for handle_raw_request to pick up and set as a response header.
+        Returns server capabilities and negotiated protocol version,
+        together with the ID of the newly created session so the caller
+        can set it as a response header.
         """
 
-        # Create a new session for this client ..
-        self._pending_session_id = self.session_manager.create(_mcp_protocol_version, self._remote_address)
+        # The client must state the protocol version it wants ..
+        if params.get('protocolVersion') is None:
+
+            body = make_error_response(request_id, _error_invalid_request, _message_missing_protocol_version)
+            out = DispatchResult(body, None)
+            return out
+
+        # .. create a new session for this client, recording the version it is bound to,
+        # rejecting if the per-identity cap has been reached ..
+        try:
+            new_session_id = self.session_manager.create(_mcp_protocol_version, identity, remote_address)
+        except ValueError as e:
+            logger.info('MCP: %s', e)
+            body = make_error_response(request_id, _error_invalid_request, _message_bad_request)
+            out = DispatchResult(body, None)
+            return out
+
+        capabilities:'stranydict' = {
+            'tools': {},
+        }
+
+        # The prompts capability is only advertised when there is a prompt to serve at all
+        if self.skill_prompts.has_prompts():
+            capabilities['prompts'] = {}
 
         result:'stranydict' = {
             'protocolVersion': _mcp_protocol_version,
-            'capabilities': {
-                'tools': {
-                    'listChanged': True,
-                },
-            },
+            'capabilities': capabilities,
             'serverInfo': {
-                'name': _server_name,
+                'name': self.public_name,
                 'version': _server_version,
             },
         }
 
-        out = _make_success_response(request_id, result)
+        body = make_success_response(request_id, result)
+
+        out = DispatchResult(body, new_session_id)
         return out
 
 # ################################################################################################################################
@@ -322,7 +539,17 @@ class MCPHandler:
         """
 
         cursor = params.get('cursor')
-        tools, next_cursor = self.tool_registry.get_tools_page(cursor)
+
+        try:
+            tools, next_cursor = self.tool_registry.get_tools_page(cursor)
+        except InvalidCursor:
+            out = make_error_response(request_id, _error_invalid_params, _message_invalid_cursor)
+            return out
+
+        # When the gateway allows agent filters, every tool advertises the optional
+        # response_filter argument so callers can discover it from the schema alone.
+        if self.allow_agent_filters:
+            tools = add_response_filter_property(tools)
 
         result:'stranydict' = {
             'tools': tools,
@@ -331,135 +558,89 @@ class MCPHandler:
         if next_cursor:
             result['nextCursor'] = next_cursor
 
-        out = _make_success_response(request_id, result)
+        out = make_success_response(request_id, result)
         return out
 
 # ################################################################################################################################
 
-    def _handle_tools_call(self, request_id:'any_', params:'anydict') -> 'stranydict':
-        """ Handles the MCP tools/call request.
-        Validates the tool name against the allowlist, invokes the service,
-        and wraps the response in MCP content format.
+    def _handle_prompts_list(self, request_id:'any_', params:'anydict') -> 'stranydict':
+        """ Handles the MCP prompts/list request.
+        Answers with the names and descriptions of the skills this gateway serves,
+        cursor-paginated the way tools/list is - the instructions do not travel here.
         """
 
-        # Extract tool name from the params ..
-        tool_name = params.get('name')
+        cursor = params.get('cursor')
 
-        if not tool_name:
-
-            out = _make_error_response(request_id, _error_invalid_params, 'Missing required parameter: name')
-            return out
-
-        # .. check if the tool is allowed on this channel ..
-        if not self.tool_registry.is_tool_allowed(tool_name):
-
-            out = _make_error_response(request_id, _error_method_not_found, f'Tool not found: `{tool_name}`')
-            return out
-
-        # .. extract arguments - optional per the MCP spec, defaults to empty dict ..
-        arguments = params.get('arguments', {})
-
-        # .. invoke the service ..
         try:
-            service_response = self.invoke_func(tool_name, arguments)
-        except Exception as error:
-            logger.debug('MCP: Service `%s` raised an exception', tool_name, exc_info=True)
-
-            result:'stranydict' = {
-                'content': [
-                    {
-                        'type': 'text',
-                        'text': str(error),
-                    },
-                ],
-                'isError': True,
-            }
-
-            out = _make_success_response(request_id, result)
+            prompts, next_cursor = self.skill_prompts.get_prompts_page(cursor)
+        except InvalidCursor:
+            out = make_error_response(request_id, _error_invalid_params, _message_invalid_cursor)
             return out
 
-        # .. wrap the successful response in MCP content format.
-        response_text = self._serialize_service_response(service_response)
+        result:'stranydict' = {
+            'prompts': prompts,
+        }
 
-        result:'stranydict' = { # pyright: ignore[reportRedefinedVariable]
-            'content': [
+        if next_cursor:
+            result['nextCursor'] = next_cursor
+
+        out = make_success_response(request_id, result)
+        return out
+
+# ################################################################################################################################
+
+    def _handle_prompts_get(self, request_id:'any_', params:'anydict') -> 'stranydict':
+        """ Handles the MCP prompts/get request.
+        Answers with the named skill's instructions in the MCP prompt result shape.
+        A name outside the gateway's allow list, or whose file is gone, is invalid params.
+        """
+
+        # Extract the prompt name from the params ..
+        prompt_name = params.get('name')
+
+        if not prompt_name:
+
+            out = make_error_response(request_id, _error_invalid_params, _message_missing_tool_name)
+            return out
+
+        # .. the skill has to be on this gateway's allow list and its file has to be on disk -
+        # an unreadable file answers the same way an absent one does, the detail stays in the log ..
+        try:
+            document = self.skill_prompts.get_prompt(prompt_name)
+        except OSError as e:
+            logger.warning('MCP: Prompt `%s` could not be read: %s', printable(prompt_name), e)
+            document = None
+
+        if document is None:
+
+            logger.info('MCP: Prompt not found `%s`', printable(prompt_name))
+            out = make_error_response(request_id, _error_invalid_params, _message_prompt_not_found)
+            return out
+
+        # .. and its instructions go out as the one message of the prompt.
+        result:'stranydict' = {
+            'description': document.description,
+            'messages': [
                 {
-                    'type': 'text',
-                    'text': response_text,
+                    'role': 'user',
+                    'content': {
+                        'type': 'text',
+                        'text': document.instructions,
+                    },
                 },
             ],
         }
 
-        out = _make_success_response(request_id, result)
+        out = make_success_response(request_id, result)
         return out
 
 # ################################################################################################################################
 
-    def _handle_tools_call_streaming(self, request_id:'any_', params:'anydict') -> sse_bytes_gen:
-        """ Handles tools/call as an SSE stream, yielding bytes chunks.
-        Each yielded value is a complete SSE data frame containing a JSON-RPC message.
-        The final frame contains the tools/call result.
+    def _handle_tools_call(self, request_id:'any_', params:'anydict') -> 'tuple[stranydict, anydictnone]':
+        """ Handles the MCP tools/call request - the whole flow lives in the tools_call module.
         """
 
-        # Extract tool name from the params ..
-        tool_name = params.get('name')
-
-        if not tool_name:
-            error_response = _make_error_response(request_id, _error_invalid_params, 'Missing required parameter: name')
-            yield _sse_data_prefix + dumps(error_response).encode('utf8') + _sse_line_end
-            return
-
-        # .. check if the tool is allowed on this channel ..
-        if not self.tool_registry.is_tool_allowed(tool_name):
-            error_response = _make_error_response(request_id, _error_method_not_found, f'Tool not found: `{tool_name}`')
-            yield _sse_data_prefix + dumps(error_response).encode('utf8') + _sse_line_end
-            return
-
-        # .. extract arguments ..
-        arguments = params.get('arguments', {})
-
-        # .. invoke the service ..
-        try:
-            service_response = self.invoke_func(tool_name, arguments)
-        except Exception as error:
-            logger.debug('MCP: Service `%s` raised an exception during streaming', tool_name, exc_info=True)
-            result:'stranydict' = {
-                'content': [{'type': 'text', 'text': str(error)}],
-                'isError': True,
-            }
-            final_response = _make_success_response(request_id, result)
-            yield _sse_data_prefix + dumps(final_response).encode('utf8') + _sse_line_end
-            return
-
-        # .. wrap the successful response in MCP content format and yield the final SSE frame.
-        response_text = self._serialize_service_response(service_response)
-        result:'stranydict' = { # pyright: ignore[reportRedefinedVariable]
-            'content': [{'type': 'text', 'text': response_text}],
-        }
-        final_response = _make_success_response(request_id, result)
-
-        yield _sse_data_prefix + dumps(final_response).encode('utf8') + _sse_line_end
-
-# ################################################################################################################################
-
-    def _serialize_service_response(self, response:'any_') -> 'str':
-        """ Converts a service response to a text string suitable for MCP content.
-        """
-
-        # If the response is already a string, return it directly ..
-        if isinstance(response, str):
-
-            out = response
-            return out
-
-        # .. if it is bytes, decode it ..
-        if isinstance(response, bytes):
-
-            out = response.decode('utf8')
-            return out
-
-        # .. otherwise serialize it to JSON.
-        out = dumps(response)
+        out = handle_tools_call(self, request_id, params)
         return out
 
 # ################################################################################################################################
@@ -468,70 +649,17 @@ class MCPHandler:
         """ Handles the MCP ping request.
         """
 
-        out = _make_success_response(request_id, {})
+        out = make_success_response(request_id, {})
         return out
 
 # ################################################################################################################################
 
-    def notify_tools_changed(self) -> 'int':
-        """ Rebuilds the tool registry and queues a notifications/tools/list_changed
-        notification to all active sessions.
-        Returns the number of sessions notified.
-        """
-
-        # Rebuild the registry so new or removed services are reflected ..
-        self.tool_registry.rebuild()
-
-        # .. build the notification message ..
-        notification:'stranydict' = {
-            'jsonrpc': _jsonrpc_version,
-            'method': 'notifications/tools/list_changed',
-        }
-
-        # .. and queue it for every active session.
-        out = self.session_manager.queue_notification_for_all(notification)
-        return out
-
-# ################################################################################################################################
-
-    def get_pending_notifications(self, session_id:'strnone') -> 'MCPResponse':
-        """ Returns pending notifications for a session as a JSON-RPC batch.
-        Used by GET requests for server-to-client notifications.
-        """
-
-        # Our response to produce
-        out = MCPResponse()
-        out.session_id = None
-
-        # A session ID is required for notification polling ..
-        if not session_id:
-            out.body = None
-            out.status_code = _http_not_found
-            return out
-
-        # .. the session must exist and be valid ..
-        if not self.session_manager.validate(session_id):
-            out.body = None
-            out.status_code = _http_not_found
-            return out
-
-        # .. drain all pending notifications for this session ..
-        notifications = self.session_manager.drain_notifications(session_id)
-
-        # .. if there are none, return 204 No Content ..
-        if not notifications:
-            out.body = None
-            out.status_code = NO_CONTENT
-            return out
-
-        # .. otherwise return them as a JSON-RPC batch.
-        out.body = notifications
-        out.status_code = OK
-        return out
-
-# ################################################################################################################################
-
-    def handle_delete_session(self, session_id:'strnone') -> 'MCPResponse':
+    def handle_delete_session(
+        self,
+        session_id:'strnone',
+        identity:'str',
+        protocol_version_header:'strnone' = None,
+        ) -> 'MCPResponse':
         """ Handles an HTTP DELETE request to terminate an MCP session.
         """
 
@@ -545,18 +673,31 @@ class MCPHandler:
             out.status_code = _http_not_found
             return out
 
-        # .. try to delete it ..
-        was_deleted = self.session_manager.delete(session_id)
+        # .. check if the session exists and belongs to the caller.
+        # For DELETE, an unknown or expired session is 404 (resource not found).
+        # An identity mismatch returns 400 to reject without confirming whether the session exists ..
+        validation_result = self.session_manager.validate(session_id, identity)
 
-        # .. if it existed, confirm with 200 ..
-        if was_deleted:
+        if validation_result == Session_Invalid_Identity:
             out.body = None
-            out.status_code = OK
+            out.status_code = _http_bad_request
             return out
 
-        # .. otherwise the session was not found.
+        if validation_result != Session_Valid:
+            out.body = None
+            out.status_code = _http_not_found
+            return out
+
+        # .. the session exists, so check protocol version consistency ..
+        version_error = self._validate_protocol_version(session_id, protocol_version_header)
+
+        if version_error:
+            return version_error
+
+        # .. delete it.
+        _ = self.session_manager.delete(session_id)
         out.body = None
-        out.status_code = _http_not_found
+        out.status_code = OK
         return out
 
 # ################################################################################################################################

@@ -8,11 +8,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
-import re
-import signal
-import socket
-import subprocess
 from logging import getLogger
+
+# Zato
+from zato.common.defaults import http_plain_server_port
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -22,126 +21,48 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-_Default_Internal_Port = 31312
-_Default_Port_Offset   = 100
-
-# Pattern matching the "server mllp1 127.0.0.1:NNNNN" line in the mllp_backend section
-_MLLP_Backend_Server_Pattern = re.compile(r'(\s+server\s+mllp1\s+127\.0\.0\.1:)\d+')
+__all__ = ('resolve_internal_port',)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def find_haproxy_config(server_base_directory:'str') -> 'str':
-    """ Resolves the path to haproxy.cfg from the server's base directory.
-    The server sits in e.g. /opt/zato/env/qs-1/server1 and haproxy.cfg
-    is one level up at /opt/zato/env/qs-1/haproxy.cfg.
+# Where the MLLP listener sits on loopback. The load balancer's mllp_backend points at this same
+# port, which is why it is a fixed number rather than anything discovered at run time.
+Internal_Port_Base = 31312
+
+# The highest TCP port number and the count of ports from the base up to and including it.
+Max_Port = 65535
+Internal_Port_Span = Max_Port - Internal_Port_Base + 1
+
+# If this environment variable is set, the internal MLLP server binds to exactly this port.
+# The load balancer reads the same variable, so the two never disagree.
+Env_Port_Name = 'Zato_HL7_MLLP_Port'
+
+# ################################################################################################################################
+
+def resolve_internal_port(server_port:'int'=http_plain_server_port) -> 'int':
+    """ Returns the internal port the MLLP listener of a server on the given port binds to.
     """
 
-    # Go up one level from the server directory to the environment root ..
-    environment_directory = os.path.join(server_base_directory, '..')
-    environment_directory = os.path.abspath(environment_directory)
+    # An explicitly configured port always wins - this is what tests use to know the port upfront
+    env_port = os.environ.get(Env_Port_Name)
 
-    # .. and build the path to haproxy.cfg.
-    out = os.path.join(environment_directory, 'haproxy.cfg')
+    if env_port:
+        out = int(env_port)
+        logger.info('Using internal MLLP port %d from %s', out, Env_Port_Name)
+        return out
+
+    # Every server sits as far above the MLLP base as it does above the first server's own port,
+    # so two servers never collide and neither has to probe for a free port.
+    out = Internal_Port_Base + server_port - http_plain_server_port
+
+    # A server port high enough to take the result past the last TCP port wraps around to the base.
+    if out > Max_Port:
+        out = Internal_Port_Base + (out - Internal_Port_Base) % Internal_Port_Span
+
+    logger.info('Resolved internal MLLP port %d for server port %d', out, server_port)
 
     return out
-
-# ################################################################################################################################
-
-def update_mllp_backend_port(config_path:'str', internal_port:'int') -> 'None':
-    """ Updates the mllp_backend server line in haproxy.cfg to point to the given internal port.
-    """
-
-    # Read the current configuration ..
-    with open(config_path, 'r') as config_file:
-        content = config_file.read()
-
-    # .. replace the port number on the mllp_backend server line ..
-    replacement = f'\\g<1>{internal_port}'
-    updated_content = _MLLP_Backend_Server_Pattern.sub(replacement, content)
-
-    # .. write the updated configuration back.
-    with open(config_path, 'w') as config_file:
-        config_file.write(updated_content)
-
-    logger.info('Updated mllp_backend port to %d in %s', internal_port, config_path)
-
-# ################################################################################################################################
-
-def reload_haproxy() -> 'bool':
-    """ Sends SIGHUP to the running HAProxy process for a graceful configuration reload.
-    Returns True if the signal was sent successfully.
-    """
-
-    # Find the HAProxy process ..
-    result = subprocess.run(
-        ['pgrep', '-f', 'haproxy.*haproxy.cfg'],
-        capture_output=True,
-        text=True,
-    )
-
-    if result.returncode != 0:
-        logger.warning('Could not find a running HAProxy process to reload')
-        return False
-
-    if not result.stdout.strip():
-        logger.warning('pgrep returned empty output when looking for HAProxy')
-        return False
-
-    # .. send SIGHUP to each matching process ..
-    pid_list = result.stdout.strip().split('\n')
-    has_signaled = False
-
-    for pid_string in pid_list:
-
-        if not pid_string.strip():
-            continue
-
-        pid = int(pid_string.strip())
-
-        try:
-            os.kill(pid, signal.SIGHUP)
-            logger.info('Sent SIGHUP to HAProxy process %d', pid)
-            has_signaled = True
-        except ProcessLookupError:
-            logger.warning('HAProxy process %d no longer exists', pid)
-        except PermissionError:
-            logger.warning('No permission to signal HAProxy process %d', pid)
-
-    return has_signaled
-
-# ################################################################################################################################
-
-def resolve_internal_port(
-    base_port:'int' = _Default_Internal_Port,
-    offset:'int' = _Default_Port_Offset,
-    ) -> 'int':
-    """ Finds a free port for the internal MLLP server by starting at base_port
-    and incrementing until a free port is found.
-    """
-
-    candidate_port = base_port
-
-    while True:
-
-        # Try to bind a test socket to see if the port is free ..
-        test_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-        try:
-            test_socket.bind(('127.0.0.1', candidate_port))
-            test_socket.close()
-
-            logger.info('Resolved internal MLLP port %d', candidate_port)
-
-            out = candidate_port
-            return out
-
-        except OSError:
-
-            # .. port is taken, try the next one ..
-            logger.debug('Port %d is in use, trying next', candidate_port)
-            test_socket.close()
-            candidate_port += 1
 
 # ################################################################################################################################
 # ################################################################################################################################

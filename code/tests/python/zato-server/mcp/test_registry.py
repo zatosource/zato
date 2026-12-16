@@ -7,10 +7,24 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from unittest import TestCase, main
+from unittest import TestCase
 
 # Zato
-from zato.server.connection.mcp.registry import ToolRegistry, _default_page_size
+from zato.common.test.expected_records import expected_records
+from zato.common.typing_ import cast_
+from zato.server.connection.mcp.common import InvalidCursor
+from zato.server.connection.mcp.registry import ToolRegistry, _cursor_separator, _default_page_size
+from zato.server.connection.mcp.registry import logger as registry_logger
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _cursor(registry:'ToolRegistry', index:'int | str') -> 'str':
+    """ Builds a cursor the given registry accepts as its own.
+    """
+
+    out = f'{registry._cursor_token}{_cursor_separator}{index}'
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -19,12 +33,13 @@ class _MockServiceStore:
     """ Minimal mock of ServiceStore with name_to_impl_name and services dicts.
     """
     def __init__(self) -> 'None':
-        self.name_to_impl_name:'dict' = {}
-        self.services:'dict' = {}
+        self.name_to_impl_name:'anydict' = {}
+        self.services:'anydict' = {}
 
-    def add_service(self, name:'str', service_class:'type', impl_name:'str | None'=None) -> 'None':
+    def add_service(self, name:'str', service_class:'type', impl_name:'str | None' = None) -> 'None':
         """ Helper to register a mock service.
         """
+
         if impl_name is None:
             impl_name = f'impl.{name}'
 
@@ -34,6 +49,27 @@ class _MockServiceStore:
             'service_class': service_class,
             'is_active': True,
         }
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import anydict, strlist
+    from zato.server.service.store import ServiceStore
+
+    ServiceStore = ServiceStore
+    strlist = strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _new_registry(store:'_MockServiceStore', allowed_services:'strlist') -> 'ToolRegistry':
+    """ Builds a ToolRegistry on the mock service store.
+    """
+    service_store = cast_('ServiceStore', store)
+
+    out = ToolRegistry(service_store, allowed_services)
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -54,27 +90,38 @@ class ToolRegistryBuild(TestCase):
 
 # ################################################################################################################################
 
-    def test_single_service(self):
+    def test_single_service(self) -> 'None':
+        """ Verifies that a single allowed service produces one tool entry.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
         registry.rebuild()
         tools = registry.get_tools()
 
         self.assertEqual(len(tools), 1)
-        self.assertEqual(tools[0]['name'], 'crm.get-customer')
-        self.assertEqual(tools[0]['description'], 'Returns customer details by ID.')
-        self.assertEqual(tools[0]['inputSchema'], {'type': 'object'})
+
+        first_tool = tools[0]
+        tool_name = first_tool['name']
+        tool_description = first_tool['description']
+        tool_input_schema = first_tool['inputSchema']
+        self.assertEqual(tool_name, 'crm.get-customer')
+        self.assertEqual(tool_description, 'Returns customer details by ID.')
+        self.assertEqual(tool_input_schema, {'type': 'object'})
 
 # ################################################################################################################################
 
-    def test_multiple_services(self):
+    def test_multiple_services(self) -> 'None':
+        """ Verifies that multiple allowed services produce multiple tool entries.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer', 'billing.create-invoice'])
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -90,50 +137,107 @@ class ToolRegistryBuild(TestCase):
 
 # ################################################################################################################################
 
-    def test_service_without_docstring(self):
+    def test_the_tool_count_is_the_length_of_the_tools_list(self) -> 'None':
+        """ Verifies that what the too-many-tools alert measures is exactly what tools/list returns,
+        before and after a rebuild.
+        """
+
         store = _MockServiceStore()
-        store.add_service('my.service', _ServiceNoDoc)
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+        store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['my.service']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer', 'billing.create-invoice'])
+
+        # Nothing built yet means nothing exposed
+        self.assertEqual(registry.get_tool_count(), 0)
+
         registry.rebuild()
-        tools = registry.get_tools()
 
-        self.assertEqual(tools[0]['description'], '')
+        self.assertEqual(registry.get_tool_count(), len(registry.get_tools()))
+        self.assertEqual(registry.get_tool_count(), 2)
 
 # ################################################################################################################################
 
-    def test_internal_service_excluded(self):
+    def test_service_without_docstring(self) -> 'None':
+        """ Verifies that a service without a docstring gets an empty description.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('my.service', _ServiceNoDoc)
+
+        registry = _new_registry(store, ['my.service'])
+        registry.rebuild()
+        tools = registry.get_tools()
+
+        first_tool = tools[0]
+        self.assertEqual(first_tool['description'], '')
+
+# ################################################################################################################################
+
+    def test_internal_service_excluded(self) -> 'None':
+        """ Verifies that services with the zato. prefix are excluded.
+        """
+
         store = _MockServiceStore()
         store.add_service('zato.server.info', _ServiceWithDoc)
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['zato.server.info', 'crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['zato.server.info', 'crm.get-customer'])
+        registry.rebuild()
+        tools = registry.get_tools()
+
+        self.assertEqual(len(tools), 1)
+
+        first_tool = tools[0]
+        self.assertEqual(first_tool['name'], 'crm.get-customer')
+
+# ################################################################################################################################
+
+    def test_pubsub_internal_service_excluded(self) -> 'None':
+        """ Verifies that services with the pub.zato. prefix are excluded.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('pub.zato.pubsub.publish', _ServiceWithDoc)
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+
+        registry = _new_registry(store, ['pub.zato.pubsub.publish', 'crm.get-customer'])
         registry.rebuild()
         tools = registry.get_tools()
 
         self.assertEqual(len(tools), 1)
         self.assertEqual(tools[0]['name'], 'crm.get-customer')
+        self.assertFalse(registry.is_tool_allowed('pub.zato.pubsub.publish'))
 
 # ################################################################################################################################
 
-    def test_unknown_service_skipped(self):
+    @expected_records(registry_logger.name)
+    def test_unknown_service_omitted(self) -> 'None':
+        """ Verifies that a service not in the store is left out of the tools and the others are kept.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'nonexistent.service']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer', 'nonexistent.service'])
         registry.rebuild()
         tools = registry.get_tools()
 
         self.assertEqual(len(tools), 1)
-        self.assertEqual(tools[0]['name'], 'crm.get-customer')
+
+        first_tool = tools[0]
+        self.assertEqual(first_tool['name'], 'crm.get-customer')
 
 # ################################################################################################################################
 
-    def test_empty_allowlist(self):
+    def test_empty_allow_list(self) -> 'None':
+        """ Verifies that an empty allow list produces no tools.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, []) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, [])
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -141,12 +245,15 @@ class ToolRegistryBuild(TestCase):
 
 # ################################################################################################################################
 
-    def test_only_internal_services_in_allowlist(self):
+    def test_only_internal_services_in_allow_list(self) -> 'None':
+        """ Verifies that an allow list with only internal services produces no tools.
+        """
+
         store = _MockServiceStore()
         store.add_service('zato.ping', _ServiceWithDoc)
         store.add_service('zato.server.info', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['zato.ping', 'zato.server.info']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['zato.ping', 'zato.server.info'])
         registry.rebuild()
         tools = registry.get_tools()
 
@@ -161,12 +268,14 @@ class ToolRegistryCache(TestCase):
 
 # ################################################################################################################################
 
-    def test_not_built_until_rebuild_called(self): # type: ignore
+    def test_not_built_until_rebuild_called(self) -> 'None':
+        """ Verifies that the cache is empty until rebuild is called explicitly.
+        """
 
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
 
         # Not built until rebuild() is called explicitly
         self.assertEqual(len(registry._cached_tools), 0)
@@ -176,11 +285,14 @@ class ToolRegistryCache(TestCase):
 
 # ################################################################################################################################
 
-    def test_cached_result_returned(self):
+    def test_cached_result_returned(self) -> 'None':
+        """ Verifies that get_tools returns the same cached list object.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
         registry.rebuild()
 
         tools_1 = registry.get_tools()
@@ -191,17 +303,20 @@ class ToolRegistryCache(TestCase):
 
 # ################################################################################################################################
 
-    def test_rebuild_updates_cache(self):
+    def test_rebuild_updates_cache(self) -> 'None':
+        """ Verifies that rebuild refreshes the cached tools list.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
         registry.rebuild()
         tools_before = registry.get_tools()
 
         self.assertEqual(len(tools_before), 1)
 
-        # Add a new service to the store and allowlist
+        # Add a new service to the store and allow list
         store.add_service('billing.create-invoice', _ServiceNoDoc)
         registry.allowed_services = ['crm.get-customer', 'billing.create-invoice']
         registry.rebuild()
@@ -212,12 +327,16 @@ class ToolRegistryCache(TestCase):
 
 # ################################################################################################################################
 
-    def test_rebuild_after_service_removed_from_store(self):
+    @expected_records(registry_logger.name)
+    def test_rebuild_after_service_removed_from_store(self) -> 'None':
+        """ Verifies that rebuild leaves out a previously deployed service that has been removed.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer', 'billing.create-invoice'])
         registry.rebuild()
         tools_before = registry.get_tools()
 
@@ -231,7 +350,9 @@ class ToolRegistryCache(TestCase):
         tools_after = registry.get_tools()
 
         self.assertEqual(len(tools_after), 1)
-        self.assertEqual(tools_after[0]['name'], 'crm.get-customer')
+
+        first_tool = tools_after[0]
+        self.assertEqual(first_tool['name'], 'crm.get-customer')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -242,12 +363,15 @@ class ToolRegistryPagination(TestCase):
 
 # ################################################################################################################################
 
-    def test_no_cursor_returns_all_when_under_page_size(self):
+    def test_no_cursor_returns_all_when_under_page_size(self) -> 'None':
+        """ Verifies that all tools are returned in one page when under page size.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
         store.add_service('billing.create-invoice', _ServiceNoDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer', 'billing.create-invoice']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer', 'billing.create-invoice'])
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page()
@@ -257,10 +381,13 @@ class ToolRegistryPagination(TestCase):
 
 # ################################################################################################################################
 
-    def test_no_cursor_with_empty_registry(self):
+    def test_no_cursor_with_empty_registry(self) -> 'None':
+        """ Verifies that an empty registry returns an empty page.
+        """
+
         store = _MockServiceStore()
 
-        registry = ToolRegistry(store, []) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, [])
         registry.rebuild()
 
         tools, next_cursor = registry.get_tools_page()
@@ -270,21 +397,27 @@ class ToolRegistryPagination(TestCase):
 
 # ################################################################################################################################
 
-    def test_cursor_zero_same_as_no_cursor(self):
+    def test_cursor_zero_same_as_no_cursor(self) -> 'None':
+        """ Verifies that a cursor at index 0 produces the same result as no cursor.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
         registry.rebuild()
 
         tools_no_cursor, _ = registry.get_tools_page()
-        tools_cursor_zero, _ = registry.get_tools_page('0')
+        tools_cursor_zero, _ = registry.get_tools_page(_cursor(registry, 0))
 
         self.assertEqual(tools_no_cursor, tools_cursor_zero)
 
 # ################################################################################################################################
 
-    def test_pagination_splits_tools(self):
+    def test_pagination_splits_tools(self) -> 'None':
+        """ Verifies that tools are split across pages when exceeding page size.
+        """
+
         store = _MockServiceStore()
 
         # Create more services than the default page size
@@ -292,12 +425,12 @@ class ToolRegistryPagination(TestCase):
 
         service_names = []
 
-        for i in range(total_services):
-            name = f'svc.service-{i:04d}'
+        for _ in range(total_services):
+            name = f'svc.service-{len(service_names):04d}'
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         # First page
@@ -305,7 +438,7 @@ class ToolRegistryPagination(TestCase):
 
         self.assertEqual(len(tools_page1), _default_page_size)
         self.assertIsNotNone(next_cursor)
-        self.assertEqual(next_cursor, str(_default_page_size))
+        self.assertEqual(next_cursor, _cursor(registry, _default_page_size))
 
         # Second page
         tools_page2, next_cursor2 = registry.get_tools_page(next_cursor)
@@ -315,33 +448,39 @@ class ToolRegistryPagination(TestCase):
 
 # ################################################################################################################################
 
-    def test_cursor_beyond_end_returns_empty(self):
+    def test_cursor_beyond_end_returns_empty(self) -> 'None':
+        """ Verifies that a cursor beyond the end returns an empty page.
+        """
+
         store = _MockServiceStore()
         store.add_service('crm.get-customer', _ServiceWithDoc)
 
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
         registry.rebuild()
 
-        tools, next_cursor = registry.get_tools_page('999')
+        tools, next_cursor = registry.get_tools_page(_cursor(registry, 999))
 
         self.assertEqual(len(tools), 0)
         self.assertIsNone(next_cursor)
 
 # ################################################################################################################################
 
-    def test_all_tools_reachable_via_pagination(self):
+    def test_all_tools_reachable_via_pagination(self) -> 'None':
+        """ Verifies that paginating through all pages collects all tools.
+        """
+
         store = _MockServiceStore()
 
         total_services = _default_page_size * 3 + 7
 
         service_names = []
 
-        for i in range(total_services):
-            name = f'svc.service-{i:04d}'
+        for _ in range(total_services):
+            name = f'svc.service-{len(service_names):04d}'
             store.add_service(name, _ServiceWithDoc)
             service_names.append(name)
 
-        registry = ToolRegistry(store, service_names) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, service_names)
         registry.rebuild()
 
         # Walk through all pages
@@ -366,38 +505,215 @@ class ToolRegistryAllowlistCheck(TestCase):
 
 # ################################################################################################################################
 
-    def test_allowed_service(self):
+    def test_allowed_service(self) -> 'None':
+        """ Verifies that an allowed service that is deployed passes the check.
+        """
+
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
 
         self.assertTrue(registry.is_tool_allowed('crm.get-customer'))
 
 # ################################################################################################################################
 
-    def test_disallowed_service(self):
+    @expected_records(registry_logger.name)
+    def test_allowed_service_not_deployed(self) -> 'None':
+        """ Verifies that an allowed service that is not deployed fails the check, as it is not among the tools.
+        """
+
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['crm.get-customer']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
+
+        self.assertFalse(registry.is_tool_allowed('crm.get-customer'))
+
+# ################################################################################################################################
+
+    def test_disallowed_service(self) -> 'None':
+        """ Verifies that a non-listed service fails the check.
+        """
+
+        store = _MockServiceStore()
+        registry = _new_registry(store, ['crm.get-customer'])
 
         self.assertFalse(registry.is_tool_allowed('billing.create-invoice'))
 
 # ################################################################################################################################
 
-    def test_internal_service_always_disallowed(self):
+    def test_internal_service_always_disallowed(self) -> 'None':
+        """ Verifies that internal services are always disallowed.
+        """
+
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['zato.server.info']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['zato.server.info'])
 
         self.assertFalse(registry.is_tool_allowed('zato.server.info'))
 
 # ################################################################################################################################
 
-    def test_internal_prefix_checked(self):
+    def test_internal_prefix_checked(self) -> 'None':
+        """ Verifies that the zato. prefix is checked for rejection.
+        """
+
         store = _MockServiceStore()
-        registry = ToolRegistry(store, ['zato.ping']) # pyright: ignore[reportArgumentType]
+        registry = _new_registry(store, ['zato.ping'])
 
         self.assertFalse(registry.is_tool_allowed('zato.ping'))
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-if __name__ == '__main__':
-    _ = main()
+class RegistryCursorGuard(TestCase):
+    """ Tests for cursor validation and clamping in get_tools_page.
+    """
+
+# ################################################################################################################################
+
+    def test_negative_cursor_clamped_to_first_page(self) -> 'None':
+        """ Verifies that a negative cursor is clamped to 0 and returns the first page.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
+
+        tools_negative, cursor_negative = registry.get_tools_page(_cursor(registry, -5))
+        tools_zero, cursor_zero = registry.get_tools_page(_cursor(registry, 0))
+
+        self.assertEqual(tools_negative, tools_zero)
+        self.assertEqual(cursor_negative, cursor_zero)
+
+# ################################################################################################################################
+
+    def test_out_of_range_cursor_returns_empty_page(self) -> 'None':
+        """ Verifies that a cursor beyond the tool count is clamped and returns an empty page.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+        store.add_service('billing.create-invoice', _ServiceNoDoc)
+
+        registry = _new_registry(store, ['crm.get-customer', 'billing.create-invoice'])
+        registry.rebuild()
+
+        tools, next_cursor = registry.get_tools_page(_cursor(registry, 99999))
+
+        self.assertEqual(len(tools), 0)
+        self.assertIsNone(next_cursor)
+
+# ################################################################################################################################
+
+    def test_valid_cursor_returns_expected_page(self) -> 'None':
+        """ Verifies that a registry-issued cursor returns the correct slice and nextCursor.
+        """
+
+        store = _MockServiceStore()
+
+        total_services = _default_page_size + 10
+
+        service_names = []
+
+        for _ in range(total_services):
+            name = f'svc.service-{len(service_names):04d}'
+            store.add_service(name, _ServiceWithDoc)
+            service_names.append(name)
+
+        registry = _new_registry(store, service_names)
+        registry.rebuild()
+
+        # Request second page starting at _default_page_size
+        cursor_value = _cursor(registry, _default_page_size)
+        tools, next_cursor = registry.get_tools_page(cursor_value)
+
+        self.assertEqual(len(tools), 10)
+        self.assertIsNone(next_cursor)
+
+        # First tool on second page should be the one at index _default_page_size
+        expected_name = f'svc.service-{_default_page_size:04d}'
+        first_tool = tools[0]
+        self.assertEqual(first_tool['name'], expected_name)
+
+# ################################################################################################################################
+
+    def test_non_numeric_cursor_raises(self) -> 'None':
+        """ Verifies that a non-numeric cursor raises InvalidCursor.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
+
+        with self.assertRaises(InvalidCursor):
+            _ = registry.get_tools_page('abc')
+
+# ################################################################################################################################
+
+    def test_bare_integer_cursor_raises(self) -> 'None':
+        """ Verifies that a cursor without this registry's token raises InvalidCursor,
+        even when it looks like a valid index.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
+
+        with self.assertRaises(InvalidCursor):
+            _ = registry.get_tools_page('0')
+
+# ################################################################################################################################
+
+    def test_empty_cursor_raises(self) -> 'None':
+        """ Verifies that an empty-string cursor raises InvalidCursor.
+        """
+
+        store = _MockServiceStore()
+        store.add_service('crm.get-customer', _ServiceWithDoc)
+
+        registry = _new_registry(store, ['crm.get-customer'])
+        registry.rebuild()
+
+        with self.assertRaises(InvalidCursor):
+            _ = registry.get_tools_page('')
+
+# ################################################################################################################################
+
+    def test_another_registry_cursor_raises(self) -> 'None':
+        """ Verifies that a genuine cursor issued by one registry is refused by another.
+        """
+
+        store = _MockServiceStore()
+
+        total_services = _default_page_size + 1
+        service_names = []
+
+        for _ in range(total_services):
+            name = f'svc.service-{len(service_names):04d}'
+            store.add_service(name, _ServiceWithDoc)
+            service_names.append(name)
+
+        registry_one = _new_registry(store, service_names)
+        registry_one.rebuild()
+
+        registry_two = _new_registry(store, service_names)
+        registry_two.rebuild()
+
+        # The first registry pages fine with its own cursor ..
+        _, next_cursor = registry_one.get_tools_page()
+        assert next_cursor is not None
+
+        _ = registry_one.get_tools_page(next_cursor)
+
+        # .. and the second one refuses it.
+        with self.assertRaises(InvalidCursor):
+            _ = registry_two.get_tools_page(next_cursor)
+
+# ################################################################################################################################
+# ################################################################################################################################

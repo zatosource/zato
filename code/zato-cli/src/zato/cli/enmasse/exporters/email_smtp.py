@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
+from zato.common.alerting.names import get_notification_conn_name
 from zato.common.api import GENERIC
 from zato.common.odb.model import to_json
 from zato.common.odb.query import email_smtp_list
@@ -54,13 +55,14 @@ class SMTPExporter:
 
 # ################################################################################################################################
 
-    def export(self, session:'SASession', cluster_id:'int') -> 'list_[anydict]':
+    def export(self, session:'SASession') -> 'list_[anydict]':
         """ Exports SMTP connection definitions.
         """
         logger.info('Exporting SMTP connection definitions with exclusions')
 
-        # Names to exclude completely
-        excluded_names = set()
+        # Names to exclude completely - the default alert notification connection
+        # is a built-in placeholder seeded with every environment, so it never travels.
+        excluded_names = {get_notification_conn_name()}
 
         # Prefixes to exclude
         excluded_prefixes = ['zato', 'pub.zato', 'demo']
@@ -68,7 +70,7 @@ class SMTPExporter:
         exported_smtp = []
 
         # Get all SMTP connection definitions from the database
-        smtp_defs = email_smtp_list(session, cluster_id)
+        smtp_defs = email_smtp_list(session)
 
         smtp_items = to_json(smtp_defs, return_as_dict=True)
 
@@ -104,6 +106,14 @@ class SMTPExporter:
 
             if item.get('is_debug') and (debug_level := item.get('debug_level')):
                 smtp_conn['debug_level'] = debug_level
+
+            # The flag is exported only when it differs from the default of on
+            if item.get('is_audit_log_active') is False:
+                smtp_conn['is_audit_log_active'] = False
+
+            # Payloads leave with the audit export only when the flag is on, so only the on state is exported
+            if item.get('is_audit_export_payload_active') is True:
+                smtp_conn['is_audit_export_payload_active'] = True
 
             exported_smtp.append(smtp_conn)
 

@@ -8,6 +8,16 @@
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
     <link rel="stylesheet" type="text/css" href="/static/css/pubsub/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/buttons.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/select.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking-popover.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-search-box.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking-search.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/pubsub/subscription-create.css">
     <style>
 
         :root {
@@ -24,6 +34,10 @@
             --pubsub-pub-enabled-color: #101010;
             --pubsub-pub-disabled-color: #999;
             --pubsub-pub-disabled-bg: #eee;
+            --pubsub-pair-pending-color: #8a6d00;
+            --pubsub-pair-pending-bg: #fff3c4;
+            --pubsub-pair-pending-removal-color: #8a3b00;
+            --pubsub-pair-pending-removal-bg: #ffe0c2;
         }
 
         .ps-badge {
@@ -56,6 +70,29 @@
         .ps-badge-pub-disabled {
             color: var(--pubsub-pub-disabled-color);
             background: var(--pubsub-pub-disabled-bg);
+        }
+
+        .ps-pair-status {
+            display: inline-block;
+            margin-left: 4px;
+            padding: var(--pubsub-badge-padding);
+            border-radius: var(--pubsub-badge-radius);
+            font-size: var(--pubsub-badge-font-size);
+            font-weight: var(--pubsub-badge-font-weight);
+            letter-spacing: var(--pubsub-badge-letter-spacing);
+            text-transform: uppercase;
+            line-height: 1.15;
+            white-space: nowrap;
+        }
+
+        .ps-pair-status-pending {
+            color: var(--pubsub-pair-pending-color);
+            background: var(--pubsub-pair-pending-bg);
+        }
+
+        .ps-pair-status-pending-removal {
+            color: var(--pubsub-pair-pending-removal-color);
+            background: var(--pubsub-pair-pending-removal-bg);
         }
 
         .ps-status-cell {
@@ -172,51 +209,6 @@
         #id_edit_push_service_name_chosen.chosen-container {
             width: 165.48% !important;
             right: 2.54px;
-        }
-
-        /* Chosen multi-select tag styling */
-        .chosen-container-multi .chosen-choices li.search-choice {
-            background: linear-gradient(135deg, #0936d5 0%, #0a2bb8 100%) !important;
-            border: 1px solid #072a9e !important;
-            color: white !important;
-            border-radius: 4px !important;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
-        }
-
-        .chosen-container-multi .chosen-choices li.search-choice span {
-            color: white !important;
-        }
-
-        /* Close button styling - lighter than the tag */
-        .chosen-container-multi .chosen-choices li.search-choice .search-choice-close {
-            border-radius: 50% !important;
-            width: 16px !important;
-            height: 16px !important;
-            right: -1px !important;
-            top: -2px !important;
-            opacity: 1 !important;
-            color: #fff !important;
-            background: none !important;
-            font-size: 14px !important;
-            line-height: 16px !important;
-            text-align: center !important;
-            text-decoration: none;
-        }
-
-        .chosen-container-multi .chosen-choices li.search-choice .search-choice-close:before {
-            color: #fff !important;
-            content: '×' !important;
-            display: block !important;
-        }
-
-        .chosen-container-multi .chosen-choices li.search-choice .search-choice-close:hover {
-            opacity: 1 !important;
-            color: #f44336 !important;
-            text-decoration: none;
-        }
-
-        .chosen-container-multi .chosen-choices li.search-choice .search-choice-close:hover:before {
-            color: #f44336 !important;
         }
 
         /* Stylish input field */
@@ -338,6 +330,9 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
 
     {% comment %} Security Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
@@ -350,6 +345,12 @@
 
     {% comment %} PubSub Subscription {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/data.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/render.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/subscriber.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/pane.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/layouts.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/dialog.js"></script>
 
 
     <script nonce="{{ CSP_NONCE }}">
@@ -383,12 +384,16 @@
             'push_service_name',
             'topic_name_list',
             'pending_depth',
+
+            'push_batch_size',
         ]
     }
     </script>
 
     <script nonce="{{ CSP_NONCE }}">
     $(document).ready(function() {
+        $.fn.zato.pubsub.subscription_create.init();
+
         tippy('.ps-badge-pub-enabled, .ps-badge-pub-disabled', {
             content: 'Can publish messages',
             placement: 'top',
@@ -437,25 +442,19 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-<h2 class="zato">Pub/sub subscriptions</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge="Pub/sub" %}Subscriptions</h2>
 
 {% include "zato/search-form.html" with page_prompt="Search"%}
 
         <div class='page_prompt' style="clear:left">
-            <a href="javascript:$.fn.zato.pubsub.subscription.create()">Create a new pub/sub subscription</a> |
+            <a href="javascript:$.fn.zato.pubsub.subscription_create.open()">Create a new pub/sub subscription</a> |
             <a href="javascript:$.fn.zato.pubsub.import_demo_config()" class="common">Import demo config</a>
-        </div>
-
-            <table class="zato-table" id="data-table">
+        </div>            <table class="zato-table" id="data-table">
                 <thead>
                     <tr class='ignore'>
 
@@ -496,24 +495,28 @@
 
                         <td class='numbering' style="width:1%; white-space:nowrap;">&nbsp;</td>
                         <td class='impexp' style="width:1%; white-space:nowrap;"><input type='checkbox' /></td>
-                        <td style="white-space:nowrap"><a href="/zato/security/basic-auth/?cluster={{ cluster_id }}&amp;query={{ item.security|urlencode }}">{{ item.security }}</a></td>
+                        {% if item.sec_base_id %}
+                        <td style="white-space:nowrap"><a href="/zato/security/basic-auth/?query={{ item.security|urlencode }}">{{ item.security }}</a></td>
+                        {% else %}
+                        <td style="white-space:nowrap"><a href="/zato/service/?query={{ item.security|urlencode }}">{{ item.security }}</a></td>
+                        {% endif %}
 
                         <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><span class="ps-sub-key" data-sub-key="{{ item.sub_key }}">{{ item.sub_key }}</span></td>
-                        <td style="text-align:center"><div class="enabled-for-inner"><div class="ps-status-cell"><span class="ps-badge {{ item.is_delivery_active|yesno:'ps-badge-deliv-enabled,ps-badge-deliv-disabled' }}">Delivery</span><span class="ps-badge {{ item.is_pub_active|yesno:'ps-badge-pub-enabled,ps-badge-pub-disabled' }}">Pub</span></div></div></td>
+                        <td style="text-align:center"><div class="enabled-for-inner"><div class="ps-status-cell"><span class="ps-badge {{ item.is_delivery_active|yesno:'ps-badge-deliv-enabled,ps-badge-deliv-disabled' }}">Delivery</span><span class="ps-badge {{ item.is_pub_active|yesno:'ps-badge-pub-enabled,ps-badge-pub-disabled' }}">Pub</span>{% for topic in item.topic_status_list %}{% if topic.status != 'confirmed' %}<span class="ps-pair-status ps-pair-status-{{ topic.status }}">{{ topic.status }}</span>{% endif %}{% endfor %}</div></div></td>
 
                         <td style="text-align:center"><div class="col-center-left">
                             {% if item.delivery_type == 'pull' %}
                                 Pull
                             {% elif item.delivery_type == 'push' and item.push_type == 'rest' %}
-                                Push <a href="/zato/http-soap/?cluster={{ cluster_id }}&amp;query={{ item.rest_push_endpoint_name }}&amp;connection=outgoing&amp;transport=plain_http">{{ item.rest_push_endpoint_name }}</a>
+                                Push <a href="/zato/http-soap/?query={{ item.rest_push_endpoint_name }}&amp;connection=outgoing&amp;transport=plain_http">{{ item.rest_push_endpoint_name }}</a>
                             {% elif item.delivery_type == 'push' and item.push_type == 'service' %}
-                                Push <a href="/zato/service/?cluster={{ cluster_id }}&amp;query={{ item.push_service_name }}">{{ item.push_service_name }}</a>
+                                Push <a href="{% url "service-ide" "service" item.push_service_name %}">{{ item.push_service_name }}</a>
                             {% else %}
                                 Push
                             {% endif %}
                         </div></td>
                         <td>{{ item.topic_link_list|safe }}</td>
-                        <td><a href="/zato/pubsub/subscription/queue/?cluster={{ cluster_id }}&sub_key={{ item.sub_key }}&queue_name={{ item.security|urlencode }}&state=pending">{{ item.pending_depth|intcomma }}</a></td>
+                        <td><a href="/zato/pubsub/subscription/queue/?sub_key={{ item.sub_key }}&queue_name={{ item.security|urlencode }}&state=pending">{{ item.pending_depth|intcomma }}</a></td>
                         <td style="text-align:center"><a href="javascript:$.fn.zato.pubsub.subscription.edit('{{ item.id }}')">Edit</a></td>
 
                         <td style="text-align:center"><a href="javascript:$.fn.zato.pubsub.subscription.delete_('{{ item.id }}')">Delete</a></td>
@@ -531,6 +534,8 @@
                         <td class='ignore'>{{ item.push_service_name }}</td>
                         <td class='ignore'>{{ item.topic_name_list }}</td>
                         <td class='ignore'>{{ item.pending_depth }}</td>
+
+                        <td class='ignore'>{{ item.push_batch_size }}</td>
                     </tr>
                 {% endfor %}
                 {% else %}
@@ -547,57 +552,29 @@
 
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
-                <form novalidate action="{% url "pubsub-subscription-create" %}" method="post" id="create-form">
-                    <table class="form-data">
-                        <tr>
-                            <td style="vertical-align:middle; width:14%">Enabled for</td>
-                            <td>
-                                <label for="id_is_delivery_active">Delivery</label> {{ create_form.is_delivery_active }}
-                                |
-                                <label for="id_is_pub_active">Publications</label> {{ create_form.is_pub_active }}
-                            </td>
-                        </tr>
-                        <tr style="height:20px; max-height:20px; line-height:20px;">
-                            <td style="vertical-align:middle; height:20px; max-height:20px; overflow:hidden; width:150px; line-height:20px;"><label for="id_sec_base_id">Security definition</label></td>
-                            <td style="height:20px; max-height:20px; overflow:hidden; width:400px; line-height:20px;">{{ create_form.sec_base_id }}</td>
-                        </tr>
+                <form novalidate action="{% url "pubsub-subscription-create" %}" method="post" id="create-form" class="pubsub-subscription-create">
 
-                        <tr>
-                            <td style="vertical-align:middle">
-                                Topics
-                            </td>
-                            <td id="td_topic_list" style="min-height: 25px; height: 25px; vertical-align: middle;">
-                                <div class="multi-select-div" id="multi-select-div"><table id="multi-select-table" class="multi-select-table"><tr><td colspan="2"><span style="font-style: italic; color: #666;">Select a security definition to list available topics</span></td></tr></table></div>
-                            </td>
-                        </tr>
+                    <div class="micro-form-row pubsub-subscription-create-subscriber" id="pubsub-subscription-create-subscriber"></div>
 
-                        <tr>
-                            <td style="vertical-align:baseline; width:150px; height:40px;"><label for="id_delivery_type">Delivery type</label></td>
-                            <td style="vertical-align:baseline; width:400px; height:40px;">
-                                {{ create_form.delivery_type }}
-                                &nbsp;
-                                <span id="push-type-create" style="display:none;">
-                                    {{ create_form.push_type }}
-                                </span>
-                                &nbsp;
-                                <span id="rest-endpoint-create" style="width:50%; display:none;">
-                                    {{ create_form.rest_push_endpoint_id }}
-                                </span>
-                                &nbsp;
-                                <span id="push-service-create" style="width:50%; display:none;">
-                                    {{ create_form.push_service_name }}
-                                </span>
-                            </td>
-                        </tr>
+                    <div class="mcp-masking-layout">
+                        <div class="mcp-masking-cards" id="pubsub-subscription-create-cards"></div>
+                        <div class="mcp-masking-pane" id="pubsub-subscription-create-pane"></div>
+                    </div>
 
-                        <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-                        </tr>
-                    </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
+                    <div class="micro-form-field pubsub-subscription-create-topics">
+                        <label class="micro-form-label" id="pubsub-subscription-create-toggles-header"></label>
+                        <div class="mcp-masking-pane pubsub-subscription-create-toggles-box" id="pubsub-subscription-create-topics"></div>
+                    </div>
+
+                    <div hidden>
+                        <input type="checkbox" id="id_is_pub_active" name="is_pub_active" checked>
+                        <div id="pubsub-subscription-create-inputs"></div>
+                    </div>
+
+                    <div class="micro-form-buttons">
+                        <button type="button" class="secondary-button" onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                        <button type="button" class="action-button" id="pubsub-subscription-create-submit">Create</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -605,9 +582,9 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "pubsub-subscription-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle; width:14%">Enabled for</td>
+                            <td style="vertical-align:middle">Enabled for</td>
                             <td>
                                 <label for="id_edit-is_delivery_active">Delivery</label> {{ edit_form.is_delivery_active }}
                                 |
@@ -629,7 +606,7 @@
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:baseline; width:150px; height:40px;"><label for="id_delivery_type">Delivery type</label></td>
+                            <td style="vertical-align:baseline; width:150px; height:40px;"><label for="id_edit-delivery_type">Delivery type</label></td>
                             <td style="vertical-align:baseline; width:400px; height:40px;">
                                 {{ edit_form.delivery_type }}
                                 &nbsp;
@@ -646,21 +623,27 @@
                                 </span>
                             </td>
                         </tr>
+                        <tr id="push-batch-size-edit" style="display:none;">
+                            <td style="vertical-align:baseline; width:150px; height:40px;"><label for="id_edit-push_batch_size">Push batch size</label></td>
+                            <td style="vertical-align:baseline; width:400px; height:40px;">
+                                {{ edit_form.push_batch_size }}
+                            </td>
+                        </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-sub_key" name="edit-sub_key" />
                 </form>
             </div>
         </div>
 
-    {% endif %} {% comment %}cluster_id{% endcomment %}
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

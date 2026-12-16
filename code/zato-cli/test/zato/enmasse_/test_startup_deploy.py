@@ -9,16 +9,19 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from base64 import b64encode
 from logging import basicConfig, getLogger, WARN
 from unittest import main, TestCase
+
+# Zato
+from zato.common.test.kept_dirs import keep_test_dir, make_test_dir, remove_test_dir
+from zato.common.test.process_util import kill_process_tree
+from zato.common.test.zato_database import isolated_database_env
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,13 +56,18 @@ def _find_free_port():
 # ################################################################################################################################
 
 def _kill_proc(proc):
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=5)
+    kill_process_tree(proc)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _stop_server(proc, thread):
+    _kill_proc(proc)
+
+    # Wait for the capture thread to drain the pipe and only then close it,
+    # otherwise close() could block on the buffered reader's lock held by the thread
+    thread.join(timeout=5)
+    proc.stdout.close()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -107,7 +115,7 @@ def _dump_debug(server_dir, server_output_lines):
 
     server_log = os.path.join(server_dir, 'logs', 'server.log')
     if os.path.isfile(server_log):
-        print(f'\n--- server.log tail: ---', file=sys.stderr)
+        print('\n--- server.log tail: ---', file=sys.stderr)
         with open(server_log) as f:
             for line in f.readlines()[-50:]:
                 print(line.rstrip(), file=sys.stderr)
@@ -125,7 +133,6 @@ def _create_quickstart(tmpdir, password):
 
     qs_cmd = [
         _ZATO_BIN, 'quickstart', 'create', qs_dir,
-        '--servers', '1',
         '--server-api-client-for-scheduler-password', password,
         '--no-scheduler',
     ]
@@ -166,6 +173,7 @@ def _start_server(server_dir, port, broker_port, extra_env=None, extra_args=None
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
     output_lines = []
@@ -211,13 +219,20 @@ class TestDockerPostStartEnmasseImport(TestCase):
         if not os.path.isfile(_ZATO_BIN):
             raise SkipTest('ZATO STARTUP DEPLOY TESTS SKIPPED - zato binary not found')
 
-        cls._tmpdir = tempfile.mkdtemp(prefix='zato_docker_enmasse_test_')
+        # Undo any pollution from earlier test modules that disable config reload
+        os.environ.pop('Zato_Needs_Config_Reload', None)
+
+        cls._tmpdir = make_test_dir('zato_docker_enmasse_test_')
         cls.port = _find_free_port()
         cls.broker_port = _find_free_port()
 
+        # The environment has a PostgreSQL database of its own, which the Zato_Database_* variables of this process
+        # select until the class completes, so quickstart, the server and the enmasse calls all read the same database.
+        _ = cls.enterClassContext(isolated_database_env())
+
         cls.server_dir, err = _create_quickstart(cls._tmpdir, _PASSWORD)
         if err:
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            keep_test_dir(cls._tmpdir, 'quickstart create failed')
             raise SkipTest(f'ZATO STARTUP DEPLOY TESTS SKIPPED - {err}')
 
         cls._token = os.urandom(12).hex()
@@ -261,31 +276,20 @@ channel_rest:
         enmasse_env = os.environ.copy()
         enmasse_env.pop('COVERAGE_PROCESS_START', None)
 
-        print(f'\n--- DEBUG startup_deploy: enmasse_file={cls._enmasse_file}', file=sys.stderr)
-        with open(cls._enmasse_file) as _f:
-            print(f'--- DEBUG startup_deploy: enmasse content:\n{_f.read()}', file=sys.stderr)
-        print(f'--- DEBUG startup_deploy: env_ini_file={cls._env_ini_file}', file=sys.stderr)
-        with open(cls._env_ini_file) as _f:
-            print(f'--- DEBUG startup_deploy: env.ini content:\n{_f.read()}', file=sys.stderr)
-
         result = subprocess.run([
             _ZATO_BIN, 'enmasse', cls.server_dir, '--import', '--verbose',
             '--input', cls._enmasse_file,
             '--env-file', cls._env_ini_file,
         ], capture_output=True, text=True, timeout=60, env=enmasse_env)
 
-        print(f'--- DEBUG startup_deploy: enmasse exit={result.returncode}', file=sys.stderr)
-        print(f'--- DEBUG startup_deploy: stdout:\n{result.stdout}', file=sys.stderr)
-        print(f'--- DEBUG startup_deploy: stderr:\n{result.stderr}', file=sys.stderr)
-
         cls._enmasse_result = result
         cls._enmasse_import_ok = result.returncode == 0
 
     @classmethod
     def tearDownClass(cls):
-        _kill_proc(cls._proc)
+        _stop_server(cls._proc, cls._thread)
         if cls._tmpdir and os.path.isdir(cls._tmpdir):
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            remove_test_dir(cls._tmpdir)
 
     def test_import_succeeded(self):
         self.assertTrue(self._enmasse_import_ok,
@@ -345,13 +349,17 @@ class TestDockerProjectRootFileListener(TestCase):
         if not os.path.isfile(_ZATO_BIN):
             raise SkipTest('ZATO STARTUP DEPLOY TESTS SKIPPED - zato binary not found')
 
-        cls._tmpdir = tempfile.mkdtemp(prefix='zato_docker_projroot_test_')
+        cls._tmpdir = make_test_dir('zato_docker_projroot_test_')
         cls.port = _find_free_port()
         cls.broker_port = _find_free_port()
 
+        # The environment has a PostgreSQL database of its own, which the Zato_Database_* variables of this process
+        # select until the class completes, so quickstart, the server and the enmasse calls all read the same database.
+        _ = cls.enterClassContext(isolated_database_env())
+
         cls.server_dir, err = _create_quickstart(cls._tmpdir, _PASSWORD)
         if err:
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            keep_test_dir(cls._tmpdir, 'quickstart create failed')
             raise SkipTest(f'ZATO STARTUP DEPLOY TESTS SKIPPED - {err}')
 
         cls._token = os.urandom(12).hex()
@@ -401,9 +409,9 @@ channel_rest:
 
     @classmethod
     def tearDownClass(cls):
-        _kill_proc(cls._proc)
+        _stop_server(cls._proc, cls._thread)
         if cls._tmpdir and os.path.isdir(cls._tmpdir):
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            remove_test_dir(cls._tmpdir)
 
     def test_service_deployed_from_project_root(self):
         import requests as req_lib
@@ -459,13 +467,17 @@ class TestDockerProjectRootFromEnvIni(TestCase):
         if not os.path.isfile(_ZATO_BIN):
             raise SkipTest('ZATO STARTUP DEPLOY TESTS SKIPPED - zato binary not found')
 
-        cls._tmpdir = tempfile.mkdtemp(prefix='zato_docker_envini_projroot_test_')
+        cls._tmpdir = make_test_dir('zato_docker_envini_projroot_test_')
         cls.port = _find_free_port()
         cls.broker_port = _find_free_port()
 
+        # The environment has a PostgreSQL database of its own, which the Zato_Database_* variables of this process
+        # select until the class completes, so quickstart, the server and the enmasse calls all read the same database.
+        _ = cls.enterClassContext(isolated_database_env())
+
         cls.server_dir, err = _create_quickstart(cls._tmpdir, _PASSWORD)
         if err:
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            keep_test_dir(cls._tmpdir, 'quickstart create failed')
             raise SkipTest(f'ZATO STARTUP DEPLOY TESTS SKIPPED - {err}')
 
         cls._token = os.urandom(12).hex()
@@ -492,9 +504,9 @@ class TestDockerProjectRootFromEnvIni(TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        _kill_proc(cls._proc)
+        _stop_server(cls._proc, cls._thread)
         if cls._tmpdir and os.path.isdir(cls._tmpdir):
-            shutil.rmtree(cls._tmpdir, ignore_errors=True)
+            remove_test_dir(cls._tmpdir)
 
     def test_service_deployed_from_suffixed_project_root(self):
         import requests as req_lib

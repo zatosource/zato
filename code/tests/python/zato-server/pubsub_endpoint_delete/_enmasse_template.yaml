@@ -38,5 +38,6 @@ pubsub_subscription:
   - security: test.ed.subscriber
     delivery_type: push
     push_rest_endpoint: test.ed.out.webhook
+    push_batch_size: 1
     topic_list:
       - ed.topic.push

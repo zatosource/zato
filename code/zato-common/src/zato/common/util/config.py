@@ -269,9 +269,10 @@ def resolve_value(key, value, decrypt_func=None, _default=object(), _secrets=SEC
     # It may be an environment variable ..
     if value.startswith('$'):
 
-        # .. but not if it's $$ which is a signal to skip this value ..
+        # .. but not if it's $$, which stands for a literal value starting with one $ ..
         if value.startswith('$$'):
-            return value
+            out = value[1:]
+            return out
 
         # .. a genuine pointer to an environment variable.
         else:
@@ -417,7 +418,7 @@ def extract_param_placeholders(data:'str') -> 'any_':
 def get_config_object(repo_location:'str', conf_file:'str') -> 'Bunch | ConfigObj':
 
     # Zato
-    from zato.common.util import get_config
+    from zato.common.util.api import get_config
 
     return get_config(repo_location, conf_file, bunchified=False)
 

@@ -6,6 +6,7 @@
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -16,6 +17,7 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/badge-picker.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/groups/index.js"></script>
 
@@ -38,6 +40,7 @@
             // ------ 3 ------ //
             'group_type',
             'is_active',
+            'quota_tier',
         ]
     }
     </script>
@@ -45,14 +48,10 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
-    {% if cluster_id %}
         <div id="markup">
-<h2 class="zato">Groups : {{ group_type_name_title }}</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge="Security" %}Groups : {{ group_type_name_title }}</h2>
 
 {% include "zato/search-form.html" with page_prompt="Search" show_search_form=True %}
 
@@ -77,6 +76,7 @@
                         <th class='ignore'>&nbsp;</th>
 
                         {% comment %} 3 {% endcomment %}
+                        <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                 </thead>
@@ -106,6 +106,7 @@
                         {% comment %} 3 {% endcomment %}
                         <td class='ignore'>{{ item.type }}</td>
                         <td class='ignore'>{{ item.is_active }}</td>
+                        <td class='ignore'>{{ item.quota_tier }}</td>
 
                     </tr>
                 {% endfor %}
@@ -123,9 +124,9 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "groups-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:10%">
+                            <td style="vertical-align:middle">
                                 <label for="id_name">
                                 Name
                                 </label>
@@ -133,8 +134,21 @@
                             <td>{{ create_form.name }}</td>
                         </tr>
                         <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_quota_tier">Quota tier</label>
+                            </td>
+                            <td>
+                                <select id="id_quota_tier" name="quota_tier" class="noChosen">
+                                    <option value="">----------</option>
+                                    {% for tier in tier_list %}
+                                    <option value="{{ tier.id }}">{{ tier.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
                             <td style="vertical-align:top;padding-top:8px">
-                                <label>Members</label>
+                                <label for="badge-filter-text-create">Members</label>
                             </td>
                             <td>
                                 <div class="badge-picker-filter" id="badge-filter-create">
@@ -142,6 +156,7 @@
                                         <option value="">----------</option>
                                         <option value="apikey">API Key</option>
                                         <option value="basic_auth">Basic Auth</option>
+                                        <option value="oauth">Bearer token</option>
                                     </select>
                                     <input type="text" id="badge-filter-text-create" placeholder="Filter definitions..." />
                                     <button type="button" class="badge-filter-clear" id="badge-filter-clear-create">Clear</button>
@@ -160,13 +175,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="group_type" name="group_type" value="{{ group_type }}" />
                 </form>
             </div>
@@ -175,18 +192,31 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "groups-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:10%">
-                                <label for="id_name">
+                            <td style="vertical-align:middle">
+                                <label for="id_edit-name">
                                 Name
                                 </label>
                             </td>
                             <td>{{ edit_form.name }}</td>
                         </tr>
                         <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_edit-quota_tier">Quota tier</label>
+                            </td>
+                            <td>
+                                <select id="id_edit-quota_tier" name="edit-quota_tier" class="noChosen">
+                                    <option value="">----------</option>
+                                    {% for tier in tier_list %}
+                                    <option value="{{ tier.id }}">{{ tier.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
                             <td style="vertical-align:top;padding-top:8px">
-                                <label>Members</label>
+                                <label for="badge-filter-text-edit">Members</label>
                             </td>
                             <td>
                                 <div class="badge-picker-filter" id="badge-filter-edit">
@@ -194,6 +224,7 @@
                                         <option value="">----------</option>
                                         <option value="apikey">API Key</option>
                                         <option value="basic_auth">Basic Auth</option>
+                                        <option value="oauth">Bearer token</option>
                                     </select>
                                     <input type="text" id="badge-filter-text-edit" placeholder="Filter definitions..." />
                                     <button type="button" class="badge-filter-clear" id="badge-filter-clear-edit">Clear</button>
@@ -212,22 +243,22 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-group_type" name="group_type" value="{{ group_type }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
         </div>
 
-        {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

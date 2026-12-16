@@ -12,23 +12,23 @@ from zato.common.util.api import wait_until_port_free
 # ################################################################################################################################
 # ################################################################################################################################
 
-def wait_for_ports(*data): # type: ignore
+def wait_for_ports(*data):
     """ Blocks until input TCP ports are free.
     """
-    for port, component in data: # type: ignore
+    for port, component in data:
         if not wait_until_port_free(port, 10):
             print(f'Port taken {port} ({component})')
 
 # ################################################################################################################################
 
 def get_scheduler_data():
-    return [[31530, 'Scheduler']] # type: ignore
+    return [[31530, 'Scheduler']]
 
 # ################################################################################################################################
 
 def get_non_scheduler_data():
     return [
-        [8183,  'Dashboard'], # type: ignore
+        [8183,  'Dashboard'],
         [11223, 'Load-balancer'],
         [20151, 'Load-balancer\'s agent'],
 
@@ -57,8 +57,8 @@ if __name__ == '__main__':
         needs_scheduler = True
 
     data = []
-    scheduler_data     = get_scheduler_data()     # type: ignore
-    non_scheduler_data = get_non_scheduler_data() # type: ignore
+    scheduler_data     = get_scheduler_data()
+    non_scheduler_data = get_non_scheduler_data()
 
     if scheduler_only:
         data.extend(scheduler_data)

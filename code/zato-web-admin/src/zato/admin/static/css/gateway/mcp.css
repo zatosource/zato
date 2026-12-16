@@ -1,0 +1,44 @@
+/* ------------------------------------------------------------ */
+/* PII multi-selects - subtle badges                             */
+/* ------------------------------------------------------------ */
+
+.chosen-container-multi .chosen-choices {
+    background-image: none;
+}
+
+/* The inline search box is part of the field, never a field of its own */
+.chosen-container-multi .chosen-choices li.search-field input[type="text"]:focus {
+    box-shadow: none;
+}
+
+/* The land prefix on a chip is quiet but still readable */
+.chosen-container-multi .chosen-choices li.search-choice .group-name {
+    color: #717171;
+}
+
+/* Entries already picked are dimmed in the dropdown, hover included */
+.chosen-container-multi .chosen-results li.result-selected,
+.chosen-container-multi .chosen-results li.result-selected.highlighted,
+.chosen-container-multi .chosen-results li.result-selected:hover {
+    color: #b8c0c8 !important;
+    background-color: transparent;
+    cursor: default;
+}
+
+/* The token preset dropdowns wear the shared autocomplete menu, which is in
+   css/shared/autocomplete.css */
+
+/* ------------------------------------------------------------ */
+/* Size caps popover on the gateway list                        */
+/* ------------------------------------------------------------ */
+
+/* Both answers of the popover's second row are a word or a short number -
+   the controls take the width their content needs, the same as they do
+   in the wizard's own popover */
+#mcp-row-popup select#mcp-row-tippy-size_cap_mode {
+    width: auto;
+}
+
+#mcp-row-popup input#mcp-row-tippy-characters_per_token {
+    width: 5.5em;
+}

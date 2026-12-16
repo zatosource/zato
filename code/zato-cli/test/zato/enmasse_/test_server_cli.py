@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import atexit
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -19,6 +18,10 @@ import time
 import yaml
 from logging import basicConfig, getLogger, WARN
 from unittest import main, TestCase
+
+# Zato
+from zato.common.test.kept_dirs import keep_test_dir, make_test_dir, remove_test_dir
+from zato.common.test.zato_database import isolated_database_env
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -141,21 +144,24 @@ class TestEnmasseCLI(TestCase):
             raise SkipTest(f'ZATO ENMASSE CLI TESTS SKIPPED - zato binary not found at {_ZATO_BIN}')
 
         cls.port = _find_free_port()
-        _tmpdir = tempfile.mkdtemp(prefix='zato_enmasse_cli_test_')
+        _tmpdir = make_test_dir('zato_enmasse_cli_test_')
+
+        # The environment has a PostgreSQL database of its own, which the Zato_Database_* variables of this process
+        # select until the class completes, so quickstart, the server and the enmasse calls all read the same database.
+        _ = cls.enterClassContext(isolated_database_env())
 
         qs_env = os.environ.copy()
         qs_env.pop('COVERAGE_PROCESS_START', None)
 
         qs_cmd = [
             _ZATO_BIN, 'quickstart', 'create', _tmpdir,
-            '--servers', '1',
             '--server-api-client-for-scheduler-password', _PASSWORD,
             '--no-scheduler',
         ]
 
         result = subprocess.run(qs_cmd, capture_output=True, text=True, timeout=120, env=qs_env)
         if result.returncode != 0:
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            keep_test_dir(_tmpdir, 'quickstart create failed')
             _tmpdir = None
             raise SkipTest(
                 f'ZATO ENMASSE CLI TESTS SKIPPED - quickstart create failed:\n{result.stdout}\n{result.stderr}')
@@ -217,7 +223,7 @@ class TestEnmasseCLI(TestCase):
         global _tmpdir
         _kill_server()
         if _tmpdir and os.path.isdir(_tmpdir):
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            remove_test_dir(_tmpdir)
         _tmpdir = None
 
 # ################################################################################################################################
@@ -228,7 +234,10 @@ class TestEnmasseCLI(TestCase):
             capture_output=True, text=True, timeout=30,
         )
         if result.returncode != 0:
-            self.fail(f'enmasse failed (exit {result.returncode}):\n{result.stdout[:500]}')
+
+            # The reason enmasse gives up is logged last, so it is the tail that is needed here
+            self.fail(f'enmasse failed (exit {result.returncode}):\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}')
+
         return result
 
     def _import_file(self, path):
@@ -272,6 +281,47 @@ class TestEnmasseCLI(TestCase):
             original_sections = set(yaml.safe_load(template_complex_01).keys())
             for section in original_sections - _skip_sections:
                 self.assertIn(section, data_1, f'Section "{section}" missing from export')
+
+            # Idempotency alone cannot catch a field that is dropped consistently,
+            # so every security definition must also survive by name, with its type
+            # and with the details kept in opaque attributes.
+            input_security = {item['name']: item for item in yaml.safe_load(template_complex_01)['security']}
+            exported_security = {item['name']: item for item in data_1['security']}
+
+            for name, input_def in input_security.items():
+                self.assertIn(name, exported_security, f'Security definition "{name}" missing from export')
+                self.assertEqual(exported_security[name]['type'], input_def['type'], f'Type mismatch for "{name}"')
+
+            wss = exported_security['enmasse.wss.1']
+            self.assertEqual(wss['mode'], 'username_token')
+            self.assertTrue(wss['use_digest'])
+
+            # An X.509 definition survives with its switches and all of its PEM file paths
+            wss_x509 = exported_security['enmasse.wss.2']
+            wss_x509_input = input_security['enmasse.wss.2']
+            self.assertEqual(wss_x509['mode'], 'x509')
+            self.assertTrue(wss_x509['sign'])
+            self.assertTrue(wss_x509['encrypt'])
+
+            for field in ('signing_key', 'signing_certificate_chain', 'decryption_key', 'peer_certificate', 'trust_anchors'):
+                self.assertEqual(wss_x509[field], wss_x509_input[field], f'Field {field} mismatch for "enmasse.wss.2"')
+
+            # A SAML definition survives with its assertion fields and signing material
+            wss_saml = exported_security['enmasse.wss.3']
+            wss_saml_input = input_security['enmasse.wss.3']
+            self.assertEqual(wss_saml['mode'], 'saml')
+            self.assertEqual(wss_saml['issuer'], wss_saml_input['issuer'])
+            self.assertEqual(wss_saml['subject'], wss_saml_input['subject'])
+            self.assertEqual(wss_saml['audience'], wss_saml_input['audience'])
+            self.assertTrue(wss_saml['sign'])
+            self.assertEqual(wss_saml['signing_key'], wss_saml_input['signing_key'])
+            self.assertEqual(wss_saml['signing_certificate_chain'], wss_saml_input['signing_certificate_chain'])
+
+            # An inactive definition stays inactive with the digest switched off
+            wss_inactive = exported_security['enmasse.wss.4']
+            self.assertEqual(wss_inactive['mode'], 'username_token')
+            self.assertFalse(wss_inactive['use_digest'])
+            self.assertFalse(wss_inactive['is_active'])
 
             # Round 2: re-import the export, re-export
             self._import_file(export_1_path)

@@ -12,27 +12,34 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from json import dumps, loads
 from logging import getLogger
+from time import time
 from traceback import format_exc
 
 # dateutil
 from dateutil.parser import parse as dt_parse
 
+# PyJWT
+from jwt import decode as jwt_decode
+from jwt.exceptions import InvalidTokenError
+
 # Requests
 from requests import post as requests_post
 
 # Zato
-from zato.common.api import Data_Format, GENERIC, ZATO_NOT_GIVEN
+from zato.common.api import Data_Format, GENERIC, OAuth
 from zato.common.exception import BackendInvocationError
 from zato.common.json_internal import loads as json_loads_internal
 from zato.common.odb.model import SecurityBase
 from zato.common.model.security import BearerTokenConfig, BearerTokenInfo, BearerTokenInfoResult
+from zato.common.private_key_jwt import build_assertion, load_private_key, PrivateKeyJWTError
 from zato.common.util.api import parse_extra_into_dict
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, dtnone, intnone, stranydict
+    from cryptography.hazmat.primitives.asymmetric.types import PrivateKeyTypes
+    from zato.common.typing_ import any_, dtnone, intnone, stranydict, strlist
     from zato.server.base.parallel import ParallelServer
     from zato.server.connection.cache import CacheAPI
 
@@ -40,6 +47,82 @@ if 0:
 # ################################################################################################################################
 
 logger = getLogger(__name__)
+
+# The revision a definition has before it is ever edited, changed or deleted.
+Initial_Revision = 0
+
+# The cache expiry of a token whose response did not say how long it is valid for.
+Default_Cache_Expiry_Seconds = 60
+
+# The opaque fields a private key JWT definition has, each with the value an older definition reads as.
+Private_Key_JWT_Fields = {
+    'client_auth_method': OAuth.Default.Client_Auth_Method,
+    'private_key': '',
+    'jwt_algorithm': OAuth.Default.JWT_Algorithm,
+    'key_id': '',
+    'assertion_audience': '',
+    'certificate': '',
+}
+
+# The case-insensitive prefix inbound Authorization headers have
+Bearer_Prefix = 'bearer '
+
+# How jwt_decode reads the claims of a token without verifying its signature
+_claims_options:'any_' = {'verify_signature': False}
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def extract_bearer_token(auth_header:'str') -> 'str':
+    """ Returns the token from an Authorization header carrying a case-insensitive Bearer prefix,
+    or an empty string if the header does not have one.
+    """
+    # No header means no token at all ..
+    if not auth_header:
+        return ''
+
+    # .. the prefix comparison is case-insensitive, per RFC 6750 ..
+    prefix_length = len(Bearer_Prefix)
+    prefix = auth_header[:prefix_length]
+
+    if prefix.lower() != Bearer_Prefix:
+        return ''
+
+    # .. and whatever follows the prefix is the token itself.
+    out = auth_header[prefix_length:].strip()
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def get_claims(token:'str') -> 'stranydict':
+    """ Returns the claims of a JWT without verifying its signature, or an empty dict if the token is not a JWT.
+    """
+    try:
+        out = jwt_decode(token, options=_claims_options)
+    except InvalidTokenError:
+        out = {}
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def normalize_scopes(scopes:'str') -> 'str':
+    """ Turns a multi-line scopes string into the single-line form OAuth requests use -
+    each line is stripped of surrounding whitespace, empty lines are dropped and the rest
+    is joined with single spaces.
+    """
+    scope_list:'strlist' = []
+
+    for scope in scopes.splitlines():
+        scope = scope.strip()
+
+        if scope:
+            scope_list.append(scope)
+
+    out = ' '.join(scope_list)
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,14 +136,107 @@ class BearerTokenManager:
         self.security_facade = server.security_facade
         self.cache = server.config_manager.cache_api
 
+        # Each definition's revision is part of its cache key - bumping it makes all its cached tokens unreachable
+        self.revisions:'dict[str, int]' = {}
+
+        # Parsed private keys by definition name, along with the encrypted text each was parsed from
+        self.private_keys:'dict[str, tuple[str, PrivateKeyTypes]]' = {}
+
+        # Tokens this process obtained or read from the cache, by cache key, each with the time its cache entry expires at
+        self.local_tokens:'dict[str, tuple[BearerTokenInfoResult, float]]' = {}
+
+# ################################################################################################################################
+
+    def invalidate(self, sec_def_name:'str') -> 'None':
+        """ Forgets everything cached for a definition - its tokens stop being found and its key is parsed anew.
+        """
+        revision = self.revisions.get(sec_def_name)
+        if revision is None:
+            revision = Initial_Revision
+
+        self.revisions[sec_def_name] = revision + 1
+        _ = self.private_keys.pop(sec_def_name, None)
+
+        # The keys of the previous revision are no longer built, so their local entries are removed
+        prefix = self._get_cache_key_prefix(sec_def_name, revision)
+
+        for key in list(self.local_tokens):
+            if key.startswith(prefix):
+                del self.local_tokens[key]
+
+# ################################################################################################################################
+
+    def _get_local_token(self, key:'str') -> 'BearerTokenInfoResult | None':
+        """ Returns a token this process stores under a cache key, or None if it stores none or its cache entry expired.
+        """
+        if not (local := self.local_tokens.get(key)):
+            return None
+
+        result, expires_at = local
+
+        if time() < expires_at:
+            return result
+
+        del self.local_tokens[key]
+        return None
+
+# ################################################################################################################################
+
+    def _store_local_token(self, key:'str', info:'BearerTokenInfo', expires_at:'float') -> 'None':
+        """ Keeps a token in this process until the time its cache entry expires at, returned as a cache hit.
+        """
+        result = BearerTokenInfoResult()
+        result.info = info
+        result.is_cache_hit = True
+
+        self.local_tokens[key] = (result, expires_at)
+
+# ################################################################################################################################
+
+    def _get_private_key(self, config:'BearerTokenConfig') -> 'PrivateKeyTypes':
+        """ Returns the parsed private key of a definition, decrypting and parsing it on first use only.
+        """
+        if not config.private_key:
+            raise PrivateKeyJWTError(f'Bearer token definition `{config.sec_def_name}` has no private key')
+
+        # .. a key parsed earlier is reused as long as the stored text has not changed ..
+        cached = self.private_keys.get(config.sec_def_name)
+        if cached and cached[0] == config.private_key:
+            return cached[1]
+
+        # .. otherwise, the key is decrypted and parsed now ..
+        private_key_pem = self.server.decrypt(config.private_key)
+        key = load_private_key(private_key_pem)
+
+        # .. and kept for the next call.
+        self.private_keys[config.sec_def_name] = (config.private_key, key)
+
+        return key
+
+# ################################################################################################################################
+
+    def _build_client_assertion(self, config:'BearerTokenConfig') -> 'str':
+        """ Signs a client assertion for a definition - the audience is the token endpoint unless the definition overrides it.
+        """
+        key = self._get_private_key(config)
+
+        audience = config.assertion_audience
+        if not audience:
+            audience = config.auth_server_url
+
+        out = build_assertion(key, config.jwt_algorithm, config.username, audience, config.key_id, config.certificate)
+
+        return out
+
 # ################################################################################################################################
 
     def _get_bearer_token_config(self, sec_def:'stranydict') -> 'BearerTokenConfig':
 
         # Scopes require preprocessing ..
-        scopes = (sec_def.get('scopes') or '').splitlines()
-        scopes = [elem.strip() for elem in scopes]
-        scopes = ' '.join(scopes)
+        scopes = sec_def.get('scopes')
+        if scopes is None:
+            scopes = ''
+        scopes = normalize_scopes(scopes)
 
         # .. same goes for extra fields ..
         extra_fields = sec_def.get('extra_fields') or ''
@@ -80,7 +256,27 @@ class BearerTokenManager:
         out.client_id_field = sec_def['client_id_field']
         out.client_secret_field = sec_def['client_secret_field']
 
+        # .. definitions created before private key JWT existed have none of its fields ..
+        # .. and they read as client secret definitions ..
+        out.client_auth_method = self._get_opaque_field(sec_def, 'client_auth_method')
+        out.private_key = self._get_opaque_field(sec_def, 'private_key')
+        out.jwt_algorithm = self._get_opaque_field(sec_def, 'jwt_algorithm')
+        out.key_id = self._get_opaque_field(sec_def, 'key_id')
+        out.assertion_audience = self._get_opaque_field(sec_def, 'assertion_audience')
+        out.certificate = self._get_opaque_field(sec_def, 'certificate')
+
         # .. and return it to our caller.
+        return out
+
+# ################################################################################################################################
+
+    def _get_opaque_field(self, sec_def:'stranydict', name:'str') -> 'str':
+        """ Returns an opaque field of a definition, or the value an older definition without it reads as.
+        """
+        out = sec_def.get(name)
+        if not out:
+            out = Private_Key_JWT_Fields[name]
+
         return out
 
 # ################################################################################################################################
@@ -130,11 +326,30 @@ class BearerTokenManager:
 
 # ################################################################################################################################
 
+    def _build_token_request(self, config:'BearerTokenConfig') -> 'stranydict':
+        """ Returns the body of a token request - a private key JWT definition sends a signed assertion
+        in place of its client secret, which never leaves the server.
+        """
+        out = {
+            config.client_id_field: config.username,
+            'grant_type': config.grant_type,
+        }
+
+        if config.client_auth_method == OAuth.Client_Auth_Method.Private_Key_JWT:
+            out['client_assertion_type'] = OAuth.Assertion_Type
+            out['client_assertion'] = self._build_client_assertion(config)
+        else:
+            out[config.client_secret_field] = config.password
+
+        return out
+
+# ################################################################################################################################
+
     def _get_bearer_token_from_auth_server(
         self,
-        config, # type: BearerTokenConfig
-        scopes, # type: str
-        data_format, # type: str
+        config:'BearerTokenConfig',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfo':
 
         # Local variables
@@ -151,12 +366,7 @@ class BearerTokenManager:
         _scopes = scopes or config.scopes
 
         # Build our outgoing request ..
-        request = {
-            config.client_id_field: config.username,
-            config.client_secret_field: config.password,
-            'grant_type': config.grant_type,
-            'scope': config.scopes
-        }
+        request = self._build_token_request(config)
 
         # .. scopes are optional ..
         if _scopes:
@@ -207,11 +417,25 @@ class BearerTokenManager:
         scopes = scopes or 'NoScopes'
         audience = audience or 'NoAudience'
 
-        # Build the cache key ..
-        key = f'zato.sec.bearer-token.{sec_def_name}.{scopes}.{audience}'
+        # Tokens obtained before a definition was edited or deleted must not be found again ..
+        revision = self.revisions.get(sec_def_name)
+        if revision is None:
+            revision = Initial_Revision
+
+        # .. build the cache key ..
+        prefix = self._get_cache_key_prefix(sec_def_name, revision)
+        key = f'{prefix}{scopes}.{audience}'
 
         # .. and return it to our caller.
         return key
+
+# ################################################################################################################################
+
+    def _get_cache_key_prefix(self, sec_def_name:'str', revision:'int') -> 'str':
+        """ Returns the part of the cache keys of a definition that each of its revisions shares among its keys.
+        """
+        out = f'zato.sec.bearer-token.{sec_def_name}.{revision}.'
+        return out
 
 # ################################################################################################################################
 
@@ -238,7 +462,11 @@ class BearerTokenManager:
         if info.expires_in_sec:
             expiry = info.expires_in_sec / 2
         else:
-            expiry = 60
+            expiry = Default_Cache_Expiry_Seconds
+
+        # .. the time the entry expires at goes with the token, so a process that reads it keeps it no longer than that ..
+        expiry_int = int(expiry)
+        cache_expires_at = time() + expiry_int
 
         # .. serialize the token info for storage ..
         value = {
@@ -248,11 +476,12 @@ class BearerTokenManager:
             'scopes': info.scopes,
             'username': info.username,
             'expires_in_sec': info.expires_in_sec,
+            'cache_expires_at': cache_expires_at,
         }
 
-        # .. store the token ..
-        expiry_int = int(expiry)
+        # .. store the token, in the cache and in this process ..
         self.cache.set(key, value, expiry=expiry_int)
+        self._store_local_token(key, info, cache_expires_at)
 
         # .. make it known when exactly the key will expire ..
         expiry_in = timedelta(seconds=expiry)
@@ -270,9 +499,9 @@ class BearerTokenManager:
 
     def _get_bearer_token_info_impl(
         self,
-        config,      # type: BearerTokenConfig
-        scopes,      # type: str
-        data_format, # type:str
+        config:'BearerTokenConfig',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Our response to produce
@@ -290,6 +519,12 @@ class BearerTokenManager:
             info.username = cached_value['username']
             info.expires_in_sec = cached_value['expires_in_sec']
 
+            # .. an entry that says when it expires is kept in this process until then,
+            # .. whereas one stored before entries said so is read from the cache each time ..
+            if cache_expires_at := cached_value.get('cache_expires_at'):
+                key = self._get_cache_key(config.sec_def_name, scopes)
+                self._store_local_token(key, info, cache_expires_at)
+
             # .. assign the actual value ..
             result.info = info
 
@@ -306,7 +541,7 @@ class BearerTokenManager:
             info = self._get_bearer_token_from_auth_server(config, scopes, data_format)
 
             # .. then we can cache it ..
-            expiry = self._store_bearer_token_in_cache(info, scopes)
+            _ = self._store_bearer_token_in_cache(info, scopes)
 
             # .. build the result ..
             result.info = info
@@ -319,7 +554,13 @@ class BearerTokenManager:
 
     def _get_bearer_token_info(self, sec_def:'stranydict', scopes:'str', data_format:'str') -> 'BearerTokenInfoResult':
 
-        # Turn the input security definition into a bearer token configuration ..
+        # A token this process already has is returned without a round trip to the cache ..
+        key = self._get_cache_key(sec_def['name'], scopes)
+
+        if result := self._get_local_token(key):
+            return result
+
+        # .. otherwise, turn the input security definition into a bearer token configuration ..
         config = self._get_bearer_token_config(sec_def)
 
         # .. this gets a token either from the server's cache ..
@@ -333,9 +574,9 @@ class BearerTokenManager:
 
     def get_bearer_token_info_by_sec_def_id(
         self,
-        sec_def_id,  # type: int
-        scopes,      # type: str
-        data_format, # type: str
+        sec_def_id:'int',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Get our security definition by its ID ..
@@ -351,9 +592,9 @@ class BearerTokenManager:
 
     def get_bearer_token_info_by_sec_def_name(
         self,
-        sec_def_name, # type: str
-        scopes,       # type: str
-        data_format,  # type: str
+        sec_def_name:'str',
+        scopes:'str',
+        data_format:'str',
     ) -> 'BearerTokenInfoResult':
 
         # Get our security definition by its ID ..
@@ -367,42 +608,80 @@ class BearerTokenManager:
 
 # ################################################################################################################################
 
-    def get_bearer_token_from_odb(self, odb, security_id='', raw_params=None):
+    def _get_sec_def_from_odb(self, odb:'any_', security_id:'any_') -> 'stranydict | None':
+        """ Reads a bearer token definition from the database, with its opaque fields included.
+        """
+        out = None
+
+        with closing(odb.session()) as session:
+            sec_row = session.query(SecurityBase).filter_by(id=security_id).first()
+            if sec_row:
+                opaque = getattr(sec_row, GENERIC.ATTR_NAME, None)
+                opaque = json_loads_internal(opaque) if opaque else {}
+                out = {
+                    'id': sec_row.id,
+                    'name': sec_row.name,
+                    'username': sec_row.username or '',
+                    'password': sec_row.password or '',
+                    'auth_server_url': opaque.get('auth_server_url', ''),
+                    'client_id_field': opaque.get('client_id_field', OAuth.Default.Client_ID_Field),
+                    'client_secret_field': opaque.get('client_secret_field', OAuth.Default.Client_Secret_Field),
+                    'grant_type': opaque.get('grant_type', OAuth.Default.Grant_Type),
+                    'scopes': opaque.get('scopes', ''),
+                    'extra_fields': opaque.get('extra_fields', ''),
+                    'data_format': opaque.get('data_format', 'json'),
+                }
+
+                # .. the private key JWT fields may be absent from definitions created before they existed.
+                for name, default in Private_Key_JWT_Fields.items():
+                    out[name] = opaque.get(name, default)
+
+        return out
+
+# ################################################################################################################################
+
+    def _get_sec_def_from_raw_params(self, odb:'any_', security_id:'any_', raw_params:'stranydict') -> 'stranydict':
+        """ Builds a bearer token definition from what a Dashboard form contains - a private key left empty
+        in the edit form means the key stored in the database is to be used.
+        """
+        out = {
+            'name': raw_params.get('name', ''),
+            'username': raw_params['username'],
+            'password': raw_params['secret'],
+            'auth_server_url': raw_params['auth_server_url'],
+            'client_id_field': raw_params['client_id_field'],
+            'client_secret_field': raw_params['client_secret_field'],
+            'grant_type': raw_params['grant_type'],
+            'scopes': raw_params.get('scopes', ''),
+            'extra_fields': raw_params.get('extra_fields', ''),
+            'data_format': raw_params.get('data_format', 'json'),
+        }
+
+        for name, default in Private_Key_JWT_Fields.items():
+            out[name] = raw_params.get(name, default)
+
+        # .. the form never shows a stored key, so an empty one has to be read from the database ..
+        is_private_key_jwt = out['client_auth_method'] == OAuth.Client_Auth_Method.Private_Key_JWT
+        if is_private_key_jwt and (not out['private_key']) and security_id:
+            stored = self._get_sec_def_from_odb(odb, security_id)
+            if stored:
+                out['private_key'] = stored['private_key']
+
+                # .. and the same goes for a certificate left empty.
+                if not out['certificate']:
+                    out['certificate'] = stored['certificate']
+
+        return out
+
+# ################################################################################################################################
+
+    def get_bearer_token_from_odb(self, odb:'any_', security_id:'int | None'=None, raw_params:'stranydict | None'=None) -> 'str':
 
         try:
             if raw_params:
-                sec_def = {
-                    'name': raw_params.get('name', ''),
-                    'username': raw_params['username'],
-                    'password': raw_params['secret'],
-                    'auth_server_url': raw_params['auth_server_url'],
-                    'client_id_field': raw_params['client_id_field'],
-                    'client_secret_field': raw_params['client_secret_field'],
-                    'grant_type': raw_params['grant_type'],
-                    'scopes': raw_params.get('scopes', ''),
-                    'extra_fields': raw_params.get('extra_fields', ''),
-                    'data_format': raw_params.get('data_format', 'json'),
-                }
+                sec_def = self._get_sec_def_from_raw_params(odb, security_id, raw_params)
             else:
-                sec_def = None
-                with closing(odb.session()) as session:
-                    sec_row = session.query(SecurityBase).filter_by(id=security_id).first()
-                    if sec_row:
-                        opaque = getattr(sec_row, GENERIC.ATTR_NAME, None)
-                        opaque = json_loads_internal(opaque) if opaque else {}
-                        sec_def = {
-                            'id': sec_row.id,
-                            'name': sec_row.name,
-                            'username': sec_row.username or '',
-                            'password': sec_row.password or '',
-                            'auth_server_url': opaque.get('auth_server_url', ''),
-                            'client_id_field': opaque.get('client_id_field', 'client_id'),
-                            'client_secret_field': opaque.get('client_secret_field', 'client_secret'),
-                            'grant_type': opaque.get('grant_type', 'client_credentials'),
-                            'scopes': opaque.get('scopes', ''),
-                            'extra_fields': opaque.get('extra_fields', ''),
-                            'data_format': opaque.get('data_format', 'json'),
-                        }
+                sec_def = self._get_sec_def_from_odb(odb, security_id)
 
                 if not sec_def:
                     return dumps({
@@ -417,6 +696,15 @@ class BearerTokenManager:
             info = self._get_bearer_token_from_auth_server(config, scopes, data_format)
 
             return dumps({'is_ok': True, 'token': info.token})
+
+        except PrivateKeyJWTError as error:
+            return dumps({
+                'is_ok': False,
+                'error': 'Error while obtaining token',
+                'response_body': str(error),
+                'response_content_type': 'text/plain',
+                'status_code': 0,
+            })
 
         except BackendInvocationError as error:
             return dumps({

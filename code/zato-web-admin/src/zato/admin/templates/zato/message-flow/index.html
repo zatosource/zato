@@ -1,0 +1,143 @@
+{% extends "zato/index.html" %}
+
+{% block html_title %}Message flow{% endblock %}
+
+{% block "extra_css" %}
+<link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+<link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/kit.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/tabs.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/chips.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/role.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/log_line.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/fact_rows.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/payload_panel.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/tree.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/attachments.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/run-summary.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/journey.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/base.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/list.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/pane.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/flow.css">
+<link rel="stylesheet" type="text/css" href="/static/css/message-flow/page.css">
+<link rel="stylesheet" type="text/css" href="/static/css/message-flow/drawing.css">
+<link rel="stylesheet" type="text/css" href="/static/css/message-flow/pane.css">
+<link rel="stylesheet" type="text/css" href="/static/css/message-flow/replay.css">
+{% endblock %}
+
+{% block "content" %}
+
+<div class="message-flow-page">
+
+    <div class="message-flow-head">
+        <form class="message-flow-search-form" id="message-flow-search-form">
+            <span class="message-flow-search-field">
+                <input type="text" id="message-flow-search-input" placeholder="Control id, CID or event id .."
+                    autocomplete="off">
+                <span class="dashboard-panel-action-badge dashboard-panel-action-badge-dark message-flow-search-clear"
+                    id="message-flow-search-clear">Clear</span>
+            </span>
+            <button type="submit"
+                class="dashboard-panel-action-badge dashboard-panel-action-badge-dark message-flow-search-button">Search</button>
+        </form>
+
+        <div class="message-flow-tabs" role="tablist">
+            <button type="button"
+                class="dashboard-panel-action-badge dashboard-panel-action-badge-dark message-flow-tab" role="tab"
+                data-tab="flow">Show as message flow</button>
+            <button type="button"
+                class="dashboard-panel-action-badge dashboard-panel-action-badge-dark message-flow-tab" role="tab"
+                data-tab="list">Show as list</button>
+        </div>
+
+        <a class="dashboard-panel-action-badge dashboard-panel-action-badge-dark message-flow-back"
+            id="message-flow-back"></a>
+    </div>
+
+    <div class="dashboard-tab-panel message-flow-panel message-flow-panel-tab-flow" id="message-flow-panel-flow"
+        role="tabpanel">
+        <div class="message-flow-canvas-frame">
+            <div id="message-flow-canvas" class="message-flow-canvas"></div>
+            <div id="message-flow-controls" class="message-flow-controls"></div>
+            <div id="message-flow-replay-bar" class="message-flow-replay-bar"></div>
+        </div>
+        <div id="message-flow-resize" class="message-flow-resize"></div>
+        <div id="message-flow-detail" class="message-flow-detail"></div>
+    </div>
+
+    <div class="dashboard-tab-panel message-flow-panel message-flow-panel-tab-list" id="message-flow-panel-list"
+        role="tabpanel">
+        <div id="audit-log-pane-flow" class="message-flow-list"></div>
+    </div>
+
+</div>
+
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/kit.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/palette.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/url_state.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time-scrub.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/chips.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/role.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/payload_panel.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/fact_rows.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/attachments.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/run-summary.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/journey.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/draw.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/draw_zoom.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/actions.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/config.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/rows.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/pane.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/poll.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/resubmit.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/filters.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/init.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/flow.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/flow-panel.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/default.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/config.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/scheduler.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/service.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/mllp.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/words.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/chips.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/facts.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/summary.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/journey.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/presenter.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/http-method.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/pane-split.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/drawing/layout.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/drawing/connectors.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/drawing/exchanges.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/drawing/nodes.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/drawing/select.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/detail.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/detail-resize.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/keyboard.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/controls.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/replay.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/timeline.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/playback.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/bar.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/float.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/replay/camera.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/message-flow/page.js"></script>
+<script nonce="{{ CSP_NONCE }}">
+$.fn.zato.audit_log.config.resubmitLabels = {{ resubmit_labels_json|safe }};
+$.fn.zato.audit_log.config.sourceLabels = {{ source_labels_json|safe }};
+$.fn.zato.audit_log.config.objectLinks = {{ object_links_json|safe }};
+$.fn.zato.audit_log.config.endpointLabels = {{ endpoint_labels_json|safe }};
+$.fn.zato.audit_log.config.eventLabels = {{ event_labels_json|safe }};
+$.fn.zato.audit_log.config.fileTransferWords = {{ file_transfer_words_json|safe }};
+</script>
+
+{% endblock %}

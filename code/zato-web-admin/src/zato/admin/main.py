@@ -8,7 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # ConcurrentLogHandler - updates stlidb's logging config on import so this needs to stay
 try:
-    import cloghandler # type: ignore
+    import cloghandler
 except ImportError:
     pass
 else:
@@ -18,19 +18,13 @@ else:
 import logging
 import os
 
-# MySQL
-try:
-    import pymysql
-    pymysql.install_as_MySQLdb()
-except ImportError:
-    pass
-
 # Django
 import django
 from django.core.management import call_command, execute_from_command_line
 
 # Zato
 from zato.admin.zato_settings import update_globals
+from zato.common.db_env.fence import follow_environment_generation, set_environment_generation_file
 from zato.common.json_internal import loads
 from zato.common.repo import RepoManager
 from zato.common.util.api import store_pidfile
@@ -56,7 +50,8 @@ needs_migrate = True
 def update_password(base_dir:'str') -> 'None':
 
     # stdlib
-    import sys # type: ignore
+    import subprocess
+    import sys
     from json import loads
 
     # Obtain a full path to an optional file with credentials
@@ -83,11 +78,12 @@ def update_password(base_dir:'str') -> 'None':
     bin_dir = os.path.dirname(sys.executable)
     zato_cmd = os.path.join(bin_dir, 'zato')
 
-    # .. build the command to use ..
-    command = f'{zato_cmd} update password {base_dir} admin --password {password}'
+    # .. build the command to use, with the password in the same argument as its option,
+    # .. because the command line parser reads a separate argument that begins with a dash as an option ..
+    command = [zato_cmd, 'update', 'password', base_dir, 'admin', f'--password={password}']
 
     # .. and do run it.
-    _ = os.system(command)
+    _ = subprocess.run(command, check=False)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -115,6 +111,14 @@ def main():
     store_pidfile(base_dir_abs)
     repo_dir = os.path.join(base_dir, 'config', 'repo')
 
+    # Without an explicit env file, an env file previously saved under the config repo,
+    # e.g. by the Config DB screens, is loaded instead so its values survive restarts.
+    if not env_file:
+        from zato.common.config_db import get_default_env_file_path
+        default_env_file = get_default_env_file_path(repo_dir)
+        if os.path.exists(default_env_file):
+            _ = populate_environment_from_file(default_env_file)
+
     # Update Django settings
     config = loads(open_r(os.path.join(repo_dir, 'web-admin.conf')).read())
     config['config_dir'] = base_dir_abs
@@ -126,6 +130,10 @@ def main():
 
     # Load our configuration for Django
     update_globals(config)
+
+    # Every transaction of the Zato database confirms the generation that the server of this environment recorded
+    set_environment_generation_file(base_dir_abs)
+    follow_environment_generation()
 
     # Initialize Django
     os.environ['DJANGO_SETTINGS_MODULE'] = 'zato.admin.settings'

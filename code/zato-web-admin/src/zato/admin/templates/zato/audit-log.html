@@ -1,0 +1,150 @@
+{% extends "zato/index.html" %}
+
+{% block html_title %}{{ audit_log_title }}{% endblock %}
+
+{% block "extra_css" %}
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+<link rel="stylesheet" type="text/css" href="/static/zato/css/wizard.css">
+<link rel="stylesheet" type="text/css" href="/static/css/driver.css">
+<link rel="stylesheet" type="text/css" href="/static/css/status-message.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/status-ok.css">
+<link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+<link rel="stylesheet" type="text/css" href="/static/css/detail-kit/detail.css">
+<link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+<link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+<link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/select.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/chips.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/tree.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/attachments.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/activity-strip.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/run-summary.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/journey.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/search-clear.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/base.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/list.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/pane.css">
+<link rel="stylesheet" type="text/css" href="/static/css/audit-log/listing/flow.css">
+{% endblock %}
+
+{% block "extra_js" %}
+<link rel="stylesheet" media="screen" href="/static/css/tippy.css" />
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/driver.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/settings.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/kit.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/palette.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/sparkline.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/tooltip.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/pagination.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/url_state.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/auto_refresh.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time_range.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time-scrub.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/chips.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/role.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/http-method.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/payload_panel.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/list-detail.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/fact_rows.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/attachments.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/activity-strip.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/run-summary.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/journey.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/search-clear.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/actions.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/config.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/rows.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/pane.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/poll.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/resubmit.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/filters.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/init.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/default.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/config.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/scheduler.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/service.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/mllp.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/words.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/chips.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/facts.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/summary.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/journey.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/presenter.js"></script>
+<script nonce="{{ CSP_NONCE }}">
+$(document).ready(function() {
+    $.fn.zato.audit_log.init({
+        poll_url: '{{ poll_url }}',
+        source: '{{ source }}',
+        object_name: '{{ object_name }}',
+        status: '{{ status }}',
+        time_from: '{{ time_from }}',
+        time_to: '{{ time_to }}',
+        query: '{{ query }}',
+        event_type: '{{ event_type }}',
+        columns: {{ columns_json|safe }},
+        outcomes: {{ outcomes_json|safe }},
+        resubmitLabels: {{ resubmit_labels_json|safe }},
+        exchange: {{ exchange_json|safe }},
+        filter_options: {{ filter_options_json|safe }},
+        source_labels: {{ source_labels_json|safe }},
+        source_except_labels: {{ source_except_labels_json|safe }},
+        object_links: {{ object_links_json|safe }},
+        object_labels: {{ object_labels_json|safe }},
+        source_links: {{ source_links_json|safe }},
+        endpoint_links: {{ endpoint_links_json|safe }},
+        endpoint_labels: {{ endpoint_labels_json|safe }},
+        run_links: {{ run_links_json|safe }},
+        event_labels: {{ event_labels_json|safe }},
+        file_transfer_words: {{ file_transfer_words_json|safe }}
+    });
+});
+</script>
+{% endblock %}
+
+{% block "content" %}
+<div id="markup">
+<h2 class="zato" id="detail-section-title">{% include "zato/include/header-brand.html" with badge=section_title %}{{ heading_text }}</h2>
+
+<div class="search-bar">
+    <div class="prompt">
+        <form class="audit-log-search-form" id="audit-log-search-form">
+            <span class="audit-log-filter-select" id="audit-log-filter-source"></span>
+            <span class="audit-log-filter-select" id="audit-log-filter-object"></span>
+
+            <span class="search-clear-anchor">
+                <input type="text" class="audit-log-search-input" id="audit-log-search-input" placeholder="Search .." value="{{ query }}">
+                <span class="search-clear" id="audit-log-search-clear">Clear</span>
+            </span>
+
+            <button type="submit" class="action-button">Search</button>
+        </form>
+    </div>
+</div>
+
+<div class="detail-page-audit-log">
+    <div class="dashboard-tab-panel" id="dashboard-tab-panel-events" role="tabpanel">
+
+        <div class="audit-log-activity-strip" id="audit-log-strip"></div>
+
+        <div class="audit-log-controls-row">
+            <div id="audit-log-chrome"></div>
+            <div class="detail-pagination-controls" id="audit-log-pagination-top"></div>
+        </div>
+
+        <div class="audit-log-listing" id="audit-log-listing"></div>
+    </div>
+</div>
+</div>
+{% endblock %}

@@ -1,33 +1,6 @@
+@import url("shared/tokens.css");
+@import url("shared/chips.css");
 @import url("zato_action_button.css");
-
-:root {
-    --zato-seablue: #012845;
-    --zato-seablue-light1: #063c65;
-    --zato-seablue-light2: #14578a;
-    --zato-seablue-light3: #2f81bf;
-    --zato-tile-dark1: #080808;
-    --zato-tile-dark2: #0c0c0c;
-    --zato-tile-darkblue: #060b14;
-    --zato-hero-bg: #1a1a1a;
-    --zato-pill-radius: 3px;
-    --zato-link-hover: #006fbf;
-    --zato-link-dash: rgba(0, 0, 0, 0.35);
-    --zato-row-hover: rgba(210, 195, 120, 0.15);
-    --primary-dark: var(--zato-seablue);
-    --background-light: #f8f9fa;
-    --white: #ffffff;
-    --border-light: #e9ecef;
-    --text-muted: #6c757d;
-    --shadow-dark: var(--zato-seablue-light1);
-    --zato-badge-gold: #ffd700;
-    --zato-badge-shine: rgba(255, 255, 255, 0.15);
-    --zato-badge-border: rgba(255, 255, 255, 0.2);
-
-    --zato-page-heading-margin-inline: 1.875rem;
-    --zato-page-heading-padding-block: 10px;
-    --zato-page-heading-padding-inline-start: 0;
-    --zato-page-heading-padding-inline-end: 10px;
-}
 
 @keyframes zato-spin {
     to { transform: rotate(360deg); }
@@ -243,6 +216,34 @@ span.like-a {
     width: 120px
 }
 
+#user-message-div {
+    padding-top: 16px;
+    font-size: 12px;
+    margin-left: 4px;
+    margin-right: 4px
+}
+
+.user-message {
+    padding: 6px;
+    border-style: dotted;
+    color: #333333;
+    text-align: left
+}
+
+.user-message-success {
+    border-color: #333333;
+    border-width: 1px;
+    background-color: #bbdd55
+}
+
+.user-message-failure {
+    padding-top: 9px !important;
+    padding-bottom: 10px !important;
+    border-color: red;
+    border-width: 2px;
+    background-color: #eeee33
+}
+
 .error-message {
     background-color: #ffccbb;
     padding: 6px;
@@ -281,6 +282,10 @@ span.like-a {
 }
 
 
+:root {
+    --zato-sort-arrow-room: 15px;
+}
+
 #data-table th {
     white-space: nowrap;
     position: relative;
@@ -294,7 +299,7 @@ span.like-a {
 #data-table th a {
     display: block;
     position: relative;
-    padding-right: 15px;
+    padding-right: var(--zato-sort-arrow-room);
 }
 
 #data-table th a:after {
@@ -316,6 +321,27 @@ span.like-a {
 #data-table[data-center-columns="Active,Internal"] tr td:nth-child(4),
 #data-table[data-center-columns="Active,Internal"] tr td:nth-child(6) {
     text-align: center;
+}
+
+/* Every column centred, except those marked .text-left */
+#data-table.center-all-columns th,
+#data-table.center-all-columns td {
+    text-align: center;
+}
+
+#data-table.center-all-columns th.text-left,
+#data-table.center-all-columns td.text-left {
+    text-align: left;
+}
+
+/* A cell spanning the table is not centred */
+#data-table.center-all-columns td[colspan] {
+    text-align: left;
+}
+
+/* The sort arrow reserves room on the right, a centred label needs the same on the left */
+#data-table.center-all-columns th:not(.text-left) a {
+    padding-left: var(--zato-sort-arrow-room);
 }
 
 #data-table td.inline_header {
@@ -366,6 +392,36 @@ span.like-a {
     border: none;
     padding: 4px;
     padding-right: 0px
+}
+
+/* A label column is sized to its own text rather than to a share of the table's
+   remaining width. */
+
+.form-data td.label-column {
+    width: 1%;
+    padding-right: 10px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+/* Every label in the first column stays on one line, and the column is exactly as wide
+   as its longest label. Inline widths on these cells would override it. */
+
+.form-data.fit-labels > tbody > tr > td:first-child:not([colspan]) {
+    width: 1%;
+    padding-right: 10px;
+    white-space: nowrap;
+}
+
+/* The action row spans the full width so that its contents do not determine a column width. */
+
+.form-data td.form-actions {
+    vertical-align: middle;
+    text-align: left;
+}
+
+.form-data td.form-actions .form-buttons {
+    float: right;
 }
 
 #login-form .form-data td {
@@ -462,6 +518,17 @@ p.big-notice {
     display: none;
 }
 
+.ui-dialog-title-text {
+    user-select: text;
+    cursor: text;
+}
+
+/* The system colours are the browser's own selection colours. */
+.ui-dialog-title-text::selection {
+    background-color: Highlight;
+    color: HighlightText;
+}
+
 .ui-icon-closethick {
     display: none
 }
@@ -480,13 +547,6 @@ select {
 
 .ui-widget {
     box-shadow: 3px 3px 10px #666
-}
-
-.ui-datepicker {
-    border: 1px solid #aaaaaa;
-    background: #fff url(images/ui-bg_glass_75_ffffff_1x400.png) 50% 50% repeat-x;
-    color: #222222;
-    font-size: 0.9em
 }
 
 .ui-slider .ui-slider-handle {
@@ -516,7 +576,19 @@ div.prompt form {
     padding-top: 4px
 }
 
-a:not(.menu-link) {
+/* The standard link face - also available as .zato-link-face for a span
+   inside a larger anchor, when only part of the anchor's text is meant
+   to have the link look. A dashboard action badge that happens to be a
+   link keeps the badge's own face instead, so it is left out here. The
+   exclusions live in :where(), which weighs nothing, so this face always
+   sits at the bottom of the cascade and anything more specific - a table
+   header's own link rule, a badge's - wins by mere existence, never by
+   out-shooting it.
+
+   A link that wants nothing from these rules - no face, no hover - has
+   .zato-link-unstyled and is left entirely alone, no edits here needed. */
+a:where(:not(.menu-link, .dashboard-panel-action-badge, .zato-link-unstyled)),
+.zato-link-face {
     color: rgb(17, 17, 17);
     font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;
     text-decoration: none;
@@ -534,7 +606,8 @@ a:not(.menu-link) {
     padding-bottom: 2px;
 }
 
-a:not(.menu-link):not(.chosen-single):not(.status-badge):hover {
+a:where(:not(.menu-link):not(.chosen-single):not(.status-badge, .dashboard-panel-action-badge, .audit-log-pane-frame a, .zato-link-unstyled)):hover,
+a:where(:not(.menu-link)):hover .zato-link-face {
     color: var(--zato-link-hover) !important;
     background-color: transparent;
     text-decoration: none;
@@ -936,6 +1009,23 @@ input[data-zato-validator-required="required"]::placeholder {
     }
 }
 
+/* The honey pulse that asks the reader to look here - the version the updates
+   page has just found, the answer a refused save is waiting for. It lives here
+   rather than next to either of them so that both wear the very same pulse.
+   It fits the words it is put on, never the box around them, which is what
+   the inline-block is for - a transform passes an inline element by. */
+@keyframes pulsate {
+    0%, 100% { transform: scale(1); background-color: transparent; }
+    50% { transform: scale(1.1); background-color: #fffacd; }
+}
+
+.pulsate {
+    animation: pulsate 0.5s ease-in-out 3;
+    display: inline-block;
+    border-radius: 3px;
+    transition: background-color 0.2s;
+}
+
 .options-expanded {
     background-color:#e3e3e0;
 }
@@ -1072,9 +1162,14 @@ div.action-panel span.previous-next {
     top: 50%;
     transform: translateY(-50%);
     white-space: nowrap;
-    pointer-events: none;
+    cursor: default;
     animation: zatoFadeIn 0.25s ease-in;
-    transition: opacity 0.2s ease-out
+    transition: opacity 0.2s ease-out;
+
+    /* Above the field it annotates - formalize.css raises every focused
+       input to z-index 1 and inside a flex wrapper, like the wizard's name
+       field, that actually takes effect and would cover the indicator */
+    z-index: 2;
 }
 
 .zato-unique-ok {
@@ -1094,11 +1189,12 @@ div.action-panel span.previous-next {
     font-family: monospace;
     font-size: 0.55rem;
     font-weight: bold;
+    line-height: 1.2;
     background-color: rgba(220, 53, 69, 0.15);
     color: #b71c1c;
     border: 1px solid rgba(220, 53, 69, 0.25);
-    padding: 0.02rem 0.4rem;
-    border-radius: 10px
+    padding: 0.08rem 0.4rem;
+    border-radius: 3px
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1147,4 +1243,323 @@ div.action-panel span.previous-next {
 @keyframes zato-spinner-spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
+}
+
+/* ------------------------------------------------------------ */
+/* Checkbox slider - every checkbox renders as a toggle switch   */
+/* ------------------------------------------------------------ */
+
+:root {
+    --toggle-width: 48px;
+    --toggle-height: 24px;
+    --toggle-knob-size: 18px;
+    --toggle-knob-offset: 3px;
+    --toggle-travel: 24px;
+    --toggle-off-background: #ccc;
+    --toggle-on-background: var(--primary-dark);
+    --toggle-knob-color: white;
+}
+
+/* Excluded from the slider look: row-selection checkboxes in list tables (td.impexp),
+   tri-state checkboxes (.tri-state), item pickers in multi-select tables and any checkbox
+   that says so itself (.zato-plain-checkbox). */
+input[type="checkbox"]:not(td.impexp input):not(.tri-state):not(.multi-select-table input):not(.zato-plain-checkbox) {
+    display: inline-block;
+    position: relative;
+    top: 0;
+    width: var(--toggle-width);
+    height: var(--toggle-height);
+    margin: 0;
+    border: none;
+    vertical-align: middle;
+    background-color: var(--toggle-off-background);
+    border-radius: var(--toggle-height);
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 0.24s;
+}
+
+input[type="checkbox"]:not(td.impexp input):not(.tri-state):not(.multi-select-table input):not(.zato-plain-checkbox):before {
+    content: "";
+    position: absolute;
+    left: var(--toggle-knob-offset);
+    bottom: var(--toggle-knob-offset);
+    width: var(--toggle-knob-size);
+    height: var(--toggle-knob-size);
+    background-color: var(--toggle-knob-color);
+    border-radius: 50%;
+    transition: transform 0.24s;
+}
+
+input[type="checkbox"]:not(td.impexp input):not(.tri-state):not(.multi-select-table input):not(.zato-plain-checkbox):checked {
+    background-color: var(--toggle-on-background);
+}
+
+input[type="checkbox"]:not(td.impexp input):not(.tri-state):not(.multi-select-table input):not(.zato-plain-checkbox):checked:before {
+    transform: translateX(var(--toggle-travel));
+}
+
+/* Smaller slider inside dialog forms. The off-state track
+   uses a darker shade so it stands out against the form background. */
+.data-popup {
+    --toggle-width: 32px;
+    --toggle-height: 16px;
+    --toggle-knob-size: 12px;
+    --toggle-knob-offset: 2px;
+    --toggle-travel: 16px;
+    --toggle-off-background: #999;
+    --toggle-on-background: #2d6392;
+}
+
+/* ------------------------------------------------------------ */
+/* Time ago - tooltip table                                      */
+/* ------------------------------------------------------------ */
+
+.zato-time-ago-tooltip {
+    margin: 2px;
+    border-collapse: collapse;
+}
+
+.zato-time-ago-tooltip-title {
+    margin: 2px 2px 4px 2px;
+    padding: 3px 6px;
+    font-weight: bold;
+    text-align: left;
+}
+
+.zato-time-ago-tooltip th,
+.zato-time-ago-tooltip td {
+    padding: 3px 6px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.zato-time-ago-tooltip th {
+    padding-right: 12px;
+    font-weight: bold;
+}
+
+:root {
+    --zato-highlight-badge-top: #ffd84a;
+    --zato-highlight-badge-bottom: #ffc311;
+    --zato-highlight-badge-edge: #d4a00a;
+
+    /* How far the honey reaches past the text, and how its corners are taken off */
+    --zato-highlight-badge-spread: 3px;
+    --zato-highlight-badge-radius: 3px;
+}
+
+/* The badge worn by whatever the reader is being pointed at - a name cell with an
+   inline form open, a review group an Edit link goes to. Everything outside the text
+   is drawn rather than added to the box, so the badge moves nothing when it goes on. */
+.zato-highlight-badge {
+    background: linear-gradient(to bottom, var(--zato-highlight-badge-top), var(--zato-highlight-badge-bottom));
+    border-radius: var(--zato-highlight-badge-radius);
+    box-shadow: 0 0 0 var(--zato-highlight-badge-spread) var(--zato-highlight-badge-bottom);
+    outline: 1px dashed var(--zato-highlight-badge-edge);
+    outline-offset: var(--zato-highlight-badge-spread);
+}
+
+/* ------------------------------------------------------------ */
+/* Time ago - refresh spinner                                    */
+/* ------------------------------------------------------------ */
+
+/* The value keeps a fixed minimum width so that texts of different lengths,
+   e.g. "9 seconds ago" and "14 seconds ago", never resize the whole column.
+   Changed values dim slightly, swap their text and come back - a subtle dip
+   rather than a full fade-out, so refreshes never pull the eye. Both the
+   duration and the dip opacity are set from the time_ago config in JavaScript. */
+.zato-time-ago-value {
+    display: inline-block;
+    min-width: 8em;
+    opacity: 1;
+    transition: opacity var(--zato-time-ago-value-fade-ms) ease;
+}
+
+.zato-time-ago-value.zato-time-ago-fading {
+    opacity: var(--zato-time-ago-value-fade-opacity);
+}
+
+/* The humanized age that trails a timestamp is the lesser of the two readings,
+   so it is a touch smaller and a touch dimmer than the timestamp it follows. */
+.zato-time-ago-suffix {
+    font-size: 80%;
+    opacity: 0.8;
+}
+
+/* The column takes no spare width - with left-aligned values, any room the table
+   hands this column piles up to the right of the values and pushes the columns
+   after it away, so the column stays as wide as its header and no wider. The values
+   never wrap, so the narrow column is safe. */
+#data-table th.zato-time-ago-header {
+    width: 1%;
+
+    /* The narrow column must not break a multi-word name or push the countdown to a line of its own. */
+    white-space: nowrap;
+}
+
+#data-table td.zato-time-ago {
+    white-space: nowrap;
+}
+
+/* An action link pulled towards the link after it - the table distributes its spare
+   width in proportion to content, so a long link draws the most room and drifts away
+   from its neighbour. The cell keeps its width untouched, since changing it would move
+   every other column, and the text alone sits at the cell's right edge, then steps back
+   by a fixed gap so it is not glued to the next link. Relative positioning is used on
+   purpose - it moves the text without changing any width the table lays out. */
+:root {
+    --zato-action-gap: 40px;
+}
+
+#data-table td.action {
+    text-align: right;
+}
+
+#data-table td.action > a {
+    position: relative;
+    right: var(--zato-action-gap);
+}
+
+/* The header link is a block element by default, which would push the spinner
+   to its own line - inline-block keeps them side by side, and dropping
+   the built-in right padding keeps the spinner close to the column name. */
+#data-table th.zato-time-ago-header a {
+    display: inline-block;
+    padding-right: 0;
+}
+
+/* One shared slot next to the column name - the countdown and the spinner both live
+   inside it and swap places through opacity, so the spinner appears exactly where
+   the countdown text was and the layout never moves. */
+.zato-time-ago-indicator {
+    display: inline-block;
+    position: relative;
+    vertical-align: middle;
+    /* The slot must be exactly as tall as the countdown text inside it - otherwise
+       the header's taller strut leaves empty space above the text and pushes both
+       the text and the spinner below the middle of the header. */
+    font-size: 10px;
+    line-height: 10px;
+    /* vertical-align: middle centers on the parent's x-height midpoint, which sits
+       below the true middle of the 19px line box, so the slot is nudged back up. */
+    top: -1px;
+}
+
+.zato-time-ago-indicator .zato-time-ago-countdown {
+    /* Top-aligned inside the tight 10px slot, so no baseline gap can reappear below it. */
+    vertical-align: top;
+}
+
+.zato-time-ago-indicator .zato-time-ago-spinner {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    margin: -1.5px 0 0 0;
+}
+
+/* A gentle hint - the tiny muted text that sits next to whatever it explains,
+   like the "5s" countdown next to a column name or the
+   "Click to edit" note after a summary link. */
+.zato-soft-hint {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 10px;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #999;
+}
+
+/* The small print of a table cell - what a row says in passing rather than
+   what it is about, like the MSH matchers an HL7 MLLP channel takes. */
+.zato-table-note {
+    font-size: 0.75rem;
+}
+
+/* The countdown to the next refresh - a soft hint that reads right after the
+   column name and only toggles its opacity while the spinner is shown, so the
+   spinner never shifts the layout around it. */
+.zato-time-ago-countdown {
+    --zato-time-ago-countdown-fade-ms: 350ms;
+    opacity: 0;
+    vertical-align: middle;
+    transition: opacity var(--zato-time-ago-countdown-fade-ms) ease;
+
+    /* The countdown doubles as a pause and resume toggle. */
+    cursor: pointer;
+}
+
+.zato-time-ago-countdown.is-visible {
+    opacity: 1;
+}
+
+/* The refresh progress bar - a thin line under the column name that drains
+   over the refresh interval and refills when the refresh fires. It is
+   absolutely positioned inside the header cell, so it never affects
+   the layout around it. Its animation is started from JavaScript so that
+   the duration always matches the configured refresh interval. */
+.zato-time-ago-progress {
+    --zato-time-ago-progress-fade-ms: 350ms;
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    width: 52px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: #bbb;
+    transform-origin: left center;
+    opacity: 0;
+    transition: opacity var(--zato-time-ago-progress-fade-ms) ease;
+}
+
+.zato-time-ago-progress.is-visible {
+    opacity: 1;
+}
+
+@keyframes zato-time-ago-drain {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+/* The one shared spinner in the column header is a ring of eight dots drawn
+   with box-shadows around the element, rotating in discrete steps so the
+   brightest dot appears to march around the circle. The margins reserve the
+   ring's full extent so the spinner never shifts the layout around it.
+   Fade-in and fade-out have their own durations - set the fade-in one
+   to zero to make the spinner appear instantly and only fade out. */
+.zato-time-ago-spinner {
+    --zato-time-ago-spinner-fade-in-ms: 350ms;
+    --zato-time-ago-spinner-fade-out-ms: 350ms;
+    display: inline-block;
+    position: relative;
+    top: -2px;
+    opacity: 0;
+    width: 3px;
+    height: 3px;
+    margin-left: 12px;
+    margin-right: 9px;
+    border-radius: 50%;
+    vertical-align: middle;
+    box-shadow:
+        0 -6px 0 rgba(102, 102, 102, 1),
+        4.2px -4.2px 0 rgba(102, 102, 102, 0.85),
+        6px 0 0 rgba(102, 102, 102, 0.7),
+        4.2px 4.2px 0 rgba(102, 102, 102, 0.55),
+        0 6px 0 rgba(102, 102, 102, 0.4),
+        -4.2px 4.2px 0 rgba(102, 102, 102, 0.3),
+        -6px 0 0 rgba(102, 102, 102, 0.2),
+        -4.2px -4.2px 0 rgba(102, 102, 102, 0.1);
+    animation: zato-time-ago-dots 0.8s steps(8) infinite;
+    transition: opacity var(--zato-time-ago-spinner-fade-out-ms) ease;
+}
+
+.zato-time-ago-spinner.is-visible {
+    opacity: 1;
+    transition: opacity var(--zato-time-ago-spinner-fade-in-ms) ease;
+}
+
+@keyframes zato-time-ago-dots {
+    to { transform: rotate(360deg); }
 }

@@ -59,7 +59,7 @@ class JSONToDataclassTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, CreateUserRequest) # type: CreateUserRequest
+        result: 'CreateUserRequest' = api.from_dict(service, data, CreateUserRequest)
 
         self.assertIs(type(result), CreateUserRequest)
         self.assertIsInstance(result.user, User)
@@ -70,8 +70,8 @@ class JSONToDataclassTestCase(TestCase):
         self.assertIsInstance(result.role_list, list)
         self.assertEqual(len(result.role_list), 2)
 
-        role1 = result.role_list[0] # type: Role
-        role2 = result.role_list[1] # type: Role
+        role1: 'Role' = result.role_list[0]
+        role2: 'Role' = result.role_list[1]
 
         self.assertIsInstance(role1, Role)
         self.assertIsInstance(role2, Role)
@@ -103,7 +103,7 @@ class JSONToDataclassTestCase(TestCase):
         service = None
         api = MarshalAPI()
 
-        result = api.from_dict(cast_('Service', service), request1, MyRequest) # type: MyRequest
+        result: 'MyRequest' = api.from_dict(cast_('Service', service), request1, MyRequest)
         self.assertListEqual(my_list, cast_('list', result.my_list))
 
 # ################################################################################################################################
@@ -119,7 +119,7 @@ class JSONToDataclassTestCase(TestCase):
         service = None
         api = MarshalAPI()
 
-        result = api.from_dict(cast_('Service', service), request1, MyRequest) # type: MyRequest
+        result: 'MyRequest' = api.from_dict(cast_('Service', service), request1, MyRequest)
         self.assertListEqual([], cast_('list', result.my_list))
 
 # ################################################################################################################################
@@ -132,7 +132,7 @@ class JSONToDataclassTestCase(TestCase):
 
         @dataclass
         class CreateAdminRequest(CreateUserRequest):
-            admin_type: str = field(default='MyDefaultValue') # type: ignore
+            admin_type: str = field(default='MyDefaultValue')
 
         data = {
             'request_id': request_id,
@@ -148,7 +148,7 @@ class JSONToDataclassTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, CreateAdminRequest) # type: CreateAdminRequest
+        result: 'CreateAdminRequest' = api.from_dict(service, data, CreateAdminRequest)
 
         self.assertIs(type(result), CreateAdminRequest)
         self.assertIsInstance(result.user, User)
@@ -173,7 +173,7 @@ class JSONToDataclassTestCase(TestCase):
                     raise ValueError('Expected for service class to be {} instead of {}'.format(
                         TestService, type(ctx.service)))
 
-                if not isinstance(ctx.data, dict): # type: ignore
+                if not isinstance(ctx.data, dict):
                     raise ValueError('Expected for service class to be a dict instead of {}'.format(type(ctx.data)))
 
                 request_id = ctx.data['request_id']
@@ -217,7 +217,7 @@ class JSONToDataclassTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, MyModel) # type: MyModel
+        result: 'MyModel' = api.from_dict(service, data, MyModel)
         self.assertEqual(result.my_field, expected_value)
 
 # ################################################################################################################################
@@ -237,7 +237,7 @@ class JSONToDataclassTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, MyModel) # type: MyModel
+        result: 'MyModel' = api.from_dict(service, data, MyModel)
         self.assertEqual(result.my_field, expected_value)
 
 # ################################################################################################################################

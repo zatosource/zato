@@ -16,6 +16,7 @@ import unittest
 # local
 from zato.common.test.client import PublishClient
 from zato.common.test.config_pubsub_push import TestConfig
+from zato.common.util.api import pluralize
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,7 +37,7 @@ class TestCrossDomainIsolation(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.publisher = PublishClient(
             TestConfig.base_url, TestConfig.publisher_username, TestConfig.publisher_password)
 
@@ -62,7 +63,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
         delivery_timeout = 30.0
         source_messages = source_receiver.wait_for_delivery(expected_count=1, timeout=delivery_timeout)
         source_count = len(source_messages)
-        logger.info('Source receiver (%s) delivered %d message(s) -> %s', source_topic, source_count, source_messages)
+        message_label = pluralize(source_count, 'message')
+        logger.info('Source receiver (%s) delivered %s -> %s', source_topic, message_label, source_messages)
 
         # .. verify the source got it ..
         self.assertEqual(source_count, 1)
@@ -73,7 +75,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
 
         unrelated_messages = unrelated_receiver.get_delivered_messages()
         unrelated_count = len(unrelated_messages)
-        logger.info('Unrelated receiver (%s) delivered %d message(s) -> %s', unrelated_topic, unrelated_count, unrelated_messages)
+        message_label = pluralize(unrelated_count, 'message')
+        logger.info('Unrelated receiver (%s) delivered %s -> %s', unrelated_topic, message_label, unrelated_messages)
 
         # .. verify the unrelated endpoint got nothing.
         self.assertEqual(unrelated_count, 0)
@@ -106,7 +109,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
             receiver = TestConfig.endpoints[topic_name].receiver
             messages = receiver.wait_for_delivery(expected_count=1, timeout=delivery_timeout)
             delivered_count = len(messages)
-            logger.info('Receiver for %s delivered %d message(s) -> %s', topic_name, delivered_count, messages)
+            suffix = 'message' if delivered_count == 1 else 'messages'
+            logger.info('Receiver for %s delivered %d %s -> %s', topic_name, delivered_count, suffix, messages)
 
             # .. exactly 1 message ..
             self.assertEqual(delivered_count, 1)
@@ -142,7 +146,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
         delivery_timeout = 30.0
         messages = receiver.wait_for_delivery(expected_count=1, timeout=delivery_timeout)
         delivered_count = len(messages)
-        logger.info('Delivered %d message(s) -> %s', delivered_count, messages)
+        suffix = 'message' if delivered_count == 1 else 'messages'
+        logger.info('Delivered %d %s -> %s', delivered_count, suffix, messages)
 
         self.assertEqual(delivered_count, 1)
 
@@ -152,7 +157,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
 
         all_messages = receiver.get_delivered_messages()
         final_count = len(all_messages)
-        logger.info('Final count after %s second wait -> %d message(s) -> %s', generous_wait, final_count, all_messages)
+        final_suffix = 'message' if final_count == 1 else 'messages'
+        logger.info('Final count after %s second wait -> %d %s -> %s', generous_wait, final_count, final_suffix, all_messages)
 
         # .. verify still exactly 1.
         self.assertEqual(final_count, 1)
@@ -197,7 +203,8 @@ class TestCrossDomainIsolation(unittest.TestCase):
         delivery_timeout = 30.0
         messages = receiver.wait_for_delivery(expected_count=thread_count, timeout=delivery_timeout)
         delivered_count = len(messages)
-        logger.info('Delivered %d message(s) -> %s', delivered_count, messages)
+        suffix = 'message' if delivered_count == 1 else 'messages'
+        logger.info('Delivered %d %s -> %s', delivered_count, suffix, messages)
 
         # .. verify all arrived ..
         self.assertEqual(delivered_count, thread_count)

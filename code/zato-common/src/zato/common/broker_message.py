@@ -78,13 +78,31 @@ class SECURITY(Constants):
     NTLM_DELETE = ValueConstant('')
     NTLM_CHANGE_PASSWORD = ValueConstant('')
 
+    MTLS_CREATE = ValueConstant('')
+    MTLS_EDIT = ValueConstant('')
+    MTLS_DELETE = ValueConstant('')
+
+    SPNEGO_CREATE = ValueConstant('')
+    SPNEGO_EDIT = ValueConstant('')
+    SPNEGO_DELETE = ValueConstant('')
+
     APIKEY_CREATE = ValueConstant('')
     APIKEY_EDIT = ValueConstant('')
     APIKEY_DELETE = ValueConstant('')
     APIKEY_CHANGE_PASSWORD = ValueConstant('')
 
+    WSS_CREATE = ValueConstant('')
+    WSS_EDIT = ValueConstant('')
+    WSS_DELETE = ValueConstant('')
+    WSS_CHANGE_PASSWORD = ValueConstant('')
+
     BASIC_AUTH_RATE_LIMITING_EDIT = ValueConstant('')
     APIKEY_RATE_LIMITING_EDIT = ValueConstant('')
+    MTLS_RATE_LIMITING_EDIT = ValueConstant('')
+    OAUTH_RATE_LIMITING_EDIT = ValueConstant('')
+    WSS_RATE_LIMITING_EDIT = ValueConstant('')
+
+    QUOTA_TIER_EDIT = ValueConstant('')
 
 class OUTGOING(Constants):
 
@@ -100,19 +118,10 @@ class OUTGOING(Constants):
     HTTP_SOAP_CREATE_EDIT = ValueConstant('') # Same for creating and updating
     HTTP_SOAP_DELETE = ValueConstant('')
 
-    FTP_CREATE_EDIT = ValueConstant('') # Same for creating and updating
-    FTP_DELETE = ValueConstant('')
-    FTP_CHANGE_PASSWORD = ValueConstant('')
-
     ODOO_CREATE = ValueConstant('')
     ODOO_EDIT = ValueConstant('')
     ODOO_DELETE = ValueConstant('')
     ODOO_CHANGE_PASSWORD = ValueConstant('')
-
-    SAP_CREATE = ValueConstant('')
-    SAP_EDIT = ValueConstant('')
-    SAP_DELETE = ValueConstant('')
-    SAP_CHANGE_PASSWORD = ValueConstant('')
 
     REST_WRAPPER_CHANGE_PASSWORD = ValueConstant('')
 
@@ -126,15 +135,7 @@ class CHANNEL(Constants):
     HTTP_SOAP_CREATE_EDIT = ValueConstant('') # Same for creating and updating
     HTTP_SOAP_DELETE = ValueConstant('')
     HTTP_SOAP_RATE_LIMITING_EDIT = ValueConstant('')
-
-    FTP_CREATE = ValueConstant('')
-    FTP_EDIT = ValueConstant('')
-    FTP_DELETE = ValueConstant('')
-    FTP_PING = ValueConstant('')
-    FTP_USER_CREATE = ValueConstant('')
-    FTP_USER_EDIT = ValueConstant('')
-    FTP_USER_DELETE = ValueConstant('')
-    FTP_USER_CHANGE_PASSWORD = ValueConstant('')
+    HTTP_SOAP_RESPONSE_CACHE_EDIT = ValueConstant('')
 
 class SERVICE(Constants):
 
@@ -150,17 +151,6 @@ class HOT_DEPLOY(Constants):
     CREATE_USER_CONF = ValueConstant('')
     UPDATE_ENMASSE = ValueConstant('')
     AFTER_DEPLOY = ValueConstant('')
-
-class SEARCH(Constants):
-
-    CREATE = ValueConstant('')
-    EDIT = ValueConstant('')
-    DELETE = ValueConstant('')
-
-    ES_CREATE = ValueConstant('')
-    ES_EDIT = ValueConstant('')
-    ES_DELETE = ValueConstant('')
-    ES_CHANGE_PASSWORD = ValueConstant('')
 
 class EMAIL(Constants):
 
@@ -183,6 +173,17 @@ class GENERIC(Constants):
 
 class Common(Constants):
     Sync_Objects = ValueConstant('')
+
+class Server(Constants):
+
+    Env_Variables_Apply = ValueConstant('')
+    Redis_Reload = ValueConstant('')
+    Logging_Set = ValueConstant('')
+    File_Delete = ValueConstant('')
+    Pubsub_Cleanup = ValueConstant('')
+    Outgoing_Queue_Created = ValueConstant('')
+    Outgoing_DLQ_Created = ValueConstant('')
+    Service_Topic_Created = ValueConstant('')
 
 class Groups(Constants):
 

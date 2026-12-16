@@ -30,13 +30,35 @@ $(document).ready(function() {
     });
 })
 
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.security.ntlm.field_descriptions = {
+    'id_name': 'A unique name for this definition. ' +
+        'Used to identify it in outgoing connections, logs and the dashboard.',
+    'id_username': 'The Windows account to log in as, in the DOMAIN\\username format. ' +
+        'Outgoing connections use it to authenticate with Windows and Active Directory-protected APIs.',
+    'id_password': 'The password of the Windows account. A random one is assigned at creation, ' +
+        'change it before the definition is used.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.security.ntlm.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create an NTLM definition', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.security.ntlm.field_descriptions
+    });
 }
 
 $.fn.zato.security.ntlm.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Edit NTLM definition', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.security.ntlm.field_descriptions
+    });
 }
 
 $.fn.zato.security.ntlm.data_table.new_row = function(item, data, include_tr) {
@@ -65,6 +87,5 @@ $.fn.zato.security.ntlm.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.security.ntlm.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'NTLM definition `{0}` deleted',
-        'Are you sure you want to delete NTLM definition `{0}`?',
-        true);
+        'Are you sure you want to delete NTLM definition `{0}`?');
 }

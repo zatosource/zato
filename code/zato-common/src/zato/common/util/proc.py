@@ -20,7 +20,7 @@ from sarge import run as sarge_run, shell_format
 try:
     from zato.common.api import CLI_ARG_SEP
 except ImportError:
-    CLI_ARG_SEP = 'Zato_Zato_Zato' # type: ignore
+    CLI_ARG_SEP = 'Zato_Zato_Zato'
 
 try:
     from zato.common.util.open_ import open_r
@@ -34,7 +34,8 @@ except ImportError:
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strdict, textio_
+    from zato.common.typing_ import any_, strdict, strnone, textio_
+    strnone = strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,7 +58,6 @@ async_keyword = 'async_'
 # These messages may be returned by 'zato start' from underlying libraries
 # but they do not indicate a genuine error.
 stderr_ignore = [
-    'pykafka.rdkafka',
     'Auto-created primary key used when not defining a primary key type',
     'Linux distribution found',
 ]
@@ -83,38 +83,23 @@ def get_executable() -> 'str':
 
 class _StdErr:
 
-    # Some log messages (like the ones produced by PyKafka) go to stderr but they are not really errors,
-    # in which case we need to ignore them.
-    ignored = [
-        'Could not load pykafka.rdkafka extension.'
-    ]
-
     def __init__(self, path:'str', timeout:'float') -> 'None':
         self.path = path
         self.timeout = timeout
 
 # ################################################################################################################################
 
-    def wait_for_error(self) -> 'None':
+    def wait_for_error(self) -> 'strnone':
         now = time()
 
         while time() - now < self.timeout:
             sleep(0.1)
             _stderr = open_r(self.path)
             _err = _stderr.read()
-            if _err and (not self.should_ignore(_err)):
+            if _err:
                 return _err
             else:
                 _stderr.close()
-
-# ################################################################################################################################
-
-    def should_ignore(self, err:'str') -> 'bool':
-        for item in self.ignored:
-            if err.endswith(item):
-                return True
-        else:
-            return False
 
 # ################################################################################################################################
 
@@ -188,9 +173,8 @@ def start_process(
             on_keyboard_interrupt()
         sys.exit(0)
 
-    finally:
-        # We can now return the exit code to our caller
-        return exit_code # type: ignore
+    # We can now return the exit code to our caller
+    return exit_code
 
 # ################################################################################################################################
 
@@ -208,13 +192,13 @@ def start_python_process(
     ) -> 'int':
     """ Starts a Python program in background or foreground, depending on the 'fg' flag.
     """
-    options:'strdict' = {
+    options:'strdict | str' = {
         'fg': run_in_fg,
     }
     if extra_options:
         options.update(extra_options)
 
-    options = CLI_ARG_SEP.join('{}={}'.format(k, v) for k, v in options.items()) # type: ignore
+    options = CLI_ARG_SEP.join('{}={}'.format(k, v) for k, v in options.items())
 
     py_path_option = shell_format('-m {0}', py_path)
     program_dir_option = shell_format('{0}', program_dir) if program_dir else ''

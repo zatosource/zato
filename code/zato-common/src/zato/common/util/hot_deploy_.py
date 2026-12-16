@@ -23,8 +23,9 @@ from zato.common.util.file_system import resolve_path
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import iterator_, list_, pathlist, strdictdict
+    from zato.common.typing_ import iterator_, list_, pathlist, strdictdict, strlist
     strdictdict = strdictdict
+    projectlist = list_[HotDeployProject]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,12 +37,78 @@ logger = getLogger(__name__)
 
 _needs_details = as_bool(os.environ.get('Zato_Needs_Details', False))
 
+_enmasse_suffixes = ('.yaml', '.yml')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def is_enmasse_file(path:'str') -> 'bool':
+    """ Returns whether the path is an enmasse file, e.g. enmasse.yaml or enmasse-crm.yml.
+    """
+    name = os.path.basename(path)
+    out = name.startswith(HotDeploy.Enmasse_File_Pattern) and name.endswith(_enmasse_suffixes)
+    return out
+
+# ################################################################################################################################
+
+def is_in_pickup_dir(path:'str', projects:'projectlist') -> 'bool':
+    """ Returns whether the path is inside any directory the projects pick code up from.
+    """
+    for project in projects:
+        for pickup_dir in project.pickup_from_path:
+            if path.startswith(str(pickup_dir) + os.sep):
+                return True
+
+    return False
+
+# ################################################################################################################################
+
+def list_project_files(root:'str', projects:'projectlist') -> 'tuple[strlist, strlist]':
+    """ Returns every Python file in the projects' pickup directories and every enmasse file under the root.
+    """
+    py_files:'strlist' = []
+    enmasse_files:'strlist' = []
+
+    for project in projects:
+        for pickup_dir in project.pickup_from_path:
+            for item in sorted(Path(pickup_dir).rglob('*.py')):
+                if '__pycache__' not in item.parts:
+                    py_files.append(str(item))
+
+    for item in sorted(Path(root).rglob('*')):
+        if item.is_file() and is_enmasse_file(str(item)):
+            enmasse_files.append(str(item))
+
+    return py_files, enmasse_files
+
+# ################################################################################################################################
+
+def list_changed_project_files(root:'str', files:'strlist', projects:'projectlist') -> 'tuple[strlist, strlist]':
+    """ Out of paths relative to the root, returns the ones that are code in a pickup directory and the ones that are
+    enmasse files, leaving out what no longer exists.
+    """
+    py_files:'strlist' = []
+    enmasse_files:'strlist' = []
+
+    for item in files:
+        path = os.path.abspath(os.path.join(root, item))
+
+        if not os.path.isfile(path):
+            continue
+
+        if path.endswith('.py') and is_in_pickup_dir(path, projects):
+            py_files.append(path)
+        elif is_enmasse_file(path):
+            enmasse_files.append(path)
+
+    return py_files, enmasse_files
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 def get_project_info(
-    root,          # type: str
-    src_dir_name,  # type: str
+    root:'str',
+    src_dir_name:'str',
 ) -> 'list_[HotDeployProject] | None':
 
     # Local aliases
@@ -105,7 +172,7 @@ def get_project_info(
                     continue
 
                 # .. and add it to the project's list of directories ..
-                if not pickup_dir in project.pickup_from_path:
+                if pickup_dir not in project.pickup_from_path:
                     project.pickup_from_path.append(pickup_dir)
 
         # .. we can append the project to our result ..
@@ -118,19 +185,19 @@ def get_project_info(
 # ################################################################################################################################
 
 def extract_pickup_from_items(
-    base_dir,      # type: str
-    pickup_config, # type: strdictdict
-    src_dir_name,  # type: str
+    base_dir:'str',
+    pickup_config:'strdictdict',
+    src_dir_name:'str',
 ) -> 'iterator_[str | list_[HotDeployProject]]':
 
     # Go through each piece of the hot-deployment configuration ..
-    for key, value in pickup_config.items(): # type: ignore
+    for key, value in pickup_config.items():
 
         # .. we handle only specific keys ..
         if key.startswith(HotDeploy.UserPrefix):
 
             # .. proceed only if we know where to pick up from ..
-            if pickup_from := value.get('pickup_from'): # type: ignore
+            if pickup_from := value.get('pickup_from'):
 
                 # .. type hints ..
                 pickup_from = cast_('str', pickup_from)

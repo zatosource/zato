@@ -8,6 +8,7 @@
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -21,6 +22,7 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/cloud/microsoft_365.js"></script>
 
@@ -37,12 +39,12 @@
             'client_id',
 
             {% comment %} 2 {% endcomment %}
+            '_change_secret',
             '_edit',
             '_delete',
 
             {% comment %} 3 {% endcomment %}
             '_ping',
-            'secret_value',
             'scopes',
 
             {% comment %} 4 {% endcomment %}
@@ -55,15 +57,11 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-<h2 class="zato">Microsoft 365 connections</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with logo="microsoft-365" %}Microsoft 365 connections</h2>
 
 {% with has_generic="1" generic_type="cloud-microsoft-365" %}
     {% include "zato/search-form.html" with page_prompt="Show connections"%}
@@ -88,14 +86,13 @@
                         {% comment %} 2 {% endcomment %}
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
+                        <th>&nbsp;</th>
 
                         {% comment %} 3 {% endcomment %}
                         <th>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
 
                         {% comment %} 4 {% endcomment %}
-                        <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
@@ -115,12 +112,12 @@
                         <td>{{ item.client_id }}</td>
 
                         {% comment %} 2 {% endcomment %}
+                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}', 'Change secret')">Change secret</a></td>
                         <td><a href="javascript:$.fn.zato.cloud.microsoft_365.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.cloud.microsoft_365.delete_('{{ item.id }}')">Delete</a></td>
 
                         {% comment %} 3 {% endcomment %}
                         <td><a href="javascript:void(0)" onclick="$.fn.zato.data_table.ping('{{ item.id }}', this)">Ping</a></td>
-                        <td class='ignore'>{{ item.secret_value }}</td>
                         <td class='ignore'>{{ item.scopes }}</td>
 
                         {% comment %} 4 {% endcomment %}
@@ -145,10 +142,10 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "cloud-microsoft-365-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:13%">
-                                <label for="id_name">
+                            <td style="vertical-align:middle">
+                                <label for="{{ create_form.name.id_for_label }}">
                                 Name
                                 </label>
                             </td>
@@ -157,7 +154,7 @@
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.is_active.id_for_label }}">
                                 Active
                                 {{ create_form.is_active }}
                                 </label>
@@ -165,7 +162,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_tenant_id">
+                                <label for="{{ create_form.tenant_id.id_for_label }}">
                                 Tenant ID
                                 </label>
                             </td>
@@ -175,7 +172,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_client_id">
+                                <label for="{{ create_form.client_id.id_for_label }}">
                                 Client ID
                                 </label>
                             </td>
@@ -185,7 +182,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_secret_value">
+                                <label for="{{ create_form.secret_value.id_for_label }}">
                                 Secret value
                                 </label>
                             </td>
@@ -203,7 +200,7 @@
                         </tr>
                         <tr class="oauth2-options-block hidden">
                             <td>
-                                <label for="id_scopes">
+                                <label for="{{ create_form.scopes.id_for_label }}">
                                 Scopes
                                 </label>
                             </td>
@@ -212,13 +209,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -226,10 +225,10 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "cloud-microsoft-365-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:13%">
-                                <label for="id_name">
+                            <td style="vertical-align:middle">
+                                <label for="{{ edit_form.name.id_for_label }}">
                                 Name
                                 </label>
                             </td>
@@ -238,7 +237,7 @@
                         <tr>
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.is_active.id_for_label }}">
                                 Active
                                 {{ edit_form.is_active }}
                                 </label>
@@ -246,7 +245,7 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_tenant_id">
+                                <label for="{{ edit_form.tenant_id.id_for_label }}">
                                 Tenant ID
                                 </label>
                             </td>
@@ -256,22 +255,12 @@
                         </tr>
                         <tr>
                             <td>
-                                <label for="id_client_id">
+                                <label for="{{ edit_form.client_id.id_for_label }}">
                                 Client ID
                                 </label>
                             </td>
                             <td>
                                 {{ edit_form.client_id }}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <label for="id_secret_value">
-                                Secret value
-                                </label>
-                            </td>
-                            <td>
-                                {{ edit_form.secret_value }}
                             </td>
                         </tr>
                         <tr>
@@ -284,7 +273,7 @@
                         </tr>
                         <tr class="oauth2-options-block hidden">
                             <td>
-                                <label for="id_scopes">
+                                <label for="{{ edit_form.scopes.id_for_label }}">
                                 Scopes
                                 </label>
                             </td>
@@ -293,13 +282,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
@@ -307,31 +298,16 @@
 
         <div id="change_password-div" class='data-popup ignore'>
             <div class="bd">
-                <form novalidate action="{% url "cloud-microsoft-365-reset-oauth2-scopes" %}" method="post" id="change_password-form">
+                <form novalidate action="{% url "cloud-microsoft-365-change-password" %}" method="post" id="change_password-form">
                     <table class="form-data">
-                        <tr style="padding-bottom: 0.5rem;">
-                            <td style="width:12%">Name</td>
+                        <tr>
+                            <td style="vertical-align:middle; width:19%">Name</td>
                             <td id="change-password-name"></td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:top">
-                                Step #1
-                            </td>
-                            <td style="vertical-align:top !important; padding-bottom: 0.5rem">
-                                In a new tab, log in to Azure and open the address below
-                                <textarea id="reset_oauth2_scopes_url_step_1" style="margin-top:0.3rem; margin-bottom:0.3rem; height:7rem"></textarea>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:top">
-                                Step #2
-                            </td>
-                            <td style="line-height: 1rem">
-                                Paste below the address of the page that Azure redirected you to
-                                <br/>
-                                <textarea id="reset_oauth2_scopes_url_step_2" name="reset_oauth2_scopes_url_step_2" style="margin-top:0.3rem; margin-bottom:0.3rem; height:4rem"></textarea>
+                            <td style="vertical-align:middle"><label for="{{ change_password_form.password.id_for_label }}">Secret</label></td>
+                            <td>{{ change_password_form.password }}
                                 <input type="hidden" id="id_change_password-id" name="id" />
-                                <input type="hidden" id="id_change_password-cluster_id" name="cluster_id" value='{{ cluster_id}}' />
                             </td>
                         </tr>
                         <tr>
@@ -345,9 +321,7 @@
             </div>
         </div>
 
-        {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

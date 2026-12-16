@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 # Zato
 from zato.common.api import ZATO_NOT_GIVEN
-from zato.common.odb.model import Base, Cluster
+from zato.common.odb.model import Base
 from zato.common.util.api import parse_literal_dict
 from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
 from zato.server.connection.http_soap import BadRequest
@@ -35,8 +35,10 @@ from zato.server.service import AsIs, Bool as BoolIO, Int as IntIO
 # Type checking
 if 0:
     from zato.server.service import Service
+    from zato.server.service.internal import AdminService
 
     # For pyflakes
+    AdminService = AdminService
     Service = Service
 
 # ################################################################################################################################
@@ -67,7 +69,7 @@ req_resp = {
 # ################################################################################################################################
 
 def _is_column_required(column):
-    return not (bool(column.nullable) is True)
+    return bool(column.nullable) is not True
 
 # ################################################################################################################################
 
@@ -95,7 +97,21 @@ def get_columns_to_visit(columns, is_required):
 
 # ################################################################################################################################
 
-def get_io_elems(attrs, elems_name, is_edit, is_required, is_output, is_get_list, has_cluster_id):
+def as_optional_elem(elem):
+    """ Returns an optional version of an I/O element - an IOElem has its own required flag,
+    which is set from the name it was built with, so it needs to be rebuilt rather than prefixed.
+    """
+    if isinstance(elem, str):
+        return '-' + elem
+
+    if elem.is_required:
+        return type(elem)('-' + elem.name, default=elem.default)
+
+    return elem
+
+# ################################################################################################################################
+
+def get_io_elems(attrs, elems_name, is_edit, is_required, is_output, is_get_list):
 
     # This can be either a list or an SQLAlchemy object
     elems = attrs.get(elems_name) or []
@@ -105,18 +121,10 @@ def get_io_elems(attrs, elems_name, is_edit, is_required, is_output, is_get_list
 
     if elems and isclass(elems) and issubclass(elems, Base):
 
-        columns_to_visit = [elem for elem in elems._sa_class_manager.mapper.mapped_table.columns]
+        columns_to_visit = [elem for elem in elems._sa_class_manager.mapper.persist_selectable.columns]
         columns_to_visit = get_columns_to_visit(columns_to_visit, is_required)
 
         for column in columns_to_visit:
-
-            # Each model has a cluster_id column but it's not really needed for anything on output
-            if column.name == 'cluster_id' and is_output:
-                continue
-
-            # We already have cluster_id and don't need an IOElem one.
-            if column.name == 'cluster_id' and has_cluster_id:
-                continue
 
             if column.name in attrs.skip_input_params:
                 continue
@@ -230,7 +238,6 @@ class AdminServiceMeta(type):
         output_optional=None,
         is_list=True,
         class_=None,
-        skip_input_required=False
     ):
 
         if not input_optional:
@@ -241,10 +248,7 @@ class AdminServiceMeta(type):
                 input_optional = []
 
         if not input_required:
-            if skip_input_required:
-                input_required = []
-            else:
-                input_required = ['cluster_id']
+            input_required = []
 
         io_def = {
             'input_required': input_required,
@@ -278,8 +282,7 @@ class AdminServiceMeta(type):
             else:
                 target = merged_output_optional
 
-            has_cluster_id = 'cluster_id' in target
-            io_to_add = get_io_elems(attrs, _name, attrs.get('is_edit'), is_required, is_output, is_get_list, has_cluster_id)
+            io_to_add = get_io_elems(attrs, _name, attrs.get('is_edit'), is_required, is_output, is_get_list)
             target.extend(io_to_add)
 
             if attrs.is_create_edit and is_required:
@@ -300,21 +303,15 @@ class AdminServiceMeta(type):
             if skip_name in merged_output_optional:
                 merged_output_optional.remove(skip_name)
 
-        # Build input tuple: required fields bare, optional fields with '-' prefix
+        # Build input tuple: required fields bare, optional fields marked as optional
         input_elems = list(merged_input_required)
         for elem in merged_input_optional:
-            if isinstance(elem, str):
-                input_elems.append('-' + elem)
-            else:
-                input_elems.append(elem)
+            input_elems.append(as_optional_elem(elem))
 
-        # Build output tuple: required fields bare, optional fields with '-' prefix
+        # Build output tuple: required fields bare, optional fields marked as optional
         output_elems = list(merged_output_required)
         for elem in merged_output_optional:
-            if isinstance(elem, str):
-                output_elems.append('-' + elem)
-            else:
-                output_elems.append(elem)
+            output_elems.append(as_optional_elem(elem))
 
         return {
             'input': tuple(input_elems),
@@ -343,19 +340,15 @@ class GetListMeta(AdminServiceMeta):
 
     @staticmethod
     def get_data(get_data_func):
-        def get_data_impl(self, session):
-            # type: (Service, object)
-            return self._search(get_data_func, session, self.request.input.cluster_id, False)
+        def get_data_impl(self:'Service', session:'object'):
+            return self._search(get_data_func, session, False)
         return get_data_impl
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self:'Service') -> 'None':
-            input = self.request.input
-            input.cluster_id = input.get('cluster_id') or self.server.cluster_id
-
+        def handle_impl(self:'AdminService') -> 'None':
             with closing(self.odb.session()) as session:
-                elems = elems_with_opaque(self.get_data(session))
+                elems = self.strip_listing_secrets(elems_with_opaque(self.get_data(session)))
                 self.response.payload[:] = elems
 
             if attrs.response_hook:
@@ -379,15 +372,14 @@ class CreateEditMeta(AdminServiceMeta):
         cls.output = io['output']
         cls._io_output_required = io['output_required']
         cls.handle = CreateEditMeta.handle(attrs)
+        cls.changes_config = True
         super(CreateEditMeta, cls).__init__(cls)
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             input = self.request.input
-            input.cluster_id = input.get('cluster_id') or self.server.cluster_id
             input.update(attrs.initial_input)
             verb = 'edit' if attrs.is_edit else 'create'
             old_name = None
@@ -410,7 +402,6 @@ class CreateEditMeta(AdminServiceMeta):
                         # because certain models don't have the .name attribute.
 
                         existing_one = session.query(attrs.model).\
-                            filter(Cluster.id==input.cluster_id).\
                             filter(attrs.model.name==input.name)
 
                         if attrs.is_edit:
@@ -423,20 +414,20 @@ class CreateEditMeta(AdminServiceMeta):
                                 if attrs.skip_if_exists:
                                     pass # Ignore it explicitly
                                 else:
-                                    raise BadRequest(self.cid, '{} `{}` already exists in this cluster'.format(
+                                    raise BadRequest(self.cid, '{} `{}` already exists'.format(
                                         attrs.label[0].upper() + attrs.label[1:], input.name))
                             else:
                                 if attrs.skip_if_missing:
                                     pass # Ignore it explicitly
                                 else:
-                                    raise BadRequest(self.cid, 'No such {} `{}` in this cluster'.format(
+                                    raise BadRequest(self.cid, 'No such {} `{}`'.format(
                                         attrs.label[0].upper() + attrs.label[1:], input.name))
 
                     if attrs.is_edit:
                         instance = session.query(attrs.model).filter_by(id=input.id).one()
                         old_name = instance.name
                     else:
-                        instance = self._new_zato_instance_with_cluster(attrs.model)
+                        instance = attrs.model()
 
                     # Update the instance with data received on input, however,
                     # note that this may overwrite some of existing attributes
@@ -515,17 +506,16 @@ class DeleteMeta(AdminServiceMeta):
             input_required=[],
             input_optional=[IntIO('id'), 'name', 'should_raise_if_missing'],
             output_required=[],
-            skip_input_required=True,
         )
         cls.input = io['input']
         cls.output = io['output']
         cls.handle = DeleteMeta.handle(attrs)
+        cls.changes_config = True
         super(DeleteMeta, cls).__init__(cls)
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             input = self.request.input
 
@@ -609,7 +599,7 @@ class DeleteMeta(AdminServiceMeta):
 class PingMeta(AdminServiceMeta):
     def __init__(cls, name, bases, attrs):
         attrs = update_attrs(cls, name, attrs)
-        io = PingMeta.get_io(attrs=attrs, name=name, input_required=['id'], output_optional=['info', 'id'])
+        io = PingMeta.get_io(attrs=attrs, name=name, input_required=[IntIO('id')], output_optional=['info', 'id'])
         cls.input = io['input']
         cls.output = io['output']
         cls.handle = PingMeta.handle(attrs)
@@ -617,8 +607,7 @@ class PingMeta(AdminServiceMeta):
 
     @staticmethod
     def handle(attrs):
-        def handle_impl(self):
-            # type: (Service)
+        def handle_impl(self:'Service'):
 
             with closing(self.odb.session()) as session:
                 config = session.query(attrs.model).\

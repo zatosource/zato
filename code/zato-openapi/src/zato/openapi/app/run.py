@@ -6,79 +6,78 @@ Copyright (C) 2025, Zato Source s.r.o. https://zato.io
 This file is a proprietary product, not an open-source one.
 """
 
+# Zato
+from zato.common.util.gevent_patch import patch_process
+
+# The patches are applied before Django, requests, redis or SQLAlchemy are imported.
+patch_process()
+
 # stdlib
-import logging
-import os
-import sys
+import logging # noqa: E402
+import os # noqa: E402
+from argparse import ArgumentParser # noqa: E402
+from importlib import import_module # noqa: E402
 
-# gunicorn
-import gunicorn.app.base
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-
-# Logger for this module
-logger = logging.getLogger(__name__)
+# Zato
+from zato.common.util.env import populate_environment_from_file # noqa: E402
+from zato.common.webapp.server import serve_wsgi # noqa: E402
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class OpenAPIServer(gunicorn.app.base.BaseApplication):
-    """ Custom Gunicorn application for serving OpenAPI spec with Swagger UI.
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The portal binds on this address unless the environment overrides it
+Env_Host = 'Zato_API_Portal_Host'
+Env_Port = 'Zato_API_Portal_Port'
+
+Default_Host = '0.0.0.0'
+Default_Port = '8088'
+
+# The name the startup line reports
+_app_name = 'the API portal'
+
+# The value of the Server header of responses that do not set one, the same as the default of the Zato server
+_server_software = 'Apache'
+
+# The module that configures Django and builds the WSGI application
+_wsgi_module = 'zato.openapi.app.wsgi'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def main() -> 'None':
+    """ The entry point - serves the portal.
     """
-    def __init__(self, app, options=None):
-        self.options = options or {}
-        self.application = app
-        super().__init__()
+    parser = ArgumentParser(description='Zato API portal')
+    _ = parser.add_argument('--env-file', default='', help='Path to a file with environment variables to use')
+    args = parser.parse_args()
 
-    def load_config(self):
-        for key, value in self.options.items():
-            if key in self.cfg.settings and value is not None: # type: ignore
-                self.cfg.set(key.lower(), value) # type: ignore
+    # The portal's modules read their environment variables when they are imported,
+    # so the variables from the file are in place before the WSGI module is loaded ..
+    _ = populate_environment_from_file(args.env_file)
 
-    def load(self):
-        return self.application
+    # .. the WSGI module configures Django and generates the keys of the process, which serves all requests with them ..
+    wsgi = import_module(_wsgi_module)
 
-# ################################################################################################################################
-# ################################################################################################################################
+    # .. the address comes from the environment if it is set there ..
+    if host := os.environ.get(Env_Host):
+        pass
+    else:
+        host = Default_Host
 
-def main():
-    """ Main entry point for the OpenAPI server.
-    """
-    # Set up Django settings module
-    _ = os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'zato.openapi.app.settings')
+    if port := os.environ.get(Env_Port):
+        pass
+    else:
+        port = Default_Port
 
-    # Add the parent directory to sys.path so Django can find the settings
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    port = int(port)
 
-    # Import Django WSGI application
-    from zato.openapi.app.wsgi import application
-
-    # Check if OpenAPI spec exists
-    openapi_path = os.environ.get('Zato_OpenAPI_Path', '/tmp/openapi.yaml')
-    if not os.path.exists(openapi_path):
-        logger.warning('OpenAPI specification file not found at %s', openapi_path)
-        logger.info('Please run "make openapi /path/to/services" first')
-
-    # Set up Gunicorn options
-    options = {
-        'bind': '0.0.0.0:8088',
-        'workers': 3,
-        'accesslog': '-',  # Log to stdout
-        'errorlog': '-',   # Log to stderr
-        'loglevel': 'info',
-    }
-
-    # Start the server
-    logger.info('Starting OpenAPI server on %s', options['bind'])
-    logger.info('Serving OpenAPI spec from %s', openapi_path)
-    OpenAPIServer(application, options).run()
+    # .. and the server takes over from here.
+    serve_wsgi(wsgi.application, app_name=_app_name, host=host, port=port, server_software=_server_software)
 
 # ################################################################################################################################
 # ################################################################################################################################

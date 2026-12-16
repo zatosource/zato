@@ -1,0 +1,182 @@
+{% extends "zato/index.html" %}
+
+{% block html_title %}MCP gateways{% endblock %}
+
+{% block "extra_css" %}
+    <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+
+    {% comment %} The Size caps column edits each row in the wizard's own popover {% endcomment %}
+    <link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+
+    {% comment %} The Services and Security columns edit in panels holding the
+    wizard's own badge pickers {% endcomment %}
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
+{% endblock %}
+
+{% block "extra_js" %}
+
+    {% comment %} jQuery {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/mode-javascript.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+
+    {% comment %} What the Size caps column's popover is built from - the wizard kit's
+    popover engine, the chrome it wears and the descriptor both pages open {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-descriptions.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-size-caps.js"></script>
+
+    {% comment %} What the Services and Security panels are built from - the wizard
+    kit's panels plus the badge pickers and their loaders the wizard shares {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/badge-picker.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-controls.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}">
+    $.fn.zato.data_table.get_columns = function() {
+        return [
+            '_numbering',
+            '_selection',
+            'name',
+            '_is_active',
+            'url_path',
+            '_agent_filters',
+            '_size_cap',
+            '_services',
+            '_security',
+            '_audit_log',
+            '_export',
+            '_edit',
+            '_delete',
+                'id',
+                'is_active',
+                'allow_agent_filters'
+        ]
+    }
+    </script>
+
+{% endblock %}
+
+{% block "content" %}
+
+    <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
+
+        <div id="markup">
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="AI" %}MCP gateways</h2>
+
+{% with has_generic="1" generic_type="gateway-mcp" %}
+    {% include "zato/search-form.html" with page_prompt="Show gateways" %}
+{% endwith %}
+
+        <div class='page_prompt' style="clear:left">
+            <a href="{% url "gateway-mcp-wizard-create" %}">Create a new MCP gateway</a>
+        </div>
+
+            <table class="zato-table" id="data-table">
+                <thead>
+                    <tr class='ignore'>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th><a href="#">Name</a></th>
+                        <th style="text-align:center"><a href="#">Active</a></th>
+                        <th><a href="#">URL path</a></th>
+                        <th style="text-align:center"><a href="#">Agent filters</a></th>
+                        <th><a href="#">Size caps</a></th>
+                        <th style="text-align:center"><a href="#">Services</a></th>
+                        <th style="text-align:center"><a href="#">Security</a></th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                </thead>
+
+                <tbody>
+                {% if items %}
+                {% for item in items %}
+                    {# What the row's size caps popover opens on #}
+                    <tr id='tr_{{ item.id }}' data-max-response-size="{{ item.max_response_size }}"
+                        data-min-size-threshold="{{ item.min_size_threshold }}"
+                        data-characters-per-token="{{ item.characters_per_token }}"
+                        data-size-cap-mode="{{ item.size_cap_mode }}">
+                        <td class='numbering'>&nbsp;</td>
+                        <td class="impexp"><input type="checkbox" /></td>
+                        {# Both lines are edited in a small form opened right above them #}
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.gateway.mcp.edit_name('{{ item.id }}', this)">{{ item.name }}</a></td>
+                        {# Both flags are turned over where they are read #}
+                        <td class="text-center"><a href="javascript:void(0)" onclick="$.fn.zato.gateway.mcp.toggle_active('{{ item.id }}', this)">{{ item.is_active|yesno:'Yes,No' }}</a></td>
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.gateway.mcp.edit_url_path('{{ item.id }}', this)">{{ item.url_path }}</a></td>
+                        <td class="text-center"><a href="javascript:void(0)" onclick="$.fn.zato.gateway.mcp.toggle_agent_filters('{{ item.id }}', this)">{{ item.allow_agent_filters|yesno:'Yes,No' }}</a></td>
+                        {# What the gateway caps responses at, the line opening the very editor the wizard uses #}
+                        <td><a href="javascript:void(0)" class="zato-table-note" data-id="{{ item.id }}"
+                            onclick="$.fn.zato.gateway.mcp.size_caps.open(this)">{{ item.size_cap_label }}</a></td>
+                        {# Each count opens a panel with the wizard's own badge picker for the row #}
+                        <td class="text-center"><a href="javascript:void(0)" id="mcp-services-cell-{{ item.id }}" data-id="{{ item.id }}"
+                            onclick="$.fn.zato.gateway.mcp.pickers.open_services(this)">{{ item.services|length }}</a></td>
+                        <td class="text-center"><a href="javascript:void(0)" id="mcp-security-cell-{{ item.id }}" data-id="{{ item.id }}"
+                            onclick="$.fn.zato.gateway.mcp.pickers.open_security(this)">{{ item.security_member_count }}</a></td>
+                        <td><a href="/zato/audit-log/?source=mcp&amp;object_name={{ item.name|urlencode }}">Audit log</a></td>
+                        <td><a href="{% url "gateway-mcp-export" item.id %}">Export</a></td>
+                        <td><a href="{% url "gateway-mcp-wizard-edit" item.id %}">Edit</a></td>
+                        <td><a href="javascript:$.fn.zato.gateway.mcp.delete_('{{ item.id }}')">Delete</a></td>
+                        <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
+                        {# What the two flags stand at #}
+                        <td class='ignore'>{{ item.is_active }}</td>
+                        <td class='ignore'>{{ item.allow_agent_filters }}</td>
+                    </tr>
+                {% endfor %}
+                {% else %}
+                    <tr class='ignore'>
+                        <td colspan='16'>No results</td>
+                    </tr>
+                {% endif %}
+
+                </tbody>
+            </table>
+
+{% comment %}
+The size caps of whichever row is being edited. The popover reads and writes fields
+rather than rows, the same as it does on the wizard's own form, so one set of them
+serves the whole table - the row clicked fills them in before the popover opens.
+{% endcomment %}
+<div id="mcp-row-fields" hidden>
+    {{ row_form.max_response_size }}
+    {{ row_form.min_size_threshold }}
+    {{ row_form.characters_per_token }}
+    {{ row_form.size_cap_mode }}
+</div>
+
+{% include "zato/paginate/action-panel.html" %}
+        </div>
+
+
+
+{% endblock %}

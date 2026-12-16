@@ -25,10 +25,8 @@ def update_globals(config, base_dir='.', needs_crypto=True):
 
     globals()['DATABASES'] = {'default': {}}
 
-    for name in 'zato_secret_key', 'well_known_data', 'DATABASE_PASSWORD', 'SECRET_KEY', 'ADMIN_INVOKE_PASSWORD':
+    for name in 'zato_secret_key', 'well_known_data', 'SECRET_KEY', 'ADMIN_INVOKE_PASSWORD':
         config[name] = config[name].encode('utf8')
-
-    is_sqlite = config['db_type'] == 'sqlite'
 
     # If secret key is not given directly in the config file, we will expect to find it
     # on command line.
@@ -40,36 +38,11 @@ def update_globals(config, base_dir='.', needs_crypto=True):
         config['zato_secret_key'], config['well_known_data'], stdin_data=read_stdin_data())
 
     for k, v in config.items():
-        if k.startswith('DATABASE_'):
-            default = globals()['DATABASES']['default']
-            k = k.replace('DATABASE_', '', 1)
-
-            if not is_sqlite:
-                if k == 'PASSWORD':
-                    v = cm.decrypt(v)
-
-                if k == 'OPTIONS':
-                    continue
-
-            v = str(v) if k != 'OPTIONS' else v
-            default[k] = v
-
-        else:
-            if k == 'ADMIN_INVOKE_PASSWORD' and needs_crypto:
-                v = cm.decrypt(v)
-            elif k == 'log_config':
-                v = os.path.join(base_dir, v)
-            globals()[k] = v
-
-# ################################################################################################################################
-
-django_sqlalchemy_engine = {
-    'postgresql': 'postgresql_psycopg2',
-    'mysql':'mysql',
-    'oracle':'oracle',
-    'sqlite':'sqlite3',
-    'dummy':'dummy'
-}
+        if k == 'ADMIN_INVOKE_PASSWORD' and needs_crypto:
+            v = cm.decrypt(v)
+        elif k == 'log_config':
+            v = os.path.join(base_dir, v)
+        globals()[k] = v
 
 # ################################################################################################################################
 

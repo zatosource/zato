@@ -5,6 +5,7 @@
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
     <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
@@ -25,6 +26,19 @@
             pointer-events: none;
             animation: zatoFadeIn 0.25s ease-in;
         }
+
+        /* The help badge must not contribute to the width of the narrow first column,
+           so it is taken out of the layout flow and centered vertically in its cell. */
+        .zato-topic-help-cell {
+            position: relative;
+        }
+
+        .zato-topic-help-cell .how-it-works-badge {
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+        }
     </style>
 {% endblock %}
 
@@ -37,6 +51,7 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
@@ -63,6 +78,7 @@
             '_edit',
             '_delete',
             '_publish',
+            '_audit_log',
             'id',
 
             'is_active',
@@ -70,6 +86,7 @@
             'publisher_count',
 
             'subscriber_count',
+            'is_audit_log_active',
         ]
     }
     </script>
@@ -77,16 +94,12 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-<h2 class="zato">Pub/sub topics</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge="Pub/sub" %}Topics</h2>
 
 {% include "zato/search-form.html" with page_prompt="Search"%}
 
@@ -110,11 +123,13 @@
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
+                        <th>&nbsp;</th>
 
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
+                        <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                     </tr>
                 </thead>
@@ -131,10 +146,11 @@
                         <td class='ignore' style="text-align:center">{{ item.publisher_count }}</td>
                         <td class='ignore' style="text-align:center">{{ item.subscriber_count }}</td>
 
-                        <!-- <td><a href="/zato/pubsub/topic/{{ item.name }}/?cluster={{ cluster_id|default:'1' }}">View</a></td> -->
+                        <!-- <td><a href="/zato/pubsub/topic/{{ item.name }}/">View</a></td> -->
                         <td><a href="javascript:$.fn.zato.pubsub.topic.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.pubsub.topic.delete_('{{ item.id }}')">Delete</a></td>
                         <td><a href="javascript:$.fn.zato.pubsub.topic.publishMessage('{{ item.id }}')">Publish a message</a></td>
+                        <td><a href="/zato/audit-log/?source=pubsub&amp;object_name={{ item.name|urlencode }}">Audit log</a></td>
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
 
                         <td class='ignore'>{{ item.is_active }}</td>
@@ -142,6 +158,7 @@
                         <td class='ignore'>{{ item.publisher_count }}</td>
 
                         <td class='ignore'>{{ item.subscriber_count }}</td>
+                        <td class='ignore'>{{ item.is_audit_log_active }}</td>
                     </tr>
                 {% endfor %}
                 {% else %}
@@ -165,19 +182,30 @@
                             <td>{{ create_form.name }}</td>
                         </tr>
                         <tr>
+                            <td></td>
+                            <td>
+                                <label for="id_is_audit_log_active">
+                                    Audit log
+                                    {{ create_form.is_audit_log_active }}
+                                </label>
+                            </td>
+                        </tr>
+                        <tr>
                             <td style="vertical-align:middle"><label for="id_description">Description</label></td>
                             <td>{{ create_form.description }} </td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
+                            <td class="zato-topic-help-cell" style="text-align:left;vertical-align:middle">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                            </td>
+                            <td style="text-align:right">
                                 <input type="submit" value="OK" />
                                 <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
                             </td>
                         </tr>
                     </table>
                     <input type="hidden" name="is_active" value="on" />
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -191,26 +219,38 @@
                             <td>{{ edit_form.name }}</td>
                         </tr>
                         <tr>
+                            <td></td>
+                            <td>
+                                <label for="id_edit-is_active">
+                                    Active
+                                    {{ edit_form.is_active }}
+                                </label>
+                                <label for="id_edit-is_audit_log_active">
+                                    Audit log
+                                    {{ edit_form.is_audit_log_active }}
+                                </label>
+                            </td>
+                        </tr>
+                        <tr>
                             <td style="vertical-align:middle"><label for="id_edit-description">Description</label></td>
                             <td>{{ edit_form.description }} </td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
+                            <td class="zato-topic-help-cell" style="text-align:left;vertical-align:middle">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                            </td>
+                            <td style="text-align:right">
                                 <input type="submit" value="OK" />
                                 <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" name="edit-is_active" value="on" />
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
         </div>
 
-    {% endif %} {% comment %}cluster_id{% endcomment %}
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

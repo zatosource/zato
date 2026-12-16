@@ -6,6 +6,7 @@
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/pubsub/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 
     <style type="text/css">
         :root {
@@ -375,6 +376,7 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
 
     {% comment %} Security Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
@@ -407,16 +409,12 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-<h2 class="zato">Pub/sub permissions</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge="Pub/sub" %}Permissions</h2>
 
 {% include "zato/search-form.html" with page_prompt="Search"%}
 
@@ -453,7 +451,7 @@
 
                         <td class='numbering'>&nbsp;</td>
                         <td class="impexp"><input type="checkbox" /></td>
-                        <td><a href="{% url 'security-basic-auth' %}?cluster={{ cluster_id }}&query={{ item.name|urlencode }}">{{ item.name }}</a></td>
+                        <td><a href="{% url 'security-basic-auth' %}?query={{ item.name|urlencode }}">{{ item.name }}</a></td>
 
                         <td>
                             <div class="pattern-display" data-patterns="{{ item.pattern|escapejs }}">
@@ -498,7 +496,7 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "pubsub-permission-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
                             <td style="vertical-align:middle"><label for="id_sec_base_id">Security definition</label></td>
                             <td><div class="security-definition-container">{{ create_form.sec_base_id }}</div></td>
@@ -508,11 +506,11 @@
                             <td>{{ create_form.access_type }}</td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:baseline">Patterns</td>
+                            <td style="vertical-align:baseline"><label for="id_pattern_type_0">Patterns</label></td>
                             <td>
                                 <div id="create-patterns-container">
                                     <div class="pattern-row">
-                                        <select name="pattern_type_0" class="pattern-type-select">
+                                        <select id="id_pattern_type_0" name="pattern_type_0" class="pattern-type-select">
                                             <option value="pub">Publish</option>
                                             <option value="sub">Subscribe</option>
                                         </select>
@@ -525,13 +523,15 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -540,9 +540,9 @@
             <div class="bd">
                 <form novalidate action="{% url "pubsub-permission-edit" %}" method="post" id="edit-form">
                     {{ edit_form.id }}
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:20%"><label for="id_edit-sec_base_id">Security definition</label></td>
+                            <td style="vertical-align:middle"><label for="id_edit-sec_base_id">Security definition</label></td>
                             <td><div class="security-definition-container">{{ edit_form.sec_base_id }}</div></td>
                         </tr>
                         <tr>
@@ -550,11 +550,11 @@
                             <td>{{ edit_form.access_type }}</td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:baseline">Patterns</td>
+                            <td style="vertical-align:baseline"><label for="id_edit-pattern_type_0">Patterns</label></td>
                             <td>
                                 <div id="edit-patterns-container">
                                     <div class="pattern-row">
-                                        <select name="pattern_type_0" class="pattern-type-select">
+                                        <select id="id_edit-pattern_type_0" name="pattern_type_0" class="pattern-type-select">
                                             <option value="pub">Publish</option>
                                             <option value="sub">Subscribe</option>
                                         </select>
@@ -567,17 +567,17 @@
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
 
-    {% endif %}
-{% endif %}
 {% endblock %}

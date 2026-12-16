@@ -23,11 +23,11 @@ class ConfluenceClient(AtlassianConfluenceClient):
     def __init__(
         self,
         *,
-        zato_api_version, # type: str
-        zato_address, # type: str
-        zato_username, # type: str
-        zato_token, # type: str
-        zato_is_cloud, # type: bool
+        zato_api_version:'str',
+        zato_address:'str',
+        zato_username:'str',
+        zato_token:'str',
+        zato_is_cloud:'bool',
     ) -> 'None':
 
         # We need to make sure that the API version is a string

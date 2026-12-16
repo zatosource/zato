@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from io import UnsupportedOperation
 from json import dumps
 import select
 import sys
@@ -45,12 +46,16 @@ def get_zato_sh_command(command_name:'str'=CommandName.Default) -> 'RunningComma
 
     try:
         command = getattr(sh, command_name) # type: ignore
+
+        # Under sh 2.x, commands return plain strings by default, whereas we need RunningCommand objects.
+        command = command.bake(_return_cmd=True)
         return command
     except CommandNotFound:
 
         # In case we were using the default name, let's try again with a fallback one ..
         if command_name == CommandName.Default:
             command = getattr(sh, CommandName.PackageFullPath)
+            command = command.bake(_return_cmd=True)
             return command
 
         # .. otherwise, re-raise the exception as we are not sure what to do otherwise.
@@ -67,6 +72,13 @@ def read_stdin_data(strip=True):
 
     # This function is not support under Windows
     if sys.platform.startswith('win32'):
+        return ''
+
+    # Under pytest's default capture, sys.stdin is replaced with a pseudofile that has
+    # no file descriptor, in which case there is no actual stdin to read from at all.
+    try:
+        _ = sys.stdin.fileno()
+    except UnsupportedOperation:
         return ''
 
     # Note that we check only sys.stdin for read and that there is no timeout,
@@ -88,10 +100,10 @@ class CommandLineInvoker:
 
     def __init__(
         self,
-        expected_stdout=b'',  # type: bytes
-        check_stdout=True,    # type: bool
-        check_exit_code=True, # type: bool
-        server_location=''    # type: str
+        expected_stdout:'bytes' = b'',
+        check_stdout:'bool' = True,
+        check_exit_code:'bool' = True,
+        server_location:'str' = ''
         ) -> 'None':
 
         # Imported here to rule out circular references

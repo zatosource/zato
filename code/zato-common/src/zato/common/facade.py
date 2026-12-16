@@ -11,13 +11,15 @@ from logging import getLogger
 
 # Zato
 from zato.common.api import PubSub
+from zato.common.broker_message import Server as BrokerMessageServer
+from zato_common_core.zato_common_core import SubscriptionList
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.pubsub.redis_backend import PublishResult
-    from zato.common.typing_ import any_, anydict, anydictnone, anylist, strnone
+    from zato.common.pubsub.sql.backend import PublishResult
+    from zato.common.typing_ import any_, anydict, anydictnone, anylist
     from zato.server.base.parallel import ParallelServer
 
 # ################################################################################################################################
@@ -43,6 +45,34 @@ def _service_name_to_topic(service_name:'str') -> 'str':
     return out
 
 # ################################################################################################################################
+
+def add_service_topic(server:'ParallelServer', service_name:'str') -> 'None':
+    """ Adds the push subscription of a service's topic to this process, whose delivery starts
+    if this worker owns its sub key. The caller must have acquired the service topic lock.
+    """
+    # Build the subscription key and the topic name ..
+    sub_key = _service_sub_key_prefix + service_name
+    computed_topic = _service_name_to_topic(service_name)
+
+    # .. register push config so the delivery greenlet picks it up ..
+    sub_config = {
+        'sub_key': sub_key,
+        'topic_name': computed_topic,
+        'push_type': PubSub.Push_Type.Service,
+        'push_service_name': service_name,
+        'rest_push_endpoint_id': None,
+        'push_batch_size': PubSub.Delivery.Push_Batch_Size_Default,
+    }
+
+    server.config_manager._push_subs[sub_key] = [sub_config]
+
+    # .. start a delivery greenlet for this sub_key ..
+    server.pubsub_push_delivery.start_sub_key(sub_key)
+
+    # .. and mark as set up.
+    server.config_manager._service_topic_cache.add(service_name)
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 class SecurityFacade:
@@ -51,7 +81,7 @@ class SecurityFacade:
         self.server = server
 
     def get_bearer_token_by_name(self, key:'str') -> 'anydict':
-        item:'anydictnone' = self.server.config_manager.request_dispatcher.url_data.oauth_config.get(key)
+        item:'anydictnone' = self.server.url_data.oauth_config.get(key)
         if item:
             out = item['config']
             return out
@@ -60,7 +90,7 @@ class SecurityFacade:
 
     def get_bearer_token_by_id(self, id:'int') -> 'anydict':
 
-        for value in self.server.config_manager.request_dispatcher.url_data.oauth_config.values():
+        for value in self.server.url_data.oauth_config.values():
             if value['config']['id'] == id:
                 out = value['config']
                 return out
@@ -91,15 +121,17 @@ class PubSubFacade:
         if is_service:
             topic_name = self._ensure_service_topic(topic_name)
 
-        # .. remap 'cid' to 'correl_id' for the Redis backend ..
+        # .. the CID stays in kwargs so the audit log can cross-reference this publication,
+        # .. and it also serves as the correlation ID unless the caller gave one explicitly ..
         if 'cid' in kwargs:
-            kwargs['correl_id'] = kwargs.pop('cid')
+            if 'correl_id' not in kwargs:
+                kwargs['correl_id'] = kwargs['cid']
 
         # .. always set the publisher to the calling service name ..
         kwargs['publisher'] = self.service_name
 
         # .. now, publish the message to the topic.
-        out = self.server.pubsub_redis.publish(topic_name, data, **kwargs)
+        out = self.server.pubsub_backend.publish(topic_name, data, **kwargs)
 
         return out
 
@@ -119,28 +151,18 @@ class PubSubFacade:
                 # .. build the subscription key ..
                 sub_key = _service_sub_key_prefix + service_name
 
-                # .. create the topic stream and consumer group in Redis ..
-                self.server.pubsub_redis.subscribe(sub_key, computed_topic)
+                # .. create the subscription in the pub/sub database ..
+                self.server.pubsub_backend.subscribe(sub_key, computed_topic)
 
-                # .. register push config so the delivery greenlet picks it up ..
-                sub_config = {
-                    'sub_key': sub_key,
-                    'topic_name': computed_topic,
-                    'push_type': PubSub.Push_Type.Service,
-                    'push_service_name': service_name,
-                    'rest_push_endpoint_id': None,
-                }
+                # .. add it to this process ..
+                add_service_topic(self.server, service_name)
 
-                if sub_key not in self.server.config_manager._push_subs:
-                    self.server.config_manager._push_subs[sub_key] = []
-
-                self.server.config_manager._push_subs[sub_key].append(sub_config)
-
-                # .. start a delivery greenlet for this sub_key ..
-                self.server.pubsub_push_delivery.start_sub_key(sub_key)
-
-                # .. mark as set up ..
-                self.server.config_manager._service_topic_cache.add(service_name)
+                # .. the worker delivers the messages, and each process of the server
+                # .. adds the subscription as well ..
+                self.server.config_dispatcher.relay_only({
+                    'action': BrokerMessageServer.Service_Topic_Created.value,
+                    'service_name': service_name,
+                })
 
                 # .. and log it.
                 logger.info('Auto-created service topic `%s` for service `%s`', computed_topic, service_name)
@@ -156,18 +178,23 @@ class PubSubFacade:
         max_len:'int'=_default_max_len,
     ) -> 'anylist':
 
-        out = self.server.pubsub_redis.fetch_messages(sub_key, max_messages=max_messages, max_len=max_len)
+        out = self.server.pubsub_backend.fetch_messages(sub_key, max_messages=max_messages, max_len=max_len)
         return out
 
 # ################################################################################################################################
 
     def subscribe(self, topic_name:'str', sub_key:'str') -> 'None':
-        self.server.pubsub_redis.subscribe(sub_key, topic_name)
+        """ Subscribes an ad hoc subscriber to a topic. A sub key in the governed format is refused.
+        """
+        if SubscriptionList.is_governed(sub_key):
+            raise Exception(f'Sub key `{sub_key}` is reserved for subscriptions of the configuration database')
+
+        self.server.pubsub_backend.subscribe(sub_key, topic_name)
 
 # ################################################################################################################################
 
     def unsubscribe(self, topic_name:'str', sub_key:'str') -> 'None':
-        self.server.pubsub_redis.unsubscribe(sub_key, topic_name)
+        self.server.pubsub_backend.unsubscribe(sub_key, topic_name)
 
 # ################################################################################################################################
 # ################################################################################################################################

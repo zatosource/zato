@@ -4,7 +4,6 @@ $.fn.zato.scheduler.dashboard = {};
 
 // Dashboard configuration. Each key can be overridden by per-page dashboards.
 $.fn.zato.scheduler.dashboard.config = {
-    cluster_id: '1',
     base_url: '/zato/scheduler/dashboard/',
     default_time_range: 0,
     error_message: 'Error executing job',
@@ -52,63 +51,15 @@ $.fn.zato.scheduler.dashboard.theme = {
 // Outcome color map - tinted badge palette (uses theme accent for OK)
 // ////////////////////////////////////////////////////////////////////////////
 
-$.fn.zato.scheduler.dashboard.outcome_colors = {
-    'ok': '#2a7fbf',
-    'running': '#888',
-    'error': '#e0226e',
-    'timeout': '#b35e00',
-    'skipped_already_in_flight': '#7b5ea7'
-};
+$.fn.zato.scheduler.dashboard.outcome_colors = $.fn.zato.dashboard_kit.palette.outcome.colors;
+$.fn.zato.scheduler.dashboard.outcome_backgrounds = $.fn.zato.dashboard_kit.palette.outcome.backgrounds;
+$.fn.zato.scheduler.dashboard.outcome_bar_colors = $.fn.zato.dashboard_kit.palette.outcome.bar_colors;
+$.fn.zato.scheduler.dashboard.outcome_bar_tints = $.fn.zato.dashboard_kit.palette.outcome.bar_tints;
+$.fn.zato.scheduler.dashboard.outcome_labels = $.fn.zato.dashboard_kit.palette.outcome.labels;
+$.fn.zato.scheduler.dashboard.outcome_short_labels = $.fn.zato.dashboard_kit.palette.outcome.short_labels;
+$.fn.zato.scheduler.dashboard.outcome_tooltips = $.fn.zato.dashboard_kit.palette.outcome.tooltips;
 
-$.fn.zato.scheduler.dashboard.outcome_backgrounds = {
-    'ok': 'rgba(42, 127, 191, 0.12)',
-    'running': 'rgba(136, 136, 136, 0.12)',
-    'error': 'rgba(224, 34, 110, 0.12)',
-    'timeout': 'rgba(179, 94, 0, 0.12)',
-    'skipped_already_in_flight': 'rgba(123, 94, 167, 0.12)'
-};
-
-$.fn.zato.scheduler.dashboard.outcome_bar_colors = {
-    'ok': '#3a9ad9',
-    'running': '#aaa',
-    'error': '#c0392b',
-    'timeout': '#b45309',
-    'skipped_already_in_flight': '#6b4d94'
-};
-
-$.fn.zato.scheduler.dashboard.outcome_bar_tints = {
-    'ok': '#d1e8f8',
-    'running': '#e0e0e0',
-    'error': '#f5d5d2',
-    'timeout': '#fde8cd',
-    'skipped_already_in_flight': '#ddd0ef'
-};
-
-$.fn.zato.scheduler.dashboard.outcome_labels = {
-    'ok': 'OK',
-    'running': 'Running',
-    'error': 'Error',
-    'timeout': 'Timeout',
-    'skipped_already_in_flight': 'Skipped (already in flight)'
-};
-
-$.fn.zato.scheduler.dashboard.outcome_short_labels = {
-    'skipped_already_in_flight': 'Skipped'
-};
-
-$.fn.zato.scheduler.dashboard.outcome_tooltips = {
-    'skipped_already_in_flight': 'Skipped because run #{ctx} was already in flight'
-};
-
-
-$.fn.zato.scheduler.dashboard.outcome_palette = {
-    colors: $.fn.zato.scheduler.dashboard.outcome_colors,
-    backgrounds: $.fn.zato.scheduler.dashboard.outcome_backgrounds,
-    bar_colors: $.fn.zato.scheduler.dashboard.outcome_bar_colors,
-    labels: $.fn.zato.scheduler.dashboard.outcome_labels,
-    short_labels: $.fn.zato.scheduler.dashboard.outcome_short_labels,
-    tooltips: $.fn.zato.scheduler.dashboard.outcome_tooltips
-};
+$.fn.zato.scheduler.dashboard.outcome_palette = $.fn.zato.dashboard_kit.palette.outcome_palette;
 
 // ////////////////////////////////////////////////////////////////////////////
 // Kit aliases - keep short references for code that used the old local names
@@ -311,7 +262,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
         };
     };
 
-    // Thin aliases so job_detail.js (and any future callers that used
+    // Thin aliases so job-detail.js (and any future callers that used
     // the old scheduler-level API) keep working without changes.
     dash.format_duration = kit.format_duration_ms;
     dash.relative_time_future = kit.relative_time_future;
@@ -615,7 +566,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
         var container = $('#dashboard-bar-chart');
 
         if (!chart_data || !chart_data.buckets || chart_data.buckets.length === 0) {
-            container.html('<div class="dashboard-no-data">No run history yet</div>');
+            container.html('<div class="dashboard-no-data">No results</div>');
             $('#dashboard-chart-legend').empty();
             $('#dashboard-data-count').text('');
             return;
@@ -629,7 +580,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
         var padding_top = 12;
         var padding_right = 8;
 
-        var outcome_keys = ['ok', 'error', 'timeout', 'skipped_already_in_flight'];
+        var outcome_keys = ['ok', 'error', 'timeout', 'skipped_already_in_flight', 'skipped_already_run', 'skipped_not_active'];
         var bar_colors = dash.outcome_bar_colors;
         var labels = dash.outcome_labels;
         var hidden_outcomes = dash._get_hidden_outcomes();
@@ -647,12 +598,15 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
                 var sb_month = sb_date.getMonth();
                 if (!_monthly[sb_month]) {
                     _monthly[sb_month] = {ok: 0, error: 0, timeout: 0, skipped_already_in_flight: 0,
+                        skipped_already_run: 0, skipped_not_active: 0,
                         start: new Date(server_buckets[sb_idx].start_iso).getTime(), end: 0};
                 }
                 _monthly[sb_month].ok += server_buckets[sb_idx].ok;
                 _monthly[sb_month].error += server_buckets[sb_idx].error;
                 _monthly[sb_month].timeout += server_buckets[sb_idx].timeout;
                 _monthly[sb_month].skipped_already_in_flight += server_buckets[sb_idx].skipped_already_in_flight;
+                _monthly[sb_month].skipped_already_run += server_buckets[sb_idx].skipped_already_run;
+                _monthly[sb_month].skipped_not_active += server_buckets[sb_idx].skipped_not_active;
                 _monthly[sb_month].end = new Date(server_buckets[sb_idx].end_iso).getTime();
             }
             for (var month_idx = 0; month_idx < 12; month_idx++) {
@@ -664,7 +618,8 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             var display_bucket_count = Math.min(60, Math.max(12, Math.floor(chart_width / 16)));
             var merge_factor = Math.max(1, Math.floor(server_buckets.length / display_bucket_count));
             for (var merge_index = 0; merge_index < server_buckets.length; merge_index += merge_factor) {
-                var merged = {ok: 0, error: 0, timeout: 0, skipped_already_in_flight: 0, start: 0, end: 0};
+                var merged = {ok: 0, error: 0, timeout: 0, skipped_already_in_flight: 0,
+                    skipped_already_run: 0, skipped_not_active: 0, start: 0, end: 0};
                 var merge_end = Math.min(merge_index + merge_factor, server_buckets.length);
                 merged.start = new Date(server_buckets[merge_index].start_iso).getTime();
                 merged.end = new Date(server_buckets[merge_end - 1].end_iso).getTime();
@@ -674,6 +629,8 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
                     merged.error += source.error;
                     merged.timeout += source.timeout;
                     merged.skipped_already_in_flight += source.skipped_already_in_flight;
+                    merged.skipped_already_run += source.skipped_already_run;
+                    merged.skipped_not_active += source.skipped_not_active;
                 }
                 buckets.push(merged);
             }
@@ -704,7 +661,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
         );
 
         if (total_exec_count === 0) {
-            container.html('<div class="dashboard-no-data">No run history yet</div>');
+            container.html('<div class="dashboard-no-data">No results</div>');
             $('#dashboard-chart-legend').empty();
             return;
         }
@@ -1299,8 +1256,6 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             return;
         }
 
-        var cluster_id = dash.config.cluster_id;
-
         kit.set_number($('#dashboard-jobs-count'), jobs.length);
 
         jobs.sort(function(first, second) {
@@ -1314,7 +1269,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             var detail_url = kit.urls.object_detail(job.id, {outcomes: dash.Outcome_All});
 
             var service_name = job.service;
-            var service_cell = service_name ? $.fn.zato.data_table.service_text(service_name, cluster_id) : '';
+            var service_cell = service_name ? $.fn.zato.data_table.service_text(service_name) : '';
 
             var row = '<tr data-href="' + detail_url + '">';
             var status = dash.status_dot(job);
@@ -1367,8 +1322,6 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             return;
         }
 
-        var cluster_id = dash.config.cluster_id;
-
         var job_service = {};
         if (jobs) {
             for (var ji = 0; ji < jobs.length; ji++) {
@@ -1401,7 +1354,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             var run_href = kit.urls.run_detail(entry.job_id, entry.current_run, {outcomes: dash.Outcome_All});
             html += '<td style="font-family:monospace;font-feature-settings:\'tnum\' on;text-align:left"><a href="' + run_href + '">' + run_number + '</a></td>';
             html += '<td style="font-family:monospace;font-feature-settings:\'tnum\' on;color:#6e6e73;white-space:nowrap" title="' + time_tooltip + '">' + time_text + '</td>';
-            var service_cell = $.fn.zato.data_table.service_text(job_service[entry.job_id], cluster_id);
+            var service_cell = $.fn.zato.data_table.service_text(job_service[entry.job_id]);
             html += '<td><a href="' + kit.urls.object_detail(entry.job_id, {outcomes: dash.Outcome_All}) + '">' + entry.job_name + '</a></td>';
             html += '<td>' + service_cell + '</td>';
             html += '<td>' + kit.outcome.badge(entry.outcome, dash.outcome_palette, entry) + '</td>';
@@ -1456,8 +1409,6 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             return;
         }
 
-        var cluster_id = dash.config.cluster_id;
-
         var upcoming = [];
 
         for (var job_index = 0; job_index < jobs.length; job_index++) {
@@ -1502,7 +1453,7 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
             var time_text = kit.relative_time_future(entry.time);
             var time_tooltip = kit.format_local_time(entry.time);
 
-            var service_cell = entry.service ? $.fn.zato.data_table.service_text(entry.service, cluster_id) : '';
+            var service_cell = entry.service ? $.fn.zato.data_table.service_text(entry.service) : '';
 
             var row = '<tr data-ts="' + entry.time + '">';
             row += '<td data-countdown-target="' + entry.time + '" style="font-family:monospace;font-feature-settings:\'tnum\' on;color:#6e6e73;white-space:nowrap" title="' + time_tooltip + '">' + time_text + '</td>';
@@ -1847,7 +1798,6 @@ $.fn.zato.scheduler.dashboard.outcome_palette = {
 
         kit.urls.init({
             base_url: dash.config.base_url,
-            cluster_id: dash.config.cluster_id,
             object_path: 'job/{id}/',
             run_path: 'job/{id}/run/{run_id}/',
             range_minutes: parseInt(new URLSearchParams(window.location.search).get('range'), 10)

@@ -25,25 +25,52 @@ $(document).ready(function() {
         'validate_tls',
     ]);
 
+    // These connections are REST wrappers underneath, stored under a prefixed name,
+    // so the check runs against the outgoing REST table with the name as stored.
     var unique_constraints = [
-        {field: 'name', entity_type: 'generic_connection', attr_name: 'name'}
+        {field: 'name', entity_type: 'outgoing_rest', attr_name: 'name',
+            value_prefix: 'KeysightVision.'}
     ];
-    $.each(unique_constraints, function(i, c) {
-        $.fn.zato.validate_unique('#id_' + c.field, c.entity_type, c.attr_name);
-        $.fn.zato.validate_unique('#id_edit-' + c.field, c.entity_type, c.attr_name);
+    $.each(unique_constraints, function(index, constraint) {
+        $.fn.zato.validate_unique('#id_' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
+        $.fn.zato.validate_unique('#id_edit-' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
     });
 })
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.vendors.keysight.vision.field_descriptions = {
+
+    'id_name': 'A unique name for this connection. Used to identify it in logs and the dashboard.',
+    'id_is_active': 'Whether this connection can be used. Services cannot look up an inactive connection ' +
+        'and pings against it are rejected.',
+    'id_host': 'Address of the Vision node\'s management interface, including the scheme, ' +
+        'e.g. https://vision.example.com.',
+    'id_username': 'Username the connection authenticates with against the Vision node\'s web API.',
+    'id_password': 'Password for the username above. ' +
+        'After the connection is created, change it with the Change password link.',
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.vendors.keysight.vision.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new Keysight Vision Series connection', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.vendors.keysight.vision.field_descriptions
+    });
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.vendors.keysight.vision.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Update the Keysight Vision Series connection', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.vendors.keysight.vision.field_descriptions
+    });
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -92,8 +119,7 @@ $.fn.zato.vendors.keysight.vision.data_table.new_row = function(item, data, incl
 $.fn.zato.vendors.keysight.vision.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Keysight Vision Series connection `{0}` deleted',
-        'Are you sure you want to delete Keysight Vision Series connection `{0}`?',
-        true);
+        'Are you sure you want to delete Keysight Vision Series connection `{0}`?');
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

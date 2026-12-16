@@ -27,7 +27,7 @@ if 0:
 class CreateDefinition(ServerAwareCommand):
     """ Creates a new Basic Auth definition.
     """
-    allow_empty_secrets = True # type: ignore
+    allow_empty_secrets = True
 
     opts = [
         {'name':'--name', 'help':'Name of the definition to create', 'required':False,},
@@ -67,7 +67,7 @@ class CreateDefinition(ServerAwareCommand):
 class ChangePassword(ServerAwareCommand):
     """ Changes a Basic Auth definition's password.
     """
-    allow_empty_secrets = True # type: ignore
+    allow_empty_secrets = True
 
     opts = [
         {'name':'--name', 'help':'Name of the definition to create', 'required':False,},

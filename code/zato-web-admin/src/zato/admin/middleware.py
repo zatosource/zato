@@ -18,14 +18,13 @@ from zato.common.ext.bunch import Bunch
 from django.urls import resolve
 
 # Zato
-from zato.admin.settings import ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD, SASession, settings_db
+from zato.admin.settings import ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD, SASession
 from zato.admin.web.forms import SearchForm
-from zato.admin.web.models import ClusterColorMarker
 from zato.admin.web.util import get_user_profile
 from zato.client import ZatoClient
 from zato.common.const import ServiceConst
+from zato.common.config_db import get_default_env_file_path, refresh_env_from_file
 from zato.common.json_internal import loads
-from zato.common.odb.model import Cluster
 from zato.common.util.api import asbool
 from zato.common.version import get_version
 
@@ -33,7 +32,7 @@ from zato.common.version import get_version
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anydict
+    from zato.common.typing_ import any_, anydict, callable_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -85,21 +84,30 @@ version = get_version()
 # ################################################################################################################################
 
 class HeadersEnrichedException(Exception):
-    headers: 'anydict'
+    headers: 'any_'
+    status_code: 'int'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class Client(ZatoClient):
-    def __init__(self, req, *args, **kwargs):
+    def __init__(self, req:'any_', *args:'any_', **kwargs:'any_') -> 'None':
         self.forwarded_for = req.META.get('HTTP_X_FORWARDED_FOR') or req.META.get('REMOTE_ADDR')
+
+        # The person signed in to the Dashboard, so config audit can record who changed what
+        if req.user.is_authenticated:
+            self.zato_user = req.user.username
+        else:
+            self.zato_user = ''
+
         super(Client, self).__init__(*args, **kwargs)
 
 # ################################################################################################################################
 
-    def invoke(self, *args, **kwargs):
+    def invoke(self, *args:'any_', **kwargs:'any_') -> 'any_':
         headers = kwargs.pop('headers', {})
         headers['X-Zato-Forwarded-For'] = self.forwarded_for
+        headers['X-Zato-User'] = self.zato_user
 
         logger.info('WebAdmin Client.invoke args=%r, kwargs_keys=%r', args, list(kwargs.keys()))
 
@@ -125,6 +133,7 @@ class Client(ZatoClient):
 
                 exc = HeadersEnrichedException(msg)
                 exc.headers = response.inner.headers
+                exc.status_code = response.inner.status_code
                 raise exc
 
             else:
@@ -133,23 +142,24 @@ class Client(ZatoClient):
 
 # ################################################################################################################################
 
-    def invoke_async(self, *args, **kwargs):
+    def invoke_async(self, *args:'any_', **kwargs:'any_') -> 'any_':
         headers = kwargs.pop('headers', {})
         headers['X-Zato-Forwarded-For'] = self.forwarded_for
+        headers['X-Zato-User'] = self.zato_user
         response = super(Client, self).invoke_async(*args, headers=headers, **kwargs)
         return response
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-_Auth_Paths = {'/accounts/login/', '/accounts/login/callback/', '/logout/', '/zato/session-keepalive/'}
+_Auth_Paths = {'/accounts/login/', '/logout/', '/zato/session-keepalive/'}
 
 class ZatoMiddleware:
 
-    def __init__(self, get_response):
+    def __init__(self, get_response:'callable_') -> 'None':
         self.get_response = get_response
 
-    def __call__(self, req):
+    def __call__(self, req:'any_') -> 'any_':
         self.process_request(req)
         try:
             response = self.get_response(req)
@@ -162,16 +172,19 @@ class ZatoMiddleware:
         finally:
             req.zato.odb.close()
 
-    def process_request(self, req):
+    def process_request(self, req:'any_') -> 'None':
 
-        # Makes each Django view have an access to 'zato.odb' and 'zato.setttings_db' attributes
-        # of the request object. The attributes are SQLAlchemy sessions tied databases defined in app's settings.py
+        # A Config DB save may have been made by another process - re-apply the env file
+        # this process reads its audit log database configuration from when it changed.
+        self._refresh_env_file()
+
+        # Makes each Django view have an access to the 'zato.odb' attribute of the request object,
+        # which is an SQLAlchemy session of the configuration database defined in app's settings.py
         req.zato = Bunch()
         req.zato.odb = SASession()
-        req.zato.settings_db = settings_db
         req.zato.args = Bunch() # Arguments read from URL
 
-        # Auth-related paths do not need the cluster query or invoke client
+        # Auth-related paths do not need the invoke client
         if req.path in _Auth_Paths:
             return
 
@@ -181,29 +194,16 @@ class ZatoMiddleware:
         try:
             resolved_kwargs = resolve(req.path).kwargs
             req.zato.id = resolved_kwargs.get('id')
-            req.zato.cluster_id = req.GET.get('cluster') \
-                or req.POST.get('cluster_id') \
-                or resolved_kwargs.get('cluster_id') \
-                or resolved_kwargs.get('cluster') \
-                or 1 # By default, this will be the very first cluster so we can just assume it here as the last option.
 
-            if req.zato.cluster_id:
+            if url := os.environ.get('Zato_Server_Address'):
+                pass
+            else:
+                url = 'http://127.0.0.1:17010'
 
-                # Get the cluster we are running under ..
-                req.zato.cluster = req.zato.odb.query(Cluster).\
-                    filter_by(id=req.zato.cluster_id).\
-                    one()
+            auth = (ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD)
+            req.zato.client = Client(req, url, ServiceConst.API_Invoke_Url_Path, auth, to_bunch=True)
 
-                if url := os.environ.get('Zato_Server_Address'):
-                    pass
-                else:
-                    url = 'http://127.0.0.1:17010'
-
-                auth = (ADMIN_INVOKE_NAME, ADMIN_INVOKE_PASSWORD)
-                req.zato.client = Client(req, url, ServiceConst.API_Invoke_Url_Path, auth, to_bunch=True)
-
-            req.zato.clusters = req.zato.odb.query(Cluster).order_by(Cluster.name).all()
-            req.zato.search_form = SearchForm(req.zato.clusters, req.GET)
+            req.zato.search_form = SearchForm(req.GET)
 
             if not req.user.is_anonymous:
                 needs_logging = not req.get_full_path().endswith(('.js', '.css', '.png'))
@@ -216,7 +216,20 @@ class ZatoMiddleware:
 
 # ################################################################################################################################
 
-    def process_response(self, req, resp):
+    def _refresh_env_file(self):
+
+        # The same well-known location the dashboard's startup loads on its own -
+        # config_dir is a lowercase setting, which Django's settings proxy does not expose,
+        # so it is read from the settings module directly.
+        from zato.admin import settings as admin_settings
+
+        repo_location = os.path.join(admin_settings.config_dir, 'config', 'repo')
+        env_path = get_default_env_file_path(repo_location)
+        _ = refresh_env_from_file(env_path)
+
+# ################################################################################################################################
+
+    def process_response(self, req:'any_', resp:'any_') -> 'any_':
         if getattr(req, 'zato', None):
             req.zato.odb.close()
 
@@ -224,21 +237,23 @@ class ZatoMiddleware:
 
 # ################################################################################################################################
 
-    def process_template_response(self, req, resp):
+    def process_template_response(self, req:'any_', resp:'any_') -> 'any_':
         if resp.context_data:
             resp.context_data['zato_version'] = version
         else:
-            resp.context_data = {'zato_version':version}
+            context_data:'anydict' = {'zato_version':version}
+            resp.context_data = context_data
 
         resp.context_data['security_posture_enabled'] = asbool(os.environ.get('Zato_Security_Posture_Enabled', 'false'))
-
         if req.path not in _Auth_Paths:
-            try:
-                ccm = ClusterColorMarker.objects.get(cluster_id=1, user_profile=req.zato.user_profile)
-            except ClusterColorMarker.DoesNotExist:
-                pass
-            else:
-                resp.context_data['cluster_color'] = ccm.color
+
+            # Anonymous users have no profile and therefore no marker
+            user_profile = req.zato.user_profile
+
+            if user_profile is not None:
+                marker = user_profile.environment_color_markers.first()
+                if marker is not None:
+                    resp.context_data['environment_color'] = marker.color
 
         resp.render()
 

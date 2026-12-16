@@ -142,7 +142,6 @@
 .openapi-overlay-body textarea:focus + #openapi-highlight-layer,
 #openapi-editor-container:focus-within #openapi-highlight-layer {
     border-color: #4a9eff;
-    box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.1);
 }
 
 .openapi-overlay-body textarea::placeholder {

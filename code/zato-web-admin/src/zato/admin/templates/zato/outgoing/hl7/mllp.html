@@ -5,6 +5,10 @@
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -14,10 +18,24 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/mode-hl7.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/invoker.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp.js"></script>
 
     <script nonce="{{ CSP_NONCE }}">
+    {% comment %}
+    Creating and editing happen in the wizard on a page of their own, so the
+    table only contains what it shows, plus the id the delete link works from.
+    {% endcomment %}
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',
@@ -26,29 +44,13 @@
             '_is_active',
             'address',
             'pool_size',
-            '_invoke',
+            '_audit_log',
+            '_usage',
+            '_delivery',
             '_edit',
             '_delete',
+            '_invoke',
             'id',
-            'is_active',
-            'should_log_messages',
-            'logging_level',
-            'max_msg_size',
-            'read_buffer_size',
-            'recv_timeout',
-            'start_seq',
-            'end_seq',
-            'max_wait_time',
-            'max_retries',
-            'backoff_base_seconds',
-            'backoff_cap_seconds',
-            'backoff_jitter_percent',
-            'circuit_breaker_threshold_percent',
-            'circuit_breaker_window_seconds',
-            'circuit_breaker_reset_seconds',
-            'tls_cert_path',
-            'tls_key_path',
-            'tls_ca_path',
         ]
     }
     </script>
@@ -56,22 +58,18 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-            <h2 class="zato">HL7 MLLP outgoing connections</h2>
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="HL7" %}HL7 MLLP outgoing connections</h2>
 
 {% with has_generic="1" generic_type="outconn-hl7-mllp" %}
     {% include "zato/search-form.html" with page_prompt="Show connections"%}
 {% endwith %}
 
         <div class='page_prompt' style="clear:left">
-            <a href="javascript:$.fn.zato.outgoing.hl7.mllp.create()">Create a new connection</a>
+            <a href="{% url "outgoing-hl7-mllp-wizard-create" %}">Create a new connection</a>
         </div>
 
             <table class="zato-table" id="data-table">
@@ -86,24 +84,14 @@
                         <th><a href="#">Address</a></th>
 
                         <th><a href="#">Pool size</a></th>
-                        <th></th>
 
-                        {% comment %} 3 {% endcomment %}
+                        {% comment %} 2 {% endcomment %}
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        {% comment %} 4 {% endcomment %}
-                        <th class='ignore'>&nbsp;</th>
-
-                        {% comment %} 5 {% endcomment %}
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
-
-                        {% comment %} 6 {% endcomment %}
-                        <th class='ignore'>&nbsp;</th>
-                        <th class='ignore'>&nbsp;</th>
+                        <th>&nbsp;</th> {% comment %} _delivery {% endcomment %}
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
                 </thead>
@@ -121,46 +109,20 @@
                         <td>{{ item.address }}</td>
 
                         <td>{{ item.pool_size }}</td>
-                        <td>
-                            <a href="{% url "outgoing-hl7-mllp-invoke" item.id item.max_wait_time item.name item.name|slugify %}?cluster={{ cluster_id }}">Invoke</a>
-                        </td>
 
-                        <td><a href="javascript:$.fn.zato.outgoing.hl7.mllp.edit('{{ item.id }}')">Edit</a></td>
+                        <td><a href="/zato/audit-log/?source=mllp-outgoing&amp;object_name={{ item.name|urlencode }}">Audit log</a></td>
+                        <td><a href="/zato/channel-usage/?sources=mllp-outgoing&amp;objects={{ item.name|urlencode }}">Usage</a></td>
+                        {% include "zato/include/delivery-queue-link.html" with conn_type="mllp" %}
+                        <td><a href="{% url "outgoing-hl7-mllp-wizard-edit" item.id %}">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.outgoing.hl7.mllp.delete_('{{ item.id }}')">Delete</a></td>
+                        <td><a href="javascript:$.fn.zato.outgoing.hl7.mllp.invoke('{{ item.id }}')">Invoke</a></td>
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
-
-                        <td class='ignore'>{{ item.is_active }}</td>
-
-                        <td class='ignore'>{{ item.should_log_messages }}</td>
-                        <td class='ignore'>{{ item.logging_level }}</td>
-
-                        <td class='ignore'>{{ item.max_msg_size }}</td>
-                        <td class='ignore'>{{ item.read_buffer_size }}</td>
-                        <td class='ignore'>{{ item.recv_timeout }}</td>
-
-                        <td class='ignore'>{{ item.start_seq }}</td>
-                        <td class='ignore'>{{ item.end_seq }}</td>
-
-                        <td class='ignore'>{{ item.max_wait_time }}</td>
-
-                        <td class='ignore'>{{ item.max_retries }}</td>
-                        <td class='ignore'>{{ item.backoff_base_seconds }}</td>
-                        <td class='ignore'>{{ item.backoff_cap_seconds }}</td>
-                        <td class='ignore'>{{ item.backoff_jitter_percent }}</td>
-
-                        <td class='ignore'>{{ item.circuit_breaker_threshold_percent }}</td>
-                        <td class='ignore'>{{ item.circuit_breaker_window_seconds }}</td>
-                        <td class='ignore'>{{ item.circuit_breaker_reset_seconds }}</td>
-
-                        <td class='ignore'>{{ item.tls_cert_path }}</td>
-                        <td class='ignore'>{{ item.tls_key_path }}</td>
-                        <td class='ignore'>{{ item.tls_ca_path }}</td>
 
                     </tr>
                 {% endfor %}
                 {% else %}
                     <tr class='ignore'>
-                        <td colspan='22'>No results</td>
+                        <td colspan='12'>No results</td>
                     </tr>
                 {% endif %}
 
@@ -170,469 +132,6 @@
 {% include "zato/paginate/action-panel.html" %}
         </div>
 
-        <div id="create-div" class='data-popup ignore'>
-            <div class="bd">
-                <form novalidate action="{% url "outgoing-hl7-mllp-create" %}" method="post" id="create-form">
 
-                    <table class="form-data">
-
-                        <tr>
-                            <td style="vertical-align:middle;width:17%">
-                                <label for="id_name">
-                                Name
-                                </label>
-                            </td>
-                            <td>{{ create_form.name }}</td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Active
-                                {{ create_form.is_active }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Pool size
-                                {{ create_form.pool_size }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Log I/O
-                                {{ create_form.should_log_messages }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Timeout
-                                <span class="form_hint">(s)</span>
-                                {{ create_form.max_wait_time }}
-                                </label>
-
-                            </tr>
-                        <tr>
-                            <td>
-                                <label for="id_address">
-                                Address
-                                </label>
-                            </td>
-                            <td>
-                                {{ create_form.address }}
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Max. size</td>
-                            <td>
-
-                                <label>
-                                Message
-                                {{ create_form.max_msg_size }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Read buffer
-                                {{ create_form.read_buffer_size }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Separator</td>
-                            <td>
-
-                                <label>
-                                Start
-                                {{ create_form.start_seq }}
-                                </label>
-
-                                |
-
-                                <label>
-                                End
-                                {{ create_form.end_seq }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Recv. tmt.
-                                {{ create_form.recv_timeout }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Log level
-                                {{ create_form.logging_level }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Retry</td>
-                            <td>
-
-                                <label>
-                                Max retries
-                                {{ create_form.max_retries }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Backoff base
-                                <span class="form_hint">(s)</span>
-                                {{ create_form.backoff_base_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Backoff cap
-                                <span class="form_hint">(s)</span>
-                                {{ create_form.backoff_cap_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Jitter
-                                <span class="form_hint">(%)</span>
-                                {{ create_form.backoff_jitter_percent }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Circuit breaker</td>
-                            <td>
-
-                                <label>
-                                Threshold
-                                <span class="form_hint">(%)</span>
-                                {{ create_form.circuit_breaker_threshold_percent }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Window
-                                <span class="form_hint">(s)</span>
-                                {{ create_form.circuit_breaker_window_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Reset
-                                <span class="form_hint">(s)</span>
-                                {{ create_form.circuit_breaker_reset_seconds }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>TLS</td>
-                            <td>
-
-                                <label>
-                                Cert
-                                {{ create_form.tls_cert_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Key
-                                {{ create_form.tls_key_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                CA
-                                {{ create_form.tls_ca_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-
-                        </tr>
-                    </table>
-
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
-                </form>
-            </div>
-        </div>
-
-        <div id="edit-div" class='data-popup ignore'>
-            <div class="bd">
-                <form novalidate action="{% url "outgoing-hl7-mllp-edit" %}" method="post" id="edit-form">
-
-                    <table class="form-data">
-
-                        <tr>
-                            <td style="vertical-align:middle;width:17%">
-                                <label for="id_name">
-                                Name
-                                </label>
-                            </td>
-                            <td>{{ edit_form.name }}</td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Active
-                                {{ edit_form.is_active }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Pool size
-                                {{ edit_form.pool_size }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Log I/O
-                                {{ edit_form.should_log_messages }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Timeout
-                                <span class="form_hint">(s)</span>
-                                {{ edit_form.max_wait_time }}
-                                </label>
-
-                            </tr>
-                        <tr>
-                            <td>
-                                <label for="id_address">
-                                Address
-                                </label>
-                            </td>
-                            <td>
-                                {{ edit_form.address }}
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Max. size</td>
-                            <td>
-
-                                <label>
-                                Message
-                                {{ edit_form.max_msg_size }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Read buffer
-                                {{ edit_form.read_buffer_size }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Separator</td>
-                            <td>
-
-                                <label>
-                                Start
-                                {{ edit_form.start_seq }}
-                                </label>
-
-                                |
-
-                                <label>
-                                End
-                                {{ edit_form.end_seq }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Recv. tmt.
-                                {{ edit_form.recv_timeout }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Log level
-                                {{ edit_form.logging_level }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Retry</td>
-                            <td>
-
-                                <label>
-                                Max retries
-                                {{ edit_form.max_retries }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Backoff base
-                                <span class="form_hint">(s)</span>
-                                {{ edit_form.backoff_base_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Backoff cap
-                                <span class="form_hint">(s)</span>
-                                {{ edit_form.backoff_cap_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Jitter
-                                <span class="form_hint">(%)</span>
-                                {{ edit_form.backoff_jitter_percent }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>Circuit breaker</td>
-                            <td>
-
-                                <label>
-                                Threshold
-                                <span class="form_hint">(%)</span>
-                                {{ edit_form.circuit_breaker_threshold_percent }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Window
-                                <span class="form_hint">(s)</span>
-                                {{ edit_form.circuit_breaker_window_seconds }}
-                                </label>
-
-                                |
-
-                                <label>
-                                Reset
-                                <span class="form_hint">(s)</span>
-                                {{ edit_form.circuit_breaker_reset_seconds }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>TLS</td>
-                            <td>
-
-                                <label>
-                                Cert
-                                {{ edit_form.tls_cert_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                Key
-                                {{ edit_form.tls_key_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td></td>
-                            <td>
-
-                                <label>
-                                CA
-                                {{ edit_form.tls_ca_path }}
-                                </label>
-
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-
-                        </tr>
-                    </table>
-
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
-                    <input type="hidden" id="id_edit-id" name="id" />
-                </form>
-            </div>
-        </div>
-    {% endif %}
-
-
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

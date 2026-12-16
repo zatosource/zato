@@ -1,0 +1,88 @@
+/*
+ * MCP gateway wizard - the search box shared by the Data masking popover
+ * and the filters of the Tools, Skills and Security sections.
+ * The frame, the input and the clear button are in shared/search-box.css,
+ * and this file contains the sizing of the input and the count of the results.
+ */
+
+/* ------------------------------------------------------------ */
+/* Search box - tokens                                          */
+/* ------------------------------------------------------------ */
+
+:root {
+    --mcp-search-box-caret-room: 2px;
+    --mcp-search-box-chip-padding: 0 7px;
+    --mcp-search-box-chip-radius: 4px;
+    --mcp-search-box-found-hue: #3d8a55;
+    --mcp-search-box-found-text: color-mix(in srgb, var(--mcp-search-box-found-hue) 80%, #000);
+    --mcp-search-box-found-bg: color-mix(in srgb, var(--mcp-search-box-found-hue) 5%, #fff);
+    --mcp-search-box-found-border: color-mix(in srgb, var(--mcp-search-box-found-hue) 16%, #fff);
+    --mcp-search-box-none-hue: #c98a1a;
+    --mcp-search-box-none-text: color-mix(in srgb, var(--mcp-search-box-none-hue) 72%, #000);
+    --mcp-search-box-none-bg: color-mix(in srgb, var(--mcp-search-box-none-hue) 6%, #fff);
+    --mcp-search-box-none-border: color-mix(in srgb, var(--mcp-search-box-none-hue) 20%, #fff);
+}
+
+/* ------------------------------------------------------------ */
+/* Search box - the input                                       */
+/* ------------------------------------------------------------ */
+
+/* The input and an invisible copy of its text share one cell, the copy giving the cell its width -
+   the input starts from a zero width, or its default width of some twenty characters would size the cell */
+.mcp-search-box-sizer {
+    display: inline-grid;
+    flex: 0 1 auto;
+    align-self: stretch;
+    align-items: center;
+    min-width: 0;
+    margin-right: calc(-1 * var(--mcp-search-box-caret-room));
+    overflow: hidden;
+}
+
+.mcp-search-box-sizer::after {
+    content: attr(data-fit);
+    grid-area: 1 / 1;
+    padding-right: var(--mcp-search-box-caret-room);
+    font-family: inherit;
+    font-size: inherit;
+    white-space: pre;
+    visibility: hidden;
+}
+
+.mcp-search-box input[type="text"].mcp-search-box-input,
+.mcp-search-box input[type="text"].mcp-search-box-input:focus {
+    grid-area: 1 / 1;
+    width: 0;
+    min-width: 100%;
+}
+
+.mcp-search-box-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------ */
+/* Search box - the count of the results                        */
+/* ------------------------------------------------------------ */
+
+.mcp-search-box-result {
+    flex: 0 0 auto;
+    padding: var(--mcp-search-box-chip-padding);
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--mcp-search-box-found-text);
+    white-space: nowrap;
+    background: var(--mcp-search-box-found-bg);
+    border: 1px solid var(--mcp-search-box-found-border);
+    border-radius: var(--mcp-search-box-chip-radius);
+}
+
+.mcp-search-box-result-none {
+    color: var(--mcp-search-box-none-text);
+    background: var(--mcp-search-box-none-bg);
+    border-color: var(--mcp-search-box-none-border);
+}
+
+.mcp-search-box-result:empty {
+    display: none;
+}

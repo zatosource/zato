@@ -132,7 +132,7 @@ class CIDRRuleTestCase(TestCase):
         rule  = CIDRRule.from_parts(['10.0.0.0/24'], self.token_bucket_config, self.fixed_window_config)
         match = rule.match(ipaddress.IPv4Address('10.0.0.5'))
         self.assertIsNotNone(match)
-        self.assertEqual(match.key, '10.0.0.0/24') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(match.key, '10.0.0.0/24') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -151,7 +151,7 @@ class CIDRRuleTestCase(TestCase):
         rule  = CIDRRule.from_parts(['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], self.token_bucket_config, self.fixed_window_config)
         match = rule.match(ipaddress.IPv4Address('172.16.5.1'))
         self.assertIsNotNone(match)
-        self.assertEqual(match.key, '172.16.0.0/12') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(match.key, '172.16.0.0/12') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -239,7 +239,7 @@ class CIDRMatcherResolveTestCase(TestCase):
 
         result = matcher.resolve('10.0.0.5')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -262,7 +262,7 @@ class CIDRMatcherResolveTestCase(TestCase):
 
         result = matcher.resolve('172.16.5.1')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '172.16.0.0/12') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '172.16.0.0/12') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -282,7 +282,7 @@ class CIDRMatcherResolveOrderTestCase(TestCase):
 
         result = matcher.resolve('10.0.0.5')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -310,8 +310,8 @@ class CIDRMatcherResolveOrderTestCase(TestCase):
         self.assertIsNotNone(result_2)
 
         # Matcher 1 hits the /8, matcher 2 hits the /24
-        self.assertEqual(result_1.key, '10.0.0.0/8')   # pyright: ignore[reportOptionalMemberAccess]
-        self.assertEqual(result_2.key, '10.0.0.0/24')  # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result_1.key, '10.0.0.0/8')   # ty: ignore[missing-union-attribute]
+        self.assertEqual(result_2.key, '10.0.0.0/24')  # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -328,12 +328,12 @@ class CIDRMatcherResolveOrderTestCase(TestCase):
         # Internal IP hits the specific rule
         result_internal = matcher.resolve('10.0.0.5')
         self.assertIsNotNone(result_internal)
-        self.assertEqual(result_internal.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result_internal.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
         # External IP falls through to the catch-all
         result_external = matcher.resolve('8.8.8.8')
         self.assertIsNotNone(result_external)
-        self.assertEqual(result_external.key, '0.0.0.0/0') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result_external.key, '0.0.0.0/0') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -350,7 +350,7 @@ class CIDRMatcherResolveOrderTestCase(TestCase):
         # Even an internal IP matches the catch-all because it comes first
         result = matcher.resolve('10.0.0.5')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '0.0.0.0/0') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '0.0.0.0/0') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -371,7 +371,7 @@ class CIDRMatcherResolveIPv6TestCase(TestCase):
 
         result = matcher.resolve('::1')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '::1/128') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '::1/128') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -383,7 +383,7 @@ class CIDRMatcherResolveIPv6TestCase(TestCase):
 
         result = matcher.resolve('fd00::5')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, 'fd00::/16') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, 'fd00::/16') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -407,11 +407,11 @@ class CIDRMatcherResolveIPv6TestCase(TestCase):
 
         result_v4 = matcher.resolve('10.0.0.5')
         self.assertIsNotNone(result_v4)
-        self.assertEqual(result_v4.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result_v4.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
         result_v6 = matcher.resolve('fd00::5')
         self.assertIsNotNone(result_v6)
-        self.assertEqual(result_v6.key, 'fd00::/16') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result_v6.key, 'fd00::/16') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -451,7 +451,7 @@ class CIDRMatcherHousekeepingTestCase(TestCase):
         # The remaining rule is the second one
         result = matcher.resolve('172.16.5.1')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '172.16.0.0/12') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '172.16.0.0/12') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -498,7 +498,7 @@ class CIDRMatcherHousekeepingTestCase(TestCase):
         # The new rules do
         result = matcher.resolve('172.16.5.1')
         self.assertIsNotNone(result)
-        self.assertEqual(result.key, '172.16.0.0/12') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(result.key, '172.16.0.0/12') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -523,10 +523,10 @@ class CIDRMatcherCheckAllowTestCase(TestCase):
 
         result = self.matcher.check('10.0.0.5', self.token_bucket_registry, self.fixed_window_registry, now_us)
         self.assertIsNotNone(result)
-        self.assertTrue(result.is_allowed)          # pyright: ignore[reportOptionalMemberAccess]
-        self.assertEqual(result.matched_key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result.token_bucket_result.is_allowed)  # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result.fixed_window_result.is_allowed)  # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result.is_allowed)          # ty: ignore[missing-union-attribute]
+        self.assertEqual(result.matched_key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
+        self.assertTrue(result.token_bucket_result.is_allowed)  # ty: ignore[missing-union-attribute]
+        self.assertTrue(result.fixed_window_result.is_allowed)  # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -572,14 +572,14 @@ class CIDRMatcherCheckDenyTestCase(TestCase):
         # First call consumes the single token ..
         result_1 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_1)
-        self.assertTrue(result_1.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1.is_allowed) # ty: ignore[missing-union-attribute]
 
         # .. second call at the same instant is denied by the token bucket.
         result_2 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_2)
-        self.assertFalse(result_2.is_allowed)                        # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_2.token_bucket_result.is_allowed)    # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result_2.fixed_window_result.is_allowed)     # pyright: ignore[reportOptionalMemberAccess]
+        self.assertFalse(result_2.is_allowed)                        # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_2.token_bucket_result.is_allowed)    # ty: ignore[missing-union-attribute]
+        self.assertTrue(result_2.fixed_window_result.is_allowed)     # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -597,14 +597,14 @@ class CIDRMatcherCheckDenyTestCase(TestCase):
         # First call fills the single-request window ..
         result_1 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_1)
-        self.assertTrue(result_1.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1.is_allowed) # ty: ignore[missing-union-attribute]
 
         # .. second call is denied by the fixed window.
         result_2 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_2)
-        self.assertFalse(result_2.is_allowed)                        # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result_2.token_bucket_result.is_allowed)     # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_2.fixed_window_result.is_allowed)    # pyright: ignore[reportOptionalMemberAccess]
+        self.assertFalse(result_2.is_allowed)                        # ty: ignore[missing-union-attribute]
+        self.assertTrue(result_2.token_bucket_result.is_allowed)     # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_2.fixed_window_result.is_allowed)    # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -622,14 +622,14 @@ class CIDRMatcherCheckDenyTestCase(TestCase):
         # First call consumes both limits ..
         result_1 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_1)
-        self.assertTrue(result_1.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1.is_allowed) # ty: ignore[missing-union-attribute]
 
         # .. second call is denied by both.
         result_2 = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, self.now_us)
         self.assertIsNotNone(result_2)
-        self.assertFalse(result_2.is_allowed)                        # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_2.token_bucket_result.is_allowed)    # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_2.fixed_window_result.is_allowed)    # pyright: ignore[reportOptionalMemberAccess]
+        self.assertFalse(result_2.is_allowed)                        # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_2.token_bucket_result.is_allowed)    # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_2.fixed_window_result.is_allowed)    # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -663,7 +663,7 @@ class CIDRMatcherIntegrationTestCase(TestCase):
         # Internal IP gets through easily
         result = matcher.check('10.0.0.5', token_bucket_registry, fixed_window_registry, now_us)
         self.assertIsNotNone(result)
-        self.assertTrue(result.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result.is_allowed) # ty: ignore[missing-union-attribute]
 
         # External IP: first two calls succeed, third is denied by the token bucket
         result_1 = matcher.check('8.8.8.8', token_bucket_registry, fixed_window_registry, now_us)
@@ -673,9 +673,9 @@ class CIDRMatcherIntegrationTestCase(TestCase):
         self.assertIsNotNone(result_1)
         self.assertIsNotNone(result_2)
         self.assertIsNotNone(result_3)
-        self.assertTrue(result_1.is_allowed)  # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result_2.is_allowed)  # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_3.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1.is_allowed)  # ty: ignore[missing-union-attribute]
+        self.assertTrue(result_2.is_allowed)  # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_3.is_allowed) # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -697,12 +697,12 @@ class CIDRMatcherIntegrationTestCase(TestCase):
         # First IP consumes the single token ..
         result_1 = matcher.check('10.0.0.1', token_bucket_registry, fixed_window_registry, now_us)
         self.assertIsNotNone(result_1)
-        self.assertTrue(result_1.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1.is_allowed) # ty: ignore[missing-union-attribute]
 
         # .. second IP in the same /24 shares the counter, so it is denied.
         result_2 = matcher.check('10.0.0.2', token_bucket_registry, fixed_window_registry, now_us)
         self.assertIsNotNone(result_2)
-        self.assertFalse(result_2.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertFalse(result_2.is_allowed) # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -729,8 +729,8 @@ class CIDRMatcherIntegrationTestCase(TestCase):
         # An unmatched IP hits the catch-all
         result = matcher.check('203.0.113.50', token_bucket_registry, fixed_window_registry, now_us)
         self.assertIsNotNone(result)
-        self.assertTrue(result.is_allowed)                  # pyright: ignore[reportOptionalMemberAccess]
-        self.assertEqual(result.matched_key, '0.0.0.0/0')  # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result.is_allowed)                  # ty: ignore[missing-union-attribute]
+        self.assertEqual(result.matched_key, '0.0.0.0/0')  # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -766,8 +766,8 @@ class CIDRMatcherIntegrationTestCase(TestCase):
 
         self.assertIsNotNone(result_1a)
         self.assertIsNotNone(result_2a)
-        self.assertTrue(result_1a.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
-        self.assertTrue(result_2a.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1a.is_allowed) # ty: ignore[missing-union-attribute]
+        self.assertTrue(result_2a.is_allowed) # ty: ignore[missing-union-attribute]
 
         # Second call: matcher 1 still allowed (generous), matcher 2 denied (tight catch-all)
         result_1b = matcher_1.check('10.0.0.5', token_bucket_registry_1, fixed_window_registry_1, now_us)
@@ -775,8 +775,8 @@ class CIDRMatcherIntegrationTestCase(TestCase):
 
         self.assertIsNotNone(result_1b)
         self.assertIsNotNone(result_2b)
-        self.assertTrue(result_1b.is_allowed)  # pyright: ignore[reportOptionalMemberAccess]
-        self.assertFalse(result_2b.is_allowed) # pyright: ignore[reportOptionalMemberAccess]
+        self.assertTrue(result_1b.is_allowed)  # ty: ignore[missing-union-attribute]
+        self.assertFalse(result_2b.is_allowed) # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 # ################################################################################################################################

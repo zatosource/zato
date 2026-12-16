@@ -1,0 +1,464 @@
+{% extends "zato/dashboard_base.html" %}
+
+{% comment %}
+Multi-step wizard for an MCP gateway - three steps with progressive
+disclosure. Basic answers live directly on the steps while everything
+advanced opens in small popover micro-forms or folds away behind the
+More options line. The generic machinery and look come from the wizard
+kit. The view provides:
+
+* form         - CreateForm with the defaults on create, EditForm carrying
+                 the edit- prefix and the stored values on edit
+* is_edit      - whether the wizard opened on an existing gateway
+* item_id      - the id of the gateway being edited, empty on create
+* tool_sources - the tool sources of the Tools card, each with its items
+* alerts_tab        - the fields of the alert settings, from alerts_tab.get_alerts_tab_context
+* alerts_tab_config - the lines the Alerts popover is built of, from alerts_tab.get_alerts_tab_config
+* masking_sets      - the industry sets of data masking, from get_masking_config
+* masking_state     - the stored data masking answers and hook services, the defaults on create
+{% endcomment %}
+
+{% block html_title %}MCP gateway - {% if is_edit %}Edit a gateway{% else %}Create a new gateway{% endif %}{% endblock %}
+
+{% block dashboard_extra_css %}
+{% comment %} What a save says beside the button it was asked for through, and what
+a failed one opens when its details are asked for {% endcomment %}
+<link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+<link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+
+<link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-chips.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/summary-link.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/time-slots.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/alerts-tab.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-kit.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-alerts.css">
+<link rel="stylesheet" type="text/css" href="/static/css/multi-select.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/tree.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking-popover.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking-search.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-pii.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-assign.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-content-safety.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-surface.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-search-box.css">
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-ledger.css">{% endblock %}
+
+{% block dashboard_domain_js %}
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/badge-picker.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/collapse.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/wizard-alerts.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/review.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-descriptions.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-controls.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-size-caps.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/forms.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/search-box.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/tool-sources.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/hooks.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/content-safety.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/masking-sets.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/data-masking.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/masking-popover.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/masking-search.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/pii.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/review.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/assign.js"></script>
+
+<script nonce="{{ CSP_NONCE }}">
+$(document).ready(function() {
+    $.fn.zato.gateway.mcp.wizard.init({
+        list_url: '{% url "gateway-mcp" %}',
+        is_edit: {% if is_edit %}true{% else %}false{% endif %},
+        item_id: '{{ item_id }}'
+    });
+});
+</script>
+{% endblock %}
+
+{% block dashboard_tiles %}{% endblock %}
+{% block dashboard_header_pill %}{% endblock %}
+{% block dashboard_chart_header_content %}{% endblock %}
+{% block dashboard_time_range_options %}{% endblock %}
+{% block dashboard_refresh_options %}{% endblock %}
+
+{% block dashboard_grid %}
+
+        {{ tool_sources|json_script:"mcp-wizard-tool-sources" }}
+        {{ alerts_tab_config|json_script:"mcp-wizard-alerts-tab-config" }}
+        {{ masking_sets|json_script:"mcp-wizard-masking-sets" }}
+        {{ masking_state|json_script:"mcp-wizard-masking-state" }}
+
+        <div class="dashboard-card wizard-card" id="mcp-wizard">
+
+            <div class="dashboard-card-header">
+                <!-- The label makes the title a regular "How does it work?"
+                     stop - clicking it shows the wizard-wide overview -->
+                <h3 id="mcp-wizard-title"><label for="mcp-wizard-title">{% if is_edit %}Edit MCP gateway{% else %}New MCP gateway{% endif %}</label></h3>
+                <span class="wizard-badge wizard-name-badge" id="mcp-wizard-name-badge" hidden></span>
+            </div>
+
+            <form novalidate action="{% if is_edit %}{% url "gateway-mcp-edit" %}{% else %}{% url "gateway-mcp-create" %}{% endif %}" method="post" id="create-form">
+
+                <!-- The step strip wears the shared dashboard tabs chrome - the tabs show
+                     progress, the walking itself happens through Next and Back -->
+                <div class="dashboard-tabs wizard-steps" id="mcp-wizard-steps" role="tablist" aria-label="Wizard steps">
+                    <button type="button" class="dashboard-tab wizard-step wizard-step-active dashboard-tab-active" data-step="0" role="tab" aria-selected="true">
+                        <span class="wizard-step-num">01</span>
+                        <span class="dashboard-tab-label">Basic config</span>
+                    </button>
+                    <button type="button" class="dashboard-tab wizard-step" data-step="1" role="tab" aria-selected="false">
+                        <span class="wizard-step-num">02</span>
+                        <span class="dashboard-tab-label">More options</span>
+                    </button>
+                    <button type="button" class="dashboard-tab wizard-step" data-step="2" role="tab" aria-selected="false">
+                        <span class="wizard-step-num">03</span>
+                        <span class="dashboard-tab-label">Review and go</span>
+                    </button>
+                </div>
+
+                <!-- Step 1 - name, URL path, services and security -->
+                <div class="wizard-step-body" id="mcp-wizard-step-body-0">
+
+                    <div class="wizard-name-row">
+                        <div class="wizard-name-field">
+                            <label for="{{ form.name.id_for_label }}">Name</label>
+                            {{ form.name }}
+                        </div>
+                        <label class="wizard-active-field" for="{{ form.is_active.id_for_label }}" data-help-placement="top">
+                            Active
+                            {{ form.is_active }}
+                        </label>
+                    </div>
+
+                    <div class="wizard-field-row" id="mcp-wizard-row-public-name">
+                        <label for="{{ form.public_name.id_for_label }}">Public name</label>
+                        {{ form.public_name }}
+                    </div>
+
+                    <div class="wizard-field-row" id="mcp-wizard-row-url-path">
+                        <label for="{{ form.url_path.id_for_label }}">URL path</label>
+                        {{ form.url_path }}
+                    </div>
+
+                    <div class="wizard-option-card mcp-wizard-picker" id="mcp-wizard-picker-tools">
+                        <div class="wizard-option-header" id="mcp-wizard-tools-header">
+                            <span class="wizard-option-label"><label for="badge-filter-text-wizard">Tools</label><svg class="wizard-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                            <a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-tools"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-tools"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+                        <div class="wizard-option-body" id="mcp-wizard-tools-body">
+                        <div class="mcp-tool-sources">
+                            <div class="mcp-tool-source-list kit-tree" id="mcp-wizard-tool-source-list"></div>
+                            <div class="mcp-tool-picker-pane">
+                                <div class="badge-picker-filter mcp-search-box" id="badge-filter-wizard">
+                                    <span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                                    <input type="text" class="mcp-search-box-input" id="badge-filter-text-wizard" placeholder="Search tools" spellcheck="false" autocomplete="off" />
+                                    <button type="button" class="mcp-search-box-clear" id="badge-filter-clear-wizard" title="Clear"><span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span></button>
+                                </div>
+                                <div class="badge-picker" id="badge-picker-wizard">
+                                    <div class="badge-zone" id="badge-zone-available-wizard">
+                                        <div class="badge-zone-header">Available (<span class="badge-zone-count">0</span>)</div>
+                                        <div class="badge-zone-body"></div>
+                                    </div>
+                                    <div class="badge-picker-resizer"></div>
+                                    <div class="badge-zone" id="badge-zone-assigned-wizard">
+                                        <div class="badge-zone-header">Assigned (<span class="badge-zone-count">0</span>)</div>
+                                        <div class="badge-zone-body"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+
+                    <div class="wizard-option-card mcp-wizard-picker" id="mcp-wizard-picker-skills">
+                        <div class="wizard-option-header" id="mcp-wizard-skills-header">
+                            <span class="wizard-option-label"><label for="badge-filter-text-skills-wizard">Skills</label><svg class="wizard-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                            <a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-skills"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-skills"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+                        <div class="wizard-option-body" id="mcp-wizard-skills-body">
+                        <div class="badge-picker-filter mcp-search-box" id="badge-filter-skills-wizard">
+                            <span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                            <input type="text" class="mcp-search-box-input" id="badge-filter-text-skills-wizard" placeholder="Search skills" spellcheck="false" autocomplete="off" />
+                            <button type="button" class="mcp-search-box-clear" id="badge-filter-clear-skills-wizard" title="Clear"><span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span></button>
+                        </div>
+                        <div class="badge-picker" id="badge-picker-skills-wizard">
+                            <div class="badge-zone" id="badge-zone-available-skills-wizard">
+                                <div class="badge-zone-header">Available (<span class="badge-zone-count">0</span>)</div>
+                                <div class="badge-zone-body"></div>
+                            </div>
+                            <div class="badge-picker-resizer"></div>
+                            <div class="badge-zone" id="badge-zone-assigned-skills-wizard">
+                                <div class="badge-zone-header">Assigned (<span class="badge-zone-count">0</span>)</div>
+                                <div class="badge-zone-body"></div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+
+                    <div class="wizard-option-card mcp-wizard-picker" id="mcp-wizard-picker-security">
+                        <div class="wizard-option-header" id="mcp-wizard-security-header">
+                            <span class="wizard-option-label"><label for="badge-filter-text-sec-wizard">Security</label><svg class="wizard-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                            <a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-security"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-security"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+                        <div class="wizard-option-body" id="mcp-wizard-security-body">
+                        <div class="dashboard-tabs mcp-wizard-security-tabs" id="mcp-wizard-security-tabs" role="tablist">
+                            <button type="button" class="dashboard-tab dashboard-tab-active" data-pane="definitions" role="tab" aria-selected="true"><span class="dashboard-tab-label">Definitions</span></button>
+                            <button type="button" class="dashboard-tab" data-pane="oauth" role="tab" aria-selected="false"><span class="dashboard-tab-label">OAuth</span></button>
+                        </div>
+                        <div class="mcp-wizard-security-panes">
+                            <div class="mcp-wizard-security-pane mcp-wizard-security-pane-active" data-pane="definitions">
+                                <div class="badge-picker-filter mcp-search-box" id="badge-filter-sec-wizard">
+                                    <span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                                    <input type="text" class="mcp-search-box-input" id="badge-filter-text-sec-wizard" placeholder="Search security definitions" spellcheck="false" autocomplete="off" />
+                                    <button type="button" class="mcp-search-box-clear" id="badge-filter-clear-sec-wizard" title="Clear"><span class="mcp-search-box-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span></button>
+                                </div>
+                                <div class="badge-picker" id="badge-picker-sec-wizard">
+                                    <div class="badge-zone" id="badge-zone-available-sec-wizard">
+                                        <div class="badge-zone-header">Available (<span class="badge-zone-count">0</span>)</div>
+                                        <div class="badge-zone-body"></div>
+                                    </div>
+                                    <div class="badge-picker-resizer"></div>
+                                    <div class="badge-zone" id="badge-zone-assigned-sec-wizard">
+                                        <div class="badge-zone-header">Assigned (<span class="badge-zone-count">0</span>)</div>
+                                        <div class="badge-zone-body"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mcp-wizard-security-pane" data-pane="oauth">
+                                <div class="mcp-wizard-field-grid mcp-wizard-oauth-grid">
+                                    <label for="{{ form.oauth.id_for_label }}">OAuth sign-in active {{ form.oauth }}</label>
+                                    <div class="mcp-wizard-wide-field mcp-wizard-oauth-scopes"><label for="{{ form.oauth_scopes.id_for_label }}">Scopes</label>{{ form.oauth_scopes }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Step 2 - response shaping, data masking, PII, hook services and the folded options -->
+                <div class="wizard-step-body" id="mcp-wizard-step-body-1" hidden>
+
+                    <div class="wizard-section">
+                        <div class="decision-lines mcp-wizard-wide-labels">
+
+                            <div class="decision-line" id="mcp-wizard-line-agent-filters">
+                                <label class="decision-line-label" for="{{ form.allow_agent_filters.id_for_label }}">Allow agent filters</label>
+                                <span class="decision-line-slot">{{ form.allow_agent_filters }}</span>
+                            </div>
+
+                            <div class="decision-line" id="mcp-wizard-line-size-caps">
+                                <label class="decision-line-label" for="mcp-wizard-edit-size-caps">Size caps</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-size-caps"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-size-caps"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                            </div>
+
+                            <div class="decision-line" id="mcp-wizard-line-alerts">
+                                <label class="decision-line-label" for="mcp-wizard-edit-alerts">Alerts</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-alerts"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-alerts"></span><span class="zato-soft-hint">{{ alerts_tab.edit_hint }}</span></a></span>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <div class="wizard-section mcp-wizard-pii" id="mcp-wizard-pii">
+
+                        <div class="decision-lines mcp-wizard-wide-labels">
+
+                            <div class="decision-line" id="mcp-wizard-line-data-masking">
+                                <label class="decision-line-label" for="mcp-wizard-edit-data-masking">Data masking</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-data-masking"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-data-masking"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                            </div>
+
+                            <div class="decision-line" id="mcp-wizard-line-pii">
+                                <label class="decision-line-label" for="mcp-wizard-edit-pii">PII</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-pii"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-pii"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                            </div>
+
+                            <div class="decision-line" id="mcp-wizard-line-hooks">
+                                <label class="decision-line-label" for="mcp-wizard-edit-hooks">Hook services</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-hooks"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-hooks"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                            </div>
+
+                            <div class="decision-line" id="mcp-wizard-line-safety">
+                                <label class="decision-line-label" for="mcp-wizard-edit-safety">Content safety</label>
+                                <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-safety"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-safety"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                            </div>
+
+                        </div>
+
+                        <!-- The PII fields open in a popover and are kept here while it is closed -->
+                        <div class="mcp-wizard-pii-holder" id="mcp-wizard-pii-holder" hidden>
+                        <div class="mcp-wizard-pii-body" id="mcp-wizard-pii-body">
+
+                            <div class="mcp-wizard-pii-fields">
+                                <label class="mcp-wizard-pii-switch" for="{{ form.safeguards_pii_enabled.id_for_label }}">Remove PII from responses {{ form.safeguards_pii_enabled }}</label>
+                                <div class="mcp-wizard-pii-select">
+                                    <label for="{{ form.safeguards_pii_lands.id_for_label }}">Lands</label>
+                                    {{ form.safeguards_pii_lands }}
+                                </div>
+                                <div class="mcp-wizard-pii-select">
+                                    <label for="{{ form.safeguards_pii_detectors.id_for_label }}">Detectors</label>
+                                    {{ form.safeguards_pii_detectors }}
+                                </div>
+                                <div class="mcp-wizard-pii-select">
+                                    <label for="{{ form.safeguards_pii_exclude.id_for_label }}">Exclude</label>
+                                    {{ form.safeguards_pii_exclude }}
+                                </div>
+                                <label class="mcp-wizard-pii-switch" for="{{ form.safeguards_pii_validate.id_for_label }}">Validate matches with checksums {{ form.safeguards_pii_validate }}</label>
+                                <label class="mcp-wizard-pii-switch" for="{{ form.safeguards_pii_stable_replacements.id_for_label }}">Stable replacements across one response {{ form.safeguards_pii_stable_replacements }}</label>
+                            </div>
+
+                        </div>
+                        </div>
+
+                        <!-- The hook lines open in a popover and are kept here while it is closed -->
+                        <div id="mcp-wizard-hooks-holder" hidden>
+                        <div class="mcp-wizard-hooks-body" id="mcp-wizard-hooks-body">
+                            <div class="decision-lines">
+
+                                <div class="decision-line" id="mcp-wizard-line-request-hook">
+                                    <label class="decision-line-label" for="mcp-wizard-slot-request-hook-chip">Request</label>
+                                    <span class="decision-line-slot" id="mcp-wizard-slot-request-hook"></span>
+                                </div>
+
+                                <div class="decision-line" id="mcp-wizard-line-response-hook">
+                                    <label class="decision-line-label" for="mcp-wizard-slot-response-hook-chip">Response</label>
+                                    <span class="decision-line-slot" id="mcp-wizard-slot-response-hook"></span>
+                                </div>
+
+                            </div>
+                        </div>
+                        </div>
+
+                        <div id="mcp-wizard-safety-holder" hidden>
+                        <div class="mcp-wizard-safety-hosts" id="mcp-wizard-safety-hosts">
+                            <label for="{{ form.safeguards_url_allow_list.id_for_label }}" data-help-anchor="label">Allowed hosts</label>
+                            {{ form.safeguards_url_allow_list }}
+                        </div>
+                        </div>
+
+                    </div>
+
+                    <div class="wizard-section">
+
+                        <div class="decision-line mcp-wizard-wide-labels" id="mcp-wizard-row-options">
+                            <label class="decision-line-label" for="mcp-wizard-edit-options">More options<svg class="wizard-chevron" id="mcp-wizard-options-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></label>
+                            <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="mcp-wizard-edit-options"><span class="zato-link-face summary-link-text" id="mcp-wizard-summary-options"></span><span class="zato-soft-hint" id="mcp-wizard-hint-options"></span></a></span>
+                        </div>
+
+                        <div class="wizard-collapse-body" id="mcp-wizard-options-body" hidden>
+
+                        <div class="wizard-option-card wizard-option-card-clickable" id="mcp-wizard-card-gateway-options">
+                            <div class="wizard-option-header">
+                                <span class="wizard-option-label">Gateway options</span>
+                                <span class="wizard-option-summary" id="mcp-wizard-summary-gateway-options"></span>
+                            </div>
+                        </div>
+
+                        <div class="wizard-option-card wizard-option-card-clickable" id="mcp-wizard-card-compaction">
+                            <div class="wizard-option-header">
+                                <span class="wizard-option-label">Compaction</span>
+                                <span class="wizard-option-summary" id="mcp-wizard-summary-compaction"></span>
+                            </div>
+                        </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Step 3 - review -->
+                <div class="wizard-step-body" id="mcp-wizard-step-body-2" hidden>
+                    <div class="wizard-review" id="mcp-wizard-review"></div>
+                </div>
+
+                <!-- Help on the left, Back and Next in the middle, the link closing the
+                     form on the right. An edit takes the walk out of the middle and puts
+                     Save there. How a save went is said in a tooltip beside the button
+                     it was asked for through. -->
+                <div class="wizard-footer">
+                    <span class="how-it-works-badge" id="mcp-wizard-how-it-works">How does it work?</span>
+                    <div class="wizard-footer-center">
+                        <!-- The page opens on the first step, where there is nothing
+                             to go back to, so Back starts out disabled -->
+                        <button type="button" class="secondary-button" id="mcp-wizard-back" disabled>Back</button>
+                        <button type="button" class="action-button" id="mcp-wizard-next">Next</button>
+                    </div>
+                    <div class="wizard-footer-right">
+                        <a href="javascript:void(0)" class="wizard-cancel" id="mcp-wizard-cancel">Close form</a>
+                        <button type="button" class="action-button" id="mcp-wizard-save" hidden>Save</button>
+                    </div>
+                </div>
+
+                <!-- Fields edited through the popover micro-forms - never shown directly -->
+                <div class="wizard-hidden-fields" hidden>
+
+                    {{ form.max_response_size }}
+                    {{ form.min_size_threshold }}
+                    {{ form.characters_per_token }}
+                    {{ form.size_cap_mode }}
+
+                    {{ form.validate_input }}
+                    {{ form.is_audit_log_active }}
+
+                    {{ form.safeguards_strip_nulls }}
+                    {{ form.safeguards_collapse_whitespace }}
+                    {{ form.safeguards_strip_base64 }}
+
+                    {{ form.safeguards_normalize_unicode }}
+                    {{ form.safeguards_unicode_mode }}
+                    {{ form.safeguards_sanitize_markup }}
+                    {{ form.safeguards_markup_mode }}
+                    {{ form.safeguards_secrets_enabled }}
+                    {{ form.safeguards_url_policy_enabled }}
+                    {{ form.safeguards_url_mode }}
+
+                    <!-- The alert settings - the Alerts popover's lines take their switches and picks
+                         from here and their popovers read and write the rest -->
+                    {% for field in alerts_tab.fields %}
+                    {{ field }}
+                    {% endfor %}
+
+                    <!-- Where the popover's panel of lines waits while the popover is closed -->
+                    <div id="mcp-wizard-alerts-holder"></div>
+
+                </div>
+
+                {% if is_edit %}
+                <input type="hidden" id="id_edit-id" name="id" value="{{ item_id }}" />
+                {% endif %}
+
+            </form>
+
+        </div>
+
+{% endblock %}

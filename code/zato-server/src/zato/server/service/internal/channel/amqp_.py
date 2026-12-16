@@ -11,12 +11,25 @@ from contextlib import closing
 from traceback import format_exc
 
 # Zato
-from zato.common.api import query_parameters
+from zato.common.api import AMQP, query_parameters
 from zato.common.broker_message import CHANNEL
-from zato.common.exception import ServiceMissingException
-from zato.common.odb.model import ChannelAMQP, Cluster, Service
+from zato.common.exception import BadRequest, ServiceMissingException
+from zato.common.json_internal import dumps
+from zato.common.odb.model import ChannelAMQP, Service
 from zato.common.odb.query import channel_amqp_list
+from zato.server.service import Int
 from zato.server.service.internal import AdminService
+
+# ################################################################################################################################
+
+# The acknowledgment modes that a consumer of a channel supports
+_ack_mode_ids = tuple(item.id for item in AMQP.ACK_MODE())
+
+def validate_ack_mode(cid:'str', ack_mode:'str') -> 'None':
+    """ Refuses an acknowledgment mode that no consumer of a channel could be created with.
+    """
+    if ack_mode not in _ack_mode_ids:
+        raise BadRequest(cid, f'AMQP ack mode `{ack_mode}` is not one of {_ack_mode_ids}')
 
 # ################################################################################################################################
 
@@ -26,32 +39,42 @@ class GetList(AdminService):
     name = 'zato.channel.amqp.get-list'
     _filter_by = ChannelAMQP.name,
 
-    input = 'cluster_id', *query_parameters
-    output = 'id', 'name', 'address', 'username', 'password', 'is_active', 'queue', 'consumer_tag_prefix', \
+    input = '-subtype', *query_parameters
+    output = 'id', 'name', 'address', 'username', 'is_active', 'queue', 'consumer_tag_prefix', \
         'service_name', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format'
 
     def get_data(self, session):
-        return self._search(channel_amqp_list, session, self.request.input.cluster_id, False)
+
+        # Without a subtype on input, channels of all the subtypes are returned
+        subtype = self.request.input.subtype or None
+
+        return self._search(channel_amqp_list, session, subtype, False)
 
     def handle(self):
         with closing(self.odb.session()) as session:
-            self.response.payload[:] = self.get_data(session)
+            data = self.strip_listing_secrets(self.get_data(session))
+            self.response.payload[:] = data
 
 # ################################################################################################################################
 
 class Create(AdminService):
     """ Creates a new AMQP channel.
     """
+    changes_config = True
     name = 'zato.channel.amqp.create'
 
-    input = 'cluster_id', 'name', 'is_active', 'address', 'username', 'password', 'queue', 'consumer_tag_prefix', \
-        'service', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format'
+    input = 'name', 'is_active', 'address', 'username', 'password', 'queue', 'consumer_tag_prefix', \
+        'service', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format', '-subtype'
     output = 'id', 'name'
 
     def handle(self):
         with closing(self.odb.session()) as session:
 
             input = self.request.input
+            validate_ack_mode(self.cid, input.ack_mode)
+
+            input.pool_size = int(input.pool_size)
+            input.prefetch_count = int(input.prefetch_count)
 
             input.frame_max = 131072
             input.heartbeat = 30
@@ -63,17 +86,15 @@ class Create(AdminService):
                 first()
 
             if existing_one:
-                raise Exception('An AMQP channel `{}` already exists on this cluster'.format(input.name))
+                raise Exception('An AMQP channel `{}` already exists'.format(input.name))
 
             # Is the service's name correct?
             service = session.query(Service).\
-                filter(Cluster.id==input.cluster_id).\
-                filter(Service.cluster_id==Cluster.id).\
                 filter(Service.name==input.service).\
                 first()
 
             if not service:
-                msg = 'Service `{}` does not exist in this cluster'.format(input.service)
+                msg = 'Service `{}` does not exist'.format(input.service)
                 raise ServiceMissingException(self.cid, msg)
 
             try:
@@ -82,7 +103,7 @@ class Create(AdminService):
                 item.is_active = input.is_active
                 item.address = input.address # type: ignore
                 item.username = input.username # type: ignore
-                item.password = input.password
+                item.password = self.encrypt_input_secret(input.password)
                 item.queue = input.queue # type: ignore
                 item.consumer_tag_prefix = input.consumer_tag_prefix
                 item.service = service
@@ -92,6 +113,10 @@ class Create(AdminService):
                 item.data_format = input.data_format
                 item.frame_max = input.frame_max # type: ignore
                 item.heartbeat = input.heartbeat # type: ignore
+
+                # The subtype, e.g. Azure Service Bus, is kept in the opaque attributes
+                if input.subtype:
+                    item.opaque1 = dumps({'subtype': input.subtype})
 
                 session.add(item)
                 session.commit()
@@ -115,15 +140,20 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates an AMQP channel.
     """
+    changes_config = True
     name = 'zato.channel.amqp.edit'
 
-    input = 'id', 'cluster_id', 'name', 'is_active', 'address', 'username', 'password', 'queue', \
-        'consumer_tag_prefix', 'service', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format'
+    input = Int('id'), 'name', 'is_active', 'address', 'username', '-password', 'queue', \
+        'consumer_tag_prefix', 'service', 'pool_size', 'ack_mode', 'prefetch_count', '-data_format', '-subtype'
     output = 'id', 'name'
 
     def handle(self):
 
         input = self.request.input
+        validate_ack_mode(self.cid, input.ack_mode)
+
+        input.pool_size = int(input.pool_size)
+        input.prefetch_count = int(input.prefetch_count)
 
         with closing(self.odb.session()) as session:
             # Let's see if we already have an account of that name before committing
@@ -134,17 +164,15 @@ class Edit(AdminService):
                 first()
 
             if existing_one:
-                raise Exception('An AMQP channel `{}` already exists on this cluster'.format(input.name))
+                raise Exception('An AMQP channel `{}` already exists'.format(input.name))
 
             # Is the service's name correct?
             service = session.query(Service).\
-                filter(Cluster.id==input.cluster_id).\
-                filter(Service.cluster_id==Cluster.id).\
                 filter(Service.name==input.service).\
                 first()
 
             if not service:
-                msg = 'Service [{0}] does not exist in this cluster'.format(input.service)
+                msg = 'Service [{0}] does not exist'.format(input.service)
                 raise Exception(msg)
 
             try:
@@ -154,7 +182,6 @@ class Edit(AdminService):
                 item.is_active = input.is_active
                 item.address = input.address
                 item.username = input.username
-                item.password = input.password
                 item.queue = input.queue
                 item.consumer_tag_prefix = input.consumer_tag_prefix
                 item.service = service
@@ -163,8 +190,19 @@ class Edit(AdminService):
                 item.prefetch_count = input.prefetch_count
                 item.data_format = input.data_format
 
+                # A password on input replaces the stored one, a blank field keeps it
+                if input.password:
+                    item.password = self.encrypt_input_secret(input.password)
+
+                # The subtype, e.g. Azure Service Bus, is kept in the opaque attributes
+                if input.subtype:
+                    item.opaque1 = dumps({'subtype': input.subtype})
+
                 session.add(item)
                 session.commit()
+
+                # The runtime reconnects with the stored password, whichever way it got there
+                input.password = item.password
 
                 input.action = CHANNEL.AMQP_EDIT.value
                 input.id = item.id
@@ -186,9 +224,10 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes an AMQP channel.
     """
+    changes_config = True
     name = 'zato.channel.amqp.delete'
 
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:

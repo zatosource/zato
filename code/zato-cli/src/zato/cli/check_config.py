@@ -6,10 +6,30 @@ Copyright (C) 2021, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from importlib import import_module
+
 # Zato
 from zato.cli import ManageCommand
 from zato.common.util.open_ import open_r
 
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ModuleCtx:
+
+    # The modules through which the Zato database is reached, imported only when the ODB is pinged
+    SQLAlchemy_Module = 'sqlalchemy'
+    Database_Module = 'zato.common.db_env.database'
+    Outage_Module = 'zato.common.db_env.outage'
+
+    # The query that confirms that the ODB accepts connections
+    Ping_Query = 'SELECT 1'
+
+    # What the log entries of the ping name while it waits for the database
+    Ping_Component = 'Zato database ping'
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 class CheckConfig(ManageCommand):
@@ -48,58 +68,36 @@ class CheckConfig(ManageCommand):
 
 # ################################################################################################################################
 
-    def ping_sql(self, engine_params, ping_query):
+    def _ping_database(self) -> 'None':
+        """ Opens a connection to the Zato database through a new engine, runs a query against it
+        and releases the connections of the engine.
+        """
+        sqlalchemy = import_module(ModuleCtx.SQLAlchemy_Module)
+        database_module = import_module(ModuleCtx.Database_Module)
 
-        # Zato
-        from zato.common.odb import ping_database
+        # Build an engine of the database that the Zato_Database_* variables select ..
+        sql_engine = database_module.new_odb_engine()
 
-        ping_database(engine_params, ping_query)
+        # .. confirm that it accepts connections ..
+        try:
+            with sql_engine.connect() as connection:
+                _ = connection.execute(sqlalchemy.text(ModuleCtx.Ping_Query))
+
+        # .. and release its connections, whether or not it accepted them.
+        finally:
+            sql_engine.dispose()
+
+# ################################################################################################################################
+
+    def ping_sql_odb(self) -> 'None':
+        """ Opens a connection to the Zato database, which contains the ODB, and runs a query against it.
+        The ping waits for the database through an outage or a failover, as the component that starts after it does.
+        """
+        outage_module = import_module(ModuleCtx.Outage_Module)
+        outage_module.call_until_available(ModuleCtx.Ping_Component, self._ping_database)
 
         if self.show_output:
             self.logger.info('SQL ODB connection OK')
-
-# ################################################################################################################################
-
-    def check_sql_odb_server_scheduler(self, cm, conf, fs_sql_config, needs_decrypt_password=True):
-
-        # Zato
-        from zato.common.odb.ping import get_ping_query
-
-        engine_params = dict((conf['odb']))
-        engine_params['extra'] = {}
-        engine_params['pool_size'] = 1
-
-        # This will be needed by scheduler but not server
-        if needs_decrypt_password:
-            password = engine_params['password']
-            if password:
-                engine_params['password'] = cm.decrypt(password)
-
-        self.ping_sql(engine_params, get_ping_query(fs_sql_config, engine_params))
-
-# ################################################################################################################################
-
-    def check_sql_odb_web_admin(self, cm, conf):
-
-        # Zato
-        from zato.common.api import ping_queries
-
-        pairs = (
-            ('engine', 'db_type'),
-            ('username', 'DATABASE_USER'),
-            ('password', 'DATABASE_PASSWORD'),
-            ('host', 'DATABASE_HOST'),
-            ('port', 'DATABASE_PORT'),
-            ('db_name', 'DATABASE_NAME'),
-        )
-        engine_params = {'extra':{}, 'pool_size':1}
-        for sqlalch_name, django_name in pairs:
-            engine_params[sqlalch_name] = conf[django_name]
-        password = engine_params['password']
-        if password:
-            engine_params['password'] = cm.decrypt(password)
-
-        self.ping_sql(engine_params, ping_queries[engine_params['engine']])
 
 # ################################################################################################################################
 
@@ -203,19 +201,6 @@ class CheckConfig(ManageCommand):
 
 # ################################################################################################################################
 
-    def get_sql_ini(self, conf_file, repo_dir=None):
-
-        # stdlib
-        from os.path import join
-
-        # Zato
-        from zato.common.ext.configobj_ import ConfigObj
-
-        repo_dir = repo_dir or join(self.config_dir, 'repo')
-        return ConfigObj(join(repo_dir, conf_file))
-
-# ################################################################################################################################
-
     def _on_server(self, args):
 
         # stdlib
@@ -230,13 +215,12 @@ class CheckConfig(ManageCommand):
         cm = self.get_crypto_manager(getattr(args, 'secret_key', None), getattr(args, 'stdin_data', None),
             class_=ServerCryptoManager)
 
-        fs_sql_config = self.get_sql_ini('sql.conf')
         repo_dir = join(self.component_dir, 'config', 'repo')
         server_conf_path = join(repo_dir, 'server.conf')
         secrets_conf_path = ConfigObj(join(repo_dir, 'secrets.conf'), use_zato=False)
         server_conf = ConfigObj(server_conf_path, zato_secrets_conf=secrets_conf_path, zato_crypto_manager=cm, use_zato=True)
 
-        self.check_sql_odb_server_scheduler(cm, server_conf, fs_sql_config, False)
+        self.ping_sql_odb()
 
         if getattr(args, 'ensure_no_pidfile', False):
             self.ensure_no_pidfile('server')
@@ -248,21 +232,7 @@ class CheckConfig(ManageCommand):
 
     def _on_web_admin(self, args, *ignored_args, **ignored_kwargs):
 
-        # stdlib
-        from os.path import join
-
-        # Zato
-        from zato.common.crypto.api import WebAdminCryptoManager
-        from zato.common.crypto.secret_key import resolve_secret_key
-
-        repo_dir = join(self.component_dir, 'config', 'repo')
-
-        secret_key = getattr(args, 'secret_key', None)
-        secret_key = resolve_secret_key(secret_key)
-
-        self.check_sql_odb_web_admin(
-            self.get_crypto_manager(secret_key, getattr(args, 'stdin_data', None), WebAdminCryptoManager),
-            self.get_json_conf('web-admin.conf', repo_dir))
+        self.ping_sql_odb()
 
         self.ensure_no_pidfile('web-admin')
         self.ensure_json_config_port_free('Web admin', 'web-admin.conf')

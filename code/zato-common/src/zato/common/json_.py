@@ -13,21 +13,29 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # import their own required library themselves.
 
 # stdlib
+from dataclasses import is_dataclass
 from datetime import date, timezone
 from decimal import Decimal
-from json import load, loads
+from enum import Enum
+from json import dump, dumps as json_dumps, load, loads
+from uuid import UUID
 
 # BSON
 from bson import ObjectId
 
-# uJSON
-try:
-    from ujson import dump, dumps as json_dumps
-except ImportError:
-    from json import dump, dumps as json_dumps
-
 # Zato
 from zato.common.typing_ import datetime_, datetimez
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_, callable_, intnone
+
+    # Dummy assignments to satisfy type checkers
+    any_ = any_
+    callable_ = callable_
+    intnone = intnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,10 +53,13 @@ loads = loads
 
 _utc = timezone.utc
 
+# Response bodies are compact JSON, with no whitespace after separators
+_compact_separators = (',', ':')
+
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _default_handler(value):
+def _default_handler(value:'any_') -> 'any_':
 
     # Useful in various contexts
     if isinstance(value, (date, datetime_, datetimez)):
@@ -84,7 +95,35 @@ def _default_handler(value):
 
 # ################################################################################################################################
 
-def dumps(data, indent=4):
+def dumps(data:'any_', indent:'intnone'=4) -> 'str':
     return json_dumps(data, indent=indent, default=_default_handler)
+
+# ################################################################################################################################
+
+def dumps_response(data:'any_', default:'callable_'=_default_handler) -> 'bytes':
+    """ Serializes the payload of a service response, including dataclass models, into compact UTF-8 JSON.
+    """
+
+    # Dataclass instances, UUIDs and enums are serialized directly, all the other values go to the default handler ..
+    def _response_handler(value:'any_') -> 'any_':
+
+        if is_dataclass(value) and not isinstance(value, type):
+            return value.__dict__
+
+        elif isinstance(value, UUID):
+            return str(value)
+
+        elif isinstance(value, Enum):
+            return value.value
+
+        else:
+            return default(value)
+
+    # .. serialize the payload with non-ASCII characters kept as they are ..
+    out = json_dumps(data, default=_response_handler, ensure_ascii=False, separators=_compact_separators)
+
+    # .. and encode it, because response bodies are bytes.
+    out = out.encode('utf8')
+    return out
 
 # ################################################################################################################################

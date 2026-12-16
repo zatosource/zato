@@ -1,0 +1,35 @@
+zato_deploy/__init__.py
+zato_deploy/__main__.py
+zato_deploy/certificate.py
+zato_deploy/common.py
+zato_deploy/container.py
+zato_deploy/docker_api.py
+zato_deploy/env_repo.py
+zato_deploy/environment.py
+zato_deploy/firewall.py
+zato_deploy/git.py
+zato_deploy/github_app.py code/zato-common/src/zato/common/github_app.py
+zato_deploy/repo_text.py code/zato-common/src/zato/common/repo_text.py
+zato_deploy/host.py
+zato_deploy/main.py
+zato_deploy/process.py
+zato_deploy/pull.py
+zato_deploy/run_log.py
+zato_deploy/server.py
+zato_deploy/state.py
+static/index.html
+static/fonts/Jost-Light.ttf
+static/fonts/Jost-Regular.ttf
+static/fonts/Jost-Medium.ttf
+static/vendor/tippy/popperjs.core.js
+static/vendor/tippy/tippy.js
+static/shared/progress-log.css code/zato-common/src/zato/common/webapp/ui/static/webapp/css/progress-log.css
+static/shared/progress-log.js code/zato-common/src/zato/common/webapp/ui/static/webapp/js/progress-log.js
+units/zato-deploy.service
+units/zato-env-repo.path
+units/zato-env-repo.service
+units/zato-env-repo-sync.service
+units/zato-env-repo.timer
+journald/zato.conf
+logrotate/zato-deploy
+github_known_hosts

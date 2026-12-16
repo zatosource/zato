@@ -1,223 +1,63 @@
 # -*- coding: utf-8 -*-
 
 """
-Copyright (C) 2019, Zato Source s.r.o. https://zato.io
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-from __future__ import absolute_import, division, print_function, unicode_literals
-
 # stdlib
 from contextlib import closing
-from traceback import format_exc
 
 # Zato
-from zato.common.api import query_parameters
-from zato.common.broker_message import OUTGOING
-from zato.common.odb.model import OutgoingFTP
-from zato.common.odb.query import out_ftp, out_ftp_list
-from zato.common.util.sql import elems_with_opaque, set_instance_opaque_attrs
-from zato.server.service import Boolean
-from zato.server.service.internal import AdminService, ChangePasswordBase
+from zato.common.odb.model import GenericConn as ModelGenericConn
+from zato.common.util.sql import get_instance_by_id
+from zato.server.service import Int
+from zato.server.service.internal import AdminService
+from zato.server.service.internal.outgoing.file_transfer.process import process_files
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-_get_output_required = 'id', 'name', 'is_active', 'host', 'port'
-_get_output_optional = 'user', 'acct', 'timeout', Boolean('dircache'), 'default_directory'
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class _FTPService(AdminService):
-    """ A common class for various FTP-related services.
+class Execute(AdminService):
+    """ Executes FTP shell command(s) using a relevant connection.
     """
-    def notify_server(self, params, action=OUTGOING.FTP_CREATE_EDIT.value):
-        """ Notify the server of new or updated parameters.
-        """
-        params['action'] = action
-        self.config_dispatcher.publish(params)
+    input = Int('id'), 'data'
+    output = '-is_ok', '-response_time', '-stdout', '-stderr', Int('-command_no')
 
-# ################################################################################################################################
-# ################################################################################################################################
+    def handle(self) -> 'None':
 
-class GetByID(AdminService):
-    """ Returns an FTP connection by its ID.
-    """
-    input = 'cluster_id', 'id'
-    output = _get_output_required + ('-user', '-acct', '-timeout', Boolean('-dircache'), '-default_directory')
-
-    def get_data(self, session):
-        return out_ftp(session, self.server.cluster_id, self.request.input.id)
-
-    def handle(self):
+        # Look up the connection's name by its ID ..
         with closing(self.odb.session()) as session:
-            self.response.payload = self.get_data(session)
+            instance = get_instance_by_id(session, ModelGenericConn, self.request.input.id)
+            name = instance.name
+
+        # .. obtain the connection object ..
+        conn = self.ftp[name]
+
+        # .. execute the commands given on input ..
+        response = conn.execute(self.request.input.data, raise_on_error=False)
+
+        # .. and return the result to our caller.
+        self.response.payload.is_ok = response.is_ok
+        self.response.payload.response_time = response.response_time
+        self.response.payload.stdout = response.stdout
+        self.response.payload.stderr = response.stderr
+        self.response.payload.command_no = response.command_no
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class GetList(AdminService):
-    """ Returns a list of outgoing FTP connections.
+class ProcessFiles(AdminService):
+    """ Invoked by the scheduler on behalf of one file transfer schedule of an FTP connection -
+    looks into the schedule's directory and invokes the target service once per each file that is ready.
     """
-    _filter_by = OutgoingFTP.name,
 
-    input = 'cluster_id', *query_parameters
-    output = _get_output_required + ('-user', '-acct', '-timeout', Boolean('-dircache'), '-default_directory')
+    def handle(self) -> 'None':
 
-    def get_data(self, session):
-        return elems_with_opaque(self._search(out_ftp_list, session, self.request.input.cluster_id, False))
-
-    def handle(self):
-        with closing(self.odb.session()) as session:
-            self.response.payload[:] = self.get_data(session)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class Create(_FTPService):
-    """ Creates a new outgoing FTP connection.
-    """
-    input = 'cluster_id', 'name', 'is_active', 'host', 'port', Boolean('dircache'), '-user', '-acct', '-timeout', '-default_directory'
-    output = 'id', 'name'
-
-    def handle(self):
-
-        input = self.request.input
-
-        with closing(self.odb.session()) as session:
-            existing_one = session.query(OutgoingFTP.id).\
-                filter(OutgoingFTP.cluster_id==input.cluster_id).\
-                filter(OutgoingFTP.name==input.name).\
-                first()
-
-            if existing_one:
-                raise Exception('Outgoing FTP connection `{}` already exists'.format(input.name))
-
-            try:
-                item = OutgoingFTP()
-                item.name = input.name
-                item.is_active = input.is_active
-                item.cluster_id = input.cluster_id
-                item.dircache = input.dircache
-                item.host = input.host
-                item.port = input.port
-                item.user = input.user
-                item.acct = input.acct
-                item.timeout = input.timeout or None
-
-                # Opaque attributes
-                set_instance_opaque_attrs(item, input)
-
-                session.add(item)
-                session.commit()
-
-                self.notify_server(input)
-
-                self.response.payload.id = item.id
-                self.response.payload.name = item.name
-
-            except Exception:
-                self.logger.error('Outgoing FTP connection could not be created, e:`{}`', format_exc())
-                session.rollback()
-
-                raise
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class Edit(_FTPService):
-    """ Updates an outgoing FTP connection.
-    """
-    input = 'id', 'cluster_id', 'name', 'is_active', 'host', 'port', Boolean('dircache'), '-user', '-acct', '-timeout', '-default_directory'
-    output = 'id', 'name'
-
-    def handle(self):
-
-        input = self.request.input
-
-        with closing(self.odb.session()) as session:
-            existing_one = session.query(OutgoingFTP.id).\
-                filter(OutgoingFTP.cluster_id==input.cluster_id).\
-                filter(OutgoingFTP.name==input.name).\
-                filter(OutgoingFTP.id!=input.id).\
-                first()
-
-            if existing_one:
-                raise Exception('Outgoing FTP connection `{}` already exists'.format(input.name))
-
-            try:
-                item = session.query(OutgoingFTP).filter_by(id=input.id).one()
-                old_name = item.name
-                item.name = input.name
-                item.is_active = input.is_active
-                item.cluster_id = input.cluster_id
-                item.dircache = input.dircache
-                item.host = input.host
-                item.port = input.port
-                item.user = input.user
-                item.acct = input.acct
-                item.timeout = input.timeout or None
-
-                input.password = item.password
-                input.old_name = old_name
-
-                # Opaque attributes
-                set_instance_opaque_attrs(item, input)
-
-                session.add(item)
-                session.commit()
-
-                self.notify_server(input)
-
-                self.response.payload.id = item.id
-                self.response.payload.name = item.name
-
-            except Exception:
-                self.logger.error('Could not update the outgoing FTP connection, e:`{}`', format_exc())
-                session.rollback()
-
-                raise
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class Delete(_FTPService):
-    """ Deletes an outgoing FTP connection.
-    """
-    input = 'id',
-
-    def handle(self):
-        with closing(self.odb.session()) as session:
-            try:
-                item = session.query(OutgoingFTP).\
-                    filter(OutgoingFTP.id==self.request.input.id).\
-                    one()
-                old_name = item.name
-
-                session.delete(item)
-                session.commit()
-
-                self.notify_server({'name':old_name}, OUTGOING.FTP_DELETE.value)
-
-            except Exception:
-                session.rollback()
-                self.logger.error('Could not delete the outgoing FTP connection, e:`{}`', format_exc())
-
-                raise
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class ChangePassword(ChangePasswordBase):
-    """ Changes the password of an outgoing FTP connection.
-    """
-    def handle(self):
-        def _auth(instance, password):
-            instance.password = password
-
-        self._handle(OutgoingFTP, _auth, OUTGOING.FTP_CHANGE_PASSWORD.value)
+        # The scheduler job stores the connection's identity and the full schedule in its extra data,
+        # which arrives here as a dict no matter if the invocation came from the scheduler or over HTTP.
+        process_files(self, self.request.payload)
 
 # ################################################################################################################################
 # ################################################################################################################################

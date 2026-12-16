@@ -24,8 +24,7 @@ from humanize import naturalsize
 from zato.common.marshal_.api import Model
 from zato.common.util.platform_ import is_windows
 from zato.common.typing_ import cast_
-from zato.common.util import new_cid
-from zato.common.util.api import get_zato_command
+from zato.common.util.api import get_zato_command, new_cid
 from zato.common.util.time_ import utcnow
 
 # ################################################################################################################################
@@ -37,9 +36,10 @@ warnings.filterwarnings('ignore', category=DeprecationWarning, message='.*multi-
 # ################################################################################################################################
 
 if 0:
+    from logging import Logger
     from pathlib import Path
     from gevent.subprocess import CompletedProcess
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, anydict
     from zato.server.base.parallel import ParallelServer
 
 # ################################################################################################################################
@@ -174,7 +174,8 @@ class CommandsFacade:
         timeout:  'float',
         encoding: 'str',
         replace_char: 'str',
-        use_pubsub: 'bool'
+        use_pubsub: 'bool',
+        command_logger: 'Logger',
     ) -> 'CommandResult':
 
         # Our response to produce
@@ -199,7 +200,7 @@ class CommandsFacade:
         # Invoke the subprocess ..
         try:
             # Log what we are about to do ..
-            logger.info('Invoking command: `%s` (%s)', command, cid)
+            command_logger.info('Invoking command: `%s` (%s)', command, cid)
 
             # .. start measuring the response time ..
             out.start_time = utcnow()
@@ -243,11 +244,11 @@ class CommandsFacade:
                 out.timeout_msg = out.timeout_msg.replace(' seconds', ' sec.')
 
             # .. issue information about what happened ..
-            logger.warning('Timeout: %s (%s)', out.timeout_msg, cid)
+            command_logger.warning('Timeout: %s (%s)', out.timeout_msg, cid)
 
         # .. we get here only if there was no timeout ..
         else:
-            logger.info('Command `%s` completed in %s, exit_code -> %s; len-out=%s (%s); len-err=%s (%s); cid -> %s',
+            command_logger.info('Command `%s` completed in %s, exit_code -> %s; len-out=%s (%s); len-err=%s (%s); cid -> %s',
                 command, out.total_time, out.exit_code,
                 out.len_stdout_bytes,
                 out.len_stdout_human,
@@ -268,6 +269,23 @@ class CommandsFacade:
 
 # ################################################################################################################################
 
+    def _get_pubsub_data(self, result:'CommandResult', target:'str') -> 'anydict':
+        """ Turns a command's result into a message that pub/sub can serialize to JSON.
+        """
+        out = result.to_dict()
+
+        # The datetime objects have no JSON representation and their ISO counterparts
+        # are part of the result already ..
+        del out['start_time']
+        del out['end_time']
+
+        # .. and the callback may be a Python object rather than a name, so it is the target that goes out.
+        out['callback'] = target
+
+        return out
+
+# ################################################################################################################################
+
     def _run_callback(self, cid:'str', callback:'any_', result:'CommandResult', use_pubsub:'bool') -> 'None':
 
         # We need to import it here to avoid circular references
@@ -282,19 +300,6 @@ class CommandsFacade:
 
         else:
 
-            # We are going to publish a message to the target (service or topic) by its name ..
-            if use_pubsub:
-                func = self.server.publish
-                data_key   = 'data'
-                target_key = 'name'
-                result = result.to_dict() # type: ignore
-
-            # We are going to invoke the taret synchronously
-            else:
-                func = self.server.invoke
-                data_key = 'request'
-                target_key = 'service'
-
             # Extract the service's name ..
             if is_service:
                 target = callback.get_name() # type: ignore
@@ -303,12 +308,14 @@ class CommandsFacade:
             else:
                 target = callback
 
-            # Now, we are ready to invoke the callable
-            func(**{
-                data_key:   result,
-                target_key: target,
-                'cid': cid
-            }) # type: ignore
+            # We are going to publish a message to the target topic, which needs the result
+            # in a form that pub/sub can serialize ..
+            if use_pubsub:
+                _ = self.server.pubsub_backend.publish(target, self._get_pubsub_data(result, target), cid=cid, correl_id=cid)
+
+            # .. or we are going to invoke the target service synchronously.
+            else:
+                _ = self.server.invoke(target, result, cid=cid)
 
 # ################################################################################################################################
 
@@ -323,6 +330,7 @@ class CommandsFacade:
         encoding:    'str'   = Config.Encoding,
         use_pubsub:  'bool'  = Config.UsePubSub,
         replace_char:'str'   = Config.ReplaceChar,
+        command_logger:'Logger' = logger,
     ) -> 'CommandResult':
 
         # Accept input or create a new Correlation ID
@@ -343,7 +351,7 @@ class CommandsFacade:
         # .. run in background ..
         _ = spawn(
             self.invoke, cid=cid, command=command, callback=callback, stdin=stdin, timeout=timeout,
-            use_pubsub=use_pubsub, encoding=encoding, replace_char=replace_char)
+            use_pubsub=use_pubsub, encoding=encoding, replace_char=replace_char, command_logger=command_logger)
 
         # .. and return the basic information to our caller ..
         return out
@@ -361,6 +369,7 @@ class CommandsFacade:
         encoding:    'str'   = Config.Encoding,
         use_pubsub:  'bool'  = Config.UsePubSub,
         replace_char:'str'   = Config.ReplaceChar,
+        command_logger:'Logger' = logger,
     ) -> 'CommandResult':
 
         # Accept input or create a new Correlation ID
@@ -368,7 +377,7 @@ class CommandsFacade:
 
         return self._run(
             cid=cid, command=command, callback=callback, stdin=stdin, timeout=timeout, encoding=encoding,
-            use_pubsub=use_pubsub, replace_char=replace_char)
+            use_pubsub=use_pubsub, replace_char=replace_char, command_logger=command_logger)
 
 # ################################################################################################################################
 
@@ -411,8 +420,12 @@ class CommandsFacade:
 
 # ################################################################################################################################
 
-    def run_enmasse_sync_import(self, file_path:'str | Path') -> 'CommandResult':
+    def run_enmasse_sync_import(self, file_path:'str | Path', result_file:'str'='') -> 'CommandResult':
         command = f'enmasse --import --input {file_path} {self.server.base_dir} --verbose'
+
+        if result_file:
+            command += f' --result-file {result_file}'
+
         result = self.run_zato_cli_sync(command, callback=self._on_enmasse_completed)
         return result
 
@@ -427,8 +440,13 @@ class CommandsFacade:
 
     def _on_enmasse_completed(self, result:'CommandResult') -> 'None':
 
-        logger.info('Enmasse stdout -> `%s`', result.stdout.strip())
-        logger.info('Enmasse stderr -> `%s`', result.stderr.strip())
+        if result.is_ok:
+            logger.info('Enmasse stdout -> `%s`', result.stdout.strip())
+            logger.info('Enmasse stderr -> `%s`', result.stderr.strip())
+        else:
+            logger.error(
+                'Enmasse import failed, command=`%s`, exit_code=%s, stderr=`%s`, stdout=`%s`',
+                result.command, result.exit_code, result.stderr.strip(), result.stdout.strip())
 
 # ################################################################################################################################
 # ################################################################################################################################

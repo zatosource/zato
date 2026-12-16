@@ -8,12 +8,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-from uuid import uuid4
 
 # Zato
-from zato.cli.enmasse.util import get_engine_from_type, preprocess_item
+from zato.cli.enmasse.util import get_engine_from_type, preprocess_item, SQL_Default_Pool_Size
+from zato.cli.enmasse.util.common import lines_to_text
+from zato.cli.enmasse.util.secrets import encrypt_secret, ensure_encrypted, is_usable_secret, redact_secrets
+from zato.common.crypto.api import CryptoManager
 from zato.common.odb.model import SQLConnectionPool, to_json
 from zato.common.odb.query import out_sql_list
+from zato.common.typing_ import cast_
 from zato.common.util.sql import set_instance_opaque_attrs
 
 # ################################################################################################################################
@@ -24,6 +27,11 @@ if 0:
     from zato.cli.enmasse.importer import EnmasseYAMLImporter
     from zato.common.typing_ import any_, anydict, anylist, listtuple
 
+    # Add dummy assignments to satisfy type checkers
+    SASession = SASession
+    EnmasseYAMLImporter = EnmasseYAMLImporter
+    anydict = anydict
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -32,31 +40,42 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
+# What a new connection is unless its definition says otherwise.
+_default_is_active = True
+
+# What the extra column stores when a definition has no extra options.
+_empty_extra = ''
+# ################################################################################################################################
+# ################################################################################################################################
+
 class SQLImporter:
 
     def __init__(self, importer:'EnmasseYAMLImporter') -> 'None':
 
         self.importer = importer
-        self.sql_defs = {}
+        self.sql_definitions:'anydict' = {}
 
 # ################################################################################################################################
 
-    def _process_sql_defs(self, query_result:'any_', out:'dict') -> 'None':
+    def _process_sql_defs(self, query_result:'any_', definitions_by_name:'anydict') -> 'None':
+
         definitions = to_json(query_result, return_as_dict=True)
-        logger.info('Processing %d SQL connection pool definitions', len(definitions))
+        logger.info('Processing %d SQL connection pool definition(s)', len(definitions))
 
         for item in definitions:
             name = item['name']
-            logger.info('Processing SQL connection pool definition: %s (id=%s)', name, item.get('id'))
-            out[name] = item
+            logger.info('Processing SQL connection pool definition: %s (id=%s)', name, item['id'])
+            definitions_by_name[name] = item
 
 # ################################################################################################################################
 
-    def get_sql_defs_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
-        out = {}
+    def get_sql_defs_from_db(self, session:'SASession') -> 'anydict':
 
-        logger.info('Retrieving SQL connection pool definitions from database for cluster_id=%s', cluster_id)
-        sql_connections = out_sql_list(session, cluster_id)
+        # Our response to produce
+        out:'anydict' = {}
+
+        logger.info('Retrieving SQL connection pool definitions from database')
+        sql_connections = out_sql_list(session)
 
         self._process_sql_defs(sql_connections, out)
         logger.info('Total SQL connection pool definitions from DB: %d', len(out))
@@ -82,129 +101,144 @@ class SQLImporter:
             if name in db_defs:
                 update_def = yaml_def.copy()
                 update_def['id'] = db_defs[name]['id']
-                logger.info('Adding to update: %s', update_def)
+                logger.info('Adding to update: %s', redact_secrets(update_def))
                 to_update.append(update_def)
 
             # Create new definition
             else:
-                logger.info('Adding to create: %s', yaml_def)
+                logger.info('Adding to create: %s', redact_secrets(yaml_def))
                 to_create.append(yaml_def)
 
         return to_create, to_update
 
 # ################################################################################################################################
 
-    def create_sql_definition(self, sql_def:'anydict', session:'SASession') -> 'any_':
+    def create_sql_definition(self, sql_definition:'anydict', session:'SASession') -> 'SQLConnectionPool':
 
-        # Get the cluster instance from the importer
-        cluster = self.importer.get_cluster(session)
+        out:'any_' = SQLConnectionPool()
 
-        # Create a new SQL connection pool instance
-        sql_conn = SQLConnectionPool()
+        # .. the user-friendly type maps to the engine name the column stores ..
+        connection_type = sql_definition['type']
+        engine = get_engine_from_type(connection_type)
 
-        # Set cluster_id explicitly
-        sql_conn.cluster = cluster
+        # .. the basic fields every definition has ..
+        out.name      = sql_definition['name']
+        out.is_active = sql_definition.get('is_active', _default_is_active)
+        out.engine    = engine
+        out.host      = sql_definition['host']
+        out.port      = sql_definition['port']
+        out.db_name   = sql_definition['db_name']
+        out.username  = sql_definition['username']
+        out.pool_size = sql_definition.get('pool_size', SQL_Default_Pool_Size)
 
-        # Set the basic attributes
-        name = sql_def['name']
-        is_active = sql_def.get('is_active', True)
-
-        # Accept either 'type' or 'engine' field
-        has_type = 'type' in sql_def
-        raw_type = sql_def['type'] if has_type else sql_def['engine']
-
-        # Convert type to engine using the utility function
-        engine = get_engine_from_type(raw_type)
-
-        host = sql_def['host']
-        port = sql_def['port']
-        db_name = sql_def['db_name']
-        username = sql_def['username']
-        pool_size = sql_def.get('pool_size', 5)
-
-        sql_conn.name = name
-        sql_conn.is_active = is_active
-        sql_conn.engine = engine
-        sql_conn.host = host
-        sql_conn.port = port
-        sql_conn.db_name = db_name
-        sql_conn.username = username
-        sql_conn.pool_size = pool_size
-
-        # Convert extra to bytes if provided
-        if 'extra' in sql_def:
-            sql_conn.extra = sql_def['extra'].encode('utf8') if sql_def['extra'] else b''
+        # .. the 'extra' options are a YAML list or text, stored as the newline-separated string the column expects ..
+        if extra := sql_definition.get('extra'):
+            out.extra = lines_to_text(extra)
         else:
-            sql_conn.extra = b''
+            out.extra = _empty_extra
 
-        # Set password if provided, otherwise generate one
-        if 'password' in sql_def:
-            sql_conn.password = sql_def['password']
-        else:
-            sql_conn.password = uuid4().hex
+        # .. a definition gets a generated password if it gives none, or names an environment variable that is not set,
+        # and whichever it is, it is stored encrypted ..
+        password = sql_definition.get('password')
+        if not is_usable_secret(password):
+            password = cast_('str', CryptoManager.generate_password(to_str=True))
+        out.password = encrypt_secret(session, password)
 
-        # Set any opaque attributes from the configuration
-        set_instance_opaque_attrs(sql_conn, sql_def)
+        # .. payloads leave with the audit export only if the YAML definition says so ..
+        sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
 
-        # Add to session and flush to get ID
-        session.add(sql_conn)
+        # .. whatever else the definition contains goes to the opaque attributes ..
+        set_instance_opaque_attrs(out, sql_definition)
+
+        # .. and the flush gives the new connection its ID.
+        session.add(out)
         session.flush()
 
-        return sql_conn
+        return out
 
 # ################################################################################################################################
 
-    def update_sql_definition(self, sql_def:'anydict', session:'SASession') -> 'any_':
+    def update_sql_definition(self, sql_definition:'anydict', session:'SASession') -> 'SQLConnectionPool':
 
-        sql_id = sql_def['id']
-        def_name = sql_def['name']
+        sql_id = sql_definition['id']
+        name = sql_definition['name']
 
-        logger.info('Updating SQL connection pool definition: name=%s id=%s', def_name, sql_id)
+        logger.info('Updating SQL connection pool definition: name=%s id=%s', name, sql_id)
 
-        sql_conn = session.query(SQLConnectionPool).filter_by(id=sql_id).one()
+        query = session.query(SQLConnectionPool)
+        query = query.filter_by(id=sql_id)
+        out = query.one()
 
-        # Update all attributes provided in YAML
-        for key, value in sql_def.items():
+        # The plain columns are assigned directly, one by one, if the definition contains them ..
+        if 'name' in sql_definition:
+            out.name = sql_definition['name']
 
-            # Skip special fields that shouldn't be directly updated
-            if key not in ['id', 'type']:
+        if 'is_active' in sql_definition:
+            out.is_active = sql_definition['is_active']
 
-                # Special handling for password - only update if provided
-                if key == 'password' and not value:
-                    continue
+        if 'host' in sql_definition:
+            out.host = sql_definition['host']
 
-                # Special handling for extra field
-                if key == 'extra':
-                    value = value.encode('utf8') if value else b''
+        if 'port' in sql_definition:
+            out.port = sql_definition['port']
 
-                # Set the attribute on the SQL connection object
-                setattr(sql_conn, key, value)
+        if 'db_name' in sql_definition:
+            out.db_name = sql_definition['db_name']
 
-        # Set any opaque attributes
-        set_instance_opaque_attrs(sql_conn, sql_def)
+        if 'username' in sql_definition:
+            out.username = sql_definition['username']
 
-        session.add(sql_conn)
-        return sql_conn
+        if 'pool_size' in sql_definition:
+            out.pool_size = sql_definition['pool_size']
+
+        # .. the user-friendly type maps to the engine name the column stores ..
+        if 'type' in sql_definition:
+            connection_type = sql_definition['type']
+            out.engine = get_engine_from_type(connection_type)
+
+        # .. a password is updated only if one was actually given, otherwise the stored one is kept
+        # and encrypted in place if it is still in clear text ..
+        password = sql_definition.get('password')
+        if is_usable_secret(password):
+            out.password = encrypt_secret(session, password)
+        else:
+            out.password = ensure_encrypted(session, out.password)
+
+        # .. the 'extra' options are a YAML list or text, stored as the newline-separated string the column expects ..
+        if 'extra' in sql_definition:
+            out.extra = lines_to_text(sql_definition['extra'])
+
+        # .. payloads leave with the audit export only if the YAML definition says so ..
+        sql_definition['is_audit_export_payload_active'] = sql_definition.get('is_audit_export_payload_active', False)
+
+        # .. and whatever else the definition contains goes to the opaque attributes.
+        set_instance_opaque_attrs(out, sql_definition)
+
+        session.add(out)
+
+        return out
 
 # ################################################################################################################################
 
     def sync_sql_definitions(self, sql_list:'anylist', session:'SASession') -> 'listtuple':
-        logger.info('Processing %d SQL connection pool definitions from YAML', len(sql_list))
 
-        db_defs = self.get_sql_defs_from_db(session, self.importer.cluster_id)
+        logger.info('Processing %d SQL connection pool definition(s) from YAML', len(sql_list))
+
+        db_defs = self.get_sql_defs_from_db(session)
         to_create, to_update = self.compare_sql_defs(sql_list, db_defs)
 
         out_created = []
         out_updated = []
 
         try:
-            logger.info('Creating %d new SQL connection pool definitions', len(to_create))
+            logger.info('Creating %d new SQL connection pool definition(s)', len(to_create))
             for item in to_create:
 
                 # Keep track of things that already exist
-                existing_sql = session.query(SQLConnectionPool).filter(SQLConnectionPool.name == item.get('name')).first() # type: ignore
+                name = item['name']
+                existing_sql = session.query(SQLConnectionPool).filter(SQLConnectionPool.name == name).first()
                 if existing_sql:
-                    logger.info('SQL connection pool with name %s already exists, skipping', item.get('name'))
+                    logger.info('SQL connection pool with name %s already exists, skipping', name)
                     continue
 
                 instance = self.create_sql_definition(item, session)
@@ -212,12 +246,12 @@ class SQLImporter:
                 out_created.append(instance)
 
                 # Store the mapping for future reference
-                self.sql_defs[instance.name] = {
+                self.sql_definitions[instance.name] = {
                     'id': instance.id,
                     'name': instance.name,
                 }
 
-            logger.info('Updating %d existing SQL connection pool definitions', len(to_update))
+            logger.info('Updating %d existing SQL connection pool definition(s)', len(to_update))
             for item in to_update:
                 instance = self.update_sql_definition(item, session)
                 logger.info('Updated SQL connection pool definition: name=%s id=%s', instance.name, instance.id)
@@ -227,9 +261,7 @@ class SQLImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing SQL connection pool definitions: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

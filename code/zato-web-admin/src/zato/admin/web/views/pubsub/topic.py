@@ -49,9 +49,8 @@ class Index(_Index):
     output_class = Bunch
     paginate = True
 
-    input_required = 'cluster_id',
     output_required = 'id', 'name', 'is_active'
-    output_optional = 'description', 'publisher_count', 'subscriber_count',
+    output_optional = 'description', 'publisher_count', 'subscriber_count', 'is_audit_log_active'
     output_repeated = True
 
     def handle(self) -> 'anydict':
@@ -73,7 +72,7 @@ class _CreateEdit(CreateEdit):
     method_allowed = 'POST'
 
     input_required = 'name', 'is_active'
-    input_optional = 'description',
+    input_optional = 'description', 'is_audit_log_active'
     output_required = 'id', 'name'
 
     def success_message(self, item:'any_') -> 'str':
@@ -116,14 +115,12 @@ def get_matches(request:'HttpRequest') -> 'HttpResponse':
     """ Retrieves a list of topics matching a pattern.
     """
     # Get the input parameters ..
-    cluster_id = request.POST['cluster_id']
     pattern = request.POST['pattern']
 
-    logger.info('VIEW get_matches: received request with cluster_id=%s, pattern=%s', cluster_id, pattern)
+    logger.info('VIEW get_matches: received request with pattern=%s', pattern)
 
     # .. invoke the service ..
     service_response = request.zato.client.invoke('zato.pubsub.topic.get-matches', {
-        'cluster_id': cluster_id,
         'pattern': pattern,
     })
 

@@ -1,0 +1,91 @@
+/*
+ * Micro-forms - the look of the chips kind, a text field that is a list of
+ * names such as the status codes or the SOAP fault codes a connection alerts
+ * on. Loaded after shared/micro-forms.css, next to
+ * static/js/common/micro-forms/chips.js, which builds the controls.
+ *
+ * Each name is a chip with a cross, the input for the next one comes after
+ * the chips, and all of it sits inside one bordered box that reads as the
+ * field it stands for. The chips themselves wear the look every chip in the
+ * app shares, from shared/chips.css - this file contains only the box. The box
+ * is two rows of chips tall from the start and stays that tall - a chip
+ * wrapping onto the second row moves nothing below it, a third row scrolls
+ * inside the box. The popover the box is in has a width of its own, so the
+ * chips wrap inside the box rather than size it.
+ *
+ * Token                            Purpose
+ * --micro-form-chip-height         A chip, and the input next to the chips
+ * --micro-form-chip-gap            The room between chips
+ * --micro-form-chips-rows          How many rows of chips the box is tall
+ * --micro-form-chips-input-min-width  The least room the input keeps for typing
+ */
+
+.micro-form {
+    --micro-form-chip-height: var(--zato-chip-height);
+    --micro-form-chip-gap: 4px;
+    --micro-form-chips-rows: 2;
+    --micro-form-chips-input-min-width: 9em;
+    --micro-form-chips-padding-block: 4px;
+    --micro-form-chips-padding-inline: 6px;
+    --micro-form-chips-border: 1px;
+    --micro-form-chips-height: calc(
+        var(--micro-form-chips-rows) * var(--micro-form-chip-height) +
+        (var(--micro-form-chips-rows) - 1) * var(--micro-form-chip-gap) +
+        2 * var(--micro-form-chips-padding-block) +
+        2 * var(--micro-form-chips-border)
+    );
+}
+
+/* The field takes the popover's width, unlike the other own-styled fields, which take their content's */
+.micro-form .micro-form-field-own.micro-form-chips-field {
+    width: auto;
+}
+
+.micro-form .micro-form-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    gap: var(--micro-form-chip-gap);
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--micro-form-chips-height);
+    overflow-y: auto;
+    padding: var(--micro-form-chips-padding-block) var(--micro-form-chips-padding-inline);
+    border: var(--micro-form-chips-border) solid var(--zato-ui-border-strong);
+    border-radius: 3px;
+    background: #fff;
+    cursor: text;
+}
+
+.micro-form .micro-form-chips:focus-within {
+    border-color: var(--zato-ui-accent);
+}
+
+/* In a popover dragged to a size of its own the box grows with it - two
+   boxes in one popover share the room the drag added. The height above
+   stays as the box's starting height, which is what it is at rest. */
+.micro-form-resized .micro-form-body > .micro-form-chips-field {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.micro-form-resized .micro-form-chips {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* The input wears no box of its own, the list's border is the field's */
+.micro-form .micro-form-chips-input,
+.micro-form .micro-form-chips-input:focus {
+    flex: 1 1 var(--micro-form-chips-input-min-width);
+    min-width: var(--micro-form-chips-input-min-width);
+    height: var(--micro-form-chip-height);
+    padding: 0 2px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+    font-size: var(--micro-form-font-size);
+}

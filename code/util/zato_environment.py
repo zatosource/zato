@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import errno
 import glob
 import logging
 import os
@@ -14,13 +15,11 @@ import platform
 import sys
 from pathlib import Path
 from subprocess import check_output, PIPE, Popen
-from sys import version as py_version
-
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strlist, strnone # type: ignore
+    from zato.common.typing_ import any_, strlist, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -41,6 +40,22 @@ is_linux   = 'linux'   in platform_system # noqa: E272
 # ################################################################################################################################
 # ################################################################################################################################
 
+# Files that were deleted from the source tree but may still exist in environments updated in place,
+# given as glob patterns relative to the installation's code directory.
+_deleted_file_patterns = [
+    'zato-server/src/zato/server/service/internal/pubsub/client.py',
+    'zato-server/src/zato/server/service/internal/pubsub/__pycache__/client.*.pyc',
+    'zato-server/src/zato/server/service/internal/outgoing/sap.py',
+    'zato-server/src/zato/server/service/internal/outgoing/__pycache__/sap.*.pyc',
+    'zato-server/src/zato/server/service/internal/search/*.py',
+    'zato-server/src/zato/server/service/internal/search/__pycache__/*.pyc',
+    'zato-server/src/zato/server/connection/file_client/*.py',
+    'zato-server/src/zato/server/connection/file_client/__pycache__/*.pyc',
+    'zato-common/src/zato/common/test/ftp.py',
+    'zato-common/src/zato/common/test/__pycache__/ftp.*.pyc',
+    'zato-web-admin/src/zato/admin/static/js/outgoing/sftp-command-shell.js',
+    'zato-web-admin/src/zato/admin/static/css/outgoing/sftp-command-shell.css',
+]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -295,7 +310,7 @@ class EnvironmentManager:
 
         # Run the command ..
         try:
-            stdout = check_output(command) # type: bytes
+            stdout: 'bytes' = check_output(command)
         except Exception as e:
             stderr = e.args
             if log_stderr:
@@ -381,44 +396,10 @@ class EnvironmentManager:
 
 # ################################################################################################################################
 
-    def _should_install_requirements(self) -> 'bool':
-        """ Check if requirements.txt needs to be installed by comparing its mtime with site-packages. """
-        if not os.path.exists(self.zato_reqs_path):
-            return False
-
-        reqs_mtime = os.path.getmtime(self.zato_reqs_path)
-
-        # Check if site-packages has any newer packages than requirements.txt
-        # If site-packages dir doesn't exist, we need to install
-        if not os.path.exists(self.site_packages_dir):
-            return True
-
-        # Find a marker file to check if requirements were installed
-        marker_file = os.path.join(self.site_packages_dir, '.zato_reqs_installed')
-        if not os.path.exists(marker_file):
-            return True
-
-        marker_mtime = os.path.getmtime(marker_file)
-        return reqs_mtime > marker_mtime
-
-    def _mark_requirements_installed(self) -> 'None':
-        """ Create a marker file to track when requirements were last installed. """
-        marker_file = os.path.join(self.site_packages_dir, '.zato_reqs_installed')
-        with open(marker_file, 'w') as f:
-            f.write('')
-
-# ################################################################################################################################
-
     def pip_install_zato_requirements(self) -> 'None':
-
-        # Skip if requirements already installed and unchanged
-        if not self._should_install_requirements():
-            logger.info('requirements.txt unchanged, skipping')
-            return
-
-        # Install our own requirements
-        self.pip_install_requirements_by_path(self.zato_reqs_path, exit_on_error=False)
-        self._mark_requirements_installed()
+        # Let the package installer determine what is already present. An mtime marker
+        # cannot detect packages removed from an existing virtual environment.
+        self.pip_install_requirements_by_path(self.zato_reqs_path, exit_on_error=True)
 
 # ################################################################################################################################
 
@@ -485,6 +466,7 @@ class EnvironmentManager:
         # Packages that will be uninstalled, e.g. no longer needed
         packages = [
             'imbox',
+            'orjson',
             'pycrypto',
             'python-keyczar',
         ]
@@ -661,11 +643,27 @@ class EnvironmentManager:
 
 # ################################################################################################################################
 
+    def delete_removed_files(self) -> 'None':
+
+        # Go through all the files that used to be part of the source tree ..
+        for pattern in _deleted_file_patterns:
+
+            # .. resolve each pattern relative to our installation directory ..
+            full_pattern = os.path.join(self.base_dir, pattern)
+
+            # .. and delete any matches remaining from previous versions.
+            for path in glob.glob(full_pattern):
+                os.remove(path)
+                logger.info('Deleted `%s`', path)
+
+# ################################################################################################################################
+
     def update(self) -> 'None':
 
         self.update_git_revision()
         self.pip_install()
         self.copy_patches()
+        self.delete_removed_files()
 
 # ################################################################################################################################
 
@@ -996,7 +994,7 @@ _path_created = {}
 # ################################################################################################################################
 # ################################################################################################################################
 
-def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
+def mkpath(name, mode=0o777, verbose=1, dry_run=0):
     """Create a directory and any missing ancestor directories.
 
     If the directory already exists (or if 'name' is the empty string, which
@@ -1050,7 +1048,7 @@ def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
             try:
                 os.mkdir(head, mode)
             except OSError as exc:
-                if not (exc.errno == errno.EEXIST and os.path.isdir(head)): # type: ignore
+                if not (exc.errno == errno.EEXIST and os.path.isdir(head)):
                     raise Exception("could not create '%s': %s" % (head, exc.args[-1]))
             created_dirs.append(head)
 
@@ -1060,8 +1058,8 @@ def mkpath(name, mode=0o777, verbose=1, dry_run=0): # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
-              preserve_symlinks=0, update=0, verbose=1, dry_run=0): # type: ignore
+def copy_tree(src, dst, preserve_mode=1, preserve_times=1,
+              preserve_symlinks=0, update=0, verbose=1, dry_run=0):
     """Copy an entire directory tree 'src' to a new location 'dst'.
 
     Both 'src' and 'dst' must be directory names.  If 'src' is not a
@@ -1093,7 +1091,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
             raise Exception("error listing files in '%s': %s" % (src, e.strerror))
 
     if not dry_run:
-        mkpath(dst, verbose=verbose) # type: ignore
+        mkpath(dst, verbose=verbose)
 
     outputs = []
 
@@ -1119,7 +1117,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
                           preserve_times, preserve_symlinks, update,
                           verbose=verbose, dry_run=dry_run))
         else:
-            copy_file(src_name, dst_name, preserve_mode, # type: ignore
+            copy_file(src_name, dst_name, preserve_mode,
                       preserve_times, update, verbose=verbose,
                       dry_run=dry_run)
             outputs.append(dst_name)
@@ -1129,7 +1127,7 @@ def copy_tree(src, dst, preserve_mode=1, preserve_times=1, # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
+def _copy_file_contents(src, dst, buffer_size=16*1024):
     """Copy the file 'src' to 'dst'; both must be filenames.  Any error
     opening either file, reading from 'src', or writing to 'dst', raises
     DistutilsFileError.  Data is read/written in chunks of 'buffer_size'
@@ -1167,7 +1165,7 @@ def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
                 break
 
             try:
-                fdst.write(buf) # type: ignore
+                fdst.write(buf)
             except OSError as e:
                 raise Exception("could not write to '%s': %s" % (dst, e.strerror))
     finally:
@@ -1179,8 +1177,8 @@ def _copy_file_contents(src, dst, buffer_size=16*1024): # type: ignore
 # ################################################################################################################################
 # ################################################################################################################################
 
-def copy_file(src, dst, preserve_mode=1, preserve_times=1, update=0, # type: ignore
-              link=None, verbose=1, dry_run=0): # type: ignore
+def copy_file(src, dst, preserve_mode=1, preserve_times=1, update=0,
+              link=None, verbose=1, dry_run=0):
     """Copy a file 'src' to 'dst'.  If 'dst' is a directory, then 'src' is
     copied there with the same name; otherwise, it must be a filename.  (If
     the file exists, it will be ruthlessly clobbered.)  If 'preserve_mode'
@@ -1216,11 +1214,6 @@ def copy_file(src, dst, preserve_mode=1, preserve_times=1, update=0, # type: ign
         dst = os.path.join(dst, os.path.basename(src))
     else:
         dir = os.path.dirname(dst)
-
-    if False and update and not newer(src, dst):
-        if verbose >= 1:
-            logger.debug("not copying %s (output up-to-date)", src)
-        return (dst, 0)
 
     try:
         # for generating verbose output in 'copy_file()'

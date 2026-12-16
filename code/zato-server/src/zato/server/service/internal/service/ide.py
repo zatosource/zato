@@ -16,6 +16,7 @@ from time import sleep
 
 # Zato
 from zato.common.api import Default_Service_File_Data
+from zato.common.broker_message import Server as BrokerMessageServer
 from zato.common.exception import BadRequest
 from zato.common.typing_ import anylist, intnone, list_field, strnone
 from zato.common.util.api import get_demo_py_fs_locations, wait_for_file, utcnow
@@ -66,6 +67,10 @@ class IDEResponse(Model):
 
     # A list of files that may potentially have a service of the given name.
     current_service_file_list: 'anylist' = list_field()
+
+    # A list of channels the current service is exposed through - REST and HL7 MLLP alike -
+    # what the IDE's mode selector invokes the service by.
+    current_service_binding_list: 'anylist' = list_field()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -331,7 +336,12 @@ class _IDEBase(Service):
         while now < until:
             self.logger.info('Waiting for %s', fs_location)
             for item in self.get_deployment_info_list():
-                if item['fs_location'] == fs_location:
+
+                # Deployment info points to the hot-deploy work directory while the input location
+                # is the pickup one, so the former needs to be converted before the comparison.
+                item_fs_location = self._convert_work_to_pickup_dir(item['fs_location'])
+
+                if item_fs_location == fs_location:
                     return
 
             now = utcnow()
@@ -564,11 +574,55 @@ class GetService(_GetBase):
                 # Build a response ..
                 response = self._build_get_response(deployment_info_list, fs_location)
 
+                # .. include the channels the service is exposed through ..
+                response.current_service_binding_list = self._get_binding_list(self.request.input.service_name)
+
                 # .. this is what we return to our caller ..
                 self.response.payload = response
 
                 # .. no need to iterate further.
                 break
+
+# ################################################################################################################################
+
+    def _get_binding_list(self, service_name:'str') -> 'anylist':
+        """ Returns every channel the service is exposed through - REST channels
+        from the ODB and HL7 MLLP ones from the config manager, each entry carrying
+        the channel type the IDE's mode selector switches between.
+        """
+
+        # Imported here because the ODB models are needed by this one method only
+        from contextlib import closing
+        from zato.common.odb.model import HTTPSOAP, Service as ODBService
+
+        out:'anylist' = []
+
+        # REST channels point to services through the ODB
+        with closing(self.odb.session()) as session:
+            rest_channels = session.query(HTTPSOAP.id, HTTPSOAP.name).\
+                filter(HTTPSOAP.service_id == ODBService.id).\
+                filter(ODBService.name == service_name).\
+                filter(HTTPSOAP.connection == 'channel').\
+                filter(HTTPSOAP.soap_version == None).\
+                all() # noqa: E711
+
+        for channel_id, channel_name in rest_channels:
+            out.append({
+                'channel_type': 'rest',
+                'id': channel_id,
+                'name': channel_name,
+            })
+
+        # HL7 MLLP channels are generic connections held by the config manager
+        for config in self.server.config_manager.channel_hl7_mllp.values():
+            if config['service'] == service_name:
+                out.append({
+                    'channel_type': 'hl7-mllp',
+                    'id': config['id'],
+                    'name': config['name'],
+                })
+
+        return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -703,6 +757,7 @@ class CreateFile(_GetBase):
 # ################################################################################################################################
 
 class DeleteFile(_GetBase):
+    changes_config = True
 
     # Our I/O
     input = 'fs_location'
@@ -744,8 +799,15 @@ class DeleteFile(_GetBase):
             os.remove(work_dir_fs_location)
             self.logger.info('Deleted path %s', work_dir_fs_location)
 
-        # .. now, delete it from our in-RAM service store ..
-        self.server.service_store.delete_objects_by_file_path(work_dir_fs_location, delete_from_odb=True)
+        # .. now, delete it from our in-RAM service store and from the ODB, the services of a file are deployed
+        # .. from the pickup location itself ..
+        self.server.service_store.delete_objects_by_file_path(fs_location, delete_from_odb=True)
+
+        # .. and from the service store of every other process of the server ..
+        self.config_dispatcher.relay_only({
+            'action': BrokerMessageServer.File_Delete.value,
+            'path': fs_location,
+        })
 
         # .. find the location with the demo service ..
         demo_py_fs = get_demo_py_fs_locations(self.server.base_dir)

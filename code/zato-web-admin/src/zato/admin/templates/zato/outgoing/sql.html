@@ -7,6 +7,7 @@
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -22,6 +23,7 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
 
     {% comment %} SQL {% endcomment %}
@@ -47,7 +49,8 @@
             'id',
             'is_active',
             'engine',
-            'extra'
+            'extra',
+            'audit_log'
         ]
     }
     </script>
@@ -90,15 +93,11 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-            <h2 class="zato">Outgoing SQL connections</h2>
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="SQL" %}Outgoing SQL connections</h2>
 
 {% include "zato/search-form.html" with page_prompt="Show connections"%}
 
@@ -127,6 +126,7 @@
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
                 </thead>
 
                 <tbody>
@@ -151,6 +151,7 @@
                         <td class='ignore'>{{ item.is_active }}</td>
                         <td class='ignore'>{{ item.engine }}</td>
                         <td class='ignore'>{{ item.extra }}</td>
+                        <td class='ignore'>{{ item.audit_log }}</td>
                     </tr>
                 {% endfor %}
                 {% else %}
@@ -168,14 +169,14 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-sql-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:10%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.name.id_for_label }}">Name</label></td>
                             <td colspan="3">{{ create_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Active</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.is_active.id_for_label }}">Active</label></td>
                             <td colspan="3">{{ create_form.is_active }}
                             |
                             Pool size
@@ -184,12 +185,12 @@
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Type</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.engine.id_for_label }}">Type</label></td>
                             <td colspan="3">{{ create_form.engine }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Host</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.host.id_for_label }}">Host</label></td>
                             <td colspan="3">{{ create_form.host }}
                             |
                             Port
@@ -198,7 +199,7 @@
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Database name</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.db_name.id_for_label }}">Database name</label></td>
                             <td colspan="3">{{ create_form.db_name }}
                             |
                             User
@@ -207,7 +208,12 @@
                         </tr>
 
                         <tr>
-                            <td colspan="4">Extra</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.audit_log.id_for_label }}">Audit log</label></td>
+                            <td colspan="3">{{ create_form.audit_log }}</td>
+                        </tr>
+
+                        <tr>
+                            <td colspan="4"><label for="{{ create_form.extra.id_for_label }}">Extra</label></td>
                         </tr>
 
                         <tr>
@@ -215,13 +221,15 @@
                         </tr>
 
                         <tr>
-                            <td colspan="4" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="4" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -229,14 +237,14 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-sql-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:10%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.name.id_for_label }}">Name</label></td>
                             <td colspan="3">{{ edit_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Active</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.is_active.id_for_label }}">Active</label></td>
                             <td colspan="3">{{ edit_form.is_active }}
                             |
                             Pool size
@@ -245,12 +253,12 @@
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Type</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.engine.id_for_label }}">Type</label></td>
                             <td colspan="3">{{ edit_form.engine }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Host</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.host.id_for_label }}">Host</label></td>
                             <td colspan="3">{{ edit_form.host }}
                             |
                             Port
@@ -259,7 +267,7 @@
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Database name</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.db_name.id_for_label }}">Database name</label></td>
                             <td colspan="3">{{ edit_form.db_name }}
                             |
                             User
@@ -268,7 +276,12 @@
                         </tr>
 
                         <tr>
-                            <td colspan="4">Extra</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.audit_log.id_for_label }}">Audit log</label></td>
+                            <td colspan="3">{{ edit_form.audit_log }}</td>
+                        </tr>
+
+                        <tr>
+                            <td colspan="4"><label for="{{ edit_form.extra.id_for_label }}">Extra</label></td>
                         </tr>
 
                         <tr>
@@ -276,13 +289,15 @@
                         </tr>
 
                         <tr>
-                            <td colspan="4" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="4" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
@@ -297,10 +312,9 @@
                             <td id="change-password-name"></td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:middle">Password</td>
+                            <td style="vertical-align:middle"><label for="{{ change_password_form.password.id_for_label }}">Password</label></td>
                             <td>{{ change_password_form.password }}
                                 <input type="hidden" id="id_change_password-id" name="id" />
-                                <input type="hidden" id="id_change_password-cluster_id" name="cluster_id" value='{{ cluster_id}}' />
                             </td>
                         </tr>
                         <tr>
@@ -314,9 +328,7 @@
             </div>
         </div>
 
-    {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

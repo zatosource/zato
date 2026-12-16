@@ -11,6 +11,8 @@ import logging
 from json import loads as json_loads
 
 # Zato
+from zato.cli.enmasse.util.common import text_to_lines
+from zato.common.api import SchedulerLink
 from zato.common.odb.model import to_json
 from zato.common.odb.query import job_list
 
@@ -44,12 +46,12 @@ class SchedulerExporter:
     def __init__(self, exporter:'EnmasseYAMLExporter') -> 'None':
         self.exporter = exporter
 
-    def export(self, session:'SASession', cluster_id:'int') -> 'job_def_list':
+    def export(self, session:'SASession') -> 'job_def_list':
         """ Exports scheduler job definitions.
         """
         logger.info('Exporting scheduler job definitions')
 
-        db_jobs = job_list(session, cluster_id)
+        db_jobs = job_list(session)
 
         if not db_jobs:
             logger.info('No scheduler job definitions found in DB')
@@ -83,15 +85,25 @@ class SchedulerExporter:
             if max_repeats := row.get('max_repeats'):
                 item['max_repeats'] = max_repeats
 
+            # The extra data is stored as newline-separated text and is exported as a YAML list, one line per item
             if extra := row.get('extra'):
-                extra = extra.decode('utf8') if isinstance(extra, bytes) else extra
-                extra = extra.strip()
+                extra = text_to_lines(extra)
                 if extra:
                     item['extra'] = extra
 
             opaque1 = row.get('opaque1')
             if opaque1:
                 opaque_data = json_loads(opaque1) if isinstance(opaque1, str) else opaque1
+
+                # Jobs auto-created for IMAP connections are not exported on their own
+                # because they are already fully described by their connection's scheduler fields.
+                if opaque_data.get('imap_conn_id'):
+                    continue
+
+                # The same goes for every job linked to a connection through the generic link
+                # attributes - outgoing REST, outgoing SOAP and health check jobs alike.
+                if opaque_data.get(SchedulerLink.Conn_ID):
+                    continue
 
                 for callback_field in ('on_success_service', 'on_success_job', 'on_error_service', 'on_error_job'):
                     value = opaque_data.get(callback_field)

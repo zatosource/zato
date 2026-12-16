@@ -1,0 +1,55 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en"{% if not user.is_authenticated %} data-theme="{{ default_theme }}"{% endif %}>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Zato{% endblock %}</title>
+<link rel="icon" type="image/x-icon" href="{% static 'webapp/assets/favicon.ico' %}">
+{% if user.is_authenticated %}
+<script>
+(function() {
+    var shipped = {{ theme_slugs_json|safe }};
+    var stored = window.localStorage.getItem('ui-theme');
+
+    // A theme that no longer ships would leave the page without a single token
+    if (shipped.indexOf(stored) === -1) { stored = '{{ default_theme }}'; }
+
+    document.documentElement.dataset.theme = stored;
+})();
+</script>
+<link rel="stylesheet" href="{% static 'webapp/fonts.css' %}">
+<link rel="stylesheet" href="{% static 'webapp/css/tokens.css' %}">
+{% include 'webapp/themes.html' %}
+<link rel="stylesheet" href="{% static 'webapp/css/forms.css' %}">
+<link rel="stylesheet" href="{% static 'webapp/css/kit.css' %}">
+<link rel="stylesheet" href="{% static 'webapp/vendor/tippy.css' %}">
+<link rel="stylesheet" href="{% static 'webapp/vendor/shift-away.css' %}">
+<script src="{% static 'webapp/vendor/popper.min.js' %}"></script>
+<script src="{% static 'webapp/vendor/tippy-bundle.umd.min.js' %}"></script>
+{% else %}
+<link rel="stylesheet" href="{% static 'webapp/css/tokens.css' %}">
+<link rel="stylesheet" href="{{ default_theme_css }}">
+<link rel="stylesheet" href="{% static 'webapp/css/forms.css' %}">
+<link rel="stylesheet" href="{% static 'webapp/css/login.css' %}">
+{% endif %}
+{% block styles %}{% endblock %}
+</head>
+{# The one root class of the shared UI - every scoped rule of tokens.css and kit.css reads from here #}
+<body class="rule-engine-ui">
+
+{% block navigation %}{% endblock %}
+
+{% block content %}{% endblock %}
+
+{% if user.is_authenticated %}
+<script src="{% static 'webapp/js/shared.js' %}"></script>
+<script src="{% static 'webapp/js/pane-split.js' %}"></script>
+<script src="{% static 'webapp/js/panel.js' %}"></script>
+<script src="{% static 'webapp/js/shell.js' %}"></script>
+<script src="{% static 'webapp/js/context-menu.js' %}"></script>
+<script src="{% static 'webapp/js/themes-index.js' %}"></script>
+<script src="{% static 'webapp/js/settings.js' %}"></script>
+{% block scripts %}{% endblock %}
+{% endif %}
+</body>
+</html>

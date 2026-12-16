@@ -10,7 +10,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 import re
 import string
-from datetime import datetime, timedelta
+from datetime import timedelta
+from hashlib import sha256
 from logging import getLogger
 from pathlib import Path
 from tempfile import gettempdir
@@ -51,13 +52,11 @@ def fs_safe_now(_utcnow:'callable_'=utcnow) -> 'str':
 
 def wait_for_file(path:'str', max_wait:'int'=5) -> 'None':
 
-    found = False
     now   = utcnow()
     until = now + timedelta(seconds=max_wait)
 
     while now < until:
         if os.path.exists(path):
-            found = True
             break
         else:
             sleep(0.05)
@@ -148,5 +147,16 @@ def get_python_files(root_dir:'str') -> 'dictlist':
         except Exception as e:
             logger.warning('Could not read %s -> %s', full_path, e)
     return results
+
+# ################################################################################################################################
+
+def get_file_digest(full_path:'str') -> 'str':
+    """ Returns the SHA-256 digest of the contents of a file, as a hexadecimal string.
+    """
+    with open(full_path, 'rb') as f:
+        data = f.read()
+
+    out = sha256(data).hexdigest()
+    return out
 
 # ################################################################################################################################

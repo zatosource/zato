@@ -24,7 +24,8 @@ _TYPE = 'channel-hl7-mllp'
 
 @pytest.fixture(scope='module')
 def client(zato_server:'dict') -> 'ZatoClient':
-    return ZatoClient(zato_server['host'], zato_server['port'], zato_server['password'])
+    base_url = f'http://{zato_server["host"]}:{zato_server["port"]}'
+    return ZatoClient(base_url, zato_server['password'])
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,7 +33,7 @@ def client(zato_server:'dict') -> 'ZatoClient':
 def _find_channel_by_name(client:'ZatoClient', name:'str') -> 'dict':
     """ Returns the first MLLP channel matching the given name from the get-list response.
     """
-    data, _ = client.get_list(f'{_GENERIC_SERVICE}.get-list', cluster_id=1, type_=_TYPE)
+    data, _ = client.get_list(f'{_GENERIC_SERVICE}.get-list', type_=_TYPE)
 
     for item in data:
         if item['name'] == name:
@@ -57,7 +58,6 @@ class TestMLLPRestBridgePersistence:
         """
 
         resp = client.create(f'{_GENERIC_SERVICE}.create',
-            cluster_id=1,
             name='test-persist-rest-bridge',
             type_=_TYPE,
             is_active=True,
@@ -96,7 +96,6 @@ class TestMLLPRestBridgePersistence:
 
         resp = client.edit(f'{_GENERIC_SERVICE}.edit',
             id=self.__class__.mllp_id,
-            cluster_id=1,
             name='test-persist-rest-bridge',
             type_=_TYPE,
             is_active=True,
@@ -134,7 +133,6 @@ class TestMLLPRestBridgePersistence:
 
         resp = client.edit(f'{_GENERIC_SERVICE}.edit',
             id=self.__class__.mllp_id,
-            cluster_id=1,
             name='test-persist-rest-bridge',
             type_=_TYPE,
             is_active=True,
@@ -169,14 +167,14 @@ class TestMLLPRestBridgePersistence:
     def test_07_cleanup(self, client:'ZatoClient') -> 'None':
         """ Deletes the test channel.
         """
-        client.delete(f'{_GENERIC_SERVICE}.delete', id=self.__class__.mllp_id)
+        _ = client.delete(f'{_GENERIC_SERVICE}.delete', id=self.__class__.mllp_id)
 
 # ################################################################################################################################
 
     def test_08_verify_deleted(self, client:'ZatoClient') -> 'None':
         """ Verifies the channel no longer appears in the list.
         """
-        data, _ = client.get_list(f'{_GENERIC_SERVICE}.get-list', cluster_id=1, type_=_TYPE)
+        data, _ = client.get_list(f'{_GENERIC_SERVICE}.get-list', type_=_TYPE)
         names = [item['name'] for item in data]
         assert 'test-persist-rest-bridge' not in names
 

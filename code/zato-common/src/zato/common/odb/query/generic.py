@@ -13,7 +13,7 @@ from logging import getLogger
 from sqlalchemy import and_, delete, exists, insert, update
 
 # Zato
-from zato.common.api import GENERIC, NotGiven
+from zato.common.api import GENERIC, NotGiven, On_Prem_Gateway
 from zato.common.odb.model import GenericConn as ModelGenericConn, GenericObject as ModelGenericObject
 from zato.common.odb.query import query_wrapper
 from zato.common.typing_ import cast_
@@ -48,9 +48,8 @@ class GenericObjectWrapper:
     subtype:'strnone' = None
     model_class:'type_[ModelGenericObject]' = ModelGenericObject # type: ignore
 
-    def __init__(self, session:'SASession', cluster_id:'int') -> 'None':
+    def __init__(self, session:'SASession') -> 'None':
         self.session = session
-        self.cluster_id = cluster_id
 
 # ################################################################################################################################
 
@@ -63,7 +62,6 @@ class GenericObjectWrapper:
         return and_(
             self.model_class.name==name,
             self.model_class.type_==self.type_,
-            self.model_class.cluster_id==self.cluster_id,
         )
 
 # ################################################################################################################################
@@ -73,7 +71,10 @@ class GenericObjectWrapper:
         # Local variables
         type_ = type_ or self.type_
 
-        item = self.session.query(self.model_class).filter(self.model_class.name==name).filter(self.model_class.type_==type_).filter(self.model_class.cluster_id==self.cluster_id).first() # type: ignore
+        item = self.session.query(self.model_class).\
+            filter(self.model_class.name==name).\
+            filter(self.model_class.type_==type_).\
+            first() # type: ignore
 
         return cast_('any_', get_dict_with_opaque(item) if item else None)
 
@@ -88,7 +89,7 @@ class GenericObjectWrapper:
         # Our response to produce
         out:'dictlist' = []
 
-        items = self.session.query(self.model_class).filter(self.model_class.type_==type_).filter(self.model_class.cluster_id==self.cluster_id) # type: ignore
+        items = self.session.query(self.model_class).filter(self.model_class.type_==type_) # type: ignore
 
         if subtype:
             items = items.filter(self.model_class.subtype==subtype)
@@ -138,7 +139,6 @@ class GenericObjectWrapper:
             item['type_'] = type_
             item['subtype'] = subtype
             item['parent_object_id'] = parent_object_id
-            item['cluster_id'] = self.cluster_id
             item['creation_time'] = now
             item['last_modified'] = now
 
@@ -188,7 +188,6 @@ class GenericObjectWrapper:
         # .. build a basic filter for the query ..
         and_filter:'any_' = (
             ModelGenericObjectTable.c.type_==type_,
-            ModelGenericObjectTable.c.cluster_id==self.cluster_id,
         )
 
         # .. if we have an ID on input, we update by its value ..
@@ -264,6 +263,30 @@ class GenericObjectWrapper:
 # ################################################################################################################################
 # ################################################################################################################################
 
+class OnPremGatewayWrapper(GenericObjectWrapper):
+    """ Wraps access to on-prem gateways. Everything but the name lives in the opaque
+    attributes, which is why each row needs turning into the shape the callers expect.
+    """
+    type_ = On_Prem_Gateway.Type.On_Prem_Gateway
+
+    def build_list_item_from_sql_row(self, row:'strdict') -> 'strdict':
+
+        out:'strdict' = {}
+
+        out['id'] = row['id']
+        out['name'] = row['name']
+
+        # An older row may predate either attribute, so a gateway with neither reads back
+        # as one that is switched off and has nothing to reach
+        out['is_active'] = row.get('is_active', False)
+        out['hosts'] = row.get('hosts', [])
+        out['is_key_reset_required'] = row.get('is_key_reset_required', On_Prem_Gateway.Default.Is_Key_Reset_Required)
+
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class GroupsWrapper(GenericObjectWrapper):
 
     def build_list_item_from_sql_row(self, row: 'strdict') -> 'strdict':
@@ -275,17 +298,20 @@ class GroupsWrapper(GenericObjectWrapper):
         out['id'] = row['id']
         out['group_id'] = row['parent_object_id']
 
+        # A group may reference a quota tier through its opaque attributes
+        if quota_tier := row.get('quota_tier'):
+            out['quota_tier'] = quota_tier
+
         return out
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 @query_wrapper
-def connection_list(session:'SASession', cluster_id:'int', type_:'strnone'=None, needs_columns:'bool'=False) -> 'any_':
+def connection_list(session:'SASession', type_:'strnone'=None, needs_columns:'bool'=False) -> 'any_':
     """ A list of generic connections by their type.
     """
-    q = session.query(ModelGenericConn).\
-        filter(ModelGenericConn.cluster_id==cluster_id) # type: ignore
+    q = session.query(ModelGenericConn)
 
     if type_:
         q = q.filter(ModelGenericConn.type_==type_)

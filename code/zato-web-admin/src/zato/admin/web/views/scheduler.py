@@ -26,13 +26,14 @@ from django.template.response import TemplateResponse
 from pytz import UTC
 
 # Zato
-from zato.admin.web import from_user_to_utc, from_utc_to_user
-from zato.admin.web.views import get_js_dt_format, method_allowed, Delete as _Delete
+from zato.admin.web import from_naive_to_user, from_user_to_naive, from_user_to_utc, from_utc_to_user
+from zato.admin.web.views import get_js_dt_format, method_allowed, ping_json_response, Delete as _Delete
 from zato.admin.settings import job_type_friendly_names
 from zato.admin.web.forms.scheduler import IntervalBasedSchedulerJobForm, OneTimeSchedulerJobForm
 from zato.common.api import SCHEDULER, TRACE1
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
+from zato.common.util.interval import interval_text
 # Bunch
 from zato.common.ext.bunch import Bunch
 from zato.common.util.api import pprint
@@ -43,11 +44,22 @@ from zato.common.py23_.past.builtins import unicode
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import any_, anylist, intlist, stranydict
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 logger = logging.getLogger(__name__)
 
 default_jitter_ms = ''
 default_timezone = ''
 default_max_execution_time_ms = ''
+default_last_run_utc = ''
+default_last_duration_ms = ''
+
+# The interval fields of an interval-based job's form, in the order interval_text takes them.
+_interval_field_names = ('weeks', 'days', 'hours', 'minutes', 'seconds')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -138,17 +150,20 @@ def _get_success_message(action, job_type, job_name):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_create_edit_message(user_profile, cluster, params, form_prefix=''):
+def _get_create_edit_message(user_profile, params, form_prefix=''):
     """ A dictionary of core data which can be used by both 'edit' and 'create'
     actions, regardless of the job's type.
     """
+    # The start date of a job with a timezone is given in that timezone and the scheduler converts it to UTC itself.
     start_date = params.get(form_prefix + 'start_date', '')
     if start_date:
-        start_date = from_user_to_utc(start_date, user_profile)
+        if params.get(form_prefix + 'timezone'):
+            start_date = from_user_to_naive(start_date, user_profile)
+        else:
+            start_date = from_user_to_utc(start_date, user_profile)
 
     message = {
         'name': params[form_prefix + 'name'],
-        'cluster_id': cluster.id,
         'is_active': bool(params.get(form_prefix + 'is_active')),
         'service': params.get(form_prefix + 'service', ''),
         'extra': params.get(form_prefix + 'extra', ''),
@@ -169,11 +184,11 @@ def _get_create_edit_message(user_profile, cluster, params, form_prefix=''):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_create_edit_one_time_message(user_profile, cluster, params, form_prefix=''):
+def _get_create_edit_one_time_message(user_profile, params, form_prefix=''):
     """ Creates a base document which can be used by both 'edit' and 'create'
     actions. Used when creating one_time jobs.
     """
-    input_dict = _get_create_edit_message(user_profile, cluster, params, form_prefix)
+    input_dict = _get_create_edit_message(user_profile, params, form_prefix)
     input_dict['job_type'] = SCHEDULER.JOB_TYPE.ONE_TIME
 
     return input_dict
@@ -181,11 +196,11 @@ def _get_create_edit_one_time_message(user_profile, cluster, params, form_prefix
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_create_edit_interval_based_message(user_profile, cluster, params, form_prefix=''):
+def _get_create_edit_interval_based_message(user_profile, params, form_prefix=''):
     """ A dictionary of core data which can be used by both 'edit' and 'create'
     actions. Used when creating interval_based jobs.
     """
-    input_dict =_get_create_edit_message(user_profile, cluster, params, form_prefix)
+    input_dict =_get_create_edit_message(user_profile, params, form_prefix)
     input_dict['job_type'] = SCHEDULER.JOB_TYPE.INTERVAL_BASED
     input_dict['weeks'] = params.get(form_prefix + 'weeks', '')
     input_dict['days'] = params.get(form_prefix + 'days', '')
@@ -194,93 +209,94 @@ def _get_create_edit_interval_based_message(user_profile, cluster, params, form_
     input_dict['minutes'] = params.get(form_prefix + 'minutes', '')
     input_dict['repeats'] = params.get(form_prefix + 'repeats', '')
 
-    for param in ('jitter_ms', 'timezone', 'max_execution_time_ms'):
+    for param in ('jitter_ms', 'max_execution_time_ms'):
         val = params.get(form_prefix + param, '')
         if val:
             input_dict[param] = val
+
+    # Sent even when empty, so that clearing the field on an edit removes the job's timezone
+    input_dict['timezone'] = params.get(form_prefix + 'timezone', '')
 
     return input_dict
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _create_one_time(client, user_profile, cluster, params):
+def _interval_fields_from_params(params:'any_', form_prefix:'str') -> 'intlist':
+    """ Returns the weeks, days, hours, minutes and seconds of an interval-based job's form, in that order.
+    """
+    out:'intlist' = []
+
+    # A field left empty on the form counts as zero.
+    for name in _interval_field_names:
+        if value := params.get(form_prefix + name):
+            value = int(value)
+        else:
+            value = 0
+        out.append(value)
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _create_one_time(client, user_profile, params):
     """ Creates a one_time scheduler job.
     """
-    logger.debug('About to create a one_time job, cluster.id:[{0}], params:[{1}]'.format(cluster.id, params))
+    logger.debug('About to create a one_time job, params:[{0}]'.format(params))
 
-    input_dict = _get_create_edit_one_time_message(user_profile, cluster, params, create_one_time_prefix+'-')
+    input_dict = _get_create_edit_one_time_message(user_profile, params, create_one_time_prefix+'-')
     response = client.invoke('zato.scheduler.job.create', input_dict)
 
-    logger.debug('Successfully created a one_time job, cluster.id:[{0}], params:[{1}]'.format(cluster.id, params))
+    logger.debug('Successfully created a one_time job, params:[{0}]'.format(params))
 
     return {'id': response.data.id, 'definition_text':_one_time_job_def(user_profile, input_dict['start_date'])}
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _create_interval_based(client, user_profile, cluster, params):
+def _create_interval_based(client, user_profile, params):
     """ Creates an interval_based scheduler job.
     """
-    logger.debug('About to create an interval_based job, cluster.id:[{0}], params:[{1}]'.format(cluster.id, params))
+    logger.debug('About to create an interval_based job, params:[{0}]'.format(params))
 
-    input_dict = _get_create_edit_interval_based_message(user_profile, cluster, params, create_interval_based_prefix+'-')
+    input_dict = _get_create_edit_interval_based_message(user_profile, params, create_interval_based_prefix+'-')
     response = client.invoke('zato.scheduler.job.create', input_dict)
-    logger.debug('Successfully created an interval_based job, cluster.id:[{0}], params:[{1}]'.format(cluster.id, params))
+    logger.debug('Successfully created an interval_based job, params:[{0}]'.format(params))
 
-    start_date = _get_start_date(input_dict['start_date'])
-
-    repeats = params.get('create-interval_based-repeats')
-    repeats = int(repeats) if repeats else None
-
-    weeks = params.get('create-interval_based-weeks')
-    days = params.get('create-interval_based-days')
-    hours = params.get('create-interval_based-hours')
-    minutes = params.get('create-interval_based-minutes')
-    seconds = params.get('create-interval_based-seconds')
-
-    definition = _interval_based_job_def(user_profile, start_date, repeats, weeks, days, hours, minutes, seconds)
+    interval_fields = _interval_fields_from_params(params, create_interval_based_prefix+'-')
+    definition = interval_text(*interval_fields)
 
     return {'id': response.data.id, 'definition_text':definition}
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _edit_one_time(client, user_profile, cluster, params):
+def _edit_one_time(client, user_profile, params):
     """ Updates a one_time scheduler job.
     """
-    logger.debug('About to change a one_time job, cluster.id:`%s`, params:`%s`', cluster.id, params)
+    logger.debug('About to change a one_time job, params:`%s`', params)
 
-    input_dict = _get_create_edit_one_time_message(user_profile, cluster, params, edit_one_time_prefix+'-')
+    input_dict = _get_create_edit_one_time_message(user_profile, params, edit_one_time_prefix+'-')
     client.invoke('zato.scheduler.job.edit', input_dict)
-    logger.debug('Successfully updated a one_time job, cluster.id:`%s`, params:`%s`', cluster.id, params)
+    logger.debug('Successfully updated a one_time job, params:`%s`', params)
 
     return {'definition_text':_one_time_job_def(user_profile, input_dict['start_date']), 'id':params['edit-one_time-id']}
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _edit_interval_based(client, user_profile, cluster, params):
+def _edit_interval_based(client, user_profile, params):
     """ Creates an interval_based scheduler job.
     """
-    logger.debug('About to change an interval_based job, cluster.id:`%s`, params:`%s`', cluster.id, params)
+    logger.debug('About to change an interval_based job, params:`%s`', params)
 
-    input_dict = _get_create_edit_interval_based_message(user_profile, cluster, params, edit_interval_based_prefix+'-')
+    input_dict = _get_create_edit_interval_based_message(user_profile, params, edit_interval_based_prefix+'-')
     client.invoke('zato.scheduler.job.edit', input_dict)
-    logger.debug('Successfully updated an interval_based job, cluster.id:`%s`, params:`%s`', cluster.id, params)
+    logger.debug('Successfully updated an interval_based job, params:`%s`', params)
 
-    start_date = _get_start_date(input_dict['start_date'])
-
-    repeats = params.get('edit-interval_based-repeats')
-    repeats = int(repeats) if repeats else None
-
-    weeks = params.get('edit-interval_based-weeks')
-    days = params.get('edit-interval_based-days')
-    hours = params.get('edit-interval_based-hours')
-    minutes = params.get('edit-interval_based-minutes')
-    seconds = params.get('edit-interval_based-seconds')
-
-    definition = _interval_based_job_def(user_profile, start_date, repeats, weeks, days, hours, minutes, seconds)
+    interval_fields = _interval_fields_from_params(params, edit_interval_based_prefix+'-')
+    definition = interval_text(*interval_fields)
 
     return {'definition_text':definition, 'id':params['edit-interval_based-id']}
 
@@ -293,13 +309,10 @@ def index(req):
         jobs = []
         meta = None
 
-        # Build a list of schedulers for a given Zato cluster.
-        if req.zato.cluster_id and req.method == 'GET':
-
-            # We have a cluster to pick the schedulers from, try to invoke it now.
+        # Build the list of scheduler jobs.
+        if req.method == 'GET':
 
             request = {
-                'cluster_id': req.zato.cluster_id,
                 'paginate': True,
                 'cur_page': req.GET.get('cur_page', 1),
                 'query': req.GET.get('query', '')
@@ -317,13 +330,19 @@ def index(req):
                 service_name = job_elem.service_name
                 extra = job_elem.extra
                 job_type_friendly = job_type_friendly_names[job_type]
+                timezone = getattr(job_elem, 'timezone', default_timezone)
 
                 job = Bunch()
                 job.id = id
                 job.name = name
                 job.is_active = is_active
                 job.job_type = job_type
-                job.start_date = from_utc_to_user(start_date+'+00:00', req.zato.user_profile) if start_date else ''
+                if not start_date:
+                    job.start_date = ''
+                elif timezone:
+                    job.start_date = from_naive_to_user(start_date, req.zato.user_profile)
+                else:
+                    job.start_date = from_utc_to_user(start_date+'+00:00', req.zato.user_profile)
                 job.extra = extra
                 job.service_name = service_name
                 job.job_type_friendly = job_type_friendly
@@ -332,10 +351,8 @@ def index(req):
                     definition_text=_one_time_job_def(req.zato.user_profile, start_date)
 
                 elif job_type == SCHEDULER.JOB_TYPE.INTERVAL_BASED:
-                    definition_text = _interval_based_job_def(req.zato.user_profile,
-                        _get_start_date(job_elem.start_date),
-                        job_elem.repeats, job_elem.weeks, job_elem.days,
-                        job_elem.hours, job_elem.minutes, job_elem.seconds)
+                    definition_text = interval_text(
+                        job_elem.weeks, job_elem.days, job_elem.hours, job_elem.minutes, job_elem.seconds)
 
                     weeks = job_elem.weeks
                     days = job_elem.days
@@ -354,7 +371,7 @@ def index(req):
                     job.interval_based = ib_job
 
                     job.jitter_ms = getattr(job_elem, 'jitter_ms', default_jitter_ms)
-                    job.timezone = getattr(job_elem, 'timezone', default_timezone)
+                    job.timezone = timezone
                     job.max_execution_time_ms = getattr(job_elem, 'max_execution_time_ms', default_max_execution_time_ms)
 
                 else:
@@ -363,6 +380,8 @@ def index(req):
                     raise ZatoException(msg)
 
                 job.definition_text = definition_text
+                job.last_run_utc = getattr(job_elem, 'last_run_utc', default_last_run_utc)
+                job.last_duration_ms = getattr(job_elem, 'last_duration_ms', default_last_duration_ms)
                 job.on_success_service = getattr(job_elem, 'on_success_service', '')
                 job.on_success_job = getattr(job_elem, 'on_success_job', '')
                 job.on_error_service = getattr(job_elem, 'on_error_service', '')
@@ -402,7 +421,7 @@ def index(req):
 
             # .. invoke the action handler.
             try:
-                response = handler(req.zato.client, req.zato.user_profile, req.zato.cluster, req.POST)
+                response = handler(req.zato.client, req.zato.user_profile, req.POST)
                 response = response if response else ''
                 if response:
                     response['message'] = _get_success_message(action, job_type, job_name)
@@ -418,9 +437,7 @@ def index(req):
 
         from zato.admin.web.views.scheduler_dashboard import dashboard_base_url, default_time_range_minutes
 
-        return_data = {'zato_clusters':req.zato.clusters,
-            'cluster_id':req.zato.cluster_id,
-            'search_form':req.zato.search_form,
+        return_data = {'search_form':req.zato.search_form,
             'items':jobs,
             'friendly_names':job_type_friendly_names.items(),
             'create_one_time_form':OneTimeSchedulerJobForm(create_one_time_prefix, req),
@@ -456,18 +473,55 @@ class Delete(_Delete):
 # ################################################################################################################################
 
 @method_allowed('POST')
-def execute(req, job_id, cluster_id):
+def execute(req, job_id):
     """ Executes a scheduler's job.
     """
     try:
         req.zato.client.invoke('zato.scheduler.job.execute', {'job_id':job_id})
     except Exception:
-        msg = 'Job could not be executed. job_id:`{}`, cluster_id:`{}`, e:`{}`'.format(job_id, cluster_id, format_exc())
+        msg = 'Job could not be executed. job_id:`{}`, e:`{}`'.format(job_id, format_exc())
         logger.error(msg)
-        return HttpResponseServerError(msg)
+        return ping_json_response(False, msg)
     else:
         # 200 OK
         return HttpResponse()
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def get_last_run_by_id(req:'any_', id_list:'anylist') -> 'stranydict':
+    """ Returns a mapping of job IDs to their last run details, one invocation covering every ID given.
+    """
+    response = req.zato.client.invoke('zato.scheduler.job.get-last-run-list', {'id_list': id_list})
+
+    # The keys are strings so that JavaScript and Django templates can look them up as they are.
+    out:'stranydict' = {}
+    for item in response.data['items']:
+        job_id = str(item['id'])
+        out[job_id] = {
+            'last_run_utc': item['last_run_utc'],
+            'last_duration_ms': item['last_duration_ms'],
+        }
+
+    return out
+
+# ################################################################################################################################
+
+@method_allowed('POST')
+def get_last_run_list(req:'any_') -> 'HttpResponse':
+    """ Returns a mapping of job IDs to their last run times for the jobs given on input.
+    """
+    # The IDs of the jobs currently shown arrive as one comma-separated parameter ..
+    if id_list := req.POST.get('id_list'):
+        id_list = id_list.split(',')
+    else:
+        id_list = []
+
+    # .. and one call covers all of them.
+    last_run_by_id = get_last_run_by_id(req, id_list)
+
+    out = dumps(last_run_by_id)
+    return HttpResponse(out, content_type='application/json')
 
 # ################################################################################################################################
 # ################################################################################################################################

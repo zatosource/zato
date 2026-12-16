@@ -1,0 +1,23 @@
+/* ------------------------------------------------------------ */
+/* File transfer schedules - page heading                        */
+/* ------------------------------------------------------------ */
+
+/* The site-wide form stylesheet gives every select a height of 1.8em, so the height is
+   stated here instead - no taller than the badge, or the select would raise the heading. */
+#file-transfer-schedules-conn-select {
+    box-sizing: border-box;
+    height: 17px;
+    padding: 0 4px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+/* ------------------------------------------------------------ */
+/* File transfer schedules - page prompt                         */
+/* ------------------------------------------------------------ */
+
+/* The prompt keeps the same distance from the heading above as from the table below */
+div.page_prompt {
+    margin-top: 16px;
+}

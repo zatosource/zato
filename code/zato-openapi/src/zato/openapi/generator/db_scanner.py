@@ -6,13 +6,12 @@ Copyright (C) 2025, Zato Source s.r.o. https://zato.io
 This file is a proprietary product, not an open-source one.
 """
 
-import os
 import logging
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Zato
-from zato.common.defaults import default_env_base_dir
+from zato.common.db_env.database import new_odb_engine
+from zato.common.odb.model import APIKeySecurity, GenericObject, HTTPBasicAuth, HTTPSOAP
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -22,55 +21,47 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-_SQLITE_PATH = os.path.join(default_env_base_dir, 'zato.db')
-_ENGINE = create_engine(f'sqlite:///{_SQLITE_PATH}')
-Session = sessionmaker(bind=_ENGINE)
-CLUSTER_ID = 1
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 def fetch_all():
-    session = Session()
-    try:
-        # Test connection and print tables for debug
-        logger.info(f'SQLite path: {_SQLITE_PATH}')
-        logger.info(f'File exists: {os.path.exists(_SQLITE_PATH)}')
 
+    # The ODB resides in the Zato database that the Zato_Database_* variables select
+    engine = new_odb_engine()
+    session_class = sessionmaker(bind=engine)
+    session = session_class()
+
+    try:
         # Try with minimal filters first
         all_http = session.query(HTTPSOAP).all()
         logger.info(f'Found {len(all_http)} total HTTP/SOAP objects')
 
         # Show details about all HTTP/SOAP objects
         for i, channel in enumerate(all_http):
-            logger.debug(f'Channel {i}: name={channel.name}, transport={channel.transport}, connection={channel.connection}, is_active={channel.is_active}, path={channel.url_path}, service={channel.service}')
+            logger.debug(
+                f'Channel {i}: name={channel.name}, transport={channel.transport}, connection={channel.connection}, '
+                f'is_active={channel.is_active}, path={channel.url_path}, service={channel.service}')
 
         # Get all channels, regardless of status/transport
         channels = session.query(HTTPSOAP).filter(
-            HTTPSOAP.cluster_id == CLUSTER_ID,
             HTTPSOAP.connection == 'channel',  # Only incoming channels
         ).all() # type: ignore
-        logger.info(f'All incoming channels with cluster_id={CLUSTER_ID}: {len(channels)}')
+        logger.info(f'All incoming channels: {len(channels)}')
 
         # Include everything (be more permissive)
         logger.info('Using all available channels for OpenAPI generation')
 
         # All HTTP Basic Auth definitions
-        basic_auth_defs = session.query(HTTPBasicAuth).filter(HTTPBasicAuth.cluster_id == CLUSTER_ID).all() # type: ignore
+        basic_auth_defs = session.query(HTTPBasicAuth).all() # type: ignore
 
         # All API Key definitions
-        api_key_defs = session.query(APIKeySecurity).filter(APIKeySecurity.cluster_id == CLUSTER_ID).all() # type: ignore
+        api_key_defs = session.query(APIKeySecurity).all() # type: ignore
 
         # All groups
         groups = session.query(GenericObject).filter(
             GenericObject.type_ == 'group',
-            GenericObject.cluster_id == CLUSTER_ID
         ).all() # type: ignore
 
         # All group members (as GenericObject, type_='group-member')
         group_members = session.query(GenericObject).filter(
             GenericObject.type_ == 'group-member',
-            GenericObject.cluster_id == CLUSTER_ID
         ).all() # type: ignore
 
         return {
@@ -82,6 +73,7 @@ def fetch_all():
         }
     finally:
         session.close()
+        engine.dispose()
 
 # ################################################################################################################################
 # ################################################################################################################################

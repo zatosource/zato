@@ -11,7 +11,6 @@ import logging
 from datetime import datetime
 from http.client import OK
 from json import dumps, loads
-from traceback import format_exc
 
 # Bunch
 from zato.common.ext.bunch import bunchify
@@ -23,10 +22,9 @@ import requests
 from urllib3.util.retry import Retry
 
 # Zato
-from zato.common.api import URLInfo, ZATO_NOT_GIVEN
+from zato.common.api import URLInfo
 from zato.common.const import ServiceConst
 from zato.common.exception import ZatoException
-from zato.common.odb.model import Server
 from zato.common.util.config import get_url_protocol_from_config_item
 
 CID_LENGTH = 24
@@ -42,7 +40,7 @@ mod_logger = logging.getLogger(__name__)
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strtuple
+    from zato.common.typing_ import strtuple
     strtuple = strtuple
 
 # ################################################################################################################################
@@ -205,9 +203,9 @@ class ZatoClient:
         self.address = address
         self.path = path
 
-        self.auth     = auth    # type: strtuple
-        self.username = auth[0] # type: str
-        self.password = auth[1] # type: str
+        self.auth: 'strtuple' = auth
+        self.username: 'str' = auth[0]
+        self.password: 'str' = auth[1]
 
         self.to_bunch = to_bunch
         self.max_response_repr = max_response_repr
@@ -216,7 +214,6 @@ class ZatoClient:
         self.tls_verify = tls_verify
         self.has_debug = self.logger.isEnabledFor(logging.DEBUG)
 
-        self.cluster_id = None
         self.odb_session = None
 
         self.session = session or requests.session()
@@ -302,7 +299,7 @@ def get_client_from_server_conf(
     # To avoid circular references
     from zato.common.crypto.api import ServerCryptoManager
     from zato.common.ext.configobj_ import ConfigObj
-    from zato.common.util.api import get_odb_session_from_server_config, get_repo_dir_from_component_dir
+    from zato.common.util.api import get_odb_session, get_repo_dir_from_component_dir
     from zato.common.util.cli import read_stdin_data
 
     repo_location = get_repo_dir_from_component_dir(server_dir)
@@ -326,10 +323,10 @@ def get_client_from_server_conf(
     )
 
     # Note that we cannot use 0.0.0.0 under Windows but, since it implies localhost, we can just replace it as below.
-    server_url = server_url if server_url else config.main.bind # type: str
+    server_url: 'str' = server_url if server_url else config.main.bind
     server_url = server_url.replace('0.0.0.0', '127.0.0.1')
 
-    client_auth = client_auth_func(config, repo_location, crypto_manager, False, url_path=url_path)
+    client_auth = client_auth_func(config, repo_location, crypto_manager, url_path=url_path)
 
     use_tls = config.crypto.use_tls
     api_protocol = get_url_protocol_from_config_item(use_tls)
@@ -337,11 +334,7 @@ def get_client_from_server_conf(
 
     client = ZatoClient(address, ServiceConst.API_Invoke_Url_Path,
         client_auth, max_response_repr=15000)
-    session = get_odb_session_from_server_config(config, None, False)
-
-    client.cluster_id = session.query(Server).\
-        filter(Server.token == config.main.token).\
-        one().cluster_id
+    session = get_odb_session()
 
     client.odb_session = session
 

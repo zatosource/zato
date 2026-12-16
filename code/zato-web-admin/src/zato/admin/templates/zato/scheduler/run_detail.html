@@ -10,8 +10,8 @@
 {% block section_title %}
 <div class="detail-header-row-1">
     <span id="detail-section-title">
-        <a href="{{ dashboard_base_url }}?cluster={{ cluster_id }}&range={{ range_minutes }}" class="detail-component-pill menu-link">Scheduler</a>
-        <a href="{{ dashboard_base_url }}job/{{ job_id }}/?cluster={{ cluster_id }}&amp;outcomes=all&amp;range={{ range_minutes }}" class="detail-component-pill menu-link" id="run-detail-job-link"></a>
+        <a href="{{ dashboard_base_url }}?range={{ range_minutes }}" class="detail-component-pill menu-link">Scheduler</a>
+        <a href="{{ dashboard_base_url }}job/{{ job_id }}/?outcomes=all&amp;range={{ range_minutes }}" class="detail-component-pill menu-link" id="run-detail-job-link"></a>
         <span id="record-detail-title"></span>
     </span>
 </div>
@@ -24,9 +24,10 @@
 
 {% block detail_js %}
 <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
 <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/record_detail.js"></script>
 <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/dashboard.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/job_detail.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/job-detail.js"></script>
 <script nonce="{{ CSP_NONCE }}">
 $(document).ready(function() {
 
@@ -36,7 +37,6 @@ $(document).ready(function() {
     dash.config.base_url = '{{ dashboard_base_url }}';
     kit.urls.init({
         base_url: dash.config.base_url,
-        cluster_id: '{{ cluster_id }}',
         object_path: 'job/{id}/',
         run_path: 'job/{id}/run/{run_id}/',
         range_minutes: {{ range_minutes }}
@@ -51,7 +51,6 @@ $(document).ready(function() {
 
     kit.record_detail.init({
         container: '#record-detail-log',
-        cluster_id: '{{ cluster_id }}',
         record_id: {{ job_id }},
         run_number: {{ run_number }},
         poll_url: '{{ poll_url }}',
@@ -74,19 +73,26 @@ $(document).ready(function() {
             var tag_html = kit.record_detail.render_dark_tags(record, tag_defs);
             var accent = panel_cfg.mirror_accent;
 
-            var html = '<div class="detail-log-line detail-log-mirror" style="border-bottom:1px solid ' + panel_cfg.row_border + '">';
-            html += '<div class="detail-log-stripe" style="background:' + accent + '"></div>';
-            html += '<div class="detail-log-ts"><span class="detail-log-level" style="color:' + accent + ';background:rgba(255,255,255,0.08)">Run #' + run_number + '</span></div>';
-            html += '<div class="detail-log-level-col">' + outcome_html + '</div>';
+            var lead_html = '<span class="detail-log-level" style="color:' + accent + ';background:rgba(255,255,255,0.08)">Run #' + run_number + '</span>';
             var action_style = 'color:#aaa;background:rgba(255,255,255,0.08)';
-            html += '<div class="detail-log-msg" style="color:' + panel_cfg.owner_color + '">' + tag_html + '</div>';
+            var actions_html = '';
+
             if (record.outcome.indexOf('skipped') !== 0) {
-                html += '<div class="detail-log-actions">';
-                html += '<span class="dashboard-panel-action-badge detail-action-toggle-all" style="' + action_style + '">Toggle all</span>';
-                html += '<span class="dashboard-panel-action-badge detail-action-copy-all" style="' + action_style + '">Copy</span>';
-                html += '</div>';
+                actions_html += '<span class="dashboard-panel-action-badge detail-action-toggle-all" style="' + action_style + '">Toggle all</span>';
+                actions_html += '<span class="dashboard-panel-action-badge detail-action-copy-all" style="' + action_style + '">Copy</span>';
             }
-            html += '</div>';
+
+            var html = kit.log_line.render({
+                classes: 'detail-log-mirror',
+                style: 'border-bottom:1px solid ' + panel_cfg.row_border,
+                stripe: accent,
+                lead_html: lead_html,
+                badge_html: outcome_html,
+                message_html: tag_html,
+                message_style: 'color:' + panel_cfg.owner_color,
+                actions_html: actions_html
+            });
+
             return html;
         }
     });

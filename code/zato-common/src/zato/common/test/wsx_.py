@@ -38,7 +38,7 @@ ExtraProperties = WEB_SOCKET.ExtraProperties
 class _ParallelServer:
 
     def __init__(self) -> 'None':
-        self.zato_lock_manager = LockManager('zato-pass-through', 'zato', cast_('any_', None))
+        self.zato_lock_manager = LockManager('zato-pass-through', 'zato')
         self.wsx_connection_pool_wrapper = ConnectionPoolWrapper(cast_('any_', self), GENERIC.CONNECTION.TYPE.OUTCONN_WSX)
 
     def is_active_outconn_wsx(self, _ignored_conn_id:'str') -> 'bool':
@@ -101,7 +101,7 @@ class WSXOutconnBaseCase(CommandLineTestCase):
         self.assertEqual(len(outconn_wsx_queue), 1)
 
         impl = outconn_wsx_queue[0].impl
-        zato_client = impl._zato_client # type: _ZatoWSXClientImpl
+        zato_client: '_ZatoWSXClientImpl' = impl._zato_client
 
         self.assertEqual(zato_client.config.address, wsx_channel_address)
 
@@ -157,7 +157,7 @@ class WSXChannelManager:
         self.needs_credentials = needs_credentials
         self.run_cli = run_cli
         self.topics = topics or []
-        self.topic_name_to_id = {} # type: strintdict
+        self.topic_name_to_id: 'strintdict' = {}
 
         self.channel_id = ''
         self.security_id = ''
@@ -177,7 +177,7 @@ class WSXChannelManager:
         # .. get the command's response as a dict ..
         if self.run_cli:
 
-            out = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+            out: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
 
             # .. and store the security definition's details for later use.
             self.security_id = out['id']
@@ -196,7 +196,7 @@ class WSXChannelManager:
             cli_params.append('--verbose')
 
             if self.run_cli:
-                response = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+                response: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
                 self.topic_name_to_id[topic_name] = response['id']
 
 # ################################################################################################################################
@@ -212,7 +212,7 @@ class WSXChannelManager:
             cli_params.append('--verbose')
 
             if self.run_cli:
-                _ = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+                _: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
 
 # ################################################################################################################################
 
@@ -227,7 +227,7 @@ class WSXChannelManager:
         # .. get the command's response as a dict ..
         if self.run_cli:
 
-            out = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+            out: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
 
             # .. and store the endpoint's details for later use.
             self.pubsub_endpoint_id = out['id']
@@ -263,7 +263,7 @@ class WSXChannelManager:
         # .. get the command's response as a dict ..
         if self.run_cli:
 
-            out = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+            out: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
 
             # .. store for later use ..
             self.channel_id = out['id']
@@ -287,7 +287,7 @@ class WSXChannelManager:
 
         # .. now, invoke the command, ignoring the result.
         if self.run_cli:
-            _ = self.test_case.run_zato_cli_json_command(cli_params) # type: anydict
+            _: 'anydict' = self.test_case.run_zato_cli_json_command(cli_params)
 
 # ################################################################################################################################
 

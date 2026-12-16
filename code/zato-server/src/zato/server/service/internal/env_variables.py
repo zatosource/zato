@@ -11,6 +11,8 @@ import os
 from logging import getLogger
 
 # Zato
+from zato.common.broker_message import Server as BrokerMessageServer
+from zato.common.haproxy.config import apply_env, Env_MLLP_Expect_Proxy, Env_Trust_Forwarded_Headers, find_haproxy_config
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
@@ -45,8 +47,8 @@ class Test(AdminService):
     name = _service_name_prefix + 'test'
 
     def handle(self):
-        text = self.request.raw_request.get('variables', '')
-        allow_delete = self.request.raw_request.get('allow_delete', False)
+        text = self.request.raw.get('variables', '')
+        allow_delete = self.request.raw.get('allow_delete', False)
 
         if not text.strip():
             self.response.payload = {
@@ -118,12 +120,13 @@ class Test(AdminService):
 # ################################################################################################################################
 
 class Save(AdminService):
+    changes_config = True
 
     name = _service_name_prefix + 'save'
 
     def handle(self):
-        text = self.request.raw_request.get('variables', '')
-        allow_delete = self.request.raw_request.get('allow_delete', False)
+        text = self.request.raw.get('variables', '')
+        allow_delete = self.request.raw.get('allow_delete', False)
 
         if not text.strip():
             self.response.payload = {
@@ -137,12 +140,19 @@ class Save(AdminService):
         delete_count = 0
 
         submitted_keys = set()
+        set_variables:'dict[str, str]' = {}
+        deleted_variables:'list[str]' = []
 
-        for key, value, raw_line, error in parsed:
+        # Some variables are read outside this process, so what they were before the save
+        # is what decides whether anything else has to be told about the change
+        previous_haproxy_values = self._get_haproxy_env_values()
+
+        for key, value, _raw_line, error in parsed:
             if error:
                 continue
             submitted_keys.add(key)
             os.environ[key] = value
+            set_variables[key] = value
             set_count += 1
 
         if allow_delete:
@@ -150,9 +160,20 @@ class Save(AdminService):
             deleted_keys = current_keys - submitted_keys
             for key in deleted_keys:
                 del os.environ[key]
+                deleted_variables.append(key)
                 delete_count += 1
 
+        # Every other process of the server receives the same variables
+        self.config_dispatcher.relay_only({
+            'action': BrokerMessageServer.Env_Variables_Apply.value,
+            'set_variables': set_variables,
+            'deleted_variables': deleted_variables,
+        })
+
         logger.info('save: set %d, deleted %d environment variables', set_count, delete_count)
+
+        if self._get_haproxy_env_values() != previous_haproxy_values:
+            self._update_haproxy_config()
 
         self.response.payload = {
             'success': True,
@@ -160,9 +181,30 @@ class Save(AdminService):
         }
 
 # ################################################################################################################################
+
+    def _get_haproxy_env_values(self) -> 'dict':
+        """ The current value of every variable a generated HAProxy block is built from.
+        """
+        out = {}
+
+        for name in (Env_Trust_Forwarded_Headers, Env_MLLP_Expect_Proxy):
+            out[name] = os.environ.get(name)
+
+        return out
+
 # ################################################################################################################################
 
-def _parse_env_lines(text):
+    def _update_haproxy_config(self) -> 'None':
+        """ Rewrites the generated blocks in haproxy.cfg and reloads HAProxy, so that a change to
+        one of the variables they are built from takes effect without a restart.
+        """
+        config_path = find_haproxy_config(self.server.base_dir)
+        apply_env(config_path)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _parse_env_lines(text:'str'):
     out = []
     for line in text.strip().split('\n'):
         line = line.strip()

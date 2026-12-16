@@ -11,9 +11,6 @@ import json
 import time
 import unittest
 
-# pytest
-import pytest
-
 # Zato
 from zato.common.test.client import AdminClient as ZatoClient
 
@@ -37,11 +34,11 @@ def _service_name(number:'int') -> 'str':
 class TestServiceTopology(unittest.TestCase):
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.client = ZatoClient(TestConfig.base_url, TestConfig.password)
 
-        # .. wipe all service Redis streams and server caches from any previous run ..
-        _ = class_.client.invoke('test.pubsub.reset-service-streams')
+        # .. wipe all service topics and server caches from any previous run ..
+        _ = class_.client.invoke('test.pubsub.reset-service-topics')
 
 # ################################################################################################################################
 
@@ -98,7 +95,11 @@ class TestServiceTopology(unittest.TestCase):
             'data': 'broadcast',
         })
 
-        result = self._poll_service_received(f'{_service_name(7)}_count', 1)
+        # The targets receive the message independently of each other, so each of them is waited for.
+        for number in [7, 8, 9]:
+            _ = self._poll_service_received(f'{_service_name(number)}_count', 1)
+
+        result = self._poll_service_received(f'{_service_name(10)}_count', 1)
 
         for number in [7, 8, 9, 10]:
             name = _service_name(number)
@@ -178,7 +179,6 @@ class TestServiceTopology(unittest.TestCase):
 
 # ################################################################################################################################
 
-    @pytest.mark.perftest
     def test_parallel_three_hundred_sinks(self) -> 'None':
         """ Publishes one message to each of service-00021 through service-00320 and verifies
         all 300 services receive their message in parallel.
@@ -214,7 +214,7 @@ class TestServiceTopology(unittest.TestCase):
 # ################################################################################################################################
 
     def test_z_all_twenty_topics_created(self) -> 'None':
-        """ After running all topology tests, all 20 service topics exist in Redis.
+        """ After running all topology tests, all 20 service topics exist in the pub/sub database.
         """
 
         # .. trigger any remaining topologies that may not have been tested yet ..
@@ -258,13 +258,13 @@ class TestServiceTopology(unittest.TestCase):
 
         time.sleep(0.3)
 
-        raw = self.client.invoke('test.pubsub.check-redis-topics')
+        raw = self.client.invoke('test.pubsub.check-topics')
         result = json.loads(raw) if isinstance(raw, str) else raw
         topics = result['topics']
 
         for number in range(1, 21):
             topic_name = f'zato.s.to.test.pubsub.{_service_name(number)}'
-            self.assertIn(topic_name, topics, f'{topic_name} should exist in Redis')
+            self.assertIn(topic_name, topics, f'{topic_name} should exist in the pub/sub database')
 
 # ################################################################################################################################
 # ################################################################################################################################

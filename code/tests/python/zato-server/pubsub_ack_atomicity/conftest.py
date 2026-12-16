@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 
 # Zato
+from zato.common.crypto.api import CryptoManager
 from zato.common.test.conftest_base_pubsub import create_zato_server_fixture
 
 # ################################################################################################################################
@@ -36,17 +37,12 @@ def _build_config(
     invoke_password:'str',
 ) -> 'anydict':
 
-    from redis import Redis
-    from zato.common.api import PubSub
+    # The pub/sub database lives inside the quickstart directory the shared fixture
+    # creates for this session, so it always starts empty - no reset is needed here.
 
-    # .. flush the test Redis DB to remove stale data from previous runs ..
-    redis_conn = Redis(host='localhost', port=6379, db=PubSub.Test_Redis_DB, decode_responses=True)
-    _ = redis_conn.flushdb()
-    redis_conn.close()
-
-    publisher_password = 'test.pub.' + os.urandom(8).hex()
-    puller_a_password  = 'test.pull.a.' + os.urandom(8).hex()
-    puller_b_password  = 'test.pull.b.' + os.urandom(8).hex()
+    publisher_password = 'test.pub.' + CryptoManager.generate_hex_string()
+    puller_a_password  = 'test.pull.a.' + CryptoManager.generate_hex_string()
+    puller_b_password  = 'test.pull.b.' + CryptoManager.generate_hex_string()
 
     placeholders:'strstrdict' = {
         'publisher_password': publisher_password,
@@ -76,7 +72,7 @@ def _build_config(
 
         # .. look up the puller_a sec_base_id for subscription re-creation ..
         admin = AdminClient(TestConfig.base_url, invoke_password)
-        sec_list = admin.invoke('zato.security.get-list', {'cluster_id': 1})
+        sec_list = admin.invoke('zato.security.get-list', {})
 
         if isinstance(sec_list, list):
             sec_items:'anylist' = sec_list

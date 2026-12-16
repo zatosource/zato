@@ -12,13 +12,16 @@ import os
 import shutil
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 from http.client import OK
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+# Zato
+from zato.common.crypto.api import CryptoManager
+from zato.common.test.zato_database import use_process_database
 
 
 # pytest
@@ -36,8 +39,8 @@ if 0:
 _zato_base = os.environ['ZATO_TEST_BASE_DIR']
 _zato_bin  = os.path.join(_zato_base, 'code', 'bin', 'zato')
 
-_password        = 'test.django.' + os.urandom(8).hex()
-_django_password = 'test.django.channel.' + os.urandom(8).hex()
+_password        = 'test.django.' + CryptoManager.generate_hex_string()
+_django_password = 'test.django.channel.' + CryptoManager.generate_hex_string()
 
 _services_source = os.path.join(os.path.dirname(__file__), '_services.py')
 
@@ -131,6 +134,9 @@ def _wait_for_server(host:'str', port:'int', timeout:'int'=_server_wait_timeout)
 @pytest.fixture(scope='session', autouse=True)
 def zato_server() -> 'any_':
 
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
+
     global _server_process, _temp_directory
 
     from zato.common.test.config_django_plugin import TestConfig
@@ -148,14 +154,13 @@ def zato_server() -> 'any_':
     quickstart_env = os.environ.copy()
     _ = quickstart_env.pop('COVERAGE_PROCESS_START', None)
 
-    # .. set the Django channel password so create_cluster uses our known value ..
+    # .. set the Django channel password so create_initial_data uses our known value ..
     quickstart_env['Zato_Django_Password'] = _django_password
 
     quickstart_command = [
         _zato_bin, 'quickstart', 'create', _temp_directory,
         '--force',
         '--password', _password,
-        '--servers', '1',
         '--server-api-client-for-scheduler-password', _password,
         '--no-scheduler',
     ]

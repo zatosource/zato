@@ -1,0 +1,29 @@
+/* ------------------------------------------------------------ */
+/* Syntax highlighting - the invoker's own measurements          */
+/* ------------------------------------------------------------ */
+
+/* The palette, the token colors and the overlay chrome are shared
+   with every other highlighted textarea, in shared/highlight.css.
+   What is left here is the invoker's own type, which the overlay
+   has to match glyph for glyph. */
+.invoker-area .highlight-backdrop {
+    font-family: Zato_IDE_Font, monospace;
+    font-size: 1rem;
+}
+
+/* The invoker's textareas get a white background in ide.css, which loads after
+   the shared overlay rules and would paint over the overlay - a highlighted
+   textarea has to stay transparent, its white comes from the overlay behind it */
+.invoker-area textarea.highlight-source {
+    background: transparent;
+}
+
+/* ------------------------------------------------------------ */
+/* Syntax highlighting - the pretty view                         */
+/* ------------------------------------------------------------ */
+
+/* Segment ids anchor the pretty view, where bolding
+   cannot knock anything out of alignment */
+.invoker-pretty-pane .highlight-segment {
+    font-weight: 600;
+}

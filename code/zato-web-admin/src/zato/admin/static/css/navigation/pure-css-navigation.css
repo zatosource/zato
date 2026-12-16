@@ -29,7 +29,7 @@ nav.menu ul {
 
 nav.menu ul.left {
    float: left;
-   width: 60%;
+   flex-wrap: nowrap;
 }
 
 nav.menu ul.right {
@@ -142,6 +142,14 @@ ul {
 
 .pure-css-nav > nav ul > li.child {
    width: 9rem;
+}
+
+/* A submenu marked as wide contains entries that do not fit the default width, e.g. the System
+   menu's On-prem gateways. Only its own children are widened, the menus nested
+   under them keep the default. */
+
+.pure-css-nav > nav ul.wide > li.child {
+   width: 11.5rem;
 }
 
 .pure-css-nav > nav ul li a {

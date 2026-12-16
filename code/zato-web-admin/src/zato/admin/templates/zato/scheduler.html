@@ -3,11 +3,17 @@
 {% block html_title %}Scheduler{% endblock %}
 
 {% block "extra_css" %}
-    <link rel="stylesheet" type="text/css" href="/static/css/jquery.ui.timepicker.addon.css">
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+
+    {% comment %} The inline edit forms wear the shared popup chrome {% endcomment %}
+    <link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/datetime-picker.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -17,15 +23,19 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.ui.slideraccess.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.ui.timepicker.addon.js"></script>
-
     {% comment %} Tippy {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+
+    {% comment %} The grip and drag machinery of the inline edit forms {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker-format.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker.js"></script>
 
     <script nonce="{{ CSP_NONCE }}">
     $.fn.zato.data_table.get_columns = function() {
@@ -35,8 +45,9 @@
             'name',
             '_is_active',
             '_definition_text',
+            '_last_run',
             'service',
-            '_statistics',
+            '_audit_log',
             '_execute',
             '_edit',
             '_delete',
@@ -72,26 +83,21 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
 
         <div id="markup">
-<h2 class="zato">Scheduler jobs</h2>
+<h2 class="zato">{% include "zato/include/header-brand.html" with badge="Scheduler" %}Jobs</h2>
 
 {% include "zato/search-form.html" with page_prompt="Show jobs"%}
 
-        <input type="hidden" id="cluster_id" value="{{ cluster_id }}" />
 
 
     <div class='page_prompt' style="clear:left">
             <a href="javascript:$.fn.zato.scheduler.create('interval_based')">Create a new job</a> |
             <a href="javascript:$.fn.zato.scheduler.import_demo_config()" class="common">Import demo config</a> |
-            <a href="{% url "scheduler-dashboard" %}?cluster={{ cluster_id }}&range={{ default_time_range_minutes }}" class="common">Go to dashboard</a>
+            <a href="{% url "scheduler-dashboard" %}?range={{ default_time_range_minutes }}" class="common">Go to dashboard</a>
     </div>
 
             <table class="zato-table" id="data-table">
@@ -100,8 +106,9 @@
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th><a href="#">Name</a></th>
-                        <th style="text-align:center"><a href="#">Active</a></th>
-                        <th>Definition</th>
+                        <th class="text-center"><a href="#">Active</a></th>
+                        <th>Interval</th>
+                        <th class="zato-time-ago-header"><a href="#">Last run</a></th>
                         <th><a href="#">Service</a></th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
@@ -126,11 +133,12 @@
                     <tr id='tr_{{ job.id }}'>
                         <td class='numbering'>&nbsp;</td>
                         <td class="impexp"><input type="checkbox" /></td>
-                        <td>{{ job.name }}</td>
-                        <td style="text-align:center">{{ job.is_active|yesno:"Yes,No" }}</td>
-                        <td>{{ job.definition_text|safe }}</td>
-                        <td><a href="{% url "service-ide" "service" job.service_name %}?cluster={{ cluster_id }}">{{ job.service_name }}</a></td>
-                        <td><a href="{% url "scheduler-job-detail" job.id %}?cluster={{ cluster_id }}&range={{ default_time_range_minutes }}&outcomes=all">Statistics</a></td>
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.edit_name('{{ job.job_type }}', '{{ job.id }}', this)">{{ job.name }}</a></td>
+                        <td class="text-center"><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.toggle_active('{{ job.job_type }}', '{{ job.id }}', this)">{{ job.is_active|yesno:"Yes,No" }}</a></td>
+                        <td>{% if job.job_type == 'interval_based' %}<a href="javascript:void(0)" onclick="$.fn.zato.scheduler.edit_interval('{{ job.id }}', this)">{{ job.definition_text|safe }}</a>{% else %}{{ job.definition_text|safe }}{% endif %}</td>
+                        <td class="zato-time-ago" data-time-ago-id="{{ job.id }}" data-time-utc="{{ job.last_run_utc }}" data-duration-ms="{{ job.last_duration_ms }}"></td>
+                        <td><a href="{% url "service-ide" "service" job.service_name %}">{{ job.service_name }}</a></td>
+                        <td><a href="{% url "scheduler-job-detail" job.id %}?range={{ default_time_range_minutes }}&outcomes=all">Audit log</a></td>
                         <td><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.execute('{{ job.id }}', this)">Execute</a></td>
                         <td><a href="javascript:$.fn.zato.scheduler.edit('{{ job.job_type }}', '{{ job.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.scheduler.delete_('{{ job.id }}');">Delete</a></td>
@@ -156,7 +164,7 @@
                 {% endfor %}
                 {% else %}
                     <tr class='ignore'>
-                        <td colspan='22'>No results</td>
+                        <td colspan='23'>No results</td>
                     </tr>
                 {% endif %}
 
@@ -168,11 +176,11 @@
 
         <div id="create-one_time" class='data-popup ignore'>
             <div>
-                <form novalidate action=".?cluster={{ cluster_id }}" method="post" id="create-form-one_time">
-                    <table class="form-data">
+                <form novalidate action="." method="post" id="create-form-one_time">
+                    <table class="form-data fit-labels">
 
                         <tr>
-                            <td style="vertical-align:middle; width:16%">
+                            <td style="vertical-align:middle">
                                 <label for="id_create-one_time-name">
                                 Name
                                 </label>
@@ -192,9 +200,7 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_create-one_time-start_date">
-                                Start date
-                                <br/>
-                                &amp; time
+                                Start time
                                 </label>
                             </td>
                             <td>
@@ -230,29 +236,32 @@
                         </tr>
 
                         <tr class="create-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On success service</td>
+                            <td style="vertical-align:middle"><label for="{{ create_one_time_form.on_success_service.id_for_label }}">On success service</label></td>
                             <td>{{ create_one_time_form.on_success_service }}</td>
                         </tr>
 
                         <tr class="create-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On success job</td>
+                            <td style="vertical-align:middle"><label for="{{ create_one_time_form.on_success_job.id_for_label }}">On success job</label></td>
                             <td>{{ create_one_time_form.on_success_job }}</td>
                         </tr>
 
                         <tr class="create-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On error service</td>
+                            <td style="vertical-align:middle"><label for="{{ create_one_time_form.on_error_service.id_for_label }}">On error service</label></td>
                             <td>{{ create_one_time_form.on_error_service }}</td>
                         </tr>
 
                         <tr class="create-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On error job</td>
+                            <td style="vertical-align:middle"><label for="{{ create_one_time_form.on_error_job.id_for_label }}">On error job</label></td>
                             <td>{{ create_one_time_form.on_error_job }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-one_time-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
 
@@ -268,11 +277,11 @@
 
         <div id="edit-one_time" class='data-popup ignore'>
             <div>
-                <form novalidate action=".?cluster={{ cluster_id }}" method="post" id="edit-form-one_time">
-                    <table class="form-data">
+                <form novalidate action="." method="post" id="edit-form-one_time">
+                    <table class="form-data fit-labels">
 
                         <tr>
-                            <td style="vertical-align:middle; width:16%">
+                            <td style="vertical-align:middle">
                                 <label for="id_edit-one_time-name">
                                 Name
                                 </label>
@@ -292,7 +301,7 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_edit-one_time-start_date">
-                                Date &amp; time<br/>
+                                Start time
                                 </label>
                             </td>
                             <td>
@@ -328,29 +337,32 @@
                         </tr>
 
                         <tr class="edit-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On success service</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_one_time_form.on_success_service.id_for_label }}">On success service</label></td>
                             <td>{{ edit_one_time_form.on_success_service }}</td>
                         </tr>
 
                         <tr class="edit-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On success job</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_one_time_form.on_success_job.id_for_label }}">On success job</label></td>
                             <td>{{ edit_one_time_form.on_success_job }}</td>
                         </tr>
 
                         <tr class="edit-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On error service</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_one_time_form.on_error_service.id_for_label }}">On error service</label></td>
                             <td>{{ edit_one_time_form.on_error_service }}</td>
                         </tr>
 
                         <tr class="edit-one-time-callbacks hidden">
-                            <td style="vertical-align:middle">On error job</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_one_time_form.on_error_job.id_for_label }}">On error job</label></td>
                             <td>{{ edit_one_time_form.on_error_job }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-one_time-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
 
@@ -366,11 +378,11 @@
 
         <div id="create-interval_based" class='data-popup ignore'>
             <div>
-                <form novalidate action=".?cluster={{ cluster_id }}" method="post" id="create-form-interval_based">
-                    <table class="form-data">
+                <form novalidate action="." method="post" id="create-form-interval_based">
+                    <table class="form-data fit-labels">
 
                         <tr>
-                            <td style="vertical-align:middle; width:14%">
+                            <td style="vertical-align:middle">
                                 <label for="id_create-interval_based-name">
                                 Name
                                 </label>
@@ -382,14 +394,14 @@
                             <td style="vertical-align:middle">
                             </td>
                             <td>
-                                <label>
+                                <label for="{{ create_interval_based_form.is_active.id_for_label }}">
                                 Active
                                 {{ create_interval_based_form.is_active }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_interval_based_form.repeats.id_for_label }}">
                                 How many repeats
                                 {{ create_interval_based_form.repeats }}
                                 </label>
@@ -403,35 +415,35 @@
                             </td>
                             <td>
 
-                                <label>
+                                <label for="{{ create_interval_based_form.weeks.id_for_label }}">
                                 Weeks
                                 {{ create_interval_based_form.weeks }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_interval_based_form.days.id_for_label }}">
                                 Days
                                 {{ create_interval_based_form.days }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_interval_based_form.hours.id_for_label }}">
                                 Hours
                                 {{ create_interval_based_form.hours }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_interval_based_form.minutes.id_for_label }}">
                                 Mins.
                                 {{ create_interval_based_form.minutes }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ create_interval_based_form.seconds.id_for_label }}">
                                 Secs.
                                 {{ create_interval_based_form.seconds }}
                                 </label>
@@ -442,9 +454,7 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_create-interval_based-start_date">
-                                Start date
-                                <br/>
-                                &amp; time
+                                Start time
                                 </label>
                             </td>
                             <td>
@@ -484,7 +494,7 @@
                             <td>
                                 {{ create_interval_based_form.jitter_ms }}
                                 |
-                                <label>
+                                <label for="{{ create_interval_based_form.max_execution_time_ms.id_for_label }}">
                                 Max exec. time (ms)
                                 {{ create_interval_based_form.max_execution_time_ms }}
                                 </label>
@@ -492,7 +502,7 @@
                         </tr>
 
                         <tr class="create-interval-more-options hidden">
-                            <td style="vertical-align:middle">Timezone</td>
+                            <td style="vertical-align:middle"><label for="{{ create_interval_based_form.timezone.id_for_label }}">Timezone</label></td>
                             <td>{{ create_interval_based_form.timezone }}</td>
                         </tr>
 
@@ -506,29 +516,32 @@
                         </tr>
 
                         <tr class="create-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On success service</td>
+                            <td style="vertical-align:middle"><label for="{{ create_interval_based_form.on_success_service.id_for_label }}">On success service</label></td>
                             <td>{{ create_interval_based_form.on_success_service }}</td>
                         </tr>
 
                         <tr class="create-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On success job</td>
+                            <td style="vertical-align:middle"><label for="{{ create_interval_based_form.on_success_job.id_for_label }}">On success job</label></td>
                             <td>{{ create_interval_based_form.on_success_job }}</td>
                         </tr>
 
                         <tr class="create-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On error service</td>
+                            <td style="vertical-align:middle"><label for="{{ create_interval_based_form.on_error_service.id_for_label }}">On error service</label></td>
                             <td>{{ create_interval_based_form.on_error_service }}</td>
                         </tr>
 
                         <tr class="create-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On error job</td>
+                            <td style="vertical-align:middle"><label for="{{ create_interval_based_form.on_error_job.id_for_label }}">On error job</label></td>
                             <td>{{ create_interval_based_form.on_error_job }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-interval_based-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
 
@@ -543,11 +556,11 @@
 
         <div id="edit-interval_based" class='data-popup ignore'>
             <div>
-                <form novalidate action=".?cluster={{ cluster_id }}" method="post" id="edit-form-interval_based">
-                    <table class="form-data">
+                <form novalidate action="." method="post" id="edit-form-interval_based">
+                    <table class="form-data fit-labels">
 
                         <tr>
-                            <td style="vertical-align:middle; width:14%">
+                            <td style="vertical-align:middle">
                                 <label for="id_edit-interval_based-name">
                                 Name
                                 </label>
@@ -559,14 +572,14 @@
                             <td style="vertical-align:middle">
                             </td>
                             <td>
-                                <label>
+                                <label for="{{ edit_interval_based_form.is_active.id_for_label }}">
                                 Active
                                 {{ edit_interval_based_form.is_active }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.repeats.id_for_label }}">
                                 How many repeats
                                 {{ edit_interval_based_form.repeats }}
                                 </label>
@@ -580,35 +593,35 @@
                             </td>
                             <td>
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.weeks.id_for_label }}">
                                 Weeks
                                 {{ edit_interval_based_form.weeks }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.days.id_for_label }}">
                                 Days
                                 {{ edit_interval_based_form.days }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.hours.id_for_label }}">
                                 Hours
                                 {{ edit_interval_based_form.hours }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.minutes.id_for_label }}">
                                 Mins.
                                 {{ edit_interval_based_form.minutes }}
                                 </label>
 
                                 |
 
-                                <label>
+                                <label for="{{ edit_interval_based_form.seconds.id_for_label }}">
                                 Secs.
                                 {{ edit_interval_based_form.seconds }}
                                 </label>
@@ -619,9 +632,7 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_edit-interval_based-start_date">
-                                Start date
-                                <br/>
-                                &amp; time
+                                Start time
                                 </label>
                             </td>
                             <td>
@@ -661,7 +672,7 @@
                             <td>
                                 {{ edit_interval_based_form.jitter_ms }}
                                 |
-                                <label>
+                                <label for="{{ edit_interval_based_form.max_execution_time_ms.id_for_label }}">
                                 Max exec. time (ms)
                                 {{ edit_interval_based_form.max_execution_time_ms }}
                                 </label>
@@ -669,7 +680,7 @@
                         </tr>
 
                         <tr class="edit-interval-more-options hidden">
-                            <td style="vertical-align:middle">Timezone</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_interval_based_form.timezone.id_for_label }}">Timezone</label></td>
                             <td>{{ edit_interval_based_form.timezone }}</td>
                         </tr>
 
@@ -683,29 +694,32 @@
                         </tr>
 
                         <tr class="edit-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On success service</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_interval_based_form.on_success_service.id_for_label }}">On success service</label></td>
                             <td>{{ edit_interval_based_form.on_success_service }}</td>
                         </tr>
 
                         <tr class="edit-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On success job</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_interval_based_form.on_success_job.id_for_label }}">On success job</label></td>
                             <td>{{ edit_interval_based_form.on_success_job }}</td>
                         </tr>
 
                         <tr class="edit-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On error service</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_interval_based_form.on_error_service.id_for_label }}">On error service</label></td>
                             <td>{{ edit_interval_based_form.on_error_service }}</td>
                         </tr>
 
                         <tr class="edit-interval-callbacks hidden">
-                            <td style="vertical-align:middle">On error job</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_interval_based_form.on_error_job.id_for_label }}">On error job</label></td>
                             <td>{{ edit_interval_based_form.on_error_job }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-interval_based-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
 
@@ -726,8 +740,6 @@
         </form>
 
 
-    {% endif %} {% comment %}cluster_id{% endcomment %}
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

@@ -1,25 +1,57 @@
 //! Redis Streams integration for the standalone queue bridge binary.
 //!
-//! Provides command ingestion from `zato:queue_bridge:stream:command` and
-//! recv event publishing to `zato:queue_bridge:stream:recv`.
+//! Provides command ingestion from `<prefix>:stream:command`, recv event publishing
+//! to one `<prefix>:stream:recv:<channel_id>` stream per channel, and reply publishing
+//! to `<prefix>:stream:reply`, where the prefix is the per-environment stream key prefix.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use serde::Deserialize;
 
-use crate::bridge::{BridgeShared, ChannelConfig, OutgoingConfig, RecvEvent};
+use crate::bridge::{BridgeShared, ChannelConfig, OutgoingConfig, RecvEvent, ReplyEvent};
+use crate::outage::OutageLog;
+use crate::wire;
 
-/// Redis stream key where the server publishes commands for the queue bridge.
-pub const COMMAND_STREAM: &str = "zato:queue_bridge:stream:command";
+/// Environment variable holding the per-environment stream key prefix, which the server reads as well.
+pub const STREAM_PREFIX_ENV_VAR: &str = "Zato_Queue_Bridge_Stream_Prefix";
 
-/// Redis stream key where the queue bridge publishes received messages.
-pub const RECV_STREAM: &str = "zato:queue_bridge:stream:recv";
+/// Default stream key prefix used when the environment does not set one.
+pub const DEFAULT_STREAM_PREFIX: &str = "zato:queue_bridge";
 
-/// Redis stream key where the queue bridge publishes synchronous replies.
-pub const REPLY_STREAM: &str = "zato:queue_bridge:stream:reply";
+/// Redis stream keys of the queue bridge, all namespaced by the per-environment prefix,
+/// so that environments sharing one Redis never read each other's commands, replies or received messages.
+pub struct StreamKeys {
+    /// Stream where the server publishes commands for the queue bridge.
+    pub command: String,
 
-/// Redis stream key where the queue bridge requests config from the server.
-pub const REQUEST_STREAM: &str = "zato:queue_bridge:stream:request";
+    /// Prefix of the per-channel streams where the queue bridge publishes received messages.
+    ///
+    /// The channel ID follows the prefix, so one slow channel never delays another.
+    pub recv_prefix: String,
+
+    /// Stream where the queue bridge publishes synchronous replies.
+    pub reply: String,
+
+    /// Stream where the queue bridge requests config from the server.
+    pub request: String,
+}
+
+impl StreamKeys {
+    /// Builds the stream keys from the `Zato_Queue_Bridge_Stream_Prefix` environment variable.
+    fn from_env() -> Self {
+        // The prefix is genuinely optional - a standalone production environment runs with the default.
+        let prefix = std::env::var(STREAM_PREFIX_ENV_VAR).unwrap_or_else(|_| DEFAULT_STREAM_PREFIX.to_string());
+        Self {
+            command: format!("{prefix}:stream:command"),
+            recv_prefix: format!("{prefix}:stream:recv:"),
+            reply: format!("{prefix}:stream:reply"),
+            request: format!("{prefix}:stream:request"),
+        }
+    }
+}
+
+/// Stream keys of this process, read from the environment once, before the first stream is used.
+pub static STREAM_KEYS: LazyLock<StreamKeys> = LazyLock::new(StreamKeys::from_env);
 
 /// Consumer group name used by the queue bridge for the command stream.
 pub const CONSUMER_GROUP_NAME: &str = "queue_bridge";
@@ -30,24 +62,45 @@ pub const CONSUMER_INSTANCE_NAME: &str = "queue_bridge-0";
 /// Maximum number of entries in each stream before trimming.
 const STREAM_MAXLEN: usize = 100_000;
 
-/// Ensures the consumer group exists on the command stream.
+/// What XREADGROUP returns - per stream, a list of entries, each a list of field-value pairs.
+type StreamReadResult = Vec<(String, Vec<(String, Vec<(String, String)>)>)>;
+
+/// Returns the recv stream key of one channel.
+pub fn recv_stream_key(channel_id: u64) -> String {
+    format!("{}{channel_id}", STREAM_KEYS.recv_prefix)
+}
+
+/// Stream ID at which a consumer group created at startup begins, so that commands left over from an earlier run are not replayed.
+pub const GROUP_START_NEW_ONLY: &str = "$";
+
+/// Stream ID at which a consumer group recreated after its command stream was removed begins,
+/// so that the commands the server published to the new stream before the group existed are processed.
+pub const GROUP_START_FIRST_ENTRY: &str = "0";
+
+/// Returns whether a read of the command stream failed because the stream or its consumer group no longer exists,
+/// e.g. after a key cleanup of another environment sharing the same Redis.
+pub fn is_missing_group(err: &redis::RedisError) -> bool {
+    err.to_string().contains("NOGROUP")
+}
+
+/// Ensures the consumer group exists on the command stream, beginning at the given stream ID.
 ///
 /// Creates the stream and group if they do not exist.
-pub fn ensure_consumer_group(conn: &mut redis::Connection) {
+pub fn ensure_consumer_group(conn: &mut redis::Connection, start_id: &str) {
     let result: Result<(), redis::RedisError> = redis::cmd("XGROUP")
         .arg("CREATE")
-        .arg(COMMAND_STREAM)
+        .arg(&STREAM_KEYS.command)
         .arg(CONSUMER_GROUP_NAME)
-        .arg("$")
+        .arg(start_id)
         .arg("MKSTREAM")
         .query(conn);
 
     match result {
-        Ok(()) => tracing::info!("Created consumer group '{CONSUMER_GROUP_NAME}' on '{COMMAND_STREAM}'"),
+        Ok(()) => tracing::info!("Created consumer group '{CONSUMER_GROUP_NAME}' on '{}'", STREAM_KEYS.command),
         Err(err) => {
             let msg = err.to_string();
             if msg.contains("BUSYGROUP") {
-                tracing::debug!("Consumer group '{CONSUMER_GROUP_NAME}' already exists on '{COMMAND_STREAM}'");
+                tracing::debug!("Consumer group '{CONSUMER_GROUP_NAME}' already exists on '{}'", STREAM_KEYS.command);
             } else {
                 tracing::error!("Failed to create consumer group: {err}");
             }
@@ -57,9 +110,13 @@ pub fn ensure_consumer_group(conn: &mut redis::Connection) {
 
 /// Publishes a `request_config` message to the request stream, asking the server
 /// to send a reload command with connection configs from ODB.
-pub fn request_config(conn: &mut redis::Connection) {
+///
+/// # Errors
+///
+/// Returns the error of Redis if the message could not be published, which the caller retries.
+pub fn request_config(conn: &mut redis::Connection) -> Result<(), redis::RedisError> {
     let result: Result<String, redis::RedisError> = redis::cmd("XADD")
-        .arg(REQUEST_STREAM)
+        .arg(&STREAM_KEYS.request)
         .arg("MAXLEN")
         .arg("~")
         .arg(STREAM_MAXLEN)
@@ -68,10 +125,11 @@ pub fn request_config(conn: &mut redis::Connection) {
         .arg("request_config")
         .query(conn);
 
-    match result {
-        Ok(_) => tracing::info!("Published request_config to '{REQUEST_STREAM}'"),
-        Err(err) => tracing::error!("Failed to publish request_config: {err}"),
-    }
+    // The caller logs a failure as a part of the outage of Redis that it waits through.
+    result?;
+
+    tracing::info!("Published request_config to '{}'", STREAM_KEYS.request);
+    Ok(())
 }
 
 /// Processes a reload command received during the startup wait phase.
@@ -81,7 +139,7 @@ pub fn process_startup_reload(conn: &mut redis::Connection, shared: &BridgeShare
     publish_reply(conn, correlation_id, "ok");
 }
 
-/// Publishes a recv event to the recv stream via XADD.
+/// Publishes a recv event to the recv stream of its channel via XADD.
 pub fn publish_recv_event(conn: &mut redis::Connection, event: &RecvEvent) {
     tracing::info!(
         "Publishing recv event: channel={} topic={} service={} payload_len={}",
@@ -90,13 +148,16 @@ pub fn publish_recv_event(conn: &mut redis::Connection, event: &RecvEvent) {
         event.service,
         event.payload.len()
     );
-    let payload_b64 = base64_encode(&event.payload);
+    let payload_b64 = wire::base64_encode(&event.payload);
+    let stream_key = recv_stream_key(event.channel_id);
     let result: Result<String, redis::RedisError> = redis::cmd("XADD")
-        .arg(RECV_STREAM)
+        .arg(&stream_key)
         .arg("MAXLEN")
         .arg("~")
         .arg(STREAM_MAXLEN)
         .arg("*")
+        .arg("channel_id")
+        .arg(event.channel_id)
         .arg("channel_name")
         .arg(&event.channel_name)
         .arg("topic")
@@ -105,10 +166,21 @@ pub fn publish_recv_event(conn: &mut redis::Connection, event: &RecvEvent) {
         .arg(&event.service)
         .arg("payload")
         .arg(&payload_b64)
+        .arg("headers")
+        .arg(&event.headers)
+        .arg("reply_to_queue")
+        .arg(&event.reply_to_queue)
+        .arg("reply_to_queue_manager")
+        .arg(&event.reply_to_queue_manager)
+        .arg("message_id")
+        .arg(&event.message_id)
         .query(conn);
 
     if let Err(err) = result {
-        tracing::error!("Failed to XADD recv event for channel '{}': {err}", event.channel_name);
+        tracing::error!(
+            "Failed to XADD recv event for channel '{}' to '{stream_key}': {err}",
+            event.channel_name
+        );
     }
 }
 
@@ -121,7 +193,7 @@ fn publish_reply(conn: &mut redis::Connection, correlation_id: &str, status: &st
 fn publish_reply_with_data(conn: &mut redis::Connection, correlation_id: &str, status: &str, data: &str) {
     tracing::info!("Publishing reply: correlation_id={correlation_id} status={status} data={data}");
     let result: Result<String, redis::RedisError> = redis::cmd("XADD")
-        .arg(REPLY_STREAM)
+        .arg(&STREAM_KEYS.reply)
         .arg("MAXLEN")
         .arg("~")
         .arg(STREAM_MAXLEN)
@@ -139,20 +211,21 @@ fn publish_reply_with_data(conn: &mut redis::Connection, correlation_id: &str, s
     }
 }
 
+/// Publishes a reply produced on the bridge runtime, as drained by the reply publisher thread.
+pub fn publish_reply_event(conn: &mut redis::Connection, event: &ReplyEvent) {
+    publish_reply_with_data(conn, &event.correlation_id, &event.status, &event.data);
+}
+
 /// Reads and processes commands from the command stream in a blocking loop.
 ///
 /// This function blocks on XREADGROUP and should be run on its own thread.
-pub fn command_listener_loop(conn: &mut redis::Connection, shared: Arc<BridgeShared>) {
-    tracing::info!("Command listener started on '{COMMAND_STREAM}'");
+pub fn command_listener_loop(conn: &mut redis::Connection, shared: &Arc<BridgeShared>) {
+    tracing::info!("Command listener started on '{}'", STREAM_KEYS.command);
+
+    // An unavailable Redis fails every read until it returns, which is logged once for the whole outage.
+    let mut outage = OutageLog::new("Command listener".to_owned());
 
     loop {
-        if shared.stop_flag.load(std::sync::atomic::Ordering::Relaxed) {
-            tracing::info!("Command listener exiting (stop flag set)");
-            break;
-        }
-
-        type StreamReadResult = Vec<(String, Vec<(String, Vec<(String, String)>)>)>;
-
         let result: Result<StreamReadResult, redis::RedisError> = redis::cmd("XREADGROUP")
             .arg("GROUP")
             .arg(CONSUMER_GROUP_NAME)
@@ -162,18 +235,33 @@ pub fn command_listener_loop(conn: &mut redis::Connection, shared: Arc<BridgeSha
             .arg("COUNT")
             .arg(10_u64)
             .arg("STREAMS")
-            .arg(COMMAND_STREAM)
+            .arg(&STREAM_KEYS.command)
             .arg(">")
             .query(conn);
 
         let streams = match result {
-            Ok(streams) => streams,
+            Ok(streams) => {
+                outage.on_success();
+                streams
+            }
             Err(err) => {
                 let msg = err.to_string();
                 if msg.contains("timeout") || msg.contains("nil") {
                     continue;
                 }
-                tracing::error!("XREADGROUP error: {err}");
+
+                // No command reaches the bridge until the group exists again, e.g. after Redis restarted without its data
+                if is_missing_group(&err) {
+                    tracing::info!(
+                        "Recreating consumer group '{CONSUMER_GROUP_NAME}' on '{}': {err}",
+                        STREAM_KEYS.command
+                    );
+                    ensure_consumer_group(conn, GROUP_START_FIRST_ENTRY);
+                    continue;
+                }
+
+                // Any other error means Redis is unavailable, and the read runs again after a pause.
+                outage.on_failure(&err);
                 std::thread::sleep(std::time::Duration::from_secs(1));
                 continue;
             }
@@ -194,10 +282,10 @@ pub fn command_listener_loop(conn: &mut redis::Connection, shared: Arc<BridgeSha
                     }
                 }
 
-                process_command(conn, &shared, &command, &correlation_id, &payload);
+                process_command(conn, shared, &command, &correlation_id, &payload);
 
                 let ack_result: Result<u32, redis::RedisError> = redis::cmd("XACK")
-                    .arg(COMMAND_STREAM)
+                    .arg(&STREAM_KEYS.command)
                     .arg(CONSUMER_GROUP_NAME)
                     .arg(msg_id.as_str())
                     .query(conn);
@@ -210,8 +298,9 @@ pub fn command_listener_loop(conn: &mut redis::Connection, shared: Arc<BridgeSha
 }
 
 /// Dispatches a single command to the appropriate handler.
-fn process_command(conn: &mut redis::Connection, shared: &BridgeShared, command: &str, correlation_id: &str, payload: &str) {
+fn process_command(conn: &mut redis::Connection, shared: &Arc<BridgeShared>, command: &str, correlation_id: &str, payload: &str) {
     tracing::info!("Command received: {command} correlation_id={correlation_id} payload={payload}");
+
     match command {
         "reload" => {
             handle_reload(shared, payload);
@@ -223,13 +312,8 @@ fn process_command(conn: &mut redis::Connection, shared: &BridgeShared, command:
         "delete_outgoing" => handle_delete_outgoing(shared, payload),
         "edit_channel" => handle_edit_channel(shared, payload),
         "edit_outgoing" => handle_edit_outgoing(shared, payload),
-        "ping" => handle_ping(conn, shared, correlation_id, payload),
-        "send_message" => handle_send_message(conn, shared, correlation_id, payload),
-        "stop" => {
-            tracing::info!("Received stop command");
-            shared.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
-            publish_reply(conn, correlation_id, "ok");
-        }
+        "send_message" => handle_send_message(shared, correlation_id, payload),
+        "send_reply" => handle_send_reply(conn, shared, correlation_id, payload),
         _ => {
             tracing::warn!("Unknown command: {command}");
         }
@@ -247,26 +331,42 @@ struct ReloadPayload {
     outgoing: Vec<OutgoingConfig>,
 }
 
-/// Payload for ping and send_message commands.
+/// Payload for the `send_message` command.
 #[derive(Deserialize)]
-struct ConnPayload {
+struct SendMessagePayload {
     /// Outgoing connection name to target.
     conn_name: String,
-    /// Optional base64-encoded payload for send_message.
-    #[serde(default)]
+    /// Base64-encoded payload.
     data: String,
 }
 
-/// Payload for delete_channel and delete_outgoing commands.
+/// Payload for the `delete_channel` and `delete_outgoing` commands.
 #[derive(Deserialize)]
 struct DeletePayload {
     /// Connection name to remove.
     name: String,
 }
 
+/// Payload for the `send_reply` command.
+#[derive(Deserialize)]
+struct SendReplyPayload {
+    /// Channel that received the original message.
+    channel_name: String,
+    /// Reply-to queue from the original message descriptor.
+    reply_to_queue: String,
+    /// Reply-to queue manager from the original message descriptor.
+    #[serde(default)]
+    reply_to_queue_manager: String,
+    /// Hex-encoded message ID of the original message, used as the reply's correlation ID.
+    message_id: String,
+    /// Base64-encoded reply payload.
+    data: String,
+}
+
+/// Replaces the whole connection configuration with the one carried by the payload.
 fn handle_reload(shared: &BridgeShared, payload: &str) {
     tracing::info!("Reload payload: {payload}");
-    let parsed: ReloadPayload = match serde_json::from_str(payload) {
+    let parsed: ReloadPayload = match wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
             tracing::error!("Failed to parse reload payload: {err}, payload: {payload}");
@@ -291,14 +391,19 @@ fn handle_reload(shared: &BridgeShared, payload: &str) {
     let outgoing_count = parsed.outgoing.len();
 
     let ch_noun = if channel_count == 1 { "channel" } else { "channels" };
-    let out_noun = if outgoing_count == 1 { "outgoing connection" } else { "outgoing connections" };
+    let out_noun = if outgoing_count == 1 {
+        "outgoing connection"
+    } else {
+        "outgoing connections"
+    };
     tracing::info!("Reloaded {channel_count} {ch_noun} and {outgoing_count} {out_noun}");
 
     shared.config_notify.notify_one();
 }
 
+/// Adds one channel (consumer) connection from the payload.
 fn handle_add_channel(shared: &BridgeShared, payload: &str) {
-    let config: ChannelConfig = match serde_json::from_str(payload) {
+    let config: ChannelConfig = match wire::parse_payload(payload) {
         Ok(config) => config,
         Err(err) => {
             tracing::error!("Failed to parse add_channel payload: {err}");
@@ -311,8 +416,9 @@ fn handle_add_channel(shared: &BridgeShared, payload: &str) {
     shared.config_notify.notify_one();
 }
 
+/// Adds one outgoing (producer) connection from the payload.
 fn handle_add_outgoing(shared: &BridgeShared, payload: &str) {
-    let config: OutgoingConfig = match serde_json::from_str(payload) {
+    let config: OutgoingConfig = match wire::parse_payload(payload) {
         Ok(config) => config,
         Err(err) => {
             tracing::error!("Failed to parse add_outgoing payload: {err}");
@@ -324,8 +430,9 @@ fn handle_add_outgoing(shared: &BridgeShared, payload: &str) {
     tracing::info!("Added outgoing: {name}");
 }
 
+/// Cancels and removes the channel named in the payload.
 fn handle_delete_channel(shared: &BridgeShared, payload: &str) {
-    let parsed: DeletePayload = match serde_json::from_str(payload) {
+    let parsed: DeletePayload = match wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
             tracing::error!("Failed to parse delete_channel payload: {err}");
@@ -337,8 +444,9 @@ fn handle_delete_channel(shared: &BridgeShared, payload: &str) {
     tracing::info!("Deleted channel: {}", parsed.name);
 }
 
+/// Removes the outgoing connection named in the payload.
 fn handle_delete_outgoing(shared: &BridgeShared, payload: &str) {
-    let parsed: DeletePayload = match serde_json::from_str(payload) {
+    let parsed: DeletePayload = match wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
             tracing::error!("Failed to parse delete_outgoing payload: {err}");
@@ -349,8 +457,9 @@ fn handle_delete_outgoing(shared: &BridgeShared, payload: &str) {
     tracing::info!("Deleted outgoing: {}", parsed.name);
 }
 
+/// Replaces one channel's configuration, cancelling its current consumer first.
 fn handle_edit_channel(shared: &BridgeShared, payload: &str) {
-    let config: ChannelConfig = match serde_json::from_str(payload) {
+    let config: ChannelConfig = match wire::parse_payload(payload) {
         Ok(config) => config,
         Err(err) => {
             tracing::error!("Failed to parse edit_channel payload: {err}");
@@ -364,8 +473,9 @@ fn handle_edit_channel(shared: &BridgeShared, payload: &str) {
     shared.config_notify.notify_one();
 }
 
+/// Replaces one outgoing connection's configuration and rebuilds its producer.
 fn handle_edit_outgoing(shared: &BridgeShared, payload: &str) {
-    let config: OutgoingConfig = match serde_json::from_str(payload) {
+    let config: OutgoingConfig = match wire::parse_payload(payload) {
         Ok(config) => config,
         Err(err) => {
             tracing::error!("Failed to parse edit_outgoing payload: {err}");
@@ -377,103 +487,51 @@ fn handle_edit_outgoing(shared: &BridgeShared, payload: &str) {
     tracing::info!("Edited outgoing: {name}");
 }
 
-fn handle_ping(conn: &mut redis::Connection, shared: &BridgeShared, correlation_id: &str, payload: &str) {
-    let parsed: ConnPayload = match serde_json::from_str(payload) {
-        Ok(parsed) => parsed,
-        Err(err) => {
-            tracing::error!("Failed to parse ping payload: {err}");
-            publish_reply_with_data(conn, correlation_id, "error", &format!("bad payload: {err}"));
-            return;
-        }
-    };
-    match crate::bridge::ping_sync(shared, &parsed.conn_name) {
-        Ok(()) => publish_reply_with_data(conn, correlation_id, "ok", ""),
-        Err(err) => publish_reply_with_data(conn, correlation_id, "error", &err),
-    }
-}
-
-fn handle_send_message(conn: &mut redis::Connection, shared: &BridgeShared, correlation_id: &str, payload: &str) {
-    let parsed: ConnPayload = match serde_json::from_str(payload) {
+/// Sends one message through the outgoing connection named in the payload on the bridge runtime.
+fn handle_send_message(shared: &Arc<BridgeShared>, correlation_id: &str, payload: &str) {
+    let parsed: SendMessagePayload = match wire::parse_payload(payload) {
         Ok(parsed) => parsed,
         Err(err) => {
             tracing::error!("Failed to parse send_message payload: {err}");
+            shared.publish_reply(correlation_id, Err(format!("bad payload: {err}")));
+            return;
+        }
+    };
+
+    let message = wire::base64_decode(&parsed.data);
+
+    let shared_for_task = Arc::clone(shared);
+    let correlation_id = correlation_id.to_string();
+
+    // The send waits for the queue manager, which must not stall the command thread.
+    shared.runtime_handle.spawn(async move {
+        let result = crate::bridge::publish_message(&shared_for_task, &parsed.conn_name, message).await;
+        shared_for_task.publish_reply(&correlation_id, result.map(|()| String::new()));
+    });
+}
+
+/// Sends a reply to the queue the original message nominated.
+fn handle_send_reply(conn: &mut redis::Connection, shared: &BridgeShared, correlation_id: &str, payload: &str) {
+    let parsed: SendReplyPayload = match wire::parse_payload(payload) {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            tracing::error!("Failed to parse send_reply payload: {err}");
             publish_reply_with_data(conn, correlation_id, "error", &format!("bad payload: {err}"));
             return;
         }
     };
-    let data = base64_decode(&parsed.data);
-    match crate::bridge::publish_sync(shared, &parsed.conn_name, &data) {
+    let data = wire::base64_decode(&parsed.data);
+
+    let target = crate::bridge::ReplyTarget {
+        channel_name: &parsed.channel_name,
+        reply_to_queue: &parsed.reply_to_queue,
+        reply_to_queue_manager: &parsed.reply_to_queue_manager,
+        message_id: &parsed.message_id,
+    };
+
+    let result = crate::bridge::send_reply_sync(shared, &target, &data);
+    match result {
         Ok(()) => publish_reply_with_data(conn, correlation_id, "ok", ""),
         Err(err) => publish_reply_with_data(conn, correlation_id, "error", &err),
     }
-}
-
-/// Simple base64 encoder for binary payloads in Redis stream fields.
-fn base64_encode(data: &[u8]) -> String {
-    use std::fmt::Write;
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut result = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let triple = match chunk.len() {
-            3 => (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]),
-            2 => (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8),
-            1 => u32::from(chunk[0]) << 16,
-            _ => continue,
-        };
-        result.push(char::from(ALPHABET[((triple >> 18) & 0x3F) as usize]));
-        result.push(char::from(ALPHABET[((triple >> 12) & 0x3F) as usize]));
-        if chunk.len() > 1 {
-            result.push(char::from(ALPHABET[((triple >> 6) & 0x3F) as usize]));
-        } else {
-            result.push('=');
-        }
-        if chunk.len() > 2 {
-            result.push(char::from(ALPHABET[(triple & 0x3F) as usize]));
-        } else {
-            result.push('=');
-        }
-    }
-    let _ = write!(result, "");
-    result
-}
-
-/// Simple base64 decoder for binary payloads from Redis stream fields.
-fn base64_decode(encoded: &str) -> Vec<u8> {
-    fn decode_char(chr: u8) -> Option<u8> {
-        match chr {
-            b'A'..=b'Z' => Some(chr - b'A'),
-            b'a'..=b'z' => Some(chr - b'a' + 26),
-            b'0'..=b'9' => Some(chr - b'0' + 52),
-            b'+' => Some(62),
-            b'/' => Some(63),
-            _ => None,
-        }
-    }
-
-    let bytes: Vec<u8> = encoded.bytes().filter(|&byte| byte != b'=').collect();
-    let mut result = Vec::with_capacity(bytes.len() * 3 / 4);
-
-    for chunk in bytes.chunks(4) {
-        let mut buf: u32 = 0;
-        let mut count: u8 = 0;
-        for &byte in chunk {
-            if let Some(val) = decode_char(byte) {
-                buf = (buf << 6) | u32::from(val);
-                count += 1;
-            }
-        }
-        if count >= 2 {
-            let shift = (4 - count) * 6;
-            buf <<= shift;
-            result.push((buf >> 16) as u8);
-            if count >= 3 {
-                result.push((buf >> 8) as u8);
-            }
-            if count >= 4 {
-                result.push(buf as u8);
-            }
-        }
-    }
-
-    result
 }

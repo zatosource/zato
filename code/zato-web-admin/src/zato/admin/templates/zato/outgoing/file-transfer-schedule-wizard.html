@@ -1,0 +1,259 @@
+{% extends "zato/dashboard_base.html" %}
+
+{% comment %}
+Multi-step wizard for a file transfer schedule of one SFTP or SMB
+connection - three steps with progressive disclosure. Basic answers live
+directly on the steps while the readiness, post-processing and interval
+parameters open in small popover micro-forms. The generic machinery and
+look come from the wizard kit. One set of code serves both connection
+types - the view says which one through transfer_label. The view provides:
+
+* conn_id        - the connection the schedule belongs to
+* conn_name      - its name, shown in the context badge
+* name_slug      - its name slugified, for links back to the list
+* transfer_label - the connection type shown in the title and the context
+                   badge, e.g. SFTP or SMB
+* form           - CreateForm, its fields have all the defaults
+* is_edit        - whether the wizard edits an existing schedule
+* schedule_id    - the id of the schedule being edited, empty on create
+{% endcomment %}
+
+{% block html_title %}{{ transfer_label }} schedule - {% if is_edit %}Edit a schedule{% else %}Create a new schedule{% endif %}{% endblock %}
+
+{% block dashboard_extra_css %}
+{% comment %} What a save says beside the button it was asked for through, and what
+a failed one opens when its details are asked for {% endcomment %}
+<link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+<link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+
+<link rel="stylesheet" type="text/css" href="/static/css/settings.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/summary-link.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-kit.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/datetime-picker.css">
+<link rel="stylesheet" type="text/css" href="/static/css/outgoing/file-transfer-schedule-wizard.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-surface.css">
+{% endblock %}
+
+{% block dashboard_domain_js %}
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker-format.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/review.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-transfer-schedule-descriptions.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-transfer-schedule-interval.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-transfer-schedule-wizard/core.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-transfer-schedule-wizard/forms.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-transfer-schedule-wizard/review.js"></script>
+
+<script nonce="{{ CSP_NONCE }}">
+$(document).ready(function() {
+    $.fn.zato.outgoing.file_transfer.wizard.init({
+        list_url: '{% url "out-file-transfer-schedules" transfer_type conn_id name_slug %}?name={{ conn_name|urlencode:"" }}',
+        is_edit: {% if is_edit %}true{% else %}false{% endif %},
+        conn_id: '{{ conn_id }}',
+        schedule_id: '{{ schedule_id }}',
+        name_check_url: '{% url "out-file-transfer-schedule-name-exists" %}'
+    });
+});
+</script>
+{% endblock %}
+
+{% block dashboard_tiles %}{% endblock %}
+{% block dashboard_header_pill %}{% endblock %}
+{% block dashboard_chart_header_content %}{% endblock %}
+{% block dashboard_time_range_options %}{% endblock %}
+{% block dashboard_refresh_options %}{% endblock %}
+
+{% block dashboard_grid %}
+
+        <div class="dashboard-card wizard-card" id="file-transfer-wizard">
+
+            <div class="dashboard-card-header">
+                <!-- The label makes the title a regular "How does it work?"
+                     stop - clicking it shows the wizard-wide overview -->
+                <h3 id="file-transfer-wizard-title"><label for="file-transfer-wizard-title">{% if is_edit %}Edit {{ transfer_label }} schedule{% else %}New {{ transfer_label }} schedule{% endif %}</label></h3>
+                <span class="wizard-badge wizard-badge-context" id="file-transfer-wizard-context-badge">{{ transfer_label }} &middot; {{ conn_name }}</span>
+                <span class="wizard-badge wizard-name-badge" id="file-transfer-wizard-name-badge" hidden></span>
+            </div>
+
+            <form novalidate action="{% if is_edit %}{% url "out-file-transfer-schedule-edit" %}{% else %}{% url "out-file-transfer-schedule-create" %}{% endif %}" method="post" id="create-form">
+
+                <!-- The step strip wears the shared dashboard tabs chrome - the tabs
+                     show progress, the walking itself happens through Next and Back -->
+                <div class="dashboard-tabs wizard-steps" id="file-transfer-wizard-steps" role="tablist" aria-label="Wizard steps">
+                    <button type="button" class="dashboard-tab wizard-step wizard-step-active dashboard-tab-active" data-step="0" role="tab" aria-selected="true">
+                        <span class="wizard-step-num">01</span>
+                        <span class="dashboard-tab-label">File source</span>
+                    </button>
+                    <button type="button" class="dashboard-tab wizard-step" data-step="1" role="tab" aria-selected="false">
+                        <span class="wizard-step-num">02</span>
+                        <span class="dashboard-tab-label">Processing</span>
+                    </button>
+                    <button type="button" class="dashboard-tab wizard-step" data-step="2" role="tab" aria-selected="false">
+                        <span class="wizard-step-num">03</span>
+                        <span class="dashboard-tab-label">Review and go</span>
+                    </button>
+                </div>
+
+                <!-- Step 1 - name, directory, file pattern, readiness and locking. Every row
+                     of a step is one line of the same list, so the labels share one column,
+                     the controls start in the next one and the rows keep one rhythm -->
+                <div class="wizard-step-body" id="file-transfer-wizard-step-body-0">
+                    <div class="decision-lines file-transfer-wizard-rows">
+
+                        <div class="wizard-name-row">
+                            <div class="wizard-name-field">
+                                <label for="id_name">Name</label>
+                                {{ form.name }}
+                            </div>
+                            <label class="wizard-active-field" for="id_is_active" data-help-placement="top">
+                                Active
+                                {{ form.is_active }}
+                            </label>
+                        </div>
+
+                        <div class="wizard-field-row" id="file-transfer-wizard-row-directory">
+                            <label for="id_directory">Directory</label>
+                            {{ form.directory }}
+                        </div>
+
+                        <div class="wizard-field-row" id="file-transfer-wizard-row-pattern">
+                            <label for="id_pattern">File pattern</label>
+                            {{ form.pattern }}
+                        </div>
+
+                        <div class="wizard-field-row" id="file-transfer-wizard-row-encoding">
+                            <label for="id_encoding">Encoding</label>
+                            {{ form.encoding }}
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-ready">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-ready">Readiness check</label>
+                            <span class="decision-line-slot" id="file-transfer-wizard-slot-ready"></span>
+                            <a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-ready"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-ready"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-claim">
+                            <label class="decision-line-label" for="id_should_claim">File locking</label>
+                            <span class="decision-line-slot">{{ form.should_claim }}</span>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Step 2 - service, post-processing, retries, the schedule and the monitoring -->
+                <div class="wizard-step-body" id="file-transfer-wizard-step-body-1" hidden>
+                    <div class="decision-lines file-transfer-wizard-rows">
+
+                        <div class="wizard-field-row" id="file-transfer-wizard-service-row">
+                            <label for="id_scheduler_service">Service</label>
+                            <div class="wizard-service-row file-transfer-wizard-service-picker">
+                                {{ form.scheduler_service }}
+                            </div>
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-success">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-success">Post-processing</label>
+                            <span class="decision-line-slot" id="file-transfer-wizard-slot-success"></span>
+                            <a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-success"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-success"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-retries">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-retries">Retry policy</label>
+                            <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-retries"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-retries"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-run-every">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-run-every">Polling interval</label>
+                            <span class="decision-line-slot"><a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-run-every"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-run-every"></span><span class="zato-soft-hint">Click to edit</span></a></span>
+                        </div>
+
+                        <div class="wizard-field-row file-transfer-wizard-start-date-row" id="file-transfer-wizard-row-start-date">
+                            <label for="id_start_date">Start time</label>
+                            {{ form.start_date }}
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-arrival-window">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-arrival-window">Arrival monitoring</label>
+                            <span class="decision-line-slot" id="file-transfer-wizard-slot-arrival-window"></span>
+                            <a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-arrival-window"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-arrival-window"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+
+                        <div class="decision-line" id="file-transfer-wizard-line-expectation">
+                            <label class="decision-line-label" for="file-transfer-wizard-edit-expectation">Daily delivery check</label>
+                            <span class="decision-line-slot" id="file-transfer-wizard-slot-expectation"></span>
+                            <a href="javascript:void(0)" class="summary-link" id="file-transfer-wizard-edit-expectation"><span class="zato-link-face summary-link-text" id="file-transfer-wizard-summary-expectation"></span><span class="zato-soft-hint">Click to edit</span></a>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Step 3 - review -->
+                <div class="wizard-step-body" id="file-transfer-wizard-step-body-2" hidden>
+                    <div class="wizard-review" id="file-transfer-wizard-review"></div>
+                </div>
+
+                <!-- Help on the left, Back and Next in the middle, the link closing the
+                     form on the right. An edit takes the walk out of the middle and puts
+                     Save there. How a save went is said in a tooltip beside the button
+                     it was asked for through. -->
+                <div class="wizard-footer">
+                    <span class="how-it-works-badge" id="file-transfer-wizard-how-it-works">How does it work?</span>
+                    <div class="wizard-footer-center">
+                        <!-- The page opens on the first step, where there is nothing
+                             to go back to, so Back starts out disabled -->
+                        <button type="button" class="secondary-button" id="file-transfer-wizard-back" disabled>Back</button>
+                        <button type="button" class="action-button" id="file-transfer-wizard-next">Next</button>
+                    </div>
+                    <div class="wizard-footer-right">
+                        <a href="javascript:void(0)" class="wizard-cancel" id="file-transfer-wizard-cancel">Close form</a>
+                        <button type="button" class="action-button" id="file-transfer-wizard-save" hidden>Save</button>
+                    </div>
+                </div>
+
+                <!-- Fields written by the segments and the popover micro-forms - never shown directly -->
+                <div class="wizard-hidden-fields" hidden>
+                    {{ form.ready_how }}
+                    {{ form.stability_delay }}
+                    {{ form.marker_suffix }}
+                    {{ form.on_success }}
+                    {{ form.move_directory }}
+                    {{ form.run_every }}
+                    {{ form.run_unit }}
+                    {{ form.arrival_window }}
+                    {{ form.max_attempts }}
+                    {{ form.retry_backoff }}
+                    {{ form.quarantine_directory }}
+                    {{ form.expected_files }}
+                    {{ form.expected_by }}
+                    {{ form.expected_days }}
+                </div>
+
+                <input type="hidden" id="id_conn_id" name="conn_id" value="{{ conn_id }}" />
+                {% if is_edit %}
+                <input type="hidden" id="id_id" name="id" value="{{ schedule_id }}" />
+                {% endif %}
+
+                <!-- The date-time picker reads the user profile's formats from here -->
+                <input type="hidden" id="js_date_format" value="{{ js_date_format }}" />
+                <input type="hidden" id="js_time_format" value="{{ js_time_format }}" />
+                <input type="hidden" id="js_ampm" value="{{ js_ampm }}" />
+            </form>
+
+        </div>
+
+{% endblock %}

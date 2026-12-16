@@ -1,10 +1,11 @@
 {% extends "zato/index.html" %}
 {% load extras %}
 
-{% block html_title %}AMQP outgoing connections{% endblock %}
+{% block html_title %}{{ subtype.label }} outgoing connections{% endblock %}
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 
     <style type="text/css">
         button[aria-label="Show Password"] {
@@ -22,9 +23,22 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/amqp.js"></script>
 
+    {% comment %} AMQP - one implementation serves every subtype, the page config below says which one this is {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}">
+    $.fn.zato.outgoing.amqp.config = {
+        label: '{{ subtype.label }}',
+        address_example: '{{ subtype.address_example }}',
+        path_segment: '{{ path_segment }}',
+        has_ping: {{ subtype.has_ping|yesno:'true,false' }}
+    };
+    </script>
 
     <script nonce="{{ CSP_NONCE }}">
     $.fn.zato.data_table.get_columns = function() {
@@ -39,6 +53,7 @@
             '_publish',
             '_edit',
             '_delete',
+            {% if subtype.has_ping %}'_ping',{% endif %}
             'id',
             'is_active',
             'delivery_mode',
@@ -56,20 +71,16 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-            <h2 class="zato">Outgoing AMQP connections</h2>
+            <h2 class="zato">{% if subtype.label == "Azure Service Bus" %}{% include "zato/include/header-brand.html" with logo="azure" %}{% else %}{% include "zato/include/header-brand.html" with badge="AMQP" %}{% endif %}Outgoing {{ subtype.label }} connections</h2>
 
 {% include "zato/search-form.html" with page_prompt="Show connections"%}
 
         <div class='page_prompt' style="clear:left">
-            <a href="javascript:$.fn.zato.outgoing.amqp.create()">Create a new outgoing AMQP connection</a>
+            <a href="javascript:$.fn.zato.outgoing.amqp.create()">Create a new outgoing {{ subtype.label }} connection</a>
         </div>
 
             <table class="zato-table" id="data-table">
@@ -85,6 +96,7 @@
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
+                        {% if subtype.has_ping %}<th>&nbsp;</th>{% endif %}
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
@@ -109,10 +121,11 @@
                         <td style="text-align:center">{{ item.username }}</td>
                         <td style="text-align:center">{{ item.app_id|no_value_indicator }}</td>
                         <td>
-                            <a href="{% url "out-amqp-invoke" item.id item.name item.name|slugify %}?cluster={{ cluster_id }}">Publish</a>
+                            <a href="{% url invoke_url item.id item.name item.name|slugify %}">Publish</a>
                         </td>
                         <td><a href="javascript:$.fn.zato.outgoing.amqp.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.outgoing.amqp.delete_('{{ item.id }}')">Delete</a></td>
+                        {% if subtype.has_ping %}<td><a href="javascript:void(0)" onclick="$.fn.zato.data_table.ping('{{ item.id }}', this)">Ping</a></td>{% endif %}
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
                         <td class='ignore'>{{ item.is_active }}</td>
                         <td class='ignore'>{{ item.delivery_mode }}</td>
@@ -139,25 +152,25 @@
 
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
-                <form novalidate action="{% url "out-amqp-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                <form novalidate action="{% url create_url %}" method="post" id="create-form">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:20%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.name.id_for_label }}">Name</label></td>
                             <td>{{ create_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Address</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.address.id_for_label }}">Address</label></td>
                             <td>{{ create_form.address }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Username</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.username.id_for_label }}">Username</label></td>
                             <td>{{ create_form.username }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Password</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.password.id_for_label }}">Password</label></td>
                             <td>{{ create_form.password }}</td>
                         </tr>
 
@@ -172,62 +185,64 @@
 
                         <tr class="more-options-block hidden">
                             <td style="vertical-align:middle">Active</td>
-                            <td>{{ create_form.is_active }} | <label>Pool size {{ create_form.pool_size }}</label> | <label>Priority <span class='form_hint'>(0-9)</span> {{ create_form.priority }}</label></td>
+                            <td>{{ create_form.is_active }} | <label for="{{ create_form.pool_size.id_for_label }}">Pool size {{ create_form.pool_size }}</label> | <label for="{{ create_form.priority.id_for_label }}">Priority <span class='form_hint'>(0-9)</span> {{ create_form.priority }}</label></td>
                         </tr>
 
                         <tr class="more-options-block hidden">
                             <td style="vertical-align:middle">Expiration <span class='form_hint'>(ms)</span></td>
-                            <td>{{ create_form.expiration }} | <label>Delivery {{ create_form.delivery_mode }}</label></td>
+                            <td>{{ create_form.expiration }} | <label for="{{ create_form.delivery_mode.id_for_label }}">Delivery {{ create_form.delivery_mode }}</label></td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Content type</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.content_type.id_for_label }}">Content type</label></td>
                             <td>{{ create_form.content_type }}</td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Encoding</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.content_encoding.id_for_label }}">Encoding</label></td>
                             <td>{{ create_form.content_encoding }}</td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">App ID</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.app_id.id_for_label }}">App ID</label></td>
                             <td>{{ create_form.app_id }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
 
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
-                <form novalidate action="{% url "out-amqp-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                <form novalidate action="{% url edit_url %}" method="post" id="edit-form">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:20%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.name.id_for_label }}">Name</label></td>
                             <td>{{ edit_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Address</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.address.id_for_label }}">Address</label></td>
                             <td>{{ edit_form.address }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Username</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.username.id_for_label }}">Username</label></td>
                             <td>{{ edit_form.username }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">Password</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.password.id_for_label }}">Password</label></td>
                             <td>{{ edit_form.password }}</td>
                         </tr>
 
@@ -242,44 +257,44 @@
 
                         <tr class="more-options-block hidden">
                             <td style="vertical-align:middle">Active</td>
-                            <td>{{ edit_form.is_active }} | <label>Pool size {{ edit_form.pool_size }}</label> | <label>Priority <span class='form_hint'>(0-9)</span> {{ edit_form.priority }}</label></td>
+                            <td>{{ edit_form.is_active }} | <label for="{{ edit_form.pool_size.id_for_label }}">Pool size {{ edit_form.pool_size }}</label> | <label for="{{ edit_form.priority.id_for_label }}">Priority <span class='form_hint'>(0-9)</span> {{ edit_form.priority }}</label></td>
                         </tr>
 
                         <tr class="more-options-block hidden">
                             <td style="vertical-align:middle">Expiration <span class='form_hint'>(ms)</span></td>
-                            <td>{{ edit_form.expiration }} | <label>Delivery {{ edit_form.delivery_mode }}</label></td>
+                            <td>{{ edit_form.expiration }} | <label for="{{ edit_form.delivery_mode.id_for_label }}">Delivery {{ edit_form.delivery_mode }}</label></td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Content type</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.content_type.id_for_label }}">Content type</label></td>
                             <td>{{ edit_form.content_type }}</td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">Encoding</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.content_encoding.id_for_label }}">Encoding</label></td>
                             <td>{{ edit_form.content_encoding }}</td>
                         </tr>
 
                         <tr class="more-options-block hidden">
-                            <td style="vertical-align:middle">App ID</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.app_id.id_for_label }}">App ID</label></td>
                             <td>{{ edit_form.app_id }}</td>
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
         </div>
-    {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

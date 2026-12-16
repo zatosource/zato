@@ -1,0 +1,165 @@
+/*
+ * HL7 MLLP channel wizard - the controls only this wizard has: the
+ * tolerance grid, the head above the REST security rows, what a
+ * destination badge contains inside the picker and the headings of the
+ * Alerts popover. The badges themselves come from multi-select.css, the
+ * decision lines and their panels from shared/decision-lines.css, the
+ * popovers from shared/micro-forms.css, the rest of the card chrome from
+ * shared/wizard-kit.css.
+ */
+
+/* ------------------------------------------------------------ */
+/* MLLP wizard - tolerance grid                                  */
+/* ------------------------------------------------------------ */
+
+/* Each column is as wide as its own longest fixup and no wider, so a switch
+   only ever stands off its text by what separates that text from the longest
+   one above or below it. The folding, the spacing and the indent are the
+   kit's, in shared/wizard-kit.css - this is only what a grid of fixups adds. */
+.mllp-wizard-tolerance-grid {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 5px 28px;
+}
+
+/* The label stretches to its column and the switch is held against the
+   column's right edge, so the switches line up down each column */
+.mllp-wizard-tolerance-grid label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--zato-ui-text);
+    cursor: pointer;
+    transition: var(--wizard-text-off-transition);
+}
+
+/* A fixup that is off reads a notch back, the way every other label naming
+   a switch does */
+.mllp-wizard-tolerance-grid label:has(input[type="checkbox"]:not(:checked)) {
+    color: var(--wizard-text-off);
+}
+
+/* ------------------------------------------------------------ */
+/* MLLP wizard - REST security rows                              */
+/* ------------------------------------------------------------ */
+
+/* The head above the security rows - the label plus the on/off slider,
+   which is tinier than even the small sliders the wizard uses */
+.mllp-wizard-security-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.mllp-wizard-security-head input[type="checkbox"] {
+    --toggle-width: 22px;
+    --toggle-height: 13px;
+    --toggle-knob-size: 9px;
+    --toggle-knob-offset: 2px;
+    --toggle-travel: 9px;
+}
+
+/* The label caps sit optically low against the small pill */
+.mllp-wizard-security-head .micro-form-label {
+    position: relative;
+    top: -1.5px;
+}
+
+/* Sliding security off swaps the rows for the badge - in the flex column
+   it keeps to its own width instead of stretching, and clicking it opens
+   a tooltip explaining what being off means */
+.mllp-wizard-security-disabled {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+/* ------------------------------------------------------------ */
+/* MLLP wizard - destination badges                              */
+/* ------------------------------------------------------------ */
+
+/* The switch ends the row, so the row ends right after it - all that stands
+   between it and the edge is the zone's scrollbar, which the measurements
+   put at 11px of the 16px the switch stood away from the border */
+.wizard-destination-badge {
+    padding-right: 2px;
+}
+
+/* The name takes what it needs and no more, and it is the one part that
+   gives way when a name is longer than the row, hence the ellipsis */
+.wizard-destination-badge .security-badge-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The kind reads in front of the name and keeps one width for all of them,
+   the width of the longest kind there is, so the names line up down the
+   zone instead of starting wherever the kind before them ended */
+.wizard-destination-kind {
+    flex: 0 0 3.6em;
+    margin-right: 8px;
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--zato-ui-text-faint);
+}
+
+/* The switch and the options of a destination only mean something once
+   messages actually go to it. The controls take the room the name leaves
+   and hold it against the right edge, which is what makes a column of them
+   line up down the zone. */
+.wizard-destination-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 12px;
+}
+
+.badge-zone-available .wizard-destination-controls {
+    display: none;
+}
+
+.wizard-destination-controls select.wizard-destination-option,
+.wizard-destination-controls input.wizard-destination-option {
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 12px;
+    color: var(--zato-ui-text);
+    background: #fff;
+    border: 1px solid var(--zato-ui-border-strong);
+    border-radius: 3px;
+}
+
+/* An address or a subject line is what goes in here, so the field grows
+   with the row and only ever gives way down to the width that still shows
+   what is typed in it */
+.wizard-destination-controls input.wizard-destination-option {
+    flex: 1 1 120px;
+    min-width: 70px;
+    max-width: 260px;
+}
+
+/* The switch is the last thing in the row and the one thing that must stay
+   whole - it keeps its size however narrow the row is dragged */
+.wizard-destination-controls input.wizard-destination-active {
+    flex: 0 0 var(--toggle-width);
+}
+
+/* A picked value is as wide as the words it picks between */
+.wizard-destination-controls select.wizard-destination-option {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.wizard-destination-controls .wizard-destination-option:focus {
+    border-color: var(--zato-ui-accent);
+}

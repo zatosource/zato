@@ -7,8 +7,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
+from json import loads
 
 # Zato
+from zato.cli.enmasse.util import export_delivery_fields, export_invocation_fields, export_retry_fields, \
+    Invocation_Fields_REST
+from zato.cli.enmasse.util.alerts import group_alerts
+from zato.common.alerting.object_config import alert_type_rest, Alerts_Key
 from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.odb.model import to_json
 from zato.common.odb.query import http_soap_list
@@ -36,7 +41,7 @@ class OutgoingRESTExporter:
     def __init__(self, exporter: 'EnmasseYAMLExporter') -> 'None':
         self.exporter = exporter
 
-    def export(self, session: 'SASession', cluster_id: 'int') -> 'outgoing_rest_def_list':
+    def export(self, session: 'SASession') -> 'outgoing_rest_def_list':
         """ Exports outgoing REST connection definitions.
         """
         logger.info('Exporting outgoing REST connection definitions')
@@ -44,7 +49,6 @@ class OutgoingRESTExporter:
         # Get outgoing REST connections from database
         db_outgoing = http_soap_list(
             session,
-            cluster_id,
             connection=CONNECTION.OUTGOING,
             transport=URL_TYPE.PLAIN_HTTP,
             return_internal=False,
@@ -83,10 +87,34 @@ class OutgoingRESTExporter:
             if outgoing_row.get('tls_verify') is False:
                 exported_conn['tls_verify'] = False
 
-            # Add content type and encoding if present
-            for field in ['content_type', 'content_encoding']:
-                if outgoing_row.get(field):
-                    exported_conn[field] = outgoing_row[field]
+            # Add content type if present
+            if outgoing_row.get('content_type'):
+                exported_conn['content_type'] = outgoing_row['content_type']
+
+            # The declarative invocation and health check fields live in the opaque attributes,
+            # exported with row-based fields as YAML lists and without the environment-local job IDs.
+            opaque = {}
+            if opaque1 := outgoing_row.get('opaque1'):
+                opaque = loads(opaque1) or {}
+
+            export_invocation_fields(exported_conn, opaque, Invocation_Fields_REST)
+
+            # Only what differs from the defaults is exported
+            export_retry_fields(exported_conn, opaque)
+            export_delivery_fields(exported_conn, opaque)
+
+            # The audit log is on by default so only the off state is exported
+            if opaque.get('is_audit_log_active') is False:
+                exported_conn['is_audit_log_active'] = False
+
+            # Payloads leave with the audit export only when the flag is on, so only the on state is exported
+            if opaque.get('is_audit_export_payload_active') is True:
+                exported_conn['is_audit_export_payload_active'] = True
+
+            # The alert settings moved away from their defaults, the status codes as the text they were typed as
+            alerts = group_alerts(opaque, alert_type_rest)
+            if alerts is not None:
+                exported_conn[Alerts_Key] = alerts
 
             exported_outgoing.append(exported_conn)
 

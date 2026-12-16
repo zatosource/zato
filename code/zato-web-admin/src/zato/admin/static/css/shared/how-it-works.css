@@ -7,6 +7,7 @@
     padding: 2px 8px;
     font-size: 9px;
     font-weight: 400;
+    white-space: nowrap;
     color: #101010;
     background: linear-gradient(to bottom, rgba(255, 220, 90, 0.35), rgba(255, 206, 59, 0.3));
     border-radius: 3px;
@@ -27,6 +28,20 @@
     box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
+/* Group name cells, e.g. "Pool", are clickable only while their block is expanded */
+td.how-it-works-group-label.how-it-works-group-expanded {
+    cursor: help;
+}
+
+/* ------------------------------------------------------------ */
+/* How it works - the one crucial thing in each tooltip         */
+/* ------------------------------------------------------------ */
+
+.how-it-works-highlight {
+    color: #ff7043;
+    font-weight: 600;
+}
+
 /* ------------------------------------------------------------ */
 /* How it works - inline per-row badge                          */
 /* ------------------------------------------------------------ */
@@ -43,4 +58,16 @@
 
 .how-it-works-badge-inline.how-it-works-badge-visible {
     display: inline-block;
+}
+
+/* ------------------------------------------------------------ */
+/* How it works - compact tooltips                               */
+/* ------------------------------------------------------------ */
+
+/* A tooltip whose anchor sits close to the window edge has less room than
+   the full-size text wants - it steps the text down one size and wraps
+   within the room there is, instead of covering the fields it describes */
+.how-it-works-compact .tippy-box {
+    font-size: 12px;
+    line-height: 1.6;
 }

@@ -13,17 +13,26 @@ import os
 import time
 from uuid import uuid4
 
+# gevent
+from gevent import sleep
+
 # redis
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
 # requests
 import requests
+
+# Zato
+from zato.common.typing_ import cast_
+from zato.server.scheduler_.run_state import ModuleCtx as RunStateCtx
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist
+    from zato.common.typing_ import any_, anydict, anylist, strset
+    from zato.server.scheduler_.run_state import SchedulerRunState
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,15 +42,30 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
+# The scheduler's HTTP query API binds on this port unless the environment overrides it
+_scheduler_http_port = os.environ.get('Zato_Scheduler_HTTP_Port', '35100')
+
+# All scheduler stream keys have this per-environment prefix so that multiple Zato environments
+# sharing one Redis never consume each other's messages. The Rust scheduler binary reads the same variable.
+_stream_prefix = os.environ.get('Zato_Scheduler_Stream_Prefix', 'zato:scheduler')
+
 class ModuleCtx:
-    Command_Stream = 'zato:scheduler:stream:command'
-    Reply_Stream = 'zato:scheduler:stream:reply'
-    Fire_Stream = 'zato:scheduler:stream:fire'
-    Timeout_Stream = 'zato:scheduler:stream:timeout'
+    Stream_Prefix = _stream_prefix
+    Command_Stream = f'{_stream_prefix}:stream:command'
+    Reply_Stream = f'{_stream_prefix}:stream:reply'
+    Fire_Stream = f'{_stream_prefix}:stream:fire'
+    Timeout_Stream = f'{_stream_prefix}:stream:timeout'
+    Request_Stream = f'{_stream_prefix}:stream:request'
+
+    # The counter that numbers every reload and every job command, so the scheduler orders them against each other
+    Sequence_Key = f'{_stream_prefix}:sequence'
     Consumer_Group = 'server'
     Consumer_Name = 'server-0'
-    Http_Base = 'http://127.0.0.1:35100'
+    Http_Base = f'http://127.0.0.1:{_scheduler_http_port}'
     Reply_Timeout = 1.0
+
+    # How long a completion waits before it is sent again to a Redis that could not be reached, in seconds
+    Unreachable_Retry_Interval = 1.0
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -72,17 +96,23 @@ class SchedulerClient:
 # ################################################################################################################################
 
     def new_redis_conn(self) -> 'Redis':
-        """ Returns a new Redis connection using the same config as this client. """
+        """ Returns a new Redis connection using the same config as this client.
+
+        The connection is used for blocking stream reads (XREADGROUP with block=...), so it must not
+        have any socket timeout - otherwise the socket aborts the read at the timeout boundary
+        instead of letting the server end the block, which surfaces as spurious TimeoutError warnings.
+        """
         return Redis(
             host=self.redis.connection_pool.connection_kwargs['host'],
             port=self.redis.connection_pool.connection_kwargs['port'],
             password=self.redis.connection_pool.connection_kwargs.get('password'),
             decode_responses=True,
+            socket_timeout=None,
         )
 
     def _ensure_reply_group(self) -> 'None':
         try:
-            self.redis.xgroup_create(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, id='$', mkstream=True)
+            _ = self.redis.xgroup_create(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, id='$', mkstream=True)
         except Exception as exc:
             if 'BUSYGROUP' in str(exc):
                 pass
@@ -99,7 +129,7 @@ class SchedulerClient:
         correlation_id = uuid4().hex
         payload_json = json.dumps(payload) if payload is not None else '{}'
 
-        self.redis.xadd(ModuleCtx.Command_Stream, {
+        _ = self.redis.xadd(ModuleCtx.Command_Stream, {
             'command': command,
             'correlation_id': correlation_id,
             'payload': payload_json,
@@ -111,13 +141,13 @@ class SchedulerClient:
         deadline = time.monotonic() + ModuleCtx.Reply_Timeout
 
         while time.monotonic() < deadline:
-            result = self.redis.xreadgroup(
+            result = cast_('anylist', self.redis.xreadgroup(
                 groupname=ModuleCtx.Consumer_Group,
                 consumername=ModuleCtx.Consumer_Name,
                 streams={ModuleCtx.Reply_Stream: '>'},
                 count=10,
                 block=1000,
-            )
+            ))
 
             if not result:
                 continue
@@ -126,10 +156,10 @@ class SchedulerClient:
                 for msg_id, fields in messages:
                     reply_corr = fields['correlation_id']
                     if reply_corr == correlation_id:
-                        self.redis.xack(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, msg_id)
+                        _ = self.redis.xack(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, msg_id)
                         return {'status': fields['status']}
 
-                    self.redis.xack(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, msg_id)
+                    _ = self.redis.xack(ModuleCtx.Reply_Stream, ModuleCtx.Consumer_Group, msg_id)
 
         logger.info('Timed out waiting for reply to command=%s correlation_id=%s', command, correlation_id)
         return {'status': 'timeout'}
@@ -152,146 +182,122 @@ class SchedulerClient:
 # ################################################################################################################################
 
     def stop(self, timeout_s:'float'=30.0) -> 'None':
-        self.invoke('stop', needs_reply=True)
+        _ = self.invoke('stop', needs_reply=True)
+
+# ################################################################################################################################
+
+    def _draw_sequence(self) -> 'int':
+        """ Returns the next number of the counter that numbers every reload and every job command.
+        """
+        out = self.redis.incr(ModuleCtx.Sequence_Key)
+        return out
 
 # ################################################################################################################################
 
     def create_job(self, job_id:'int', job_data:'anydict') -> 'None':
+        """ Sends the creation of a job, which the caller committed to the ODB before.
+        """
         job_data['id'] = job_id
-        self.invoke('create_job', {'job_id': job_id, 'job_data': job_data})
+        sequence = self._draw_sequence()
+        _ = self.invoke('create_job', {'job_id': job_id, 'job_data': job_data, 'sequence': sequence})
 
 # ################################################################################################################################
 
     def edit_job(self, job_id:'int', job_data:'anydict') -> 'None':
+        """ Sends the edit of a job, which the caller committed to the ODB before.
+        """
         job_data['id'] = job_id
-        self.invoke('edit_job', {'job_id': job_id, 'job_data': job_data})
+        sequence = self._draw_sequence()
+        _ = self.invoke('edit_job', {'job_id': job_id, 'job_data': job_data, 'sequence': sequence})
 
 # ################################################################################################################################
 
     def delete_job(self, job_id:'int') -> 'None':
-        self.invoke('delete_job', {'job_id': job_id})
+        """ Sends the deletion of a job, which the caller committed to the ODB before.
+        """
+        sequence = self._draw_sequence()
+        _ = self.invoke('delete_job', {'job_id': job_id, 'sequence': sequence})
 
 # ################################################################################################################################
 
-    def execute_job(self, job_id:'int') -> 'None':
-        self.invoke('execute_job', {'job_id': job_id})
+    def execute_job(self, job_id:'int', name:'str') -> 'None':
+
+        # The name lets the scheduler find the job even when its runtime ID
+        # diverged from the ODB one, e.g. after a redeployment.
+        _ = self.invoke('execute_job', {'job_id': job_id, 'name': name})
 
 # ################################################################################################################################
 
-    def mark_complete(self, job_id:'int', outcome:'str', duration_ms:'int', current_run:'int') -> 'None':
-        self.invoke('mark_complete', {
+    def mark_complete(self, job_id:'int', outcome:'str', duration_ms:'int', current_run:'int', error:'str') -> 'None':
+        """ Sends the completion of a run, again until Redis accepts it, because the scheduler keeps a run
+        whose completion it never receives in flight, and the job does not fire while it is.
+        """
+        payload = {
             'job_id': job_id,
             'outcome': outcome,
             'duration_ms': duration_ms,
             'current_run': current_run,
-        })
+            'error': error,
+        }
+
+        is_unreachable = False
+
+        while True:
+            try:
+                _ = self.invoke('mark_complete', payload)
+            except (RedisConnectionError, RedisTimeoutError) as e:
+
+                # An outage is reported once, not on each attempt
+                if not is_unreachable:
+                    logger.warning('Completion of job_id=%s run=%s not sent, retrying every %ss: %s',
+                        job_id, current_run, ModuleCtx.Unreachable_Retry_Interval, e)
+                    is_unreachable = True
+
+                sleep(ModuleCtx.Unreachable_Retry_Interval)
+            else:
+                if is_unreachable:
+                    logger.info('Completion of job_id=%s run=%s sent after Redis became reachable again', job_id, current_run)
+                return
 
 # ################################################################################################################################
 
-    def append_log_entry(self, job_id:'int', current_run:'int', timestamp_iso:'str', level:'str', message:'str') -> 'None':
-        self.invoke('append_log_entry', {
-            'job_id': job_id,
-            'current_run': current_run,
-            'timestamp_iso': timestamp_iso,
-            'level': level,
-            'message': message,
-        })
-
-# ################################################################################################################################
-
-    def reload(self, odb_adapter:'any_'=None) -> 'None':
-        """ Loads all jobs from ODB via the adapter and sends them to the scheduler. """
-        if odb_adapter is None:
-            self.invoke('reload', {'jobs': []}, needs_reply=True)
-            return
+    def reload(self, odb_adapter:'any_', run_state:'SchedulerRunState', *, needs_reply:'bool') -> 'None':
+        """ Loads all jobs from ODB via the adapter and sends them to the scheduler, each with the run state
+        that the Zato database stores for it, so the scheduler continues the runs of any server before this one.
+        With needs_reply, returns once the scheduler acknowledges the reload or the reply timeout elapses.
+        """
+        # The number is drawn before the ODB read, so a job command drawn later reflects a change this read may not see
+        sequence = self._draw_sequence()
 
         raw_jobs = odb_adapter.get_scheduler_jobs()
+
+        job_names:'strset' = set()
+        for entry in raw_jobs.values():
+            job_names.add(entry['name'])
+
+        run_state_by_name = run_state.get_reload_state(job_names)
+
         jobs = []
         for job_id, entry in raw_jobs.items():
             job = dict(entry)
             job['id'] = job_id
+
+            # A job that never ran on any server has no run state yet.
+            if job_run_state := run_state_by_name.get(entry['name']):
+                job['current_run'] = job_run_state[RunStateCtx.Key_Run_Count]
+                job['last_slot_iso'] = job_run_state[RunStateCtx.Key_Last_Slot]
+            else:
+                job['current_run'] = 0
+                job['last_slot_iso'] = None
+
             jobs.append(job)
 
-        self.invoke('reload', {'jobs': jobs}, needs_reply=True)
+        _ = self.invoke('reload', {'jobs': jobs, 'sequence': sequence}, needs_reply=needs_reply)
 
 # ################################################################################################################################
 
     def get_job_summaries(self) -> 'anylist':
         return self._http_get('/api/get_job_summaries')
-
-# ################################################################################################################################
-
-    def get_chart_data(self, since_iso:'str'='', until_iso:'str'='') -> 'anydict':
-        params = {}
-        if since_iso:
-            params['since_iso'] = since_iso
-        if until_iso:
-            params['until_iso'] = until_iso
-        return self._http_get('/api/get_chart_data', params)
-
-# ################################################################################################################################
-
-    def get_timeline_events_since(self, since_iso:'str'='', limit:'int'=0) -> 'anylist':
-        params = {}
-        if since_iso:
-            params['since_iso'] = since_iso
-        if limit:
-            params['limit'] = limit
-        return self._http_get('/api/get_timeline_events_since', params)
-
-# ################################################################################################################################
-
-    def get_history_page(self, job_id:'int', offset:'int', limit:'int', outcomes:'any_',
-            since_iso:'str'='') -> 'anydict':
-        params = {
-            'job_id': job_id,
-            'offset': offset,
-            'limit': limit,
-        }
-        if isinstance(outcomes, list):
-            params['outcomes'] = ','.join(outcomes)
-        elif isinstance(outcomes, str):
-            params['outcomes'] = outcomes
-
-        if since_iso:
-            params['since_iso'] = since_iso
-
-        return self._http_get('/api/get_history_page', params)
-
-# ################################################################################################################################
-
-    def get_history_since(self, job_id:'int', since_iso:'str', outcomes:'any_',
-            running_runs:'list | None'=None, range_since_iso:'str'='') -> 'anydict':
-        params = {
-            'job_id': job_id,
-            'since_iso': since_iso,
-        }
-        if isinstance(outcomes, list):
-            params['outcomes'] = ','.join(outcomes)
-        elif isinstance(outcomes, str):
-            params['outcomes'] = outcomes
-
-        if running_runs:
-            params['running_runs'] = ','.join(str(run) for run in running_runs)
-
-        if range_since_iso:
-            params['range_since_iso'] = range_since_iso
-
-        return self._http_get('/api/get_history_since', params)
-
-# ################################################################################################################################
-
-    def get_run_detail(self, job_id:'int', current_run:'int') -> 'anydict':
-        return self._http_get('/api/get_run_detail', {'job_id': job_id, 'current_run': current_run})
-
-# ################################################################################################################################
-
-    def get_log_entries(self, job_id:'int', current_run:'int', since_idx:'int') -> 'anylist':
-        return self._http_get('/api/get_log_entries', {
-            'job_id': job_id,
-            'current_run': current_run,
-            'since_idx': since_idx,
-        })
 
 # ################################################################################################################################
 # ################################################################################################################################

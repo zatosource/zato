@@ -12,11 +12,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 class AtlassianConfigObject:
     def __init__(self):
         self._config_attrs = []
-        self.id   = -1         # type: int
-        self.name = ''         # type: str
-        self.is_active = True  # type: bool
-        self.api_version = ''  # type: str
-        self.username = ''     # type: str
+        self.id: 'int' = -1
+        self.name: 'str' = ''
+        self.is_active: 'bool' = True
+        self.api_version: 'str' = ''
+        self.username: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

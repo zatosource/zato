@@ -1,6 +1,6 @@
+use indexmap::IndexMap;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
-use std::collections::HashMap;
 
 /// Shorthand alias for a heap-allocated Python object reference.
 type PyObject = Py<PyAny>;
@@ -8,7 +8,6 @@ type PyObject = Py<PyAny>;
 /// Python iterator that yields key names from a `ServiceInput` snapshot.
 #[pyclass]
 pub struct ServiceInputKeyIter {
-
     /// Pre-collected key names taken at iteration start.
     keys: Vec<String>,
 
@@ -18,19 +17,22 @@ pub struct ServiceInputKeyIter {
 
 #[pymethods]
 impl ServiceInputKeyIter {
-
-    fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
+    /// Python iterator protocol - the iterator is its own iterable.
+    const fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
         slf
     }
 
+    /// Yields the next key name, or `None` once the snapshot is exhausted.
     fn __next__(&mut self) -> Option<String> {
-        if self.pos < self.keys.len() {
-            let key = self.keys[self.pos].clone();
+        // A key is only handed out while the position is still within the snapshot,
+        // so exhaustion and out-of-range collapse into the same `None` branch.
+        let out = self.keys.get(self.pos).cloned();
+
+        if out.is_some() {
             self.pos += 1;
-            Some(key)
-        } else {
-            None
         }
+
+        out
     }
 }
 
@@ -38,16 +40,17 @@ impl ServiceInputKeyIter {
 ///
 /// Implements Python's mapping protocol (`__getitem__`, `__setitem__`, etc.)
 /// so that service code can access request data by key or attribute name.
+/// Keys keep the order in which the request listed them.
 #[pyclass(mapping)]
 pub struct ServiceInput {
-    /// Key-value store holding the request parameters received from the caller.
-    data: HashMap<String, PyObject>,
+    /// Key-value store holding the request parameters received from the caller, in request order.
+    data: IndexMap<String, PyObject>,
 }
 
 impl ServiceInput {
     /// Creates a new `ServiceInput`, optionally pre-populated from a Python dict.
     pub fn create(data: Option<&Bound<'_, PyDict>>) -> PyResult<Self> {
-        let mut map = HashMap::new();
+        let mut map = IndexMap::new();
         if let Some(dict_ref) = data {
             for (key, value) in dict_ref.iter() {
                 let key_name: String = key.extract()?;
@@ -60,7 +63,6 @@ impl ServiceInput {
 
 #[pymethods]
 impl ServiceInput {
-
     /// Constructs a `ServiceInput` from Python, optionally accepting an initial dict.
     #[new]
     #[pyo3(signature = (data=None))]
@@ -71,9 +73,13 @@ impl ServiceInput {
     /// Returns the value for the given attribute name, raising `AttributeError` if absent.
     fn __getattr__(&self, py: Python<'_>, name: &str) -> PyResult<PyObject> {
         self.data.get(name).map_or_else(
-            || Err(pyo3::exceptions::PyAttributeError::new_err(
-                format!("No such key `{}` among `{:?}`", name, self.data.keys().collect::<Vec<_>>())
-            )),
+            || {
+                Err(pyo3::exceptions::PyAttributeError::new_err(format!(
+                    "No such key `{}` among `{:?}`",
+                    name,
+                    self.data.keys().collect::<Vec<_>>()
+                )))
+            },
             |val| Ok(val.clone_ref(py)),
         )
     }
@@ -99,7 +105,8 @@ impl ServiceInput {
     /// Removes the given key from the container. Silently ignores missing keys.
     #[expect(clippy::unnecessary_wraps, reason = "PyO3 __delitem__ protocol requires PyResult return")]
     fn __delitem__(&mut self, key: &str) -> PyResult<()> {
-        self.data.remove(key);
+        // The remaining keys keep their relative order, which is what the service's caller sent.
+        self.data.shift_remove(key);
         Ok(())
     }
 
@@ -154,10 +161,9 @@ impl ServiceInput {
     /// Returns the value for a key, falling back to `default` (or `None`) if absent.
     #[pyo3(signature = (key, default=None))]
     fn get(&self, py: Python<'_>, key: &str, default: Option<PyObject>) -> PyObject {
-        self.data.get(key).map_or_else(
-            || default.unwrap_or_else(|| py.None()),
-            |val| val.clone_ref(py),
-        )
+        self.data
+            .get(key)
+            .map_or_else(|| default.unwrap_or_else(|| py.None()), |val| val.clone_ref(py))
     }
 
     /// Returns all key names as a list of strings.
@@ -172,13 +178,28 @@ impl ServiceInput {
 
     /// Returns all (key, value) pairs as a list of tuples.
     fn items(&self, py: Python<'_>) -> Vec<(String, PyObject)> {
-        self.data.iter().map(|(key_name, val)| (key_name.clone(), val.clone_ref(py))).collect()
+        self.data
+            .iter()
+            .map(|(key_name, val)| (key_name.clone(), val.clone_ref(py)))
+            .collect()
+    }
+
+    /// Returns the request parameters as a Python dict, in request order.
+    ///
+    /// The dict is what a service hands to another service, writes to a file
+    /// or publishes to a queue when it forwards the request it received.
+    fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let out = PyDict::new(py);
+        for (key_name, val) in &self.data {
+            out.set_item(key_name, val.bind(py))?;
+        }
+        Ok(out)
     }
 
     /// Produces a deep copy of this container using Python's `copy.deepcopy`.
     fn deepcopy(&self, py: Python<'_>) -> PyResult<Self> {
         let copy_mod = py.import("copy")?;
-        let mut new_data = HashMap::new();
+        let mut new_data = IndexMap::new();
         for (key_name, val) in &self.data {
             let copied = copy_mod.call_method1("deepcopy", (val.bind(py),))?;
             new_data.insert(key_name.clone(), copied.unbind());
@@ -194,7 +215,11 @@ impl ServiceInput {
 
     /// Produces a shallow copy of this container (Python object references are shared).
     fn __copy__(&self, py: Python<'_>) -> Self {
-        let new_data = self.data.iter().map(|(key_name, val)| (key_name.clone(), val.clone_ref(py))).collect();
+        let new_data = self
+            .data
+            .iter()
+            .map(|(key_name, val)| (key_name.clone(), val.clone_ref(py)))
+            .collect();
         Self { data: new_data }
     }
 
@@ -210,12 +235,68 @@ impl ServiceInput {
                 }
             }
         }
-        let names: Vec<String> = elems
-            .iter()
-            .map(|elem| elem.extract::<String>())
-            .collect::<PyResult<_>>()?;
-        Err(pyo3::exceptions::PyValueError::new_err(
-            format!("At least one of `{}` is required", names.join(", "))
-        ))
+        let names: Vec<String> = elems.iter().map(|elem| elem.extract::<String>()).collect::<PyResult<_>>()?;
+        Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "At least one of `{}` is required",
+            names.join(", ")
+        )))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ServiceInput;
+    use pyo3::exceptions::PyKeyError;
+    use pyo3::prelude::*;
+    use pyo3::types::PyDict;
+
+    /// Builds a `ServiceInput` from the given pairs, in the order they are listed.
+    fn build_input(py: Python<'_>, pairs: &[(&str, i64)]) -> PyResult<ServiceInput> {
+        let dict = PyDict::new(py);
+        for (key_name, value) in pairs {
+            dict.set_item(*key_name, *value)?;
+        }
+        ServiceInput::create(Some(&dict))
+    }
+
+    /// Keys come back in the order the request listed them, with later additions at the end.
+    #[test]
+    fn keys_follow_request_order() -> PyResult<()> {
+        Python::attach(|py| {
+            let mut input = build_input(py, &[("customer_id", 1001), ("quantity", 3), ("region", 7)])?;
+            let priority = 2_i64.into_pyobject(py)?.into_any().unbind();
+            input.__setitem__("priority".to_owned(), priority);
+
+            assert_eq!(input.keys(), vec!["customer_id", "quantity", "region", "priority"]);
+            Ok(())
+        })
+    }
+
+    /// Removing a key keeps the relative order of the keys that remain.
+    #[test]
+    fn delete_keeps_remaining_order() -> PyResult<()> {
+        Python::attach(|py| {
+            let mut input = build_input(py, &[("customer_id", 1001), ("quantity", 3), ("region", 7)])?;
+            input.__delitem__("quantity")?;
+
+            assert_eq!(input.keys(), vec!["customer_id", "region"]);
+            Ok(())
+        })
+    }
+
+    /// The dict returned by `to_dict` has the same keys, values and order as the input.
+    #[test]
+    fn to_dict_keeps_order_and_values() -> PyResult<()> {
+        Python::attach(|py| {
+            let input = build_input(py, &[("customer_id", 1001), ("quantity", 3)])?;
+            let dict = input.to_dict(py)?;
+
+            let keys: Vec<String> = dict.keys().extract()?;
+            assert_eq!(keys, vec!["customer_id", "quantity"]);
+
+            let quantity = dict.get_item("quantity")?.ok_or_else(|| PyKeyError::new_err("quantity"))?;
+            assert_eq!(quantity.extract::<i64>()?, 3);
+            Ok(())
+        })
     }
 }

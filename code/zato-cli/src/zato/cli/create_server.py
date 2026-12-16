@@ -11,10 +11,13 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 # Zato
-from zato.cli import common_odb_opts, common_scheduler_server_api_client_opts, \
-    common_scheduler_server_address_opts, sql_conf_contents, ZatoCommand
+from zato.cli import common_scheduler_server_api_client_opts, common_scheduler_server_address_opts, sql_conf_contents, \
+    ZatoCommand
 from zato.common.api import CONTENT_TYPE, Default_Extra_Service_File_Data, Default_Service_File_Data, NotGiven, REDIS, SCHEDULER
 from zato.common.crypto.api import ServerCryptoManager
+from zato.common.llm_models import default_models_yaml, models_file_name
+from zato.common.rule_engine.demo_data import demo_zrules_contents, Demo_Ruleset_Name
+from zato.common.skills.api import example_skill_contents, example_skill_name, skill_file_name
 from zato.common.util.api import as_bool, get_demo_extra_py_fs_locations, get_demo_py_fs_locations
 from zato.common.util.config import get_scheduler_api_client_for_server_password, get_scheduler_api_client_for_server_username
 from zato.common.util.open_ import open_r, open_w
@@ -35,9 +38,6 @@ server_conf_dict = deepcopy(CONTENT_TYPE)
 
 server_conf_template = """[main]
 bind=0.0.0.0:{{port}}
-num_threads={{num_threads}}
-timeout=1234567890
-graceful_timeout=1
 
 work_dir=../../work
 
@@ -70,17 +70,6 @@ pub_key_location=zato-server-pub-key.pem
 cert_location=zato-server-cert.pem
 ca_certs_location=zato-server-ca-certs.pem
 
-[odb]
-db_name={{odb_db_name}}
-engine={{odb_engine}}
-extra=echo=False
-host={{odb_host}}
-port={{odb_port}}
-password=zato+secret://zato.server_conf.odb.password
-pool_size={{odb_pool_size}}
-username={{odb_user}}
-use_async_driver=True
-
 [scheduler]
 scheduler_host={{scheduler_host}}
 scheduler_port={{scheduler_port}}
@@ -104,7 +93,6 @@ last_backup_work_dir=./hot-deploy/backup/last
 [misc]
 return_internal_objects=False
 internal_services_may_be_deleted=False
-initial_cluster_name={{initial_cluster_name}}
 initial_server_name={{initial_server_name}}
 queue_build_cap=30000000 # All queue-based connections need to initialize in that many seconds
 http_proxy=
@@ -124,9 +112,17 @@ methods_allowed=GET, POST, DELETE, PUT, PATCH, HEAD, OPTIONS
 host={{redis_host}}
 port={{redis_port}}
 unix_socket_path=
+username=
 password=zato+secret://zato.server_conf.redis.password
 db=0
+ssl=False
+ssl_ca_file=
+ssl_cert_file=
+ssl_key_file=
+ssl_verify=True
 socket_timeout=
+pool_size=100 # Connections per worker
+pool_timeout=20 # In seconds, how long a request waits for a free connection
 charset=
 errors=
 use_redis_sentinels=False
@@ -137,6 +133,7 @@ log_connection_info_sleep_time=5 # In seconds
 
 [startup_services]
 zato.updates.check-updates=
+zato.on-prem-gateway.sync=
 
 [user_config]
 # All paths are either absolute or relative to the directory server.conf is in
@@ -144,19 +141,13 @@ user=./user.conf
 
 [component_enabled]
 email=True
-search=True
 odoo=True
 
 [content_type]
 json = {JSON}
 
-[preferred_address]
-address=
-ip=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, eth0
-boot_if_preferred_not_found=False
-allow_loopback=False
-
 [logging]
+access_and_rest_log_files=True
 http_access_log_ignore=
 rest_log_ignore=/zato/api/invoke, /metrics, /zato/ping
 
@@ -175,66 +166,52 @@ pickup_conf = """#[hot-deploy.user.local-dev]
 
 # ################################################################################################################################
 
-demo_zrules_contents = """
-# ################################################################################################################################
-
-rule
-    Airport_01_Flight_Delays
-docs
-    "Handles passenger notifications and accommodations during flight delays exceeding threshold times."
-when
-    flight_delay > 120 and
-    passenger.type in ['platinum', 'diamond'] and
-    is_international == True
-then
-    send_notification = True
-    offer_accomodation = True
-    template = 'DelayAlert'
-
-# ################################################################################################################################
-
-rule
-    Airport_02_Passenger_Flow
-docs
-    "Optimizes processing point operations in response to passenger volume and terminal congestion."
-defaults
-    max_wait_time = 25
-when
-    processing_point.wait_time > max_wait_time and
-    departing_flights_count.next_hour >= 5 and
-    terminal.passenger_density > 75
-then
-    should_open_lane = True
-    redeploy_staff = 'FloatingAssistant'
-    staff_count = 2
-
-# ################################################################################################################################
-
-rule
-    rule_3
-docs
-    This is a docstring
-    it can be multiline
-defaults
-    max = {'a':'b'}
-when
-    abc == 123 or
-    abc == 456
-    # result1.customer_type in ['abc', 'def']
-then
-    fee_waiver = True
-    dedicated_advisor = True
-    status = {'key1':'value1', 'key2':'value2'}
-
-# ################################################################################################################################
-""".strip()
-
-# ################################################################################################################################
-
 user_conf_contents = """[sample_section]
 string_key=sample_string
 list_key=sample,list
 """
+
+# ################################################################################################################################
+
+hl7_fhir_demo_contents = """
+# Settings for msg.to_fhir(config='hl7-fhir-demo') - each section and key is optional
+# and msg.to_fhir() with no config at all uses the defaults described below.
+
+# What kind of bundle to produce - transaction, batch, collection or message.
+# The default is transaction.
+[bundle]
+type=transaction
+
+# The timezone offset applied to HL7 date/time values that do not have their own.
+# The default is +00:00.
+[datetime]
+default_timezone=+00:00
+
+# Maps assigning authorities from your HL7 messages to FHIR identifier system URIs.
+# The authority is what your messages contain, e.g. in PID-3.4, and the system
+# is the URI the resulting FHIR identifiers should use.
+[identifiers]
+
+[[patient_mrn]]
+authority=MYHOSP
+system=http://example.org/mrn
+
+[[visit_number]]
+authority=MYVISITS
+system=http://example.org/visit
+
+# Overrides or additions to the standard code mappings, one subsection per map.
+# For instance, patient_class maps PV1-2 codes to FHIR encounter classes.
+[codes]
+
+[[patient_class]]
+P=AMB
+
+# Where extensions built from Z-segments and other unmapped data are published.
+# The default is urn:zato:hl7v2:extension.
+[extensions]
+base_url=http://example.org/fhir/ext
+""".lstrip()
 
 # ################################################################################################################################
 
@@ -246,18 +223,14 @@ key1={keys_key1}
 well_known_data={zato_well_known_data} # Pi number
 server_conf.redis.password={zato_redis_password}
 server_conf.main.token={zato_main_token}
-server_conf.odb.password={zato_odb_password}
 """
-
-# ################################################################################################################################
-
-default_odb_pool_size = 60
 
 # ################################################################################################################################
 
 directories = (
     'config',
     'config/repo',
+    'config/repo/skills',
     'config/repo/static',
     'logs',
     'pickup',
@@ -299,10 +272,10 @@ class Create(ZatoCommand):
     """ Creates a new Zato server
     """
     needs_empty_dir = True
+    target_dir: 'str'
 
-    opts:'any_' = deepcopy(common_odb_opts)
+    opts:'any_' = []
 
-    opts.append({'name':'cluster_name', 'help':'Name of the cluster to join'})
     opts.append({'name':'server_name', 'help':'Server\'s name'})
     opts.append({'name':'--redis-host', 'help':'Redis host', 'default':REDIS.DEFAULT.HOST})
     opts.append({'name':'--redis-port', 'help':'Redis port', 'default':str(REDIS.DEFAULT.PORT)})
@@ -310,12 +283,10 @@ class Create(ZatoCommand):
     opts.append({'name':'--priv-key-path', 'help':'Path to the server\'s private key in PEM'})
     opts.append({'name':'--cert-path', 'help':'Path to the server\'s certificate in PEM'})
     opts.append({'name':'--ca-certs-path', 'help':'Path to list of PEM certificates the server will trust'})
-    opts.append({'name':'--secret-key', 'help':'Server\'s secret key (must be the same for all servers)'})
+    opts.append({'name':'--secret-key', 'help':'Server\'s secret key'})
     opts.append({'name':'--http-port', 'help':'Server\'s HTTP port'})
     opts.append({'name':'--scheduler-host', 'help':'Deprecated. Use --scheduler-address-for-server instead.'})
     opts.append({'name':'--scheduler-port', 'help':'Deprecated. Use --scheduler-address-for-server instead.'})
-    opts.append({'name':'--threads', 'help':'How many main threads the server should use', 'default':1}) # type: ignore
-
     opts += deepcopy(common_scheduler_server_address_opts)
     opts += deepcopy(common_scheduler_server_api_client_opts)
 
@@ -400,7 +371,7 @@ class Create(ZatoCommand):
             if use_tls is NotGiven:
                 use_tls = False
 
-        out.scheduler_use_tls = use_tls # type: ignore
+        out.scheduler_use_tls = use_tls
 
         # .. finally, return the response to our caller.
         return out
@@ -438,7 +409,6 @@ class Create(ZatoCommand):
         # stdlib
         import os
         import platform
-        from datetime import datetime
         from traceback import format_exc
 
         # Cryptography
@@ -448,10 +418,9 @@ class Create(ZatoCommand):
         from sqlalchemy.exc import IntegrityError
 
         # Zato
-        from zato.common.api import SERVER_JOIN_STATUS
         from zato.common.crypto.const import well_known_data
         from zato.common.defaults import http_plain_server_port
-        from zato.common.odb.model import Cluster, Server
+        from zato.common.odb.model import Server
         from zato.common.util.logging_ import get_logging_conf_contents
 
         logging_conf_contents = get_logging_conf_contents()
@@ -463,25 +432,23 @@ class Create(ZatoCommand):
 
         default_http_port = default_http_port or http_plain_server_port
 
-        engine = self._get_engine(args)
-        session = self._get_session(engine) # type: ignore
+        engine = self._get_engine()
+        session = self._get_session(engine)
 
-        cluster = session.query(Cluster).filter(Cluster.name == args.cluster_name).first() # type: ignore
+        # A database that keeps its data across the creations of an environment already has the server,
+        # which then receives the token of the new environment, the one it finds its row by ..
+        server = session.query(Server).filter(Server.name == args.server_name).one_or_none()
 
-        if not cluster:
-            self.logger.error("Cluster `%s` doesn't exist in ODB", args.cluster_name)
-            return self.SYS_ERROR.NO_SUCH_CLUSTER
+        # .. while any other database receives a new server.
+        if not server:
+            server = Server()
+            server.name = args.server_name
+            session.add(server)
 
-        server = Server(cluster=cluster)
-        server.name = args.server_name
-        if isinstance(self.token, (bytes, bytearray)): # type: ignore
-            server.token = self.token.decode('utf8') # type: ignore
+        if isinstance(self.token, (bytes, bytearray)):
+            server.token = self.token.decode('utf8')
         else:
             server.token = self.token
-        server.last_join_status = SERVER_JOIN_STATUS.ACCEPTED # type: ignore
-        server.last_join_mod_by = self._get_user_host() # type: ignore
-        server.last_join_mod_date = datetime.utcnow() # type: ignore
-        session.add(server)
 
         try:
             if not self.dirs_prepared:
@@ -492,6 +459,16 @@ class Create(ZatoCommand):
             # Note that server crypto material is optional so if none was given on input
             # this command will be a no-op.
             self.copy_server_crypto(repo_dir, args)
+
+            # Each environment gets its own copy of the alert notification templates and of the
+            # alert explanation skills - copied, not referenced, so editing a file under the server
+            # changes the next alert and the Dashboard's Templates page has real files to work on.
+            from shutil import copytree
+            from zato.common.alerting.explain.skill import get_default_skills_dir, Skills_Dir_Name
+            from zato.common.alerting.rendering import get_default_template_dir, Template_Dir_Name
+
+            _ = copytree(get_default_template_dir(), os.path.join(repo_dir, Template_Dir_Name))
+            _ = copytree(get_default_skills_dir(), os.path.join(repo_dir, Skills_Dir_Name))
 
             if show_output:
                 self.logger.debug('Created a repo in {}'.format(repo_dir))
@@ -513,20 +490,11 @@ class Create(ZatoCommand):
             if show_output:
                 self.logger.debug('Logging configuration stored in {}'.format(logging_conf_loc))
 
-            odb_engine=args.odb_type
-            if odb_engine.startswith('postgresql'):
-                odb_engine = 'postgresql+pg8000'
-
             server_conf_loc = os.path.join(self.target_dir, 'config/repo/server.conf')
             server_conf = open_w(server_conf_loc)
 
             # There will be multiple keys in future releases to allow for key rotation
             secret_key = args.secret_key or Fernet.generate_key()
-
-            try:
-                threads = int(args.threads)
-            except Exception:
-                threads = 1
 
             # Build the scheduler's configuration
             scheduler_config = self._get_scheduler_config(args, secret_key)
@@ -534,16 +502,8 @@ class Create(ZatoCommand):
             # Substitue the variables ..
             server_conf_data = server_conf_template.format(
                     port=getattr(args, 'http_port', None) or default_http_port,
-                    num_threads=threads,
-                    odb_db_name=args.odb_db_name or args.sqlite_path,
-                    odb_engine=odb_engine,
-                    odb_host=args.odb_host or '',
-                    odb_port=args.odb_port or '',
-                    odb_pool_size=default_odb_pool_size,
-                    odb_user=args.odb_user or '',
                     redis_host=self.get_arg('redis_host'),
                     redis_port=self.get_arg('redis_port'),
-                    initial_cluster_name=args.cluster_name,
                     initial_server_name=args.server_name,
                     scheduler_host=scheduler_config.scheduler_host,
                     scheduler_port=scheduler_config.scheduler_port,
@@ -581,11 +541,32 @@ class Create(ZatoCommand):
                 user_conf_src = os.path.join(self.target_dir, 'pickup', 'incoming', 'user-conf')
                 os.symlink(user_conf_src, user_conf_dir)
 
-                # Add default rules
-                demo_zrules_loc = os.path.join(user_conf_dir, 'demo.zrules')
+                # Add default rules - the file name is the ruleset name the server loads them under
+                demo_zrules_loc = os.path.join(user_conf_dir, f'{Demo_Ruleset_Name}.zrules')
                 demo_zrules = open_w(demo_zrules_loc)
                 _ = demo_zrules.write(demo_zrules_contents)
                 demo_zrules.close()
+
+                # Add the demo HL7-FHIR mapping config
+                hl7_fhir_demo_loc = os.path.join(user_conf_dir, 'hl7-fhir-demo.ini')
+                hl7_fhir_demo = open_w(hl7_fhir_demo_loc)
+                _ = hl7_fhir_demo.write(hl7_fhir_demo_contents)
+                hl7_fhir_demo.close()
+
+                # Add the default LLM model catalog, which the dashboard's config tables page edits
+                llm_models_loc = os.path.join(user_conf_dir, models_file_name)
+                llm_models_file = open_w(llm_models_loc)
+                _ = llm_models_file.write(default_models_yaml)
+                llm_models_file.close()
+
+            # The starter skill every new environment comes with
+            example_skill_dir = os.path.join(self.target_dir, 'config', 'repo', 'skills', example_skill_name)
+            os.mkdir(example_skill_dir)
+
+            example_skill_loc = os.path.join(example_skill_dir, skill_file_name)
+            example_skill_file = open_w(example_skill_loc)
+            _ = example_skill_file.write(example_skill_contents)
+            example_skill_file.close()
 
             fernet1 = Fernet(secret_key)
 
@@ -596,11 +577,6 @@ class Create(ZatoCommand):
             redis_password = redis_password.encode('utf8')
             redis_password = fernet1.encrypt(redis_password)
             redis_password = redis_password.decode('utf8')
-
-            odb_password = self.get_arg('odb_password') or ''
-            odb_password = odb_password.encode('utf8')
-            odb_password = fernet1.encrypt(odb_password)
-            odb_password = odb_password.decode('utf8')
 
             zato_well_known_data = fernet1.encrypt(well_known_data.encode('utf8'))
             zato_well_known_data = zato_well_known_data.decode('utf8')
@@ -616,7 +592,6 @@ class Create(ZatoCommand):
                 zato_well_known_data=zato_well_known_data,
                 zato_redis_password=redis_password,
                 zato_main_token=zato_main_token,
-                zato_odb_password=odb_password,
             ))
             secrets_conf.close()
 
@@ -667,7 +642,7 @@ You can now start it with the 'zato start {}' command.""".format(self.target_dir
         # This is optional - need only by quickstart.py and needs to be requested explicitly,
         # otherwise it would be construed as a non-0 return code from this process.
         if return_server_id:
-            return server.id # type: ignore
+            return server.id
 
 # ################################################################################################################################
 # ################################################################################################################################

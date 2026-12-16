@@ -20,7 +20,7 @@ from django.template.response import TemplateResponse
 from zato.admin.web.forms.groups import CreateForm, EditForm
 from zato.admin.web.views import CreateEdit, Delete as _Delete, get_group_list as common_get_group_list,  \
     get_security_name_link, Index as _Index, method_allowed
-from zato.common.api import Groups, SEC_DEF_TYPE_NAME
+from zato.common.api import Groups, Sec_Def_Type_Name
 from zato.common.model.groups import GroupObject
 
 # ################################################################################################################################
@@ -47,11 +47,11 @@ class Index(_Index):
 
     input_required = 'group_type',
     output_required = 'type', 'id', 'name'
+    output_optional = 'quota_tier',
     output_repeated = True
 
     def get_initial_input(self) -> 'strdict':
         return {
-            'cluster_id': self.cluster_id,
             'group_type': self.input.group_type
         }
 
@@ -71,11 +71,15 @@ class Index(_Index):
 
         # Get all available security definitions for the badge picker ..
         security_list_response = self.req.zato.client.invoke('zato.security.get-list', {
-            'sec_type': ['apikey', 'basic_auth'],
+            'sec_type': ['apikey', 'basic_auth', 'oauth'],
             'paginate': False,
         })
 
         security_list = security_list_response.data if security_list_response.ok else []
+
+        # Get all quota tiers for the tier selects in the create and edit dialogs
+        tier_list_response = self.req.zato.client.invoke('zato.security.tier.get-list')
+        tier_list = tier_list_response.data
 
         logger.info('Groups.Index.handle: member_count=%s', member_count)
         logger.info('Groups.Index.handle: security_list count=%s, items=%s',
@@ -85,6 +89,7 @@ class Index(_Index):
         return {
             'member_count': member_count,
             'security_list': security_list,
+            'tier_list': tier_list,
             'create_form': CreateForm(self.req.POST),
             'edit_form': EditForm(self.req.POST, prefix='edit'),
         }
@@ -126,6 +131,14 @@ class _CreateEdit(CreateEdit):
         member_prefix = 'security_group_member_'
         member_keys = [k for k in self.req.POST if k.startswith(member_prefix)]
         return_data['member_count'] = len(member_keys)
+
+        # Persist the group's quota tier reference - an empty value removes it
+        quota_tier = self.req.POST[self.form_prefix + 'quota_tier']
+        _ = self.req.zato.client.invoke('zato.security.tier.set-for-group', {
+            'group_id': return_data['id'],
+            'quota_tier': quota_tier,
+        })
+        return_data['quota_tier'] = quota_tier
 
         logger.info('Groups._CreateEdit.post_process_return_data: member_count=%s, return_data=%s',
             len(member_keys), return_data)
@@ -182,7 +195,7 @@ def _extract_items_from_response(req:'any_', response:'any_') -> 'anylist':
             sec_type = item['sec_type']
             sec_name = item['name']
             security_name = get_security_name_link(req, sec_type, sec_name, needs_type=False)
-            sec_type_name = SEC_DEF_TYPE_NAME[sec_type] # type: ignore
+            sec_type_name = Sec_Def_Type_Name[sec_type] # type: ignore
             item['sec_type_name'] = sec_type_name
             item['security_name'] = security_name
             out.append(item)
@@ -203,7 +216,7 @@ def _extract_items_from_response(req:'any_', response:'any_') -> 'anylist':
 def _get_security_list(req:'any_', sec_type:'strnone | strlist'=None, query:'strnone'=None) -> 'anylist':
 
     # Handle optional parameters
-    sec_type = sec_type or ['apikey', 'basic_auth']
+    sec_type = sec_type or ['apikey', 'basic_auth', 'oauth']
 
     logger.info('Groups._get_security_list: sec_type=%s, query=%s', sec_type, query)
 
@@ -335,7 +348,6 @@ def manage_group_members(req:'any_', group_type:'str', group_id:'str | int') -> 
 
     # Build the return data for the template ..
     return_data = {
-        'cluster_id': req.zato.cluster_id,
         'group_type': group_type,
         'group_id': group_id,
         'group_list': group_list,

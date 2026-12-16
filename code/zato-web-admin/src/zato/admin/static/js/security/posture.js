@@ -1,7 +1,6 @@
 (function($) {
 
 $.fn.zato.security.posture.config = {
-    clusterId: '1',
     pollUrl: '/zato/security/posture/poll/',
     scanUrl: '/zato/security/posture/scan/',
     saveUrl: '/zato/security/posture/save/',
@@ -135,24 +134,6 @@ $.fn.zato.security.posture.init = function(initialData) {
     if (initialData.checkStates) {
         posture._setCheckStates(initialData.checkStates);
     }
-
-    // .. clicking the text area toggles the slider, or jumps to the tooltip when help mode is active
-    $(document).on('click', '.posture-check-text', function() {
-        var howItWorks = $.fn.zato.how_it_works;
-        var state = howItWorks._state;
-        if (state) {
-            var $item = $(this).closest('.posture-check-item');
-            var fieldId = $item.find('label[for]').attr('for');
-            var fieldIndex = howItWorks._findFieldIndex(state, fieldId);
-            if (fieldIndex >= 0) {
-                howItWorks._showFieldTooltip(state, fieldIndex);
-            }
-            return;
-        }
-        var $item = $(this).closest('.posture-check-item');
-        var $checkbox = $item.find('input[type="checkbox"]');
-        $checkbox.prop('checked', !$checkbox.prop('checked'));
-    });
 
     // .. save button
     $('#posture-save').on('click', function() {

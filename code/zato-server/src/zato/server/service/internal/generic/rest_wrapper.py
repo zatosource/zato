@@ -28,7 +28,7 @@ if 0:
 
 def _replace_suffix_from_dict_name(data:'stranydict', wrapper_type:'str') -> 'str':
     _prefix = wrapper_type + '.'
-    _name = data['name'] # type: str
+    _name: 'str' = data['name']
     _name = _name.replace(_prefix, '', 1)
     return _name
 
@@ -51,13 +51,12 @@ class GetList(Service):
         service_name = 'zato.http-soap.get-list'
 
         # Filter by this wrapper type from input
-        if isinstance(self.request.raw_request, dict):
-            wrapper_type = self.request.raw_request.get('wrapper_type', '') # type: str
+        if isinstance(self.request.raw, dict):
+            wrapper_type: 'str' = self.request.raw.get('wrapper_type', '')
 
         # This response has all the REST connections possible ..
         response = self.invoke(service_name, {
             'include_wrapper': True,
-            'cluster_id': self.server.cluster_id,
             'connection': CONNECTION.OUTGOING,
             'transport': URL_TYPE.PLAIN_HTTP,
             'paginate': False,
@@ -110,7 +109,6 @@ class _WrapperBase(Service):
         # Base request to create a new wrapper ..
         request = {
             'is_wrapper': True,
-            'cluster_id': self.server.cluster_id,
             'connection': CONNECTION.OUTGOING,
             'transport': URL_TYPE.PLAIN_HTTP,
             'url_path': r'{_zato_path}'
@@ -146,7 +144,7 @@ class _WrapperBase(Service):
 # ################################################################################################################################
 
     def handle(self):
-        self._handle(self.request.raw_request)
+        self._handle(self.request.raw)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -178,6 +176,7 @@ class Delete(_WrapperBase):
 # ################################################################################################################################
 
 class ChangePassword(_WrapperBase):
+    changes_config = True
     name = 'zato.generic.rest-wrapper.change-password'
     _wrapper_impl_suffix = 'edit'
     _uses_name = False
@@ -185,10 +184,10 @@ class ChangePassword(_WrapperBase):
     def handle(self) -> 'None':
 
         # Reusable
-        request = self.request.raw_request
+        request = self.request.raw
 
-        # This must always exist
-        id = request['id']
+        # This must always exist, and the Dashboard sends it as a string
+        id = int(request['id'])
 
         # This is optional
         password = request.get('password') or ''
@@ -206,7 +205,7 @@ class ChangePassword(_WrapperBase):
             session.add(item)
             session.commit()
 
-        # Notify all the members of the cluster of the change
+        # Notify the configuration dispatcher of the change
         self.config_dispatcher.publish({
             'action': OUTGOING.REST_WRAPPER_CHANGE_PASSWORD.value,
             'id': id,

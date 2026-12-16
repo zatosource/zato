@@ -1,6 +1,23 @@
+# -*- coding: utf-8 -*-
+
+"""
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
+
+Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
+"""
+
 from __future__ import annotations
 
 from zato.hl7v2.base import HL7Group
+
+class AdrA19QueryResponse(HL7Group):
+    _group_name = "QUERY_RESPONSE"
+
+class AdrA19Procedure(HL7Group):
+    _group_name = "PROCEDURE"
+
+class AdrA19Insurance(HL7Group):
+    _group_name = "INSURANCE"
 
 class AdtA01NextOfKin(HL7Group):
     _group_name = "NEXT_OF_KIN"
@@ -3259,6 +3276,18 @@ class SsuU03Specimen(HL7Group):
 
 class TcuU10TestConfiguration(HL7Group):
     _group_name = "TEST_CONFIGURATION"
+
+class VxrV03PatientVisit(HL7Group):
+    _group_name = "PATIENT_VISIT"
+
+class VxrV03Insurance(HL7Group):
+    _group_name = "INSURANCE"
+
+class VxrV03Order(HL7Group):
+    _group_name = "ORDER"
+
+class VxrV03Observation(HL7Group):
+    _group_name = "OBSERVATION"
 
 class VxuV04PatientVisit(HL7Group):
     _group_name = "PATIENT_VISIT"

@@ -12,11 +12,11 @@ from __future__ import annotations
 import json
 
 from enum import Enum
-from typing import Generic, NamedTuple, TypeVar, overload
+from typing import cast as cast_, Generic, NamedTuple, TypeVar, overload
 
 # Zato
 from zato.hl7v2.registry import register_component, register_field, register_segment, resolve_component, resolve_field
-from zato.hl7v2_rs import serialize as _rust_serialize  # pyright: ignore[reportAttributeAccessIssue]
+from zato.hl7v2_rs import serialize as _rust_serialize
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -27,28 +27,47 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-_datatype_classes:'strtypedict' = {}
-_segment_classes:'strtypedict'  = {}
+_datatype_classes:'strdatatypedict' = {}
+_segment_classes:'strsegmentdict'   = {}
 
 # Deferred reference to zato_hl7v2.v2_9 module, populated on first use
 # to avoid circular imports (v2_9 imports from base, base cannot import v2_9 at module level).
 _v2_9_module:'any_' = None
 
+# Deferred reference to the zato.hl7.mappings module, populated on first use so that
+# parsing HL7 messages does not pull in the FHIR model until to_fhir is actually called.
+_mappings_module:'any_' = None
+
+# The standard MSH-2 encoding characters, used when a message is built
+# from scratch without assigning MSH-2 explicitly. Real-world senders may
+# use fewer characters (e.g. '^~&' with no escape character), in which case
+# the assigned value is serialized as-is.
+_default_encoding_characters = '^~\\&'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 #  Type aliases following the zato.common.typing_ naming convention
-any_          = 'Any'
-intnone       = 'Optional[int]'
-strnone       = 'Optional[str]'
-strtypedict   = dict[str, type]
-stranydict    = dict[str, 'Any']
-intstrdict    = dict[int, str]
-strlist       = list[str]
-strlistlist   = list[list[str]]
-anylist       = list['Any']
+any_            = 'Any'
+intnone         = 'Optional[int]'
+strnone         = 'Optional[str]'
+strdatatypedict = dict[str, type['HL7DataType']]
+strsegmentdict  = dict[str, type['HL7Segment']]
+stranydict      = dict[str, 'Any']
+intstrdict      = dict[int, str]
+strlist         = list[str]
+strlistlist     = list[list[str]]
+anylist         = list['Any']
 
 T = TypeVar('T')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class HL7ValidationError(Exception):
+    """ Raised when a parsed message fails validation, e.g. a required field is empty
+    or a field value does not conform to its declared datatype.
+    """
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -70,6 +89,22 @@ def _sort_by_position(component:'HL7Component') -> 'int':
 
 # ################################################################################################################################
 
+def _collect_raw_segments(items:'any_', out:'anylist') -> 'anylist':
+    """ Collect raw segments from raw message or group items, descending into nested groups
+    so that segments living inside groups (e.g. an OBX in an OBSERVATION group) are found too.
+    """
+    for item in items:
+
+        # Segments have a segment_id, groups have a name and nested items
+        if hasattr(item, 'segment_id'):
+            out.append(item)
+        else:
+            _ = _collect_raw_segments(item.items, out)
+
+    return out
+
+# ################################################################################################################################
+
 def _get_v2_9_module() -> 'any_':
     """ Return the zato_hl7v2.v2_9 module, importing it on first call.
     """
@@ -80,6 +115,20 @@ def _get_v2_9_module() -> 'any_':
         _v2_9_module = module
 
     out = _v2_9_module
+    return out
+
+# ################################################################################################################################
+
+def _get_mappings_module() -> 'any_':
+    """ Return the zato.hl7.mappings module, importing it on first call.
+    """
+    global _mappings_module
+
+    if _mappings_module is None:
+        import zato.hl7.mappings as module
+        _mappings_module = module
+
+    out = _mappings_module
     return out
 
 # ################################################################################################################################
@@ -306,7 +355,7 @@ class HL7Component(Generic[T]):
 
 # ################################################################################################################################
 
-    def __set__(self, instance:'any_', value:'T | None') -> 'None':
+    def __set__(self, instance:'any_', value:'T | str | None') -> 'None':
 
         instance.__dict__[self.attr_name] = value
 
@@ -360,7 +409,8 @@ class HL7Field(Generic[T]):
     def __set_name__(self, owner:'type', name:'str') -> 'None':
         self.attr_name = name
         if hasattr(owner, '_segment_id'):
-            register_field(owner._segment_id, name, self.position, self.datatype)
+            segment_id = cast_('str', owner._segment_id)
+            register_field(segment_id, name, self.position, self.datatype)
 
 # ################################################################################################################################
 
@@ -467,7 +517,7 @@ class HL7Field(Generic[T]):
         # .. or build a full data type instance with all components ..
         datatype_class = _datatype_classes.get(self.datatype)
         if datatype_class is not None:
-            datatype_instance = datatype_class.__new__(datatype_class)  # type: ignore[call-overload]
+            datatype_instance = datatype_class.__new__(datatype_class)
             datatype_instance._raw_components = components
 
             # .. wiring up the parent references so the descriptor protocol
@@ -497,7 +547,7 @@ class HL7Field(Generic[T]):
         if self.repeatable:
             if value is not None:
                 if not isinstance(value, list):
-                    value = HL7RepeatableList([value])  # pyright: ignore[reportAssignmentType]
+                    value = HL7RepeatableList([value])  # ty: ignore[invalid-assignment]
 
         instance.__dict__[self.attr_name] = value
 
@@ -558,37 +608,40 @@ class HL7SegmentAttr(Generic[T]):
 
             return segment
 
-        # .. otherwise resolve from raw data.
+        # .. otherwise resolve from raw data, descending into groups
+        # .. so that segments nested in groups are found as well,
+        # .. including segments the structure parser left unclaimed.
+        raw_segments = _collect_raw_segments(raw_message.items, [])
+        raw_segments.extend(raw_message.extra_segments)
+
         if self.repeatable:
             out = HL7RepeatableList()
 
-            for item in raw_message.items:
-                if hasattr(item, 'segment_id'):
-                    if item.segment_id == self.segment_id:
-                        segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
-                        segment._raw_segment = item
-                        segment._parent_message = instance
-                        out.append(segment)
+            for item in raw_segments:
+                if item.segment_id == self.segment_id:
+                    segment = segment_class.__new__(segment_class)
+                    segment._raw_segment = item
+                    segment._parent_message = instance
+                    out.append(segment)
 
             cache[self.attr_name] = out
 
             return out
 
-        for item in raw_message.items:
-            if hasattr(item, 'segment_id'):
-                if item.segment_id == self.segment_id:
-                    segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
-                    segment._raw_segment = item
-                    segment._parent_message = instance
-                    cache[self.attr_name] = segment
+        for item in raw_segments:
+            if item.segment_id == self.segment_id:
+                segment = segment_class.__new__(segment_class)
+                segment._raw_segment = item
+                segment._parent_message = instance
+                cache[self.attr_name] = segment
 
-                    return segment
+                return segment
 
         return None
 
 # ################################################################################################################################
 
-    def __set__(self, instance:'any_', value:'T') -> 'None':
+    def __set__(self, instance:'any_', value:'T | list[T]') -> 'None':
         instance.__dict__[self.attr_name] = value
 
 # ################################################################################################################################
@@ -667,7 +720,7 @@ class HL7GroupAttr(Generic[T]):
 
 # ################################################################################################################################
 
-    def __set__(self, instance:'any_', value:'T') -> 'None':
+    def __set__(self, instance:'any_', value:'T | list[T]') -> 'None':
         instance.__dict__[self.attr_name] = value
 
 # ################################################################################################################################
@@ -844,6 +897,11 @@ class HL7DataType:
         max_position = components[-1].position
         parts:'strlist' = []
 
+        # Components explicitly assigned an empty string must be kept in the
+        # output (real-world messages contain trailing empty components), so only
+        # positions that were never set at all are trimmed from the end.
+        last_assigned_position = 0
+
         for position in range(1, max_position + 1):
             value = None
 
@@ -852,14 +910,13 @@ class HL7DataType:
                     value = getattr(self, component.attr_name, None)
                     break
 
+            if value is not None:
+                last_assigned_position = position
+
             string_value = str(value) if value is not None else ''
             parts.append(string_value)
 
-        while parts:
-            if parts[-1] == '':
-                _ = parts.pop()
-            else:
-                break
+        parts = parts[:last_assigned_position]
 
         out = '^'.join(parts)
         return out
@@ -1044,9 +1101,16 @@ class HL7Segment:
         max_position = max(fields_by_position.keys())
         parts = [self._segment_id]
 
-        # .. MSH needs the encoding characters appended first ..
+        # .. MSH needs the encoding characters appended first - the value
+        # .. assigned to MSH-2 wins so that non-standard sets (e.g. '^~&'
+        # .. without an escape character) are reproduced as-is ..
         if self._segment_id == 'MSH':
-            parts.append('^~\\&')
+            encoding_characters = fields_by_position.get(2)
+
+            if encoding_characters is None:
+                encoding_characters = _default_encoding_characters
+
+            parts.append(encoding_characters)
 
         # .. then fill in each field position up to the maximum
         # .. (MSH starts at 3 because positions 1 and 2 are the field separator and encoding characters).
@@ -1118,11 +1182,42 @@ class HL7Segment:
 # ################################################################################################################################
 # ################################################################################################################################
 
+class HL7RawLine:
+    """ One wire line that is not an HL7 segment - e.g. a base64 continuation
+    line of an embedded-image field that a real-world sender split across
+    multiple lines with raw carriage returns. The line is kept verbatim so
+    messages that contain such lines serialize byte-exact.
+    """
+
+    def __init__(self, line:'str') -> 'None':
+        self.line = line
+
+# ################################################################################################################################
+
+    def serialize(self) -> 'str':
+        out = self.line
+        return out
+
+# ################################################################################################################################
+
+    to_hl7 = serialize
+    to_hl7v2 = serialize
+    to_er7 = serialize
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class HL7Group:
     """ Base class for HL7 message groups.
     """
     _group_name:'str' = ''
     _raw_group:'any_'  = None
+
+# ################################################################################################################################
+
+    def __setattr__(self, name:'str', value:'any_') -> 'None':
+        # Groups accept arbitrary child segments and subgroups assigned dynamically
+        super().__setattr__(name, value)
 
 # ################################################################################################################################
 
@@ -1175,7 +1270,7 @@ class HL7Group:
                 if hasattr(item, 'segment_id'):
                     segment_class = _segment_classes.get(item.segment_id)
                     if segment_class:
-                        segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
+                        segment = segment_class.__new__(segment_class)
                         segment._raw_segment = item
                         segments.append(segment.to_dict(include_empty=include_empty))
 
@@ -1200,8 +1295,12 @@ class HL7Message:
     """ Base class for all HL7 message definitions.
     """
     _structure_id:'str'       = ''
-    _registry:'strtypedict'  = {}  # noqa: RUF012
+    _registry:'dict[str, type[HL7Message]]'  = {}  # noqa: RUF012
     _raw_message:'any_'        = None
+
+    # Trailing segments the message structure does not claim (e.g. Z-segments),
+    # set on messages built from scratch and serialized after all declared attributes.
+    extra_segments:'anylist'
 
 # ################################################################################################################################
 
@@ -1315,6 +1414,56 @@ class HL7Message:
         """ Set a value by dotted path.
         """
         _set_by_path(self, path, value)
+
+# ################################################################################################################################
+
+    def to_fhir(self, config:'strnone' = None) -> 'any_':
+        """ Convert this message to a typed FHIR bundle.
+        The config argument names an .ini file with site-specific overrides, or is a path to one.
+        """
+        message = self
+
+        # A message built from scratch has no raw parse tree yet,
+        # so it takes a round trip through the parser first.
+        if message._raw_message is None:
+            v2_9 = _get_v2_9_module()
+            serialized = message.serialize()
+            message = v2_9.parse_hl7(serialized, validate=False)
+
+        mappings = _get_mappings_module()
+
+        out = mappings.convert_to_fhir(message, config)
+        return out
+
+# ################################################################################################################################
+
+    def to_fhir_dict(self, config:'strnone' = None) -> 'stranydict':
+        """ Convert this message to a FHIR bundle returned as a dictionary.
+        """
+        bundle = self.to_fhir(config)
+
+        out = bundle.to_dict()
+        return out
+
+# ################################################################################################################################
+
+    def to_fhir_json(self, config:'strnone' = None, indent:'intnone' = None) -> 'str':
+        """ Convert this message to a FHIR bundle returned as a JSON string.
+        """
+        bundle = self.to_fhir(config)
+
+        out = bundle.to_json(indent=indent)
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class HL7Fragment(HL7Message):
+    """ A run of segments without an MSH header - implementation guides often
+    document single segments standalone. There is no message type to dispatch
+    on, so all segments are carried in extra_segments.
+    """
+    _structure_id = 'Fragment'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1468,19 +1617,22 @@ def _resolve_segment(message:'HL7Message', segment_reference:'str') -> 'any_':
     """ Find a segment in a message by reference (segment ID or attribute name).
     """
 
-    # Try to find by segment ID in the raw message items ..
+    # Try to find by segment ID in the raw message items, descending into groups
+    # and including segments the structure parser left unclaimed ..
     segment_reference_upper = segment_reference.upper()
 
-    for item in message._raw_message.items:
-        if hasattr(item, 'segment_id'):
-            if item.segment_id == segment_reference_upper:
-                segment_class = _segment_classes.get(segment_reference_upper)
-                if segment_class:
-                    segment = segment_class.__new__(segment_class)  # type: ignore[call-overload]
-                    segment._raw_segment = item
-                    segment._parent_message = message
+    raw_segments = _collect_raw_segments(message._raw_message.items, [])
+    raw_segments.extend(message._raw_message.extra_segments)
 
-                    return segment
+    for item in raw_segments:
+        if item.segment_id == segment_reference_upper:
+            segment_class = _segment_classes.get(segment_reference_upper)
+            if segment_class:
+                segment = segment_class.__new__(segment_class)
+                segment._raw_segment = item
+                segment._parent_message = message
+
+                return segment
 
     # .. or look up by attribute name on the message class.
     segment_reference_lower = segment_reference.lower()

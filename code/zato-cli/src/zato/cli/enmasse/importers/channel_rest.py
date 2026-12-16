@@ -11,10 +11,16 @@ from json import loads
 import logging
 
 # Zato
-from zato.cli.enmasse.util import preprocess_item, security_needs_update
+from zato.cli.enmasse.util import Channel_Delivery_Fields, channel_delivery_needs_update, prepare_channel_delivery_fields, \
+    preprocess_item, security_needs_update, take_channel_delivery_attrs
+from zato.cli.enmasse.util.alerts import alerts_need_update, take_alert_attrs
+from zato.cli.enmasse.util.common import lines_to_text
+from zato.common.alerting.object_config import Alerts_Key, alert_type_channels
 from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.odb.model import HTTPSOAP, Service, to_json
-from zato.common.util.sql import get_security_by_id, set_instance_opaque_attrs
+from zato.common.util.api import utcnow
+from zato.common.util.channel import ensure_channel_definitions_are_unique
+from zato.common.util.sql import get_security_by_id, parse_instance_opaque_attr, set_instance_opaque_attrs
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -29,6 +35,19 @@ if 0:
 
 logger = logging.getLogger(__name__)
 
+# The name the alerts helpers call a REST channel by in their messages
+_connection_type = 'channel_rest'
+
+# Keys that are compared and stored on their own, not as columns of the database row
+_non_column_keys = ('security', 'groups', 'gateway_service_list', 'rate_limiting', 'response_cache',
+    'is_audit_log_active', 'is_audit_export_payload_active', Alerts_Key,
+    'should_include_in_openapi', 'is_deprecated', 'deprecation_sunset', 'deprecation_successor',
+    'match_slash', 'http_accept') + Channel_Delivery_Fields
+
+# The URL matching options, stored as opaque attributes only when the YAML definition names them,
+# since the runtime applies its own defaults to a channel without them
+_matching_keys = ('match_slash', 'http_accept')
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -39,17 +58,25 @@ class ChannelImporter:
 
 # ################################################################################################################################
 
-    def get_rest_channels_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
+    def get_rest_channels_from_db(self, session:'SASession') -> 'anydict':
         out = {}
-        logger.info('Retrieving REST channels from database for cluster_id=%s', cluster_id)
+        logger.info('Retrieving REST channels from database')
 
-        query = session.query(HTTPSOAP).filter(HTTPSOAP.cluster_id==cluster_id).filter(HTTPSOAP.connection==CONNECTION.CHANNEL).filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP) # type: ignore
+        query = session.query(HTTPSOAP).\
+            filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
+            filter(HTTPSOAP.transport==URL_TYPE.PLAIN_HTTP)
         channels = to_json(query, return_as_dict=True)
         logger.info('Processing %d REST channels', len(channels))
+
+        # The name of each service, so that a channel moved to another service can be told apart
+        service_names = {}
+        for service in session.query(Service):
+            service_names[service.id] = service.name
 
         for item in channels:
             item = item['fields']
             name = item['name']
+            item['service_name'] = service_names[item['service_id']]
             logger.info('Processing channel: %s (id=%s)', name, item['id'])
             out[name] = item
 
@@ -82,10 +109,15 @@ class ChannelImporter:
 
                 # Compare standard attributes (excluding security and groups)
                 for key, value in item.items():
-                    if key not in ['security', 'groups', 'gateway_service_list', 'rate_limiting'] and key in db_def and db_def[key] != value:
+                    if key not in _non_column_keys and key in db_def and db_def[key] != value:
                         logger.info('Value mismatch for %s.%s: YAML=%s DB=%s', name, key, value, db_def[key])
                         needs_update = True
                         break
+
+                # Check the service the channel invokes
+                if item['service'] != db_def['service_name']:
+                    logger.info('Service changed for channel %s: yaml=%s db=%s', name, item['service'], db_def['service_name'])
+                    needs_update = True
 
                 # Check security definition
                 if security_needs_update(item, db_def, self.importer):
@@ -101,6 +133,34 @@ class ChannelImporter:
 
                 # Check rate_limiting
                 if self._rate_limiting_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check response_cache
+                if self._response_cache_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check the audit log flag
+                if self._audit_log_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check the OpenAPI flag
+                if self._openapi_flag_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check the deprecation attributes
+                if self._deprecation_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check the URL matching options
+                if self._matching_needs_update(item, db_def):
+                    needs_update = True
+
+                # Check the alert settings
+                if alerts_need_update(item, db_def, alert_type_channels):
+                    needs_update = True
+
+                # Check the queue switch, the retry and DLQ settings and the static queue response
+                if channel_delivery_needs_update(item, db_def):
                     needs_update = True
 
                 if needs_update:
@@ -152,7 +212,7 @@ class ChannelImporter:
         """ Check if gateway_service_list needs update.
         """
         yaml_list = item.get('gateway_service_list', [])
-        yaml_value = '\n'.join(yaml_list) if yaml_list else ''
+        yaml_value = lines_to_text(yaml_list) if yaml_list else ''
 
         db_value = ''
         try:
@@ -193,6 +253,150 @@ class ChannelImporter:
 
 # ################################################################################################################################
 
+    def _response_cache_needs_update(self, item:'anydict', db_def:'anydict') -> 'bool':
+        """ Check if response_cache needs update.
+        """
+        yaml_response_cache = item.get('response_cache', {})
+
+        db_response_cache = {}
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+                db_response_cache = opaque.get('response_cache', {})
+        except Exception as exception:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], exception)
+
+        if yaml_response_cache != db_response_cache:
+            logger.info('response_cache changed for channel %s', item['name'])
+            return True
+
+        return False
+
+# ################################################################################################################################
+
+    def _audit_log_needs_update(self, item:'anydict', db_def:'anydict') -> 'bool':
+        """ Check if the audit log flag needs update - an absent flag means it is on.
+        """
+        yaml_value = item.get('is_audit_log_active', True)
+
+        db_value = True
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+                db_value = opaque.get('is_audit_log_active', True)
+        except Exception as e:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], e)
+
+        if yaml_value != db_value:
+            logger.info('is_audit_log_active changed for channel %s: yaml=%s db=%s', item['name'], yaml_value, db_value)
+            return True
+
+        # The payload export flag is off unless set, in YAML and in the database alike
+        yaml_payload_value = item.get('is_audit_export_payload_active', False)
+        db_payload_value = False
+
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+                db_payload_value = opaque.get('is_audit_export_payload_active', False)
+        except Exception as e:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], e)
+
+        if yaml_payload_value != db_payload_value:
+            logger.info('is_audit_export_payload_active changed for channel %s: yaml=%s db=%s',
+                item['name'], yaml_payload_value, db_payload_value)
+            return True
+
+        return False
+
+# ################################################################################################################################
+
+    def _openapi_flag_needs_update(self, item:'anydict', db_def:'anydict') -> 'bool':
+        """ Check if the OpenAPI flag needs update - an absent flag means the channel is included in OpenAPI documents.
+        """
+        yaml_value = item.get('should_include_in_openapi', True)
+
+        db_value = True
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+                db_value = opaque.get('should_include_in_openapi', True)
+        except Exception as e:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], e)
+
+        if yaml_value != db_value:
+            logger.info('should_include_in_openapi changed for channel %s: yaml=%s db=%s', item['name'], yaml_value, db_value)
+            return True
+
+        return False
+
+# ################################################################################################################################
+
+    def _deprecation_needs_update(self, item:'anydict', db_def:'anydict') -> 'bool':
+        """ Check if the deprecation attributes need update - absent attributes mean the channel is not deprecated.
+        """
+        yaml_is_deprecated = item.get('is_deprecated', False)
+        yaml_sunset = item.get('deprecation_sunset', '')
+        yaml_successor = item.get('deprecation_successor', '')
+
+        db_is_deprecated = False
+        db_sunset = ''
+        db_successor = ''
+
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+                db_is_deprecated = opaque.get('is_deprecated', False)
+                db_sunset = opaque.get('deprecation_sunset', '')
+                db_successor = opaque.get('deprecation_successor', '')
+        except Exception as e:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], e)
+
+        if (yaml_is_deprecated, yaml_sunset, yaml_successor) != (db_is_deprecated, db_sunset, db_successor):
+            logger.info('Deprecation attributes changed for channel %s: yaml=%s db=%s', item['name'],
+                (yaml_is_deprecated, yaml_sunset, yaml_successor), (db_is_deprecated, db_sunset, db_successor))
+            return True
+
+        return False
+
+# ################################################################################################################################
+
+    def _matching_needs_update(self, item:'anydict', db_def:'anydict') -> 'bool':
+        """ Check if the URL matching options need update - an absent option is absent from the database too.
+        """
+        opaque = {}
+        try:
+            opaque1 = db_def.get('opaque1')
+            if opaque1:
+                opaque = loads(opaque1)
+        except Exception as e:
+            logger.warning('Error parsing opaque for channel %s: %s', item['name'], e)
+
+        for key in _matching_keys:
+            yaml_value = item.get(key)
+            db_value = opaque.get(key)
+            if yaml_value != db_value:
+                logger.info('%s changed for channel %s: yaml=%s db=%s', key, item['name'], yaml_value, db_value)
+                return True
+
+        return False
+
+# ################################################################################################################################
+
+    def _set_matching_attrs(self, channel_def:'anydict', opaque_attrs:'anydict') -> 'None':
+        """ Copies the URL matching options the YAML definition names into the opaque attributes.
+        """
+        for key in _matching_keys:
+            if key in channel_def:
+                opaque_attrs[key] = channel_def[key]
+
+# ################################################################################################################################
+
     def _preprocess_security_groups(self, channel_def:'anydict') -> 'list':
         """ Convert security group names to IDs.
         """
@@ -221,9 +425,14 @@ class ChannelImporter:
         logger.info('Creating REST channel: %s', name)
         logger.info('Channel definition: %s', channel_def)
 
+        alert_attrs = take_alert_attrs(channel_def, alert_type_channels, _connection_type, session)
+
+        # The delivery keys leave the definition too, validated and with their defaults filled in
+        prepare_channel_delivery_fields(channel_def, _connection_type)
+        delivery_attrs = take_channel_delivery_attrs(channel_def)
+
         service_name = channel_def['service']
-        service = session.query(Service).filter_by(name=service_name, cluster_id=self.importer.cluster_id).one()
-        cluster = self.importer.get_cluster(session)
+        service = session.query(Service).filter_by(name=service_name).one()
 
         security_item = None
         if security_name := channel_def.get('security'):
@@ -238,19 +447,19 @@ class ChannelImporter:
         else:
             logger.info('No security definition specified for channel %s', name)
 
-        channel = HTTPSOAP(cluster=cluster, service=service)
+        channel = HTTPSOAP(service=service)
         channel.name = name
         channel.connection = CONNECTION.CHANNEL
         channel.transport = URL_TYPE.PLAIN_HTTP
         channel.url_path = channel_def['url_path']
         channel.method = channel_def.get('method', '') or ''
-        channel.is_active = True
+        channel.is_active = channel_def.get('is_active', True)
         channel.is_internal = False
         channel.soap_action = '' # Must be an empty string
 
         # Process standard attributes
         for key, value in channel_def.items():
-            if key not in ['service', 'security', 'groups', 'gateway_service_list', 'rate_limiting']:
+            if key not in _non_column_keys and key != 'service':
                 setattr(channel, key, value)
 
         if security_item:
@@ -269,14 +478,48 @@ class ChannelImporter:
 
         # Handle gateway_service_list
         if gateway_service_list := channel_def.get('gateway_service_list'):
-            opaque_attrs['gateway_service_list'] = '\n'.join(gateway_service_list)
+            opaque_attrs['gateway_service_list'] = lines_to_text(gateway_service_list)
 
         # Handle rate limiting
         if rate_limiting := channel_def.get('rate_limiting'):
             opaque_attrs['rate_limiting'] = rate_limiting
 
-        if opaque_attrs:
-            set_instance_opaque_attrs(channel, opaque_attrs)
+        # Handle response caching
+        if response_cache := channel_def.get('response_cache'):
+            opaque_attrs['response_cache'] = response_cache
+
+        # The audit log is on unless the YAML definition turns it off
+        opaque_attrs['is_audit_log_active'] = channel_def.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        opaque_attrs['is_audit_export_payload_active'] = channel_def.get('is_audit_export_payload_active', False)
+
+        # The channel is included in OpenAPI documents unless the YAML definition turns it off
+        opaque_attrs['should_include_in_openapi'] = channel_def.get('should_include_in_openapi', True)
+
+        # The channel is not deprecated unless the YAML definition turns it on
+        is_deprecated = channel_def.get('is_deprecated', False)
+        opaque_attrs['is_deprecated'] = is_deprecated
+        opaque_attrs['deprecation_sunset'] = channel_def.get('deprecation_sunset', '')
+        opaque_attrs['deprecation_successor'] = channel_def.get('deprecation_successor', '')
+
+        # The moment the channel becomes deprecated is recorded for the Deprecation response header
+        if is_deprecated:
+            now = utcnow()
+            opaque_attrs['deprecation_since'] = now.isoformat()
+        else:
+            opaque_attrs['deprecation_since'] = ''
+
+        # The URL matching options the YAML definition names
+        self._set_matching_attrs(channel_def, opaque_attrs)
+
+        # The alert settings, every one of them, over the defaults
+        opaque_attrs.update(alert_attrs)
+
+        # The queue switch, the retry and DLQ settings and the static queue response
+        opaque_attrs.update(delivery_attrs)
+
+        set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)
         return channel
@@ -292,17 +535,23 @@ class ChannelImporter:
         channel = session.query(HTTPSOAP).filter_by(id=channel_id).one()
         logger.info('Current channel security_id before update: %s', channel.security_id)
 
+        alert_attrs = take_alert_attrs(channel_def, alert_type_channels, _connection_type, session)
+
+        # The delivery keys leave the definition too, validated and with their defaults filled in
+        prepare_channel_delivery_fields(channel_def, _connection_type)
+        delivery_attrs = take_channel_delivery_attrs(channel_def)
+
         channel.url_path = channel_def['url_path']
 
         service_name = channel_def['service']
-        service = session.query(Service).filter_by(name=service_name, cluster_id=self.importer.cluster_id).first()
+        service = session.query(Service).filter_by(name=service_name).first()
         if not service:
             raise Exception(f'Service not found: {service_name}')
         channel.service = service
 
         # Process standard attributes
         for key, value in channel_def.items():
-            if key not in ['id', 'service', 'security', 'groups', 'gateway_service_list', 'rate_limiting']:
+            if key not in _non_column_keys and key not in ('id', 'service'):
                 setattr(channel, key, value)
 
         # Handle security definition
@@ -333,14 +582,54 @@ class ChannelImporter:
 
         # Handle gateway_service_list
         if gateway_service_list := channel_def.get('gateway_service_list'):
-            opaque_attrs['gateway_service_list'] = '\n'.join(gateway_service_list)
+            opaque_attrs['gateway_service_list'] = lines_to_text(gateway_service_list)
 
         # Handle rate limiting
         if rate_limiting := channel_def.get('rate_limiting'):
             opaque_attrs['rate_limiting'] = rate_limiting
 
-        if opaque_attrs:
-            set_instance_opaque_attrs(channel, opaque_attrs)
+        # Handle response caching
+        if response_cache := channel_def.get('response_cache'):
+            opaque_attrs['response_cache'] = response_cache
+
+        # The audit log is on unless the YAML definition turns it off
+        opaque_attrs['is_audit_log_active'] = channel_def.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        opaque_attrs['is_audit_export_payload_active'] = channel_def.get('is_audit_export_payload_active', False)
+
+        # The channel is included in OpenAPI documents unless the YAML definition turns it off
+        opaque_attrs['should_include_in_openapi'] = channel_def.get('should_include_in_openapi', True)
+
+        # The channel is not deprecated unless the YAML definition turns it on
+        is_deprecated = channel_def.get('is_deprecated', False)
+        opaque_attrs['is_deprecated'] = is_deprecated
+        opaque_attrs['deprecation_sunset'] = channel_def.get('deprecation_sunset', '')
+        opaque_attrs['deprecation_successor'] = channel_def.get('deprecation_successor', '')
+
+        # A channel that was already deprecated keeps its original deprecation time,
+        # one that becomes deprecated now gets the current time, and clearing the flag clears the time.
+        if is_deprecated:
+            opaque = parse_instance_opaque_attr(channel)
+            if deprecation_since := opaque.get('deprecation_since'):
+                pass
+            else:
+                now = utcnow()
+                deprecation_since = now.isoformat()
+            opaque_attrs['deprecation_since'] = deprecation_since
+        else:
+            opaque_attrs['deprecation_since'] = ''
+
+        # The URL matching options the YAML definition names
+        self._set_matching_attrs(channel_def, opaque_attrs)
+
+        # The alert settings, every one of them, over the defaults
+        opaque_attrs.update(alert_attrs)
+
+        # The queue switch, the retry and DLQ settings and the static queue response
+        opaque_attrs.update(delivery_attrs)
+
+        set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)
         return channel
@@ -350,8 +639,12 @@ class ChannelImporter:
     def sync_channel_rest(self, channel_list:'anylist', session:'SASession') -> 'listtuple':
         logger.info('Processing %d REST channels from YAML', len(channel_list))
 
-        db_channels = self.get_rest_channels_from_db(session, self.importer.cluster_id)
+        db_channels = self.get_rest_channels_from_db(session)
         to_create, to_update = self.compare_channel_rest(channel_list, db_channels)
+
+        # Nothing is written before every definition is known to have a URL path of its own,
+        # since two channels resolving to one match target leave only one of them reachable.
+        ensure_channel_definitions_are_unique(session, to_create + to_update)
 
         out_created = []
         out_updated = []
@@ -386,9 +679,7 @@ class ChannelImporter:
                 session.refresh(instance)
                 logger.info('Verified channel: name=%s id=%s security_id=%s', instance.name, instance.id, instance.security_id)
 
-        except Exception as e:
-            logger.error('Error syncing REST channels: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

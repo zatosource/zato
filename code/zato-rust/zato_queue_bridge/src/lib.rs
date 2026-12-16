@@ -1,15 +1,12 @@
-//! Queue bridge crate for Zato - connects external message queues (Kafka, SQS, IBM MQ)
-//! to the Zato integration platform as a standalone binary communicating via Redis Streams.
+//! Queue bridge crate for Zato - connects IBM MQ queue managers to the Zato integration platform
+//! as a standalone binary communicating via Redis Streams.
 
-/// Bridge state management, connection configs, and the Tokio-based bridge loop.
 pub mod bridge;
 
-/// Kafka-specific consumer and producer wrappers.
-#[cfg(feature = "kafka")]
-pub mod kafka;
+#[cfg(feature = "ibm-mq")]
+pub mod ibm_mq;
 
-/// Redis Streams integration for command ingestion and recv event publishing.
+pub mod outage;
 pub mod redis_streams;
-
-/// HTTP query API served by actix-web for the Zato server to read connection state.
-pub mod http_api;
+pub mod rfh2;
+pub mod wire;

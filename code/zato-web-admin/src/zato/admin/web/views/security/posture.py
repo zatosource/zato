@@ -16,7 +16,6 @@ from django.template.response import TemplateResponse
 
 # Zato
 from zato.admin.web.views import method_allowed
-from zato.common.defaults import default_cluster_id
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,10 +31,7 @@ _highlight_close = '</span>'
 _toggle_html = (
     '<div class="how-it-works-posture-toggle">'
         '<span class="how-it-works-posture-toggle-label">Toggle</span>'
-        '<label class="toggle-switch how-it-works-toggle-switch">'
-            '<input type="checkbox" class="how-it-works-posture-toggle-input">'
-            '<span class="toggle-slider"></span>'
-        '</label>'
+        '<input type="checkbox" class="how-it-works-posture-toggle-input">'
     '</div>'
 )
 
@@ -107,7 +103,7 @@ def _build_field_descriptions() -> 'dict':
             '<br><br>'
             'They can create users, change passwords, deploy code, and read configuration.'
             '<br><br>'
-            'This check ' + _highlight('finds admin services mounted on channels reachable from outside the cluster') + '.'
+            'This check ' + _highlight('finds admin services mounted on channels reachable from outside the environment') + '.'
         ),
 
         'posture-toggle-internal-no-auth': _make_description('Internal services without auth',
@@ -150,15 +146,15 @@ def _build_field_descriptions() -> 'dict':
             '<br><br>'
             'This check ' + _highlight('scans outgoing payloads for common PII patterns') + '.'
             '<br><br>'
-            'Catching PII in responses helps prevent data leaks before they reach external consumers.'
+            'Catching PII in responses keeps personal data out of what external consumers receive.'
         ),
 
-        'posture-toggle-connection-string-leaks': _make_description('Connection string leaks',
+        'posture-toggle-connection-string-leaks': _make_description('Connection string exposure',
             'Database and broker connection strings contain hostnames, ports, and sometimes credentials.'
             '<br><br>'
             'This check ' + _highlight('detects connection strings appearing in API responses') + '.'
             '<br><br>'
-            'Leaking a connection string gives attackers a direct path to your internal infrastructure.'
+            'Keeping connection details out of responses keeps your internal infrastructure internal.'
         ),
 
         'posture-toggle-cumulative-data': _make_description('Cumulative data exposure',
@@ -324,11 +320,9 @@ def index(req:'object') -> 'TemplateResponse':
         logger.warning('Security posture dashboard error: %s', e)
 
     return TemplateResponse(req, 'zato/security/posture.html', {
-        'cluster_id': default_cluster_id,
         'scan_data': json.dumps(scan_data),
         'active_tab': active_tab,
         'field_descriptions': json.dumps(_build_field_descriptions()),
-        'zato_clusters': True,
         'zato_template_name': 'zato/security/posture.html',
     })
 

@@ -20,8 +20,10 @@ logger_groups = logging.getLogger('zato.groups.config_manager')
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, intlist
     from zato.server.base.config_manager import ConfigManager
+
+    Bunch = Bunch
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -33,7 +35,7 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def _yield_security_groups_ctx_items(
-        self:'ConfigManager' # type: ignore
+        self:'ConfigManager'
     ) -> 'any_':
 
         for channel_item in self.config_store.http_soap:
@@ -42,17 +44,38 @@ class SecurityGroups(ConfigManagerImpl):
 
 # ################################################################################################################################
 
+    def update_security_definition_in_groups(
+        self:'ConfigManager',
+        security_id:'int',
+    ) -> 'None':
+        """ Builds the security definition of the given id anew in the security groups of each channel,
+        from its current configuration, which leaves out a definition that is no longer active.
+        """
+        group_id_list:'intlist' = []
+
+        url_data = self.request_dispatcher.url_data
+        member_list = self.server.groups_manager.get_member_list(Groups.Type.API_Clients, url_data)
+
+        for member in member_list:
+            if member.security_id == security_id:
+                group_id_list.append(member.group_id)
+
+        for security_groups_ctx in self._yield_security_groups_ctx_items():
+            security_groups_ctx.on_security_definition_edited(security_id, group_id_list)
+
+# ################################################################################################################################
+
     def on_config_event_Groups_Edit(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
         logger_groups.info('on_config_event_Groups_Edit: msg=%s', msg)
 
 # ################################################################################################################################
 
     def on_config_event_Groups_Edit_Member_List(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
 
         logger_groups.info('on_config_event_Groups_Edit_Member_List: msg=%s', msg)
@@ -75,8 +98,8 @@ class SecurityGroups(ConfigManagerImpl):
 # ################################################################################################################################
 
     def on_config_event_Groups_Delete(
-        self:'ConfigManager', # type: ignore
-        msg, # type: Bunch
+        self:'ConfigManager',
+        msg:'Bunch',
     ) -> 'None':
 
         for security_groups_ctx in self._yield_security_groups_ctx_items():

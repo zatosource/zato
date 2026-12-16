@@ -9,50 +9,42 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import ssl
 
+# Zato
+from zato.common.hl7.exception import HL7Exception
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import anydict
+
+    anydict = anydict
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 _Minimum_TLS_Version = ssl.TLSVersion.TLSv1_2
 
-# Maps human-readable verify mode names to ssl constants
-_verify_mode_map:'dict[str, ssl.VerifyMode]' = {
-    'none':     ssl.CERT_NONE,
-    'optional': ssl.CERT_OPTIONAL,
-    'required': ssl.CERT_REQUIRED,
-}
+# What a definition that names a client certificate without a CA bundle is refused with
+_Certificate_Without_CA = 'A client certificate requires a CA bundle'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def build_server_ssl_context(
-    cert_file:'str',
-    key_file:'str',
-    ca_file:'str',
-    verify_mode:'str' = 'none',
-    ) -> 'ssl.SSLContext':
-    """ Builds an SSLContext for the MLLP server side.
+def validate_client_paths(config:'anydict') -> 'None':
+    """ A client certificate is loaded only into a context that verifies the server, so a definition that
+    names one without a CA bundle is refused. Either path may be absent from the definition.
     """
-
-    # Create a context for the server role with TLS 1.2 as the minimum ..
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.minimum_version = _Minimum_TLS_Version
-
-    # .. load the server's own certificate and private key ..
-    context.load_cert_chain(certfile=cert_file, keyfile=key_file)
-
-    # .. configure peer (client) certificate verification ..
-    resolved_verify_mode = _verify_mode_map[verify_mode]
-    context.verify_mode = resolved_verify_mode
-
-    # .. if we need to verify the client at all, load the CA bundle ..
-    if resolved_verify_mode != ssl.CERT_NONE:
-        context.load_verify_locations(cafile=ca_file)
-
-    out = context
-    return out
+    if config.get('tls_cert_path'):
+        if not config.get('tls_ca_path'):
+            raise HL7Exception(_Certificate_Without_CA)
 
 # ################################################################################################################################
 # ################################################################################################################################
+
+# There is no server-side counterpart here. Inbound TLS terminates at the load balancer, which
+# verifies the client certificate and reports its common name to the listener, so the listener
+# itself never wraps a socket.
 
 def build_client_ssl_context(
     ca_file:'str',

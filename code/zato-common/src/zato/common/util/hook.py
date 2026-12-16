@@ -17,7 +17,7 @@ if 0:
 # ################################################################################################################################
 
 class HookTool:
-    def __init__(self, server, hook_ctx_class, hook_type_to_method, invoke_func):
+    def __init__(self, server:'any_', hook_ctx_class:'any_', hook_type_to_method:'any_', invoke_func:'callable_') -> 'None':
         self.server = server
         self.hook_ctx_class = hook_ctx_class
         self.hook_type_to_method = hook_type_to_method
@@ -25,7 +25,7 @@ class HookTool:
 
 # ################################################################################################################################
 
-    def is_hook_overridden(self, service_name, hook_type):
+    def is_hook_overridden(self, service_name:'str', hook_type:'str') -> 'bool':
         impl_name = self.server.service_store.name_to_impl_name[service_name]
         service_class = self.server.service_store.service_data(impl_name)['service_class']
         func_name = self.hook_type_to_method[hook_type]
@@ -51,10 +51,7 @@ class HookTool:
             response = self.invoke_func(service_name, {'ctx':ctx}, serialize=False)
 
             if not isinstance(response, dict):
-                response = response.getvalue(serialize=False)
-
-            if 'response' in response:
-                response = response['response']
+                response = response.getvalue()
 
             return response
 

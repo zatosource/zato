@@ -56,7 +56,7 @@ def _get_puller() -> 'any_':
 def _get_subscriptions(admin:'any_') -> 'anylist':
     """ Returns all subscriptions for the test subscriber.
     """
-    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {'cluster_id': 1})
+    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {})
 
     if isinstance(sub_list, list):
         items:'anylist' = sub_list
@@ -110,7 +110,6 @@ def _edit_subscription_topics(admin:'any_', topic_names:'list[str]') -> 'any_':
 
     out = admin.invoke('zato.pubsub.subscription.edit', {
         'sub_key': subscription['sub_key'],
-        'cluster_id': 1,
         'topic_name_list': topic_name_list,
         'sec_base_id': TestConfig.subscriber_sec_base_id,
         'delivery_type': subscription['delivery_type'],
@@ -134,7 +133,6 @@ def _get_outgoing_rest_id(admin:'any_', connection_name:'str') -> 'int':
     """ Looks up an outgoing REST connection ID by name.
     """
     result = admin.invoke('zato.http-soap.get-list', {
-        'cluster_id': 1,
         'connection': 'outgoing',
         'transport': 'plain_http',
     })
@@ -155,7 +153,7 @@ def _get_outgoing_rest_id(admin:'any_', connection_name:'str') -> 'int':
 
 class TestSubEdit:
     """ Verifies that subscription edit correctly propagates through
-    Redis, in-memory config, _push_subs, and delivery greenlets.
+    the pub/sub database, in-memory config, _push_subs, and delivery greenlets.
     """
 
 # ################################################################################################################################
@@ -211,7 +209,7 @@ class TestSubEdit:
 
     def test_03_removed_topic_no_longer_delivered(self, zato_server:'any_') -> 'None':
         """ GAP 12: publish to topic.two (removed), pull returns 0 new messages.
-        Proves Redis consumer group for topic.two was cleaned up.
+        Proves the queue state for topic.two was cleaned up.
         """
         publisher = _get_publisher()
         puller = _get_puller()
@@ -232,7 +230,7 @@ class TestSubEdit:
 
     def test_04_add_new_topic_receives_messages(self, zato_server:'any_') -> 'None':
         """ GAP 13: edit sub to add topic.three. Publish to topic.three, pull receives message.
-        Proves Redis subscribe was called for new topic.
+        Proves the backend subscribe was called for the new topic.
         """
         admin = _get_admin()
         publisher = _get_publisher()
@@ -299,7 +297,7 @@ class TestSubEdit:
 
 # ################################################################################################################################
 
-    def test_07_edit_does_not_leak_redis_state(self, zato_server:'any_') -> 'None':
+    def test_07_edit_does_not_carry_over_queue_state(self, zato_server:'any_') -> 'None':
         """ GAP 12: after removing topic.two earlier, re-add it.
         Publish and pull succeeds - proves old consumer group was cleaned and new one works.
         """
@@ -363,12 +361,12 @@ class TestSubEdit:
         # .. edit to push delivery ..
         _ = admin.invoke('zato.pubsub.subscription.edit', {
             'sub_key': subscription['sub_key'],
-            'cluster_id': 1,
             'topic_name_list': topic_name_list,
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'push',
             'push_type': 'rest',
             'rest_push_endpoint_id': endpoint_id,
+            'push_batch_size': 1,
             'is_pub_active': True,
             'is_delivery_active': True,
         })
@@ -415,7 +413,6 @@ class TestSubEdit:
         # .. edit back to pull ..
         _ = admin.invoke('zato.pubsub.subscription.edit', {
             'sub_key': subscription['sub_key'],
-            'cluster_id': 1,
             'topic_name_list': topic_name_list,
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'pull',

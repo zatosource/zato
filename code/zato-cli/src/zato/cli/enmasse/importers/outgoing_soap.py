@@ -9,10 +9,15 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 from copy import deepcopy
+from json import dumps, loads
 
 # Zato
-from zato.cli.enmasse.util import assign_security, preprocess_item, security_needs_update
-from zato.common.api import CONNECTION, HTTP_SOAP_SERIALIZATION_TYPE, URL_TYPE
+from zato.cli.enmasse.util import as_row_list, assign_security, delivery_needs_update, Invocation_Row_Fields, \
+    prepare_delivery_fields, preprocess_item, security_needs_update, serialize_invocation_rows, sync_invocation_jobs
+from zato.cli.enmasse.util.alerts import alerts_need_update, take_alert_attrs
+from zato.common.alerting.object_config import alert_type_soap, Alerts_Key
+from zato.common.api import CONNECTION, MISC, URL_TYPE
+from zato.common.soap.common import SOAPVersion
 from zato.common.odb.model import HTTPSOAP, to_json
 from zato.common.util.sql import set_instance_opaque_attrs
 
@@ -29,6 +34,28 @@ if 0:
 
 logger = logging.getLogger(__name__)
 
+# What the alert settings name the object as in the errors they raise
+_connection_type = 'outgoing SOAP'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _as_credential_list(value:'any_') -> 'anylist':
+    """ Normalizes body-credential mappings to a list of rows - the Dashboard stores them
+    in the database as a JSON string while YAML files store them as a list of dicts.
+    """
+
+    # Our response to produce
+    out = []
+
+    if value:
+        if isinstance(value, str):
+            out = loads(value)
+        else:
+            out = value
+
+    return out
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -40,11 +67,13 @@ class OutgoingSOAPImporter:
 
 # ################################################################################################################################
 
-    def get_outgoing_soap_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
+    def get_outgoing_soap_from_db(self, session:'SASession') -> 'anydict':
         out = {}
-        logger.info('Retrieving outgoing SOAP connections from database for cluster_id=%s', cluster_id)
+        logger.info('Retrieving outgoing SOAP connections from database')
 
-        query = session.query(HTTPSOAP).filter(HTTPSOAP.cluster_id==cluster_id).filter(HTTPSOAP.connection==CONNECTION.OUTGOING).filter(HTTPSOAP.transport==URL_TYPE.SOAP) # type: ignore
+        query = session.query(HTTPSOAP).\
+            filter(HTTPSOAP.connection==CONNECTION.OUTGOING).\
+            filter(HTTPSOAP.transport==URL_TYPE.SOAP)
         connections = to_json(query, return_as_dict=True)
         logger.info('Processing %d outgoing SOAP connections', len(connections))
 
@@ -52,6 +81,14 @@ class OutgoingSOAPImporter:
             item = item['fields']
             name = item['name']
             logger.info('Processing outgoing SOAP connection: %s (id=%s)', name, item['id'])
+
+            # Unpack opaque attributes into top-level keys so comparisons see fields
+            # like use_ws_addressing, use_mtom, body_credentials or the client certificate paths.
+            if opaque1 := item.get('opaque1'):
+                opaque = loads(opaque1)
+                if opaque:
+                    item.update(opaque)
+
             out[name] = item
             self.connection_defs[name] = item
 
@@ -67,6 +104,11 @@ class OutgoingSOAPImporter:
 
         for item in yaml_defs:
             item = preprocess_item(item)
+
+            # Handle the previous tls_verify key which now is called validate_tls
+            if 'tls_verify' in item:
+                item['validate_tls'] = item.pop('tls_verify')
+
             name = item['name']
             logger.info('Checking YAML outgoing SOAP connection: name=%s', name)
 
@@ -80,15 +122,50 @@ class OutgoingSOAPImporter:
 
                 needs_update = False
 
-                # Compare standard attributes (excluding security)
+                # Compare standard attributes - security and the alert settings are checked separately
                 for key, value in item.items():
-                    if key != 'security' and key in db_def and db_def[key] != value:
+
+                    if key in ('security', 'security_name', Alerts_Key):
+                        continue
+
+                    # Body-credential mappings are compared as lists no matter
+                    # which of the two storage forms each side uses.
+                    if key == 'body_credentials':
+                        if _as_credential_list(value) != _as_credential_list(db_def.get(key)):
+                            logger.info('Body credentials mismatch for %s: YAML=%s DB=%s', name, value, db_def.get(key))
+                            needs_update = True
+                            break
+                        continue
+
+                    # Row-based invocation fields are compared the same way
+                    if key in Invocation_Row_Fields:
+                        if as_row_list(value) != as_row_list(db_def.get(key)):
+                            logger.info('Row mismatch for %s.%s: YAML=%s DB=%s', name, key, value, db_def.get(key))
+                            needs_update = True
+                            break
+                        continue
+
+                    # A field the database row does not have yet means an update too.
+                    if key not in db_def:
+                        logger.info('Field %s.%s not in DB yet, will update', name, key)
+                        needs_update = True
+                        break
+
+                    if db_def[key] != value:
                         logger.info('Value mismatch for %s.%s: YAML=%s DB=%s', name, key, value, db_def[key])
                         needs_update = True
                         break
 
                 # Check security definition
                 if security_needs_update(item, db_def, self.importer):
+                    needs_update = True
+
+                # Check the alert settings
+                if alerts_need_update(item, db_def, alert_type_soap):
+                    needs_update = True
+
+                # Check the queue switch and the DLQ settings
+                if delivery_needs_update(item, db_def):
                     needs_update = True
 
                 if needs_update:
@@ -109,7 +186,14 @@ class OutgoingSOAPImporter:
 
         connection_extra_field_defaults = {
             'validate_tls': True,
+            'is_audit_log_active': True,
+            'is_audit_export_payload_active': False,
         }
+
+        # The alert settings leave the definition before it reaches the row's own attributes
+        alert_attrs = take_alert_attrs(outgoing_def, alert_type_soap, _connection_type, session)
+
+        prepare_delivery_fields(outgoing_def, _connection_type)
 
         outgoing = HTTPSOAP()
 
@@ -117,21 +201,17 @@ class OutgoingSOAPImporter:
         outgoing.is_active = outgoing_def.get('is_active', True)
         outgoing.connection = CONNECTION.OUTGOING
         outgoing.transport = URL_TYPE.SOAP
-        outgoing.cluster = self.importer.get_cluster(session)
-        outgoing.merge_url_params_req = outgoing_def.get('merge_url_params_req', True)
-        outgoing.has_rbac = outgoing_def.get('has_rbac', False)
-        outgoing.tls_verify = outgoing_def.get('tls_verify', True)
-        outgoing.serialization_type = outgoing_def.get('serialization_type', HTTP_SOAP_SERIALIZATION_TYPE.SUDS.id)
         outgoing.is_internal = outgoing_def.get('is_internal', False)
 
         # Required SOAP-specific fields
         outgoing.soap_action = outgoing_def.get('soap_action', '')
-        outgoing.soap_version = outgoing_def.get('soap_version', '1.1')
+        outgoing.soap_version = outgoing_def.get('soap_version', SOAPVersion.Default)
 
-        # Set default values that may not be provided
-        outgoing.ping_method = outgoing_def.get('ping_method', 'GET')
-        outgoing.pool_size = outgoing_def.get('pool_size', 20)
-        outgoing.timeout = outgoing_def.get('timeout', 60)
+        # Set default values that may not be provided. They are the same constants the wrappers
+        # use, so a connection created through enmasse behaves as one created through the dashboard.
+        outgoing.ping_method = outgoing_def.get('ping_method', MISC.DEFAULT_HTTP_PING_METHOD)
+        outgoing.pool_size = outgoing_def.get('pool_size', MISC.DEFAULT_HTTP_POOL_SIZE)
+        outgoing.timeout = outgoing_def.get('timeout', MISC.DEFAULT_HTTP_TIMEOUT)
 
         # Copy other defined attributes
         for key, value in outgoing_def.items():
@@ -139,12 +219,32 @@ class OutgoingSOAPImporter:
                 setattr(outgoing, key, value)
 
         outgoing_def = deepcopy(outgoing_def)
-        outgoing_def.update(connection_extra_field_defaults)
 
-        set_instance_opaque_attrs(outgoing, outgoing_def)
+        for key, value in connection_extra_field_defaults.items():
+            _ = outgoing_def.setdefault(key, value)
+
+        # The alert settings go into the opaque attributes, every one of them
+        outgoing_def.update(alert_attrs)
+
+        # Body-credential mappings are stored the way the Dashboard stores them - as a JSON string.
+        if body_credentials := outgoing_def.get('body_credentials'):
+            if not isinstance(body_credentials, str):
+                outgoing_def['body_credentials'] = dumps(body_credentials)
+
+        # Row-based invocation fields are stored the same way - as JSON strings
+        serialize_invocation_rows(outgoing_def)
+
         assign_security(outgoing, outgoing_def, self.importer, session)
 
+        # The linked jobs need the connection's ID, hence the flush
         session.add(outgoing)
+        session.flush()
+
+        # Create or update the linked jobs, which stores their IDs in the definition
+        sync_invocation_jobs(self.importer, session, outgoing_def, outgoing, URL_TYPE.SOAP)
+
+        set_instance_opaque_attrs(outgoing, outgoing_def)
+
         self.connection_defs[name] = outgoing
         return outgoing
 
@@ -157,9 +257,34 @@ class OutgoingSOAPImporter:
 
         outgoing = session.query(HTTPSOAP).filter_by(id=outgoing_id).one()
 
+        # The alert settings leave the definition before it reaches the row's own attributes
+        alert_attrs = take_alert_attrs(outgoing_def, alert_type_soap, _connection_type, session)
+
+        prepare_delivery_fields(outgoing_def, _connection_type)
+
+        outgoing_def = deepcopy(outgoing_def)
+
+        # Body-credential mappings are stored the way the Dashboard stores them - as a JSON string.
+        if body_credentials := outgoing_def.get('body_credentials'):
+            if not isinstance(body_credentials, str):
+                outgoing_def['body_credentials'] = dumps(body_credentials)
+
+        # Row-based invocation fields are stored the same way - as JSON strings
+        serialize_invocation_rows(outgoing_def)
+
         for key, value in outgoing_def.items():
             if key not in ['security', 'security_name']:
                 setattr(outgoing, key, value)
+
+        # The alert settings go into the opaque attributes, every one of them
+        outgoing_def.update(alert_attrs)
+
+        # Create or update the linked jobs, which stores their IDs in the definition
+        sync_invocation_jobs(self.importer, session, outgoing_def, outgoing, URL_TYPE.SOAP)
+
+        # Fields that are not columns go into the opaque attributes,
+        # merged with whatever the row already keeps there.
+        set_instance_opaque_attrs(outgoing, outgoing_def)
 
         # Assign security if specified
         assign_security(outgoing, outgoing_def, self.importer, session)
@@ -173,7 +298,7 @@ class OutgoingSOAPImporter:
     def sync_outgoing_soap(self, outgoing_list:'anylist', session:'SASession') -> 'listtuple':
         logger.info('Processing %d outgoing SOAP connections from YAML', len(outgoing_list))
 
-        db_outgoing = self.get_outgoing_soap_from_db(session, self.importer.cluster_id)
+        db_outgoing = self.get_outgoing_soap_from_db(session)
         to_create, to_update = self.compare_outgoing_soap(outgoing_list, db_outgoing)
 
         out_created = []
@@ -198,9 +323,7 @@ class OutgoingSOAPImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing outgoing SOAP connections: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

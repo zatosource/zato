@@ -33,6 +33,13 @@ $(document).ready(function() {
         $.fn.zato.badge_picker.inject_hidden_inputs(action, $.fn.zato.groups.badge_picker_config);
         return true;
     };
+
+    // Links from other pages, e.g. the HL7 MLLP wizard, land here with
+    // ?create=1 when the whole point of the visit is to make a new group -
+    // the create form opens by itself then.
+    if(new URLSearchParams(window.location.search).get('create')) {
+        $.fn.zato.groups.create();
+    }
 })
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -51,7 +58,7 @@ $.fn.zato.groups.badge_picker_config = {
     },
 
     sort_items: function(a, b) {
-        var type_order = { 'basic_auth': 0, 'apikey': 1, 'ntlm': 2, 'bearer_token': 3 };
+        var type_order = { 'basic_auth': 0, 'apikey': 1, 'ntlm': 2, 'oauth': 3, 'bearer_token': 4 };
         var order_a = type_order[a.sec_type] !== undefined ? type_order[a.sec_type] : 99;
         var order_b = type_order[b.sec_type] !== undefined ? type_order[b.sec_type] : 99;
         if (order_a !== order_b) return order_a - order_b;
@@ -115,12 +122,24 @@ $.fn.zato.groups.badge_picker.load = function(action, group_id) {
             console.log('[badge_picker] load: loaded ' + (items ? items.length : 0) + ' items for action=' + action);
             $.fn.zato.badge_picker.init(action, items || [], $.fn.zato.groups.badge_picker_config);
 
-            console.log('[badge_picker] load: re-starting SSE after badge load for action=' + action);
+            console.log('[badge_picker] load: re-starting live form updates after badge load for action=' + action);
             $.fn.zato.live_form_updates.start(action);
         } else {
             available_body.html('<span class="badge-zone-empty">Failed to load</span>');
         }
     }, '', '', true);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.groups.field_descriptions = {
+
+    'id_name': 'A unique name for this security group. Assign the group to REST channels so that ' +
+        'all its members can invoke them, without listing each definition separately.',
+    'badge-filter-text-create': 'The security definitions belonging to this group. ' +
+        'Move them between Available and Selected, filtering by type or name to find them faster.',
+    'badge-filter-text-edit': 'The security definitions belonging to this group. ' +
+        'Move them between Available and Selected, filtering by type or name to find them faster.',
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -131,6 +150,11 @@ $.fn.zato.groups.create = function() {
     $.fn.zato.groups.badge_picker.load('create', null);
     $.fn.zato.data_table._create_edit('create', 'Create a security group', null);
     $('#create-div').dialog('option', 'width', '45em');
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.groups.field_descriptions
+    });
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -140,6 +164,11 @@ $.fn.zato.groups.edit = function(id) {
     $.fn.zato.groups.badge_picker.load('edit', instance.id);
     $.fn.zato.data_table._create_edit('edit', 'Edit the security group', id);
     $('#edit-div').dialog('option', 'width', '45em');
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.groups.field_descriptions
+    });
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -173,6 +202,7 @@ $.fn.zato.groups.data_table.new_row = function(item, data, include_tr) {
     // 3
     row += String.format("<td class='ignore'>{0}</td>", item.group_type);
     row += String.format("<td class='ignore'>{0}</td>", item.is_active);
+    row += String.format("<td class='ignore'>{0}</td>", item.quota_tier);
 
     if(include_tr) {
         row += '</tr>';
@@ -186,8 +216,7 @@ $.fn.zato.groups.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.groups.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Deleted group `{0}`',
-        'Are you sure you want to delete group `{0}`?',
-        true);
+        'Are you sure you want to delete group `{0}`?');
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

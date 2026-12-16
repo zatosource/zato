@@ -8,10 +8,17 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+import sys
 import tempfile
+from json import loads
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.outgoing_rest import OutgoingRESTImporter
@@ -20,7 +27,6 @@ from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.odb.model import HTTPSOAP
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,7 +44,8 @@ class TestEnmasseOutgoingRESTFromYAML(TestCase):
 
     def setUp(self) -> 'None':
         # Server path for database connection
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         # Create a temporary file using the existing template which already contains outgoing REST connections
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
@@ -65,7 +72,7 @@ class TestEnmasseOutgoingRESTFromYAML(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -98,8 +105,8 @@ class TestEnmasseOutgoingRESTFromYAML(TestCase):
         # Process all outgoing REST definitions
         created, updated = self.outgoing_rest_importer.sync_outgoing_rest(outgoing_rest_defs, self.session)
 
-        # Should have created all 5 connections
-        self.assertEqual(len(created), 5)
+        # Should have created all 6 connections
+        self.assertEqual(len(created), 7)
         self.assertEqual(len(updated), 0)
 
         # Verify the first outgoing REST connection was created correctly
@@ -113,6 +120,20 @@ class TestEnmasseOutgoingRESTFromYAML(TestCase):
         self.assertEqual(outgoing.url_path, '/sso/{{type}}/hello/{{endpoint}}')
         self.assertEqual(outgoing.data_format, 'json')
         self.assertEqual(outgoing.timeout, 60)
+
+        # A connection without the flag in YAML has the audit log on
+        opaque = loads(outgoing.opaque1)
+        self.assertIs(opaque['is_audit_log_active'], True)
+
+        # The template turns the audit log off for rest.5
+        outgoing_5 = self.session.query(HTTPSOAP).filter_by(
+            name='enmasse.outgoing.rest.5',
+            connection=CONNECTION.OUTGOING,
+            transport=URL_TYPE.PLAIN_HTTP
+        ).one()
+
+        opaque_5 = loads(outgoing_5.opaque1)
+        self.assertIs(opaque_5['is_audit_log_active'], False)
 
 # ################################################################################################################################
 
@@ -229,6 +250,35 @@ class TestEnmasseOutgoingRESTFromYAML(TestCase):
         self.assertIsNotNone(conn5)
         self.assertIn('tls_verify', conn5)
         self.assertEqual(conn5['tls_verify'], False)
+
+# ################################################################################################################################
+
+    def test_outgoing_rest_retry_config(self):
+        """ Test that the retry config fields are stored as opaque attributes on import.
+        """
+        self._setup_test_environment()
+
+        retry_def = {
+            'name': 'enmasse.outgoing.rest.retry.1',
+            'host': 'https://example.com',
+            'url_path': '/retry',
+            'max_retries': 5,
+            'retry_sleep_time': 3,
+            'retry_backoff_threshold': 120,
+            'retry_backoff_multiplier': 4,
+        }
+
+        # Create the connection and store it in the database
+        instance = self.outgoing_rest_importer.create_outgoing_rest(retry_def, self.session)
+        self.session.commit()
+
+        # All the retry fields are kept in the opaque attributes
+        opaque = loads(instance.opaque1)
+
+        self.assertEqual(opaque['max_retries'], 5)
+        self.assertEqual(opaque['retry_sleep_time'], 3)
+        self.assertEqual(opaque['retry_backoff_threshold'], 120)
+        self.assertEqual(opaque['retry_backoff_multiplier'], 4)
 
 # ################################################################################################################################
 # ################################################################################################################################

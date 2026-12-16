@@ -7,11 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from json import loads
 from logging import getLogger
 from traceback import format_exc
-
-# orjson
-from orjson import loads
 
 # Zato
 from zato.common import DATA_FORMAT
@@ -52,15 +50,47 @@ class DataClassIO:
 
     def __init__(
         self,
-        server,          # type: ParallelServer
-        user_declaration # type: any_
+        server:'ParallelServer',
+        user_declaration:'any_'
     ) -> 'None':
 
         self.server = server
         self.user_declaration = user_declaration
 
+# ################################################################################################################################
+
+    @property
+    def input_model_class(self) -> 'any_':
+        """ The model class declared as input, if any - the declaration is genuinely optional
+        because output-only services are commonplace.
+        """
+        return getattr(self.user_declaration, 'input', None)
+
+# ################################################################################################################################
+
+    @property
+    def has_input_declared(self) -> 'bool':
+        return self.input_model_class is not None
+
+# ################################################################################################################################
+
+    @property
+    def output_model_class(self) -> 'any_':
+        """ The model class declared as output, if any - the declaration is genuinely optional
+        because input-only services are commonplace.
+        """
+        return getattr(self.user_declaration, 'output', None)
+
+# ################################################################################################################################
+
+    @property
+    def has_output_declared(self) -> 'bool':
+        return self.output_model_class is not None
+
+# ################################################################################################################################
+
     @staticmethod
-    def attach_io(server, class_):
+    def attach_io(server:'ParallelServer', class_:'any_') -> 'None':
         """ Given a service class, the method extracts its user-defined I/O definition
         and attaches the I/O processor to the class's _io attribute.
         """
@@ -86,10 +116,10 @@ class DataClassIO:
 
     def parse_input(
         self,
-        data,        # type: any_
-        data_format, # type: any_
-        service,     # type: Service
-        extra        # type: any_
+        data:'any_',
+        data_format:'any_',
+        service:'Service',
+        extra:'any_'
     ) -> 'any_':
 
         # If we have an I/O input declared ..

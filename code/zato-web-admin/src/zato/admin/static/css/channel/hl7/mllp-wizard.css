@@ -1,0 +1,19 @@
+/*
+ * HL7 MLLP channel wizard - the multi-step create page.
+ *
+ * Everything the wizard shares with other wizards - the card, the step
+ * strip, the toggle rows, the review, the footer and the popover
+ * micro-forms - comes from shared/wizard-kit.css. This file contains only
+ * what is MLLP's own, together with mllp-wizard-controls.css.
+ */
+
+/* ------------------------------------------------------------ */
+/* MLLP wizard - transport toggle rows                           */
+/* ------------------------------------------------------------ */
+
+/* The MLLP and REST labels sit next to actual sliders and ride
+   one pixel higher than the shared toggle labels */
+.wizard-toggle-label[for="mllp-wizard-toggle-mllp"],
+.wizard-toggle-label[for="mllp-wizard-toggle-rest"] {
+    top: -2px;
+}

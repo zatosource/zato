@@ -12,6 +12,7 @@ from uuid import uuid4
 
 # Zato
 from zato.cli.enmasse.util import preprocess_item
+from zato.cli.enmasse.util.secrets import encrypt_secret, ensure_encrypted, is_usable_secret, redact_secrets
 from zato.common.odb.model import SMTP, to_json
 from zato.common.odb.query import email_smtp_list
 from zato.common.util.sql import set_instance_opaque_attrs
@@ -52,11 +53,11 @@ class SMTPImporter:
 
 # ################################################################################################################################
 
-    def get_smtp_defs_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
+    def get_smtp_defs_from_db(self, session:'SASession') -> 'anydict':
         out = {}
 
-        logger.info('Retrieving SMTP connection definitions from database for cluster_id=%s', cluster_id)
-        smtp_connections = email_smtp_list(session, cluster_id)
+        logger.info('Retrieving SMTP connection definitions from database')
+        smtp_connections = email_smtp_list(session)
 
         self._process_smtp_defs(smtp_connections, out)
         logger.info('Total SMTP connection definitions from DB: %d', len(out))
@@ -82,12 +83,12 @@ class SMTPImporter:
             if name in db_defs:
                 update_def = yaml_def.copy()
                 update_def['id'] = db_defs[name]['id']
-                logger.info('Adding to update: %s', update_def)
+                logger.info('Adding to update: %s', redact_secrets(update_def))
                 to_update.append(update_def)
 
             # Create new definition
             else:
-                logger.info('Adding to create: %s', yaml_def)
+                logger.info('Adding to create: %s', redact_secrets(yaml_def))
                 to_create.append(yaml_def)
 
         return to_create, to_update
@@ -96,12 +97,8 @@ class SMTPImporter:
 
     def create_smtp_definition(self, smtp_def:'anydict', session:'SASession') -> 'any_':
 
-        # Get the cluster instance from the importer
-        cluster = self.importer.get_cluster(session)
-
         # Create a new SMTP connection instance
         smtp_conn = SMTP()
-        smtp_conn.cluster = cluster
 
         # Define attribute values
         name = smtp_def['name']
@@ -126,11 +123,19 @@ class SMTPImporter:
         # Optional username - empty string if not provided
         smtp_conn.username = smtp_def.get('username', '') or ''
 
-        # Set password if provided, otherwise generate one
-        if 'password' in smtp_def:
-            smtp_conn.password = smtp_def['password']
-        else:
-            smtp_conn.password = uuid4().hex
+        # A definition gets a generated password if it gives none, or names an environment variable that is not set,
+        # and whichever it is, it is stored encrypted
+        password = smtp_def.get('password')
+        if not is_usable_secret(password):
+            password = uuid4().hex
+
+        smtp_conn.password = encrypt_secret(session, password)
+
+        # The audit log is on unless the YAML definition turns it off
+        smtp_def['is_audit_log_active'] = smtp_def.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        smtp_def['is_audit_export_payload_active'] = smtp_def.get('is_audit_export_payload_active', False)
 
         # Set any opaque attributes from the configuration
         set_instance_opaque_attrs(smtp_conn, smtp_def)
@@ -156,11 +161,7 @@ class SMTPImporter:
         for key, value in smtp_def.items():
 
             # Skip special fields that shouldn't be directly updated
-            if key not in ['id', 'type']:
-
-                # Special handling for password - only update if provided
-                if key == 'password' and not value:
-                    continue
+            if key not in ['id', 'type', 'password']:
 
                 # Special handling for username - must be empty string not None
                 if key == 'username' and value is None:
@@ -168,6 +169,20 @@ class SMTPImporter:
 
                 # Set the attribute on the SMTP connection object
                 setattr(smtp_conn, key, value)
+
+        # A password is updated only if a usable one was given, otherwise the stored one is kept
+        # and encrypted in place if it is still in clear text. The column is nullable.
+        password = smtp_def.get('password')
+        if is_usable_secret(password):
+            smtp_conn.password = encrypt_secret(session, password)
+        elif smtp_conn.password is not None:
+            smtp_conn.password = ensure_encrypted(session, smtp_conn.password)
+
+        # The audit log is on unless the YAML definition turns it off
+        smtp_def['is_audit_log_active'] = smtp_def.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        smtp_def['is_audit_export_payload_active'] = smtp_def.get('is_audit_export_payload_active', False)
 
         # Set any opaque attributes
         set_instance_opaque_attrs(smtp_conn, smtp_def)
@@ -180,7 +195,7 @@ class SMTPImporter:
     def sync_smtp_definitions(self, smtp_list:'anylist', session:'SASession') -> 'listtuple':
         logger.info('Processing %d SMTP connection definitions from YAML', len(smtp_list))
 
-        db_defs = self.get_smtp_defs_from_db(session, self.importer.cluster_id)
+        db_defs = self.get_smtp_defs_from_db(session)
         to_create, to_update = self.compare_smtp_defs(smtp_list, db_defs)
 
         out_created = []
@@ -216,9 +231,7 @@ class SMTPImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing SMTP connection definitions: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

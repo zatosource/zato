@@ -27,6 +27,9 @@ from watchdog.observers import Observer
 from watchdog.observers.polling import PollingObserver
 from watchdog.observers.inotify import InotifyObserver
 
+# Zato
+from zato.common.typing_ import cast_
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -40,6 +43,12 @@ if 0:
 
 # Logger for this module
 logger = logging.getLogger(__name__)
+
+# The event handler classes a directory can be watched with
+event_handler_class = type['ZatoFileSystemEventHandler']
+
+# The only files that the TLS material mode watches
+TLS_Material_Patterns = ['*.pem']
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -235,6 +244,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         invoke_url:'str',
         event_types:'strlistnone',
         file_patterns:'strlistnone',
+        observer_type:'str'='inotify',
     ) -> 'None':
         """ Initialize with matching directories and event types to track.
         """
@@ -242,28 +252,33 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         self.session = session
         self.invoke_url = invoke_url
 
+        # The polling observer reports each change once instead of streaming events while a file is written,
+        # so file-stability checks have to be performed inline rather than across events.
+        self.is_polling = observer_type == 'polling'
+
         # Include default events if none provided
         self.event_types = event_types or ['created', 'deleted', 'modified', 'closed', 'closed_no_write']
 
         # File patterns to match (e.g. ['*.py', '*.txt'])
         self.file_patterns = file_patterns or ['*.py', '*.yaml', '*.yml',  '*.ini']
 
-        # For tracking file size stability
-        self.file_sizes = {}
-        self.file_checks = {}
-
-        # Number of checks with stable size required to consider a file complete
+        # Number of checks with stable size required to consider a file complete under the polling observer
         self.stability_threshold = 3
+
+        # How long to wait between the inline stability checks used with the polling observer
+        self.stability_check_interval = 0.25
 
         # Track files that have been modified or created - these are candidates for 'file ready'
         # when a subsequent 'closed' event is received
         self.modified_files = set()
 
-        # Debounce: maps file path to the last time it was deployed
-        self.last_deployed = {}
-        self.debounce_seconds = 2.0
-
         super().__init__()
+
+# ################################################################################################################################
+
+    def _is_enmasse_path(self, event_path:'str') -> 'bool':
+        out = 'enmasse' in event_path and ('.yml' in event_path or '.yaml' in event_path)
+        return out
 
 # ################################################################################################################################
 
@@ -276,7 +291,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
 
         # Ignore all directory events (not just modified ones)
         # But make an exception for enmasse files which we always want to process
-        is_enmasse = 'enmasse' in event_path and ('.yml' in event_path or '.yaml' in event_path)
+        is_enmasse = self._is_enmasse_path(event_path)
 
         # Skip all directory events (unless it's enmasse-related)
         if os.path.isdir(event_path) and not is_enmasse:
@@ -307,85 +322,119 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
 
 # ################################################################################################################################
 
-    def _check_file_stability(self, event_path:'str') -> 'None':
-        """ Check if a file size has stabilized to determine if writing is complete.
-        For files that are created by copying rather than direct writing.
+    def _check_file_stability_polling(self, event_path:'str') -> 'None':
+        """ Waits inline until a file's size stops changing, then deploys it. The polling observer reports a change
+        once per snapshot diff, with no follow-up or close events, so the repeated checks that inotify gets
+        through its event stream have to be performed here instead.
         """
-        # Ensure the file exists
-        if not os.path.exists(event_path) or os.path.isdir(event_path):
+        previous_size = -1
+        stable_checks = 0
+
+        # Keep measuring until the size has been stable for the required number of checks ..
+        while stable_checks < self.stability_threshold:
+
+            # .. the file may have been deleted or replaced with a directory while we were waiting ..
+            if not os.path.exists(event_path) or os.path.isdir(event_path):
+                return
+
+            current_size = os.path.getsize(event_path)
+
+            # .. count another stable check if the size did not change ..
+            if current_size == previous_size:
+                stable_checks += 1
+
+            # .. otherwise start counting anew from this size ..
+            else:
+                previous_size = current_size
+                stable_checks = 1
+
+            time.sleep(self.stability_check_interval)
+
+        # .. the file is complete now, deploy it.
+        self.publish_file_ready_event(event_path)
+
+# ################################################################################################################################
+
+    def _deploy_existing_files(self, directory_path:'str') -> 'None':
+        """ Deploys each file that a new directory contains, once its size is stable. The subdirectories
+        of the new directory are reported with created events of their own.
+        """
+        # The directory may have been removed again before its event was handled
+        if not os.path.isdir(directory_path):
             return
 
-        current_size = os.path.getsize(event_path)
-
-        if event_path in self.file_sizes:
-            # If size hasn't changed, increment check counter
-            if current_size == self.file_sizes[event_path]:
-                self.file_checks[event_path] += 1
-
-                # If file size has been stable for several checks, consider it complete
-                if self.file_checks[event_path] >= self.stability_threshold:
-                    logger.info('File ready: %s', event_path)
-                    # Publish the file-ready event
-                    self.publish_file_ready_event(event_path)
-                    del self.file_sizes[event_path]
-                    del self.file_checks[event_path]
-            else:
-                # Size changed, update and reset counter
-                self.file_sizes[event_path] = current_size
-                self.file_checks[event_path] = 1
-        else:
-            # Start tracking this file
-            self.file_sizes[event_path] = current_size
-            self.file_checks[event_path] = 1
+        for entry in os.scandir(directory_path):
+            if entry.is_file() and self._is_event_relevant(entry.path, 'created'):
+                self._check_file_stability_polling(entry.path)
 
 # ################################################################################################################################
 
     def on_created(self, event:'FileSystemEvent') -> 'None':
-        """ Handle created events and start stability checking.
+        """ Handle created events. With inotify, the close event of the write deploys the file,
+        and with polling, the stability checks do.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
+
+        # The files that a new directory contains when it appears were written before it was watched,
+        # so with inotify no event follows their created event, and they are checked here instead.
+        if event.is_directory:
+            if not self.is_polling:
+                self._deploy_existing_files(event_path)
+            return
 
         if self._is_event_relevant(event_path, 'created'):
             # Mark this file as modified/created for later reference
             self.modified_files.add(event_path)
-            # Silent - start stability checking for this file
-            _ = self._check_file_stability(event_path)
+
+            # With polling, this event will not repeat and there is no close event to come,
+            # so the stability checks run inline and end with the deployment
+            if self.is_polling:
+                self._check_file_stability_polling(event_path)
 
 # ################################################################################################################################
 
     def on_modified(self, event:'FileSystemEvent') -> 'None':
-        """ Handle modified events and update stability checking.
+        """ Handle modified events. With inotify, the close event of the write deploys the file,
+        and with polling, the stability checks do.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         if self._is_event_relevant(event_path, 'modified'):
-            # Silent - continue stability checking if it's a file
             if not os.path.isdir(event_path):
                 # Mark this file as modified for later reference
                 self.modified_files.add(event_path)
-                _ = self._check_file_stability(event_path)
+
+                # With polling, this event will not repeat and there is no close event to come,
+                # so the stability checks run inline and end with the deployment
+                if self.is_polling:
+                    self._check_file_stability_polling(event_path)
+
+# ################################################################################################################################
+
+    def get_request_body(self, event_path:'str') -> 'str':
+        """ Returns the request that deploys the file - its contents together with its path.
+        """
+        with open(event_path, 'rb') as f:
+            file_data = f.read()
+
+        out = dumps({
+            'payload': b64encode(file_data).decode('ascii'),
+            'payload_name': event_path,
+        })
+
+        return out
 
 # ################################################################################################################################
 
     def publish_file_ready_event(self, event_path:'str') -> 'None':
         """ Deploy the file to the server via its REST API.
         """
-        now = time.monotonic()
-        last = self.last_deployed.get(event_path, 0)
-        if (now - last) < self.debounce_seconds:
-            return
-        self.last_deployed[event_path] = now
-
         try:
-            with open(event_path, 'rb') as f:
-                file_data = f.read()
-
-            request_body = dumps({
-                'payload': b64encode(file_data).decode('ascii'),
-                'payload_name': event_path,
-            })
+            request_body = self.get_request_body(event_path)
 
             service_name = 'zato.hot-deploy.create'
             url = self.invoke_url.format(service_name)
@@ -404,8 +453,9 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
     def on_closed(self, event:'FileSystemEvent') -> 'None':
         """ Handle closed events (file was written to and closed).
         """
-        if self._is_event_relevant(event.src_path, 'closed'): # type: ignore
-            event_path = event.src_path
+        event_path = cast_('str', event.src_path)
+
+        if self._is_event_relevant(event_path, 'closed'):
             logger.info('File closed: %s', event_path)
 
             # Check if this file was previously modified or created
@@ -413,12 +463,7 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
                 logger.info('File ready: %s', event_path)
 
                 # Publish the file-ready event
-                self.publish_file_ready_event(event_path) # type: ignore
-
-                # Clean up any stability checks for this file
-                if event_path in self.file_sizes:
-                    del self.file_sizes[event_path]
-                    del self.file_checks[event_path]
+                self.publish_file_ready_event(event_path)
 
                 # Remove from modified files
                 self.modified_files.remove(event_path)
@@ -429,7 +474,8 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         """ Handle closed_no_write events (file was opened but not modified).
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         # Filter more strictly for closed_no_write events
         # First check if it's within our directory structure
@@ -442,12 +488,10 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         # Only process if it's in our directories or is an enmasse file
         is_enmasse = 'enmasse' in event_path and ('.yml' in event_path or '.yaml' in event_path)
 
+        # A reader closing the file says nothing about a writer that still has it open,
+        # so the file remains pending until the close event of its write
         if is_in_matching_dir or is_enmasse:
             logger.debug('File closed without writing: %s', event_path)
-
-            # If it's in the modified set, it was a false positive, remove it
-            if event_path in self.modified_files:
-                self.modified_files.remove(event_path)
 
 # ################################################################################################################################
 
@@ -455,15 +499,43 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         """ Handle deleted events and clean up tracking.
         """
         # Get normalized path
-        event_path:'str' = event.src_path.rstrip(os.path.sep) # type: ignore
+        path = cast_('str', event.src_path)
+        event_path = path.rstrip(os.path.sep)
 
         if self._is_event_relevant(event_path, 'deleted'):
             logger.info('File deleted: %s', event_path)
 
-            # Clean up any tracking for this file
-            if event_path in self.file_sizes:
-                del self.file_sizes[event_path]
-                del self.file_checks[event_path]
+            # A deleted file has no write left to deploy
+            if event_path in self.modified_files:
+                self.modified_files.remove(event_path)
+
+# ################################################################################################################################
+
+    def on_moved(self, event:'FileSystemEvent') -> 'None':
+        """ Handle a file renamed into place, which is how a complete file replaces the previous one in a single step.
+        """
+        path = cast_('str', event.dest_path)
+        event_path = path.rstrip(os.path.sep)
+
+        if self._is_event_relevant(event_path, 'created'):
+            self.publish_file_ready_event(event_path)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class TLSMaterialEventHandler(ZatoFileSystemEventHandler):
+    """ Reports changed certificates, keys and CA certificates to the server, which refreshes
+    the outgoing connections that read them. Only the path of a file is sent, never its contents.
+    """
+
+    def _is_enmasse_path(self, event_path:'str') -> 'bool':
+        return False
+
+# ################################################################################################################################
+
+    def get_request_body(self, event_path:'str') -> 'str':
+        out = dumps({'payload_name': event_path})
+        return out
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -476,6 +548,7 @@ def watch_directory(
     event_types:'strlistnone',
     file_patterns:'strlistnone',
     observer_type:'str'='inotify',
+    handler_class:'event_handler_class'=ZatoFileSystemEventHandler,
 ) -> 'BaseObserver':
     """ Sets up a watchdog observer to monitor changes in the deepest common directory.
     """
@@ -494,8 +567,13 @@ def watch_directory(
     # Find the deepest common directory to watch ..
     watch_dir = find_deepest_common_directory(matching_items)
 
+    # .. when everything that matched is a single file, the deepest common path is that file,
+    # so watch the directory that contains it ..
+    if not os.path.isdir(watch_dir):
+        watch_dir = os.path.dirname(watch_dir)
+
     # .. create the event handler ..
-    event_handler = ZatoFileSystemEventHandler(matching_items, session, invoke_url, event_types, file_patterns)
+    event_handler = handler_class(matching_items, session, invoke_url, event_types, file_patterns, observer_type)
 
     # .. and schedule the observer.
     _ = observer.schedule(event_handler, watch_dir, recursive=True)
@@ -569,6 +647,13 @@ if __name__ == '__main__':
         help=f'File patterns to monitor (default: {default_patterns})'
     )
 
+    _ = parser.add_argument(
+        '--tls-material',
+        dest='is_tls_material',
+        action='store_true',
+        help=f'Report changed TLS material ({TLS_Material_Patterns}) to the outgoing connections that read it'
+    )
+
     # Parse arguments
     args = parser.parse_args()
 
@@ -579,9 +664,11 @@ if __name__ == '__main__':
 
     try:
         matching_items = []
-        is_incoming_services = base_dir.rstrip(os.path.sep).endswith(os.path.join('incoming', 'services'))
+        pickup_suffixes = (os.path.join('incoming', 'services'), os.path.join('incoming', 'user-conf'))
+        is_pickup_directory = base_dir.rstrip(os.path.sep).endswith(pickup_suffixes)
 
-        if is_incoming_services:
+        # TLS material and the pickup directories of a server are watched as a whole, without looking for any source layout in them
+        if args.is_tls_material or is_pickup_directory:
             matching_items = [base_dir]
             logger.info('Watching for changes in %s', base_dir)
         else:
@@ -601,6 +688,12 @@ if __name__ == '__main__':
             # Use the parsed arguments
             file_patterns = args.patterns
             observer_type = args.observer_type
+            handler_class = ZatoFileSystemEventHandler
+
+            # TLS material is only ever reported by its path, never deployed
+            if args.is_tls_material:
+                file_patterns = TLS_Material_Patterns
+                handler_class = TLSMaterialEventHandler
 
             logger.info('Using file patterns: %s', file_patterns)
             logger.info('Using observer type: %s', observer_type)
@@ -618,6 +711,7 @@ if __name__ == '__main__':
                     event_types=None,
                     file_patterns=file_patterns,
                     observer_type=observer_type,
+                    handler_class=handler_class,
                 )
                 observer.start()
                 logger.info('Watching for changes, press Ctrl+C to stop...')

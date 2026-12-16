@@ -10,17 +10,18 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 import time
 
-# redis
-from redis import Redis
-
 # Zato
-from zato.common.api import PubSub
+from zato.common.test import pubsub_db
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist
+    from typing import ClassVar
+    from zato.common.typing_ import any_, anylist, strlist
+
+    ClassVar = ClassVar
+    strlist = strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -28,15 +29,6 @@ if 0:
 logger = logging.getLogger('zato.test.pubsub_sec_delete')
 
 _settle_time = 0.5
-
-_test_redis_host = 'localhost'
-_test_redis_port = 6379
-_test_redis_db   = PubSub.Test_Redis_DB
-
-_Subs_Prefix        = 'zato:pubsub:subs:'
-_Topic_Subs_Prefix  = 'zato:pubsub:topic_subs:'
-_Stream_Prefix      = 'zato:pubsub:stream:'
-_Sub_Pending_Prefix = 'zato:pubsub:sub_pending:'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,16 +49,10 @@ def _get_publisher() -> 'any_':
 
 # ################################################################################################################################
 
-def _get_redis() -> 'Redis':
-    redis = Redis(host=_test_redis_host, port=_test_redis_port, db=_test_redis_db, decode_responses=True)
-    return redis
-
-# ################################################################################################################################
-
 def _get_subscriptions(admin:'any_', sec_name:'str') -> 'anylist':
     """ Returns all subscriptions for a given security definition name.
     """
-    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {'cluster_id': 1})
+    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {})
 
     if isinstance(sub_list, list):
         items:'anylist' = sub_list
@@ -94,7 +80,7 @@ def _get_sub_keys_for_sec(admin:'any_', sec_name:'str') -> 'list[str]':
 def _get_permissions(admin:'any_', sec_name:'str') -> 'anylist':
     """ Returns all permissions for a given security definition name.
     """
-    perm_list = admin.invoke('zato.pubsub.permission.get-list', {'cluster_id': 1})
+    perm_list = admin.invoke('zato.pubsub.permission.get-list', {})
 
     if isinstance(perm_list, list):
         items:'anylist' = perm_list
@@ -123,6 +109,10 @@ class TestSecurityDeletePubSubCleanup:
     """ Verifies that deleting a security definition cleans up all pub/sub state (Gaps 18-25).
     """
 
+    # The subscription keys and the topics that the first test collects for the tests that follow it
+    _sub_keys_before: 'ClassVar[strlist]'
+    _topics_before: 'ClassVar[strlist]'
+
 # ################################################################################################################################
 
     def test_01_subscriptions_deleted_from_odb(self, zato_server:'any_') -> 'None':
@@ -136,8 +126,8 @@ class TestSecurityDeletePubSubCleanup:
         assert len(subs_before) >= 2, f'Expected at least 2 subscriptions before delete, got {len(subs_before)}'
 
         # .. collect sub_keys and topic info before delete for subsequent tests ..
-        self.__class__._sub_keys_before = _get_sub_keys_for_sec(admin, 'test.secdel.subscriber') # type: ignore[attr-defined]
-        self.__class__._topics_before = ['secdel.topic.alpha', 'secdel.topic.beta', 'secdel.topic.gamma'] # type: ignore[attr-defined]
+        self.__class__._sub_keys_before = _get_sub_keys_for_sec(admin, 'test.secdel.subscriber')
+        self.__class__._topics_before = ['secdel.topic.alpha', 'secdel.topic.beta', 'secdel.topic.gamma']
 
         # .. delete the security definition ..
         _delete_security_definition(admin)
@@ -149,28 +139,24 @@ class TestSecurityDeletePubSubCleanup:
 
 # ################################################################################################################################
 
-    def test_02_redis_sets_cleaned(self, zato_server:'any_') -> 'None':
-        """ GAP 19: Redis subscriber sets and topic subscriber sets are cleaned up
+    def test_02_subscription_state_cleaned(self, zato_server:'any_') -> 'None':
+        """ GAP 19: The pub/sub database subscription state is cleaned up
         for all subscriptions that belonged to the deleted security definition.
         """
-        redis = _get_redis()
+        sub_keys:'list[str]' = self.__class__._sub_keys_before
+        topics:'list[str]' = self.__class__._topics_before
 
-        sub_keys:'list[str]' = self.__class__._sub_keys_before # type: ignore[attr-defined]
-        topics:'list[str]' = self.__class__._topics_before # type: ignore[attr-defined]
-
-        # .. verify no sub_key has remaining subs set entries ..
+        # .. verify no sub_key has remaining subscription rows ..
         for sub_key in sub_keys:
-            subs_key = f'{_Subs_Prefix}{sub_key}'
-            card:'int' = redis.scard(subs_key) # type: ignore[assignment]
-            assert card == 0, f'Expected subs set to be empty for {sub_key}, got {card}'
+            subscribed = pubsub_db.get_subscribed_topics(sub_key)
+            assert subscribed == [], f'Expected no subscriptions left for {sub_key}, got {subscribed}'
 
-        # .. verify no topic_subs set contains any of the old sub_keys ..
+        # .. verify no topic lists any of the old sub_keys among its subscribers ..
         for topic_name in topics:
-            topic_subs_key = f'{_Topic_Subs_Prefix}{topic_name}'
+            subscribers = pubsub_db.get_topic_subscribers(topic_name)
             for sub_key in sub_keys:
-                is_member:'int' = redis.sismember(topic_subs_key, sub_key) # type: ignore[assignment]
-                assert is_member == 0, \
-                    f'Expected sub_key {sub_key} removed from topic_subs for {topic_name}'
+                assert sub_key not in subscribers, \
+                    f'Expected sub_key {sub_key} removed from the subscribers of {topic_name}'
 
 # ################################################################################################################################
 
@@ -200,7 +186,6 @@ class TestSecurityDeletePubSubCleanup:
             'is_active': True,
             'username': 'test.secdel.subscriber.v2',
             'realm': 'testrealm',
-            'cluster_id': 1,
         })
 
         new_sec_id = new_sec['id']
@@ -216,7 +201,6 @@ class TestSecurityDeletePubSubCleanup:
 
         # .. subscribe to a topic - this must succeed without conflicts ..
         sub_response = admin.invoke('zato.pubsub.subscription.create', {
-            'cluster_id': 1,
             'topic_name_list': ['secdel.topic.alpha'],
             'sec_base_id': new_sec_id,
             'delivery_type': 'pull',
@@ -236,35 +220,31 @@ class TestSecurityDeletePubSubCleanup:
         """ GAPs 22+23: Push delivery config (_push_subs) is removed and delivery greenlets
         are stopped. Verified by confirming no pending messages accumulate after security delete.
         """
-        redis = _get_redis()
+        sub_keys:'list[str]' = self.__class__._sub_keys_before
 
-        sub_keys:'list[str]' = self.__class__._sub_keys_before # type: ignore[attr-defined]
-
-        # .. verify no sub_pending keys remain for the old sub_keys ..
+        # .. verify no delivery rows remain for the old sub_keys ..
         for sub_key in sub_keys:
-            sub_pending_key = f'{_Sub_Pending_Prefix}{sub_key}'
-            exists:'int' = redis.exists(sub_pending_key) # type: ignore[assignment]
-            assert exists == 0, f'Expected sub_pending key gone for {sub_key}'
+            pending_count = pubsub_db.count_pending(sub_key)
+            assert pending_count == 0, f'Expected no delivery rows for {sub_key}, got {pending_count}'
 
         # .. publish messages to the topics - they must not accumulate for deleted subs ..
         publisher = _get_publisher()
 
-        for topic_name in self.__class__._topics_before: # type: ignore[attr-defined]
-            _ = publisher.publish(topic_name, 'orphan-test-payload')
+        for topic_name in self.__class__._topics_before:
+            _ = publisher.publish(topic_name, 'no-subscriber-test-payload')
 
         time.sleep(_settle_time)
 
         # .. verify no new pending state appeared for the old sub_keys ..
         for sub_key in sub_keys:
-            sub_pending_key = f'{_Sub_Pending_Prefix}{sub_key}'
-            exists_after:'int' = redis.exists(sub_pending_key) # type: ignore[assignment]
-            assert exists_after == 0, \
+            pending_count_after = pubsub_db.count_pending(sub_key)
+            assert pending_count_after == 0, \
                 f'Expected no pending accumulation for deleted sub_key {sub_key}'
 
 # ################################################################################################################################
 
     def test_06_pattern_matcher_cleaned(self, zato_server:'any_') -> 'None':
-        """ GAP 24: The pattern matcher no longer holds permissions for the deleted username.
+        """ GAP 24: The pattern matcher no longer has permissions for the deleted username.
         Verified by confirming that publishing with a new user to the same topic pattern
         works (old permissions don't interfere) and the old username has no access.
         """

@@ -13,19 +13,27 @@
 <script type="text/javascript" src="/static/tippy/tippy.js"></script>
 
 <script type="text/javascript" src="/static/js/common.js"></script>
+<script type="text/javascript" src="/static/js/shared/popup.js"></script>
+<script type="text/javascript" src="/static/js/shared/highlight.js"></script>
 <script type="text/javascript" src="/static/js/invoker.js"></script>
 <script type="text/javascript" src="/static/js/log_streaming.js"></script>
 <script type="module" src="/static/message-viewer-src/message-viewer-init.js"></script>
+<script type="text/javascript" src="/static/js/service/ide-tokenizers.js"></script>
+<script type="text/javascript" src="/static/js/service/ide-highlight.js"></script>
+<script type="text/javascript" src="/static/js/service/ide-view.js"></script>
 <script type="text/javascript" src="/static/js/service/ide.js"></script>
 
 <link rel="stylesheet" media="screen" href="/static/css/tippy.css" />
+<link rel="stylesheet" media="screen" href="/static/css/shared/popup.css" />
+<link rel="stylesheet" media="screen" href="/static/css/shared/panel-menu.css" />
+<link rel="stylesheet" media="screen" href="/static/css/shared/highlight.css" />
 <link rel="stylesheet" media="screen" href="/static/css/service/ide.css" />
+<link rel="stylesheet" media="screen" href="/static/css/service/ide_highlight.css" />
 <link rel="stylesheet" media="screen" href="/static/css/invoker.css" />
 <link rel="stylesheet" media="screen" href="/static/message-viewer-src/message-viewer.css" />
 
 <div id="main-area-container">
     <div class="item" id="editor-container">
-        <input type="hidden" id="cluster_name" value="{{ cluster_name }}"/>
         <input type="hidden" id="current_fs_location" value="{{ data.current_fs_location }}"/>
         <input type="hidden" id="current_root_directory" value="{{ data.current_root_directory }}"/>
         <input type="hidden" id="root_directory_count" value="{{ data.root_directory_count }}"/>
@@ -113,14 +121,20 @@
 
                     <tr colspan="2" class="invoker-tr">
                         <td>
+                            <div id="request-view-toggle" class="invoker-view-toggle">
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('request', 'tree')" id="request-view-tree" class="invoker-view-link">Tree</a> |
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('request', 'pretty')" id="request-view-pretty" class="invoker-view-link">Pretty</a> |
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('request', 'raw')" id="request-view-raw" class="invoker-view-link current">Raw</a>
+                            </div>
                             <div class="invoker-area">
-                                <form id="invoke-service-request-form"><textarea id="data-request" name="data-request"
+                                <form id="invoke-service-request-form"><input type="hidden" id="data-format" name="data_format" value="auto"/><textarea id="data-request" name="data-request"
                                     placeholder="Enter parameters as key=value pairs, e.g.:
 key1=value1
 key2=value2
 
 Ctrl+↑/↓ to browse history
 Ctrl+K for full history"></textarea></form>
+                                <div id="data-request-pretty" class="invoker-pretty-pane hidden"></div>
                             </div>
                         </td>
                     </tr>
@@ -130,19 +144,32 @@ Ctrl+K for full history"></textarea></form>
                             <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0;">
                                 <div style="text-align: left;">
                                     <div id="singleton-form-parent" class="hidden"></div>
-                                    <span id="result-header" class="dimmed zato-not-used">Waiting for request ..</span>
-                                    <span id="invoking-please-wait" class="hidden">Invoking ..</span>
-                                    <span id="deploying-please-wait" class="hidden">Deploying ..</span>
-                                    <span id="getting-info-please-wait" class="hidden">Getting info ..</span>
-                                </div>
-                                <div style="text-align: right;">
+                                    <a href="javascript:void(0)" id="insert-sample-link" class="common hidden">Samples</a>
+                                    <select id="payload-format-select" class="default" title="How to treat the request and response payloads">
+                                        <optgroup label="Data format">
+                                            <option value="auto">Auto</option>
+                                            <option value="json">JSON</option>
+                                            <option value="key-value">Key=value</option>
+                                            <option value="hl7-v2">HL7 v2</option>
+                                            <option value="fhir">FHIR</option>
+                                            <option value="xml">XML</option>
+                                            <option value="edifact">EDIFACT</option>
+                                        </optgroup>
+                                    </select>
+                                    <select id="invoke-mode-select" class="default" title="How to invoke the service">
+                                        <optgroup label="Invoke as">
+                                            <option value="service">Service</option>
+                                        </optgroup>
+                                    </select>
                                     <input type="button" id="open-history-overlay" value="History" title="Open full history (Ctrl+K)" onclick="$.fn.zato.ide.open_history_overlay();"/><span style="user-select: none;"></span>
-                                    <input type="button" id="header-left-link-deploy" value="Deploy" class="not-different">
                                     <input
                                         id="invoke-service"
                                         type="button"
                                         {% if not data.current_fs_location and not data.current_file_service_list and not current_object_name %}disabled="disabled" class="no-click"{% endif %}
                                         value="Invoke"/>
+                                    <span id="result-header" class="dimmed zato-not-used"></span>
+                                    <span id="invoking-please-wait" class="hidden">Invoking ..</span>
+                                    <span id="getting-info-please-wait" class="hidden">Getting info ..</span>
                                 </div>
                             </div>
                         </td>
@@ -151,9 +178,15 @@ Ctrl+K for full history"></textarea></form>
                     <tr colspan="2" class="invoker-tr">
                         <td style="padding-top: 0;">
                             <form id="invoke-service-form" novalidate="" method="post"></form>
+                            <div id="response-view-toggle" class="invoker-view-toggle">
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('response', 'tree')" id="response-view-tree" class="invoker-view-link">Tree</a> |
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('response', 'pretty')" id="response-view-pretty" class="invoker-view-link">Pretty</a> |
+                                <a href="javascript:$.fn.zato.ide.show_pane_view('response', 'raw')" id="response-view-raw" class="invoker-view-link current">Raw</a>
+                            </div>
                             <div id="response-panel" class="invoker-area">
                                 <textarea id="data-response" readonly
-                                    placeholder="No response yet - invoke the service to see results here"></textarea>
+                                    placeholder="No results"></textarea>
+                                <div id="data-response-pretty" class="invoker-pretty-pane hidden"></div>
                             </div>
                             <div id="message-viewer-wrapper" style="display: none;"></div>
                             </form>
@@ -211,9 +244,7 @@ Ctrl+K for full history"></textarea></form>
 
 
     window.addEventListener('beforeunload', function() {
-        if ($.fn.zato.log_streaming.eventSource) {
-            $.fn.zato.log_streaming.eventSource.close();
-        }
+        $.fn.zato.log_streaming.stop_streaming();
     });
 
     setTimeout(function() {

@@ -8,10 +8,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -19,14 +25,13 @@ from zato.cli.enmasse.exporters.channel_rest import ChannelExporter
 from zato.cli.enmasse.importers.channel_rest import ChannelImporter
 from zato.common.test.enmasse_._template_rest_gateway import template_rest_gateway
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import stranydict, SASession
-    stranydict, SASession = stranydict, SASession
+    from zato.common.typing_ import anydict, stranydict, SASession
+    anydict, stranydict, SASession = anydict, stranydict, SASession
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -41,7 +46,8 @@ class TestEnmasseChannelRESTGatewayExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_rest_gateway.encode('utf-8'))
@@ -66,8 +72,6 @@ class TestEnmasseChannelRESTGatewayExporter(TestCase):
         if not self.yaml_config:
             self.yaml_config = self.importer.from_path(self.temp_file.name)
 
-        _ = self.importer.get_cluster(self.session)
-
         self.session.commit()
 
 # ################################################################################################################################
@@ -80,11 +84,10 @@ class TestEnmasseChannelRESTGatewayExporter(TestCase):
         if rest_channels := self.yaml_config.get('channel_rest', []):
             logger.info('Importing %d REST channels for test', len(rest_channels))
 
-            self.channel_importer.importer.cluster_id = self.importer.cluster_id
             created, updated = self.channel_importer.sync_channel_rest(rest_channels, self.session)
             logger.info('Imported %d REST channels', len(created) + len(updated))
 
-            all_exported_channels = self.channel_exporter.export(self.session, self.importer.cluster_id)
+            all_exported_channels = self.channel_exporter.export(self.session)
 
             exported_channels = [
                 channel for channel in all_exported_channels
@@ -123,7 +126,7 @@ class TestEnmasseChannelRESTGatewayExporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 # ################################################################################################################################

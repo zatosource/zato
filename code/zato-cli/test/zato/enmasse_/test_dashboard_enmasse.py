@@ -10,7 +10,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import atexit
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -22,11 +21,34 @@ from base64 import b64encode
 from logging import basicConfig, getLogger, WARN
 from unittest import main, TestCase
 
+# The directory with the shared SQL container helpers used by the live database tests
+_live_sql_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..', 'tests', 'python', 'zato-common', 'lib'))
+sys.path.insert(0, _live_sql_dir)
+
+# Zato
+from live_sql.containers import start_postgresql, stop_container  # noqa: E402
+from live_sql.env import build_env  # noqa: E402
+from zato.common.crypto.api import CryptoManager  # noqa: E402
+from zato.common.test.kept_dirs import keep_test_dir, make_test_dir, remove_test_dir  # noqa: E402
+from zato.common.test.reservation import reserve_name, reserve_port  # noqa: E402
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 basicConfig(level=WARN, format='%(asctime)s - %(message)s')
 logger = getLogger(__name__)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ModuleCtx:
+
+    # The PostgreSQL container that stores the Zato database of the environment under test
+    Database_Purpose          = 'dashboard-enmasse-postgresql'
+    Database_Container_Prefix = 'zato-dashboard-enmasse-postgresql'
+    Database_Username         = 'zato_dashboard_enmasse'
+    Database_Name             = 'zato_dashboard_enmasse'
+    Database_Password         = 'password.' + CryptoManager.generate_hex_string()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -145,25 +167,42 @@ class TestDashboardEnmasse(TestCase):
 
         cls.port = _find_free_port()
         broker_port = _find_free_port()
-        _tmpdir = tempfile.mkdtemp(prefix='zato_dashboard_enmasse_test_')
+        _tmpdir = make_test_dir('zato_dashboard_enmasse_test_')
+
+        # The Zato database of the environment resides in a PostgreSQL container of its own ..
+        cls.database_port = reserve_port(ModuleCtx.Database_Purpose)
+        cls.database_container = reserve_name(ModuleCtx.Database_Container_Prefix)
+
+        database_server = start_postgresql(
+            container_name=cls.database_container.name,
+            port=cls.database_port.port,
+            username=ModuleCtx.Database_Username,
+            password=ModuleCtx.Database_Password,
+            db_name=ModuleCtx.Database_Name,
+            needs_ssl=False,
+        )
+
+        # .. which quickstart, the server and the CLI select through the same environment variables.
+        cls.database_env = build_env(database_server.details)
 
         qs_dir = os.path.join(_tmpdir, 'qs')
         os.makedirs(qs_dir)
 
         qs_env = os.environ.copy()
+        qs_env.update(cls.database_env)
         qs_env.pop('COVERAGE_PROCESS_START', None)
 
         qs_cmd = [
             _ZATO_BIN, 'quickstart', 'create', qs_dir,
-            '--servers', '1',
             '--server-api-client-for-scheduler-password', _PASSWORD,
             '--no-scheduler',
         ]
 
         result = subprocess.run(qs_cmd, capture_output=True, text=True, timeout=120, env=qs_env)
         if result.returncode != 0:
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            keep_test_dir(_tmpdir, 'quickstart create failed')
             _tmpdir = None
+            cls._stop_database()
             raise SkipTest(
                 f'ZATO DASHBOARD ENMASSE TESTS SKIPPED - quickstart create failed:\n'
                 f'{result.stdout}\n{result.stderr}')
@@ -178,6 +217,7 @@ class TestDashboardEnmasse(TestCase):
         update_config_file(config, repo_location, 'server.conf')
 
         env = os.environ.copy()
+        env.update(cls.database_env)
         env['Zato_Config_Bind_Port'] = str(cls.port)
         env['Zato_Broker_HTTP_Port'] = str(broker_port)
         env.pop('COVERAGE_PROCESS_START', None)
@@ -200,11 +240,22 @@ class TestDashboardEnmasse(TestCase):
         cls._server_thread.start()
 
         try:
-            _wait_for_server('127.0.0.1', cls.port, _PASSWORD, timeout=5)
+            _wait_for_server('127.0.0.1', cls.port, _PASSWORD, timeout=60)
         except Exception:
             cls._dump_debug(repo_location)
             _kill_proc(_server_proc)
+            cls._stop_database()
+            keep_test_dir(_tmpdir, 'the server did not start')
             raise
+
+    @classmethod
+    def _stop_database(cls) -> 'None':
+        """ Stops the PostgreSQL container of the environment and releases its port and its name.
+        """
+        stop_container(cls.database_container.name)
+
+        cls.database_port.release()
+        cls.database_container.release()
 
     @classmethod
     def _dump_debug(cls, repo_location=None):
@@ -219,7 +270,7 @@ class TestDashboardEnmasse(TestCase):
             server_log = os.path.join(cls.server_dir, 'logs', 'server.log')
 
         if os.path.isfile(server_log):
-            print(f'\n--- server.log tail: ---', file=sys.stderr)
+            print('\n--- server.log tail: ---', file=sys.stderr)
             with open(server_log) as f:
                 for line in f.readlines()[-50:]:
                     print(line.rstrip(), file=sys.stderr)
@@ -231,10 +282,18 @@ class TestDashboardEnmasse(TestCase):
         _kill_proc(_server_proc)
         _server_proc = None
         if _tmpdir and os.path.isdir(_tmpdir):
-            shutil.rmtree(_tmpdir, ignore_errors=True)
+            remove_test_dir(_tmpdir)
         _tmpdir = None
+        cls._stop_database()
 
 # ################################################################################################################################
+
+    def _cli_env(self):
+        """The environment for a CLI enmasse run - the same Zato database the server reads."""
+        env = os.environ.copy()
+        env.update(self.database_env)
+        env.pop('COVERAGE_PROCESS_START', None)
+        return env
 
     def _invoke_server(self, payload):
         """POST to /zato/api/invoke/zato.server.invoker - the same endpoint the dashboard uses."""
@@ -293,10 +352,11 @@ class TestDashboardEnmasse(TestCase):
 
         if isinstance(data, dict):
             if not data.get('is_ok', False):
-                print(f'\n--- DEBUG dashboard import failed:', file=sys.stderr)
+                print('\n--- DEBUG dashboard import failed:', file=sys.stderr)
                 print(f'--- DEBUG stdout:\n{data.get("stdout", "")}', file=sys.stderr)
                 print(f'--- DEBUG stderr:\n{data.get("stderr", "")}', file=sys.stderr)
                 print(f'--- DEBUG exit_code: {data.get("exit_code")}', file=sys.stderr)
+                self._dump_debug()
             self.assertTrue(data.get('is_ok', False),
                 f'Dashboard import returned is_ok=false: {data.get("stderr", "")}')
 
@@ -368,8 +428,6 @@ class TestDashboardEnmasse(TestCase):
         """Import via CLI, export via dashboard endpoint - cross-method consistency."""
         from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 
-        skip_fields = _time_dependent_fields | _random_fields
-
         tmp_path = os.path.join(tempfile.gettempdir(), f'zato-dash-cli-{os.getpid()}.yaml')
         try:
             with open(tmp_path, 'w') as f:
@@ -377,7 +435,7 @@ class TestDashboardEnmasse(TestCase):
 
             result = subprocess.run(
                 [_ZATO_BIN, 'enmasse', self.server_dir, '--verbose', '--import', '--input', tmp_path],
-                capture_output=True, text=True, timeout=30,
+                capture_output=True, text=True, timeout=30, env=self._cli_env(),
             )
             self.assertEqual(result.returncode, 0,
                 f'CLI import failed: {result.stdout[:300]}\n{result.stderr[:300]}')
@@ -406,7 +464,7 @@ class TestDashboardEnmasse(TestCase):
         try:
             result = subprocess.run(
                 [_ZATO_BIN, 'enmasse', self.server_dir, '--verbose', '--export', '--output', export_path],
-                capture_output=True, text=True, timeout=30,
+                capture_output=True, text=True, timeout=30, env=self._cli_env(),
             )
             self.assertEqual(result.returncode, 0,
                 f'CLI export failed: {result.stdout[:300]}\n{result.stderr[:300]}')

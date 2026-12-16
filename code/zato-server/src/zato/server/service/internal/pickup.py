@@ -13,13 +13,11 @@ from pathlib import PurePath
 from time import sleep
 from traceback import format_exc
 
-# Bunch
-from zato.common.ext.bunch import Bunch
-
 # Zato
 from zato.common.api import EnvFile
 from zato.common.broker_message import ValueConstant, HOT_DEPLOY, MESSAGE_TYPE
 from zato.common.typing_ import cast_, dataclass, from_dict, optional
+from zato.common.user_config import UserConfigFile
 from zato.common.util.api import get_config, get_user_config_name
 from zato.common.util.open_ import open_r
 from zato.server.service import Service
@@ -30,6 +28,13 @@ from zato.server.service import Service
 if 0:
     from zato.common.typing_ import any_, stranydict
     stranydict = stranydict
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# A yaml file in a user-conf directory is read from disk by whatever component named it,
+# e.g. default-models.yaml by LLM connections, so there is nothing to sync in RAM for it.
+_yaml_suffixes = ('.yaml', '.yml')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -48,7 +53,7 @@ class _Logger(Service):
     pickup_data_type = None
 
     def handle(self) -> 'None':
-        self.logger.info('%s data received: `%s`', self.pickup_data_type, self.request.raw_request)
+        self.logger.info('%s data received: `%s`', self.pickup_data_type, self.request.raw)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -73,7 +78,7 @@ class LogCSV(Service):
     """ Picks up CSV files and logs their contents.
     """
     def handle(self) -> 'None':
-        raw_request = cast_('stranydict', self.request.raw_request)
+        raw_request = cast_('stranydict', self.request.raw)
         with open_r(raw_request['full_path']) as f:
             reader = csv.reader(f)
             for idx, line in enumerate(reader, 1):
@@ -83,10 +88,11 @@ class LogCSV(Service):
 # ################################################################################################################################
 
 class _Updater(Service):
+    changes_config = True
     pickup_action: 'ValueConstant'
 
     def handle(self) -> 'None':
-        raw_request = cast_('stranydict', self.request.raw_request)
+        raw_request = cast_('stranydict', self.request.raw)
 
         self.config_dispatcher.publish({
             'action': self.pickup_action.value,
@@ -104,7 +110,7 @@ class _Updater(Service):
 # ################################################################################################################################
 
 class UpdateStatic(_Updater):
-    """ Picks up static files and distributes them to all server processes.
+    """ Picks up static files and distributes them to the server.
     """
     pickup_action = HOT_DEPLOY.CREATE_STATIC
 
@@ -112,7 +118,7 @@ class UpdateStatic(_Updater):
 # ################################################################################################################################
 
 class UpdateUserConf(_Updater):
-    """ Picks up user-defined config files and distributes them to all server processes.
+    """ Picks up user-defined config files and distributes them to the server.
     """
     pickup_action = HOT_DEPLOY.CREATE_USER_CONF
 
@@ -125,7 +131,7 @@ class UpdateEnmasse(Service):
     def handle(self) -> 'None':
 
         # Add type hints ..
-        raw_request = cast_('stranydict', self.request.raw_request)
+        raw_request = cast_('stranydict', self.request.raw)
 
         # .. extract the path to the enmasse file ..
         enmasse_file_path = raw_request['full_path']
@@ -154,7 +160,7 @@ class _OnUpdate(Service):
 
         #
         # First, we need to combine relative_dir with our own server's root directory.
-        # This is needed because other servers may be in different root directories
+        # This is needed because a server may be installed in any root directory
         # yet the relative_dir to the file will be the same.
         #
         # For instance, we can have server directories as such
@@ -217,7 +223,7 @@ class _OnUpdate(Service):
             #
             # Step (2) - Save the file
             #
-            with self.lock('{}-{}-{}'.format(self.name, self.server.name, ctx.full_path)): # type: ignore
+            with self.lock('{}-{}-{}'.format(self.name, self.server.name, ctx.full_path)):
 
                 should_ignore_write = ctx.full_path.endswith(('.ini', '.zrules'))
 
@@ -294,6 +300,9 @@ class OnUpdateUserConf(_OnUpdate):
     def _is_rules_file(self, file_path:'str') -> 'bool':
         return file_path.endswith('.zrules')
 
+    def _is_yaml_file(self, file_path:'str') -> 'bool':
+        return file_path.endswith(_yaml_suffixes)
+
 # ################################################################################################################################
 
     def sync_pickup_file_in_ram(self, ctx:'UpdateCtx') -> 'None':
@@ -306,6 +315,11 @@ class OnUpdateUserConf(_OnUpdate):
         elif self._is_rules_file(ctx.full_path):
             _ = self.server.rules.load_rules_from_file(ctx.full_path)
 
+        # .. or a yaml file, which lives on disk only and is never read through self.config,
+        # .. so the write above is all there was to do ..
+        elif self._is_yaml_file(ctx.full_path):
+            return
+
         # .. otherwise, this is a file with user configuration.
         else:
             conf_key = ctx.file_name
@@ -313,9 +327,18 @@ class OnUpdateUserConf(_OnUpdate):
             conf = get_config(conf_base_dir, conf_key, raise_on_error=True, log_exception=False)
 
             user_config_name = get_user_config_name(conf_key)
-            entry:'Bunch' = self.server.user_config.setdefault(user_config_name, Bunch())
-            _ = entry.clear()
-            _ = entry.update(conf)
+            user_config = self.server.user_config
+
+            # A file that was not there when the server started has nothing to update yet,
+            # and it is read the same way as the ones that were
+            if user_config_name not in user_config:
+                user_config[user_config_name] = UserConfigFile(conf_key, user_config, conf)
+                return
+
+            # The file itself is kept and only what it contains is replaced, so anything
+            # already pointing to it keeps pointing to the file that was reloaded
+            entry:'UserConfigFile' = user_config[user_config_name]
+            _ = entry.zato_reload(conf)
 
 # ################################################################################################################################
 

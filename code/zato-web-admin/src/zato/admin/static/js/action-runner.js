@@ -11,9 +11,34 @@
  *       link_elem: <anchor element>,
  *       url: '<POST target>',
  *       data: '<optional POST body>',
- *       parse: function(jqXHR, textStatus) { return {is_success, label, details_title, details_body}; },
- *       details_modal_title: 'Response'
+ *       parse: function(jqXHR, textStatus) {
+ *           return {is_success, label, details_title, details_body, details_lexer, status_code};
+ *       },
+ *       details_modal_title: 'Response',
+ *       placement: 'left',
+ *       show_spinner: true,
+ *       on_success: function(instance, r) { ... },
+ *       on_error: function(instance, r) { ... }
  *   });
+ *
+ *   Every parse function returns the full shape above - details_lexer is the Pygments
+ *   lexer the details highlight with, an empty string meaning server-side auto-detection.
+ *
+ *   show_spinner is optional and true by default - with false, the tooltip is not shown
+ *   before the response arrives, so a caller showing its own indicator has the tooltip
+ *   report the outcome only.
+ *
+ *   on_success and on_error are optional - on_success replaces the OK tooltip altogether,
+ *   on_error runs before the error tooltip is rendered, e.g. to take the caller's own
+ *   indicator down, the tooltip with its Show details link still following.
+ *
+ *   on_complete is optional too - it runs on either outcome, before the outcome is
+ *   rendered and before on_success or on_error, e.g. to take the caller's own indicator
+ *   down whichever way the request went.
+ *
+ *   min_wait_ms is optional and 0 by default - with a value, the outcome is not reported
+ *   sooner than that many milliseconds after run() was called, so a caller showing its
+ *   own spinner has it on screen for at least that long rather than flashing it.
  *
  *   $.fn.zato.action_runner.close_all();
  */
@@ -129,6 +154,35 @@ var _active_instance = null;
 var _details_store = {};
 var _details_seq = 0;
 
+// How wide the summary may render before it wraps onto the next line
+var _error_label_max_width_px = 280;
+
+// What run() falls back to when a caller leaves an option out
+var _run_defaults = {
+    data: '',
+    details_modal_title: 'Response',
+    spinner_label: 'Pinging ..',
+    show_delay_ms: 0,
+    min_wait_ms: 0,
+    placement: 'top',
+    success_hide_ms: 800
+};
+
+// What the details modal shows when the response body came back empty
+var _empty_body_label = '(empty response)';
+
+// What a plain-text response reads as when it came back empty
+var _empty_ok_label = 'OK';
+var _empty_error_label = 'Error';
+
+// Reads one optional run() argument, falling back to the defaults above
+function _opt(opts, name) {
+    if(name in opts) {
+        return opts[name];
+    }
+    return _run_defaults[name];
+}
+
 function _make_overlay_draggable($overlay) {
     var is_dragging = false;
     var offset_x = 0;
@@ -164,7 +218,13 @@ function _escape_html(text) {
 }
 
 function _default_parse(jqXHR, textStatus) {
-    var body = jqXHR.responseText || '';
+
+    // A request that never reached the server has no response text at all
+    var body = jqXHR.responseText;
+    if(body === undefined) {
+        body = '';
+    }
+
     var is_http_ok = (jqXHR.status >= 200 && jqXHR.status < 300);
 
     var parsed = null;
@@ -174,48 +234,73 @@ function _default_parse(jqXHR, textStatus) {
         parsed = null;
     }
 
+    // A JSON body is the backend's display-ready shape - a one-line summary for
+    // the tippy, the full text for the details modal and the lexer the details
+    // highlight with, all built by ping_json_response server-side. The transport
+    // itself answered with 200 whatever the ping's outcome, so there is
+    // no status code to show.
     if(parsed && typeof parsed === 'object') {
-        var is_success = !!parsed.is_success;
-        var label = parsed.inner_exception_message
-            || parsed.exception_message
-            || parsed.status_text
-            || (is_success ? 'OK' : 'No response');
-        var details_body = parsed.info || parsed.exception_message || '';
-        var details_title = parsed.exception_message || parsed.status_text || '';
         return {
-            is_success: is_success,
-            label: label,
-            details_title: details_title,
-            details_body: details_body
+            is_success: parsed.is_success,
+            label: parsed.message,
+            details_title: parsed.message,
+            details_body: parsed.details,
+            details_lexer: parsed.details_lexer,
+            status_code: 0
         };
     }
 
+    // A plain-text body answers with itself
     if(is_http_ok) {
+        var ok_label = body;
+        if(ok_label === '') {
+            ok_label = _empty_ok_label;
+        }
         return {
             is_success: true,
-            label: body ? body : 'OK',
+            label: ok_label,
             details_title: '',
-            details_body: body
+            details_body: body,
+            details_lexer: '',
+            status_code: jqXHR.status
         };
     }
 
+    var error_label = body;
+    if(error_label === '') {
+        error_label = _empty_error_label;
+    }
     return {
         is_success: false,
-        label: body || 'Error',
-        details_title: body || 'Error',
-        details_body: body
+        label: error_label,
+        details_title: error_label,
+        details_body: body,
+        details_lexer: '',
+        status_code: jqXHR.status
     };
 }
 
-function _render_success(instance, label) {
+function _render_success(instance, label, hide_ms) {
     var html = '<div style="display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:13px;color:#fff;margin:-5px -9px;padding:5px 9px">' +
         _escape_html(label) + '</div>';
     instance.setContent(html);
-    _hide_timer = setTimeout(function() { instance.hide(); }, 800);
+
+    var hide = function() {
+        $(document).off('mousedown.action_runner_success');
+        instance.hide();
+    };
+
+    // A click anywhere takes the tooltip down before its time is up
+    $(document).off('mousedown.action_runner_success').on('mousedown.action_runner_success', hide);
+    _hide_timer = setTimeout(hide, hide_ms);
 }
 
 function _render_error(instance, label, details_id) {
-    var html = '<span style="display:inline-flex;align-items:center;white-space:nowrap;font-size:13px;color:#f97583">' +
+
+    // The label wraps within the tippy's own width, so a long message never pushes
+    // the tippy out of the page when the link sits at the table's edge
+    var html = '<span style="display:inline-block;max-width:' + _error_label_max_width_px + 'px;' +
+        'white-space:normal;word-break:break-word;text-align:left;font-size:13px;color:#f97583">' +
         _escape_html(label) + '</span>' +
         '<br><a href="javascript:void(0)" style="font-size:12px;margin-top:2px;display:inline-block" ' +
         'onclick="$.fn.zato.action_runner.show_details(\'' + details_id + '\')">Show details</a>';
@@ -228,10 +313,42 @@ $.fn.zato.action_runner = {
 
         var link_elem = opts.link_elem;
         var url = opts.url;
-        var data = opts.data || '';
-        var parse = opts.parse || _default_parse;
-        var on_success = opts.on_success || null;
-        var details_modal_title = opts.details_modal_title || 'Response';
+        var data = _opt(opts, 'data');
+        var details_modal_title = _opt(opts, 'details_modal_title');
+        var spinner_label = _opt(opts, 'spinner_label');
+        var show_delay_ms = _opt(opts, 'show_delay_ms');
+        var min_wait_ms = _opt(opts, 'min_wait_ms');
+        var placement = _opt(opts, 'placement');
+        var success_hide_ms = _opt(opts, 'success_hide_ms');
+
+        var started_at = Date.now();
+
+        var parse = _default_parse;
+        if('parse' in opts) {
+            parse = opts.parse;
+        }
+
+        var on_success = null;
+        if('on_success' in opts) {
+            on_success = opts.on_success;
+        }
+
+        var on_error = null;
+        if('on_error' in opts) {
+            on_error = opts.on_error;
+        }
+
+        var on_complete = null;
+        if('on_complete' in opts) {
+            on_complete = opts.on_complete;
+        }
+
+        // The caller may show an indicator of its own, in which case the tooltip
+        // stays hidden until there is an outcome to report
+        var show_spinner = true;
+        if('show_spinner' in opts) {
+            show_spinner = opts.show_spinner;
+        }
 
         console.log('[action_runner] run: url=' + url + ' data_length=' + data.length + ' has_on_success=' + !!on_success);
         console.log('[action_runner] run: link_elem=' + (link_elem ? link_elem.tagName + '.' + link_elem.className : 'null'));
@@ -263,12 +380,12 @@ $.fn.zato.action_runner = {
         $.fn.zato.action_runner.close_details();
 
         var _spinner_html = '<div style="display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:13px;color:#fff;margin:-5px -9px;padding:5px 9px">' +
-            _spinner_svg + '<span style="margin-left:5px">Pinging ..</span></div>';
+            _spinner_svg + '<span style="margin-left:5px">' + _escape_html(spinner_label) + '</span></div>';
 
         var instance = tippy(link_elem, {
             content: _spinner_html,
             allowHTML: true,
-            placement: 'top',
+            placement: placement,
             trigger: 'manual',
             arrow: true,
             animation: 'fade',
@@ -280,30 +397,76 @@ $.fn.zato.action_runner = {
         });
 
         _active_instance = instance;
-        instance.show();
+
+        // A lead-in delay means the spinner shows up only for requests that actually take
+        // a while - anything that completes sooner never flashes it at all.
+        var show_timer = null;
+        if(!show_spinner) {
+            // The caller has its own indicator on screen - nothing to show yet
+        }
+        else if(show_delay_ms) {
+            show_timer = setTimeout(function() {
+                show_timer = null;
+                instance.show();
+            }, show_delay_ms);
+        }
+        else {
+            instance.show();
+        }
 
         var callback = function(jqXHR, textStatus) {
             console.log('[action_runner] callback: status=' + jqXHR.status + ' textStatus=' + textStatus);
-            console.log('[action_runner] callback: responseText=' + (jqXHR.responseText || '').substring(0, 300));
+            console.log('[action_runner] callback: responseText=' + String(jqXHR.responseText).substring(0, 300));
+
+            // The response beat the lead-in - the spinner is no longer needed.
+            if(show_timer) {
+                clearTimeout(show_timer);
+                show_timer = null;
+            }
+
             var r = parse(jqXHR, textStatus);
-            console.log('[action_runner] callback: parsed is_success=' + r.is_success + ' label=' + (r.label || '').substring(0, 100));
-            if(r.is_success) {
-                if(on_success) {
-                    on_success(instance, r);
-                } else {
-                    _render_success(instance, r.label);
+            console.log('[action_runner] callback: parsed is_success=' + r.is_success + ' label=' + r.label.substring(0, 100));
+
+            var report = function() {
+
+                if(on_complete) {
+                    on_complete(instance, r);
                 }
+
+                if(r.is_success) {
+                    if(on_success) {
+                        on_success(instance, r);
+                    } else {
+                        instance.show();
+                        _render_success(instance, r.label, success_hide_ms);
+                    }
+                } else {
+                    if(on_error) {
+                        on_error(instance, r);
+                    }
+                    instance.show();
+                    _details_seq += 1;
+                    var details_id = 'action-details-' + _details_seq + '-' + Date.now();
+                    _details_store[details_id] = {
+                        title: details_modal_title,
+                        body: r.details_body,
+                        lexer: r.details_lexer,
+                        status_code: r.status_code,
+                        instance: instance
+                    };
+                    _render_error(instance, r.label, details_id);
+                }
+            };
+
+            // The outcome waits until the caller's indicator has been on screen for
+            // its minimum, so a fast response does not flash it
+            var elapsed = Date.now() - started_at;
+            var remaining = Math.max(0, min_wait_ms - elapsed);
+
+            if(remaining) {
+                setTimeout(report, remaining);
             } else {
-                _details_seq += 1;
-                var details_id = 'action-details-' + _details_seq + '-' + Date.now();
-                _details_store[details_id] = {
-                    title: details_modal_title,
-                    heading: r.details_title || r.label,
-                    body: r.details_body || '',
-                    status_code: r.status_code || 0,
-                    instance: instance
-                };
-                _render_error(instance, r.label, details_id);
+                report();
             }
         };
 
@@ -323,9 +486,15 @@ $.fn.zato.action_runner = {
 
         $.fn.zato.action_runner.close_details();
 
-        var body_text = details.body || '(empty response)';
-        var title_text = details.title || 'Response';
-        if (details.status_code) {
+        var body_text = details.body;
+        if(body_text === '') {
+            body_text = _empty_body_label;
+        }
+
+        var title_text = details.title;
+
+        // A status of 0 means the request never reached the server, so there is nothing to show
+        if(details.status_code) {
             title_text += ': ' + details.status_code;
         }
         var escapedTitle = _escape_html(title_text);
@@ -340,11 +509,14 @@ $.fn.zato.action_runner = {
                 '<div class="invoker-modal-body" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden">' +
                     '<div class="invoker-modal-response-header" style="flex-shrink:0">' +
                         '<span class="invoker-modal-response-label">Response body</span>' +
-                        '<a class="invoker-modal-response-copy" href="javascript:void(0)">Copy</a>' +
                     '</div>' +
+                    // Error text wraps rather than scrolling sideways, so there is no line gutter here -
+                    // wrapped lines would not align with it anyway
                     '<div class="invoker-modal-response-wrap" style="flex:1;min-height:0;overflow:auto">' +
-                        '<div class="invoker-modal-response-gutter"></div>' +
-                        '<pre class="invoker-modal-response-pre"></pre>' +
+                        '<pre class="invoker-modal-response-pre" style="white-space:pre-wrap;word-break:break-word"></pre>' +
+                    '</div>' +
+                    '<div class="invoker-modal-buttons" style="flex-shrink:0">' +
+                        '<button type="button" class="zato-action-button invoker-modal-response-copy">Copy</button>' +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -360,10 +532,10 @@ $.fn.zato.action_runner = {
 
         $overlay.find('.invoker-modal-response-copy').on('click', function() {
             var text = $overlay.find('.invoker-modal-response-pre').text();
-            var copy_link = this;
+            var copy_button = this;
             navigator.clipboard.writeText(text).then(function() {
                 if(typeof tippy !== 'undefined') {
-                    var t = tippy(copy_link, {
+                    var t = tippy(copy_button, {
                         content: 'Copied to clipboard',
                         trigger: 'manual',
                         placement: 'top',
@@ -381,7 +553,9 @@ $.fn.zato.action_runner = {
         $('body').append($overlay);
 
         var $pre = $overlay.find('.invoker-modal-response-pre');
-        $.fn.zato.highlight_response($pre, body_text);
+
+        // The backend picked the lexer along with the details themselves
+        $.fn.zato.highlightElement($pre, body_text, details.lexer);
 
         _make_overlay_draggable($overlay);
     },
@@ -392,6 +566,7 @@ $.fn.zato.action_runner = {
     },
 
     close_all: function() {
+        $(document).off('mousedown.action_runner_success');
         if(_hide_timer) {
             clearTimeout(_hide_timer);
             _hide_timer = null;

@@ -34,7 +34,7 @@ class TestIAMPushDelivery(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(class_) -> 'None': # pyright: ignore[reportSelfClsParameterName]
+    def setUpClass(class_) -> 'None':
         class_.publisher = PublishClient(
             TestConfig.base_url, TestConfig.publisher_username, TestConfig.publisher_password)
 
@@ -65,7 +65,8 @@ class TestIAMPushDelivery(unittest.TestCase):
             receiver = TestConfig.endpoints[topic_name].receiver
             messages = receiver.wait_for_delivery(expected_count=1)
             delivered_count = len(messages)
-            logger.info('Delivered %d message(s) to %s -> %s', delivered_count, topic_name, messages)
+            suffix = 'message' if delivered_count == 1 else 'messages'
+            logger.info('Delivered %d %s to %s -> %s', delivered_count, suffix, topic_name, messages)
 
             # .. verify exactly 1 message arrived ..
             self.assertEqual(delivered_count, 1)
@@ -97,7 +98,8 @@ class TestIAMPushDelivery(unittest.TestCase):
         receiver = TestConfig.endpoints[topic_name].receiver
         messages = receiver.wait_for_delivery(expected_count=1)
         delivered_count = len(messages)
-        logger.info('Delivered %d message(s) -> %s', delivered_count, messages)
+        suffix = 'message' if delivered_count == 1 else 'messages'
+        logger.info('Delivered %d %s -> %s', delivered_count, suffix, messages)
 
         # .. verify the envelope fields are present.
         message = messages[0]
@@ -122,6 +124,10 @@ class TestIAMPushDelivery(unittest.TestCase):
         logger.info('Publish response -> %s', response)
 
         self.assertIn('msg_id', response)
+
+        # .. wait for the push delivery to land so it does not spill into the next test.
+        receiver = TestConfig.endpoints[topic_name].receiver
+        _ = receiver.wait_for_delivery(expected_count=1)
 
 # ################################################################################################################################
 # ################################################################################################################################

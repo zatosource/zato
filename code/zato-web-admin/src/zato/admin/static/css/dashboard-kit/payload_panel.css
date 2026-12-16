@@ -1,0 +1,94 @@
+/* Dashboard kit - the payload panel.
+   The dark frame a message is read in, its tab bar and its Copy button. */
+
+.dashboard-payload-loading {
+    padding: 10px 12px;
+    color: var(--dashboard-muted);
+    font-size: 13px;
+}
+
+/* Inside the frame the waiting is said in the frame's own colours - the spinner is turned
+   light instead of the dark navy it wears on the white pages, where against this background
+   it would be one dark shape on another */
+
+.dashboard-payload .dashboard-payload-loading {
+    color: var(--dashboard-panel-text);
+}
+
+.dashboard-payload .detail-spinner {
+    filter: brightness(0) invert(0.85);
+}
+
+.dashboard-payload {
+    background: var(--dashboard-panel-background);
+    border: 1px solid var(--dashboard-panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.dashboard-payload-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--dashboard-panel-border);
+}
+
+/* A tab wears the badge every clickable thing on a dark panel wears, so all a tab adds here
+   is the room a word of it needs */
+
+.dashboard-payload-tab {
+    margin-left: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.dashboard-payload-actions {
+    margin-left: auto;
+}
+
+/* The window a message is read through is one size whatever it is holding, so a message
+   replaced by another one swaps words rather than resizing everything under it */
+
+.dashboard-payload-text {
+    height: var(--dashboard-payload-height);
+    margin: 0;
+    padding: 8px 12px;
+    overflow: auto;
+    font-family: var(--dashboard-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--dashboard-panel-text);
+    background: var(--dashboard-panel-background);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.dashboard-payload-text .dashboard-payload-loading {
+    padding: 0;
+}
+
+/* Rows out of a database are read as the table they are - column names in a dim
+   header over one line per row, hairline rules between them */
+
+.dashboard-payload-table {
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.dashboard-payload-table th,
+.dashboard-payload-table td {
+    padding: 4px 18px 4px 0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dashboard-payload-table th {
+    color: #9aa0b4;
+    font-weight: 600;
+    border-bottom: 1px solid var(--dashboard-panel-border);
+}
+
+.dashboard-payload-table td {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}

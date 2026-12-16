@@ -37,7 +37,6 @@
 .textarea-settings-container textarea:focus {
     outline: none;
     border-color: var(--primary-dark);
-    box-shadow: 0 0 0 2px rgba(6, 127, 57, 0.1);
 }
 
 .textarea-settings-container textarea::placeholder {
@@ -59,7 +58,6 @@
 }
 
 .status-message.test-success {
-    color: #067f39;
     margin-right: 4px;
 }
 

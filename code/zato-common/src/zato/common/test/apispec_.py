@@ -65,16 +65,16 @@ def run_common_apispec_assertions(self:'TestCase', data:'str', with_all_paths:'b
 
     result = yaml_load(data, FullLoader)
 
-    components = result['components'] # type: anydict
-    info       = result['info']       # type: anydict
-    openapi    = result['openapi']    # type: anydict
-    paths      = result['paths']      # type: anydict
-    servers    = result['servers']    # type: anydict
+    components: 'anydict' = result['components']
+    info: 'anydict' = result['info']
+    openapi: 'anydict' = result['openapi']
+    paths: 'anydict' = result['paths']
+    servers: 'anydict' = result['servers']
 
     #
     # Servers
     #
-    localhost = servers[0] # type: anydict
+    localhost: 'anydict' = servers[0]
     self.assertEqual(localhost['url'], 'http://127.0.0.1:17010')
 
     #
@@ -101,12 +101,12 @@ def run_common_apispec_assertions(self:'TestCase', data:'str', with_all_paths:'b
         f'{user_class}',
     ])
 
-    user         = schemas[f'{user_class}']        # type: anydict
-    account      = schemas[f'{account_class}']     # type: anydict
-    account_list = schemas[f'{account_list_class}'] # type: anydict
+    user: 'anydict' = schemas[f'{user_class}']
+    account: 'anydict' = schemas[f'{account_class}']
+    account_list: 'anydict' = schemas[f'{account_list_class}']
 
-    request  = schemas['request_helpers_dataclass_service']  # type: anydict
-    response = schemas['response_helpers_dataclass_service'] # type: anydict
+    request: 'anydict' = schemas['request_helpers_dataclass_service']
+    response: 'anydict' = schemas['response_helpers_dataclass_service']
 
     #
     # Request my.service
@@ -238,8 +238,8 @@ it has two lines.""",
     #
     for url_path in url_paths:
 
-        service_path = paths[url_path] # type: anydict
-        post = service_path['post']    # type: anydict
+        service_path: 'anydict' = paths[url_path]
+        post: 'anydict' = service_path['post']
 
         self.assertEqual(post['operationId'], 'post_{}'.format(fs_safe_name(url_path)))
         self.assertTrue(post['requestBody']['required'])

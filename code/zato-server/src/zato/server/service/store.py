@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import importlib
 import inspect
 import logging
 import os
@@ -44,11 +43,13 @@ from zato.common.marshal_.api import Model as DataClassModel
 from zato.common.marshal_.io import DataClassIO
 from zato.common.odb.model.base import Base as ModelBase
 from zato.common.typing_ import cast_, list_
-from zato.common.util.api import deployment_info, import_module_from_path, is_python_file, visit_py_source
+from zato.common.util.api import deployment_info, import_module_from_path, is_func_overridden, is_python_file, \
+    visit_py_source
 from zato.common.util.python_ import get_module_name_by_path
 from zato.common.util.time_ import utcnow
 from zato.server.config import ConfigDict
 from zato.server.service import SchedulerFacade, Service
+from zato.server.service.class_lines import ClassLines
 from zato.server.service.internal import AdminService
 
 # Zato
@@ -62,7 +63,7 @@ if 0:
     from zato.common.hot_deploy_ import HotDeployProject
     from zato.common.odb.api import ODBManager
     from zato.common.typing_ import any_, anydict, anylist, callable_, intstrdict, module_, stranydict, \
-        strdictdict, strint, strintdict, strlist, stroriter, tuple_
+        strdictdict, strint, strintdict, strlist, stroriter, strset, tuple_
     from zato.server.base.parallel import ParallelServer
     from zato.server.base.config_manager import ConfigManager
     from zato.server.config import ConfigStore
@@ -111,31 +112,34 @@ data_class_model_class_name = 'zato.server.service.Model'
 # ################################################################################################################################
 # ################################################################################################################################
 
+class _TestingCacheAPI:
+    redis = None
+
+# ################################################################################################################################
+
 class _TestingConfigManager:
     sql_pool_store = None
+    outconn_es = None
     outconn_ldap = None
     outconn_mongodb = None
     email_smtp_api = None
     email_imap_api = None
-    search_es_api = None
-    cache_api = None
+    cache_api = _TestingCacheAPI()
 
     def __init__(self):
         self.config_store = cast_('ConfigStore', None)
 
 # ################################################################################################################################
 
-class _TestingWorkerConfig:
+class _TestingConfigStore:
     out_odoo = None
     out_soap = None
-    out_sap = None
 
 # ################################################################################################################################
 
 @total_ordering
 class InRAMService:
 
-    cluster_id: 'int' = 0
     id: 'int' = 0
     impl_name: 'str' = ''
     name: 'str' = ''
@@ -164,7 +168,6 @@ class InRAMService:
             'impl_name': self.impl_name,
             'is_active': self.is_active,
             'is_internal': self.is_internal,
-            'cluster_id': self.cluster_id
         }
 
 inramlist = list_[InRAMService]
@@ -188,9 +191,9 @@ class DeploymentInfo:
     __slots__ = 'to_process', 'total_services', 'total_size', 'total_size_human'
 
     def __init__(self):
-        self.to_process = []       # type: anylist
-        self.total_size = 0        # type: int
-        self.total_size_human = '' # type: str
+        self.to_process: 'anylist' = []
+        self.total_size: 'int' = 0
+        self.total_size_human: 'str' = ''
 
 # ################################################################################################################################
 
@@ -260,22 +263,23 @@ class ServiceStore:
     def __init__(
         self,
         *,
-        services,   # type: strdictdict
-        odb,        # type: ODBManager
-        server,     # type: ParallelServer
-        is_testing, # type: bool
+        services:'strdictdict',
+        odb:'ODBManager',
+        server:'ParallelServer',
+        is_testing:'bool',
     ) -> 'None':
         self.services = services
         self.odb = odb
         self.server = server
         self.is_testing = is_testing
         self.max_batch_size = 0
-        self.models = {}            # type: stranydict
-        self.id_to_impl_name = {}   # type: intstrdict
-        self.impl_name_to_id = {}   # type: strintdict
-        self.name_to_impl_name = {} # type: stranydict
-        self.deployment_info = {}   # type: stranydict
+        self.models: 'stranydict' = {}
+        self.id_to_impl_name: 'intstrdict' = {}
+        self.impl_name_to_id: 'strintdict' = {}
+        self.name_to_impl_name: 'stranydict' = {}
+        self.deployment_info: 'stranydict' = {}
         self.update_lock = RLock()
+        self.class_lines = ClassLines()
         self.needs_post_deploy_attr = 'needs_post_deploy'
 
         self.action_internal_doing = 'Deploying'
@@ -283,14 +287,14 @@ class ServiceStore:
 
         if self.is_testing:
             self._testing_config_manager = cast_('ConfigManager', _TestingConfigManager())
-            self._testing_config_manager.config_store = cast_('ConfigStore', _TestingWorkerConfig())
+            self._testing_config_manager.config_store = cast_('ConfigStore', _TestingConfigStore())
 
 # ################################################################################################################################
 
     def edit_service_data(self, config:'stranydict') -> 'None':
 
         # Udpate the ConfigDict object
-        config_dict = self.server.config.service[config['name']] # type: ConfigDict
+        config_dict: 'ConfigDict' = self.server.config.service[config['name']]
         config_dict['config'].update(config)
 
 # ################################################################################################################################
@@ -304,8 +308,8 @@ class ServiceStore:
 
     def _delete_service_data(self, name:'str', delete_from_odb:'bool'=False) -> 'None':
         try:
-            impl_name = self.name_to_impl_name[name]     # type: str
-            service_id = self.impl_name_to_id[impl_name] # type: int
+            impl_name: 'str' = self.name_to_impl_name[name]
+            service_id: 'int' = self.impl_name_to_id[impl_name]
             del self.id_to_impl_name[service_id]
             del self.impl_name_to_id[impl_name]
             del self.name_to_impl_name[name]
@@ -442,8 +446,8 @@ class ServiceStore:
     def set_up_class_attributes(self, class_:'type[Service]', service_store:'ServiceStore') -> 'None':
 
         # Local aliases
-        _Class_IO = None # type: ignore
-        _Class_IO = _Class_IO # type: ignore
+        _Class_IO = None
+        _Class_IO = _Class_IO
 
         # Set up enforcement of what other services a given service can invoke
         try:
@@ -457,8 +461,6 @@ class ServiceStore:
         _direct_io_output = getattr(class_, 'output', None)
 
         if _direct_io_input or _direct_io_output:
-
-            class_._zato_needs_response_wrapper = False # type: ignore
 
             if not hasattr(class_, 'IO') or not getattr(class_.IO, 'input', None):  # type: ignore[attr-defined]
 
@@ -478,6 +480,9 @@ class ServiceStore:
             class_.has_io = True
         except AttributeError:
             class_.has_io = False
+
+        # A channel with the queue on reads this flag instead of calling the hook to find out if there is one
+        class_.has_get_queue_response = bool(is_func_overridden(class_.get_queue_response))
 
         if class_.has_io:
 
@@ -547,9 +552,9 @@ class ServiceStore:
             if has_input_data_class or has_output_data_class:
                 IOClass = DataClassIO
             else:
-                IOClass = IOProcessor # type: ignore
+                IOClass = IOProcessor
 
-            _ = IOClass.attach_io(service_store.server, class_) # type: ignore
+            _ = IOClass.attach_io(service_store.server, class_)
 
         # May be None during unit-tests - not every test provides it.
         if service_store:
@@ -562,7 +567,6 @@ class ServiceStore:
                 class_._config_manager = self._testing_config_manager
                 class_._config_store = self._testing_config_manager.config_store
                 class_.component_enabled_email = True
-                class_.component_enabled_search = True
                 class_.component_enabled_odoo = True
 
             else:
@@ -572,10 +576,19 @@ class ServiceStore:
                 class_._enforce_service_invokes = service_store.server.enforce_service_invokes # type: ignore
                 class_.odb = service_store.server.odb
                 class_.schedule = SchedulerFacade(service_store.server)
+                class_.aws.conn_dict = service_store.server.config_manager.cloud_aws
+                class_.llm.conn_dict = service_store.server.config_manager.outconn_llm
                 class_.cloud.confluence = service_store.server.config_manager.cloud_confluence
                 class_.cloud.jira = service_store.server.config_manager.cloud_jira
-                class_.cloud.salesforce = service_store.server.config_manager.cloud_salesforce
-                class_.cloud.ms365 = service_store.server.config_manager.cloud_microsoft_365
+                class_.microsoft.cloud.conn_dict = service_store.server.config_manager.cloud_microsoft_365
+
+                # The old self.cloud.ms365 API is a thin shim that translates into self.microsoft.cloud.
+                class_.cloud.ms365.microsoft_cloud = class_.microsoft.cloud
+                class_.microsoft.power_platform.conn_dict = service_store.server.config_manager.cloud_microsoft_power_automate
+                class_.microsoft.fabric.conn_dict = service_store.server.config_manager.cloud_microsoft_fabric
+                class_.microsoft.teams.conn_dict = service_store.server.config_manager.chat_microsoft_teams
+                class_.slack.conn_dict = service_store.server.config_manager.chat_slack
+                class_.discord.conn_dict = service_store.server.config_manager.chat_discord
                 class_.amqp.publish = service_store.server.config_manager.amqp_invoke
                 class_.commands.init(service_store.server)
 
@@ -583,15 +596,10 @@ class ServiceStore:
                 class_.rules = service_store.server.rules
 
                 class_.component_enabled_email = service_store.server.fs_server_config.component_enabled.email
-                class_.component_enabled_search = service_store.server.fs_server_config.component_enabled.search
                 class_.component_enabled_odoo = service_store.server.fs_server_config.component_enabled.odoo
 
             # Crypto operations
             class_.crypto = service_store.server.crypto_manager
-
-            # Audit log
-            class_.audit_pii = service_store.server.audit_pii
-
 # ################################################################################################################################
 
     def has_io(self, service_name:'str') -> 'bool':
@@ -599,8 +607,8 @@ class ServiceStore:
         """
         with self.update_lock:
             service_id = self.get_service_id_by_name(service_name)
-            service_info = self.get_service_info_by_id(service_id) # type: stranydict
-            class_ = service_info['service_class'] # type: Service
+            service_info: 'stranydict' = self.get_service_info_by_id(service_id)
+            class_: 'Service' = service_info['service_class']
             return getattr(class_, 'has_io', False)
 
 # ################################################################################################################################
@@ -707,21 +715,21 @@ class ServiceStore:
 
     def import_internal_services(
         self,
-        items,         # type: stroriter
-        base_dir,      # type: str
-        sync_internal, # type: bool
+        items:'stroriter',
+        base_dir:'str',
+        sync_internal:'bool',
     ) -> 'anylist':
         """ Imports and optionally caches locally internal services.
         """
 
         sql_services = {}
 
-        for item in self.odb.get_sql_internal_service_list(self.server.cluster_id):
-            sql_services[item.impl_name] = { # type: ignore
-                'id': item.id,               # type: ignore
-                'impl_name': item.impl_name, # type: ignore
-                'is_active': item.is_active, # type: ignore
-                'slow_threshold': item.slow_threshold, # type: ignore
+        for item in self.odb.get_sql_internal_service_list():
+            sql_services[item.impl_name] = {
+                'id': item.id,
+                'impl_name': item.impl_name,
+                'is_active': item.is_active,
+                'slow_threshold': item.slow_threshold,
             }
 
         service_info = []
@@ -729,7 +737,8 @@ class ServiceStore:
         logger.info('{} internal services (%s)'.format(self.action_internal_doing), self.server.name)
         info = self.import_services_from_anywhere(items, base_dir, is_internal=True)
 
-        for service in info.to_process: # type: InRAMService
+        service: 'InRAMService'
+        for service in info.to_process:
 
             class_ = service.service_class
             impl_name = service.impl_name
@@ -757,7 +766,8 @@ class ServiceStore:
         if self.is_testing:
             services = {}
 
-            for in_ram_service in to_process: # type: InRAMService
+            in_ram_service: 'InRAMService'
+            for in_ram_service in to_process:
                 service_info = {}
                 service_info['id'] = randint(0, 1000000)
                 services[in_ram_service.name] = service_info
@@ -777,7 +787,8 @@ class ServiceStore:
                     _ = session.close()
 
         with self.update_lock:
-            for item in to_process: # type: InRAMService
+            item: 'InRAMService'
+            for item in to_process:
 
                 service_dict = services[item.name]
                 service_id = service_dict['id']
@@ -797,6 +808,7 @@ class ServiceStore:
                 item_slow_threshold = item.slow_threshold
 
                 self.services[item.impl_name]['is_active'] = item_is_active
+                self.services[item.impl_name]['is_internal'] = item.is_internal
                 self.services[item.impl_name]['slow_threshold'] = item_slow_threshold
 
                 self.id_to_impl_name[service_id] = item.impl_name
@@ -807,9 +819,9 @@ class ServiceStore:
 
     def _store_services_in_odb(
         self,
-        session,       # type: any_
-        batch_indexes, # type: anylist
-        to_process     # type: anylist
+        session:'any_',
+        batch_indexes:'anylist',
+        to_process:'anylist'
     ) -> 'bool':
         """ Looks up all Service objects in ODB and if any of our local ones is not in the databaset yet, it is added.
         """
@@ -825,7 +837,8 @@ class ServiceStore:
             to_add = []
             batch_services = to_process[start_idx:end_idx]
 
-            for service in batch_services: # type: InRAMService
+            service: 'InRAMService'
+            for service in batch_services:
 
                 # No such Service object in ODB so we need to store it
                 if service.name not in services:
@@ -839,11 +852,12 @@ class ServiceStore:
                 self.odb.add_services(session, elems)
 
                 # Now that we have them, we can look up their IDs ..
-                service_id_list = self.odb.get_service_id_list(session, self.server.cluster_id,
-                    [elem['name'] for elem in elems]) # type: anydict
+                service_id_list: 'anydict' = self.odb.get_service_id_list(session,
+                    [elem['name'] for elem in elems])
 
                 # .. and add them for later use.
-                for item in service_id_list: # type: dict
+                item: 'dict'
+                for item in service_id_list:
                     self.impl_name_to_id[item.impl_name] = item.id
 
                 any_added = True
@@ -871,9 +885,9 @@ class ServiceStore:
 
     def _store_deployed_services_in_odb(
         self,
-        session,       # type: any_
-        batch_indexes, # type: anylist
-        to_process,    # type: anylist
+        session:'any_',
+        batch_indexes:'anylist',
+        to_process:'anylist',
     ) -> 'None':
         """ Looks up all Service objects in ODB, checks if any is not deployed locally and deploys it if it is not.
         """
@@ -906,7 +920,8 @@ class ServiceStore:
             # InRAMService objects to process in this iteration
             batch_services = to_process[start_idx:end_idx]
 
-            for service in batch_services: # type: InRAMService
+            service: 'InRAMService'
+            for service in batch_services:
 
                 # Ignore service we have already processed
                 if service.name in already_visited:
@@ -999,9 +1014,9 @@ class ServiceStore:
 
     def import_services_from_anywhere(
         self,
-        items,             # type: stroriter
-        base_dir,          # type: str
-        is_internal=False, # type: bool
+        items:'stroriter',
+        base_dir:'str',
+        is_internal:'bool' = False,
     ) -> 'DeploymentInfo':
         """ Imports services from any of the supported sources.
         """
@@ -1108,7 +1123,7 @@ class ServiceStore:
         # Done with everything, we can commit it now, assuming we are not in a unittest
         finally:
             if session:
-                session.commit() # type: ignore
+                session.commit()
 
         # Done deploying, we can return
         return info
@@ -1128,11 +1143,16 @@ class ServiceStore:
 
         # .. and now we know for which services to create ConfigDict objects.
 
-        query = self.odb.get_service_list_with_include(
-            session, self.server.cluster_id, deployed_service_name_list, True) # type: anylist
+        query: 'anylist' = self.odb.get_service_list_with_include(
+            session, deployed_service_name_list, True)
 
         service_list = ConfigDict.from_query('service_list_after_import', query, decrypt_func=self.server.decrypt)
         self.server.config.service.update(service_list._impl)
+
+        # The deployed services may change the OpenAPI document, so it is rebuilt now,
+        # with breaking changes against the previous document reported in the deploy output.
+        from zato.server.api_portal.cache import rebuild_spec_cache
+        rebuild_spec_cache(self.server)
 
 # ################################################################################################################################
 
@@ -1152,10 +1172,10 @@ class ServiceStore:
 
     def import_objects_from_file(
         self,
-        file_name,   # type: str
-        is_internal, # type: bool
-        base_dir,    # type: str
-        visit_func   # type: callable_
+        file_name:'str',
+        is_internal:'bool',
+        base_dir:'str',
+        visit_func:'callable_'
     ) -> 'anylist':
         """ Imports all the services or models from the path to a file.
         """
@@ -1193,9 +1213,9 @@ class ServiceStore:
 
     def import_models_from_file(
         self,
-        file_name,   # type: str
-        is_internal, # type: bool
-        base_dir,    # type: str
+        file_name:'str',
+        is_internal:'bool',
+        base_dir:'str',
     ) -> 'modelinfolist':
         """ Imports all the models from the path to a file.
         """
@@ -1259,133 +1279,29 @@ class ServiceStore:
 
 # ################################################################################################################################
 
-    def _has_module_import(self, source_code:'str', mod_name:'str') -> bool:
-
-        processed_code = source_code.replace('\\\n', '')
-
-        for line in processed_code.splitlines():
-            # Strip comments and whitespace
-            line = line.split('#', 1)[0].strip()
-
-            if not line:
-                continue
-
-            # `import api` or `import api as ...`
-            if line.startswith('import '):
-                rest_of_line = line.split('import ', 1)[1]
-                modules = rest_of_line.split(',')
-                for mod_spec in modules:
-                    mod_name_part = mod_spec.strip().split(' as ')[0].strip()
-                    if mod_name_part == mod_name:
-                        return True
-
-            # `from api import foo`
-            elif line.startswith('from '):
-                parts = line.split()
-                if len(parts) >= 3 and parts[0] == 'from' and parts[2] == 'import':
-                    imported_module = parts[1]
-                    if imported_module == mod_name:
-                        return True
-
-        return False
-
-# ################################################################################################################################
-
-    def _get_service_module_imports(self, mod_name:'str') -> 'strlist':
-        """ Returns a list of paths pointing to modules with services that import the module given on input.
+    def has_objects_from_path(self, path:'str') -> 'bool':
+        """ Returns whether any service or model was deployed from the file at the given path.
         """
-        # Local aliases
-        out = []
-        modules_visited = set()
+        path = os.path.realpath(path)
+        known_paths:'strset' = set()
 
-        # Go through all the services that we are aware of ..
+        # Collect the files that services and models were deployed from ..
         for service_data in self.services.values():
+            known_paths.add(service_data['path'])
 
-            # .. this is the Python class representing a service ..
-            service_class = service_data['service_class']
-
-            # .. get the module of this class based on the module's name ..
-            mod = importlib.import_module(service_class.__module__)
-
-            # .. get the source of the module that this class is in, ..
-            # .. but not if we have already visited this module before ..
-            if mod in modules_visited:
-                continue
-            else:
-                # .. get the actual source code ..
-                source_code = service_data['source_code']
-
-                # .. this module can be ignored if it does not import the input one ..
-                if not self._has_module_import(source_code, mod_name):
-                    continue
-
-                # .. otherwise, extract the path of this module ..
-                path = service_data['path']
-
-                # .. store that module's path for later use ..
-                out.append(path)
-
-                # .. cache that item so that we do not have to visit it more than once ..
-                modules_visited.add(mod)
-
-        # .. now, we can return our result to the caller.
-        return out
-
-# ################################################################################################################################
-
-    def _get_model_module_imports(self, mod_name:'str') -> 'strlist':
-        """ Returns a list of paths pointing to modules with services that import the module given on input.
-        """
-        # Local aliases
-        out = []
-        modules_visited = set()
-
-        # Go through all the models that we are aware of ..
         for model in self.models.values():
-
-            # .. add type hints ..
             model = cast_('ModelInfo', model)
+            known_paths.add(model.path)
 
-            # .. ignore this module if we have already visited this module before ..
-            if model.mod_name in modules_visited:
-                continue
-            else:
-                # .. this module can be ignored if it does not import the input one ..
-                if not self._has_module_import(model.source, mod_name):
-                    continue
+        # .. and check whether the file is among them.
+        for known_path in known_paths:
+            known_path = os.path.realpath(known_path)
+            if known_path == path:
+                out = True
+                break
+        else:
+            out = False
 
-                # .. otherwise, store that module's path for later use ..
-                out.append(model.path)
-
-                # .. cache that item so that we do not have to visit it more than once ..
-                modules_visited.add(model.mod_name)
-
-        # .. now, we can return our result to the caller.
-        return out
-
-# ################################################################################################################################
-
-    def get_module_importers(self, mod_name:'str') -> 'strlist':
-        """ Returns a list of paths pointing to modules that import the one given on input.
-        """
-
-        # Local aliases
-        out = []
-
-        # .. get files with services that import this module ..
-        service_path_list = self._get_service_module_imports(mod_name)
-
-        # .. get files with models that import this module ..
-        model_path_list = self._get_model_module_imports(mod_name)
-
-        # .. add everything found to the result ..
-        out.extend(service_path_list)
-        out.extend(model_path_list)
-
-        # .. make it unique and sorted ..
-        out = sorted(set(out))
-
-        # .. now, we can return our result to the caller.
         return out
 
 # ################################################################################################################################
@@ -1436,7 +1352,7 @@ class ServiceStore:
         """
         source_info = SourceCodeInfo()
         try:
-            file_name = mod.__file__ or ''
+            file_name = mod.__file__
             if file_name[-1] in('c', 'o'):
                 file_name = file_name[:-1]
 
@@ -1450,7 +1366,7 @@ class ServiceStore:
             source_info.hash_method = 'SHA-256'
 
             # The line number this class object is defined on
-            source_info.line_number = inspect.findsource(class_)[1]
+            source_info.line_number = self.class_lines.get_line_number(class_)
 
         except IOError:
             if has_trace1:
@@ -1462,10 +1378,10 @@ class ServiceStore:
 
     def _visit_class_for_model(
         self,
-        _ignored_mod,         # type: module_
-        class_,               # type: any_
-        fs_location,          # type: str
-        _ignored_is_internal  # type: any_
+        _ignored_mod:'module_',
+        class_:'any_',
+        fs_location:'str',
+        _ignored_is_internal:'any_'
     ) -> 'ModelInfo':
 
         # Reusable
@@ -1487,10 +1403,10 @@ class ServiceStore:
 
     def _visit_class_for_service(
         self,
-        mod,    # type: module_
-        class_, # type: type[Service]
-        fs_location, # type: str
-        is_internal  # type: bool
+        mod:'module_',
+        class_:'type[Service]',
+        fs_location:'str',
+        is_internal:'bool'
     ) -> 'InRAMService':
 
         # Populate the value of the module's name that this class is in
@@ -1505,7 +1421,6 @@ class ServiceStore:
         # Note that at this point we do not have the service's ID, is_active and slow_threshold values;
         # this is because this object is created prior to its deployment in ODB.
         service = InRAMService()
-        service.cluster_id = self.server.cluster_id
         service.is_active = True
         service.is_internal = is_internal
         service.name = name
@@ -1575,12 +1490,12 @@ class ServiceStore:
 
     def _visit_module_for_objects(
         self,
-        mod,         # type: module_
-        is_internal, # type: bool
-        fs_location, # type: str
-        should_deploy_func, # type: callable_
-        visit_class_func,   # type: callable_
-        needs_before_add_to_store_result # type: bool
+        mod:'module_',
+        is_internal:'bool',
+        fs_location:'str',
+        should_deploy_func:'callable_',
+        visit_class_func:'callable_',
+        needs_before_add_to_store_result:'bool'
     ) -> 'anylist':
         """ Imports services or models from a module object.
         """

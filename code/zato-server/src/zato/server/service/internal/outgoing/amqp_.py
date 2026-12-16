@@ -13,9 +13,12 @@ from traceback import format_exc
 # Zato
 from zato.common.api import query_parameters
 from zato.common.broker_message import OUTGOING
+from zato.common.exception import ConnectionException, PingNotSupported
+from zato.common.json_internal import dumps
 from zato.common.odb.model import OutgoingAMQP
 from zato.common.odb.query import out_amqp_list
-from zato.server.service import AsIs
+from zato.common.util.time_ import utcnow
+from zato.server.service import AsIs, Int
 from zato.server.service.internal import AdminService
 
 _delivery_mode_map = {
@@ -37,16 +40,21 @@ class GetList(AdminService):
     name = 'zato.outgoing.amqp.get-list'
     _filter_by = OutgoingAMQP.name,
 
-    input = 'cluster_id', *query_parameters
-    output = 'id', 'name', 'address', 'username', 'password', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
+    input = '-subtype', *query_parameters
+    output = 'id', 'name', 'address', 'username', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
         '-content_type', '-content_encoding', '-expiration', AsIs('-user_id'), AsIs('-app_id')
 
     def get_data(self, session):
-        return self._search(out_amqp_list, session, self.request.input.cluster_id, False)
+
+        # Without a subtype on input, connections of all the subtypes are returned
+        subtype = self.request.input.subtype or None
+
+        return self._search(out_amqp_list, session, subtype, False)
 
     def handle(self):
         with closing(self.odb.session()) as session:
-            self.response.payload[:] = self.get_data(session)
+            data = self.strip_listing_secrets(self.get_data(session))
+            self.response.payload[:] = data
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -54,11 +62,12 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new outgoing AMQP connection.
     """
+    changes_config = True
     name = 'zato.outgoing.amqp.create'
 
-    input = 'cluster_id', 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
+    input = 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
         '-address', '-username', '-password', '-content_type', '-content_encoding', \
-        '-expiration', AsIs('-user_id'), AsIs('-app_id')
+        '-expiration', '-subtype', AsIs('-user_id'), AsIs('-app_id')
     output = 'id', 'name'
 
     def handle(self):
@@ -67,6 +76,7 @@ class Create(AdminService):
 
         input.delivery_mode = _resolve_delivery_mode(input.delivery_mode)
         input.priority = int(input.priority)
+        input.pool_size = int(input.pool_size)
         input.expiration = int(input.expiration) if input.expiration else None
 
         input.frame_max = 131072
@@ -84,7 +94,7 @@ class Create(AdminService):
                 first()
 
             if existing_one:
-                raise Exception('An outgoing AMQP connection `{}` already exists on this cluster'.format(input.name))
+                raise Exception('An outgoing AMQP connection `{}` already exists'.format(input.name))
 
             try:
                 item = OutgoingAMQP()
@@ -92,7 +102,7 @@ class Create(AdminService):
                 item.is_active = input.is_active
                 item.address = input.address
                 item.username = input.username
-                item.password = input.password
+                item.password = self.encrypt_input_secret(input.password)
                 item.delivery_mode = input.delivery_mode # type: ignore
                 item.priority = input.priority # type: ignore
                 item.content_type = input.content_type
@@ -104,8 +114,15 @@ class Create(AdminService):
                 item.frame_max = input.frame_max # type: ignore
                 item.heartbeat = input.heartbeat # type: ignore
 
+                # The subtype, e.g. Azure Service Bus, is kept in the opaque attributes
+                if input.subtype:
+                    item.opaque1 = dumps({'subtype': input.subtype})
+
                 session.add(item)
                 session.commit()
+
+                # The connector needs the newly assigned ID in the config event
+                input.id = item.id
 
                 input.action = OUTGOING.AMQP_CREATE.value
                 self.config_dispatcher.publish(input)
@@ -125,11 +142,12 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates an outgoing AMQP connection.
     """
+    changes_config = True
     name = 'zato.outgoing.amqp.edit'
 
-    input = 'id', 'cluster_id', 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
+    input = Int('id'), 'name', 'is_active', 'delivery_mode', 'priority', 'pool_size', \
         '-address', '-username', '-password', '-content_type', '-content_encoding', \
-        '-expiration', AsIs('-user_id'), AsIs('-app_id')
+        '-expiration', '-subtype', AsIs('-user_id'), AsIs('-app_id')
     output = 'id', 'name'
 
     def handle(self):
@@ -138,6 +156,7 @@ class Edit(AdminService):
 
         input.delivery_mode = _resolve_delivery_mode(input.delivery_mode)
         input.priority = int(input.priority)
+        input.pool_size = int(input.pool_size)
         input.expiration = int(input.expiration) if input.expiration else None
 
         if not(input.priority >= 0 and input.priority <= 9):
@@ -153,7 +172,7 @@ class Edit(AdminService):
                 first()
 
             if existing_one:
-                raise Exception('An outgoing AMQP connection `{}` already exists on this cluster'.format(input.name))
+                raise Exception('An outgoing AMQP connection `{}` already exists'.format(input.name))
 
             try:
                 item = session.query(OutgoingAMQP).filter_by(id=input.id).one()
@@ -162,7 +181,6 @@ class Edit(AdminService):
                 item.is_active = input.is_active
                 item.address = input.address
                 item.username = input.username
-                item.password = input.password
                 item.delivery_mode = input.delivery_mode
                 item.priority = input.priority
                 item.content_type = input.content_type
@@ -172,8 +190,19 @@ class Edit(AdminService):
                 item.user_id = input.user_id
                 item.app_id = input.app_id
 
+                # A password on input replaces the stored one, a blank field keeps it
+                if input.password:
+                    item.password = self.encrypt_input_secret(input.password)
+
+                # The subtype, e.g. Azure Service Bus, is kept in the opaque attributes
+                if input.subtype:
+                    item.opaque1 = dumps({'subtype': input.subtype})
+
                 session.add(item)
                 session.commit()
+
+                # The runtime reconnects with the stored password, whichever way it got there
+                input.password = item.password
 
                 input.action = OUTGOING.AMQP_EDIT.value
                 input.old_name = old_name
@@ -194,9 +223,10 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes an outgoing AMQP connection.
     """
+    changes_config = True
     name = 'zato.outgoing.amqp.delete'
 
-    input = 'id',
+    input = Int('id'),
 
     def handle(self):
         with closing(self.odb.session()) as session:
@@ -237,6 +267,61 @@ class Publish(AdminService):
         input = self.request.input
         self.out.amqp.publish(input.conn_name, input.request_data, input.exchange, input.routing_key)
         self.response.payload.response_data = '{"result": "OK"}'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class Ping(AdminService):
+    """ Connects to the broker of an outgoing AMQP connection without publishing anything.
+    """
+    name = 'zato.outgoing.amqp.ping'
+
+    input = Int('id')
+    output = 'info', '-is_success'
+
+    def handle(self):
+        with closing(self.odb.session()) as session:
+            item = session.query(OutgoingAMQP).\
+                filter(OutgoingAMQP.id==self.request.input.id).\
+                one()
+
+        start_time = utcnow()
+
+        try:
+            self.server.config_manager.amqp_ping(item.name)
+
+        # A broker type without a ping implementation is not a failure of the connection itself ..
+        except PingNotSupported as e:
+            self.logger.info(e.msg)
+            self.response.payload.info = e.msg
+            self.response.payload.is_success = False
+
+        # .. a broker that cannot be reached is the result of the ping ..
+        except ConnectionException as e:
+            self.logger.info(e.msg)
+            self.response.payload.info = e.msg
+            self.response.payload.is_success = False
+
+        # .. whereas anything else is a fault of the ping itself.
+        except Exception as e:
+
+            # The full traceback goes to the server log ..
+            self.logger.warning(format_exc())
+
+            # .. while the caller gets the actual error message alone.
+            error_message = str(e)
+            if not error_message:
+                error_message = e.__class__.__name__
+
+            self.response.payload.info = error_message
+            self.response.payload.is_success = False
+
+        else:
+            response_time = utcnow() - start_time
+            info = f'Connection pinged, response time: {response_time}'
+            self.logger.info(info)
+            self.response.payload.info = info
+            self.response.payload.is_success = True
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -1,0 +1,95 @@
+/*
+ * The shared popup chrome - the surface, the dark header that doubles as
+ * a drag handle with its grip glyph, and the grabbing cursor shown
+ * mid-drag. Used by the IDE's right-click document menus and by the
+ * wizard popover micro-forms, so both wear the exact same look.
+ */
+
+.zato-popup {
+
+    /* The popup palette - the warm border and the sandy panel colors,
+       one set of tokens for every surface inside a popup */
+    --zato-popup-border: #d5d2c8;
+    --zato-popup-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+    --zato-popup-sand: #faf9f5;
+    --zato-popup-sand-line: #e4e1d8;
+    --zato-popup-sand-separator: #e2dfd6;
+    --zato-popup-sand-highlight: #ece9de;
+
+    background: #fff;
+    border: 1px solid var(--zato-popup-border);
+    border-radius: 6px;
+    box-shadow: var(--zato-popup-shadow);
+    font-family: "Segoe UI", "DejaVu Sans", "Liberation Sans", "Helvetica Neue", Arial, sans-serif;
+    font-size: 12px;
+    color: #000;
+    user-select: none;
+}
+
+/* The header - what the popup is about, on a dark slate,
+   draggable wherever it appears */
+.zato-popup-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 12px;
+    background: #2e333c;
+    color: #e8ebf0;
+    font-family: "Ubuntu Mono", "DejaVu Sans Mono", "Menlo", "Consolas", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    border-radius: 5px 5px 0 0;
+    cursor: grab;
+    user-select: none;
+}
+
+/* The drag grip in front of the header text */
+.zato-popup-header-grip {
+    font-size: 13px;
+    line-height: 1;
+    color: #8fa3c0;
+}
+
+/* Mid-drag the closed fist stays on, whatever is under the cursor */
+.zato-popup-dragging,
+.zato-popup-dragging * {
+    cursor: grabbing;
+}
+
+/* The resize grips - one in each bottom corner, drawn into the corner
+   itself so they take no room from what the popup contains */
+.zato-popup-grip {
+    position: absolute;
+    bottom: 1px;
+    display: flex;
+    padding: 2px;
+    color: #b8b4a7;
+}
+
+.zato-popup-grip:hover {
+    color: #6d6a5c;
+}
+
+.zato-popup-grip-right {
+    right: 1px;
+    cursor: nwse-resize;
+}
+
+/* The same corner glyph, mirrored, hence the one icon for the two grips */
+.zato-popup-grip-left {
+    left: 1px;
+    cursor: nesw-resize;
+    transform: scaleX(-1);
+}
+
+/* Mid-resize the pointer is off the grip most of the time, so the corner's
+   cursor is held for the whole page until the button comes back up */
+.zato-popup-resizing-right,
+.zato-popup-resizing-right * {
+    cursor: nwse-resize;
+}
+
+.zato-popup-resizing-left,
+.zato-popup-resizing-left * {
+    cursor: nesw-resize;
+}

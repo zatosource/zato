@@ -41,7 +41,7 @@ class PubSubAPIRestImpl:
 
     def _publish(self, topic_name:'str', data:'any_') -> 'stranydict':
         request = {'data': data, 'has_gd':True}
-        response = self.rest_client.post(PubSubConfig.PathPublish + topic_name, request) # type: stranydict
+        response: 'stranydict' = self.rest_client.post(PubSubConfig.PathPublish + topic_name, request)
         sleep(6)
         return response
 
@@ -69,7 +69,7 @@ class PubSubAPIRestImpl:
     def _unsubscribe(self, topic_name:'str') -> 'anydict':
 
         # Delete a potential subscription based on our credentials
-        response = self.rest_client.delete(PubSubConfig.PathUnsubscribe + topic_name) # type: anydict
+        response: 'anydict' = self.rest_client.delete(PubSubConfig.PathUnsubscribe + topic_name)
 
         # Wait a moment to make sure the subscription is deleted
         sleep(6)

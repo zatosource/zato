@@ -9,9 +9,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
+from zato.cli.enmasse.util.common import Bearer_Token_Text_List_Keys, text_to_lines
+from zato.common.api import OAuth, Quota_Tiers
 from zato.common.json_internal import loads
 from zato.common.odb.model import to_json
-from zato.common.odb.query import basic_auth_list, apikey_security_list, ntlm_list, oauth_list
+from zato.common.odb.query import basic_auth_list, apikey_security_list, mtls_list, ntlm_list, oauth_list, spnego_list, \
+    wss_list
+from zato.common.odb.query.generic import GenericObjectWrapper
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -20,7 +24,7 @@ if 0:
     from sqlalchemy.orm.session import Session as SASession
 
     from zato.cli.enmasse.exporter import EnmasseYAMLExporter
-    from zato.common.typing_ import anydict, list_
+    from zato.common.typing_ import anydict, anylist, list_, strlist, strset
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -35,9 +39,33 @@ class SecurityExporter:
     def __init__(self, exporter:'EnmasseYAMLExporter') -> 'None':
         self.exporter = exporter
 
+        # Maps quota tier ids to their names - populated at the start of each export
+        self.tier_name_by_id = {}
+
 # ################################################################################################################################
 
-    def _should_skip_item(self, item, excluded_names, excluded_prefixes):
+    def _load_tier_names(self, session:'SASession') -> 'None':
+        """ Builds a map of quota tier ids to their names for reference resolution during export.
+        """
+        wrapper = GenericObjectWrapper(session)
+        wrapper.type_ = Quota_Tiers.Type.Quota_Tier
+
+        rows = wrapper.get_list()
+
+        for row in rows:
+            self.tier_name_by_id[row['id']] = row['name']
+
+# ################################################################################################################################
+
+    def _resolve_quota_tier(self, security_entry:'anydict') -> 'None':
+        """ Replaces a quota tier id with its name - YAML documents reference tiers by name.
+        """
+        if tier_id := security_entry.get('quota_tier'):
+            security_entry['quota_tier'] = self.tier_name_by_id[tier_id]
+
+# ################################################################################################################################
+
+    def _should_skip_item(self, item:'anydict', excluded_names:'strset', excluded_prefixes:'strlist') -> 'bool':
 
         # Skip items in exclude list
         if item['name'] in excluded_names:
@@ -52,7 +80,13 @@ class SecurityExporter:
 
 # ################################################################################################################################
 
-    def _process_standard_security(self, items, sec_type, excluded_names, excluded_prefixes):
+    def _process_standard_security(
+        self,
+        items:'anylist',
+        sec_type:'str',
+        excluded_names:'strset',
+        excluded_prefixes:'strlist',
+    ) -> 'anylist':
         result = []
 
         for item in items:
@@ -65,8 +99,8 @@ class SecurityExporter:
                 'type': sec_type
             }
 
-            # Add username only if not apikey type
-            if sec_type != 'apikey':
+            # Add username only for the types that have one
+            if sec_type not in ('apikey', 'mtls', 'spnego'):
                 security_entry['username'] = item['username']
 
             # Add is_active if present
@@ -78,17 +112,20 @@ class SecurityExporter:
                 opaque = loads(opaque1)
                 security_entry.update(opaque)
 
+            # Quota tiers are stored by id but exported by name
+            self._resolve_quota_tier(security_entry)
+
             result.append(security_entry)
 
         return result
 
-    def _process_bearer_tokens(self, items, excluded_names, excluded_prefixes):
+    def _process_bearer_tokens(self, items:'anylist', excluded_names:'strset', excluded_prefixes:'strlist') -> 'anylist':
         result = []
 
         # Fields that might be in opaque data for dynamic tokens
         possible_fields = [
             'auth_endpoint', 'client_id_field', 'client_secret_field', 'grant_type', 'data_format', 'extra_fields',
-            'static_header', 'static_token', 'static_prefix',
+            'static_header', 'static_prefix',
         ]
 
         for item in items:
@@ -134,6 +171,11 @@ class SecurityExporter:
                 if field in item and item[field]:
                     opaque_data[field] = item[field]
 
+            # The token itself is import-only and is never exported, and neither is the private key
+            _ = opaque_data.pop('static_token', None)
+            for name in OAuth.Secret_Fields:
+                _ = opaque_data.pop(name, None)
+
             # Update OAuth definition with the collected opaque data
             if opaque_data:
                 # Rename auth_server_url back to auth_endpoint for export
@@ -142,15 +184,21 @@ class SecurityExporter:
                 oauth.update(opaque_data)
 
             # Warn about missing fields based on token type ..
-            is_static = 'static_token' in oauth
+            is_static = bool(oauth.get('is_static_token')) or 'static_header' in oauth
 
-            # .. static tokens need static_token, dynamic tokens need auth_endpoint.
-            if is_static:
-                if not oauth.get('static_token'):
-                    logger.warning('Static bearer token %s is missing static_token', name)
-            else:
+            # .. dynamic tokens need auth_endpoint.
+            if not is_static:
                 if 'auth_endpoint' not in oauth:
                     logger.warning('Dynamic bearer token %s is missing auth_endpoint', name)
+
+            # Fields stored as the newline-separated text that the Dashboard saves are exported as YAML lists
+            for key in Bearer_Token_Text_List_Keys:
+                if value := oauth.pop(key, None):
+                    if lines := text_to_lines(value):
+                        oauth[key] = lines
+
+            # Quota tiers are stored by id but exported by name
+            self._resolve_quota_tier(oauth)
 
             result.append(oauth)
 
@@ -158,24 +206,30 @@ class SecurityExporter:
 
 # ################################################################################################################################
 
-    def export(self, session:'SASession', cluster_id:'int') -> 'list_[anydict]':
+    def export(self, session:'SASession') -> 'list_[anydict]':
         """ Exports security definitions.
         """
         logger.info('Exporting security definitions with exclusions')
 
         # Names to exclude completely
-        excluded_names = {'Rule engine default user', 'admin.invoke', 'ide_publisher', 'metrics'}
+        excluded_names = {'admin.invoke', 'ide_publisher', 'metrics'}
 
         # Prefixes to exclude
         excluded_prefixes = ['zato', 'pub.zato', 'demo']
 
+        # Load tier names so quota tier references can be exported by name
+        self._load_tier_names(session)
+
         exported_security = []
 
         # Get all security definitions from the database
-        basic_auth_defs = basic_auth_list(session, cluster_id)
-        apikey_defs = apikey_security_list(session, cluster_id)
-        ntlm_defs = ntlm_list(session, cluster_id)
-        oauth_defs = oauth_list(session, cluster_id)
+        basic_auth_defs = basic_auth_list(session)
+        apikey_defs = apikey_security_list(session)
+        mtls_defs = mtls_list(session)
+        ntlm_defs = ntlm_list(session)
+        oauth_defs = oauth_list(session)
+        spnego_defs = spnego_list(session)
+        wss_defs = wss_list(session)
 
         # Process basic auth definitions
         if basic_auth_defs:
@@ -195,6 +249,15 @@ class SecurityExporter:
             apikey_security = self._process_standard_security(apikey_items, 'apikey', excluded_names, excluded_prefixes)
             exported_security.extend(apikey_security)
 
+        # Process mTLS definitions
+        if mtls_defs:
+            mtls_items = to_json(mtls_defs, return_as_dict=True)
+            logger.info('Processing %d mTLS definitions', len(mtls_items))
+
+            # Process and get mTLS items
+            mtls_security = self._process_standard_security(mtls_items, 'mtls', excluded_names, excluded_prefixes)
+            exported_security.extend(mtls_security)
+
         # Process NTLM definitions
         if ntlm_defs:
             ntlm_items = to_json(ntlm_defs, return_as_dict=True)
@@ -203,6 +266,24 @@ class SecurityExporter:
             # Process and get NTLM items
             ntlm_security = self._process_standard_security(ntlm_items, 'ntlm', excluded_names, excluded_prefixes)
             exported_security.extend(ntlm_security)
+
+        # Process Kerberos (SPNEGO) definitions
+        if spnego_defs:
+            spnego_items = to_json(spnego_defs, return_as_dict=True)
+            logger.info('Processing %d SPNEGO definitions', len(spnego_items))
+
+            # Process and get SPNEGO items
+            spnego_security = self._process_standard_security(spnego_items, 'spnego', excluded_names, excluded_prefixes)
+            exported_security.extend(spnego_security)
+
+        # Process WS-Security definitions
+        if wss_defs:
+            wss_items = to_json(wss_defs, return_as_dict=True)
+            logger.info('Processing %d wss definitions', len(wss_items))
+
+            # Process and get wss items
+            wss_security = self._process_standard_security(wss_items, 'wss', excluded_names, excluded_prefixes)
+            exported_security.extend(wss_security)
 
         # Process OAuth bearer token definitions
         if oauth_defs:

@@ -8,11 +8,11 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.client import BAD_REQUEST, METHOD_NOT_ALLOWED, OK
 from inspect import isclass
 from re import findall
+from time import monotonic
 from traceback import format_exc
 
 # Bunch
@@ -31,25 +31,38 @@ from zato.common.py23_ import maxint
 
 # Zato
 from zato.common.ext.bunch import Bunch
-from zato.common.api import BROKER, CHANNEL, DATA_FORMAT, NotGiven, PARAMS_PRIORITY, PubSub, \
+from zato.common.api import BROKER, CHANNEL, DATA_FORMAT, HTTP_SOAP, NotGiven, PARAMS_PRIORITY, PubSub, \
      RESTAdapterResponse, zato_no_op_marker
+from zato.common.audit_log.facade import AuditFacade
+from zato.common.audit_log.scheduler import note_job_log_entry
+from zato.common.audit_log.service import Invoking_Service_Key, Push_Delivery_Key, record_service_request, \
+    record_service_response, resolve_caller
 from zato.common.exception import Inactive, Reportable, ZatoException
 from zato.common.facade import PubSubFacade, SecurityFacade
 from zato.common.json_internal import dumps
 from zato.common.monitoring.metrics import ServiceMetrics
 from zato.common.typing_ import cast_, type_
 from zato.common.util.api import make_repr, new_cid, payload_from_request, service_name_from_impl, spawn_greenlet, uncamelify
+from zato.common.util.logging_ import current_cid as _current_cid, current_service_name as _current_service_name
 from zato.common.util.python_ import get_module_name_by_path
+from zato.common.util.message import Message
 from zato.common.util.time_ import utcnow
+from zato.common.util.xml_.message import XMLMessage
 from zato.server.commands import CommandsFacade
-from zato.server.connection.cache import CacheAPI
+from zato.server.config_runner import get_config_runner
 from zato.server.connection.email import EMailAPI
-from zato.server.connection.facade import KafkaFacade, GraphQLFacade, KeysightContainer, MLLPFacade, RESTFacade, SchedulerFacade
-from zato.server.connection.search import SearchAPI
+from zato.server.connection.facade import ESFacade, FHIRFacade, FTPFacade, IBMMQFacade, KafkaFacade, GraphQLFacade, \
+    KeysightContainer, MLLPFacade, MongoDBFacade, ODataFacade, RESTFacade, SalesforceFacade, SchedulerFacade, SFTPFacade, \
+    SMBFacade, SOAPFacade
+from zato.server.connection.ccda import CCDAFacade
+from zato.server.connection.grpc_facade import GRPCFacade
+from zato.server.destination.facade import DestinationFacade
+from zato.server.destination.hook import run_for_service as run_destinations_for_service
 from zato.server.pattern.api import FanOut
 from zato.server.pattern.api import InvokeRetry
 from zato.server.pattern.api import ParallelExec
-from zato.server.service.reqresp import AMQPRequestData, Cloud, Outgoing, Request
+from zato.server.service.reqresp import AMQPRequestData, AWSFacade, Cloud, DiscordFacade, LLMFacade, Microsoft, Outgoing, \
+    Request, SlackFacade
 
 # Zato
 from zato.server.reqresp.payload import IOPayload
@@ -87,17 +100,16 @@ UUID = UUID # type: ignore
 
 if 0:
     from logging import Logger
+    from redis import Redis
     from zato.common.config_dispatcher import ConfigDispatcher
-    from zato.common.audit import AuditPII
     from zato.common.crypto.api import ServerCryptoManager
     from zato.common.odb.api import ODBManager
-    from zato.common.rules.api import RulesManager
+    from zato.common.rule_engine.api import RulesManager
     from zato.common.typing_ import any_, anydict, anydictnone, boolnone, callable_, callnone, dictnone, intnone, \
-        listnone, modelnone, strdict, strdictnone, strstrdict, strnone, strlist
-    from zato.common.pubsub.redis_backend import PublishResult
+        listnone, modelnone, stranydict, strdict, strdictnone, strstrdict, strnone, strlist
+    from zato.common.pubsub.sql.backend import PublishResult
     from zato.common.util.time_ import TimeUtil
     from zato.distlock import Lock
-    from zato.server.connection.ftp import FTPStore
     from zato.server.connection.http_soap.outgoing import RESTWrapper
     from zato.server.base.config_manager import ConfigManager
     from zato.server.base.parallel import ParallelServer
@@ -108,15 +120,14 @@ if 0:
     dictnone = dictnone
     modelnone = modelnone
     strdictnone = strdictnone
-    AuditPII = AuditPII
     ConfigDispatcher = ConfigDispatcher
     callable_ = callable_
     ConfigDict = ConfigDict
     ConfigStore = ConfigStore
     IOProcessor = IOProcessor # type: ignore
-    FTPStore = FTPStore
     ODBManager = ODBManager
     ParallelServer = ParallelServer
+    Redis = Redis
     ServerCryptoManager = ServerCryptoManager
     timedelta = timedelta
     TimeUtil = TimeUtil
@@ -126,8 +137,6 @@ if 0:
 
 logger = logging.getLogger(__name__)
 _get_logger=logging.getLogger
-
-from zato.common.util.logging_ import current_cid as _current_cid, current_service_name as _current_service_name
 
 # ################################################################################################################################
 
@@ -151,6 +160,7 @@ _async_callback = CHANNEL.INVOKE_ASYNC_CALLBACK
 
 _default_priority = PubSub.Message.Priority_Default
 _default_expiration = PubSub.Message.Default_Expiration
+_milliseconds_per_second = 1000
 
 _publish_meta_keys = {
     'priority',
@@ -159,11 +169,15 @@ _publish_meta_keys = {
     'in_reply_to',
     'ext_client_id',
     'pub_time',
+    HTTP_SOAP.Retry.Field_Max_Retries,
+    HTTP_SOAP.Retry.Field_Sleep_Time,
+    HTTP_SOAP.Retry.Field_Backoff_Threshold,
+    HTTP_SOAP.Retry.Field_Backoff_Multiplier,
 }
 
 # ################################################################################################################################
 
-_wsgi_channels = {CHANNEL.HTTP_SOAP, CHANNEL.INVOKE, CHANNEL.INVOKE_ASYNC}
+_request_ctx_channels = {CHANNEL.HTTP_SOAP, CHANNEL.INVOKE, CHANNEL.INVOKE_ASYNC}
 
 # ################################################################################################################################
 
@@ -173,24 +187,19 @@ _utcnow = utcnow
 # ################################################################################################################################
 
 class SchedulerLogCapture(logging.Handler):
-    """ Captures service log entries and forwards them to the Rust scheduler log store.
+    """ Captures service log entries and writes them to the run's record in the audit log.
     """
 
-    def __init__(self, scheduler:'any_', job_id:'int', current_run:'int') -> 'None':
+    def __init__(self, audit_event_id:'int') -> 'None':
         super().__init__()
-        self._scheduler = scheduler
-        self._job_id = job_id
-        self._current_run = current_run
+        self._audit_event_id = audit_event_id
 
     def emit(self, record:'any_') -> 'None':
         try:
-            self._scheduler.append_log_entry(
-                self._job_id,
-                self._current_run,
-                datetime.fromtimestamp(record.created).isoformat(),
-                record.levelname,
-                self.format(record),
-            )
+            created = datetime.fromtimestamp(record.created, timezone.utc)
+            message = self.format(record)
+
+            note_job_log_entry(self._audit_event_id, created, record.levelname, message)
         except Exception:
             self.handleError(record)
 
@@ -198,6 +207,13 @@ class SchedulerLogCapture(logging.Handler):
 
 before_handle_hooks = ('before_handle',)
 after_handle_hooks = ('after_handle',)
+
+class Invoke_Mode:
+    """ What an invocation of a service runs - everything, or only the hook that shapes the response
+    of a channel whose queue is on.
+    """
+    Full = 'full'
+    Queue_Response_Only = 'queue-response-only'
 
 # The almost identical methods below are defined separately because they are used in critical paths
 # where every if counts.
@@ -221,7 +237,7 @@ internal_invoke_keys = {
     'set_response_func',
     'skip_response_elem',
     'target',
-    'wsgi_environ',
+    'request_ctx',
     'zato_response_headers_container',
 }
 
@@ -369,18 +385,38 @@ class Service:
 
     call_hooks:'bool' = True
     _filter_by = None
+
+    # A service with this flag on changes the configuration of the server and publishes its change as an event,
+    # so the worker of a server that an arbiter started forwards each invocation of it to the config process.
+    changes_config:'bool' = False
     enforce_service_invokes: 'bool'
     invokes = []
     http_method_handlers = {}
 
+    # A service with this flag on receives requests whose credentials did not authenticate -
+    # it responds to and audits such requests itself, and their security context stays empty.
+    handles_auth_rejection:'bool' = False
+
+    # A service with this flag on receives the requests its channel's security definition rate limit refused -
+    # it answers them 429 and audits them itself, finding the check result under Rate_Limit_Result_Key in request_ctx.
+    handles_rate_limit_rejection:'bool' = False
+
+    # Whether the class overrides get_queue_response - computed once per class by ServiceStore,
+    # so a channel with the queue on never instantiates a service that has nothing to say about its response.
+    has_get_queue_response:'bool' = False
+
     # Class-wide attributes shared by all services thus created here instead of assigning to self.
+    aws = AWSFacade()
     cloud = Cloud()
+    discord = DiscordFacade()
+    llm = LLMFacade()
+    microsoft = Microsoft()
+    slack = SlackFacade()
     odb:'ODBManager'
     static_config:'Bunch'
 
-    email:'EMailAPI | None' = None
-    search:'SearchAPI | None' = None
-    patterns: 'PatternsFacade | None' = None
+    email:'EMailAPI' = cast_('EMailAPI', None)
+    patterns: 'PatternsFacade' = cast_('PatternsFacade', None)
 
     amqp = AMQPFacade()
     commands = CommandsFacade()
@@ -400,9 +436,6 @@ class Service:
 
     # Crypto operations
     crypto:'ServerCryptoManager'
-
-    # Audit log
-    audit_pii:'AuditPII'
 
     # Vendors - Keysight
     keysight: 'KeysightContainer'
@@ -435,9 +468,10 @@ class Service:
 
     component_enabled_odoo: 'bool'
     component_enabled_email: 'bool'
-    component_enabled_search: 'bool'
 
-    cache: 'CacheAPI'
+    redis: 'Redis'
+    kvdb:  'Redis'
+    cache: 'Redis'
 
     def __init__(
         self,
@@ -451,11 +485,12 @@ class Service:
         self.in_reply_to = ''
         self.data_format = ''
         self.transport = ''
-        self.wsgi_environ = {} # type: anydict
-        self.job_type = ''     # type: str
+        self.request_ctx: 'anydict' = {}
+        self.job_type: 'str' = ''
         self.environ = Bunch()
-        self.request = Request(self) # type: Request
+        self.request: 'Request' = Request(self)
         self.response = Response() # type: ignore
+        self.audit = AuditFacade(self)
 
         # This is where user configuration is kept
         self.config = Bunch()
@@ -475,16 +510,57 @@ class Service:
             self._config_manager.config_store.out_plain_http,
             self._config_store.out_soap,
             self._config_manager.sql_pool_store,
-            self._config_store.out_sap,
             self._config_manager.outconn_ldap,
-            self._config_manager.outconn_mongodb,
+            config_manager=self._config_manager,
         ) # type: Outgoing
 
         # REST facade for outgoing connections
         self.rest = RESTFacade()
 
+        # SOAP facade for outgoing connections
+        self.soap = SOAPFacade()
+
+        # FHIR facade for outgoing connections
+        self.fhir = FHIRFacade()
+
+        # C-CDA to FHIR conversion
+        self.ccda = CCDAFacade()
+
+        # IBM MQ facade for outgoing connections
+        self.ibm_mq = IBMMQFacade()
+
         # MLLP facade for outgoing connections
         self.mllp = MLLPFacade()
+
+        # OData facade for outgoing connections
+        self.odata = ODataFacade()
+
+        # SAP facade for outgoing connections - runs on the OData implementation
+        self.sap = ODataFacade()
+
+        # Salesforce facade for cloud connections
+        self.salesforce = SalesforceFacade()
+
+        # SFTP facade for outgoing connections
+        self.sftp = SFTPFacade()
+
+        # SMB facade for outgoing connections
+        self.smb = SMBFacade()
+
+        # FTP facade for outgoing connections
+        self.ftp = FTPFacade()
+
+        # MongoDB facade for outgoing connections
+        self.mongodb = MongoDBFacade()
+
+        # Elasticsearch facade for outgoing connections
+        self.es = ESFacade()
+
+        # gRPC facade for outgoing connections
+        self.grpc = GRPCFacade()
+
+        # What this service says about what its channel's destinations receive
+        self.destination = DestinationFacade()
 
 # ################################################################################################################################
 
@@ -506,7 +582,7 @@ class Service:
                 name = service_name_from_impl(impl_name)
                 name = class_.convert_impl_name(name)
 
-            class_.__service_name = name # type: str
+            class_.__service_name: 'str' = name
 
         return class_.__service_name
 
@@ -561,7 +637,7 @@ class Service:
 
 # ################################################################################################################################
 
-    def _init(self, may_have_wsgi_environ:'bool'=False) -> 'None':
+    def _init(self, may_have_request_ctx:'bool'=False) -> 'None':
         """ Actually initializes the service.
         """
         self.slow_threshold = self.server.service_store.services[self.impl_name]['slow_threshold']
@@ -571,36 +647,91 @@ class Service:
         # for the whole of the Service class each time it is discovered they are needed. It cannot be done in ServiceStore
         # because at the time that ServiceStore executes the config store may still not be ready.
 
+        # The identity checks below cover config reloads (e.g. after an enmasse import) - config_manager.init()
+        # builds new API objects then, so the class-level facades have to be re-pinned to the new ones.
         if self.component_enabled_email:
-            if not Service.email:
+            current_email = cast_('EMailAPI | None', Service.email)
+            if current_email is None or current_email.imap is not self._config_manager.email_imap_api:
                 Service.email = EMailAPI(self._config_manager.email_smtp_api, self._config_manager.email_imap_api)
 
-        if self.component_enabled_search:
-            if not Service.search:
-                Service.search = SearchAPI(self._config_manager.search_es_api)
+        if may_have_request_ctx:
+            self.request.http.init(self.request_ctx)
 
-        if may_have_wsgi_environ:
-            self.request.http.init(self.wsgi_environ)
+        # self.has_io attribute is set by ServiceStore during deployment. Without an I/O declaration
+        # there is no processor but the request and response objects are still initialized,
+        # which is what makes self.request.input and self.response.payload always available.
+        io_processor = self._io if self.has_io else None
+        self.request.init(
+            self.has_io, self.cid, io_processor, self.data_format, self.transport, self.request_ctx, self.server.encrypt)
 
-        # self.has_io attribute is set by ServiceStore during deployment
-        if self.has_io:
-            self.request.init(True, self.cid, self._io, self.data_format, self.transport, self.wsgi_environ, self.server.encrypt)
-            self.response.init(self.cid, self._io, self.data_format)
+        # A dataclass-based I/O definition knows its output model class and the response
+        # uses it to vivify a model instance on the payload's first access.
+        if io_processor and io_processor.is_dataclass:
+            output_model_class = io_processor.output_model_class
+        else:
+            output_model_class = None
 
-        # Cache is always enabled
-        self.cache = self._config_manager.cache_api
+        self.response.init(self.cid, io_processor, self.data_format, output_model_class)
+
+        # The server-wide Redis connection, with kvdb and cache as its aliases
+        self.redis = self._config_manager.cache_api.redis
+        self.kvdb = self.redis
+        self.cache = self.redis
 
         # REST facade
         self.rest.init(self.cid, self._config_manager.config_store.out_plain_http)
 
+        # SOAP facade
+        self.soap.init(self.cid, self._config_store.out_soap)
+
         # Kafka facade
-        self.out.kafka.init(self._config_manager)
+        self.out.kafka.init(self._config_manager, self.cid)
+
+        # IBM MQ facade
+        self.ibm_mq.init(self._config_manager)
 
         # GraphQL facade
         self.out.graphql.init(self._config_manager)
 
+        # FHIR facade
+        self.fhir.init(self.cid, self._config_manager)
+
+        # C-CDA conversion
+        self.ccda.init(self.cid, self.server, self.name)
+
         # MLLP facade
-        self.mllp.init(self._config_manager)
+        self.mllp.init(self.cid, self._config_manager)
+
+        # OData facade
+        self.odata.init(self._config_manager.outconn_odata)
+
+        # SAP facade - runs on the OData implementation
+        self.sap.init(self._config_manager.outconn_sap)
+
+        # Salesforce facade
+        self.salesforce.init(self._config_manager.cloud_salesforce)
+
+        # SFTP facade
+        self.sftp.init(self.cid, self._config_manager)
+
+        # SMB facade
+        self.smb.init(self.cid, self._config_manager)
+
+        # FTP facade
+        self.ftp.init(self.cid, self._config_manager)
+
+        # MongoDB facade
+        self.mongodb.init(self.cid, self._config_manager)
+
+        # Elasticsearch facade
+        self.es.init(self.cid, self._config_manager)
+
+        # gRPC facade
+        self.grpc.init(self.cid, self._config_manager)
+
+        # Destination facade - what the service says about its channel's destinations,
+        # starting each invocation with the service having said nothing
+        self.destination.init(self.request.raw)
 
         # Vendors - Keysight
         self.keysight = KeysightContainer()
@@ -611,9 +742,26 @@ class Service:
     def set_response_data(self, service:'Service', **kwargs:'any_') -> 'any_':
         response = service.response.payload
 
+        # A model that was vivified by a read but never given any field is the same
+        # as no response at all - the caller receives an empty response, never a half-built instance.
+        # Reading a field can vivify it too, so emptiness is about what the service assigned, not about __dict__.
+        if service.response.payload_vivified and isinstance(response, Model) and not response.zato_has_content():
+            service.response.payload = ''
+            return ''
+
         if not isinstance(response, _response_raw_types):
 
-            if hasattr(response, 'getvalue'):
+            # A free-form message that was never given any content is the same
+            # as no response at all - the caller receives an empty response, never an empty dict.
+            if isinstance(response, Message):
+                if response:
+                    response = response.getvalue()
+                    if kwargs.get('as_bunch'):
+                        response = bunchify(response)
+                else:
+                    response = ''
+
+            elif hasattr(response, 'getvalue'):
                 response = response.getvalue()
                 if kwargs.get('as_bunch'):
                     response = bunchify(response)
@@ -684,41 +832,111 @@ class Service:
 
 # ################################################################################################################################
 
+    def is_config_change(self) -> 'bool':
+        """ Returns whether this invocation changes the configuration of the server, which a service whose request
+        decides it determines from its request.
+        """
+        return self.changes_config
+
+# ################################################################################################################################
+
+    def _run_handle(self, service:'Service', channel:'str', request_ctx:'stranydict') -> 'None':
+        """ Runs the service proper - the hook before it, handle itself and the hook after it.
+        """
+
+        # All hooks are optional so we check if they have not been replaced with None by ServiceStore.
+
+        # Called before .handle - catches exceptions
+        if service.call_hooks and service.before_handle: # type: ignore
+            call_hook_no_service(service.before_handle)
+
+        # .. attach scheduler log capture handler if this is a scheduler-initiated invocation
+        # .. whose run has a record in the audit log - with the audit log off there is none ..
+        _scheduler_log_handler = None
+        _scheduler_zato_ctx = request_ctx.get('zato.zato_ctx')
+        if _scheduler_zato_ctx is not None and 'scheduler_job_id' in _scheduler_zato_ctx:
+            if _scheduler_audit_event_id := _scheduler_zato_ctx['scheduler_audit_event_id']:
+                _scheduler_log_handler = SchedulerLogCapture(_scheduler_audit_event_id)
+                service.logger.addHandler(_scheduler_log_handler)
+
+        try:
+            self._invoke(service, channel)
+        finally:
+            if _scheduler_log_handler is not None:
+                service.logger.removeHandler(_scheduler_log_handler)
+
+        if service.call_hooks and service.after_handle: # type: ignore
+            call_hook_no_service(service.after_handle)
+
+# ################################################################################################################################
+
     def update_handle(self,
-        set_response_func, # type: callable_
-        service,       # type: Service
-        raw_request,   # type: any_
-        channel,       # type: str
-        data_format,   # type: str
-        transport,     # type: str
-        server,        # type: ParallelServer
-        config_dispatcher, # type: ConfigDispatcher | None
-        config_manager,  # type: ConfigManager
-        cid,           # type: str
+        set_response_func:'callable_',
+        service:'Service',
+        raw_request:'any_',
+        channel:'str',
+        data_format:'str',
+        transport:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher | None',
+        config_manager:'ConfigManager',
+        cid:'str',
+        *args:'any_',
+        **kwargs:'any_'
+    ) -> 'any_':
+
+        # Bind the logging context to this invocation, keeping the tokens so the previous context
+        # can be restored afterwards - this matters both for pooled greenlets, which must not retain
+        # a finished request's context, and for nested self.invoke() calls, where the parent's
+        # service name must come back once the child returns.
+        cid_token = _current_cid.set(cid)
+        service_name_token = _current_service_name.set(service.name)
+
+        try:
+            out = self._update_handle(
+                set_response_func, service, raw_request, channel, data_format, transport,
+                server, config_dispatcher, config_manager, cid, *args, **kwargs)
+            return out
+
+        finally:
+            # Restore the previous logging context no matter how the invocation ended.
+            _current_cid.reset(cid_token)
+            _current_service_name.reset(service_name_token)
+
+# ################################################################################################################################
+
+    def _update_handle(self,
+        set_response_func:'callable_',
+        service:'Service',
+        raw_request:'any_',
+        channel:'str',
+        data_format:'str',
+        transport:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher | None',
+        config_manager:'ConfigManager',
+        cid:'str',
         *args:'any_',
         **kwargs:'any_'
     ) -> 'any_':
 
         self.process_name = kwargs.get('process_name') or service.process_name
 
-        service.logger = _get_logger(service.name) # type: Logger
-
-        _current_cid.set(cid)
-        _current_service_name.set(service.name)
+        service.logger: 'Logger' = _get_logger(service.name)
 
         # .. now we can assign the logger to our request object.
         service.request.logger = service.logger
 
-        wsgi_environ = kwargs.get('wsgi_environ', {})
-        payload = wsgi_environ.get('zato.request.payload')
-        channel_item = wsgi_environ.get('zato.channel_item', {})
+        request_ctx = kwargs.get('request_ctx', {})
+        payload = request_ctx.get('zato.request.payload')
+        channel_item = request_ctx.get('zato.channel_item', {})
 
         zato_response_headers_container = kwargs.get('zato_response_headers_container')
 
         # Here's an edge case. If a SOAP request has a single child in Body and this child is an empty element
         # (though possibly with attributes), checking for 'not payload' alone won't suffice - this evaluates
         # to False so we'd be parsing the payload again superfluously.
-        if not isinstance(payload, ObjectifiedElement) and not payload:
+        if not isinstance(payload, (ObjectifiedElement, XMLMessage)) and not payload:
             payload = payload_from_request(server.json_parser, cid, raw_request, data_format, transport, channel_item)
 
         job_type = kwargs.get('job_type') or ''
@@ -726,50 +944,85 @@ class Service:
         merge_channel_params = kwargs.get('merge_channel_params', True)
         params_priority = kwargs.get('params_priority', PARAMS_PRIORITY.DEFAULT)
 
+        # A channel whose queue is on runs the hook that shapes its response and nothing else
+        invoke_mode = kwargs.get('invoke_mode', Invoke_Mode.Full)
+        is_queue_response_only = invoke_mode == Invoke_Mode.Queue_Response_Only
+
         service.update(service, channel, server, config_dispatcher, # type: ignore
-            config_manager, cid, payload, raw_request, transport, data_format, wsgi_environ,
+            config_manager, cid, payload, raw_request, transport, data_format, request_ctx,
             job_type=job_type, channel_params=channel_params,
             merge_channel_params=merge_channel_params, params_priority=params_priority,
-            in_reply_to=wsgi_environ.get('zato.request_ctx.in_reply_to', None), environ=kwargs.get('environ'),
+            in_reply_to=request_ctx.get('zato.request_ctx.in_reply_to', None), environ=kwargs.get('environ'),
             channel_info=kwargs.get('channel_info'),
             channel_item=channel_item)
+
+        # The hook reads the id of the message the channel has just stored
+        if is_queue_response_only:
+            service.request.queue.msg_id = kwargs['queue_msg_id']
+
+        # Only invocations of user-defined services are recorded in the audit log, other than those of a pub/sub
+        # push delivery, which the Delivered event of the message records.
+        service_info = server.service_store.services[service.impl_name]
+        needs_audit = not service_info['is_internal']
+
+        if request_ctx.get(Push_Delivery_Key):
+            needs_audit = False
+        caller = resolve_caller(request_ctx, channel_item)
+
+        def _record_request() -> 'None':
+            if not needs_audit:
+                return
+
+            record_service_request(server.service_audit_log, service.name, cid, channel, caller, service.request.raw,
+                request_ctx)
+
+        def _record_response(error_traceback:'str') -> 'None':
+            if not needs_audit:
+                return
+
+            now = monotonic()
+            elapsed_seconds = now - invocation_start
+            duration_milliseconds = int(elapsed_seconds * _milliseconds_per_second)
+
+            record_service_response(server.service_audit_log, service.name, cid, channel, caller,
+                service.response.payload, duration_milliseconds, error_traceback, request_ctx)
+
+        # The hook of a queued channel is never filtered out, there is nothing to filter yet.
+        if is_queue_response_only:
+            is_accepted = True
 
         # It's possible the call will be completely filtered out. The uncommonly looking not self.accept shortcuts
         # if ServiceStore replaces self.accept with None in the most common case of this method's not being
         # implemented by user services.
-        if (not self.accept) or service.accept(): # type: ignore
+        else:
+            is_accepted = (not self.accept) or service.accept() # type: ignore
+
+        if is_accepted:
 
             # Assumes it goes fine by default
-            e, exc_formatted = None, None
+            e, exc_formatted = None, ''
 
             try:
 
                 service.invocation_time = _utcnow()
+                invocation_start = monotonic()
 
-                # All hooks are optional so we check if they have not been replaced with None by ServiceStore.
+                # The request goes on record before anything runs.
+                _record_request()
 
-                # Called before .handle - catches exceptions
-                if service.call_hooks and service.before_handle: # type: ignore
-                    call_hook_no_service(service.before_handle)
+                if is_queue_response_only:
+                    service.get_queue_response()
 
-                # .. attach scheduler log capture handler if this is a scheduler-initiated invocation ..
-                _scheduler_log_handler = None
-                _scheduler_zato_ctx = wsgi_environ.get('zato.zato_ctx')
-                if _scheduler_zato_ctx is not None and 'scheduler_job_id' in _scheduler_zato_ctx:
-                    _scheduler_log_handler = SchedulerLogCapture(
-                        server._scheduler,
-                        _scheduler_zato_ctx['scheduler_job_id'],
-                        _scheduler_zato_ctx['scheduler_current_run'])
-                    service.logger.addHandler(_scheduler_log_handler)
+                else:
+                    config_runner = get_config_runner()
 
-                try:
-                    self._invoke(service, channel)
-                finally:
-                    if _scheduler_log_handler is not None:
-                        service.logger.removeHandler(_scheduler_log_handler)
+                    # A service that changes configuration runs through the runner of the process, if there is one ..
+                    if config_runner and service.is_config_change():
+                        config_runner(self, service, channel, request_ctx)
 
-                if service.call_hooks and service.after_handle: # type: ignore
-                    call_hook_no_service(service.after_handle)
+                    # .. and any other service runs here.
+                    else:
+                        self._run_handle(service, channel, request_ctx)
 
             except Exception as ex:
                 e = ex
@@ -777,7 +1030,25 @@ class Service:
             finally:
                 try:
 
+                    # A channel that declares destinations delivers to them here, the one it replies
+                    # from going first so that its answer can be the answer the caller gets. A service
+                    # that failed produced nothing to deliver, so nothing is delivered, and neither
+                    # has the hook of a queued channel, whose handle has not run yet.
+                    if not e:
+                        if not is_queue_response_only:
+                            destination_result = run_destinations_for_service(service, channel_item)
+
+                            if destination_result:
+                                if destination_result.has_response:
+                                    service.response.payload = destination_result.response
+
                     response = set_response_func(service, data_format=data_format, transport=transport, **kwargs)
+
+                    # The response is known now, whichever way the service ended, so this is when it is recorded.
+                    if e:
+                        _record_response(exc_formatted)
+                    else:
+                        _record_response('')
 
                     # If this was fan-out/fan-in we need to always notify our callbacks no matter the result
                     if channel in ModuleCtx.Pattern_Call_Channels:
@@ -791,7 +1062,7 @@ class Service:
                             func = parallel.on_call_finished
                             exc_data = exc_formatted
 
-                        if isinstance(service.response.payload, IOPayload):
+                        if isinstance(service.response.payload, (IOPayload, Message)):
                             payload = service.response.payload.getvalue()
                         else:
                             payload = service.response.payload
@@ -806,6 +1077,9 @@ class Service:
                             zato_response_headers_container.update(service.response.headers)
 
                 except Exception as resp_e:
+
+                    response_traceback = format_exc()
+                    _record_response(response_traceback)
 
                     if e:
                         if isinstance(e, Reportable):
@@ -824,52 +1098,21 @@ class Service:
             response.payload = ''
             response.status_code = BAD_REQUEST
 
-        # If we are told always to skip response elements, this is where we make use of it.
-        _zato_needs_response_wrapper = getattr(service.__class__, '_zato_needs_response_wrapper', None)
-        if _zato_needs_response_wrapper is False:
-            kwargs['skip_response_elem'] = True
-
-        if kwargs.get('skip_response_elem') and hasattr(response, 'keys'):
-
-            # If if has .keys, it means it is a dict.
-            response = cast_('dict', response) # type: ignore
-
-            keys = list(response)
-
-            # It is possible that the dictionary is empty
-            response_elem = keys[0] if keys else None
-
-            # This covers responses that have only one top-level element
-            # and that element's name is 'response' or, e.g. 'zato_amqp_...'
-            if len(keys) == 1:
-                if response_elem == 'response' or (isinstance(response_elem, str) and response_elem.startswith('zato')):
-                    return response[response_elem]
-
-                # This may be a dict response from a service, in which case we return it as is
-                elif isinstance(response, dict): # type: ignore
-                    return response
-
-            # .. otherwise, this could be a dictionary of elements other than the above
-            # so we just return the dict as it is.
-            else:
-                return response
-
-        else:
-            return response
+        return response
 
 # ################################################################################################################################
 
     def invoke_by_impl_name(
         self,
-        impl_name,  # type: str
-        payload='', # type: str | anydict
-        channel=CHANNEL.INVOKE,       # type: str
-        data_format=DATA_FORMAT.DICT, # type: str
-        transport='',       # type: str
-        serialize=False,    # type: bool
-        as_bunch=False,     # type: bool
-        timeout=0,          # type: int
-        raise_timeout=True, # type: bool
+        impl_name:'str',
+        payload:'str | anydict' = '',
+        channel:'str' = CHANNEL.INVOKE,
+        data_format:'str' = DATA_FORMAT.DICT,
+        transport:'str' = '',
+        serialize:'bool' = False,
+        as_bunch:'bool' = False,
+        timeout:'int' = 0,
+        raise_timeout:'bool' = True,
         **kwargs:'any_'
     ) -> 'any_':
         """ Invokes a service synchronously by its implementation name (full dotted Python name).
@@ -901,8 +1144,16 @@ class Service:
 
         set_response_func = kwargs.pop('set_response_func', service.set_response_data)
 
+        # The invoking service leaves its name in the request context.
+        if request_ctx := kwargs.get('request_ctx'):
+            request_ctx[Invoking_Service_Key] = self.name
+        else:
+            kwargs['request_ctx'] = {Invoking_Service_Key: self.name}
+
+        cid = kwargs.pop('cid', self.cid)
+
         invoke_args = (set_response_func, service, payload, channel, data_format, transport, self.server,
-            self.config_dispatcher, self._config_manager, kwargs.pop('cid', self.cid), {})
+            self.config_dispatcher, self._config_manager, cid)
 
         kwargs.update({
             'serialize':serialize,
@@ -947,17 +1198,17 @@ class Service:
 
     def invoke_async(
         self,
-        name,       # type: str
-        payload='', # type: str
-        channel=CHANNEL.INVOKE_ASYNC, # type: str
-        data_format=DATA_FORMAT.DICT, # type: str
-        transport='', # type: str
-        expiration=BROKER.DEFAULT_EXPIRATION, # type: int
-        to_json_string=False, # type: bool
-        cid='',        # type: str
-        callback=None, # type: str | Service | None
-        zato_ctx=None, # type: strdict | None
-        environ=None   # type: strdict | None
+        name:'str',
+        payload:'str' = '',
+        channel:'str' = CHANNEL.INVOKE_ASYNC,
+        data_format:'str' = DATA_FORMAT.DICT,
+        transport:'str' = '',
+        expiration:'int' = BROKER.DEFAULT_EXPIRATION,
+        to_json_string:'bool' = False,
+        cid:'str' = '',
+        callback:'str | Service | None' = None,
+        zato_ctx:'strdict | None' = None,
+        environ:'strdict | None' = None
     ) -> 'str':
         """ Invokes a service asynchronously by its name.
         """
@@ -1007,9 +1258,9 @@ class Service:
 
     def _invoke_async(
         self,
-        ctx,     # type: AsyncCtx
-        channel, # type: str
-        _async_callback=_async_callback, # type: Service | str
+        ctx:'AsyncCtx',
+        channel:'str',
+        _async_callback:'Service | str' = _async_callback,
     ) -> 'None':
 
         # Invoke our target service ..
@@ -1017,7 +1268,8 @@ class Service:
 
         # .. and report back the response to our callback(s), if there are any.
         if ctx.callback:
-            for callback_service in ctx.callback: # type: str
+            callback_service: 'str'
+            for callback_service in ctx.callback:
                 _ = self.invoke(callback_service, payload=response, channel=_async_callback, cid=new_cid,
                     data_format=ctx.data_format, in_reply_to=ctx.cid, environ=ctx.environ,
                     skip_response_elem=True)
@@ -1038,12 +1290,17 @@ class Service:
                 extra_keys = set(kwargs) - _publish_meta_keys
 
                 # .. if extra keys were found, build a dict payload
-                # .. from them and pop each one so it does not leak
+                # .. from them and pop each one so it does not persist
                 # .. into the downstream publish call ..
                 if extra_keys:
                     data = {}
                     for key in extra_keys:
                         data[key] = kwargs.pop(key)
+
+        # .. the service's own CID accompanies the publication, unless the caller gave another one,
+        # .. which is what lets the audit log cross-reference self-published messages ..
+        if 'cid' not in kwargs:
+            kwargs['cid'] = self.cid
 
         # .. now, publish the message with whatever remains in kwargs
         # .. (metadata like priority, expiration, etc.).
@@ -1147,6 +1404,12 @@ class Service:
         of whether the service raised an exception or not.
         """
 
+    def get_queue_response(self, _zato_no_op_marker=zato_no_op_marker): # type: ignore
+        """ Invoked by a channel whose queue is on, once the request is stored in the queue and before handle runs,
+        to shape the response the caller gets - self.request is the caller's request and self.request.queue.msg_id
+        is the id of the message just stored.
+        """
+
     def finalize_handle(self, _zato_no_op_marker=zato_no_op_marker): # type: ignore
         """ Offers the last chance to influence the service's operations.
         """
@@ -1173,40 +1436,40 @@ class Service:
 
     @staticmethod
     def update(
-        service,               # type: Service
-        channel_type,          # type: str
-        server,                # type: ParallelServer
-        config_dispatcher,         # type: ConfigDispatcher
-        _ignored,              # type: any_
-        cid,                   # type: str
-        payload,               # type: any_
-        raw_request,           # type: any_
-        transport='',          # type: str
-        data_format='',        # type: str
-        wsgi_environ=None,     # type: dictnone
-        job_type='',           # type: str
-        channel_params=None,   # type: dictnone
-        merge_channel_params=True, # type: bool
-        params_priority='',        # type: str
-        in_reply_to='',        # type: str
-        environ=None,          # type: dictnone
-        init=True,             # type: bool
-        channel_info=None,     # type: ChannelInfo | None
-        channel_item=None,     # type: dictnone
-        _AMQP=CHANNEL.AMQP,            # type: str
+        service:'Service',
+        channel_type:'str',
+        server:'ParallelServer',
+        config_dispatcher:'ConfigDispatcher',
+        _ignored:'any_',
+        cid:'str',
+        payload:'any_',
+        raw_request:'any_',
+        transport:'str' = '',
+        data_format:'str' = '',
+        request_ctx:'dictnone' = None,
+        job_type:'str' = '',
+        channel_params:'dictnone' = None,
+        merge_channel_params:'bool' = True,
+        params_priority:'str' = '',
+        in_reply_to:'str' = '',
+        environ:'dictnone' = None,
+        init:'bool' = True,
+        channel_info:'ChannelInfo | None' = None,
+        channel_item:'dictnone' = None,
+        _AMQP:'str' = CHANNEL.AMQP,
     ) -> 'None':
         """ Takes a service instance and updates it with the current request's context data.
         """
-        wsgi_environ = wsgi_environ or {}
+        request_ctx = request_ctx or {}
 
         service.server = server
         service.config_dispatcher = config_dispatcher
         service.cid = cid
         service.request.payload = payload
-        service.request.raw_request = raw_request
+        service.request.raw = raw_request
         service.transport = transport
         service.data_format = data_format
-        service.wsgi_environ = wsgi_environ or {}
+        service.request_ctx = request_ctx or {}
         service.job_type = job_type
         service.config = server.user_config
         service.user_config = server.user_config
@@ -1223,9 +1486,17 @@ class Service:
         service.in_reply_to = in_reply_to
         service.environ = environ or {}
 
-        channel_item = wsgi_environ.get('zato.channel_item') or {}
+        # SOAP channels put the protocol context of the request here - other channels have none.
+        service.request.soap = request_ctx.get('zato.request.soap')
+
+        # Queue bridge channels (e.g. IBM MQ) put message headers here - other channels have none.
+        headers = request_ctx.get('zato.request.headers')
+        if headers is not None:
+            service.request.headers = headers
+
+        channel_item = request_ctx.get('zato.channel_item') or {}
         channel_item = cast_('strdict', channel_item)
-        sec_def_info = wsgi_environ.get('zato.sec_def', {})
+        sec_def_info = request_ctx.get('zato.sec_def', {})
 
         if channel_type == _AMQP:
             service.request.amqp = AMQPRequestData(channel_item['amqp_msg'])
@@ -1250,7 +1521,7 @@ class Service:
         )
 
         if init:
-            service._init(channel_type in _wsgi_channels)
+            service._init(channel_type in _request_ctx_channels)
 
 # ################################################################################################################################
 
@@ -1262,7 +1533,7 @@ class Service:
             self.server.service_store.new_instance_by_name(service_name, *args, **kwargs)
 
         _ = service.update(service, CHANNEL.NEW_INSTANCE, self.server, config_dispatcher=self.config_dispatcher, _ignored=None,
-            cid=self.cid, payload=self.request.payload, raw_request=self.request.raw_request, wsgi_environ=self.wsgi_environ)
+            cid=self.cid, payload=self.request.payload, raw_request=self.request.raw, request_ctx=self.request_ctx)
 
         return service
 
@@ -1304,10 +1575,13 @@ class RESTAdapter(Service):
     get_sec_def_name = None
     needs_raw_response = False
 
-    max_retries        = 0
-    retry_sleep_time   = 2
-    retry_backoff_threshold = 3
-    retry_backoff_multiplier = 2
+    # When these are None, the underlying connection's own retry config applies
+    # and, if the connection has none, the defaults from HTTP_SOAP.Retry do,
+    # e.g. max_retries = HTTP_SOAP.Retry.Default_Max_Retries, which is 0 (no retries).
+    max_retries        = None
+    retry_sleep_time   = None
+    retry_backoff_threshold = None
+    retry_backoff_multiplier = None
 
     has_query_string_id   = False
     query_string_id_param = None
@@ -1322,17 +1596,17 @@ class RESTAdapter(Service):
 
     def rest_call(
         self,
-        conn_name,     # type: str
+        conn_name:'str',
         *,
         data='',       # type: ignore
-        model=None,    # type: modelnone
-        callback=None, # type: callnone
-        params=None,   # type: strdictnone
-        headers=None,  # type: strdictnone
-        method='',     # type: str
-        sec_def_name=None, # type: any_
-        auth_scopes=None,  # type: any_
-        log_response=True, # type: bool
+        model:'modelnone' = None,
+        callback:'callnone' = None,
+        params:'strdictnone' = None,
+        headers:'strdictnone' = None,
+        method:'str' = '',
+        sec_def_name:'any_' = None,
+        auth_scopes:'any_' = None,
+        log_response:'bool' = False,
     ):
         # Type checks
         data:'any_'
@@ -1356,6 +1630,7 @@ class RESTAdapter(Service):
             max_retries=self.max_retries,
             retry_sleep_time=self.retry_sleep_time,
             retry_backoff_threshold=self.retry_backoff_threshold,
+            retry_backoff_multiplier=self.retry_backoff_multiplier,
         )
 
         if response is not None:
@@ -1378,7 +1653,7 @@ class RESTAdapter(Service):
 
         # The outgoing connection to use may be static or dynamically generated
         if self.get_conn_name:
-            conn_name = self.get_conn_name
+            conn_name = self.get_conn_name()
         else:
             conn_name = self.conn_name
 
@@ -1474,12 +1749,13 @@ SOAPAdapter = RESTAdapter
 # ################################################################################################################################
 # ################################################################################################################################
 
-class BusinessCentralAdapter(Service):
-
-    model     = None
-    conn_name = cast_('str', None)
-    base_url  = cast_('str', None)
-    endpoint  = cast_('str', None)
+class AdapterBase(Service):
+    """ The machinery shared by adapters that resolve {placeholder} elements in their
+    configuration and map raw responses into models - placeholders come from the input
+    payload or from config files, and models are applied per item when the response
+    is a 'value' list.
+    """
+    model = None
 
 # ################################################################################################################################
 
@@ -1495,15 +1771,15 @@ class BusinessCentralAdapter(Service):
         found = {}
 
         # We go here if we don't have any input at all
-        if not self.request.raw_request:
+        if not self.request.raw:
             missing = placeholders
         else:
 
             missing = []
 
             for item in placeholders:
-                if item in self.request.raw_request:
-                    value = self.request.raw_request[item]
+                if item in self.request.raw:
+                    value = self.request.raw[item]
                     value = str(value)
                     found[item] = value
                 else:
@@ -1569,6 +1845,29 @@ class BusinessCentralAdapter(Service):
 
 # ################################################################################################################################
 
+    def _map_with_model(self, model:'any_', data:'any_') -> 'any_':
+
+        # Is the response a list of values ..
+        if isinstance(data, dict):
+            list_value = data.get('value', NOT_GIVEN)
+        else:
+            list_value = data
+
+        # .. try to extract all the objects if we actually have a list ..
+        if isinstance(list_value, list):
+            out = []
+            for item in list_value:
+                _model = model.from_dict(item)
+                out.append(_model)
+
+        # .. or we can map the response as is.
+        else:
+            out = model.from_dict(data)
+
+        return out
+
+# ################################################################################################################################
+
     def get_model(self) -> 'any_':
         # Don't return anything by default because models are optional
         pass
@@ -1577,6 +1876,16 @@ class BusinessCentralAdapter(Service):
 
     def get_conn_name(self) -> 'str':
         raise NotImplementedError('Must be implemented by subclasses')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class BusinessCentralAdapter(AdapterBase):
+
+    model     = None
+    conn_name = cast_('str', None)
+    base_url  = cast_('str', None)
+    endpoint  = cast_('str', None)
 
 # ################################################################################################################################
 
@@ -1596,50 +1905,28 @@ class BusinessCentralAdapter(Service):
         address_full = f'{base_url}/{endpoint}'
 
         # .. get the connection ..
-        conn = self.cloud.ms365.get(conn_name).conn # type: ignore
+        conn = self.microsoft.cloud[conn_name]
 
-        # .. obtain a new client ..
-        with conn.client() as client:
+        # .. make the request ..
+        response = conn.connection.get(address_full)
 
-            # .. make sure our access token is fresh ..
-            client.refresh()
+        # .. do we have a 200 OK ..
+        if response.status_code == OK:
 
-            # .. make the request ..
-            response = client.impl.connection.get(address_full)
+            # .. if yes, we can extract our response ..
+            data = response.json()
 
-            # .. do we have a 200 OK ..
-            if response.status_code == OK:
+            # .. if we have a model, map the result through it ..
+            if model:
+                data = self._map_with_model(model, data)
 
-                # .. if yes, we can extract our response ..
-                data = response.json()
+            # .. now, we can return the result to the caller.
+            return data
 
-                # .. if we have a model ..
-                if model:
-
-                    # .. is the response a list of values ..
-                    list_value = data.get('value', NOT_GIVEN)
-
-                    # .. try to extract all the objects if we actually have a list ..
-                    if isinstance(list_value, list):
-                        _model_data = []
-                        for item in list_value:
-                            _model = model.from_dict(item)
-                            _model_data.append(_model)
-
-                    # .. or we can map the response as is ..
-                    else:
-                        _model_data = model.from_dict(data)
-
-                    # .. map the result to the object we're returning ..
-                    data = _model_data
-
-                # .. now, we can return the result to the caller.
-                return data
-
-            # .. otherwise, raise an exception.
-            else:
-                msg = f'Endpoint invocation error ({response.status_code}) -> {response.text}'
-                raise Exception(msg)
+        # .. otherwise, raise an exception.
+        else:
+            msg = f'Endpoint invocation error ({response.status_code}) -> {response.text}'
+            raise Exception(msg)
 
 # ################################################################################################################################
 
@@ -1649,6 +1936,110 @@ class BusinessCentralAdapter(Service):
         base_url = self._replace_placeholders(self.base_url)
 
         self.response.payload = self._invoke_business_central(endpoint, base_url)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ODataAdapter(AdapterBase):
+    """ Reads entities from an OData service through a self.odata connection - the entity
+    set and key may contain {placeholder} elements filled in from the input payload or from
+    config files, query options are static class attributes or built dynamically, and an
+    optional model maps each returned item.
+    """
+    model      = None
+    conn_name  = cast_('str', None)
+    entity_set = cast_('str', None)
+
+    # Which OData-based facade the connection is looked up in - subtypes point it elsewhere,
+    # e.g. SAPAdapter reads through self.sap.
+    facade_name = 'odata'
+
+    # An optional key - when given, a single entity is read instead of the whole set.
+    key = ''
+
+    # Optional static query options - get_query can add to or override them.
+    filter  = '' # noqa: A003
+    select  = ''
+    expand  = ''
+    orderby = ''
+    top     = 0
+    skip    = 0
+
+# ################################################################################################################################
+
+    def get_query(self) -> 'strdict':
+        # No dynamic query options by default - subclasses can build them out of self.request
+        return {}
+
+# ################################################################################################################################
+
+    def _build_query(self) -> 'strdict':
+
+        # Local aliases
+        out:'strdict' = {}
+
+        # The string options may contain placeholders, e.g. filter = "City eq '{city}'" ..
+        for name in ('filter', 'select', 'expand', 'orderby'):
+            value = getattr(self, name)
+            if value:
+                out[name] = self._replace_placeholders(value)
+
+        # .. the numeric ones are used as they are ..
+        for name in ('top', 'skip'):
+            value = getattr(self, name)
+            if value:
+                out[name] = value
+
+        # .. and dynamically built options come last so they can override the static ones.
+        dynamic = self.get_query()
+        out.update(dynamic)
+
+        return out
+
+# ################################################################################################################################
+
+    def _invoke_odata(self) -> 'any_':
+
+        # Get our configuration
+        model = self.model or self.get_model()
+        conn_name = self.conn_name or self.get_conn_name()
+
+        # Resolve the placeholders the path elements may contain ..
+        entity_set = self._replace_placeholders(self.entity_set)
+
+        # .. get the connection from the facade this adapter reads through ..
+        facade = getattr(self, self.facade_name)
+        conn = facade[conn_name]
+
+        # .. a key means a single entity is being addressed ..
+        if self.key:
+            key = self._replace_placeholders(self.key)
+            data = conn.get(entity_set, key, cid=self.cid, **self._build_query())
+
+        # .. otherwise, the whole set is read with whatever query options there are ..
+        else:
+            data = conn.read(entity_set, cid=self.cid, **self._build_query())
+
+        # .. if we have a model, map the result through it ..
+        if model:
+            data = self._map_with_model(model, data)
+
+        # .. now, we can return the result to the caller.
+        return data
+
+# ################################################################################################################################
+
+    def handle(self):
+        self.response.payload = self._invoke_odata()
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class SAPAdapter(ODataAdapter):
+    """ Reads entities from a SAP system through a self.sap connection - SAP connections
+    run on the OData implementation, so everything ODataAdapter offers applies here too.
+    """
+    facade_name = 'sap'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1668,7 +2059,7 @@ class PubSubMessage:
     recv_time_iso: 'str'
 
     priority: 'int'
-    delivery_count: 'int' = 0 # This will be updated by the HandleDelivery service right before the delivery
+    delivery_count: 'int' = 0
 
     expiration: 'int'
     expiration_time_iso: 'str'
@@ -1678,6 +2069,10 @@ class PubSubMessage:
 
     sub_key: 'str'
     topic_name: 'str'
+
+    # How much time passed since the message was published and received, set at delivery time
+    time_since_pub: 'str' = ''
+    time_since_recv: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

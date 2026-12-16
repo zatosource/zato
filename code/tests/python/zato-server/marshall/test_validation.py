@@ -40,7 +40,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateUserRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /request_id')
 
 # ################################################################################################################################
@@ -61,7 +61,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateUserRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /user')
 
 # ################################################################################################################################
@@ -86,7 +86,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateUserRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /user/address')
 
 # ################################################################################################################################
@@ -125,7 +125,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateUserRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /role_list[0]/name')
 
 # ################################################################################################################################
@@ -142,7 +142,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateAttrListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /attr_list[0]/name')
 
 # ################################################################################################################################
@@ -178,7 +178,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateAttrListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /attr_list[0]/name')
 
 # ################################################################################################################################
@@ -198,7 +198,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateAttrListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /attr_list[1]/name')
 
 # ################################################################################################################################
@@ -222,7 +222,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreateAttrListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /attr_list[5]/name')
 
 # ################################################################################################################################
@@ -243,7 +243,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreatePhoneListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /phone_list[0]/attr_list[0]/name')
 
 # ################################################################################################################################
@@ -265,7 +265,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreatePhoneListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /phone_list[0]/attr_list[1]/name')
 
 # ################################################################################################################################
@@ -286,7 +286,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementMissing) as cm:
             api.from_dict(service, data, CreatePhoneListRequest)
 
-        e = cm.exception # type: ElementMissing
+        e: 'ElementMissing' = cm.exception
         self.assertEqual(e.reason, 'Element missing: /phone_list[2]/attr_list[1]/name')
 
 # ################################################################################################################################
@@ -300,7 +300,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, Address) # type: Address
+        result: 'Address' = api.from_dict(service, data, Address)
 
         # This, we can test
         self.assertEqual(result.locality, data['locality'])
@@ -320,7 +320,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, WithAny) # type: WithAny
+        result: 'WithAny' = api.from_dict(service, data, WithAny)
 
         # This should map to None
         self.assertIsNone(result.str1)
@@ -357,7 +357,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, Address) # type: Address
+        result: 'Address' = api.from_dict(service, data, Address)
 
         self.assertEqual(result.locality, data['locality'])
         self.assertEqual(result.post_code, '')
@@ -378,7 +378,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, Address) # type: Address
+        result: 'Address' = api.from_dict(service, data, Address)
 
         self.assertEqual(result.locality, data['locality'])
         self.assertEqual(result.post_code, '')
@@ -399,7 +399,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, AddressWithDefaults) # type: AddressWithDefaults
+        result: 'AddressWithDefaults' = api.from_dict(service, data, AddressWithDefaults)
 
         self.assertEqual(result.locality, data['locality'])
         self.assertEqual(result.post_code, '')
@@ -421,7 +421,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, Address, extra=extra) # type: Address
+        result: 'Address' = api.from_dict(service, data, Address, extra=extra)
 
         self.assertEqual(result.locality, extra['locality'])
         self.assertEqual(result.post_code, '')
@@ -448,7 +448,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, Address, extra=extra) # type: Address
+        result: 'Address' = api.from_dict(service, data, Address, extra=extra)
 
         self.assertEqual(result.locality, extra_value)
         self.assertEqual(result.post_code, '')
@@ -486,7 +486,7 @@ class ValidationTestCase(TestCase):
         service = cast_('Service', None)
         api = MarshalAPI()
 
-        result = api.from_dict(service, data, LineParent, extra=extra) # type: LineParent
+        result: 'LineParent' = api.from_dict(service, data, LineParent, extra=extra)
 
         self.assertEqual(result.name, extra_value)
         self.assertEqual(result.details.name, child_value)
@@ -511,7 +511,7 @@ class ValidationTestCase(TestCase):
         with self.assertRaises(ElementIsNotAList) as cm:
             api.from_dict(service, data, MyModel)
 
-        e = cm.exception # type: ElementIsNotAList
+        e: 'ElementIsNotAList' = cm.exception
         self.assertEqual(e.reason, 'Element is not a list: /my_field')
 
 # ################################################################################################################################

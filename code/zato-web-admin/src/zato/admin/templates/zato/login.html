@@ -7,15 +7,6 @@
         table.form-data input {
             width:100%
         }
-
-        .hideShowPassword-toggle,
-        .hideShowPassword-toggle:active,
-        .hideShowPassword-toggle:focus,
-        .hideShowPassword-toggle:focus-visible,
-        .hideShowPassword-toggle:focus-within {
-            top:50% !important;
-            padding-top: 0.42rem;
-        }
     </style>
 
 {% endblock %}
@@ -39,12 +30,12 @@
 <img src="/static/gfx/ajax-loader.gif" style="display:none" alt="Please wait" />
 
 <div style="width:45%;margin: 0px auto -1px auto;padding-top:10px">
-    <form id="login-form" novalidate method="post" action="{% url "login" %}">
+    <form id="login-form" novalidate method="post" action="{% url "login" %}" autocomplete="on">
         {% csrf_token %}
         <table class="form-data" border=""  style="table-layout: fixed; width:100%; padding-top:20px !important">
             <tr>
                 <td style="width:100px !important">
-                    Username
+                    <label for="{{ form.username.id_for_label }}">Username</label>
                 </td>
                 <td>
                     {{ form.username }}
@@ -52,7 +43,7 @@
             </tr>
             <tr>
                 <td>
-                    Password
+                    <label for="{{ form.password.id_for_label }}">Password</label>
                 </td>
                 <td>
                     {{ form.password }}

@@ -28,12 +28,41 @@ $(document).ready(function() {
     });
 })
 
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.outgoing.sql.field_descriptions = {
+    'id_name': 'A unique name for this connection. Services look it up by this name through self.out.sql.get.',
+    'id_is_active': 'Whether this connection pool can be used. ' +
+        'Services cannot run queries through an inactive connection.',
+    'id_engine': 'The database type - it selects the driver and SQL dialect, ' +
+        'and picking one fills in the default port and database name below.',
+    'id_host': 'Host name or IP address the database server listens on, with the port in the field next to it.',
+    'id_db_name': 'Name of the database to connect to, with the database user in the field next to it. ' +
+        'The user\'s password is set with the Change password link.',
+    'id_audit_log': 'How much of each SQL statement is kept in the audit log - nothing, the statement alone, ' +
+        'the statement with its parameters, or everything including the rows returned.',
+    'id_extra': 'Extra engine options as key=value pairs, one per line, e.g. echo=True or pool_pre_ping=True. ' +
+        'They are passed to the underlying SQLAlchemy engine.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.outgoing.sql.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new outgoing SQL connection', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.outgoing.sql.field_descriptions
+    });
 }
 
 $.fn.zato.outgoing.sql.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Update the outgoing SQL connection', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.outgoing.sql.field_descriptions
+    });
 }
 
 $.fn.zato.outgoing.sql.data_table.new_row = function(item, data, include_tr) {
@@ -62,6 +91,8 @@ $.fn.zato.outgoing.sql.data_table.new_row = function(item, data, include_tr) {
     row += String.format("<td class='ignore item_id_{0}'>{0}</td>", item.id);
     row += String.format("<td class='ignore'>{0}</td>", is_active);
     row += String.format("<td class='ignore item_id_{0}'>{0}</td>", item.engine);
+    row += String.format("<td class='ignore'>{0}</td>", item.extra);
+    row += String.format("<td class='ignore'>{0}</td>", item.audit_log);
 
     if(include_tr) {
         row += '</tr>';
@@ -73,6 +104,5 @@ $.fn.zato.outgoing.sql.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.outgoing.sql.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Outgoing SQL connection [{0}] deleted',
-        'Are you sure you want to delete the outgoing SQL connection [{0}]?',
-        true);
+        'Are you sure you want to delete the outgoing SQL connection [{0}]?');
 }

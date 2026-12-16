@@ -49,14 +49,15 @@ from django.template.response import TemplateResponse
 
 # Zato
 from zato.admin.web.views import method_allowed
-from zato.common.defaults import default_cluster_id
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
     from django.http import HttpRequest
+    from zato.common.typing_ import any_
     HttpRequest = HttpRequest
+    any_ = any_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -74,17 +75,15 @@ _No_Age           = 0
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_dashboard_data(request:'HttpRequest') -> 'str':
+def _get_dashboard_data(request:'any_') -> 'str':
 
     # Get the list of topics ..
     response = request.zato.client.invoke('zato.pubsub.topic.get-list', {
-        'cluster_id': default_cluster_id,
     })
     topics = response.data
 
     # .. get the list of subscriptions ..
     sub_response = request.zato.client.invoke('zato.pubsub.subscription.get-list', {
-        'cluster_id': default_cluster_id,
     })
     subscriptions = sub_response.data
 
@@ -122,7 +121,7 @@ def _get_dashboard_data(request:'HttpRequest') -> 'str':
         if queue_age > oldest_unacked_age_seconds:
             oldest_unacked_age_seconds = queue_age
 
-    # .. get the publish timeline from Redis streams ..
+    # .. get the publish timeline ..
     timeline_response = request.zato.client.invoke('zato.pubsub.topic.get-publish-timeline', {
         'since_minutes': 60,
     })
@@ -169,10 +168,8 @@ def index(request:'HttpRequest') -> 'TemplateResponse':
     data_json = _get_dashboard_data(request)
 
     out = TemplateResponse(request, 'zato/pubsub/dashboard.html', {
-        'cluster_id': default_cluster_id,
         'dashboard_data': data_json,
         'dashboard_base_url': _Dashboard_Base_URL,
-        'zato_clusters': True,
         'zato_template_name': 'zato/pubsub/dashboard.html',
     })
 
@@ -207,7 +204,7 @@ def poll(request:'HttpRequest') -> 'HttpResponse':
 # ################################################################################################################################
 
 @method_allowed('GET')
-def import_demo_config(request:'HttpRequest') -> 'HttpResponse':
+def import_demo_config(request:'any_') -> 'HttpResponse':
 
     try:
         response = request.zato.client.invoke('zato.server.invoker', {

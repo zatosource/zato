@@ -65,7 +65,7 @@ $.fn.zato.scheduler.data_table.before_submit_hook = function(form) {
 
 $(document).ready(function() {
 
-    $('#data-table').tablesorter();
+    $.fn.zato.time_ago.init_table('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.Job;
     $.fn.zato.data_table.parse();
 
@@ -97,18 +97,6 @@ $(document).ready(function() {
                 }
             );
         });
-    });
-
-    $(document).on('click', '.ui-datepicker-current', function() {
-        var inst = $.datepicker._curInst;
-        if(inst) {
-            var tp = $.datepicker._get(inst, 'timepicker');
-            if(tp) {
-                tp._onTimeChange();
-                tp._updateDateTime(inst);
-            }
-            $.datepicker._hideDatepicker();
-        }
     });
 
     var one_time_attrs = ['name', 'start_date', 'service'];
@@ -165,15 +153,20 @@ $.fn.zato.scheduler.data_table.on_submit_complete = function(data, status, actio
                 $('#data-table tr:last').remove();
             }
 
+            // The new row takes over the highlight from any previously updated one.
+            $('#data-table tr.updated').removeClass('updated');
             $('#data-table').data('is_empty', false);
             $('#data-table > tbody:last').prepend(row);
         }
         else {
-            var tr = $.fn.zato.data_table.row_updated(json.id);
+            var tr = $(document.getElementById('tr_'+ json.id));
             tr.html(row);
-            tr.addClass('updated');
+            $.fn.zato.data_table.row_updated(json.id);
             $.fn.zato.data_table._bounce_row(tr, 'edit');
         }
+
+        // The row is in the DOM now, so its last-run cell can be humanized.
+        $.fn.zato.time_ago.init('#data-table');
     }
 
     $.fn.zato.data_table._on_submit_complete(data, status);
@@ -222,8 +215,7 @@ $.fn.zato.scheduler._create_edit = function(action, job_type, id) {
     var div = $('#'+ div_id);
 
     div.prev().css('cursor', 'move');
-    div.prev().html('<span class="ui-dialog-title-text" style="user-select: text; cursor: text;">' + title + '</span>');
-    div.prev().find('.ui-dialog-title-text').on('mousedown selectstart dblclick', function(e) { e.stopPropagation(); });
+    $.fn.zato.data_table.set_dialog_title(div, title);
     div.dialog('open');
 
     if(action == 'create' && job_type == 'interval_based') {
@@ -248,15 +240,41 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
         row += String.format("<tr id='tr_{0}' class='updated'>", job.id);
     }
 
-    var cluster_id = $(document).getUrlParam('cluster');
-
     row += "<td class='numbering'>&nbsp;</td>";
     row += "<td class='impexp'><input type='checkbox' /></td>";
-    row += String.format('<td>{0}</td>', job.name);
-    row += String.format('<td style="text-align:center">{0}</td>', job.is_active ? 'Yes' : 'No');
-    row += String.format('<td>{0}</td>', data.definition_text);
-    row += String.format('<td>{0}</td>', $.fn.zato.data_table.service_text(job.service, cluster_id));
-    row += String.format('<td><a href="' + $.fn.zato.scheduler.dashboard_base_url + 'job/{0}/?cluster={1}&outcomes=all&range={2}">Statistics</a></td>', job.id, cluster_id, $.fn.zato.scheduler.default_time_range_minutes);
+
+    // The name, the Active flag and the interval are editable in place - each is a link.
+    row += String.format('<td><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.edit_name(\'{0}\', \'{1}\', this)">{2}</a></td>',
+        job.job_type, job.id, job.name);
+    row += String.format('<td class="text-center"><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.toggle_active(\'{0}\', \'{1}\', this)">{2}</a></td>',
+        job.job_type, job.id, job.is_active ? 'Yes' : 'No');
+
+    if(job.job_type == 'interval_based') {
+        row += String.format('<td><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.edit_interval(\'{0}\', this)">{1}</a></td>',
+            job.id, data.definition_text);
+    }
+    else {
+        row += String.format('<td>{0}</td>', data.definition_text);
+    }
+
+    // Carry over the existing last-run details when a row is edited - a newly created job has not run yet.
+    var last_run_utc = '';
+    var last_duration_ms = '';
+    if(!include_tr) {
+        var existing_cell = $('#tr_' + job.id + ' td.zato-time-ago');
+        if(existing_cell.length) {
+            last_run_utc = existing_cell.attr('data-time-utc');
+            last_duration_ms = existing_cell.attr('data-duration-ms');
+            if(last_duration_ms === undefined) {
+                last_duration_ms = '';
+            }
+        }
+    }
+    row += String.format('<td class="zato-time-ago" data-time-ago-id="{0}" data-time-utc="{1}" data-duration-ms="{2}"></td>',
+        job.id, last_run_utc, last_duration_ms);
+
+    row += String.format('<td>{0}</td>', $.fn.zato.data_table.service_text(job.service));
+    row += String.format('<td><a href="' + $.fn.zato.scheduler.dashboard_base_url + 'job/{0}/?outcomes=all&range={1}">Audit log</a></td>', job.id, $.fn.zato.scheduler.default_time_range_minutes);
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:void(0)\" onclick=\"$.fn.zato.scheduler.execute('{0}', this)\">Execute</a>", job.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.scheduler.edit('{0}', {1})\">Edit</a>", job.job_type, job.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.scheduler.delete_('{0}');\">Delete</a>", job.id));
@@ -287,6 +305,12 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format("<td class='ignore'>{0}</td>", jitter_ms);
     row += String.format("<td class='ignore'>{0}</td>", timezone);
     row += String.format("<td class='ignore'>{0}</td>", max_execution_time_ms);
+
+    // The callback cells keep the rebuilt row aligned with get_columns.
+    row += String.format("<td class='ignore'>{0}</td>", job.on_success_service);
+    row += String.format("<td class='ignore'>{0}</td>", job.on_success_job);
+    row += String.format("<td class='ignore'>{0}</td>", job.on_error_service);
+    row += String.format("<td class='ignore'>{0}</td>", job.on_error_job);
 
     if(include_tr) {
         row += '</tr>';
@@ -321,14 +345,96 @@ $.fn.zato.scheduler.data_table.add_row = function(data, action, job_type, includ
 
 // /////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.scheduler.field_descriptions = {
+
+    'one_time': {
+        'name': 'A unique name for this job. Used in logs and on the scheduler dashboard.',
+        'is_active': 'Whether the scheduler runs this job. ' +
+            'An inactive job keeps its definition but never fires.',
+        'start_date': 'The exact date and time the job runs. ' +
+            'A one-time job fires once at this moment and never again.',
+        'service': 'The service invoked when the job fires. ' +
+            'Data from the extra field is available to it as self.request.input.',
+        'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
+            'Use it to parameterize the service.',
+        'on_success_service': 'A service invoked each time this job completes successfully, ' +
+            'e.g. for follow-up processing or notifications.',
+        'on_success_job': 'Another scheduler job to run after this one completes successfully. ' +
+            'Lets you chain jobs into sequences.',
+        'on_error_service': 'A service invoked when this job\'s execution fails. ' +
+            'Use it for alerting or compensating actions.',
+        'on_error_job': 'Another scheduler job to run when this one fails, e.g. a cleanup or retry job.',
+    },
+
+    'interval_based': {
+        'name': 'A unique name for this job. Used in logs and on the scheduler dashboard.',
+        'is_active': 'Whether the scheduler runs this job. ' +
+            'An inactive job keeps its definition but never fires.',
+        'repeats': 'How many times the job runs in total. ' +
+            'Leave empty for the job to keep repeating indefinitely, at each interval.',
+        'weeks': 'How many weeks between consecutive runs. ' +
+            'All the interval fields add up into one combined interval.',
+        'days': 'How many days between consecutive runs. ' +
+            'Added to the other interval fields, e.g. 1 week and 2 days.',
+        'hours': 'How many hours between consecutive runs. ' +
+            'Added to the other interval fields to form the full interval.',
+        'minutes': 'How many minutes between consecutive runs. ' +
+            'Added to the other interval fields to form the full interval.',
+        'seconds': 'How many seconds between consecutive runs. ' +
+            'Added to the other interval fields to form the full interval.',
+        'max_execution_time_ms': 'The longest a single run may take, in milliseconds. ' +
+            'Runs exceeding it count as timed out on the dashboard. Leave empty for no limit.',
+        'start_date': 'When the first execution takes place. ' +
+            'Later runs follow at each interval, counted from this moment.',
+        'service': 'The service invoked each time the job fires. ' +
+            'Data from the extra field is available to it as self.request.input.',
+        'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
+            'Use it to parameterize the service.',
+        'timezone': 'The timezone the start time is given in. Later runs follow at each interval. ' +
+            'Leave empty to give the start time in the timezone from My settings.',
+        'on_success_service': 'A service invoked each time this job completes successfully, ' +
+            'e.g. for follow-up processing or notifications.',
+        'on_success_job': 'Another scheduler job to run after this one completes successfully. ' +
+            'Lets you chain jobs into sequences.',
+        'on_error_service': 'A service invoked when this job\'s execution fails. ' +
+            'Use it for alerting or compensating actions.',
+        'on_error_job': 'Another scheduler job to run when this one fails, e.g. a cleanup or retry job.',
+    },
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.scheduler.get_field_descriptions = function(action, job_type) {
+
+    var base = $.fn.zato.scheduler.field_descriptions[job_type];
+
+    // Create-form field ids look like id_create-one_time-name while edit-form ids,
+    // after the library normalizes id_edit- to id_, look like id_one_time-name.
+    var prefix = action === 'edit' ? 'id_' + job_type + '-' : 'id_create-' + job_type + '-';
+
+    var out = {};
+    $.each(base, function(field_name, description) {
+        out[prefix + field_name] = description;
+    });
+
+    return out;
+}
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.scheduler.create = function(job_type) {
     $.fn.zato.scheduler._create_edit('create', job_type, null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-' + job_type + '-how-it-works',
+        divId: '#create-' + job_type,
+        descriptions: $.fn.zato.scheduler.get_field_descriptions('create', job_type)
+    });
 }
 
 // /////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.scheduler.execute = function(id, link_elem) {
-    var url = String.format('./execute/{0}/cluster/{1}/', id, $('#cluster_id').val());
+    var url = String.format('./execute/{0}/', id);
     $.fn.zato.action_runner.run({
         link_elem: link_elem,
         url: url,
@@ -336,6 +442,102 @@ $.fn.zato.scheduler.execute = function(id, link_elem) {
         on_success: function(instance) {
             instance.setContent('OK, job executed');
             setTimeout(function() { instance.hide(); }, 1200);
+
+            // Instant feedback - the next refresh pass brings the server-side timestamp anyway.
+            $.fn.zato.time_ago.mark_just_run(id);
+        }
+    });
+}
+
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.scheduler.toggle_active = function(job_type, id, link_elem) {
+    $.fn.zato.inline_edit.toggle_active(id, link_elem, {
+        form_selector: '#edit-form-' + job_type,
+        name_prefix: 'edit-' + job_type + '-',
+        on_success: function(jqXHR) {
+            $.fn.zato.scheduler.data_table.on_submit_complete(jqXHR, 'success', 'edit', job_type);
+        }
+    });
+}
+
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.scheduler.edit_name = function(job_type, id, link_elem) {
+
+    var instance = $.fn.zato.data_table.data[id];
+
+    // The name cell wears a badge while the form is open, so it is clear which job is edited.
+    var name_cell = $.fn.zato.data_table.get_cell(id, 'name');
+
+    $.fn.zato.inline_edit.form_tippy({
+        link_elem: link_elem,
+        highlight_elem: name_cell,
+        title: 'Name',
+        input_width: '18em',
+        rows: [
+            {name: 'name', label: 'Name', value: instance.name}
+        ],
+        validate: function(values) {
+            if(!values.name) {
+                return 'This field is required: Name';
+            }
+            return '';
+        },
+        on_submit: function(values) {
+            $.fn.zato.inline_edit.submit({
+                link_elem: link_elem,
+                id: id,
+                overrides: values,
+                form_selector: '#edit-form-' + job_type,
+                name_prefix: 'edit-' + job_type + '-',
+                on_success: function(jqXHR) {
+                    $.fn.zato.scheduler.data_table.on_submit_complete(jqXHR, 'success', 'edit', job_type);
+                }
+            });
+        }
+    });
+}
+
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.scheduler.edit_interval = function(id, link_elem) {
+
+    var instance = $.fn.zato.data_table.data[id];
+
+    // The name cell wears a badge while the form is open, so it is clear which job is edited.
+    var name_cell = $.fn.zato.data_table.get_cell(id, 'name');
+
+    $.fn.zato.inline_edit.form_tippy({
+        link_elem: link_elem,
+        highlight_elem: name_cell,
+        title: 'Interval',
+        input_type: 'number',
+        input_min: '0',
+        rows: [
+            {name: 'weeks',   label: 'Weeks',   value: instance.weeks},
+            {name: 'days',    label: 'Days',    value: instance.days},
+            {name: 'hours',   label: 'Hours',   value: instance.hours},
+            {name: 'minutes', label: 'Minutes', value: instance.minutes},
+            {name: 'seconds', label: 'Seconds', value: instance.seconds}
+        ],
+        validate: function(values) {
+            if(!(values.weeks || values.days || values.hours || values.minutes || values.seconds)) {
+                return 'At least one of these fields is required: Weeks, Days, Hours, Minutes or Seconds';
+            }
+            return '';
+        },
+        on_submit: function(values) {
+            $.fn.zato.inline_edit.submit({
+                link_elem: link_elem,
+                id: id,
+                overrides: values,
+                form_selector: '#edit-form-interval_based',
+                name_prefix: 'edit-interval_based-',
+                on_success: function(jqXHR) {
+                    $.fn.zato.scheduler.data_table.on_submit_complete(jqXHR, 'success', 'edit', 'interval_based');
+                }
+            });
         }
     });
 }
@@ -344,6 +546,11 @@ $.fn.zato.scheduler.execute = function(id, link_elem) {
 
 $.fn.zato.scheduler.edit = function(job_type, id) {
     $.fn.zato.scheduler._create_edit('edit', job_type, id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-' + job_type + '-how-it-works',
+        divId: '#edit-' + job_type,
+        descriptions: $.fn.zato.scheduler.get_field_descriptions('edit', job_type)
+    });
 }
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -351,15 +558,13 @@ $.fn.zato.scheduler.edit = function(job_type, id) {
 $.fn.zato.scheduler.delete_ = function(id) {
 
     $.fn.zato.data_table.delete_(id, 'td.job_id_',
-        'Job [{0}] deleted', 'Are you sure you want to delete job [{0}]?',
-        true);
+        'Job [{0}] deleted', 'Are you sure you want to delete job [{0}]?');
 }
 
 // /////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.scheduler.import_demo_config = function() {
-    var cluster_id = $(document).getUrlParam('cluster') || '1';
-    var import_url = '/zato/scheduler/import-demo-config?cluster=' + cluster_id;
+    var import_url = '/zato/scheduler/import-demo-config';
 
     var spinner_html = '<div id="import-spinner" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border: 2px solid #ccc; border-radius: 5px; z-index: 9999;"><div style="display: inline-block; width: 16px; height: 16px; border: 2px solid #ccc; border-top: 2px solid #333; border-radius: 50%; animation: spin 1s linear infinite; margin-right: 8px; vertical-align: middle;"></div>Importing ...</div><style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>';
     $('body').append(spinner_html);

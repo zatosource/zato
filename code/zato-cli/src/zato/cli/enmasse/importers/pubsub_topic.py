@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
+from json import loads
 
 # Zato
 from zato.common.odb.model import PubSubTopic, to_json
@@ -63,11 +64,11 @@ class PubSubTopicImporter:
 
 # ################################################################################################################################
 
-    def get_pubsub_topic_defs_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
+    def get_pubsub_topic_defs_from_db(self, session:'SASession') -> 'anydict':
         out = {}
 
-        logger.info('Retrieving pubsub topic definitions from database for cluster_id=%s', cluster_id)
-        topics = pubsub_topic_list(session, cluster_id)
+        logger.info('Retrieving pubsub topic definitions from database')
+        topics = pubsub_topic_list(session)
 
         self._process_pubsub_topic_defs(topics, out)
         logger.info('Total pubsub topic definitions from DB: %d', len(out))
@@ -85,10 +86,15 @@ class PubSubTopicImporter:
         logger.info('Creating pubsub topic definition: %s', definition)
 
         instance = PubSubTopic()
-        instance.cluster_id = self.importer.cluster_id
         instance.name = definition['name']
         instance.description = definition.get('description', '')
         instance.is_active = definition.get('is_active', True)
+
+        # The audit log is on unless the YAML definition turns it off
+        definition['is_audit_log_active'] = definition.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        definition['is_audit_export_payload_active'] = definition.get('is_audit_export_payload_active', False)
 
         set_instance_opaque_attrs(instance, definition)
         session.add(instance)
@@ -107,6 +113,12 @@ class PubSubTopicImporter:
         instance.name = definition['name']
         instance.description = definition.get('description', '')
         instance.is_active = definition.get('is_active', True)
+
+        # The audit log is on unless the YAML definition turns it off
+        definition['is_audit_log_active'] = definition.get('is_audit_log_active', True)
+
+        # Payloads leave with the audit export only if the YAML definition says so
+        definition['is_audit_export_payload_active'] = definition.get('is_audit_export_payload_active', False)
 
         set_instance_opaque_attrs(instance, definition)
         session.commit()
@@ -140,6 +152,30 @@ class PubSubTopicImporter:
             logger.info('is_active differs: YAML=%s, DB=%s', yaml_is_active, db_is_active)
             return True
 
+        # Compare the audit log flag - it lives in the opaque attributes and an absent flag means it is on
+        yaml_is_audit_log_active = yaml_def.get('is_audit_log_active', True)
+
+        db_is_audit_log_active = True
+        if opaque1 := db_def.get('opaque1'):
+            opaque = loads(opaque1)
+            db_is_audit_log_active = opaque.get('is_audit_log_active', True)
+
+        if yaml_is_audit_log_active != db_is_audit_log_active:
+            logger.info('is_audit_log_active differs: YAML=%s, DB=%s', yaml_is_audit_log_active, db_is_audit_log_active)
+            return True
+
+        # Compare the payload export flag the same way - an absent flag means it is off
+        yaml_is_payload_active = yaml_def.get('is_audit_export_payload_active', False)
+
+        db_is_payload_active = False
+        if opaque1 := db_def.get('opaque1'):
+            opaque = loads(opaque1)
+            db_is_payload_active = opaque.get('is_audit_export_payload_active', False)
+
+        if yaml_is_payload_active != db_is_payload_active:
+            logger.info('is_audit_export_payload_active differs: YAML=%s, DB=%s', yaml_is_payload_active, db_is_payload_active)
+            return True
+
         return False
 
 # ################################################################################################################################
@@ -150,7 +186,7 @@ class PubSubTopicImporter:
         logger.info('Processing %d pubsub topic definitions from YAML', len(topic_list))
 
         # Get existing definitions from database
-        db_defs = self.get_pubsub_topic_defs_from_db(session, self.importer.cluster_id)
+        db_defs = self.get_pubsub_topic_defs_from_db(session)
 
         created = []
         updated = []

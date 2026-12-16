@@ -54,7 +54,7 @@ def _get_puller() -> 'any_':
 def _get_topic_id(admin:'any_', topic_name:'str') -> 'int':
     """ Finds a topic ID by name.
     """
-    topic_list = admin.invoke('zato.pubsub.topic.get-list', {'cluster_id': 1})
+    topic_list = admin.invoke('zato.pubsub.topic.get-list', {})
 
     if isinstance(topic_list, list):
         items:'anylist' = topic_list
@@ -72,7 +72,7 @@ def _get_topic_id(admin:'any_', topic_name:'str') -> 'int':
 def _get_subscriptions(admin:'any_', sec_name:'str') -> 'anylist':
     """ Returns all subscriptions for a given security definition name.
     """
-    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {'cluster_id': 1})
+    sub_list = admin.invoke('zato.pubsub.subscription.get-list', {})
 
     if isinstance(sub_list, list):
         items:'anylist' = sub_list
@@ -143,7 +143,6 @@ class TestTopicDelete:
         # .. re-subscribe ..
         from zato.common.test.config_pubsub_topic_delete import TestConfig
         _ = admin.invoke('zato.pubsub.subscription.create', {
-            'cluster_id': 1,
             'topic_name_list': ['td.pull.single'],
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'pull',
@@ -227,7 +226,6 @@ class TestTopicDelete:
         # .. subscribe again ..
         from zato.common.test.config_pubsub_topic_delete import TestConfig
         _ = admin.invoke('zato.pubsub.subscription.create', {
-            'cluster_id': 1,
             'topic_name_list': ['td.pull.single'],
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'pull',
@@ -268,7 +266,6 @@ class TestTopicDelete:
         # .. re-subscribing must generate a fresh sub_key,
         # .. proving that stale keys do not block a new subscription ..
         _ = admin.invoke('zato.pubsub.subscription.create', {
-            'cluster_id': 1,
             'topic_name_list': ['td.multi.second'],
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'pull',
@@ -298,17 +295,17 @@ class TestTopicDelete:
         receiver = TestConfig.push_receiver
 
         # .. clear any prior messages ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. publish 1 message and confirm the webhook receives it ..
         _ = publisher.publish('td.push.single', 'push-pre-delete')
         time.sleep(_settle_time)
 
-        pre_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        pre_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert pre_delete_count >= 1, f'Expected at least 1 push delivery before delete, got {pre_delete_count}'
 
         # .. clear output and record baseline ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. delete the topic ..
         topic_id = _get_topic_id(admin, 'td.push.single')
@@ -329,7 +326,7 @@ class TestTopicDelete:
         time.sleep(1)
 
         # .. the webhook should NOT have received any of these ..
-        post_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        post_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert post_delete_count == 0, \
             f'Expected 0 push deliveries after topic delete, got {post_delete_count}'
 
@@ -365,7 +362,7 @@ class TestTopicDelete:
     def test_07_no_server_errors_after_topic_delete(self, zato_server:'any_') -> 'None':
         """ After all deletions, the server log must not contain ERROR or CRITICAL
         lines referencing deleted topics. This catches silent failures from stale
-        greenlets, config lookups, or stale Redis operations.
+        greenlets, config lookups, or stale database operations.
         """
         from zato.common.test.config_pubsub_topic_delete import TestConfig
 
@@ -387,7 +384,7 @@ class TestTopicDelete:
 
 # ################################################################################################################################
 
-    def test_08_multi_topic_delete_does_not_leak_stale_sub_config(self, zato_server:'any_') -> 'None':
+    def test_08_multi_topic_delete_does_not_keep_stale_sub_config(self, zato_server:'any_') -> 'None':
         """ Deleting one topic from a multi-topic pull subscription must not leave
         a stale pubsub_subs entry that causes messages to route to the old sub_key
         when the topic is re-created.
@@ -399,12 +396,12 @@ class TestTopicDelete:
 
         # .. create two fresh topics for this test ..
         _ = admin.invoke('zato.pubsub.topic.create', {
-            'name': 'td.leak.pull.first',
+            'name': 'td.stale.pull.first',
             'is_active': True,
         })
 
         _ = admin.invoke('zato.pubsub.topic.create', {
-            'name': 'td.leak.pull.second',
+            'name': 'td.stale.pull.second',
             'is_active': True,
         })
 
@@ -412,30 +409,29 @@ class TestTopicDelete:
 
         # .. create a multi-topic pull subscription ..
         _ = admin.invoke('zato.pubsub.subscription.create', {
-            'cluster_id': 1,
-            'topic_name_list': ['td.leak.pull.first', 'td.leak.pull.second'],
+            'topic_name_list': ['td.stale.pull.first', 'td.stale.pull.second'],
             'sec_base_id': TestConfig.subscriber_sec_base_id,
             'delivery_type': 'pull',
         })
 
         time.sleep(_settle_time)
 
-        # .. delete td.leak.pull.first (the subscription survives on td.leak.pull.second) ..
-        topic_id = _get_topic_id(admin, 'td.leak.pull.first')
+        # .. delete td.stale.pull.first (the subscription survives on td.stale.pull.second) ..
+        topic_id = _get_topic_id(admin, 'td.stale.pull.first')
         _ = admin.invoke('zato.pubsub.topic.delete', {'id': topic_id})
 
         time.sleep(_settle_time)
 
-        # .. re-create td.leak.pull.first with no subscription attached ..
+        # .. re-create td.stale.pull.first with no subscription attached ..
         _ = admin.invoke('zato.pubsub.topic.create', {
-            'name': 'td.leak.pull.first',
+            'name': 'td.stale.pull.first',
             'is_active': True,
         })
 
         time.sleep(_settle_time)
 
         # .. publish to the re-created topic ..
-        _ = publisher.publish('td.leak.pull.first', 'leak-test-message')
+        _ = publisher.publish('td.stale.pull.first', 'stale-sub-test-message')
 
         time.sleep(_settle_time)
 
@@ -445,20 +441,20 @@ class TestTopicDelete:
         message_count = result['message_count']
 
         assert message_count == 0, \
-            f'Expected 0 messages (stale pubsub_subs leak), got {message_count}'
+            f'Expected 0 messages (a stale pubsub_subs entry survived), got {message_count}'
 
         # .. clean up ..
-        topic_id = _get_topic_id(admin, 'td.leak.pull.first')
+        topic_id = _get_topic_id(admin, 'td.stale.pull.first')
         _ = admin.invoke('zato.pubsub.topic.delete', {'id': topic_id})
 
-        topic_id = _get_topic_id(admin, 'td.leak.pull.second')
+        topic_id = _get_topic_id(admin, 'td.stale.pull.second')
         _ = admin.invoke('zato.pubsub.topic.delete', {'id': topic_id})
 
         time.sleep(_settle_time)
 
 # ################################################################################################################################
 
-    def test_09_multi_topic_delete_does_not_leak_push_subs(self, zato_server:'any_') -> 'None':
+    def test_09_multi_topic_delete_does_not_keep_stale_push_subs(self, zato_server:'any_') -> 'None':
         """ Deleting one topic from a multi-topic push subscription must not leave
         a stale _push_subs entry that causes messages to deliver to the old webhook
         when the topic is re-created.
@@ -473,18 +469,18 @@ class TestTopicDelete:
         # .. with a push subscription to both topics via test.td.out.push ..
 
         # .. clear any prior deliveries ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         # .. publish to td.push.multi.first and confirm delivery ..
         _ = publisher.publish('td.push.multi.first', 'push-multi-pre-delete')
 
         time.sleep(_settle_time)
 
-        pre_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        pre_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
         assert pre_delete_count >= 1, f'Expected at least 1 push delivery before delete, got {pre_delete_count}'
 
         # .. clear and delete td.push.multi.first (subscription survives on td.push.multi.second) ..
-        receiver.clear_output() # pyright: ignore[reportOptionalMemberAccess]
+        receiver.clear_output() # ty: ignore[missing-union-attribute]
 
         topic_id = _get_topic_id(admin, 'td.push.multi.first')
         _ = admin.invoke('zato.pubsub.topic.delete', {'id': topic_id})
@@ -505,10 +501,10 @@ class TestTopicDelete:
         time.sleep(_settle_time)
 
         # .. the webhook must NOT have received anything ..
-        post_delete_count = receiver.delivered_count() # pyright: ignore[reportOptionalMemberAccess]
+        post_delete_count = receiver.delivered_count() # ty: ignore[missing-union-attribute]
 
         assert post_delete_count == 0, \
-            f'Expected 0 push deliveries after topic delete (stale _push_subs leak), got {post_delete_count}'
+            f'Expected 0 push deliveries after topic delete (a stale _push_subs entry survived), got {post_delete_count}'
 
         # .. clean up ..
         topic_id = _get_topic_id(admin, 'td.push.multi.first')

@@ -1,5 +1,12 @@
+.coverage
+.coverage_*
+.cr-session.sqlite
 .hypothesis
+/.lock
+/.tmp
 .vscode
+.zato-sftp-dev
+/links/
 code/.installed.cfg
 code/.lock
 code/.Python
@@ -39,6 +46,7 @@ code/sec-wall-trunk-src/*
 code/share/*
 code/src/*
 code/support-linux/bin/uvx
+code/tests/.pytest_*
 code/tmp
 code/util/extra/
 code/uv.lock
@@ -51,9 +59,11 @@ code/zato_extra_paths*
 code/*/build
 code/*/dist
 /data
+/design
 geckodriver.log
 hotfixes
-lib/
+id_file
+/lib/
 node_modules/
 package-lock.json
 package.json
@@ -68,6 +78,7 @@ vscode
 *.so
 !code/support-linux/zato_hl7v2/*.so
 !code/support-linux/zato_broker_core/*.so
+!code/support-linux/zato-rust/*/*.so
 !code/zato-common/src/zato/hl7v2_rs/*.so
 !code/zato-common/src/zato/fhir_r4_0_1_core/*.so
 *.swp
@@ -76,7 +87,6 @@ vscode
 
 # Rust build artifacts
 **/Cargo.lock
-!code/zato-common/src/zato/fhir_r4_0_1_core/Cargo.lock
 **/mutants*
 **/target/
 **/corpus/
@@ -86,5 +96,35 @@ vscode
 # Playwright
 .pytest_cache_playwright/
 
+# Where each multi-suite test target remembers which suite it stopped on
+.test-*-resume
+
+# Where each make goal records the stages and the tests that its next run resumes from
+.resume-state/
+
+# Where each set of make goals records the times at which its runs reached their milestones
+code/tests/.progress/
+
+# Where the standalone HL7 systems of the live tests record their state and keep their fetched artifacts
+.hl7-live/
+
 # Cosmic-ray mutation testing
 *.py.meta
+
+# CycloneDX SBOM output
+/sbom/
+
+# Compiled clients of the MLLP language tests, built on demand from their own sources
+code/tests/python/zato-server/mllp_languages/clients/*/.build/
+
+# The Gradle-built HL7 MLLP client and listener, and the Gradle distribution they bootstrap
+code/tests/java/hl7-mllp-client/build/
+code/tests/java/hl7-mllp-client/.gradle/
+code/tests/java/hl7-mllp-server/build/
+code/tests/java/hl7-mllp-server/.gradle/
+code/tests/java/.gradle-dist/
+
+demo.css
+demo.js
+demo.html
+**/static/demo/

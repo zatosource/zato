@@ -1,0 +1,211 @@
+{% extends "zato/dashboard_base.html" %}
+
+{% block html_title %}Monitoring rule editor{% endblock %}
+
+{% block dashboard_extra_css %}
+<link rel="stylesheet" type="text/css" href="/static/css/shared/component-pill.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/section-heading.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+<link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/select.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/fonts.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/tokens.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/themes/zato-light.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/forms.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/kit.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/highlight.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/rule-engine/css/editor.css">
+<link rel="stylesheet" type="text/css" href="/static/css/alerting.css">
+{% endblock %}
+
+{% block dashboard_domain_js %}
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/highlight.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/pane-split.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/vocabulary.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-model.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-checks.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-render.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-views.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-drag.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-actions.js"></script>
+<script nonce="{{ CSP_NONCE }}">
+$(document).ready(function() {
+
+    shared.initShell();
+
+    // Floating surfaces attach here rather than to the body, so they sit inside
+    // the shared UI's scope and theme even outside the editor's own container
+    shared.config.floatingRoot = document.getElementById('rule-engine-floating-root');
+
+    // The heading's rule name is the kit's own select - picking another rule
+    // of the ruleset opens it in this same editor, in place
+    var editorRules = {{ rules_json|safe }};
+    var ruleSelect = null;
+
+    // The circles in front of vocabulary cards already used by the rule show
+    // the app's own left tooltip from common.js - shown while the pointer is
+    // on the circle, put away when it leaves
+    var usedDotCount = 0;
+
+    var attachUsedTip = function(element, text) {
+        usedDotCount += 1;
+        element.id = 'vocabulary-used-dot-' + usedDotCount;
+
+        element.addEventListener('mouseenter', function() {
+            if (element._tippy) {
+                element._tippy.show();
+            }
+            else {
+                $.fn.zato.show_left_tooltip('#' + element.id, text, false);
+            }
+        });
+
+        element.addEventListener('mouseleave', function() {
+            if (element._tippy) {
+                element._tippy.hide();
+            }
+        });
+    };
+
+    // A star in front of a name marks unsaved work - the open rule's own dirty
+    // state and any other rule's working copy left behind in local storage
+    var starredGroups = function() {
+        var items = editorRules.map(function(entry) {
+            var star = editorModel.hasDraft(entry.value) ? '* ' : '';
+            return {value: entry.value, label: star + entry.label};
+        });
+        return [{group: '', items: items}];
+    };
+
+    editorView.init(document.getElementById('rule-editor'), {
+        urls: {
+            rulesets: '{% url "alert-rules-api-definitions" %}?object_type=ruleset',
+            vocabularies: '{% url "alert-rules-api-definitions" %}?object_type=vocabulary',
+            validate: '{% url "alert-rules-api-validate" %}',
+            render: '{% url "alert-rules-api-render" %}',
+            save: '{% url "alert-rules-api-save" %}',
+            preview: function(id) { return '/zato/alerting/api/preview/' + id + '/'; },
+            vocabularyGet: function(id) { return '/zato/alerting/api/vocabulary/' + id + '/'; },
+            completion: function(id) { return '/zato/alerting/api/completion/' + id + '/'; },
+        },
+        ruleset: '{{ definition_id }}',
+        rule: {% if rule_key %}'{{ rule_key|escapejs }}'{% else %}null{% endif %},
+        newRuleName: '{{ new_rule_name|escapejs }}',
+        newRuleDocs: '{{ new_rule_docs|escapejs }}',
+        newRuleActive: {{ new_rule_active|yesno:'true,false' }},
+        viewButtonActiveClass: 'dashboard-tab-active',
+        viewURLKey: 'view',
+        ruleURLKey: 'rule',
+        trackChanges: true,
+        onDirtyChange: function(isDirty, ruleName) {
+            var star = isDirty ? '* ' : '';
+            document.title = star + ruleName + ' - Monitoring rule editor';
+
+            // The new-rule page has a plain-text heading and no select
+            if (ruleSelect !== null) {
+                ruleSelect.set_groups(starredGroups());
+            }
+        },
+        documentTextHtml: function(text) { return $.fn.zato.highlight.rules_to_html(text); },
+        documentEditable: true,
+        attachUsedTip: attachUsedTip,
+        csrfToken: $.cookie('csrftoken'),
+        navigateToRule: function(rulesetId, ruleKey) {
+            window.location.href = '{% url "alert-rules-editor" %}?rule=' +
+                encodeURIComponent(ruleKey);
+        },
+    });
+
+    if (document.getElementById('rule-select-host') && editorRules.length) {
+        ruleSelect = $.fn.zato.dashboard_kit.select.create({
+            host: '#rule-select-host',
+            trigger_cls: 'dashboard-select-face',
+            label: '',
+            groups: [{group: '', items: editorRules}],
+            value: '{{ rule_key|escapejs }}',
+            on_change: function(value) {
+                editorView.openRule(value);
+            }
+        });
+
+        // The widest name, star included, sets the trigger's width once and
+        // for all - no rule switch and no star ever resizes it
+        var trigger = document.querySelector('#rule-select-host .dashboard-select-trigger');
+        var valueSpan = trigger.querySelector('.dashboard-select-value');
+
+        var probe = document.createElement('span');
+        probe.style.visibility = 'hidden';
+        probe.style.whiteSpace = 'nowrap';
+        trigger.appendChild(probe);
+
+        var widest = 0;
+        editorRules.forEach(function(entry) {
+            probe.textContent = '* ' + entry.label;
+            if (probe.offsetWidth > widest) { widest = probe.offsetWidth; }
+        });
+
+        trigger.removeChild(probe);
+
+        // Whatever the trigger contains besides the name - the chevron and the
+        // gaps - keeps the width it has now
+        var extra = trigger.offsetWidth - valueSpan.offsetWidth;
+        trigger.style.minWidth = (widest + extra) + 'px';
+    }
+
+    $.fn.zato.dashboard_kit.reveal();
+});
+</script>
+{% endblock %}
+
+{% block dashboard_tiles %}{% endblock %}
+{% block dashboard_header_pill %}{% endblock %}
+{% block dashboard_chart_header_content %}{% endblock %}
+{% block dashboard_time_range_options %}{% endblock %}
+{% block dashboard_refresh_options %}{% endblock %}
+
+{% block dashboard_grid %}
+
+        <div class="alerting-editor-column">
+        <h3 class="section-page-heading">
+            <a href="{% url "alert-rules" %}" class="detail-component-pill menu-link">Rules</a>
+            {% if new_rule_name %}{{ new_rule_name }}{% else %}<span id="rule-select-host"></span>{% endif %}
+        </h3>
+        <div class="dashboard-card alerting-editor-card">
+
+            <div class="rule-engine-ui rule-editor" data-theme="zato-light" id="rule-editor">
+                <div class="main-column">
+                    <div class="toolbar">
+                        <div class="dashboard-tabs" role="tablist">
+                            <button type="button" class="dashboard-tab dashboard-tab-active" data-action="set-view" data-view="sentence" role="tab" aria-selected="true">In English</button>
+                            <button type="button" class="dashboard-tab" data-action="set-view" data-view="expression" role="tab" aria-selected="false">Expression</button>
+                            <button type="button" class="dashboard-tab" data-action="set-view" data-view="document" role="tab" aria-selected="false">Document</button>
+                        </div>
+                        <span class="toolbar-separator"></span>
+                        <button class="button-primary" data-action="save">Save</button>
+                    </div>
+
+                    <div class="editor-area" id="editor-area"></div>
+
+                    <div class="problems-panel">
+                        <div class="problems-head" id="problems-head">Problems</div>
+                        <div class="problems-list" id="problems-list"></div>
+                    </div>
+                </div>
+
+                <div class="vocabulary-pane" id="vocabulary-pane">
+                    <div class="vocabulary-head">
+                        <span class="vocabulary-head-label"><svg class="vocabulary-head-grip" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true"><circle cx="2.5" cy="2.5" r="1.4"/><circle cx="7.5" cy="2.5" r="1.4"/><circle cx="2.5" cy="7" r="1.4"/><circle cx="7.5" cy="7" r="1.4"/><circle cx="2.5" cy="11.5" r="1.4"/><circle cx="7.5" cy="11.5" r="1.4"/></svg>Palette</span>
+                    </div>
+                    <div class="vocabulary-list" id="vocabulary-list"></div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <div class="rule-engine-ui rule-engine-floating-root" data-theme="zato-light" id="rule-engine-floating-root"></div>
+
+{% endblock %}

@@ -1,0 +1,95 @@
+/* ---------------------------------------------------------- */
+/* Shared - buttons, messages and form cards                  */
+/*                                                            */
+/* Scoped under .rule-engine-ui like the rest of the design   */
+/* system - the pages have the class on their body, embedded */
+/* components on their containers.                            */
+/* ---------------------------------------------------------- */
+
+.rule-engine-ui .button-primary {
+    background: var(--blue-strong);
+    color: var(--button-text);
+    border: none;
+    border-radius: var(--radius-2);
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font);
+}
+.rule-engine-ui .button-primary:hover {
+    background: var(--blue-strong-hover);
+}
+.rule-engine-ui .messages {
+    margin: 0 0 18px 0;
+    padding: 0;
+    list-style: none;
+}
+.rule-engine-ui .messages li {
+    padding: 10px 14px;
+    border-radius: var(--radius-3);
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+.rule-engine-ui .messages li.success {
+    color: var(--green);
+    background: var(--green-tint-14);
+}
+.rule-engine-ui .messages li.error {
+    color: var(--red);
+    background: var(--red-tint-16);
+}
+.rule-engine-ui .messages li.info {
+    color: var(--blue);
+    background: var(--blue-tint-12);
+}
+
+.rule-engine-ui .form-card {
+    max-width: 460px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-3);
+    font-size: 13px;
+    color: var(--text2);
+    background: var(--panel-raised);
+}
+.rule-engine-ui .form-row {
+    margin-bottom: 14px;
+}
+.rule-engine-ui .form-row label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text4);
+}
+.rule-engine-ui .form-row input[type="text"],
+.rule-engine-ui .form-row input[type="password"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2);
+    font-size: 13px;
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--input-background);
+    outline: none;
+}
+.rule-engine-ui .form-row input[type="text"]:focus,
+.rule-engine-ui .form-row input[type="password"]:focus {
+    border-color: var(--blue);
+}
+.rule-engine-ui .form-row input:disabled {
+    color: var(--text5);
+}
+.rule-engine-ui .form-row-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.rule-engine-ui .form-row-checkbox label {
+    font-size: 13px;
+    color: var(--text2);
+}

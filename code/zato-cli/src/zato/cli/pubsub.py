@@ -83,14 +83,18 @@ class Publish(_PubSubCommand):
 
 Examples:
   zato pubsub publish /path/to/server --topic /my/topic --data '{"order_id": 123}'
-  zato pubsub publish /path/to/server --topic /events/user.created --data 'Hello' --priority 7 --expiration 3600000
+  zato pubsub publish /path/to/server --topic /events/user.created --data 'Hello' --priority 7 --expiration 3600
+  zato pubsub publish /path/to/server --topic /my/topic --data 'Hello' --correl-id abc123 --ext-client-id crm5
     """
 
     opts = [
         {'name':'--topic', 'help':'Topic name to publish to'},
         {'name':'--data', 'help':'Message payload'},
-        {'name':'--priority', 'help':'Message priority (1-9, default 5)'},
-        {'name':'--expiration', 'help':'Expiration in milliseconds'},
+        {'name':'--priority', 'help':'Message priority (0-9, default 5)'},
+        {'name':'--expiration', 'help':'Expiration in seconds (default one year)'},
+        {'name':'--correl-id', 'help':'Correlation ID to assign to the message'},
+        {'name':'--in-reply-to', 'help':'ID of the message this one replies to'},
+        {'name':'--ext-client-id', 'help':'External client ID to assign to the message'},
     ]
 
     def execute(self, args:'any_') -> 'None':
@@ -110,6 +114,15 @@ Examples:
 
         if args.expiration:
             payload['expiration'] = args.expiration
+
+        if args.correl_id:
+            payload['correl_id'] = args.correl_id
+
+        if args.in_reply_to:
+            payload['in_reply_to'] = args.in_reply_to
+
+        if args.ext_client_id:
+            payload['ext_client_id'] = args.ext_client_id
 
         response = client.invoke('zato.pubsub.topic.publish', payload)
 
@@ -173,7 +186,7 @@ Examples:
             sub_keys = []
 
         # .. always fetch subscription list to get security names ..
-        response = client.invoke('zato.pubsub.subscription.get-list', {'cluster_id': 1})
+        response = client.invoke('zato.pubsub.subscription.get-list', {})
         if not response.ok:
             self._print_error(f'Failed to list subscriptions: {response.details}')
             return
@@ -244,13 +257,12 @@ class Get(_PubSubCommand):
     """ Gets a single message with full payload and metadata.
 
 Examples:
-  zato pubsub get /path/to/server --msg-id zpsm1234 --topic-name /my/topic --redis-stream-id 1716000000000-0
+  zato pubsub get /path/to/server --msg-id zpsm1234 --topic-name /my/topic
     """
 
     opts = [
         {'name':'--msg-id', 'help':'Message ID'},
         {'name':'--topic-name', 'help':'Topic name the message belongs to'},
-        {'name':'--redis-stream-id', 'help':'Redis stream entry ID'},
     ]
 
     def execute(self, args:'any_') -> 'None':
@@ -263,7 +275,6 @@ Examples:
         payload = {
             'msg_id': args.msg_id,
             'topic_name': args.topic_name,
-            'redis_stream_id': args.redis_stream_id,
         }
 
         response = client.invoke('zato.pubsub.subscription.get-message-detail', payload)
@@ -350,14 +361,13 @@ class Delete(_PubSubCommand):
     """ Deletes a single message from a subscription queue.
 
 Examples:
-  zato pubsub delete /path/to/server --msg-id zpsm1234 --topic-name /my/topic --sub-key zato.sub.abc123 --redis-stream-id 1716000000000-0
+  zato pubsub delete /path/to/server --msg-id zpsm1234 --topic-name /my/topic --sub-key zato.sub.abc123
     """
 
     opts = [
         {'name':'--msg-id', 'help':'Message ID'},
         {'name':'--topic-name', 'help':'Topic name the message belongs to'},
         {'name':'--sub-key', 'help':'Subscription key'},
-        {'name':'--redis-stream-id', 'help':'Redis stream entry ID'},
     ]
 
     def execute(self, args:'any_') -> 'None':
@@ -371,7 +381,6 @@ Examples:
             'msg_id': args.msg_id,
             'topic_name': args.topic_name,
             'sub_key': args.sub_key,
-            'redis_stream_id': args.redis_stream_id,
         }
 
         response = client.invoke('zato.pubsub.subscription.delete-message', payload)

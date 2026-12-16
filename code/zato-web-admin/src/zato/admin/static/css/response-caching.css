@@ -1,0 +1,131 @@
+/* ------------------------------------------------------------ */
+/* Response caching - page heading                              */
+/* ------------------------------------------------------------ */
+
+#markup > h2.zato {
+    width: 75%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-top: 1rem;
+}
+
+/* ------------------------------------------------------------ */
+/* Response caching - container                                 */
+/* ------------------------------------------------------------ */
+
+.response-caching-container {
+    box-sizing: border-box;
+    width: 75%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+/* ------------------------------------------------------------ */
+/* Response caching - form card                                 */
+/* ------------------------------------------------------------ */
+
+.response-caching-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #d8dce0;
+    border-radius: 5px;
+    background: #fdfefe;
+    font-size: 12px;
+    transition: border-color 0.15s;
+
+    /* The same small toggle look that dialog forms get from .data-popup */
+    --toggle-width: 32px;
+    --toggle-height: 16px;
+    --toggle-knob-size: 12px;
+    --toggle-knob-offset: 2px;
+    --toggle-travel: 16px;
+    --toggle-off-background: #999;
+    --toggle-on-background: #2d6392;
+}
+
+.response-caching-card:hover {
+    border-color: #b0b0b0;
+}
+
+/* ------------------------------------------------------------ */
+/* Response caching - form rows                                 */
+/* ------------------------------------------------------------ */
+
+.response-caching-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.response-caching-label {
+    display: inline-block;
+    width: 200px;
+    flex-shrink: 0;
+    color: #333333;
+    font-weight: bold;
+}
+
+.response-caching-hint {
+    color: #888888;
+    font-size: 11px;
+}
+
+.response-caching-row input[type="number"] {
+    width: 90px;
+}
+
+.response-caching-row input[type="text"] {
+    width: 320px;
+}
+
+/* ------------------------------------------------------------ */
+/* Response caching - actions                                   */
+/* ------------------------------------------------------------ */
+
+.response-caching-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 75%;
+    margin-left: auto;
+    margin-right: auto;
+    padding-top: 8px;
+}
+
+.response-caching-clear-link {
+    font-size: 80%;
+}
+
+.response-caching-save-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}
+
+/* ------------------------------------------------------------ */
+/* Response caching - clear cache confirmation                  */
+/* ------------------------------------------------------------ */
+
+.response-caching-confirm-question {
+    text-align: center;
+}
+
+.response-caching-confirm-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+    margin-bottom: 2px;
+}
+
+/* The normalize rules bundled with tippy.css make buttons inherit the tooltip's
+   14px font, this restores the same look the Save button gets from formalize.css. */
+.response-caching-confirm-buttons button {
+    font: bold 12px/1.3 'Helvetica Neue', Arial, 'Liberation Sans', FreeSans, sans-serif;
+    padding: 3px 10px;
+}

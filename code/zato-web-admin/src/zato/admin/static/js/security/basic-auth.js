@@ -31,13 +31,37 @@ $(document).ready(function() {
     });
 })
 
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.security.basic_auth.field_descriptions = {
+    'id_name': 'A unique name for this definition. ' +
+        'Used to identify it in channels, connections, logs and the dashboard.',
+    'id_username': 'The username part of the credentials. Channels check it against incoming requests, ' +
+        'outgoing connections send it to the remote server.',
+    'id_realm': 'The HTTP authentication realm, API by default. Returned in WWW-Authenticate challenges ' +
+        'when a request has no valid credentials.',
+    'id_password': 'The password part of the credentials. A random one is assigned at creation, ' +
+        'change it before the definition is used.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.security.basic_auth.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a Basic Auth definition', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.security.basic_auth.field_descriptions
+    });
 }
 
 $.fn.zato.security.basic_auth.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Edit Basic Auth definition', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.security.basic_auth.field_descriptions
+    });
 }
 
 $.fn.zato.security.basic_auth.data_table.new_row = function(item, data, include_tr) {
@@ -54,9 +78,8 @@ $.fn.zato.security.basic_auth.data_table.new_row = function(item, data, include_
     row += String.format('<td>{0}</td>', item.name);
     row += String.format('<td>{0}</td>', item.username);
     row += String.format('<td>{0}</td>', item.realm);
-    var cluster_id = $(document).getUrlParam('cluster');
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}')\">Change password</a>", item.id));
-    row += String.format('<td><a href="/zato/security/basic-auth/rate-limiting/{0}/?cluster={1}&name={2}">Rate limiting</a></td>', item.id, cluster_id, encodeURIComponent(item.name));
+    row += String.format('<td><a href="/zato/security/basic-auth/rate-limiting/{0}/?name={1}">Rate limiting</a></td>', item.id, encodeURIComponent(item.name));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.edit('{0}')\">Edit</a>", item.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.delete_('{0}');\">Delete</a>", item.id));
     row += String.format("<td class='ignore item_id_{0}'>{0}</td>", item.id);
@@ -72,6 +95,5 @@ $.fn.zato.security.basic_auth.data_table.new_row = function(item, data, include_
 $.fn.zato.security.basic_auth.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Basic Auth definition `{0}` deleted',
-        'Are you sure you want to delete Basic Auth definition `{0}`?',
-        true);
+        'Are you sure you want to delete Basic Auth definition `{0}`?');
 }

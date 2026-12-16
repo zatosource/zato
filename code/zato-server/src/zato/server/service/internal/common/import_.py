@@ -70,7 +70,7 @@ class ImportObjects(Service):
     def handle(self):
 
         # data = test_data
-        data = self.request.raw_request
+        data = self.request.raw
 
         # Data that we received on input
         input:'ObjectContainer' = ObjectContainer.from_dict(data)
@@ -122,7 +122,7 @@ class ImportObjects(Service):
 
     def _get_rest_conn_id_by_item(self, item:'strdict') -> 'int | None':
 
-        if rest_connection := item.get('rest_connection'): # type: ignore
+        if rest_connection := item.get('rest_connection'):
             rest_connection_id = self._get_rest_conn_id_by_name(rest_connection)
             return rest_connection_id
 
@@ -142,7 +142,6 @@ class ImportObjects(Service):
                     if new_item['name'] == existing_item['name']:
                         new_item['id'] = existing_item['id']
                         new_item['sec_type'] = existing_item['sec_type']
-                        new_item['cluster_id'] = self.server.cluster_id
                         _ = new_item.pop('realm', None)
                         out.to_update.append(new_item)
                         break
@@ -151,11 +150,10 @@ class ImportObjects(Service):
             else:
 
                 # .. passwords are optional on input ..
-                if not 'password' in new_item:
+                if 'password' not in new_item:
                     new_item['password'] = self.name + ' ' + cast_('str', CryptoManager.generate_secret(as_str=True))
 
                 new_item['sec_type'] = Sec_Def_Type.BASIC_AUTH
-                new_item['cluster_id'] = self.server.cluster_id
                 out.to_add.append(new_item)
 
         # .. now, we can return the response to our caller.
@@ -232,13 +230,11 @@ class ImportObjects(Service):
             for existing_item in existing:
                 if new_item['name'] == existing_item['name']:
                     new_item['id'] = existing_item['id']
-                    new_item['cluster_id'] = self.server.cluster_id
                     out.to_update.append(new_item)
                     break
 
             # .. if we are here, it means that there was no match, which means that this item truly is new ..
             else:
-                new_item['cluster_id'] = self.server.cluster_id
                 out.to_add.append(new_item)
 
         # .. now, we can return the response to our caller.

@@ -36,7 +36,6 @@ def get_rest_endpoint_choices(request:'HttpRequest') -> 'list':
     """
     # Invoke the service ..
     response = request.zato.client.invoke('zato.http-soap.get-list', {
-        'cluster_id': request.zato.cluster_id,
         'connection': 'outgoing',
         'transport': 'plain_http'
     })
@@ -79,6 +78,13 @@ class CreateForm(forms.Form):
     rest_push_endpoint_id = forms.ChoiceField(
         required=False,
         widget=forms.Select()
+    )
+    push_batch_size = forms.IntegerField(
+        required=False,
+        initial=PubSub.Delivery.Push_Batch_Size_Default,
+        min_value=1,
+        max_value=PubSub.Delivery.Push_Batch_Size_Max,
+        widget=forms.NumberInput(attrs={'style':'width:6em'})
     )
     push_service_name = forms.ChoiceField(
         required=False,

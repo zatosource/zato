@@ -27,24 +27,27 @@ $(document).ready(function() {
         'default_query_timeout',
         'security_id',
     ]);
+    // Generic connection names are unique per connection type,
+    // so the check is scoped to this page's own type.
     var uniqueConstraints = [
-        {field: 'name', entity_type: 'generic_connection', attr_name: 'name'}
+        {field: 'name', entity_type: 'generic_connection', attr_name: 'name',
+            filter_name: 'type_', filter_value: 'outconn-graphql'}
     ];
     $.each(uniqueConstraints, function(constraintIndex, constraint) {
-        $.fn.zato.validate_unique('#id_' + constraint.field, constraint.entity_type, constraint.attr_name);
-        $.fn.zato.validate_unique('#id_edit-' + constraint.field, constraint.entity_type, constraint.attr_name);
+        $.fn.zato.validate_unique('#id_' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
+        $.fn.zato.validate_unique('#id_edit-' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
     });
 })
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.outgoing.graphql.field_descriptions = {
-    'id_name': 'A unique name for this GraphQL connection.<br>Used to identify it in logs and the dashboard.',
-    'id_is_active': 'Whether this connection is active.<br>Inactive connections cannot be used by services.',
-    'id_default_query_timeout': 'How long to wait for a response,<br>in seconds.',
-    'id_address': 'Full URL to the GraphQL endpoint,<br>including the path.',
-    'id_security_id': 'Security definition used to authenticate<br>requests to the GraphQL server.',
-    'id_extra': 'Custom HTTP headers sent with every request<br>as a JSON object, e.g. {"X-Tenant": "acme"}.',
+    'id_name': 'A unique name for this GraphQL connection. Used to identify it in logs and the dashboard.',
+    'id_is_active': 'Whether this connection is active. Inactive connections cannot be used by services.',
+    'id_default_query_timeout': 'How long to wait for a response, in seconds.',
+    'id_address': 'Full URL to the GraphQL endpoint, including the path.',
+    'id_security_id': 'Security definition used to authenticate requests to the GraphQL server.',
+    'id_extra': 'Custom HTTP headers sent with every request as a JSON object, e.g. {"X-Tenant": "acme"}.',
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -112,7 +115,7 @@ $.fn.zato.outgoing.graphql.data_table.new_row = function(item, data, includeTR) 
                 else if(securityType === 'apikey') {
                     securityHref += 'apikey/';
                 }
-                securityHref += '?cluster=1&query=' + encodeURIComponent(securityName);
+                securityHref += '?query=' + encodeURIComponent(securityName);
                 securityCell = String.format('<a href=\'{0}\'>{1}</a>', securityHref, securityName);
             }
         }
@@ -155,8 +158,7 @@ $.fn.zato.outgoing.graphql.data_table.new_row = function(item, data, includeTR) 
 $.fn.zato.outgoing.graphql.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'GraphQL connection `{0}` deleted',
-        'Are you sure you want to delete GraphQL connection `{0}`?',
-        true);
+        'Are you sure you want to delete GraphQL connection `{0}`?');
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -233,11 +235,11 @@ $.fn.zato.outgoing.graphql.collect_form_data = function() {
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.live_form_updates.register('create', [
-    {object_type: 'security', target_select: '#id_security_id', label_format: '{sec_type_name}/{name}'}
+    {object_type: 'security', target_select: '#id_security_id'}
 ]);
 
 $.fn.zato.live_form_updates.register('edit', [
-    {object_type: 'security', target_select: '#id_edit-security_id', label_format: '{sec_type_name}/{name}'}
+    {object_type: 'security', target_select: '#id_edit-security_id'}
 ]);
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

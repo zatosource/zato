@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import subprocess
 from datetime import datetime
 from logging import getLogger
 from time import sleep
@@ -20,18 +21,11 @@ from zato.common.ext.bunch import Bunch
 # six
 from six import string_types
 
-# SQLAlchemy
-from sqlalchemy import create_engine
-
 # Zato
-from zato.common.api import CHANNEL, DATA_FORMAT, IO
+from zato.common.api import CHANNEL, DATA_FORMAT
 from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
 from zato.common.json_internal import loads
 from zato.common.marshal_.api import MarshalAPI
-from zato.common.odb import model
-from zato.common.odb.model import Cluster, ElasticSearch
-from zato.common.odb.api import SessionWrapper, SQLConnectionPool
-from zato.common.odb.query import search_es_list
 from zato.common.py23_ import maxint
 from zato.common.typing_ import cast_
 from zato.common.util.api import is_port_taken, new_cid
@@ -41,7 +35,7 @@ from zato.server.service import Service
 from zato.input_output import IOProcessor
 
 # Python 2/3 compatibility
-from zato.common.py23_.past.builtins import basestring, cmp, unicode, xrange
+from zato.common.py23_.past.builtins import basestring, cmp, xrange
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -49,9 +43,7 @@ from zato.common.py23_.past.builtins import basestring, cmp, unicode, xrange
 if 0:
     from zato.common.odb.api import ODBManager
     from zato.common.typing_ import any_, anydict, anylist, intnone, strnone
-    from zato.common.util.search import SearchResults
     ODBManager = ODBManager
-    SearchResults = SearchResults
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -63,12 +55,14 @@ test_class_name = '<my-test-class>'
 # ################################################################################################################################
 
 class test_odb_data:
-    cluster_id = 1
     name = 'my.name'
     is_active = True
-    es_hosts = 'my.hosts'
-    es_timeout = 111
-    es_body_as = 'my.body_as'
+    smtp_host = 'my.host'
+    smtp_port = 25
+    smtp_timeout = 111
+    smtp_is_debug = False
+    smtp_mode = 'starttls'
+    smtp_ping_address = 'my.address@example.com'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -205,11 +199,26 @@ def get_free_tcp_port(start=40000, stop=40500):
 
 # ################################################################################################################################
 
+def kill_server_process(process:'any_', kill_timeout:'int' = 5, server_directory:'str' = '') -> 'None':
+    """ Kills a Zato server subprocess and its entire process tree.
+    The `zato start --fg` wrapper spawns a shell script which spawns the actual
+    server binary, so we must kill by matching the server directory in the command line.
+    """
+
+    if process:
+        if process.poll() is None:
+            process.kill()
+            _ = process.wait(timeout=kill_timeout)
+
+    if server_directory:
+        _ = subprocess.run(['pkill', '-9', '-f', server_directory], capture_output=True)
+
+# ################################################################################################################################
+
 def enrich_with_static_config(object_):
     """ Adds to an object (service instance or class) all attributes that are added by service store.
     Useful during tests since there is no service store around to do it.
     """
-    object_.component_enabled_ibm_mq = True
     object_.component_enabled_zeromq = True
     object_.component_enabled_patterns = True
     object_.component_enabled_target_matcher = True
@@ -219,14 +228,7 @@ def enrich_with_static_config(object_):
 
     object_._config_store = Bunch(out_odoo=None, out_soap=None)
     object_._config_manager = Bunch(
-        sql_pool_store=None, cassandra_api=None, email_smtp_api=None, email_imap_api=None, search_es_api=None)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class TestCluster:
-    def __init__(self, name:'str') -> 'None':
-        self.name = name
+        sql_pool_store=None, cassandra_api=None, email_smtp_api=None, email_imap_api=None)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -234,20 +236,14 @@ class TestCluster:
 class TestParallelServer:
     def __init__(
         self,
-        cluster,    # type: TestCluster
-        odb,        # type: ODBManager
-        server_name # type: str
+        odb:'ODBManager',
+        server_name:'str'
     ) -> 'None':
-        self.cluster = cluster
-        self.cluster_name = self.cluster.name
         self.odb = odb
         self.name = server_name
 
     def decrypt(self, data:'str') -> 'str':
         return data
-
-    def invoke_all_pids(*args, **kwargs):
-        return []
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -364,7 +360,6 @@ class TestServer:
         self.servers = []
         self.component_enabled = Bunch()
 
-        self.cluster_id = 1
         self.name = 'TestServerObject'
         self.pid = 9988
 
@@ -443,7 +438,6 @@ class ServiceTestCase(TestCase):
 
         mock_data = mock_data or {}
         class_.component_enabled_email = True
-        class_.component_enabled_search = True
         class_.component_enabled_msg_path = True
         class_.has_io = getattr(class_, 'IO', False)
 
@@ -552,88 +546,9 @@ class ServiceTestCase(TestCase):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class ODBTestCase(TestCase):
-
-    def setUp(self):
-        engine_url = 'sqlite:///:memory:'
-        pool_name = 'ODBTestCase.pool'
-
-        config = {
-            'engine': 'sqlite',
-            'sqlite_path': ':memory:',
-            'fs_sql_config': {
-                'engine': {
-                    'ping_query': 'SELECT 1'
-                }
-            }
-        }
-
-        # Create a standalone engine ..
-        self.engine = create_engine(engine_url)
-
-        # .. all ODB objects for that engine..
-        model.Base.metadata.create_all(self.engine)
-
-        # .. an SQL pool too ..
-        self.pool = SQLConnectionPool(pool_name, config, config)
-
-        # .. a session wrapper on top of everything ..
-        self.session_wrapper = SessionWrapper()
-        self.session_wrapper.init_session(pool_name, config, self.pool)
-
-        # .. and all ODB objects for that wrapper's engine too ..
-        model.Base.metadata.create_all(self.session_wrapper.pool.engine)
-
-        # Unrelated to the above, used in individual tests
-        self.ODBTestModelClass = ElasticSearch
-
-    def tearDown(self):
-        model.Base.metadata.drop_all(self.engine)
-        self.ODBTestModelClass = None
-
-    def get_session(self):
-        return self.session_wrapper.session()
-
-    def get_sample_odb_orm_result(self, is_list):
-        # type: (bool) -> object
-
-        cluster = Cluster()
-        cluster.id = test_odb_data.cluster_id
-        cluster.name = 'my.cluster'
-        cluster.odb_type = 'sqlite'
-        cluster.broker_host = 'my.broker.host'
-        cluster.broker_port = 1234
-
-        es = self.ODBTestModelClass()
-        es.name = test_odb_data.name
-        es.is_active = test_odb_data.is_active
-        es.hosts = test_odb_data.es_hosts
-        es.timeout = test_odb_data.es_timeout
-        es.body_as = test_odb_data.es_body_as
-        es.cluster_id = test_odb_data.cluster_id
-
-        session = self.session_wrapper._session
-
-        session.add(cluster)
-        session.add(es)
-        session.commit()
-
-        session = self.session_wrapper._session
-
-        result = search_es_list(session, test_odb_data.cluster_id) # type: tuple
-        result = result[0] # type: SearchResults
-
-        # This is a one-element tuple of ElasticSearch ORM objects
-        result = result.result # type: tuple
-
-        return result if is_list else result[0]
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 class MyODBService(Service):
     class IO:
-        output = 'cluster_id', 'is_active', 'name'
+        output = 'is_active', 'name'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -648,7 +563,6 @@ class MyODBServiceWithResponseElem(MyODBService):
 class MyZatoClass:
     def to_zato(self):
         return {
-            'cluster_id': test_odb_data.cluster_id,
             'is_active':  test_odb_data.is_active,
             'name':       test_odb_data.name,
         }
@@ -778,9 +692,9 @@ class BaseZatoTestCase(TestCase):
         cli_params.append(invoker.server_location)
 
         # .. invoke the service and obtain its response ..
-        out = invoker.invoke_cli(cli_params, command_name) # type: str
+        out: 'str' = invoker.invoke_cli(cli_params, command_name)
 
-        # .. let the changes propagate across servers ..
+        # .. let the changes take effect ..
         sleep(1)
 
         # .. and let the parent class handle the result
@@ -817,10 +731,19 @@ class CommandLineServiceTestCase(BaseZatoTestCase):
         invoker = CommandLineServiceInvoker(check_stdout=False)
 
         # .. invoke the service and obtain its response ..
-        out = invoker.invoke_and_test(service_name) # type: str
+        out: 'str' = invoker.invoke_and_test(service_name)
 
         # .. and let the parent class handle the result
         return self._handle_cli_out(out, assert_ok)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# Test caller identity used across all MCP tests - the name of the test security definition
+_test_identity = 'test.sec.def'
+
+# The public name of the gateway every MCP test handler introduces itself with
+_test_public_name = 'test.mcp.gateway'
 
 # ################################################################################################################################
 # ################################################################################################################################

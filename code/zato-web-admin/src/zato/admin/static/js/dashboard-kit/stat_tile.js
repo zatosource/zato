@@ -1,6 +1,6 @@
 
 /* Dashboard kit - stat tile group with correlated hover tooltip.
-   Each tile holds a big number, an optional sublabel, and a sparkline;
+   Each tile contains a big number, an optional sublabel, and a sparkline;
    the group owns a single tooltip that shows every tile's value at the
    timestamp under the mouse, regardless of which tile the mouse is
    currently over. */

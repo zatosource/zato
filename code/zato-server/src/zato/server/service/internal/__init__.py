@@ -12,22 +12,23 @@ from contextlib import closing
 from copy import deepcopy
 from json import loads
 from traceback import format_exc
-
-# Python 2/3 compatibility
-from zato.common.py23_.past.builtins import basestring
-
 # Zato
-from zato.common.api import SECRET_SHADOW, ZATO_NONE
-from zato.common.broker_message import MESSAGE_TYPE, SECURITY
-from zato.common.odb.model import Cluster
+from zato.common.api import GENERIC, SECRET_SHADOW, ZATO_NONE
+from zato.common.broker_message import MESSAGE_TYPE
+from zato.common.const import SECRETS
+from zato.common.typing_ import cast_
 from zato.common.util.api import get_response_value, make_cid_public
 from zato.common.util.sql import search as sql_search
+from zato.common.worker_slot import is_config_process
 from zato.server.service import AsIs, Int, Service
 
 # ################################################################################################################################
 
 if 0:
     from zato.common.typing_ import anylist
+    from zato.server.config_runtime import ConfigRuntime
+
+    ConfigRuntime = ConfigRuntime
 
 # ################################################################################################################################
 
@@ -37,6 +38,15 @@ logger = logging.getLogger('zato_admin')
 
 success_code = 0
 success = '<error_code>{}</error_code>'.format(success_code)
+
+# The keys a listing never includes - the raw opaque column is among them because its JSON may hold a token of its own.
+Listing_Secret_Keys = ('password', 'secret', 'static_token', 'private_key', GENERIC.ATTR_NAME)
+
+# A value starting with either of these is encrypted already and is stored as it is.
+Secret_Prefixes = (SECRETS.PREFIX, SECRETS.Encrypted_Indicator)
+
+# The functions of zato.server.invoker that change the configuration of the server
+_config_change_funcs = {'reload_config'}
 
 # ################################################################################################################################
 
@@ -87,7 +97,7 @@ class AdminService(Service):
             # in which case we want to access its opaque attributes
             # that are not available through self.request.input.
             try:
-                data = self.request.raw_request
+                data = self.request.raw
                 if not isinstance(data, dict):
                     data = loads(data)
             except Exception:
@@ -118,21 +128,6 @@ class AdminService(Service):
 
 # ################################################################################################################################
 
-    def _new_zato_instance_with_cluster(self, instance_class, cluster_id=None, **kwargs):
-
-        if not cluster_id:
-            cluster_id = self.request.input.get('cluster_id')
-            cluster_id = cluster_id or self.server.cluster_id
-
-        with closing(self.odb.session()) as session:
-            cluster_id = cluster_id or self.request.input.cluster_id
-            cluster = session.query(Cluster).\
-                   filter(Cluster.id==cluster_id).\
-                   one()
-        return instance_class(cluster=cluster, **kwargs)
-
-# ################################################################################################################################
-
     def after_handle(self):
 
         if self.server.is_admin_enabled_for_info:
@@ -158,7 +153,7 @@ class AdminService(Service):
 
 # ################################################################################################################################
 
-    def _search(self, search_func, session=None, cluster_id=None, *args, **kwargs) -> 'anylist':
+    def _search(self, search_func, session=None, *args, **kwargs) -> 'anylist':
         """ Adds search criteria to an SQLAlchemy query based on the service's (self) search configuration.
         """
 
@@ -166,14 +161,52 @@ class AdminService(Service):
         needs_pagination = self.request.input.get('paginate')
 
         if needs_pagination:
-            result = sql_search(search_func, self.request.input, self._filter_by, session, cluster_id, *args, **kwargs)
+            result = sql_search(search_func, self.request.input, self._filter_by, session, *args, **kwargs)
             self._search_tool.set_output_meta(result)
             logger.info('_search: pagination meta -> %s', self._search_tool.output_meta)
         else:
             # No pagination requested at all
-            result = search_func(session, cluster_id, *args)
+            result = search_func(session, *args)
 
         return result
+
+# ################################################################################################################################
+
+    def strip_listing_secrets(self, items:'anylist') -> 'anylist':
+        """ Removes every secret from the items of a listing and returns them as a list of dicts.
+        A listing never includes a secret, encrypted or not, because the browser must never receive it.
+        """
+        out:'anylist' = []
+
+        for item in items:
+
+            # A row straight from a query is converted to a dict first, the same way the payload does it ..
+            if hasattr(item, '_asdict'):
+                item = item._asdict()
+
+            # .. and the secrets are popped from what is a dict or a Bunch by now.
+            for key in Listing_Secret_Keys:
+                _ = item.pop(key, None)
+
+            out.append(item)
+
+        return out
+
+# ################################################################################################################################
+
+    def encrypt_input_secret(self, value:'str') -> 'str':
+        """ Returns the value encrypted for storage - an empty one, and one that is encrypted already, come back as they are.
+        """
+        if not value:
+            return value
+
+        if value.startswith(Secret_Prefixes):
+            return value
+
+        encrypted = self.server.encrypt(value)
+        out = cast_('str', encrypted)
+
+        return out
 
 # ################################################################################################################################
 
@@ -188,31 +221,88 @@ class Ping(AdminService):
 
 # ################################################################################################################################
 
-class ServerInvoker(AdminService):
+class ServerFunctionInvoker(AdminService):
 
     name = 'zato.server.invoker'
 
+    def is_config_change(self) -> 'bool':
+        out = self.request.raw['func_name'] in _config_change_funcs
+        return out
+
     def handle(self):
-        func_name = self.request.raw_request['func_name']
+        func_name = self.request.raw['func_name']
         func = getattr(self.server, func_name)
 
         if func_name == 'import_enmasse':
-            file_content = self.request.raw_request.get('file_content', '')
-            file_name = self.request.raw_request.get('file_name', 'enmasse.yaml')
+            file_content = self.request.raw.get('file_content', '')
+            file_name = self.request.raw.get('file_name', 'enmasse.yaml')
             response = func(file_content, file_name)
         elif func_name == 'check_attr_exists':
-            entity_type = self.request.raw_request['entity_type']
-            attr_name = self.request.raw_request['attr_name']
-            value = self.request.raw_request['value']
-            filter_name = self.request.raw_request.get('filter_name', '')
-            filter_value = self.request.raw_request.get('filter_value', '')
-            response = func(entity_type, attr_name, value, filter_name, filter_value)
+            entity_type = self.request.raw['entity_type']
+            attr_name = self.request.raw['attr_name']
+            value = self.request.raw['value']
+            filter_name = self.request.raw.get('filter_name', '')
+            filter_value = self.request.raw.get('filter_value', '')
+            method = self.request.raw.get('method', '')
+            http_accept = self.request.raw.get('http_accept', '')
+
+            response = func(entity_type, attr_name, value, filter_name, filter_value, method, http_accept)
+        elif func_name in ('test_logging', 'set_logging'):
+            text = self.request.raw['text']
+            response = func(text)
+        elif func_name == 'set_log_destination':
+            vendor = self.request.raw['vendor']
+            destination = self.request.raw['destination']
+            response = func(vendor, destination)
+        elif func_name in ('delete_log_destination', 'ping_log_destination'):
+            vendor = self.request.raw['vendor']
+            destination_id = self.request.raw['destination_id']
+            response = func(vendor, destination_id)
         elif func_name == 'get_bearer_token':
             from json import loads as json_loads
-            security_id = self.request.raw_request.get('security_id', '')
-            raw_params_json = self.request.raw_request.get('raw_params_json', '')
+            security_id = self.request.raw.get('security_id', '')
+
+            # The Dashboard sends the ID as a string, and an empty one for a form that has not been saved yet
+            if security_id:
+                security_id = int(security_id)
+            else:
+                security_id = None
+
+            raw_params_json = self.request.raw.get('raw_params_json', '')
             raw_params = json_loads(raw_params_json) if raw_params_json else None
             response = func(security_id, raw_params)
+        elif func_name == 'save_demo_config':
+            states = self.request.raw['states']
+            response = func(states)
+        elif func_name == 'get_sdk_secret_field_names':
+            type_ = self.request.raw['type_']
+            response = func(type_)
+        elif func_name == 'resolve_on_prem_gateway_remote_address':
+            id = int(self.request.raw['id'])
+            response = func(id)
+        elif func_name == 'deploy_env_repo':
+            path = self.request.raw['path']
+            files = self.request.raw.get('files') or []
+            is_full = bool(self.request.raw.get('is_full'))
+            response = func(path, files, is_full)
+        elif func_name == 'reload_config':
+
+            # The worker loads the configuration database whether or not a step of the reload of the config process failed,
+            # and a failed reload of the config process is retried until one succeeds, while the caller receives the error.
+            if is_config_process():
+                config_runtime = cast_('ConfigRuntime', self.server.worker)
+
+                try:
+                    response = func()
+                except Exception:
+                    config_runtime.schedule_reload_retry()
+                    raise
+                else:
+                    config_runtime.cancel_reload_retry()
+                finally:
+                    config_runtime.request_worker_reload()
+            else:
+                response = func()
         else:
             response = func()
 
@@ -223,6 +313,7 @@ class ServerInvoker(AdminService):
 class ChangePasswordBase(AdminService):
     """ A base class for handling the changing of any of the ODB passwords.
     """
+    changes_config = True
     password_required = True
 
     input = 'password', Int('-id'), '-name', '-type_'
@@ -268,6 +359,11 @@ class ChangePasswordBase(AdminService):
                 if not instance:
                     raise Exception('Could not find instance with id:`{}` and name:`{}` ({})'.format(
                         instance_id, instance_name, class_))
+
+                # A lookup by name still publishes the id, so the live config layers
+                # that cache credentials by id, e.g. security groups, can update themselves.
+                if not instance_id:
+                    instance_id = instance.id
 
                 auth_func(instance, password_decrypted)
 

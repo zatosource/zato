@@ -59,7 +59,9 @@
 //   ace_options      - optional object with theme and fontSize overrides
 //   ace_mode         - optional ace mode string (e.g. 'ace/mode/json'), defaults to 'ace/mode/text'
 //   buttons          - optional array of {id, label, on_click} button definitions,
-//                      if omitted or empty, no footer is rendered
+//                      if omitted or empty, no footer is rendered.
+//                      A definition with href instead of on_click is rendered as a
+//                      download link that looks exactly like the other buttons
 //
 // Returned pane instance:
 //
@@ -73,6 +75,10 @@
 //   $.fn.zato.highlight_pane.buttons.copy()
 //     Creates a Copy button that copies selected text (or all text if nothing
 //     is selected) to the clipboard with a tooltip confirmation.
+//
+//   $.fn.zato.highlight_pane.buttons.download(config)
+//     Creates a button that downloads the file its address serves.
+//     Config: id, label, url.
 //
 //   $.fn.zato.highlight_pane.buttons.save(config)
 //     Creates a Save button that posts editor content to config.poll_url.
@@ -137,6 +143,14 @@
             out = 'ace/mode/hl7';
         }
 
+        // .. a document that opens like JSON or XML is highlighted as one ..
+        else if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
+            out = 'ace/mode/json';
+        }
+        else if (trimmed.charAt(0) === '<') {
+            out = 'ace/mode/xml';
+        }
+
         // .. check for Python traceback markers ..
         else if (trimmed.indexOf('Traceback') !== -1) {
             out = 'ace/mode/python_traceback';
@@ -183,6 +197,10 @@
         editorElement.className = 'zato-highlight-pane-editor';
         $container.append(editorElement);
 
+        // .. the observer resizing the editor along with its container, if one is requested below -
+        // .. it is kept here so destroy can disconnect it before the editor goes away ..
+        var resizeObserver = null;
+
         // .. set up the Ace editor ..
         var editor = ace.edit(editorElement);
         editor.setTheme('ace/theme/monokai');
@@ -190,7 +208,9 @@
         editor.setFontSize(12);
         editor.setOptions({
             fontFamily: 'Menlo, Consolas, Monaco, monospace',
-            firstLineNumber: 1
+            firstLineNumber: 1,
+            // Ace's syntax checker runs in a blob: worker, which the CSP does not allow
+            useWorker: false
         });
         editor.renderer.setScrollMargin(7, 0, 0, 0);
         editor.setReadOnly(!editable);
@@ -224,9 +244,21 @@
             if (config.ace_options.resizable) {
                 editorElement.style.resize = 'vertical';
                 editorElement.style.overflow = 'hidden';
-                new ResizeObserver(function() {
+                resizeObserver = new ResizeObserver(function() {
+
+                    // With maxLines set, Ace sizes the element to its lines on every render and writes
+                    // that height into the inline style - a height in there that is not Ace's own is the
+                    // person dragging the handle, and from then on the element keeps the height it is given.
+                    var renderer = editor.renderer;
+                    var isDragged = renderer.desiredHeight && editorElement.style.height !== renderer.desiredHeight + 'px';
+
+                    if (isDragged && renderer.$maxLines) {
+                        editor.setOptions({maxLines: null, minLines: null});
+                    }
+
                     editor.resize();
-                }).observe(editorElement);
+                });
+                resizeObserver.observe(editorElement);
             }
         }
 
@@ -262,6 +294,19 @@
             },
 
             destroy: function() {
+
+                // Stop observing first - a resize callback pending at this point
+                // must never run against an editor that no longer exists.
+                if (resizeObserver) {
+                    resizeObserver.disconnect();
+                    resizeObserver = null;
+                }
+
+                // A mode that is still loading would attach itself to the session once the session
+                // is already destroyed, so the session is switched to the always-loaded text mode,
+                // which makes Ace drop the pending load.
+                editor.session.setMode('ace/mode/text');
+
                 editor.destroy();
                 $container.empty();
             }
@@ -276,16 +321,31 @@
 
                 for (var buttonIndex = 0; buttonIndex < config.buttons.length; buttonIndex++) {
                     var buttonConfig = config.buttons[buttonIndex];
-                    var buttonElement = document.createElement('button');
-                    buttonElement.className = 'zato-action-button';
-                    buttonElement.setAttribute('type', 'button');
+                    var buttonElement;
+
+                    // A button that has an address is a download, which is a navigation and not a click handler.
+                    // Such an anchor also has .zato-link-unstyled, which keeps the dashboard's link face off it.
+                    if (buttonConfig.href) {
+                        buttonElement = document.createElement('a');
+                        buttonElement.setAttribute('href', buttonConfig.href);
+                        buttonElement.setAttribute('download', '');
+                        buttonElement.className = 'zato-action-button zato-link-unstyled';
+                    }
+                    else {
+                        buttonElement = document.createElement('button');
+                        buttonElement.setAttribute('type', 'button');
+                        buttonElement.className = 'zato-action-button';
+                    }
+
                     buttonElement.textContent = buttonConfig.label;
 
                     if (buttonConfig.id) {
                         buttonElement.id = buttonConfig.id;
                     }
 
-                    _bindButtonClick(buttonElement, buttonConfig.on_click, pane);
+                    if (buttonConfig.on_click) {
+                        _bindButtonClick(buttonElement, buttonConfig.on_click, pane);
+                    }
 
                     footer.appendChild(buttonElement);
                 }
@@ -318,6 +378,16 @@
 
                 uiHelpers.copy_to_clipboard(buttonElement, text);
             }
+        };
+    };
+
+// ////////////////////////////////////////////////////////////////////////
+
+    $.fn.zato.highlight_pane.buttons.download = function(config) {
+        return {
+            id: config.id,
+            label: config.label,
+            href: config.url
         };
     };
 
@@ -379,6 +449,15 @@
 
 // ////////////////////////////////////////////////////////////////////////
 // Overlay mode - mounts the highlight pane inside a draggable modal shell.
+//
+// Besides the init options, open_overlay accepts:
+//
+//   title        - the overlay heading (required)
+//   title_detail - optional selectable text after the heading, e.g. a CID
+//   tabs         - optional array of {label, text, ace_mode} objects - when given,
+//                  a tab bar precedes the editor and clicking a tab swaps
+//                  the editor content for that tab's, the first tab being
+//                  the initial one
 // ////////////////////////////////////////////////////////////////////////
 
     var _$overlay = null;
@@ -414,6 +493,17 @@
             }
         });
 
+        // Double-clicking the selectable part of the title selects all of it,
+        // so it can be copied manually even though the header itself is a drag handle.
+        _$overlay.on('dblclick', '.zato-highlight-pane-overlay-title-detail', function() {
+            var range = document.createRange();
+            range.selectNodeContents(this);
+
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        });
+
         _make_overlay_draggable(_$overlay);
     }
 
@@ -426,6 +516,7 @@
 
         $header.on('mousedown.zato_highlight_overlay', function(e) {
             if ($(e.target).is('button, input, a')) return;
+            if ($(e.target).closest('.zato-highlight-pane-overlay-title-detail').length) return;
             isDragging = true;
             var rect = $content[0].getBoundingClientRect();
             offsetX = e.clientX - rect.left;
@@ -455,25 +546,77 @@
             _currentPane = null;
         }
 
-        // .. set the title ..
-        _$overlay.find('.zato-highlight-pane-overlay-title').text(config.title);
+        // .. set the title, with an optional selectable detail part after the main text ..
+        var $title = _$overlay.find('.zato-highlight-pane-overlay-title');
+        $title.text(config.title);
+
+        if (config.title_detail) {
+            var detailElement = document.createElement('span');
+            detailElement.className = 'zato-highlight-pane-overlay-title-detail';
+            detailElement.textContent = config.title_detail;
+
+            $title.append(' ');
+            $title.append(detailElement);
+        }
 
         // .. reset position ..
         var $content = _$overlay.find('.zato-highlight-pane-overlay-content');
         $content.css({position: '', margin: '', left: '', top: '', transform: ''});
 
-        // .. clear the body and mount the highlight pane ..
+        // .. clear the body ..
         var $body = _$overlay.find('.zato-highlight-pane-overlay-body');
         $body.empty();
 
+        // .. with tabs, a tab bar precedes the editor and the first tab provides the initial content ..
+        var initialText = config.text;
+        var initialMode = config.ace_mode;
+
+        if (config.tabs) {
+
+            var tabBar = document.createElement('div');
+            tabBar.className = 'zato-highlight-pane-overlay-tabs';
+
+            for (var tabIdx = 0; tabIdx < config.tabs.length; tabIdx++) {
+                var tabConfig = config.tabs[tabIdx];
+                var tabButton = document.createElement('button');
+                tabButton.className = 'zato-highlight-pane-overlay-tab';
+                tabButton.setAttribute('type', 'button');
+                tabButton.setAttribute('data-tab-index', tabIdx);
+                tabButton.textContent = tabConfig.label;
+                tabBar.appendChild(tabButton);
+            }
+
+            $body.append(tabBar);
+
+            initialText = config.tabs[0].text;
+            initialMode = config.tabs[0].ace_mode;
+        }
+
+        // .. mount the highlight pane ..
         _currentPane = $.fn.zato.highlight_pane.init({
             container: $body,
-            text: config.text,
+            text: initialText,
             editable: config.editable,
             buttons: config.buttons,
             ace_options: config.ace_options,
-            ace_mode: config.ace_mode
+            ace_mode: initialMode
         });
+
+        // .. clicking a tab swaps the editor content for that tab's ..
+        if (config.tabs) {
+            var $tabs = $body.find('.zato-highlight-pane-overlay-tab');
+            $tabs.first().addClass('zato-highlight-pane-overlay-tab-active');
+
+            $tabs.on('click', function() {
+                var tabIndex = parseInt($(this).attr('data-tab-index'), 10);
+                var tab = config.tabs[tabIndex];
+
+                _currentPane.setValue(tab.text, tab.ace_mode);
+
+                $tabs.removeClass('zato-highlight-pane-overlay-tab-active');
+                $(this).addClass('zato-highlight-pane-overlay-tab-active');
+            });
+        }
 
         // .. and show the overlay.
         _$overlay.removeClass('hidden');

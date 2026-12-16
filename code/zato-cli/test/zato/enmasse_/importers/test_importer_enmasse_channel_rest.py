@@ -9,17 +9,22 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import json
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.cli.enmasse.importers.channel_rest import ChannelImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,7 +43,8 @@ class TestEnmasseChannelRESTImporter(TestCase):
 
     def setUp(self) -> 'None':
         # Server path for database connection
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         # Create a temporary file for YAML content
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
@@ -65,7 +71,7 @@ class TestEnmasseChannelRESTImporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -230,15 +236,21 @@ class TestEnmasseChannelRESTImporter(TestCase):
         rules_3 = opaque_3['rate_limiting']
         self.assertEqual(len(rules_3), 2)
 
-        # First rule - time range with two CIDR entries
+        # First rule - an all-day range followed by a business-hours range, with two CIDR entries
         self.assertEqual(len(rules_3[0]['cidr_list']), 2)
+        self.assertEqual(len(rules_3[0]['time_range']), 2)
 
-        time_range_3_first = rules_3[0]['time_range'][0]
-        self.assertEqual(time_range_3_first['limit'], 100)
-        self.assertEqual(time_range_3_first['limit_unit'], 'minute')
-        self.assertFalse(time_range_3_first['is_all_day'])
-        self.assertEqual(time_range_3_first['time_from'], '08:00')
-        self.assertEqual(time_range_3_first['time_to'], '17:00')
+        time_range_3_all_day = rules_3[0]['time_range'][0]
+        self.assertEqual(time_range_3_all_day['limit'], 2000)
+        self.assertEqual(time_range_3_all_day['limit_unit'], 'hour')
+        self.assertTrue(time_range_3_all_day['is_all_day'])
+
+        time_range_3_business_hours = rules_3[0]['time_range'][1]
+        self.assertEqual(time_range_3_business_hours['limit'], 100)
+        self.assertEqual(time_range_3_business_hours['limit_unit'], 'minute')
+        self.assertFalse(time_range_3_business_hours['is_all_day'])
+        self.assertEqual(time_range_3_business_hours['time_from'], '08:00')
+        self.assertEqual(time_range_3_business_hours['time_to'], '17:00')
 
         # Second rule - all-day, disabled, disallowed
         time_range_3_second = rules_3[1]['time_range'][0]
@@ -246,6 +258,170 @@ class TestEnmasseChannelRESTImporter(TestCase):
         self.assertEqual(time_range_3_second['limit_unit'], 'hour')
         self.assertTrue(time_range_3_second['disabled'])
         self.assertTrue(time_range_3_second['disallowed'])
+
+# ################################################################################################################################
+
+    def test_channel_rest_response_cache(self) -> 'None':
+        """ Test that response_cache is correctly stored in opaque1 during REST channel import.
+        """
+        self._setup_test_environment()
+
+        # First process security definitions which channels depend on
+        _ = self.security_importer.sync_security_definitions(self.yaml_config['security'], self.session)
+
+        # Process security groups
+        _ = self.importer.sync_groups(self.yaml_config['groups'], self.session)
+
+        # Process channel definitions
+        channel_defs = self.yaml_config['channel_rest']
+        channels_created, _ = self.channel_importer.sync_channel_rest(channel_defs, self.session)
+
+        # Find the channel with response caching and one without it
+        channel_rest_1 = cast_('any_', None)
+        channel_rest_2 = cast_('any_', None)
+
+        for channel in channels_created:
+            if channel.name == 'enmasse.channel.rest.1':
+                channel_rest_1 = channel
+            elif channel.name == 'enmasse.channel.rest.2':
+                channel_rest_2 = channel
+
+        # The template configures response caching on channel rest.2
+        self.assertIsNotNone(channel_rest_2, 'Channel enmasse.channel.rest.2 not found')
+        opaque_2 = json.loads(channel_rest_2.opaque1)
+        self.assertIn('response_cache', opaque_2)
+
+        response_cache = opaque_2['response_cache']
+        self.assertIs(response_cache['is_enabled'], True)
+        self.assertEqual(response_cache['ttl'], 10)
+        self.assertEqual(response_cache['ttl_unit'], 'seconds')
+        self.assertIs(response_cache['is_shared_across_callers'], True)
+        self.assertEqual(response_cache['vary_by_headers'], ['Accept-Language'])
+        self.assertEqual(response_cache['ignored_query_parameters'], ['utm_source', 'utm_medium'])
+
+        # A channel without the block in YAML has none in opaque1 either
+        self.assertIsNotNone(channel_rest_1, 'Channel enmasse.channel.rest.1 not found')
+        opaque_1 = json.loads(channel_rest_1.opaque1)
+        self.assertNotIn('response_cache', opaque_1)
+
+# ################################################################################################################################
+
+    def test_channel_rest_audit_log_flag(self) -> 'None':
+        """ Test that the audit log flag is stored in opaque1, off when the YAML says so and on by default.
+        """
+        self._setup_test_environment()
+
+        # First process security definitions which channels depend on
+        _ = self.security_importer.sync_security_definitions(self.yaml_config['security'], self.session)
+
+        # Process security groups
+        _ = self.importer.sync_groups(self.yaml_config['groups'], self.session)
+
+        # Process channel definitions
+        channel_defs = self.yaml_config['channel_rest']
+        channels_created, _ = self.channel_importer.sync_channel_rest(channel_defs, self.session)
+
+        # Find the channel with the flag off and one that relies on the default
+        channel_rest_1 = cast_('any_', None)
+        channel_rest_2 = cast_('any_', None)
+
+        for channel in channels_created:
+            if channel.name == 'enmasse.channel.rest.1':
+                channel_rest_1 = channel
+            elif channel.name == 'enmasse.channel.rest.2':
+                channel_rest_2 = channel
+
+        # The template turns the audit log off for channel rest.2
+        self.assertIsNotNone(channel_rest_2, 'Channel enmasse.channel.rest.2 not found')
+        opaque_2 = json.loads(channel_rest_2.opaque1)
+        self.assertIs(opaque_2['is_audit_log_active'], False)
+
+        # A channel without the flag in YAML has it on
+        self.assertIsNotNone(channel_rest_1, 'Channel enmasse.channel.rest.1 not found')
+        opaque_1 = json.loads(channel_rest_1.opaque1)
+        self.assertIs(opaque_1['is_audit_log_active'], True)
+
+# ################################################################################################################################
+
+    def test_channel_rest_openapi_flag(self) -> 'None':
+        """ Test that the OpenAPI flag is stored in opaque1, off when the YAML says so and on by default.
+        """
+        self._setup_test_environment()
+
+        # First process security definitions which channels depend on
+        _ = self.security_importer.sync_security_definitions(self.yaml_config['security'], self.session)
+
+        # Process security groups
+        _ = self.importer.sync_groups(self.yaml_config['groups'], self.session)
+
+        # Process channel definitions
+        channel_defs = self.yaml_config['channel_rest']
+        channels_created, _ = self.channel_importer.sync_channel_rest(channel_defs, self.session)
+
+        # Find the channel with the flag off and one that relies on the default
+        channel_rest_1 = cast_('any_', None)
+        channel_rest_2 = cast_('any_', None)
+
+        for channel in channels_created:
+            if channel.name == 'enmasse.channel.rest.1':
+                channel_rest_1 = channel
+            elif channel.name == 'enmasse.channel.rest.2':
+                channel_rest_2 = channel
+
+        # The template excludes channel rest.2 from OpenAPI documents
+        self.assertIsNotNone(channel_rest_2, 'Channel enmasse.channel.rest.2 not found')
+        opaque_2 = json.loads(channel_rest_2.opaque1)
+        self.assertIs(opaque_2['should_include_in_openapi'], False)
+
+        # A channel without the flag in YAML has it on
+        self.assertIsNotNone(channel_rest_1, 'Channel enmasse.channel.rest.1 not found')
+        opaque_1 = json.loads(channel_rest_1.opaque1)
+        self.assertIs(opaque_1['should_include_in_openapi'], True)
+
+# ################################################################################################################################
+
+    def test_channel_rest_deprecation_attributes(self) -> 'None':
+        """ Test that the deprecation attributes are stored in opaque1, set when the YAML says so and off by default.
+        """
+        self._setup_test_environment()
+
+        # First process security definitions which channels depend on
+        _ = self.security_importer.sync_security_definitions(self.yaml_config['security'], self.session)
+
+        # Process security groups
+        _ = self.importer.sync_groups(self.yaml_config['groups'], self.session)
+
+        # Process channel definitions
+        channel_defs = self.yaml_config['channel_rest']
+        channels_created, _ = self.channel_importer.sync_channel_rest(channel_defs, self.session)
+
+        # Find the deprecated channel and one that relies on the default
+        channel_rest_1 = cast_('any_', None)
+        channel_rest_5 = cast_('any_', None)
+
+        for channel in channels_created:
+            if channel.name == 'enmasse.channel.rest.1':
+                channel_rest_1 = channel
+            elif channel.name == 'enmasse.channel.rest.5':
+                channel_rest_5 = channel
+
+        # The template deprecates channel rest.5 with a sunset date and a successor
+        self.assertIsNotNone(channel_rest_5, 'Channel enmasse.channel.rest.5 not found')
+        opaque_5 = json.loads(channel_rest_5.opaque1)
+        self.assertIs(opaque_5['is_deprecated'], True)
+        self.assertEqual(opaque_5['deprecation_sunset'], '2030-06-30')
+        self.assertEqual(opaque_5['deprecation_successor'], '/enmasse.rest.4')
+
+        # The moment the channel became deprecated was recorded too
+        self.assertTrue(opaque_5['deprecation_since'])
+
+        # A channel without the attributes in YAML is not deprecated
+        self.assertIsNotNone(channel_rest_1, 'Channel enmasse.channel.rest.1 not found')
+        opaque_1 = json.loads(channel_rest_1.opaque1)
+        self.assertIs(opaque_1['is_deprecated'], False)
+        self.assertEqual(opaque_1['deprecation_sunset'], '')
+        self.assertEqual(opaque_1['deprecation_successor'], '')
+        self.assertEqual(opaque_1['deprecation_since'], '')
 
 # ################################################################################################################################
 

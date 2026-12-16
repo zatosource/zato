@@ -29,11 +29,11 @@ class JiraClient(AtlassianJiraClient):
     def __init__(
         self,
         *,
-        zato_api_version, # type: str
-        zato_address, # type: str
-        zato_username, # type: str
-        zato_token, # type: str
-        zato_is_cloud, # type: bool
+        zato_api_version:'str',
+        zato_address:'str',
+        zato_username:'str',
+        zato_token:'str',
+        zato_is_cloud:'bool',
     ) -> 'None':
 
         # We need to make sure that the API version is a string
@@ -70,9 +70,9 @@ class JiraClient(AtlassianJiraClient):
     def append_to_field(
         self,
         *,
-        key, # type: str
-        field_id, # type: str
-        value, # type: str
+        key:'str',
+        field_id:'str',
+        value:'str',
     ) -> 'strlist':
 
         # Get the current values ..
@@ -103,11 +103,11 @@ class JiraClient(AtlassianJiraClient):
     def append_and_transition_if_field_complete(
         self,
         *,
-        key, # type: str
-        field_id, # type: str
-        value, # type: str
-        transition_to, # type: str
-        complete_list # type: strlist
+        key:'str',
+        field_id:'str',
+        value:'str',
+        transition_to:'str',
+        complete_list:'strlist'
     ) -> 'None':
 
         # This will modify the ticket and return the current value of the field's list ..

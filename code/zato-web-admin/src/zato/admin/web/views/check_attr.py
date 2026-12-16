@@ -7,6 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+import logging
 from json import dumps
 
 # Django
@@ -14,6 +15,8 @@ from django.http import HttpResponse
 
 # Zato
 from zato.admin.web.views import method_allowed
+
+logger = logging.getLogger(__name__)
 
 @method_allowed('POST')
 def check_attr_exists(req):
@@ -26,6 +29,11 @@ def check_attr_exists(req):
     filter_name = req.POST.get('filter_name', '')
     filter_value = req.POST.get('filter_value', '')
 
+    # Optional context for channel url_path checks - the server compares these
+    # the same way the create service does in ensure_channel_is_unique ..
+    method = req.POST.get('method', '')
+    http_accept = req.POST.get('http_accept', '')
+
     response = req.zato.client.invoke('zato.server.invoker', {
         'func_name': 'check_attr_exists',
         'entity_type': entity_type,
@@ -33,7 +41,10 @@ def check_attr_exists(req):
         'value': value,
         'filter_name': filter_name,
         'filter_value': filter_value,
+        'method': method,
+        'http_accept': http_accept,
     })
+
     data = response.data
     if isinstance(data, dict):
         data = dumps(data)

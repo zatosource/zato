@@ -1,0 +1,568 @@
+/* ------------------------------------------------------------ */
+/* Message flow - the replay: the bar over the canvas foot and   */
+/* what the drawing wears while the clock runs                   */
+/* ------------------------------------------------------------ */
+
+/* The glass everything of the replay stands on - one fill and one edge, dark
+   enough to read on yet letting the drawing show through, with no blurring
+   of what runs underneath */
+
+.message-flow-page {
+    --message-flow-glass-fill: rgba(16, 16, 26, 0.72);
+    --message-flow-glass-border: rgba(255, 255, 255, 0.14);
+
+    /* The keys' overlay is the one glass nothing shows through - it is there
+       to be read, whatever stands behind it */
+    --message-flow-glass-fill-solid: rgb(16, 16, 26);
+    --message-flow-glass-button-fill: rgba(255, 255, 255, 0.08);
+    --message-flow-glass-button-fill-hover: rgba(255, 255, 255, 0.14);
+
+    /* The speed slider's thumb - a quiet grey of the same presence as the
+       buttons' icons, there to be found when reached for and silent otherwise */
+    --message-flow-replay-speed-accent: #767b88;
+
+    /* A toggle that is on sits on a raised patch with just a breath of the
+       page's amber in it - a tint, not a lamp - the band of the track already
+       walked is dimmer still, a wash the playhead pulls along, and the
+       playhead itself is a quieter amber than the ticks it passes */
+    --message-flow-replay-chosen-fill: rgba(246, 166, 5, 0.16);
+    --message-flow-replay-chosen-rim: rgba(246, 166, 5, 0.22);
+    --message-flow-replay-played-fill: rgba(246, 166, 5, 0.07);
+    --message-flow-replay-playhead-fill: rgba(246, 166, 5, 0.28);
+    --message-flow-replay-playhead-glow: rgba(246, 166, 5, 0.17);
+}
+
+/* The room the canvas and the bar share - whatever hangs off its edges is
+   simply cut off, never a reason for the page to grow a scrollbar */
+
+.message-flow-canvas-frame {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.message-flow-canvas-frame .message-flow-canvas {
+    flex: 1 1 auto;
+}
+
+/* Every control on the bar is a small square wearing an icon that says its
+   own name natively - the only styling of its own is undoing what the base
+   stylesheets force on a button element */
+
+.message-flow-replay-button {
+    appearance: none;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 24px;
+    margin-left: 0;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    color: var(--message-flow-text);
+    font-family: inherit;
+    line-height: inherit;
+    text-shadow: none;
+    cursor: pointer;
+}
+
+.message-flow-replay-button:focus,
+.message-flow-replay-button:active {
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+}
+
+.message-flow-replay-button svg {
+    display: block;
+}
+
+/* The actual-time toggle is a clock face, and while on a raised patch with a
+   breath of amber in it */
+
+.message-flow-replay-actual.dashboard-panel-action-badge-active,
+.message-flow-replay-actual.dashboard-panel-action-badge-active:hover {
+    color: var(--message-flow-text);
+    background: var(--message-flow-replay-chosen-fill);
+    box-shadow: inset 0 1px 0 var(--message-flow-replay-chosen-rim);
+}
+
+/* An unchosen button on the glass is a breath of light rather than a solid
+   card, so the bar reads as one instrument */
+
+.message-flow-replay-button:not(.dashboard-panel-action-badge-active) {
+    background: var(--message-flow-glass-button-fill);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.message-flow-replay-button:not(.dashboard-panel-action-badge-active):hover {
+    background: var(--message-flow-glass-button-fill-hover);
+}
+
+/* The one control that changes its face - the triangle while the clock
+   stands, the bars while it runs */
+
+.message-flow-replay-play .message-flow-replay-icon-pause {
+    display: none;
+}
+
+.message-flow-replay-play.message-flow-replay-playing .message-flow-replay-icon-play {
+    display: none;
+}
+
+.message-flow-replay-play.message-flow-replay-playing .message-flow-replay-icon-pause {
+    display: block;
+}
+
+/* How fast the clock runs, worn the way a volume slider is - drawn in the
+   bar's own materials, a hairline track and a small quiet thumb, rather than
+   the browser's bright groove and bordered knob */
+
+.message-flow-replay-speed {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 auto;
+    width: 84px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.message-flow-replay-speed:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+/* The track is a groove sunk into the glass, the thumb a raised knob - the
+   faint shadows are what keep the control from reading flat */
+
+.message-flow-replay-speed::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--message-flow-glass-border);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.message-flow-replay-speed::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+
+    /* The thumb rides a track thinner than itself and must sit on its centre */
+    margin-top: -4px;
+
+    border: none;
+    border-radius: 50%;
+    background: var(--message-flow-replay-speed-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.message-flow-replay-speed::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--message-flow-glass-border);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.message-flow-replay-speed::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: var(--message-flow-replay-speed-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------------------------------------ */
+/* The bar - play, the three clocks, the track and the clock face */
+/* ------------------------------------------------------------ */
+
+/* The bar stands full width over the drawing's foot whenever there is a
+   journey on the canvas - it never moves and nothing around it moves */
+
+.message-flow-replay-bar {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: none;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+
+    /* Any idle place on the bar picks it up, and none of its words are
+       there to be selected */
+    cursor: grab;
+    user-select: none;
+    border: 1px solid var(--message-flow-glass-border);
+    border-radius: 4px;
+    background: var(--message-flow-glass-fill);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+    /* Above the drawing's controls in the corner, so the keys' overlay
+       stands over them too */
+    z-index: 2;
+}
+
+.message-flow-replay-bar-active {
+    display: flex;
+}
+
+/* The track - a hairline the events stand on and the playhead walks */
+
+.message-flow-replay-track {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 200px;
+    height: 20px;
+    cursor: pointer;
+}
+
+.message-flow-replay-track::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.22);
+}
+
+/* The band already walked - from the track's start to wherever the playhead
+   stands, moving with it rather than jumping from tick to tick */
+
+.message-flow-replay-played {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 100%;
+    background: var(--message-flow-replay-played-fill);
+    pointer-events: none;
+}
+
+.message-flow-replay-tick {
+    position: absolute;
+    top: 5px;
+    width: 2px;
+    height: 10px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--message-flow-guide);
+}
+
+.message-flow-replay-tick-bad {
+    background: var(--message-flow-bad);
+}
+
+/* Every tick the pass has walked past - the same amber the node and the row
+   the pass stands on wear, a failure keeping its own ink */
+
+.message-flow-replay-tick-played:not(.message-flow-replay-tick-bad) {
+    background: var(--message-flow-selected);
+}
+
+.message-flow-replay-playhead {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 100%;
+    margin-left: -0.5px;
+    background: var(--message-flow-replay-playhead-fill);
+    box-shadow: 0 0 4px var(--message-flow-replay-playhead-glow);
+}
+
+/* The clock face - the wall time the playhead stands at and how far past the
+   first event that is, held to one width so the bar never shifts under it */
+
+.message-flow-replay-clock {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 10px;
+    min-width: 190px;
+    font-size: 11px;
+}
+
+.message-flow-replay-wall {
+    color: var(--message-flow-text);
+}
+
+.message-flow-replay-elapsed {
+    color: var(--message-flow-muted);
+}
+
+/* A failure's freeze note, in the failure's own ink */
+
+.message-flow-replay-note {
+    flex: 0 0 auto;
+    font-size: 11px;
+}
+
+.message-flow-replay-note-bad {
+    color: var(--message-flow-bad);
+    font-weight: 700;
+}
+
+/* The keyboard control and the overlay over the bar that reads its keys out */
+
+.message-flow-replay-keyboard {
+    color: var(--message-flow-muted);
+}
+
+.message-flow-replay-shortcuts {
+    position: absolute;
+    right: 10px;
+    bottom: calc(100% + 10px);
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px;
+    border: 1px solid var(--message-flow-glass-border);
+    border-radius: 4px;
+    background: var(--message-flow-glass-fill-solid);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    z-index: 1;
+}
+
+.message-flow-replay-shortcuts-open {
+    display: flex;
+}
+
+/* The heading of one group of keys - a group after the first stands off from
+   the keys before it */
+
+.message-flow-replay-shortcut-group {
+    color: var(--message-flow-text);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.message-flow-replay-shortcut + .message-flow-replay-shortcut-group {
+    margin-top: 6px;
+}
+
+.message-flow-replay-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+}
+
+.message-flow-replay-shortcut-keys {
+    flex: 0 0 auto;
+    min-width: 74px;
+    padding: 1px 7px;
+    border: 1px solid var(--message-flow-glass-border);
+    border-radius: 2px;
+    background: var(--message-flow-glass-button-fill);
+    color: var(--message-flow-text);
+    font-size: 10px;
+    text-align: center;
+}
+
+.message-flow-replay-shortcut-label {
+    color: var(--message-flow-muted);
+}
+
+/* ------------------------------------------------------------ */
+/* The bar as a movable instrument - the grip, the fold-away     */
+/* control and the docked tab                                    */
+/* ------------------------------------------------------------ */
+
+/* A bar picked up by its grip floats free - its spot is written on it directly
+   and its stretched anchors stand down */
+
+.message-flow-replay-bar-floating {
+    right: auto;
+    bottom: auto;
+}
+
+/* A bar folded away is fully gone - the docked tab stands for it */
+
+.message-flow-replay-bar-minimized {
+    display: none;
+}
+
+/* The grip - the drag's own handle, a strip of raised dots the way instrument
+   handles read, though any idle place on the bar drags it just the same */
+
+.message-flow-replay-grip {
+    flex: 0 0 auto;
+    align-self: stretch;
+    width: 12px;
+    border-radius: 3px;
+    background-image: radial-gradient(var(--message-flow-glass-border) 1px, transparent 1px);
+    background-size: 4px 4px;
+    background-position: center;
+    cursor: grab;
+}
+
+.message-flow-replay-bar-dragging,
+.message-flow-replay-bar-dragging .message-flow-replay-grip {
+    cursor: grabbing;
+}
+
+/* The fold-away control - a small square of the same glass the buttons wear */
+
+.message-flow-replay-minimize {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    color: var(--message-flow-muted);
+    background: var(--message-flow-glass-button-fill);
+    cursor: pointer;
+}
+
+.message-flow-replay-minimize:focus,
+.message-flow-replay-minimize:active {
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+}
+
+.message-flow-replay-minimize:hover {
+    color: var(--message-flow-text);
+    background: var(--message-flow-glass-button-fill-hover);
+}
+
+/* The docked tab - the bar folded away to the canvas edge, on the same glass,
+   its word standing on end. A pointer merely passing gets no paint - the
+   brighter ink waits out the same short delay every hover on this page does,
+   and like the rest of the player it speaks in greys, not amber. */
+
+.message-flow-replay-dock {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: none;
+    padding: 12px 7px;
+    border: 1px solid var(--message-flow-glass-border);
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+    color: var(--message-flow-muted);
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    writing-mode: vertical-rl;
+    background: var(--message-flow-glass-fill);
+    box-shadow: -2px 0 10px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    z-index: 1;
+    transition: color 0.15s;
+}
+
+.message-flow-replay-dock:hover {
+    color: var(--message-flow-text);
+    transition-delay: 0.15s;
+}
+
+.message-flow-replay-dock-active {
+    display: block;
+}
+
+/* ------------------------------------------------------------ */
+/* What the drawing wears while the clock runs                   */
+/* ------------------------------------------------------------ */
+
+/* The pointer's own branch lighting stands down - the clock is what lights
+   the room now */
+
+svg.message-flow-replay.message-flow-focus .message-flow-connector-set:not(.message-flow-lit),
+svg.message-flow-replay.message-flow-focus .message-flow-connector-chip:not(.message-flow-lit) {
+    filter: none;
+}
+
+/* A node whose moment has not come yet stands back - still readable, only
+   drained of colour and a shade quieter - and the fade rides on the opacity,
+   so a node lighting up comes up smoothly */
+
+svg.message-flow-replay .message-flow-node {
+    transition: opacity 0.35s;
+}
+
+svg.message-flow-replay .message-flow-node.message-flow-replay-unplayed {
+    opacity: 0.7;
+    filter: grayscale(0.8) brightness(0.85);
+}
+
+/* A node the reader picks by hand comes fully up whatever the clock says -
+   a selection is a selection, dark room or not */
+
+svg.message-flow-replay .message-flow-node.message-flow-node-selected {
+    opacity: 1;
+    filter: drop-shadow(5px 8px 12px var(--message-flow-selected-shadow));
+}
+
+/* The node the pass currently stands on wears the page's own selection
+   amber, its glow and its amber-tinted shadow, the way a picked node does */
+
+svg.message-flow-replay .message-flow-replay-current:not(.message-flow-replay-failed) .message-flow-box {
+    stroke: var(--message-flow-selected);
+    stroke-width: 1.6;
+    filter: drop-shadow(0 0 7px var(--message-flow-selected-glow));
+}
+
+svg.message-flow-replay .message-flow-node.message-flow-replay-current:not(.message-flow-replay-failed) {
+    filter: drop-shadow(5px 8px 12px var(--message-flow-selected-shadow));
+}
+
+/* A node mid-exchange - the message is in and the answer is not - wears the
+   dwell glow, and the glow heats with the wait */
+
+svg.message-flow-replay .message-flow-node.message-flow-replay-waiting:not(.message-flow-replay-failed) {
+    animation: message-flow-replay-dwell 1.6s ease-in infinite alternate;
+}
+
+@keyframes message-flow-replay-dwell {
+    from {
+        filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 2px rgba(246, 166, 5, 0.2));
+    }
+
+    to {
+        filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 12px rgba(246, 166, 5, 0.75));
+    }
+}
+
+/* A node that failed keeps the failure on it for the rest of the pass */
+
+svg.message-flow-replay .message-flow-replay-failed .message-flow-box {
+    stroke: var(--message-flow-bad);
+    stroke-width: 1.6;
+}
+
+svg.message-flow-replay .message-flow-node.message-flow-replay-failed {
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 9px rgba(255, 138, 148, 0.5));
+}
+
+/* A connector draws itself in as its node's moment comes - the line runs in
+   along its own dash, the arrowhead and its words in the chip layer fading
+   up behind it */
+
+svg.message-flow-replay .message-flow-connector-set .message-flow-connector {
+    transition: stroke-dashoffset 0.45s ease-out;
+}
+
+svg.message-flow-replay .message-flow-connector-set .message-flow-connector-arrow,
+svg.message-flow-replay .message-flow-connector-chip {
+    transition: opacity 0.3s ease-out;
+}
+
+svg.message-flow-replay .message-flow-connector-set:not(.message-flow-replay-drawn) .message-flow-connector-arrow,
+svg.message-flow-replay .message-flow-connector-chip:not(.message-flow-replay-drawn) {
+    opacity: 0;
+}

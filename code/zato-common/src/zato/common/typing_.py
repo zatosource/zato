@@ -37,7 +37,7 @@ from typing import           \
 # typing-extensions
 try:
     from typing_extensions import \
-        TypeAlias as typealias_ # type: ignore
+        TypeAlias as typealias_
 except Exception:
     typealias_ = None
 
@@ -47,8 +47,8 @@ try:
 except Exception:
     from_dict = None
 
-# stdlib
-from dataclasses import * # type: ignore
+# stdlib - re-exported for other modules to import from here
+from dataclasses import * # noqa: F403
 
 # Zato
 from zato.common.marshal_.model import BaseModel
@@ -102,6 +102,7 @@ binaryio_     = binaryio_
 boolnone      = optional[bool]
 byteslist     = list_[bytes]
 bytesnone     = optional[bytes]
+bytestuple    = tuple_[bytes, ...]
 callable_     = callable_[..., any_]
 callnone      = optional[callable_]
 cast_         = cast_
@@ -117,6 +118,7 @@ dictlist      = list_[anydict]
 dictnone      = optional[anydict]
 dictorlist    = union_[anydict, anylist]
 dtnone        = optional[datetime]
+floatlist     = list_[float]
 floatnone     = optional[float]
 generator_    = generator_
 intanydict    = dict_[int, any_]
@@ -148,7 +150,9 @@ strbooldict   = dict_[str, bool]
 strcalldict   = dict_[str, callable_]
 strdictdict   = dict_[str, anydict]
 strdictlist   = list_[stranydict]
+strdictlistnone = optional[strdictlist]
 strdictnone   = union_[stranydict, None]
+strdatetimedict = dict_[str, datetime]
 strfloatdict  = dict_[str, float]
 strint        = union_[str_, int]
 strintbool    = union_[str_, int, bool]
@@ -190,13 +194,13 @@ def instance_from_dict(class_:'any_', data:'anydict') -> 'any_':
 # ################################################################################################################################
 
 def is_union(elem:'any_') -> 'bool':
-    origin = getattr(elem, '__origin__', None) # type: any_
+    origin: 'any_' = getattr(elem, '__origin__', None)
     return origin and getattr(origin, '_name', '') == 'Union'
 
 # ################################################################################################################################
 
 def extract_from_union(elem:'any_') -> 'anytuple':
-    field_type_args = elem.__args__ # type: anylist
+    field_type_args: 'anylist' = elem.__args__
     field_type = field_type_args[0]
     union_with = field_type_args[1]
 
@@ -204,12 +208,12 @@ def extract_from_union(elem:'any_') -> 'anytuple':
 
 # ################################################################################################################################
 
-def list_field() -> 'callable_[anylist]': # type: ignore
+def list_field() -> 'anylist':
     return field(default_factory=list) # noqa: F405
 
 # ################################################################################################################################
 
-def dict_field() -> 'callable_[anydict]': # type: ignore
+def dict_field() -> 'anydict':
     return field(default_factory=dict) # noqa: F405
 
 # ################################################################################################################################

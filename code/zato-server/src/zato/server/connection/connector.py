@@ -33,6 +33,9 @@ if 0:
 
 logger = getLogger(__name__)
 
+# How long a connector waits between two attempts to connect to its remote end
+Reconnect_Pause_Seconds = 2
+
 # ################################################################################################################################
 
 class Connector_Type:
@@ -155,15 +158,15 @@ class Connector:
 
                         logger.warning('Caught %s exception `%s` (id:%s) (`%s` %s)',
                             self.type, format_exc(), self.id_self, self.name, self.get_log_details())
-                        sleep(2)
 
-                    # We go here if ._start did not set self.is_conneted to True.
-                    # The if below is needed because we could have connected in between the sleep call and now.
+                    # We go here if ._start did not set self.is_connected to True, whether it raised or returned
+                    # without connecting, and the pause before the next attempt applies to both cases alike.
                     if not self.is_connected:
                         attempts += 1
                         if attempts % log_each == 0:
                             logger.warning('Could not connect to %s (%s) after %s attempts, time spent so far: %s (id:%s)',
                                 self.get_log_details(), self.name, attempts, datetime.utcnow() - start, self.id_self)
+                        sleep(Reconnect_Pause_Seconds)
 
                 # Ok, break from the outermost loop
                 self.keep_connecting = False
@@ -193,18 +196,12 @@ class Connector:
     def create_channel(self, config:'Bunch') -> 'None':
         raise NotImplementedError('May be implemented in subclasses')
 
-    def edit_channel(self, config:'Bunch') -> 'None':
-        raise NotImplementedError('May be implemented in subclasses')
-
     def delete_channel(self, config:'Bunch') -> 'None':
         raise NotImplementedError('May be implemented in subclasses')
 
 # ################################################################################################################################
 
     def create_outconn(self, config:'Bunch') -> 'None':
-        raise NotImplementedError('May be implemented in subclasses')
-
-    def edit_outconn(self, config:'Bunch') -> 'None':
         raise NotImplementedError('May be implemented in subclasses')
 
     def delete_outconn(self, config:'Bunch') -> 'None':
@@ -304,6 +301,13 @@ class Connector:
 
 # ################################################################################################################################
 
+    def request_stop(self) -> 'None':
+        """ Tells the connector to begin winding down without waiting for it to finish - subclasses with consumers
+        of their own flag them here so that a subsequent .stop finds them already finished.
+        """
+
+# ################################################################################################################################
+
     def get_conn_report(self) -> 'None':
         raise NotImplementedError('Needs to be implemented by subclasses')
 
@@ -394,6 +398,7 @@ class ConnectorStore:
 
     def change_password(self, name:'str', config:'Bunch') -> 'None':
         with self.lock:
+            connector = self.connectors[name]
             new_config = deepcopy(connector.config)
             new_config.password = config.password
             self._edit(new_config.name, new_config)
@@ -404,12 +409,6 @@ class ConnectorStore:
         with self.lock:
             connector = self.connectors[name]
             connector.create_channel(config)
-
-# ################################################################################################################################
-
-    def edit_channel(self, name:'str', config:'Bunch') -> 'None':
-        with self.lock:
-            self.connectors[name].edit_channel(config)
 
 # ################################################################################################################################
 
@@ -424,13 +423,6 @@ class ConnectorStore:
         with self.lock:
             connector = self.connectors[name]
             connector.create_outconn(config)
-
-# ################################################################################################################################
-
-    def edit_outconn(self, name:'str', config:'Bunch') -> 'None':
-        with self.lock:
-            connector = self.connectors[name]
-            connector.edit_outconn(config)
 
 # ################################################################################################################################
 
@@ -459,8 +451,8 @@ class ConnectorStore:
 
 # ################################################################################################################################
 
-    def notify_pubsub_message(self, name:'str', *args:'any_', **kwargs:'any_') -> 'None':
+    def ping(self, name:'str') -> 'None':
         connector = self.connectors[name]
-        return connector.notify_pubsub_message(*args, **kwargs)
+        connector.ping()
 
 # ################################################################################################################################

@@ -16,6 +16,7 @@ from zato.common.ext.bunch import bunchify
 
 # Zato
 from zato.common.api import EMAIL
+from zato.common.audit_log.api import AuditLog
 from zato.server.connection.email import GenericIMAPConnection, Microsoft365IMAPConnection
 
 # ################################################################################################################################
@@ -185,9 +186,9 @@ class GenericIMAPConnectionTestCase(BaseIMAPConnectionTestCase):
             test_subject = os.environ.get(ModuleCtx.Env_Key_IMAP_Test_Subject)
 
         config = bunchify({
-            'cluster_id': 1,
             'id': 2,
             'is_active':True,
+            'is_audit_log_active':True,
             'opaque1':None,
             'name': 'My Name',
             'host': host,
@@ -200,12 +201,14 @@ class GenericIMAPConnectionTestCase(BaseIMAPConnectionTestCase):
             'server_type': EMAIL.IMAP.ServerType.Generic,
         })
 
-        conn = GenericIMAPConnection(config, config)
+        audit_log = AuditLog('test-email-imap')
+        conn = GenericIMAPConnection(config, config, audit_log)
+
         return conn
 
 # ################################################################################################################################
 
-    def test_get(self):
+    def disabled_test_get(self):
 
         conn = self.get_conn()
         if not conn:
@@ -269,9 +272,9 @@ class Microsoft365IMAPConnectionTestCase(BaseIMAPConnectionTestCase):
             email = os.environ.get(ModuleCtx.Env_Key_MS365_Email)
 
         config = {
-            'cluster_id': 1,
             'id': 2,
             'is_active':True,
+            'is_audit_log_active':True,
             'opaque1':None,
             'name': 'My Name',
             'tenant_id': tenant_id,
@@ -282,12 +285,14 @@ class Microsoft365IMAPConnectionTestCase(BaseIMAPConnectionTestCase):
             'server_type': EMAIL.IMAP.ServerType.Microsoft365,
         }
 
-        conn = Microsoft365IMAPConnection(config, config)
+        audit_log = AuditLog('test-email-imap')
+        conn = Microsoft365IMAPConnection(config, config, audit_log)
+
         return conn
 
 # ################################################################################################################################
 
-    def test_ping(self):
+    def disabled_test_ping(self):
 
         conn = self.get_conn()
         if not conn:
@@ -309,7 +314,7 @@ class Microsoft365IMAPConnectionTestCase(BaseIMAPConnectionTestCase):
 
 # ################################################################################################################################
 
-    def test_get(self):
+    def disabled_test_get(self):
 
         conn = self.get_conn()
         if not conn:

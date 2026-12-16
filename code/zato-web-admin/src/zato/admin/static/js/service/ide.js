@@ -10,7 +10,6 @@ let Copy_Tooltip_Timeout = 1000;
         'Synchronous XMLHttpRequest',
         'setCapture',
         'releaseCapture',
-        'Content-Security-Policy',
         'ace.js',
         'Element.setCapture',
         'Element.releaseCapture',
@@ -18,8 +17,7 @@ let Copy_Tooltip_Timeout = 1000;
     ];
 
     var suppressedErrors = [
-        'log-streaming',
-        'EventSource'
+        'log-streaming'
     ];
 
     var originalWarn = console.warn;
@@ -55,16 +53,22 @@ let Copy_Tooltip_Timeout = 1000;
 
 $(document).ready(function() {
     $("#invoke-service").click($.fn.zato.invoker.on_invoke_submitted);
-    $("#header-left-link-deploy").click($.fn.zato.invoker.on_deploy_submitted);
-    
+
+    $("#payload-format-select").on("change", $.fn.zato.ide.on_payload_format_changed);
+    $("#invoke-mode-select").on("change", $.fn.zato.ide.on_invoke_mode_changed);
+    $.fn.zato.ide.init_sample_menu();
+
     if (window.zato && window.zato.initializeMessageViewer) {
         window.zato.initializeMessageViewer();
     }
+
 });
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
 $.fn.zato.ide.init_editor = function(initial_header_status) {
+
+    $.fn.zato.ide.highlight.init();
 
     // Global variables
     window.zato_undeployed_prefix = "🔷 ";
@@ -73,6 +77,8 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
     window.zato_local_storage_key = {
         "zato_action_area_size": "zato.action-area-size",
         "zato_request_history": "zato.request-history",
+        "zato_full_history": "zato.full-history",
+        "zato_grid_menu_position": "zato.grid-menu-position",
     }
 
     // Request history tracking
@@ -100,9 +106,6 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
 
     // Store a reference to the editor as we will be likely switching to various files
     window.zato_editor_session_map[current_fs_location] = window.zato_editor;
-
-    // Set initial data
-    $.fn.zato.ide.populate_invoker_area();
 
     // Handle browser history back/forward actions
     window.onpopstate = function(event) {
@@ -178,8 +181,10 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
     });
 
 
-    // Set the initial baseline for deployment status from the current editor content BEFORE loading from localStorage
+    // Set the initial baseline for deployment status from the current editor content BEFORE loading from localStorage,
+    // keeping the previous baseline around so the draft below can be told apart from a copy of an older deployed version
     let key = $.fn.zato.ide.get_last_deployed_key();
+    let previous_baseline = localStorage.getItem(key);
     let editor_value = window.zato_editor.getValue();
     console.debug("init_editor: setting initial baseline with key:", JSON.stringify(key));
     console.debug("init_editor: editor_value length:", editor_value ? editor_value.length : null);
@@ -187,7 +192,10 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
     console.debug("init_editor: initial baseline set");
 
     // This will try to load the content from LocalStorage
-    $.fn.zato.ide.load_current_source_code_from_local_storage();
+    $.fn.zato.ide.load_current_source_code_from_local_storage(previous_baseline);
+
+    // Set initial data, only now that the baseline exists, because this is what checks the deployment status
+    $.fn.zato.ide.populate_invoker_area();
 
     window.zato_inactivity_interval = null;
     document.onkeydown = $.fn.zato.ide.reset_inactivity_timeout;
@@ -206,17 +214,20 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
     let actionArea = document.getElementById('action-area');
 
     function resizeDataResponse() {
-        let dataResponse = document.getElementById('data-response');
-        if (!dataResponse) return;
+
+        // The panel is resized rather than the textarea inside it - both the raw
+        // and the rendered views fill the panel, so they always share one height
+        // and the panel's bottom edge always stays in view.
+        let responsePanel = document.getElementById('response-panel');
 
         let actionAreaHeight = actionArea.offsetHeight;
-        let dataResponseTop = dataResponse.getBoundingClientRect().top;
+        let responsePanelTop = responsePanel.getBoundingClientRect().top;
         let actionAreaTop = actionArea.getBoundingClientRect().top;
-        let offsetFromTop = dataResponseTop - actionAreaTop;
+        let offsetFromTop = responsePanelTop - actionAreaTop;
         let availableHeight = actionAreaHeight - offsetFromTop - 16;
 
         if (availableHeight > 100) {
-            dataResponse.style.height = availableHeight + 'px';
+            responsePanel.style.height = availableHeight + 'px';
         }
     }
 
@@ -231,58 +242,64 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
             dataRequest.style.height = savedHeight;
         }
 
-        let resizeIndicator = document.createElement('div');
-        resizeIndicator.textContent = '⋯';
-        resizeIndicator.style.cssText = 'position: absolute; left: 50%; transform: translate(-50%, -50%); font-size: 18px; color: #999; pointer-events: none; padding: 0 5px; z-index: 10; line-height: 1;';
-        dataRequest.parentElement.style.position = 'relative';
-        dataRequest.parentElement.appendChild(resizeIndicator);
+        // The indicator lives in the pane's container, not next to the textarea -
+        // the raw view's overlay wrapper hides together with the textarea and
+        // would take the indicator with it in the tree and pretty views
+        let invokerArea = dataRequest.closest('.invoker-area');
 
-        function updateIndicatorPosition() {
-            let rect = dataRequest.getBoundingClientRect();
-            let parentRect = dataRequest.parentElement.getBoundingClientRect();
-            let top = rect.bottom - parentRect.top + 2;
-            resizeIndicator.style.top = top + 'px';
+        let resizeIndicator = document.createElement('div');
+        resizeIndicator.id = 'data-request-resize-indicator';
+        resizeIndicator.className = 'ide-request-resize-grip';
+        invokerArea.appendChild(resizeIndicator);
+
+        let dataRequestPretty = document.getElementById('data-request-pretty');
+
+        // The textarea owns the pane's bottom edge in the raw view, the rendered
+        // pane owns it in the tree and pretty ones - the drag follows whichever
+        // of the two is on screen, so every view resizes the same way
+        function getVisiblePaneElement() {
+            if (dataRequest.offsetParent !== null) {
+                return dataRequest;
+            }
+            return dataRequestPretty;
         }
-        updateIndicatorPosition();
 
         let isResizingTextarea = false;
         let startY = 0;
         let startHeight = 0;
 
-        let invokerArea = dataRequest.closest('.invoker-area');
-
         invokerArea.addEventListener('mousemove', function(e) {
             if (isResizingTextarea) return;
 
-            let rect = dataRequest.getBoundingClientRect();
+            let rect = getVisiblePaneElement().getBoundingClientRect();
             let bottomEdge = rect.bottom;
             let mouseY = e.clientY;
 
             if (mouseY >= bottomEdge - 6 && mouseY <= bottomEdge + 10) {
                 invokerArea.style.cursor = 'ns-resize';
-                resizeIndicator.style.color = '#666';
+                resizeIndicator.classList.add('ide-request-resize-grip-hovered');
             } else {
                 invokerArea.style.cursor = '';
-                resizeIndicator.style.color = '#999';
+                resizeIndicator.classList.remove('ide-request-resize-grip-hovered');
             }
         });
 
         invokerArea.addEventListener('mouseleave', function() {
             if (!isResizingTextarea) {
                 invokerArea.style.cursor = '';
-                resizeIndicator.style.color = '#999';
+                resizeIndicator.classList.remove('ide-request-resize-grip-hovered');
             }
         });
 
         invokerArea.addEventListener('mousedown', function(e) {
-            let rect = dataRequest.getBoundingClientRect();
+            let rect = getVisiblePaneElement().getBoundingClientRect();
             let bottomEdge = rect.bottom;
             let mouseY = e.clientY;
 
             if (mouseY >= bottomEdge - 6 && mouseY <= bottomEdge + 10) {
                 isResizingTextarea = true;
                 startY = e.clientY;
-                startHeight = dataRequest.offsetHeight;
+                startHeight = getVisiblePaneElement().offsetHeight;
                 e.preventDefault();
             }
         });
@@ -295,8 +312,16 @@ $.fn.zato.ide.init_editor = function(initial_header_status) {
             let maxHeight = parseInt(dataRequest.style.maxHeight);
 
             if (newHeight >= 40 && newHeight <= maxHeight) {
+
+                // Both views share the height, so switching between them
+                // never moves the pane's bottom edge
                 dataRequest.style.height = newHeight + 'px';
-                updateIndicatorPosition();
+                dataRequestPretty.style.height = newHeight + 'px';
+
+                // The observer below only sees the textarea and only while it is
+                // on screen, so the drag persists and reflows on its own
+                store.set('zato.data-request-height', newHeight + 'px');
+                resizeDataResponse();
             }
         });
 
@@ -436,9 +461,18 @@ $.fn.zato.ide.save_current_source_code_to_local_storage = function() {
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
-$.fn.zato.ide.load_current_source_code_from_local_storage = function() {
+$.fn.zato.ide.load_current_source_code_from_local_storage = function(previous_baseline) {
     let key = $.fn.zato.ide.get_current_source_code_key()
     let value = localStorage.getItem(key)
+
+    // A draft equal to the deployed version it was saved against has no edits of its own,
+    // e.g. the file has since changed on the server, so the draft goes away and what
+    // the server rendered into the editor stays
+    if(value && value == previous_baseline) {
+        localStorage.removeItem(key);
+        return;
+    }
+
     if(value) {
         window.zato_editor.setValue(value);
         window.zato_editor.clearSelection();
@@ -566,8 +600,18 @@ $.fn.zato.ide.populate_invoker_area = function(initial_header_status) {
     $(".invoker-tr").show();
 
     // Left-hand side links
-    // $.fn.zato.ide.add_header_left_link("deploy", "Deploy");
     $.fn.zato.ide.add_header_left_link("file", "File");
+    $.fn.zato.ide.add_header_left_link("deploy", "Deploy", true);
+
+    // The Deploy button was just re-created, so its click handler
+    // and deployment status class need to be attached anew
+    $("#header-left-link-deploy").click($.fn.zato.invoker.on_deploy_submitted);
+    $.fn.zato.ide.set_deployment_status();
+
+    // The progress indicator and the confirmation flash both sit right of the Deploy
+    // button - only one of them is ever visible, the flash replaces the indicator
+    $('<span id="deploying-please-wait" class="hidden">Deploying ..</span>').insertAfter("#header-left-link-deploy");
+    $('<span id="deploy-result-flash" class="dimmed hidden">OK, deployed</span>').insertAfter("#deploying-please-wait");
     // $.fn.zato.ide.add_header_left_link("deploy-all-changed", "Deploy all changed");
     //$.fn.zato.ide.add_header_left_link("previous", "◄ Req.");
     //$.fn.zato.ide.add_header_left_link("next", "Req. ►", true);
@@ -621,6 +665,1176 @@ $.fn.zato.ide.populate_invoker_area = function(initial_header_status) {
             $.fn.zato.ide.postprocess_file_buttons();
         }
       });
+
+    // Offer the channels the current service can be invoked through
+    $.fn.zato.ide.refresh_invoke_mode_select();
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Human-readable labels for each channel type the invoke mode selector can offer
+$.fn.zato.ide.invoke_mode_labels = {
+    "rest": "REST channel",
+    "hl7-mllp": "MLLP channel",
+};
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Payload format handling - defaults, endpoints and sample assets
+$.fn.zato.ide.config = {
+
+    // What the format selector falls back to when a service has no remembered choice
+    "default_payload_format": "auto",
+
+    // localStorage key prefix for the per-service payload format
+    "payload_format_key_prefix": "zato.ide.payload-format.",
+
+    // localStorage scope of the request history, the full history and the source code keys
+    "storage_key_scope": "environment",
+
+    // localStorage key prefix for the per-service tree/pretty/raw choice of each pane
+    "pane_view_key_prefix": "zato.ide.pane-view.",
+
+    // What view a pane starts with when a service has no remembered choice
+    "default_pane_view": "raw",
+
+    // Where the tree and pretty views of a payload are rendered
+    "parse_payload_url": "/zato/service/ide/parse-payload/",
+
+    // What the rendered pane shows when the payload does not parse
+    "parse_failed_text": "(payload does not parse)",
+
+    // What a grid view root is called when the payload has no name
+    // of its own, e.g. it is a plain array or a scalar
+    "grid_view_root_name": "data",
+
+    // How close the document menu and its flyouts may come
+    // to the edges of the viewport
+    "grid_menu_edge_gap": 4,
+
+    // How long the "Copied to clipboard" confirmation stays on screen
+    "grid_menu_copied_shown_ms": 600,
+
+    // What the menu shows when no service is open in the editor
+    "grid_menu_no_service_text": "(no service open)",
+
+    // Sample payloads offered per format
+    "samples": {
+        "hl7-v2": [
+            {"label": "ADT A01 - admit", "url": "/static/samples/hl7/adt_a01.hl7"},
+            {"label": "ORU R01 - lab result", "url": "/static/samples/hl7/oru_r01.hl7"},
+        ],
+        "fhir": [
+            {"label": "Patient", "url": "/static/samples/fhir/patient.json"},
+            {"label": "OperationOutcome", "url": "/static/samples/fhir/operation_outcome.json"},
+        ],
+    },
+};
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.get_payload_format = function() {
+    return $("#payload-format-select").val();
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.on_payload_format_changed = function() {
+
+    let format = $.fn.zato.ide.get_payload_format();
+
+    // The format travels with the invoke form
+    $("#data-format").val(format);
+
+    // Remember the choice for this service
+    let service_name = $.fn.zato.ide.get_current_service_name();
+    if(service_name) {
+        localStorage.setItem($.fn.zato.ide.config.payload_format_key_prefix + service_name, format);
+    }
+
+    $.fn.zato.ide.update_view_toggles();
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.restore_payload_format = function() {
+
+    let service_name = $.fn.zato.ide.get_current_service_name();
+
+    var format = null;
+    if(service_name) {
+        format = localStorage.getItem($.fn.zato.ide.config.payload_format_key_prefix + service_name);
+    }
+
+    // A service seen for the first time starts with the default
+    if(format === null) {
+        format = $.fn.zato.ide.config.default_payload_format;
+    }
+
+    $("#payload-format-select").val(format);
+    $("#data-format").val(format);
+
+    $.fn.zato.ide.update_view_toggles();
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.on_invoke_mode_changed = function() {
+
+    let mode = $("#invoke-mode-select").val();
+
+    // Invoking through an MLLP channel implies the payload is HL7,
+    // so the format follows the mode instead of keeping a stale value.
+    if(mode.startsWith("hl7-mllp:")) {
+        $("#payload-format-select").val("hl7-v2");
+        $.fn.zato.ide.on_payload_format_changed();
+    }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Builds a grid view node out of any parsed JSON value - objects become
+// containers, arrays flatten into one sibling node per item under the same
+// name, everything else becomes a leaf with its wire form.
+$.fn.zato.ide.build_grid_tree_from_json = function(name, value) {
+
+    let node = {"name": name, "value": "", "kind": "element", "children": []};
+
+    if(Array.isArray(value)) {
+        for(const [index, item] of value.entries()) {
+            node.children.push($.fn.zato.ide.build_grid_tree_from_json(`[${index}]`, item));
+        }
+    }
+    else if(value !== null && typeof value == "object") {
+        for(const key of Object.keys(value)) {
+
+            let child = value[key];
+
+            // An array of values shows as repeated siblings, the way
+            // repeated elements read in a document
+            if(Array.isArray(child)) {
+                for(const item of child) {
+                    node.children.push($.fn.zato.ide.build_grid_tree_from_json(key, item));
+                }
+            }
+            else {
+                node.children.push($.fn.zato.ide.build_grid_tree_from_json(key, child));
+            }
+        }
+    }
+    else {
+        node.value = value === null ? "null" : String(value);
+    }
+
+    return node;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Builds one node of the grid view - a name/value row for leaves,
+// a header row plus an indented children block for containers.
+$.fn.zato.ide.build_grid_view_node = function(node, parent_path) {
+
+    let node_elem = $("<div>").addClass("grid-node");
+    let has_children = node.children.length > 0;
+
+    // Where this node lives in the document, dot by dot from the root
+    let full_path = parent_path ? `${parent_path}.${node.name}` : node.name;
+
+    // The name cell is shared by both kinds of node ..
+    let name = $("<span>").addClass("grid-name").addClass(`grid-kind-${node.kind}`);
+
+    // .. attributes have their marker in front of the name ..
+    if(node.kind == "attribute") {
+        name.append($("<span>").addClass("grid-attribute-marker").text("="));
+    }
+
+    name.append($("<span>").addClass("grid-name-text").text(node.name));
+
+    // A right click on a name opens the document menu at the cursor,
+    // values do not trigger it
+    name.on("contextmenu", function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $.fn.zato.ide.show_grid_panel_menu(node, node_elem, e.pageX, e.pageY, full_path);
+    });
+
+    // A container has a toggle in its header row and its children
+    // in a nested block, expanded from the start ..
+    if(has_children) {
+
+        name.prepend($("<span>").addClass("grid-toggle"));
+
+        // The whole name collapses and expands the children block
+        name.addClass("grid-name-branch");
+        name.on("click", function() {
+            node_elem.toggleClass("grid-collapsed");
+        });
+
+        let row = $("<div>").addClass("grid-row-branch");
+        row.append(name);
+        node_elem.append(row);
+
+        let children_block = $("<div>").addClass("grid-children");
+
+        // Blocks of nothing but leaf rows do not have the left frame line
+        let has_container_children = false;
+
+        for(const child of node.children) {
+            if(child.children.length > 0) {
+                has_container_children = true;
+            }
+            children_block.append($.fn.zato.ide.build_grid_view_node(child, full_path));
+        }
+
+        if(!has_container_children) {
+            children_block.addClass("grid-children-leaves");
+        }
+
+        node_elem.append(children_block);
+    }
+
+    // .. while a leaf is a plain name/value row.
+    else {
+        let row = $("<div>").addClass("grid-row-leaf");
+        row.append(name);
+        row.append($("<span>").addClass("grid-value").text(node.value));
+        node_elem.append(row);
+    }
+
+    return node_elem;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Removes the document menu from the screen along with its dismiss
+// and drag handlers.
+$.fn.zato.ide.close_grid_menus = function() {
+    $("#grid-panel-menu").remove();
+    $(document).off("mousedown.grid-view-menu");
+    $(document).off("keydown.grid-view-menu");
+    $(document).off("mousemove.zato-popup-drag");
+    $(document).off("mouseup.zato-popup-drag");
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Installs the handlers that dismiss the given menu - a press anywhere
+// outside of it or the Escape key.
+$.fn.zato.ide.install_grid_menu_dismiss = function(menu_id) {
+
+    $(document).on("mousedown.grid-view-menu", function(e) {
+
+        // A right-button press on a name is about to re-target the menu,
+        // taking it down first only to rebuild it would read as flickering
+        if(e.which == 3 && $(e.target).closest(".grid-name").length) {
+            return;
+        }
+
+        if(!$(e.target).closest(menu_id).length) {
+            $.fn.zato.ide.close_grid_menus();
+        }
+    });
+
+    $(document).on("keydown.grid-view-menu", function(e) {
+        if(e.key == "Escape") {
+            $.fn.zato.ide.close_grid_menus();
+        }
+    });
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// The node the document menu is currently about - the handlers read it
+// from here so an open menu can switch nodes without being rebuilt,
+// and repopulate is how the open menu refills its list for a new node.
+$.fn.zato.ide.grid_menu_context = {"node": null, "node_elem": null, "full_path": null, "repopulate": null};
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// A node's subtree as a plain structure - leaves become their values,
+// containers become objects of their children.
+$.fn.zato.ide.grid_node_to_plain = function(node) {
+
+    if(!node.children.length) {
+        return node.value;
+    }
+
+    let out = {};
+
+    for(const child of node.children) {
+        out[child.name] = $.fn.zato.ide.grid_node_to_plain(child);
+    }
+
+    return out;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Copies one of the node's shapes to the clipboard and confirms it with
+// a short-lived tooltip over the element that was clicked - the menu
+// itself stays open. The same handler serves the header badges
+// and the Copy submenu.
+$.fn.zato.ide.copy_node_to_clipboard = function(elem, action, node, full_path) {
+
+    if(action == "copy_path") {
+        var text = full_path;
+    }
+    else if(action == "copy_value") {
+        var text = node.value;
+    }
+    else {
+        let subtree = {};
+        subtree[node.name] = $.fn.zato.ide.grid_node_to_plain(node);
+        var text = JSON.stringify(subtree, null, 2);
+    }
+
+    navigator.clipboard.writeText(text);
+
+    // A fresh tooltip each time, the previous one may still be fading
+    if(elem._tippy) {
+        elem._tippy.destroy();
+    }
+
+    tippy(elem, {
+        content: "Copied to clipboard",
+        trigger: "manual",
+        placement: "top",
+        theme: "dark",
+        arrow: true,
+        appendTo: document.body,
+        zIndex: 10001,
+    });
+
+    elem._tippy.show();
+
+    setTimeout(function() {
+        if(elem._tippy) {
+            elem._tippy.destroy();
+        }
+    }, $.fn.zato.ide.config.grid_menu_copied_shown_ms);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// How many nodes there are in a subtree, the node itself included.
+$.fn.zato.ide.count_grid_subtree = function(node) {
+
+    let count = 1;
+
+    for(const child of node.children) {
+        count += $.fn.zato.ide.count_grid_subtree(child);
+    }
+
+    return count;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// How many containers there are in a subtree, the node itself included
+// when it is one.
+$.fn.zato.ide.count_grid_containers = function(node) {
+
+    let count = node.children.length ? 1 : 0;
+
+    for(const child of node.children) {
+        count += $.fn.zato.ide.count_grid_containers(child);
+    }
+
+    return count;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// What kind of a value a leaf contains, going by its wire form alone.
+$.fn.zato.ide.get_grid_value_type = function(value) {
+
+    if(value === "") {
+        return "empty";
+    }
+
+    if(value === "true" || value === "false") {
+        return "boolean";
+    }
+
+    // An optional sign, digits and an optional fraction make a number
+    if(/^-?\d+(\.\d+)?$/.test(value)) {
+        return "number";
+    }
+
+    return "text";
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// The detail panel's items, computed for the node at hand - an action list
+// on the left and a live information pane on the right that describes
+// whatever action is under the cursor, so choosing is informed rather
+// than hopeful. The hotkeys follow the left-hand home rows - Q W E R,
+// A S D F, Z X C V - null entries are separators between groups.
+// Items with children open a submenu next to the list and submenus
+// nest to any depth.
+$.fn.zato.ide.build_grid_panel_menu_items = function(node, full_path) {
+
+    let is_container = node.children.length > 0;
+
+    let subtree_count = $.fn.zato.ide.count_grid_subtree(node);
+    let subtree_text = subtree_count == 1 ? "1 node" : `${subtree_count} nodes`;
+
+    let items = [];
+
+    // Leaves hold a value that can be edited ..
+    if(!is_container) {
+        items.push(
+            {"key": "Q", "label": "Edit value", "is_destructive": false, "children": null, "action": null,
+                "description": "Change the value in place, the document underneath is re-serialized as you type.",
+                "details": [
+                    ["Current value", node.value],
+                    ["Type", $.fn.zato.ide.get_grid_value_type(node.value)],
+                ]},
+        );
+        items.push(null);
+    }
+
+    // .. and every node can be copied in the shapes it actually has.
+    let copy_children = [
+        {"key": "1", "label": "Path", "children": null, "action": "copy_path",
+            "description": "The node's address in the document's own notation.",
+            "details": [
+                ["Copies", full_path],
+            ]},
+    ];
+
+    if(!is_container) {
+        copy_children.push(
+            {"key": "2", "label": "Value", "children": null, "action": "copy_value",
+                "description": "The value exactly as it appears on the wire.",
+                "details": [
+                    ["Copies", node.value],
+                    ["Length", `${node.value.length} characters`],
+                ]},
+        );
+    }
+
+    copy_children.push(
+        {"key": `${copy_children.length + 1}`, "label": "Subtree", "children": null, "action": "copy_subtree",
+            "description": "The node and everything below it, serialized whole.",
+            "details": [
+                ["Copies", subtree_text],
+            ]},
+    );
+
+    items.push(
+        {"key": "A", "label": "Copy", "is_destructive": false, "action": null,
+            "description": "Copy this node to the clipboard, in one of a few shapes.",
+            "details": [
+                ["Node", full_path],
+            ],
+            "children": copy_children},
+    );
+
+    // Only containers can be given children
+    let structure_children = [];
+
+    if(is_container) {
+        structure_children.push(
+            {"key": "1", "label": "Add child", "children": null, "action": null,
+                "description": "A new node nested under this one.",
+                "details": [
+                    ["Position", "last child"],
+                ]},
+        );
+    }
+
+    structure_children.push(
+        {"key": `${structure_children.length + 1}`, "label": "Add sibling", "children": null, "action": null,
+            "description": "A new node next to this one, at the same depth.",
+            "details": [
+                ["Position", "after this node"],
+            ]},
+    );
+
+    structure_children.push(
+        {"key": `${structure_children.length + 1}`, "label": "Rename", "children": null, "action": null,
+            "description": "Change the node's name, everything below stays as it is.",
+            "details": [
+                ["Current name", node.name],
+            ]},
+    );
+
+    structure_children.push(
+        {"key": `${structure_children.length + 1}`, "label": "Duplicate", "children": null, "action": null,
+            "description": "An exact copy of this node, placed right after it.",
+            "details": [
+                ["Copies", subtree_text],
+            ]},
+    );
+
+    items.push(
+        {"key": "S", "label": "Structure", "is_destructive": false, "action": null,
+            "description": "Reshape the document around this node.",
+            "details": [
+                ["Node", full_path],
+            ],
+            "children": structure_children},
+    );
+
+    items.push(
+        {"key": "D", "label": "Convert to", "is_destructive": false, "action": null,
+            "description": "Re-express this document in another standard, structure first, names mapped where the standards overlap.",
+            "details": [
+                ["Scope", "whole document"],
+            ],
+            "children": [
+                {"key": "1", "label": "JSON", "children": null, "action": null,
+                    "description": "A plain JSON document, names and nesting preserved as they are.",
+                    "details": [
+                        ["Output", "application/json"],
+                    ]},
+                {"key": "2", "label": "XML", "children": null, "action": null,
+                    "description": "An XML document, attributes become elements where needed.",
+                    "details": [
+                        ["Output", "application/xml"],
+                    ]},
+                {"key": "3", "label": "HL7 v2", "children": null, "action": null,
+                    "description": "An HL7 v2 message, fields mapped to their segment counterparts.",
+                    "details": [
+                        ["Output", "ER7"],
+                    ]},
+                {"key": "4", "label": "EDIFACT", "children": null, "action": null,
+                    "description": "An EDIFACT interchange, segments built from the mapped fields.",
+                    "details": [
+                        ["Output", "UN/EDIFACT"],
+                    ]},
+            ]},
+    );
+
+    // The service currently open in the editor, when there is one
+    let service_name = $.fn.zato.ide.get_current_service_name();
+
+    if(!service_name) {
+        service_name = $.fn.zato.ide.config.grid_menu_no_service_text;
+    }
+
+    items.push(
+        {"key": "F", "label": "Send as request", "is_destructive": false, "action": null,
+            "description": "Use this document as the request payload of a new invocation.",
+            "details": [
+                ["Payload", "this subtree"],
+                ["Opens", "the invoker"],
+            ],
+            "children": [
+                {"key": "1", "label": "To this service", "children": null, "action": null,
+                    "description": "Invoke the service currently open in the editor.",
+                    "details": [
+                        ["Service", service_name],
+                    ]},
+                {"key": "2", "label": "To another service", "children": null, "action": null,
+                    "description": "Pick any deployed service to receive this document.",
+                    "details": [
+                        ["Chooses from", "all deployed services"],
+                    ]},
+                {"key": "3", "label": "To a channel", "children": null, "action": null,
+                    "description": "Send through a channel, with its security and encoding applied.",
+                    "details": [
+                        ["Chooses from", "all channels"],
+                    ]},
+            ]},
+    );
+
+    // Only containers have anything to fold or unfold
+    if(is_container) {
+
+        let container_count = $.fn.zato.ide.count_grid_containers(node);
+        let container_text = container_count == 1 ? "1 container" : `${container_count} containers`;
+
+        items.push(null);
+
+        items.push(
+            {"key": "X", "label": "Expand all", "is_destructive": false, "children": null, "action": "expand_all",
+                "description": "Open this node and every container below it.",
+                "details": [
+                    ["Containers", container_text],
+                ]},
+        );
+
+        items.push(
+            {"key": "C", "label": "Collapse all", "is_destructive": false, "children": null, "action": "collapse_all",
+                "description": "Fold this node and every container below it.",
+                "details": [
+                    ["Containers", container_text],
+                ]},
+        );
+    }
+
+    items.push(null);
+
+    items.push(
+        {"key": "Z", "label": "Delete", "is_destructive": true, "children": null, "action": null,
+            "description": "Remove this node from the document.",
+            "details": [
+                ["Removes", subtree_text],
+            ]},
+    );
+
+    return items;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Runs a menu item's action against the node the menu is about -
+// the copy and the fold actions keep the menu open, anything
+// without an action yet closes it.
+$.fn.zato.ide.run_grid_menu_item = function(elem, item) {
+
+    let context = $.fn.zato.ide.grid_menu_context;
+
+    if(item.action == "copy_path" || item.action == "copy_value" || item.action == "copy_subtree") {
+        $.fn.zato.ide.copy_node_to_clipboard(elem, item.action, context.node, context.full_path);
+    }
+    else if(item.action == "expand_all") {
+        context.node_elem.removeClass("grid-collapsed");
+        context.node_elem.find(".grid-node").removeClass("grid-collapsed");
+    }
+    else if(item.action == "collapse_all") {
+        context.node_elem.addClass("grid-collapsed");
+        context.node_elem.find(".grid-node").addClass("grid-collapsed");
+    }
+    else {
+        $.fn.zato.ide.close_grid_menus();
+    }
+}
+
+$.fn.zato.ide.show_grid_panel_menu = function(node, node_elem, x, y, full_path) {
+
+    // Whatever happens next, the menu is about this node now
+    let context = $.fn.zato.ide.grid_menu_context;
+    context.node = node;
+    context.node_elem = node_elem;
+    context.full_path = full_path;
+
+    // A menu already on screen only takes on the new node's details,
+    // rebuilding it from scratch would read as flickering
+    let existing = $("#grid-panel-menu");
+
+    if(existing.length) {
+        context.repopulate();
+        return;
+    }
+
+    $.fn.zato.ide.close_grid_menus();
+
+    let menu = $("<div>").attr("id", "grid-panel-menu").addClass("zato-popup zato-panel-menu");
+
+    // The header names the node the menu is about, by its full path,
+    // with a drag grip in front of it and the copy badges on its right
+    let header = $("<div>").addClass("zato-popup-header");
+    header.append($.fn.zato.popup.build_grip());
+    header.append($("<span>").addClass("grid-panel-header-path").text(full_path));
+
+    let header_actions = $("<span>").addClass("grid-panel-header-actions");
+
+    let badge_specs = [
+        ["Copy path", "copy_path"],
+        ["Copy value", "copy_value"],
+        ["Copy subtree", "copy_subtree"],
+    ];
+
+    for(const spec of badge_specs) {
+
+        let badge = $("<span>").addClass("grid-panel-header-badge").attr("data-action", spec[1]).text(spec[0]);
+
+        badge.on("click", function() {
+            let current = $.fn.zato.ide.grid_menu_context;
+            $.fn.zato.ide.copy_node_to_clipboard(badge[0], spec[1], current.node, current.full_path);
+        });
+
+        header_actions.append(badge);
+    }
+
+    header.append(header_actions);
+
+    // The action list and the information pane sit side by side
+    // in their own row under the header
+    let body = $("<div>").addClass("grid-panel-body");
+    let list = $("<div>").addClass("grid-panel-list");
+    let info = $("<div>").addClass("grid-panel-info");
+
+    // Fills the information pane with one action's story
+    let show_info = function(item) {
+
+        info.empty();
+        info.append($("<div>").addClass("grid-panel-info-title").text(item.label));
+        info.append($("<div>").addClass("grid-panel-info-desc").text(item.description));
+
+        for(const detail of item.details) {
+            let row = $("<div>").addClass("grid-panel-detail");
+            row.append($("<span>").addClass("grid-panel-detail-name").text(detail[0]));
+            row.append($("<span>").addClass("grid-panel-detail-value").text(detail[1]));
+            info.append(row);
+        }
+    }
+
+    // The chain of open submenus, outermost first - each entry stores
+    // the parent item and the flyout element built for it, so both
+    // the mouse and the hotkeys know where they are
+    let submenu_stack = [];
+
+    // Removes flyouts at the given depth and deeper
+    let close_submenus_from = function(level) {
+        for(const opened of submenu_stack.slice(level)) {
+            opened.elem.remove();
+        }
+        submenu_stack = submenu_stack.slice(0, level);
+    }
+
+    // Builds one row of any list - the hotkey cap, the label and,
+    // for items with children, the arrow
+    let build_entry = function(item) {
+
+        let entry = $("<div>").addClass("grid-panel-item");
+        entry.append($("<span>").addClass("grid-panel-item-key").text(item.key));
+        entry.append($("<span>").addClass("grid-panel-item-label").text(item.label));
+
+        if(item.is_destructive) {
+            entry.addClass("grid-panel-item-destructive");
+        }
+
+        if(item.children) {
+            entry.append($("<span>").addClass("grid-panel-item-more").text("\u203a"));
+        }
+
+        return entry;
+    }
+
+    // Opens a flyout for an item's children, next to whatever contains
+    // the parent entry - the main list or a deeper flyout. Submenus nest
+    // to any depth, each new one starts at its parent's right edge
+    // and flips to the left one when the screen ends.
+    let open_submenu = function(entry, item, level) {
+
+        close_submenus_from(level);
+
+        let submenu = $("<div>").addClass("grid-panel-submenu");
+
+        // Where the parent entry lives - the flyout starts at its right edge,
+        // level with the entry itself
+        if(level == 0) {
+            var holder_left = 0;
+            var holder_width = list.outerWidth();
+            var left = holder_width;
+            var top = entry.position().top;
+        }
+        else {
+            let holder = submenu_stack[level - 1].elem;
+            var holder_left = holder.position().left;
+            var holder_width = holder.outerWidth();
+            var left = holder_left + holder_width;
+            var top = holder.position().top + entry.position().top;
+        }
+
+        for(const child of item.children) {
+
+            let child_entry = build_entry(child);
+
+            child_entry.on("mouseenter", function() {
+                submenu.find(".grid-panel-item").removeClass("current");
+                child_entry.addClass("current");
+                show_info(child);
+
+                if(child.children) {
+                    open_submenu(child_entry, child, level + 1);
+                }
+                else {
+                    close_submenus_from(level + 1);
+                }
+            });
+
+            if(!child.children) {
+                child_entry.on("click", function() {
+                    $.fn.zato.ide.run_grid_menu_item(child_entry[0], child);
+                });
+            }
+
+            submenu.append(child_entry);
+        }
+
+        // On the page first, so its size is measurable against the viewport
+        menu.append(submenu);
+
+        let edge_gap = $.fn.zato.ide.config.grid_menu_edge_gap;
+        let menu_offset = menu.offset();
+
+        // A flyout that would run past the right edge opens
+        // on its holder's left side instead ..
+        let submenu_right = menu_offset.left + left + submenu.outerWidth();
+
+        if(submenu_right > window.scrollX + window.innerWidth) {
+            left = holder_left - submenu.outerWidth();
+        }
+
+        // .. one that would run past the bottom slides up just enough ..
+        let submenu_bottom = menu_offset.top + top + submenu.outerHeight();
+        let bottom_overflow = submenu_bottom - (window.scrollY + window.innerHeight);
+
+        if(bottom_overflow > 0) {
+            top = top - bottom_overflow - edge_gap;
+        }
+
+        // .. and never above the top of the screen either.
+        if(menu_offset.top + top < window.scrollY) {
+            top = window.scrollY - menu_offset.top + edge_gap;
+        }
+
+        submenu.css({"left": left + "px", "top": top + "px"});
+
+        submenu_stack.push({"item": item, "elem": submenu});
+    }
+
+    // The main list's items and entries, side by side, with the separators
+    // left out so the hotkeys can find their entries by index
+    let main_items = [];
+    let main_entries = [];
+
+    // Fills the header and the list for the node the menu is currently
+    // about - this also runs each time an open menu switches nodes,
+    // which is why it never touches the menu's shell
+    let populate = function() {
+
+        header.find(".grid-panel-header-path").text(context.full_path);
+
+        // Containers have no value of their own, so their menu
+        // has no value badge either
+        let value_badge = header.find(".grid-panel-header-badge[data-action='copy_value']");
+
+        if(context.node.children.length) {
+            value_badge.addClass("hidden");
+        }
+        else {
+            value_badge.removeClass("hidden");
+        }
+
+        close_submenus_from(0);
+        list.empty();
+        main_items = [];
+        main_entries = [];
+
+        for(const item of $.fn.zato.ide.build_grid_panel_menu_items(context.node, context.full_path)) {
+
+            // Separators split the groups
+            if(item === null) {
+                list.append($("<div>").addClass("grid-panel-separator"));
+                continue;
+            }
+
+            let entry = build_entry(item);
+
+            entry.on("mouseenter", function() {
+                list.find(".grid-panel-item").removeClass("current");
+                entry.addClass("current");
+                show_info(item);
+
+                if(item.children) {
+                    open_submenu(entry, item, 0);
+                }
+                else {
+                    close_submenus_from(0);
+                }
+            });
+
+            if(!item.children) {
+                entry.on("click", function() {
+                    $.fn.zato.ide.run_grid_menu_item(entry[0], item);
+                });
+            }
+
+            main_items.push(item);
+            main_entries.push(entry);
+            list.append(entry);
+        }
+
+        // The first action's story is on display from the start
+        main_entries[0].addClass("current");
+        show_info(main_items[0]);
+    }
+
+    populate();
+    context.repopulate = populate;
+
+    body.append(list);
+    body.append(info);
+    menu.append(header);
+    menu.append(body);
+
+    // Any of the menu's own surface drags it around the screen -
+    // the actions, the badges and the flyouts keep their own behaviour
+    $.fn.zato.popup.install_drag(menu[0], {
+
+        should_ignore: function(target) {
+            return Boolean($(target).closest(".grid-panel-item, .grid-panel-header-badge, .grid-panel-submenu").length);
+        },
+
+        on_start: function() {
+            let offset = menu.offset();
+            return {"x": offset.left, "y": offset.top};
+        },
+
+        on_move: function(x, y) {
+            menu.css({"left": x + "px", "top": y + "px"});
+        },
+
+        // Where the menu ended up is where it opens the next time
+        on_end: function(x, y) {
+            let stored = JSON.stringify({"x": x, "y": y});
+            localStorage.setItem(window.zato_local_storage_key.zato_grid_menu_position, stored);
+        }
+    });
+
+    // On the page first, invisible, so its size is measurable
+    $("body").append(menu);
+
+    // A menu the user has dragged before opens where they left it,
+    // otherwise it opens at the cursor
+    let stored_position = localStorage.getItem(window.zato_local_storage_key.zato_grid_menu_position);
+
+    if(stored_position !== null) {
+        let position = JSON.parse(stored_position);
+        x = position.x;
+        y = position.y;
+    }
+
+    // The top-left corner sits at the remembered or cursor position,
+    // pulled back wherever the menu would otherwise run past an edge
+    // of the viewport - a window smaller than the last time is one
+    // of the ways this happens
+    let edge_gap = $.fn.zato.ide.config.grid_menu_edge_gap;
+
+    let viewport_left = window.scrollX;
+    let viewport_top = window.scrollY;
+    let viewport_right = viewport_left + window.innerWidth;
+    let viewport_bottom = viewport_top + window.innerHeight;
+
+    if(x + menu.outerWidth() > viewport_right) {
+        x = viewport_right - menu.outerWidth() - edge_gap;
+    }
+
+    if(y + menu.outerHeight() > viewport_bottom) {
+        y = viewport_bottom - menu.outerHeight() - edge_gap;
+    }
+
+    if(x < viewport_left) {
+        x = viewport_left + edge_gap;
+    }
+
+    if(y < viewport_top) {
+        y = viewport_top + edge_gap;
+    }
+
+    menu.css({"left": x + "px", "top": y + "px"});
+
+    // The visible class lands one frame later so the fade-in transition runs
+    requestAnimationFrame(function() {
+        menu.addClass("zato-panel-menu-visible");
+    });
+
+    $.fn.zato.ide.install_grid_menu_dismiss("#grid-panel-menu");
+
+    // The hotkeys work for as long as the panel is open - a plain item's key
+    // triggers it, a parent's key brings up its submenu, and the digit keys
+    // go to the deepest flyout on display
+    $(document).on("keydown.grid-view-menu", function(e) {
+
+        if(submenu_stack.length) {
+
+            let deepest = submenu_stack[submenu_stack.length - 1];
+
+            for(let idx=0; idx < deepest.item.children.length; idx++) {
+
+                let child = deepest.item.children[idx];
+
+                if(e.key != child.key) {
+                    continue;
+                }
+
+                let child_entry = deepest.elem.find(".grid-panel-item").eq(idx);
+                deepest.elem.find(".grid-panel-item").removeClass("current");
+                child_entry.addClass("current");
+                show_info(child);
+
+                if(child.children) {
+                    open_submenu(child_entry, child, submenu_stack.length);
+                }
+                else {
+                    $.fn.zato.ide.run_grid_menu_item(child_entry[0], child);
+                }
+
+                return;
+            }
+        }
+
+        for(let idx=0; idx < main_items.length; idx++) {
+
+            let item = main_items[idx];
+
+            if(e.key.toUpperCase() != item.key) {
+                continue;
+            }
+
+            let entry = main_entries[idx];
+            list.find(".grid-panel-item").removeClass("current");
+            entry.addClass("current");
+            show_info(item);
+
+            if(item.children) {
+                open_submenu(entry, item, 0);
+            }
+            else {
+                $.fn.zato.ide.run_grid_menu_item(entry[0], item);
+            }
+
+            return;
+        }
+    });
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+// Renders a parsed JSON payload into a pane as the grid view - a top-level
+// object shows one node per key, anything else is a single root node.
+$.fn.zato.ide.render_grid_view = function(pane, parsed) {
+
+    pane.empty();
+
+    let root = $("<div>").addClass("grid-view");
+
+    if(parsed !== null && typeof parsed == "object" && !Array.isArray(parsed)) {
+        for(const key of Object.keys(parsed)) {
+            let tree = $.fn.zato.ide.build_grid_tree_from_json(key, parsed[key]);
+            root.append($.fn.zato.ide.build_grid_view_node(tree, ""));
+        }
+    }
+    else {
+        let tree = $.fn.zato.ide.build_grid_tree_from_json($.fn.zato.ide.config.grid_view_root_name, parsed);
+        root.append($.fn.zato.ide.build_grid_view_node(tree, ""));
+    }
+
+    pane.append(root);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.init_sample_menu = function() {
+
+    tippy("#insert-sample-link", {
+        content: "",
+        allowHTML: true,
+        theme: "light",
+        trigger: "click",
+        placement: "bottom",
+        arrow: true,
+        interactive: true,
+        onShow(instance) {
+
+            // The menu always reflects the current format's samples
+            let format = $.fn.zato.ide.get_payload_format();
+            let sample_list = $.fn.zato.ide.config.samples[format];
+
+            var html = "";
+            for(const [index, sample] of sample_list.entries()) {
+                html += `<input type="button" value="${sample.label}"
+                    onclick="$.fn.zato.ide.insert_sample('${format}', ${index})"/> `;
+            }
+
+            instance.setContent(html);
+        }
+    });
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.insert_sample = function(format, index) {
+
+    let sample = $.fn.zato.ide.config.samples[format][index];
+
+    $.get(sample.url, function(data) {
+
+        $("#data-request").val(data);
+
+        // A sample becomes a fixture - it lands in the per-service request history
+        $.fn.zato.ide.save_request_to_history(data);
+
+        // The pane keeps whatever view is remembered for it
+        $.fn.zato.ide.apply_pane_view("request");
+    }, "text");
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.populate_invoke_mode_select = function(binding_list) {
+
+    let select = $("#invoke-mode-select");
+    let previous_value = select.val();
+
+    // Rebuild the options from scratch, under the same in-select header
+    // the template starts with - direct invocation is always available ..
+    select.empty();
+
+    let mode_optgroup = $("<optgroup>");
+    mode_optgroup.attr("label", "Invoke as");
+    select.append(mode_optgroup);
+
+    let service_option = $("<option>");
+    service_option.attr("value", "service");
+    service_option.text("Service");
+    mode_optgroup.append(service_option);
+
+    // .. followed by one option per channel the service is exposed through ..
+    for(const binding of binding_list) {
+        let label = $.fn.zato.ide.invoke_mode_labels[binding.channel_type];
+        let option = $("<option>");
+        option.attr("value", `${binding.channel_type}:${binding.id}`);
+        option.text(`${label}: ${binding.name}`);
+        mode_optgroup.append(option);
+    }
+
+    // .. keep the previous mode if the new service still offers it, otherwise fall back to direct invocation ..
+    if(select.find(`option[value="${previous_value}"]`).length) {
+        select.val(previous_value);
+    }
+    else {
+        select.val("service");
+    }
+
+    // The payload format follows the service too
+    $.fn.zato.ide.restore_payload_format();
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------- */
+
+$.fn.zato.ide.refresh_invoke_mode_select = function() {
+
+    let service_name = $.fn.zato.ide.get_current_service_name();
+
+    // Without a service there are no channels to invoke through
+    if(!service_name) {
+        $.fn.zato.ide.populate_invoke_mode_select([]);
+        return;
+    }
+
+    let callback = function(data, _unused_status) {
+        let json = JSON.parse(data.responseText);
+
+        // The response is empty if the name does not point to a deployed service
+        let binding_list = json.current_service_binding_list;
+        if(binding_list === undefined) {
+            binding_list = [];
+        }
+
+        $.fn.zato.ide.populate_invoke_mode_select(binding_list);
+    }
+
+    let url = String.format("/zato/service/ide/get-service/{0}/", service_name);
+    $.fn.zato.post(url, callback);
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
@@ -676,16 +1890,25 @@ $.fn.zato.ide.on_file_op_success_func = function(
 
         $.fn.zato.show_bottom_tooltip(`#file-${op_name}`, `${placeholder_verb} ..`, true);
         $.fn.zato.ide.set_current_fs_location(data.full_path);
+
+        // The callback fetches the service list and its response is what enables
+        // the Invoke button, so it must run only after the file finished loading -
+        // the file load sees no services in a just-created file and disables
+        // the button, which must not race with the enabling response.
+        let after_load_func = false;
+        if(after_on_file_op_success_func_callback) {
+            after_load_func = function() {
+                after_on_file_op_success_func_callback();
+            };
+        }
+
         $.fn.zato.ide.on_file_selected(
             data.full_path,
             data.full_path_url_safe,
             false,
-            false,
+            after_load_func,
             null, // _get_current_file_service_list_func,
         );
-        if(after_on_file_op_success_func_callback) {
-            after_on_file_op_success_func_callback();
-        }
     };
     return _on_success_func;
 };
@@ -1050,7 +2273,7 @@ $.fn.zato.ide.populate_document_title = function(name) {
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
 $.fn.zato.ide.push_url_path = function(object_type, name, name_url_safe) {
-    let new_url_path = `/zato/service/ide/${object_type}/${name_url_safe}/?cluster=1`;
+    let new_url_path = `/zato/service/ide/${object_type}/${name_url_safe}/`;
     history.pushState({"object_type":object_type, "name": name_url_safe}, null, new_url_path);
     $.fn.zato.ide.populate_document_title(name);
 }
@@ -1330,6 +2553,15 @@ $.fn.zato.ide.load_source_object = function(
             after_post_load_source_func,
             get_current_file_service_list_func
         );
+
+        // A service response includes its channel bindings directly, a file response does not,
+        // so for files the bindings of whichever service became selected are fetched anew.
+        if(object_type == "service") {
+            $.fn.zato.ide.populate_invoke_mode_select(json.current_service_binding_list);
+        }
+        else {
+            $.fn.zato.ide.refresh_invoke_mode_select();
+        }
     }
 
     var url = String.format("/zato/service/ide/get-{0}/{1}/?1=1&{2}", object_type, object_name,extra_qs);
@@ -1338,8 +2570,8 @@ $.fn.zato.ide.load_source_object = function(
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
-$.fn.zato.ide.get_cluster_name = function() {
-    return $("#cluster_name").val();
+$.fn.zato.ide.get_storage_key_scope = function() {
+    return $.fn.zato.ide.config.storage_key_scope;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
@@ -1377,7 +2609,7 @@ $.fn.zato.ide.set_root_directory_count = function(value) {
 /* ---------------------------------------------------------------------------------------------------------------------------- */
 
 $.fn.zato.ide.get_current_source_code_key = function() {
-    return $.fn.zato.ide.get_cluster_name() + "." + $.fn.zato.ide.get_current_fs_location();
+    return $.fn.zato.ide.get_storage_key_scope() + "." + $.fn.zato.ide.get_current_fs_location();
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
@@ -1610,6 +2842,10 @@ $.fn.zato.ide.on_object_select_changed_current_file = function(option_selected) 
     let callback_function = null;
 
     window.zato_editor.scrollToLine(line_number, should_center, should_animate, callback_function);
+
+    // Selecting a service within the current file does not reload it,
+    // yet the newly selected service has its own channel bindings.
+    $.fn.zato.ide.refresh_invoke_mode_select();
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------------- */
@@ -1818,10 +3054,66 @@ $.fn.zato.invoker.on_deploy_submitted = function() {
         "on_started_activate_blinking": ["#deploying-please-wait"],
         "on_ended_draw_attention": ["#result-header"],
         "get_request_url_func": $.fn.zato.invoker.get_sync_deploy_request_url,
+        "on_success_flash_func": $.fn.zato.ide.flash_deploy_success,
         "on_post_success_func": $.fn.zato.ide.on_post_success_func,
 
     }
     $.fn.zato.invoker.run_sync_deployer(options);
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// Deploys the current file first and runs the given function once the deploy succeeded -
+// this is what invoking a modified service goes through before the actual invocation.
+$.fn.zato.ide.run_sync_deployer = function(on_deployed_func) {
+
+    const options = {
+        "request_form_id": "#editor-form",
+        "on_started_activate_blinking": ["#deploying-please-wait"],
+        "on_ended_draw_attention": ["#result-header"],
+        "get_request_url_func": $.fn.zato.invoker.get_sync_deploy_request_url,
+        "on_success_flash_func": $.fn.zato.ide.flash_deploy_success,
+        "on_post_success_func": function() {
+            $.fn.zato.ide.on_post_success_func();
+            on_deployed_func();
+        },
+    }
+    $.fn.zato.invoker.run_sync_deployer(options);
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// A successful deploy reports through a short flash next to the Deploy button -
+// the result header and the response area stay untouched.
+$.fn.zato.ide.flash_deploy_success = function(options) {
+
+    // A fast deploy would replace the indicator with the flash near-instantly,
+    // so the swap waits until the indicator was on screen for a moment
+    setTimeout(function() {
+
+        // The deploying indicator stops blinking now that the deploy is done ..
+        let blinking = options["on_started_activate_blinking"];
+        blinking.each(function(element) {
+            $.fn.zato.toggle_css_class($(element), "invoker-blinking", "hidden");
+        });
+
+        // .. and the confirmation flashes with the same attention animation
+        // the result header uses, hiding again when the animation ends.
+        let flash = $("#deploy-result-flash");
+        flash.removeClass("hidden");
+        flash.addClass("invoker-draw-attention");
+
+        flash.one("animationend", function() {
+
+            // The text lingers for a moment after the animation,
+            // disappearing right at its end feels too abrupt
+            setTimeout(function() {
+                flash.addClass("hidden");
+                flash.removeClass("invoker-draw-attention");
+            }, $.fn.zato.invoker.config.flash_linger_ms);
+        });
+
+    }, $.fn.zato.invoker.config.indicator_min_ms);
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -2165,8 +3457,8 @@ $.fn.zato.ide.on_toggle_object_select = function() {
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
 $.fn.zato.ide.get_request_history_key = function() {
-    let cluster_name = $.fn.zato.ide.get_cluster_name();
-    let key = window.zato_local_storage_key.zato_request_history + "." + cluster_name;
+    let storage_key_scope = $.fn.zato.ide.get_storage_key_scope();
+    let key = window.zato_local_storage_key.zato_request_history + "." + storage_key_scope;
     return key;
 }
 
@@ -2222,8 +3514,8 @@ $.fn.zato.ide.update_request_history_buttons = function() {
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
 $.fn.zato.ide.get_full_history_key = function() {
-    let cluster_name = $.fn.zato.ide.get_cluster_name();
-    let key = window.zato_local_storage_key.zato_full_history + "." + cluster_name;
+    let storage_key_scope = $.fn.zato.ide.get_storage_key_scope();
+    let key = window.zato_local_storage_key.zato_full_history + "." + storage_key_scope;
     return key;
 }
 
@@ -2356,6 +3648,11 @@ $.fn.zato.ide.populate_history_overlay = function(history, is_search_result) {
         history = $.fn.zato.ide.get_full_history();
     }
 
+    // Item selection reads from what the overlay actually shows, which may be
+    // a filtered subset whose indexes do not map to the full history
+    $.fn.zato.ide.history_overlay_items = history;
+    $.fn.zato.ide.history_overlay_is_search_result = !!is_search_result;
+
     let callbacks = {
         on_select: function(index) {
             $.fn.zato.ide.on_history_item_selected(index);
@@ -2378,7 +3675,8 @@ $.fn.zato.ide.populate_history_overlay = function(history, is_search_result) {
 $.fn.zato.ide.on_history_item_selected = function(index) {
     console.debug("on_history_item_selected: index:", index);
 
-    let history = $.fn.zato.ide.get_request_history();
+    // The list the overlay was populated with is the one the index refers to
+    let history = $.fn.zato.ide.history_overlay_items;
     let item = history[index];
     let request_text = typeof item === 'string' ? item : item.text;
 
@@ -2386,11 +3684,25 @@ $.fn.zato.ide.on_history_item_selected = function(index) {
 
     $("#data-request").val(request_text);
 
-    window.zato_request_history_index = parseInt(index);
+    // Browsing continues from the chosen item, except that indexes
+    // of a filtered list do not map to the full history
+    if($.fn.zato.ide.history_overlay_is_search_result) {
+        window.zato_request_history_index = -1;
+    }
+    else {
+        window.zato_request_history_index = parseInt(index);
+    }
     console.debug("on_history_item_selected: set window.zato_request_history_index to:", window.zato_request_history_index);
 
     $.fn.zato.ide.close_history_overlay();
     $.fn.zato.ide.update_request_history_buttons();
+
+    // Choosing a request must never leave the invoke button disabled
+    // as long as there is a service to invoke
+    let service_name = $.fn.zato.ide.get_current_service_name();
+    if(service_name) {
+        $.fn.zato.ide.enable_invoke_button();
+    }
 
     $("#data-request").focus();
 

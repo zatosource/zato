@@ -1,8 +1,12 @@
 @import url("../shared/tabs.css");
+@import url("../shared/component-pill.css");
 
 :root {
+    /* The accent every detail page draws its own controls in */
+    --component-accent: var(--zato-seablue);
+    --component-accent-light: #e0f0ff;
+
     --detail-badge-bg: var(--zato-seablue-light1, #063c65);
-    --detail-link-color: #037ac7;
     --detail-header-row-2-margin-bottom: 1rem;
     --detail-header-row-2-border-bottom: none;
     --detail-header-row-2-padding-bottom: 0;
@@ -233,6 +237,17 @@ a {
     display: flex;
     align-items: baseline;
     gap: 16px;
+}
+
+.detail-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
 }
 
 .detail-inline-stats {
@@ -703,113 +718,8 @@ a {
     padding-top: 0;
 }
 
-.detail-search-group {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    align-items: center;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    background: #fff;
-    transition: border-color 0.15s;
-}
-
-.detail-search-group:focus-within,
-.detail-search-group:has(input:not(:placeholder-shown)) {
-    border-color: #012845;
-    background: #f0fafe;
-}
-
-.detail-search-icon {
-    display: grid;
-    place-items: center;
-    align-self: stretch;
-    box-sizing: border-box;
-    padding: 0 7px;
-    min-width: 32px;
-    flex-shrink: 0;
-    line-height: 0;
-    background: #eee;
-    border-radius: 3px 0 0 3px;
-}
-
-.detail-search-input-wrap {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-}
-
-input.detail-search-input,
-input.detail-search-input[type="text"] {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 5px 28px 5px 6px;
-    border: none;
-    background: transparent;
-    font-size: 12px;
-    font-family: inherit;
-    color: inherit;
-    outline: none;
-    box-shadow: none;
-    appearance: none;
-}
-
-input.detail-search-input:focus,
-input.detail-search-input[type="text"]:focus {
-    box-shadow: none;
-    outline: none;
-    border: none;
-    background: transparent;
-}
-
-input.detail-search-input::placeholder {
-    color: #999;
-}
-
-.detail-search-clear {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    cursor: pointer;
-    font-size: 18px;
-    line-height: 1;
-    display: none;
-}
-
-.detail-component-pill {
-    display: inline-block;
-    padding: 2px 10px;
-    border-radius: 3px;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    vertical-align: middle;
-    margin-right: 6px;
-    background: #e0f0ff;
-    color: #012845;
-}
-
-a.detail-component-pill,
-a.detail-component-pill:link,
-a.detail-component-pill:hover,
-a.detail-component-pill:focus,
-a.detail-component-pill:active,
-a.detail-component-pill:visited {
-    text-decoration: none !important;
-    background-image: none !important;
-}
-
-.detail-spinner {
-    width: 20px;
-    height: 20px;
-    vertical-align: middle;
-    margin-right: 6px;
-    animation: zato-spin 0.6s linear infinite;
-    filter: brightness(0) saturate(100%) invert(8%) sepia(91%) saturate(2593%)
-            hue-rotate(194deg) brightness(96%) contrast(99%);
-}
+/* The component pill lives in shared/component-pill.css, imported above,
+   and the spinner the kit's loading label has in dashboard-kit/kit.css */
 
 .detail-loading-row td {
     text-align: center;

@@ -84,10 +84,6 @@ input:focus,
 .qq-upload-button,
 select:focus,
 textarea:focus {
-  -moz-box-shadow: #888 0 0 7px 0;
-  -webkit-box-shadow: #888 0 0 7px 0;
-  -o-box-shadow: #888 0 0 7px 0;
-  box-shadow: #888 0 0 7px 0;
   z-index: 1;
 }
 

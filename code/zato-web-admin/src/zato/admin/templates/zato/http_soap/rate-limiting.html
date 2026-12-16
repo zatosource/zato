@@ -4,6 +4,9 @@
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/status-message.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/time-slots.css">
     <link rel="stylesheet" type="text/css" href="/static/css/rate-limiting.css">
 {% endblock %}
 
@@ -11,14 +14,19 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/sortable/Sortable.min.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/lucide/lucide.min.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/rate-limiting.js"></script>
 
     <script nonce="{{ CSP_NONCE }}">
     $(document).ready(function() {
-        $.fn.zato.rate_limiting.init('rate-limiting-container', 'edit', '{{ channel_id }}', '/zato/http-soap/rate-limiting');
+        $.fn.zato.rate_limiting.init('rate-limiting-container', 'edit', '{{ channel_id }}', '/zato/http-soap/rate-limiting', true);
         {% if rules_json and rules_json != '[]' %}
         $.fn.zato.rate_limiting.load_rules('rate-limiting-container', {{ rules_json|safe }});
         {% endif %}
+        $.fn.zato.rate_limiting.init_mode_toggle('rate-limiting-container');
     });
     </script>
 {% endblock %}
@@ -26,18 +34,9 @@
 {% block "content" %}
 
 <div id="markup">
-<h2 class="zato">Rate limiting | <a href="{% url 'http-soap' %}?cluster={{ cluster_id }}&connection=channel&transport=plain_http">REST channels</a> | <a href="{% url 'http-soap' %}?cluster={{ cluster_id }}&query={{ channel_name }}&connection=channel&transport=plain_http">{{ channel_name }}</a> | {{ channel_url_path }}</h2>
+<h2 class="zato">Rate limiting | <a href="{% url 'http-soap' %}?connection=channel&transport={{ transport }}">{% if transport == 'soap' %}SOAP channels{% else %}REST channels{% endif %}</a> | <a href="{% url 'http-soap' %}?query={{ channel_name }}&connection=channel&transport={{ transport }}">{{ channel_name }}</a> | {{ channel_url_path }}</h2>
 
-<div class="rate-limiting-container" id="rate-limiting-container">
-</div>
-
-<div class="rate-limiting-actions">
-    <span class="rate-limiting-button-add" onclick="$.fn.zato.rate_limiting.add_rule('rate-limiting-container')">+ Add row</span>
-    <span class="rate-limiting-save-group">
-        <span class="status-message" id="rate-limiting-status"></span>
-        <input type="submit" value="Save" onclick="$.fn.zato.rate_limiting.save('rate-limiting-container')" />
-    </span>
-</div>
+{% include "zato/rate-limiting-body.html" %}
 
 </div>
 

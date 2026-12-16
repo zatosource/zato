@@ -23,6 +23,10 @@ from http.client import OK
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+# Zato
+from zato.common.crypto.api import CryptoManager
+from zato.common.test.zato_database import use_process_database
+
 sys.path.insert(0, os.path.dirname(__file__))
 
 # PyPI
@@ -87,7 +91,7 @@ class _SessionState:
         if self.quickstart_directory:
             server_log_path = os.path.join(self.quickstart_directory, 'server1', 'logs', 'server.log')
             if os.path.exists(server_log_path):
-                shutil.copy(server_log_path, '/tmp/server-logs-graphql-live.txt')
+                _ = shutil.copy(server_log_path, '/tmp/server-logs-graphql-live.txt')
 
         self.kill_server()
 
@@ -183,7 +187,7 @@ def _start_server(server_directory:'str', server_port:'int', broker_port:'int') 
 
     def _stream_output() -> 'None':
         stdout = _state.server_process.stdout # type: ignore[union-attr]
-        readline = stdout.readline # pyright: ignore[reportOptionalMemberAccess]
+        readline = stdout.readline # ty: ignore[missing-union-attribute]
         for line in iter(readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time
@@ -205,6 +209,9 @@ def _start_server(server_directory:'str', server_port:'int', broker_port:'int') 
 def zato_server() -> 'any_':
     """ Session-scoped fixture that spins up a GraphQL test server and a Zato server with GraphQL outgoing connections.
     """
+    # The environment has a PostgreSQL database of its own, which every process of the session uses
+    _ = use_process_database()
+
     from _graphql_server import start_graphql_server
 
     # Kill any leftover Zato servers ..
@@ -214,9 +221,9 @@ def zato_server() -> 'any_':
     start_time = time.monotonic()
 
     # Generate credentials ..
-    basic_auth_password = 'test.ba.' + os.urandom(8).hex()
-    apikey_value        = 'test.ak.' + os.urandom(8).hex()
-    invoke_password     = 'test.invoke.' + os.urandom(8).hex()
+    basic_auth_password = 'test.ba.' + CryptoManager.generate_hex_string()
+    apikey_value        = 'test.ak.' + CryptoManager.generate_hex_string()
+    invoke_password     = 'test.invoke.' + CryptoManager.generate_hex_string()
 
     # Start the GraphQL test server (no auth for now - we set it per-test via handler class attrs) ..
     graphql_port = _find_free_port()
@@ -242,7 +249,6 @@ def zato_server() -> 'any_':
         _zato_bin, 'quickstart', 'create', _state.quickstart_directory,
         '--force',
         '--password', invoke_password,
-        '--servers', '1',
         '--server-api-client-for-scheduler-password', invoke_password,
         '--no-scheduler',
     ]
@@ -282,7 +288,7 @@ def zato_server() -> 'any_':
 
     # Hot-deploy the test services ..
     pickup_directory = os.path.join(server_directory, 'pickup', 'incoming', 'services')
-    shutil.copy2(_services_path, os.path.join(pickup_directory, 'graphql_test_services.py'))
+    _ = shutil.copy2(_services_path, os.path.join(pickup_directory, 'graphql_test_services.py'))
 
     # Patch server.conf so CLI commands use the dynamic port ..
     server_conf_path = os.path.join(server_directory, 'config', 'repo', 'server.conf')

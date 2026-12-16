@@ -22,19 +22,18 @@ _search_attrs = 'num_pages', 'cur_page', 'prev_page', 'next_page', 'has_prev_pag
 # ################################################################################################################################
 
 class SearchResults:
-    def __init__(self, q, result, columns, total):
-        # type: (object, object, object, int) -> None
+    def __init__(self, q:'object', result:'object', columns:'object', total:'int') -> 'None':
         self.q = q
         self.result = result
         self.total = total
-        self.columns = columns # type: list
+        self.columns: 'list' = columns
         self.num_pages = 0
         self.cur_page = 0
         self.prev_page = 0
         self.next_page = 0
         self.has_prev_page = False
         self.has_next_page = False
-        self.page_size = None # type: int
+        self.page_size: 'int' = None
 
 # ################################################################################################################################
 
@@ -70,13 +69,13 @@ class SearchResults:
 
     @staticmethod
     def from_list(
-        data_list, # type: list
-        cur_page,  # type: int
-        page_size, # type: int
-        needs_sort=False,   # type: bool
-        post_process_func=None, # type: Callable
-        sort_key=None,     # type: object
-        needs_reverse=True # type: bool
+        data_list:'list',
+        cur_page:'int',
+        page_size:'int',
+        needs_sort:'bool' = False,
+        post_process_func:'Callable' = None,
+        sort_key:'object' = None,
+        needs_reverse:'bool' = True
         ):
 
         cur_page = cur_page - 1 if cur_page else 0 # We index lists from 0

@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict
+    from zato.common.typing_ import any_, anydict, anydictnone, floatnone, strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -39,14 +39,15 @@ class AdminClient:
     """ Invokes Zato admin services via the REST API.
     """
 
-    def __init__(self, base_url:'str', password:'str') -> 'None':
+    def __init__(self, base_url:'str', password:'str', timeout:'floatnone'=None) -> 'None':
         self.base_url = base_url
+        self.timeout = timeout
         credentials = f'admin.invoke:{password}'
         self._auth = b64encode(credentials.encode()).decode()
 
 # ################################################################################################################################
 
-    def _invoke(self, service_name:'str', payload:'anydict'=None) -> 'tuple':
+    def _invoke(self, service_name:'str', payload:'anydictnone'=None) -> 'tuple':
         """ Invokes a service and returns both the parsed body and response headers.
         """
         url = f'{self.base_url}/zato/api/invoke/{service_name}'
@@ -57,7 +58,7 @@ class AdminClient:
         request.add_header('Content-Type', 'application/json')
 
         try:
-            with urlopen(request) as response:
+            with urlopen(request, timeout=self.timeout) as response:
                 data = response.read()
                 headers = dict(response.headers)
         except HTTPError as error:
@@ -73,7 +74,7 @@ class AdminClient:
 
 # ################################################################################################################################
 
-    def invoke(self, service_name:'str', payload:'anydict'=None) -> 'anydict':
+    def invoke(self, service_name:'str', payload:'anydictnone'=None) -> 'anydict':
         """ Invokes a Zato service and returns the response.
         """
         out, _ = self._invoke(service_name, payload)
@@ -131,8 +132,9 @@ class PublishClient:
     """ Publishes messages to a Zato pub/sub topic via REST.
     """
 
-    def __init__(self, base_url:'str', username:'str', password:'str') -> 'None':
+    def __init__(self, base_url:'str', username:'str', password:'str', timeout:'floatnone'=None) -> 'None':
         self.base_url = base_url
+        self.timeout = timeout
         credentials = f'{username}:{password}'
         credentials_bytes = credentials.encode()
         encoded = b64encode(credentials_bytes)
@@ -150,6 +152,7 @@ class PublishClient:
         in_reply_to:'str'='',
         ext_client_id:'str'='',
         pub_time:'str'='',
+        msg_id:'str'='',
         ) -> 'anydict':
         """ Publishes a message to the given topic and returns the response dict.
         """
@@ -177,6 +180,9 @@ class PublishClient:
         if pub_time:
             payload['pub_time'] = pub_time
 
+        if msg_id:
+            payload['msg_id'] = msg_id
+
         serialized = json.dumps(payload)
         body = serialized.encode()
 
@@ -184,10 +190,10 @@ class PublishClient:
         request.add_header('Authorization', f'Basic {self._auth}')
         request.add_header('Content-Type', 'application/json')
 
-        logger.info('Publishing to %s: %s', topic_name, payload)
+        logger.debug('Publishing to %s: %s', topic_name, payload)
 
         try:
-            with urlopen(request) as response:
+            with urlopen(request, timeout=self.timeout) as response:
                 raw = response.read()
         except HTTPError as error:
             raw = error.read()
@@ -195,7 +201,7 @@ class PublishClient:
             raise Exception(f'Publish to {topic_name} returned HTTP {error.code}: {error_text}')
 
         out = json.loads(raw)
-        logger.info('Publish response from %s: %s', topic_name, out)
+        logger.debug('Publish response from %s: %s', topic_name, out)
         return out
 
 # ################################################################################################################################
@@ -223,10 +229,10 @@ class PublishClient:
             auth = encoded.decode()
             request.add_header('Authorization', f'Basic {auth}')
 
-        logger.info('Publishing to %s (username=%s)', topic_name, username)
+        logger.debug('Publishing to %s (username=%s)', topic_name, username)
 
         try:
-            with urlopen(request) as response:
+            with urlopen(request, timeout=self.timeout) as response:
                 raw = response.read()
                 status_code = response.status
         except HTTPError as error:
@@ -238,7 +244,7 @@ class PublishClient:
         else:
             response_body = {}
 
-        logger.info('Publish result: status=%d, body=%s', status_code, response_body)
+        logger.debug('Publish result: status=%d, body=%s', status_code, response_body)
 
         out = PublishResult(status_code=status_code, body=response_body)
         return out
@@ -250,8 +256,9 @@ class PullClient:
     """ Pulls messages from Zato pub/sub via REST.
     """
 
-    def __init__(self, base_url:'str', username:'str', password:'str') -> 'None':
+    def __init__(self, base_url:'str', username:'str', password:'str', timeout:'floatnone'=None) -> 'None':
         self.base_url = base_url
+        self.timeout = timeout
         credentials = f'{username}:{password}'
         credentials_bytes = credentials.encode()
         encoded = b64encode(credentials_bytes)
@@ -259,18 +266,10 @@ class PullClient:
 
 # ################################################################################################################################
 
-    def pull(self, max_messages:'int'=0, max_len:'int'=0) -> 'anydict':
-        """ Pulls messages and returns the response dict.
+    def _post(self, path:'str', payload:'anydict | strlist') -> 'anydict':
+        """ Sends one authenticated request to a pub/sub endpoint and returns the response dict.
         """
-        url = f'{self.base_url}/pubsub/messages/get'
-
-        payload:'anydict' = {}
-
-        if max_messages:
-            payload['max_messages'] = max_messages
-
-        if max_len:
-            payload['max_len'] = max_len
+        url = f'{self.base_url}{path}'
 
         serialized = json.dumps(payload)
         body = serialized.encode()
@@ -279,18 +278,54 @@ class PullClient:
         request.add_header('Authorization', f'Basic {self._auth}')
         request.add_header('Content-Type', 'application/json')
 
-        logger.info('Pulling messages: %s', payload)
-
         try:
-            with urlopen(request) as response:
+            with urlopen(request, timeout=self.timeout) as response:
                 raw = response.read()
         except HTTPError as error:
             raw = error.read()
             error_text = raw.decode('utf-8', errors='replace')
-            raise Exception(f'Pull returned HTTP {error.code}: {error_text}')
+            raise Exception(f'{path} returned HTTP {error.code}: {error_text}')
 
         out = json.loads(raw)
-        logger.info('Pull response: %s', out)
+        return out
+
+# ################################################################################################################################
+
+    def pull(self, max_messages:'int'=0, max_len:'int'=0, needs_ack:'bool'=True) -> 'anydict':
+        """ Pulls messages and returns the response dict. With needs_ack, the messages are acknowledged
+        as soon as they are received, otherwise the caller acknowledges them through ack.
+        """
+        payload:'anydict' = {}
+
+        if max_messages:
+            payload['max_messages'] = max_messages
+
+        if max_len:
+            payload['max_len'] = max_len
+
+        logger.debug('Pulling messages: %s', payload)
+
+        out = self._post('/pubsub/messages/get', payload)
+        logger.debug('Pull response: %s', out)
+
+        if needs_ack:
+            msg_ids:'strlist' = []
+
+            for message in out['messages']:
+                msg_ids.append(message['meta']['msg_id'])
+
+            if msg_ids:
+                _ = self.ack(msg_ids)
+
+        return out
+
+# ################################################################################################################################
+
+    def ack(self, msg_ids:'strlist') -> 'anydict':
+        """ Acknowledges pulled messages and returns the response dict.
+        """
+        out = self._post('/pubsub/messages/ack', msg_ids)
+        logger.debug('Ack response: %s', out)
         return out
 
 # ################################################################################################################################

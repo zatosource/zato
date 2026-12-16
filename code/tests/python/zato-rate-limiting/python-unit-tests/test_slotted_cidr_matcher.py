@@ -64,7 +64,7 @@ class SlottedCIDRMatcherResolveTestCase(TestCase):
         match = matcher.resolve('10.1.2.3')
 
         self.assertIsNotNone(match)
-        self.assertEqual(match.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(match.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -89,7 +89,7 @@ class SlottedCIDRMatcherResolveTestCase(TestCase):
         match = matcher.resolve('10.1.2.3')
 
         self.assertIsNotNone(match)
-        self.assertEqual(match.key, '10.0.0.0/8') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(match.key, '10.0.0.0/8') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 
@@ -102,7 +102,7 @@ class SlottedCIDRMatcherResolveTestCase(TestCase):
         match = matcher.resolve('192.168.1.1')
 
         self.assertIsNotNone(match)
-        self.assertEqual(match.key, '192.168.0.0/16') # pyright: ignore[reportOptionalMemberAccess]
+        self.assertEqual(match.key, '192.168.0.0/16') # ty: ignore[missing-union-attribute]
 
 # ################################################################################################################################
 

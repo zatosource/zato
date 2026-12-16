@@ -79,10 +79,7 @@
                 <div class="config-panel">
                     <div class="config-item">
                         <div class="config-label">{{ page_config.auto_update_label }}</div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="auto-restart">
-                            <span class="toggle-slider"></span>
-                        </label>
+                        <input type="checkbox" id="auto-restart">
                     </div>
                     <div class="config-item hidden" id="schedule-frequency">
                         <div class="config-label">{{ page_config.frequency_label }}</div>
@@ -165,7 +162,7 @@
                                     {% include "zato/updates/_audit_log_entry.html" %}
                                 {% endfor %}
                             {% else %}
-                                <div class="audit-log-empty">No logs yet</div>
+                                <div class="audit-log-empty">No results</div>
                             {% endif %}
                         </div>
                         <div class="links-row"{% if not audit_log %} style="display: none;"{% endif %}>

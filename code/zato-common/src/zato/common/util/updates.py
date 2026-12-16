@@ -13,8 +13,8 @@ import subprocess
 import tempfile
 import time
 from datetime import datetime, timezone
-from logging import getLogger, Formatter, DEBUG
-from logging.handlers import RotatingFileHandler
+from importlib import import_module
+from logging import getLogger
 from traceback import format_exc
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -26,6 +26,7 @@ import humanize
 from zato.common.defaults import default_env_base_dir
 from zato.common.json_internal import dumps, loads
 from zato.common.util.tcp import wait_until_port_free
+from zato.common.util.update_log import setup_update_file_logger
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,37 +39,8 @@ if 0:
 
 logger = getLogger(__name__)
 
-# ################################################################################################################################
-# ################################################################################################################################
-
-def setup_update_file_logger(base_dir:'strnone'=None, component_name:'str'='unknown') -> 'None':
-    """ Sets up file handler for update.log at DEBUG level with rotation.
-    Can be called from both Updater and CLI commands.
-    """
-    try:
-        if not base_dir:
-            base_dir = default_env_base_dir
-
-        update_log_path = os.path.join(base_dir, 'server1', 'logs', 'update.log')
-        os.makedirs(os.path.dirname(update_log_path), exist_ok=True)
-
-        file_handler = RotatingFileHandler(
-            update_log_path,
-            maxBytes=10 * 1024 * 1024,
-            backupCount=100
-        )
-        file_handler.setLevel(DEBUG)
-
-        formatter = Formatter('%(asctime)s - %(levelname)s - %(process)d:%(threadName)s - %(name)s:%(lineno)d - %(message)s')
-        formatter.converter = time.localtime
-        file_handler.setFormatter(formatter)
-
-        logger.addHandler(file_handler)
-        logger.setLevel(DEBUG)
-
-        logger.debug('setup_update_file_logger: update.log configured for component [{}] at {}'.format(component_name, update_log_path))
-    except Exception:
-        logger.error('setup_update_file_logger: failed to setup update logger for component [{}]: {}'.format(component_name, format_exc()))
+# The module of the on-premise gateway, which imports requests, needed only when the gateway is updated
+_on_prem_gateway_module = 'zato.common.util.on_prem_gateway'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -282,7 +254,7 @@ class Updater:
             entries = r.lrange(self.config.audit_log_key, 0, count - 1)
 
             out = []
-            for idx, entry_json in enumerate(entries, 1): # type: ignore
+            for idx, entry_json in enumerate(entries, 1):
                 entry = loads(entry_json)
                 end_time = datetime.fromisoformat(entry['end_time'])
 
@@ -520,6 +492,8 @@ class Updater:
             result['version_to'] = version_to
             result['schedule'] = schedule
 
+            self.update_on_prem_gateway()
+
             changed_files = self.get_changed_files()
 
             logger.info('download_and_install: storing changed files for component restart checks')
@@ -549,6 +523,25 @@ class Updater:
 
 # ################################################################################################################################
 
+    def update_on_prem_gateway(self) -> 'None':
+        """ Installs the latest on-prem gateway release and restarts the hub if the binary changed.
+        """
+        on_prem_gateway = import_module(_on_prem_gateway_module)
+
+        if not on_prem_gateway.is_installed():
+            logger.info('update_on_prem_gateway: the on-prem gateway is not installed in this environment')
+            return
+
+        # The release is downloaded from GitHub, and a failure there must not undo an update of Zato that succeeded already.
+        try:
+            if on_prem_gateway.update_binary():
+                log_dir = os.path.join(self.config.base_dir, 'server1', 'logs')
+                on_prem_gateway.restart_hub(log_dir)
+        except Exception:
+            logger.error('update_on_prem_gateway: exception: {}'.format(format_exc()))
+
+# ################################################################################################################################
+
     def _get_current_branch(self) -> 'str':
         """ Returns the current git branch name.
         """
@@ -568,7 +561,7 @@ class Updater:
             logger.error('_get_current_branch: exception: {}'.format(format_exc()))
         return self.config.github_branch
 
-    def check_latest_version(self) -> 'dict':
+    def check_latest_version(self, allow_git_clone:'bool'=True) -> 'dict':
         """ Checks the latest version from GitHub.
         """
         commit_sha = None
@@ -589,6 +582,17 @@ class Updater:
             commit_date = data['commit']['committer']['date']
 
         except HTTPError as e:
+
+            # The git clone path takes 10+ seconds and blocks the calling worker for that long,
+            # so callers that run on each page load (e.g. the dashboard updates badge) disable it
+            # and simply report that the check did not succeed.
+            if not allow_git_clone:
+                logger.info(f'check_latest_version: GitHub API error: {e}, git clone not allowed here')
+                return {
+                    'success': False,
+                    'error': 'Failed to check latest version'
+                }
+
             logger.warning(f'check_latest_version: GitHub API error: {e}, using git clone')
 
             temp_dir = tempfile.mkdtemp()
@@ -604,7 +608,7 @@ class Updater:
                 if result.returncode != 0:
                     raise Exception(f'Git clone failed: {result.stderr}')
 
-                logger.info(f'check_latest_version: git clone succeeded')
+                logger.info('check_latest_version: git clone succeeded')
 
                 if result.stdout:
                     logger.info(f'check_latest_version: git clone stdout: {result.stdout}')
@@ -696,7 +700,7 @@ class Updater:
 
             if schedule_json:
                 logger.info('load_schedule: found schedule in Redis')
-                schedule_data = loads(schedule_json) # type: ignore
+                schedule_data = loads(schedule_json)
                 return {
                     'success': True,
                     'schedule': schedule_data
@@ -773,7 +777,7 @@ class Updater:
             r = self.get_redis_connection()
             last_run = r.get('zato:autoupdate:last_run')
             if last_run:
-                return datetime.fromisoformat(last_run) # type: ignore
+                return datetime.fromisoformat(last_run)
             return None
         except Exception:
             logger.error('_get_last_update_time: exception: {}'.format(format_exc()))
@@ -1076,7 +1080,7 @@ class Updater:
                 timeout=5
             )
 
-            process_name = 'zato.web-admin' if component_name == 'dashboard' else 'zato.{}'.format(component_name)
+            process_name = 'zato.admin.run' if component_name == 'dashboard' else 'zato.{}'.format(component_name)
 
             current_pid = os.getpid()
             logger.info('kill_orphaned_processes: current process pid is {}'.format(current_pid))
@@ -1576,7 +1580,7 @@ class Updater:
         changed_files = changed_files or []
 
         component_dirs = {
-            'scheduler': 'code/zato-rust/zato_scheduler_core/',
+            'scheduler': 'code/support-linux/zato-rust/bin/_zato_scheduler',
             'server': 'code/zato-server/',
             'dashboard': 'code/zato-web-admin/'
         }

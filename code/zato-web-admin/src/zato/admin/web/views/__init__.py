@@ -12,14 +12,19 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 from base64 import b64encode
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from itertools import chain
+from time import perf_counter
 from traceback import format_exc
+from typing import ParamSpec, TypeVar
+from urllib.parse import quote
 
 # bunch
 from zato.common.ext.bunch import Bunch
 
 # Django
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseServerError
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseServerError, JsonResponse
+from django.utils.html import escape
 
 # pytz
 from pytz import UTC
@@ -27,7 +32,8 @@ from pytz import UTC
 # Zato
 from zato.admin.web import from_utc_to_user
 from zato.admin.web.util import get_template_response
-from zato.common.api import CONNECTION, SEC_DEF_TYPE_NAME, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, SEC_DEF_TYPE, Sec_Def_Type_Name, URL_TYPE, ZATO_NONE
+from zato.common.content_type import format_content, get_content_type
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
 from zato.common.util.api import validate_python_syntax
@@ -44,8 +50,14 @@ slugify = slugify
 # ################################################################################################################################
 
 if 0:
+    from typing import Callable
     from zato.client import _APIResponse
-    from zato.common.typing_ import any_, anylist
+    from zato.common.typing_ import any_, anydict, anylist, strlistnone
+
+    # Add dummy assignments to satisfy type checkers
+    anydict = anydict
+    Callable = Callable
+    strlistnone = strlistnone
 
 # ################################################################################################################################
 
@@ -57,12 +69,15 @@ SKIP_VALUE = 'zato.skip.value'
 
 _boolean_prefixes = ('by_', 'has_', 'is_', 'may_', 'needs_', 'should_')
 
+_view_params = ParamSpec('_view_params')
+_view_result = TypeVar('_view_result')
+
 # ################################################################################################################################
 
-def invoke_list_service(client, cluster, service, extra=None):
+def invoke_list_service(client, service, extra=None):
 
     out = {}
-    request = {'cluster_id':cluster.id}
+    request = {}
     request.update(extra or {})
     for item in client.invoke(service, request):
         out[item.id] = item.name
@@ -76,7 +91,6 @@ def get_outconn_rest_list(req, name_to_id=False):
     """
     out = {}
     response = req.zato.client.invoke('zato.http-soap.get-list', {
-        'cluster_id': req.zato.cluster_id,
         'connection': CONNECTION.OUTGOING,
         'transport': URL_TYPE.PLAIN_HTTP,
     })
@@ -115,15 +129,17 @@ def get_js_dt_format(user_profile):
 
 # ################################################################################################################################
 
-def method_allowed(*methods_allowed):
+def method_allowed(
+    *methods_allowed:'str',
+    ) -> 'Callable[[Callable[_view_params, _view_result]], Callable[_view_params, _view_result]]':
     """ Accepts a list (possibly one-element long) of HTTP methods allowed
     for a given view. An exception will be raised if a request has been made
     with a method outside of those allowed, otherwise the view executes
     unchanged.
     """
-    def inner_method_allowed(view):
-        def inner_view(*args, **kwargs):
-            req = args[1] if len(args) > 1 else args[0]
+    def inner_method_allowed(view:'Callable[_view_params, _view_result]') -> 'Callable[_view_params, _view_result]':
+        def inner_view(*args:'_view_params.args', **kwargs:'_view_params.kwargs') -> '_view_result':
+            req:'any_' = args[1] if len(args) > 1 else args[0]
             if req.method not in methods_allowed:
                 msg = 'Method `{}` is not allowed here `{}`, methods allowed:`{}`'.format(
                     req.method, view, methods_allowed)
@@ -193,18 +209,17 @@ def get_security_groups_from_checkbox_list(params, prefix, field_name_prefix='ht
 
 # ################################################################################################################################
 
-def build_sec_def_link(cluster_id, sec_type, sec_name):
+def build_sec_def_link(sec_type, sec_name):
 
-    sec_type_name = SEC_DEF_TYPE_NAME[sec_type]
+    sec_type_name = Sec_Def_Type_Name[sec_type]
     sec_type = sec_type.replace('_', '-')
     url_path = django_url_reverse('security-{}'.format(sec_type))
 
     link = """
     {sec_type_name}
     <br/>
-    <a href="{url_path}?cluster={cluster_id}&amp;query={sec_name}">{sec_name}</a>
+    <a href="{url_path}?query={sec_name}">{sec_name}</a>
     """.format(**{
-           'cluster_id': cluster_id,
            'sec_type_name': sec_type_name,
            'sec_name': sec_name,
            'url_path': url_path,
@@ -214,7 +229,7 @@ def build_sec_def_link(cluster_id, sec_type, sec_name):
 
 # ################################################################################################################################
 
-def build_sec_def_link_by_input(req, cluster_id, input_data):
+def build_sec_def_link_by_input(req, input_data):
     # type: (dict) -> str
 
     security_id = input_data.get('security_id')
@@ -223,7 +238,7 @@ def build_sec_def_link_by_input(req, cluster_id, input_data):
         security_id = extract_security_id(input_data)
         sec_response = id_only_service(req, 'zato.security.get-by-id', security_id).data
 
-        return build_sec_def_link(cluster_id, sec_response.sec_type, sec_response.name)
+        return build_sec_def_link(sec_response.sec_type, sec_response.name)
 
 # ################################################################################################################################
 
@@ -233,19 +248,16 @@ class BaseView:
     form_prefix = ''
 
     def __init__(self):
-        self.req = None # type: any_
-        self.cluster_id = None
+        self.req: 'any_' = None
         self.ctx = {}
 
     def __call__(self, req, *args, **kwargs):
         self.req = req
         for k, v in kwargs.items():
             self.req.zato.args[k] = v
-        self.cluster_id = None
-        self.fetch_cluster_id()
 
     def build_sec_def_link_by_input(self, input_data):
-        return build_sec_def_link_by_input(self.req, self.cluster_id, input_data)
+        return build_sec_def_link_by_input(self.req, input_data)
 
     def on_before_append_item(self, item):
         return item
@@ -265,29 +277,20 @@ class BaseView:
     def get_service_name(self, *_args, **_kwargs):
         raise NotImplementedError('May be implemented by subclasses')
 
-    def fetch_cluster_id(self):
-        # Doesn't look overtly smart right now but more code will follow to sanction
-        # the existence of this function
-        cluster_id = self.req.zato.cluster_id
-
-        if cluster_id:
-            self.cluster_id = int(cluster_id)
-
     def populate_initial_input_dict(self, initial_input_dict):
         """ May be overridden by subclasses if needed.
         """
 
-    def get_sec_def_list(self, sec_type):
+    def get_sec_def_list(self, security_type_list):
         if self.req.zato.get('client'):
-            return SecurityList.from_service(self.req.zato.client, self.req.zato.cluster.id, sec_type)
+            return SecurityList.from_service(self.req.zato.client, security_type_list)
         else:
             return []
 
     def set_input(self, req=None, default_attrs=('cur_page', 'query')):
         req = req or self.req
-        logger.info('set_input: paginate=%s, cluster_id=%s', getattr(self, 'paginate', False), self.cluster_id)
+        logger.info('set_input: paginate=%s', getattr(self, 'paginate', False))
         self.input.update({
-            'cluster_id':self.cluster_id,
             'paginate': getattr(self, 'paginate', False),
         })
         initial_input_dict = {}
@@ -295,33 +298,32 @@ class BaseView:
         self.input.update(initial_input_dict)
 
         for name in chain(self.input_required, self.input_optional, default_attrs):
-            if name != 'cluster_id':
 
-                value = req.GET.getlist(name)
+            value = req.GET.getlist(name)
+            if value:
+                value = value if len(value) > 1 else value[0]
+
+            if not value:
+                value = req.POST.getlist(self.form_prefix + name)
                 if value:
                     value = value if len(value) > 1 else value[0]
 
+            if not value:
+                value = req.zato.args.get(self.form_prefix + name)
+
+            is_boolean = name.startswith(_boolean_prefixes)
+
+            if is_boolean:
                 if not value:
-                    value = req.POST.getlist(self.form_prefix + name)
-                    if value:
-                        value = value if len(value) > 1 else value[0]
+                    value = False
+                elif isinstance(value, str):
+                    value = True
 
-                if not value:
-                    value = req.zato.args.get(self.form_prefix + name)
+            if name == 'is_active':
+                logger.info('set_input is_active trace -> value=%r, type=%s, form_prefix=%r',
+                    value, type(value).__name__, self.form_prefix)
 
-                is_boolean = name.startswith(_boolean_prefixes)
-
-                if is_boolean:
-                    if not value:
-                        value = False
-                    elif isinstance(value, str):
-                        value = True
-
-                if name == 'is_active':
-                    logger.info('set_input is_active trace -> value=%r, type=%s, form_prefix=%r',
-                        value, type(value).__name__, self.form_prefix)
-
-                self.input[name] = value
+            self.input[name] = value
 
         self.on_after_set_input()
 
@@ -345,20 +347,13 @@ class Index(BaseView):
         self.item = None
 
     def can_invoke_admin_service(self):
-        """ Returns a boolean flag indicating that we know what service to invoke, what cluster it is on
-        and that all the required parameters were given in GET request. cluster_id doesn't have to be in GET,
-        'cluster' will suffice.
+        """ Returns a boolean flag indicating that we know what service to invoke
+        and that all the required parameters were given in GET request.
         """
         input_elems = list(self.req.GET.keys()) + list(self.req.zato.args.keys())
 
-        if not self.cluster_id:
-            logger.info('Value missing; self.cluster_id `%s`', self.cluster_id)
-            return False
-
         for elem in self.input_required:
-            if elem == 'cluster_id':
-                continue
-            if not elem in input_elems:
+            if elem not in input_elems:
                 logger.info('Elem `%s` not in input_elems `%s`', elem, input_elems)
                 return False
             value = self.req.GET.get(elem)
@@ -387,19 +382,18 @@ class Index(BaseView):
         return True
 
     def invoke_admin_service(self) -> '_APIResponse':
-        if self.req.zato.get('cluster'):
-            service_name = self.service_name if self.service_name else self.get_service_name(self.req)
-            request = self.get_initial_input()
+        service_name = self.service_name if self.service_name else self.get_service_name(self.req)
+        request = self.get_initial_input()
 
-            if self.update_request_with_self_input:
-                request.update(self.input)
-            else:
-                logger.info('Not updating request with self.input')
+        if self.update_request_with_self_input:
+            request.update(self.input)
+        else:
+            logger.info('Not updating request with self.input')
 
-            if self.wrapper_type:
-                request['wrapper_type'] = self.wrapper_type
+        if self.wrapper_type:
+            request['wrapper_type'] = self.wrapper_type
 
-            return self.req.zato.client.invoke(service_name, request)
+        return self.req.zato.client.invoke(service_name, request)
 
     def should_include(self, item) -> 'bool':
         return True
@@ -488,7 +482,7 @@ class Index(BaseView):
             self.item = None
             self.set_input()
 
-            return_data = {'cluster_id':self.cluster_id}
+            return_data = {}
             response = None
 
             if self.can_invoke_admin_service():
@@ -521,7 +515,6 @@ class Index(BaseView):
             return_data['items'] = self.items
             return_data['item'] = self.item
             return_data['input'] = self.input
-            return_data['zato_clusters'] = req.zato.clusters
             return_data['search_form'] = req.zato.search_form
             return_data['meta'] = response.meta if response else {}
             return_data['paginate'] = getattr(self, 'paginate', False)
@@ -564,24 +557,18 @@ class CreateEdit(BaseView):
         self.input_dict.clear()
 
         try:
-            logger.info('CreateEdit step 1: calling super().__call__')
             super(CreateEdit, self).__call__(req, *args, **kwargs)
 
-            logger.info('CreateEdit step 2: set_input')
             self.set_input()
-
-            logger.info('CreateEdit step 3: populate_initial_input_dict')
             self.populate_initial_input_dict(initial_input_dict)
 
-            input_dict = {'cluster_id': self.cluster_id}
+            input_dict = {}
             post_id = self.req.POST.get('id')
 
             if post_id:
                 input_dict['id'] = post_id
 
             input_dict.update(initial_input_dict)
-
-            logger.info('CreateEdit step 4: building input_dict from I/O, initial_input_dict=%s', initial_input_dict)
 
             for name in chain(self.input_required, self.input_optional):
                 if name not in input_dict and name not in self.input_dict:
@@ -593,19 +580,7 @@ class CreateEdit(BaseView):
             self.input_dict.update(input_dict)
             self.pre_process_input_dict(self.input_dict)
 
-            logger.info('CreateEdit step 5: input_dict=%s', self.input_dict)
-            logger.info('CreateEdit step 5: input_required=%s', self.input_required)
-            logger.info('CreateEdit step 5: input_optional=%s', self.input_optional)
-            logger.info('CreateEdit step 5: self.input=%s', self.input)
-            logger.info('CreateEdit step 5: POST=%s', dict(self.req.POST))
-            logger.info('CreateEdit step 5 is_active trace -> input_dict=%r (type=%s), self.input=%r (type=%s)',
-                self.input_dict.get('is_active'), type(self.input_dict.get('is_active')).__name__,
-                self.input.get('is_active'), type(self.input.get('is_active')).__name__)
-
-            logger.info('CreateEdit step 6: invoking service_name=%s', self.service_name)
             response = self.req.zato.client.invoke(self.service_name, self.input_dict)
-
-            logger.info('CreateEdit step 7: response.ok=%s, response.data=%s', response.ok, response.data)
 
             if response.ok:
                 return_data = {
@@ -617,8 +592,6 @@ class CreateEdit(BaseView):
                 io_output = tuple(chain(self.output_optional, self.output_required))
                 output_names = io_output if io_output else response.data.keys()
 
-                logger.info('CreateEdit step 8: output_names=%s', output_names)
-
                 for name in output_names:
                     if name not in initial_return_data:
                         value = getattr(response.data, name, None)
@@ -629,16 +602,14 @@ class CreateEdit(BaseView):
 
                 self.post_process_return_data(return_data)
 
-                logger.info('CreateEdit step 9: return_data=%s', return_data)
-
                 return HttpResponse(dumps(return_data), content_type='application/javascript')
             else:
-                msg = 'response:`{}`, details.response.details:`{}`'.format(response, response.details)
-                logger.error('CreateEdit step 7-ERR: %s', msg)
-                raise ZatoException(msg=msg)
+                # The log keeps the full context while the popup shows the server's message alone.
+                logger.error('CreateEdit response:`%s`, details:`%s`', response, response.details)
+                raise ZatoException(msg=response.details)
 
         except Exception as e:
-            logger.error('CreateEdit EXCEPTION: type=%s, e=%s, traceback=%s', type(e).__name__, e, format_exc())
+            logger.error('CreateEdit exception: type=%s, e=%s, traceback=%s', type(e).__name__, e, format_exc())
             msg = str(e) or format_exc()
             return HttpResponseServerError(msg)
 
@@ -679,7 +650,8 @@ class BaseCallView(BaseView):
             super(BaseCallView, self).__call__(req, *args, **kwargs)
             input_dict = self.get_input_dict()
             input_dict.update(initial_input_dict)
-            response = req.zato.client.invoke(self.service_name or self.get_service_name(), input_dict)
+            service_name = self.service_name or self.get_service_name()
+            response = req.zato.client.invoke(service_name, input_dict)
             http_response = self.build_http_response(response)
             return http_response
         except Exception:
@@ -697,39 +669,63 @@ class Delete(BaseCallView):
     def get_input_dict(self):
         return {
             self.id_elem: self.req.zato.id,
-            'cluster_id': self.cluster_id
         }
 
 # ################################################################################################################################
 
 class SecurityList:
-    def __init__(self, needs_def_type_name_label=True):
-        self.needs_def_type_name_label = needs_def_type_name_label
-        self.def_items = []
+    """ A list of security definitions to populate a select field with.
+    """
 
-    def __iter__(self):
-        return iter(self.def_items)
+    def __init__(self, needs_definition_type_name_label:'bool'=True) -> 'None':
+        self.needs_definition_type_name_label = needs_definition_type_name_label
+        self.definition_items:'anylist' = []
 
-    def append(self, def_item):
-        value = '{}/{}'.format(def_item.sec_type, def_item.id)
-        if self.needs_def_type_name_label:
-            label = '{}/{}'.format(SEC_DEF_TYPE_NAME[def_item.sec_type], def_item.name)
+# ################################################################################################################################
+
+    def __iter__(self) -> 'any_':
+
+        out = iter(self.definition_items)
+        return out
+
+# ################################################################################################################################
+
+    def append(self, definition_item:'any_') -> 'None':
+
+        value = f'{definition_item.sec_type}/{definition_item.id}'
+
+        if self.needs_definition_type_name_label:
+            type_name = Sec_Def_Type_Name[definition_item.sec_type]
+            label = f'{type_name}/{definition_item.name}'
         else:
-            label = def_item.name
-        self.def_items.append((value, label))
+            label = definition_item.name
+
+        self.definition_items.append((value, label))
+
+# ################################################################################################################################
 
     @staticmethod
-    def from_service(client, cluster_id, sec_type=None, needs_def_type_name_label=True):
+    def from_service(
+        client:'any_',
+        security_type_list:'strlistnone'=None,
+        needs_definition_type_name_label:'bool'=True,
+    ) -> 'SecurityList':
 
-        out = SecurityList(needs_def_type_name_label=needs_def_type_name_label)
-        sec_type = sec_type if isinstance(sec_type, list) else [sec_type]
+        # Our response to produce
+        out = SecurityList(needs_definition_type_name_label=needs_definition_type_name_label)
 
-        result = client.invoke('zato.security.get-list', {
-            'cluster_id': cluster_id,
-        })
+        request = {}
 
-        for def_item in result:
-            out.append(def_item)
+        result = client.invoke('zato.security.get-list', request)
+
+        for definition_item in result:
+
+            # Only the definition types the caller asked for are offered, if it named any.
+            if security_type_list:
+                if definition_item.sec_type not in security_type_list:
+                    continue
+
+            out.append(definition_item)
 
         return out
 
@@ -737,9 +733,7 @@ class SecurityList:
 
 def id_only_service(req, service, id, error_template='{}', initial=None):
     try:
-        request = {
-            'cluster_id': req.zato.cluster_id,
-        }
+        request = {}
 
         if id:
             request['id'] = id
@@ -762,6 +756,79 @@ def id_only_service(req, service, id, error_template='{}', initial=None):
 
 # ################################################################################################################################
 
+# The longest error summary an action's tippy shows - the full text opens in the details modal
+Action_Message_Max_Length = 100
+
+# A requests/urllib3 error inlines its root cause as a trailing clause, e.g.
+# "Max retries exceeded with url: /abc (Caused by NewConnectionError(..))" -
+# the summary keeps only what stands before it.
+_ping_cause_marker = ' (Caused by'
+
+# Details carrying this marker are a Python traceback and highlight as one -
+# anything else highlights as Python source, which colors the strings and numbers
+# an error message quotes.
+_traceback_marker = 'Traceback (most recent call last)'
+
+# ################################################################################################################################
+
+def _get_ping_error_message(error_text:'str') -> 'str':
+    """ The one-line summary of a ping error - the first line with the root-cause clause
+    dropped, capped at what the tippy can show.
+    """
+    out = error_text.split('\n')[0]
+
+    cause_idx = out.find(_ping_cause_marker)
+    if cause_idx > 0:
+        out = out[:cause_idx]
+
+    if len(out) > Action_Message_Max_Length:
+        out = out[:Action_Message_Max_Length] + ' ..'
+
+    return out
+
+# ################################################################################################################################
+
+def get_action_json(is_success:'bool', message:'str', details:'str', details_lexer:'str') -> 'anydict':
+    """ The shape every action's view answers with - a display-ready summary for the tippy,
+    the full text for the details modal and the lexer the details highlight with.
+    """
+    out = {
+        'is_success': is_success,
+        'message': message,
+        'details': details,
+        'details_lexer': details_lexer,
+    }
+    return out
+
+# ################################################################################################################################
+
+def action_json_response(is_success:'bool', message:'str', details:'str', details_lexer:'str') -> 'JsonResponse':
+    body = get_action_json(is_success, message, details, details_lexer)
+
+    out = JsonResponse(body)
+    return out
+
+# ################################################################################################################################
+
+def ping_json_response(is_success:'bool', info:'str') -> 'JsonResponse':
+    """ A ping's answer - the message is the info itself on success and its one-line
+    summary on failure, the info in full being the details.
+    """
+    if is_success:
+        message = info
+    else:
+        message = _get_ping_error_message(info)
+
+    if _traceback_marker in info:
+        details_lexer = 'pytb'
+    else:
+        details_lexer = 'python'
+
+    out = action_json_response(is_success, message, info, details_lexer)
+    return out
+
+# ################################################################################################################################
+
 def ping_connection(req, service, connection_id, connection_type='{}', ping_path=None) -> 'any_':
     error_template = 'Could not ping {}, e:`{{}}`'.format(connection_type)
     if ping_path:
@@ -769,19 +836,74 @@ def ping_connection(req, service, connection_id, connection_type='{}', ping_path
     else:
         initial = None
     response = id_only_service(req, service, connection_id, error_template, initial)
+
     if isinstance(response, HttpResponseServerError):
-        return response
+        error_text = response.content.decode('utf-8', 'replace')
+        return ping_json_response(False, error_text)
+
+    if 'info' in response.data:
+        is_success = response.data.is_success
+        info = response.data.info
     else:
+        is_success = True
+        info = 'Ping OK'
 
-        if 'info' in response.data:
-            is_success = response.data.is_success
-            response_class = HttpResponse if is_success else HttpResponseServerError
-            info = response.data.info
-        else:
-            response_class = HttpResponse
-            info = 'Ping OK'
+    return ping_json_response(is_success, info)
 
-        return response_class(info)
+# ################################################################################################################################
+
+def _build_chat_message_error(error_message:'str') -> 'any_':
+    """ Reports a message that could not be sent, in the shape the invoker overlay expects.
+    """
+    out = JsonResponse({
+        'data': error_message,
+        'response_time_human': '',
+        'content_type': 'text/plain',
+    }, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    return out
+
+# ################################################################################################################################
+
+def send_chat_message(req:'any_', conn_type:'str') -> 'any_':
+    """ Sends a message through a chat connection, answering in the shape the invoker overlay expects.
+    """
+    try:
+        request = {
+            'conn_type': conn_type,
+            'conn_name': req.POST['conn_name'],
+            'target': req.POST['target'],
+            'request_data': req.POST['data-request'],
+        }
+
+        # The generic invoke service does not report a response time of its own, so it is measured here ..
+        start = perf_counter()
+        response = req.zato.client.invoke('zato.generic.connection.invoke', request)
+        elapsed = perf_counter() - start
+
+        # .. the message never left if the service did not succeed ..
+        if not response.ok:
+            out = _build_chat_message_error(str(response.details))
+            return out
+
+        # .. otherwise, the chat API's own response is what the caller is shown.
+        response_data = response.data.response_data
+        content_type = get_content_type(response_data)
+        formatted_data = format_content(response_data, content_type)
+        response_time = f'{elapsed:.3f}s'
+
+        out = JsonResponse({
+            'data': formatted_data,
+            'response_time_human': response_time,
+            'content_type': content_type,
+        })
+
+        return out
+
+    except Exception as e:
+        logger.error('Could not send a chat message, e:`%s`', format_exc())
+        out = _build_chat_message_error(str(e))
+        return out
 
 # ################################################################################################################################
 
@@ -803,7 +925,6 @@ def upload_to_server(
     client,
     data,
     payload_name,
-    cluster_id=1,
     service='zato.service.upload-package',
     error_msg_template='Deployment error, e:`{}`',
 ):
@@ -815,7 +936,6 @@ def upload_to_server(
             validate_python_syntax(data)
 
         input_dict = {
-            'cluster_id': cluster_id,
             'payload': b64encode(data),
             'payload_name': payload_name,
         }
@@ -847,7 +967,7 @@ def upload_to_server(
 
 def extract_security_id(item):
     # type: (dict) -> int
-    security_id = item.get('security_id') # type: str
+    security_id: 'str' = item.get('security_id')
 
     if not security_id:
         return
@@ -875,9 +995,7 @@ def get_http_channel_security_id(item):
 def invoke_action_handler(req, service_name:'str', send_attrs:'any_'=None, extra=None) -> 'any_':
 
     try:
-        request = {
-            'cluster_id': req.zato.cluster_id
-        }
+        request = {}
 
         send_attrs = send_attrs or {}
         for name in send_attrs:
@@ -915,10 +1033,17 @@ def invoke_action_handler(req, service_name:'str', send_attrs:'any_'=None, extra
 
 def get_security_name_link(req, sec_type, sec_name, *, needs_type=True):
 
-    sec_type_name = SEC_DEF_TYPE_NAME[sec_type]
+    sec_type_name = Sec_Def_Type_Name[sec_type]
     sec_type_as_link = sec_type.replace('_', '-')
-    security_href = f'/zato/security/{sec_type_as_link}/?cluster={req.zato.cluster_id}&amp;query={sec_name}'
-    security_link = f'<a href="{security_href}">{sec_name}</a>'
+
+    # Bearer token definitions live under their own subpath
+    if sec_type == SEC_DEF_TYPE.OAUTH:
+        sec_type_as_link += '/outconn/client-credentials'
+
+    # The name is user-defined and this string is rendered as markup, so the name
+    # is quoted for the query string and escaped for the visible text
+    security_href = f'/zato/security/{sec_type_as_link}/?query={quote(sec_name)}'
+    security_link = f'<a href="{security_href}">{escape(sec_name)}</a>'
     if needs_type:
         sec_name = f'{sec_type_name}<br/>{security_link}'
     else:

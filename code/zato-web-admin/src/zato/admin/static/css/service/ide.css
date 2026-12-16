@@ -15,6 +15,11 @@ body, html {
 }
 
 #main-area-container {
+    --ide-invoker-area-padding: 6px;
+    --ide-resize-grip-color: #5f6670;
+    --ide-resize-grip-resting-opacity: 0.45;
+    --ide-resize-hover-background: #eef0f2;
+    --ide-resize-hover-delay: 150ms;
     display: flex;
     height: 87vh;
 }
@@ -24,27 +29,52 @@ body, html {
     min-width: 200px;
 }
 
-#resizer {
-    width: 6px;
-    background: #e8e8e8;
-    cursor: col-resize;
-    flex-shrink: 0;
-    position: relative;
-}
+/* ------------------------------------------------------------ */
+/* Resize grips                                                  */
+/* ------------------------------------------------------------ */
 
-#resizer::before {
-    content: '⋮';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 18px;
-    color: #999;
-    line-height: 0.5;
+#resizer {
+    position: relative;
+    flex-shrink: 0;
+    width: 9px;
+    cursor: col-resize;
 }
 
 #resizer:hover {
-    background: #d8d8d8;
+    background-color: var(--ide-resize-hover-background);
+    transition: background-color 0s linear var(--ide-resize-hover-delay);
+}
+
+#resizer::before,
+.ide-request-resize-grip {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    background-image: radial-gradient(circle, var(--ide-resize-grip-color) 1.5px, transparent 1.5px);
+    opacity: var(--ide-resize-grip-resting-opacity);
+}
+
+#resizer::before {
+    top: calc(50% - 7.5px);
+    left: 3px;
+    width: 3px;
+    height: 15px;
+    background-size: 3px 5px;
+}
+
+#resizer:hover::before,
+.ide-request-resize-grip.ide-request-resize-grip-hovered {
+    opacity: 1;
+    transition: opacity 0s linear var(--ide-resize-hover-delay);
+}
+
+/* The grip fills the area's bottom padding, which is the strip between the pane and the area's border */
+.ide-request-resize-grip {
+    bottom: 0;
+    left: calc(50% - 7.5px);
+    width: 15px;
+    height: var(--ide-invoker-area-padding);
+    background-size: 5px var(--ide-invoker-area-padding);
 }
 
 #action-area-container {
@@ -265,8 +295,6 @@ td.data-input-field-name {
 }
 
 #data-response {
-    height: 39.1vh;
-    margin-top: 3px;
     font-size: 1rem;
 }
 
@@ -287,10 +315,17 @@ td.data-input-field-name {
 /* *********************************** */
 
 .invoker-area {
+    position: relative;
+    padding: var(--ide-invoker-area-padding);
     border: 1px solid #dde1e6;
     border-radius: 6px;
     background: #f8f9fa;
-    padding: 6px;
+}
+
+/* Block display kills the inline-block baseline gap, but it must not win
+   over the hidden class, whose display none is what swaps the panes */
+.invoker-area textarea:not(.hidden) {
+    display: block;
 }
 
 .invoker-area textarea {
@@ -305,12 +340,306 @@ td.data-input-field-name {
 }
 
 /* *********************************** */
+/*   Parsed payload views              */
+/* *********************************** */
+
+.invoker-view-toggle {
+    font-size: 0.86em;
+    padding: 2px 0.2rem 6px 0.2rem;
+}
+
+.invoker-view-link {
+    cursor: pointer;
+    text-decoration: none !important;
+    /* The global a:not(.menu-link) rule paints a dashed underline with
+       a background gradient, so removing the decoration alone is not enough */
+    background-image: none !important;
+    padding-bottom: 0 !important;
+}
+
+/* The current link reads bolder through a shadow, not font-weight -
+   real bolding widens the text and shifts the whole row */
+.invoker-view-link.current {
+    text-shadow: 0 0 0.65px currentColor, 0 0 0.65px currentColor;
+}
+
+/* The gap between a button and the status text that follows it and the
+   downward nudge that puts the text at the buttons' optical middle,
+   shared by the Deploy and the Invoke rows */
+:root {
+    --zato-status-gap: 6px;
+    --zato-status-nudge: 1px;
+}
+
+/* The deploy progress indicator and the confirmation flash share the slot
+   to the right of the Deploy button */
+#deploying-please-wait,
+#deploy-result-flash {
+    margin-left: var(--zato-status-gap);
+    padding: 0.4rem 0.2rem;
+}
+
+/* The flash sits on the header background, not on white,
+   so it fades back to the local background instead of #fff */
+#deploy-result-flash {
+    --invoker-draw-attention-base: transparent;
+}
+
+/* Formalize gives every focused input a 7px glow that lingers after a click,
+   so it goes away for all IDE buttons - the :not(:active) part keeps
+   the depressed state that formalize paints while a button is pressed */
+input[type="button"]:focus:not(:active) {
+    box-shadow: none;
+}
+
+/* The channel select is always on screen and keeps a constant width
+   no matter how many options it contains, so channels loading in
+   never changes anything about the row */
+#invoke-mode-select {
+    width: 170px;
+}
+
+/* The in-select headers - shown by the browser at the top of the dropdown */
+#payload-format-select optgroup,
+#invoke-mode-select optgroup {
+    font-style: normal;
+    font-weight: 600;
+    font-size: 0.86em;
+    letter-spacing: 0.05em;
+    color: #5a6472;
+}
+
+/* The options themselves must not inherit the header look - their indentation
+   is not controllable, Firefox's menu renderer ignores padding on options */
+#payload-format-select option,
+#invoke-mode-select option {
+    font-weight: 400;
+    font-size: 1rem;
+    letter-spacing: normal;
+    color: #000;
+}
+
+
+.invoker-pretty-pane {
+    width: 100%;
+    margin: 0;
+    border: none;
+    border-radius: 4px;
+    background: #fff;
+    font-family: Zato_IDE_Font, monospace;
+    font-size: 1rem;
+    box-sizing: border-box;
+    overflow: auto;
+    white-space: pre;
+}
+
+#data-request-pretty {
+    height: 19.1vh;
+}
+
+/* The response panel owns the height - raw and rendered views both fill it,
+   so switching between them never changes where the bottom edge sits.
+   The height here is only the pre-JS default, init_editor resizes the panel
+   to end just above the action area's bottom edge. */
+#response-panel {
+    box-sizing: border-box;
+    height: 39.1vh;
+    margin-top: 3px;
+}
+
+#data-response,
+#data-response-pretty {
+    height: 100%;
+}
+
+/* *********************************** */
+/*   Grid view for parsed payloads     */
+/* *********************************** */
+
+.grid-view {
+
+    /* The whole palette and metrics of the grid view in one place */
+    --grid-view-font: "Segoe UI", "DejaVu Sans", "Liberation Sans", "Helvetica Neue", Arial, sans-serif;
+    --grid-view-font-size: 12px;
+    --grid-view-line-color: #e2dfd6;
+    --grid-view-name-bg: #f1efe7;
+    --grid-view-name-color: #000;
+    --grid-view-value-color: #000;
+    --grid-view-attribute-color: #a52a2a;
+    --grid-view-attribute-marker-color: #c00000;
+    --grid-view-toggle-color: #6d6d6d;
+    --grid-view-indent: 16px;
+
+    font-family: var(--grid-view-font);
+    font-size: var(--grid-view-font-size);
+    color: var(--grid-view-value-color);
+    background: #fff;
+    white-space: normal;
+    line-height: 1.6;
+    padding: 4px;
+}
+
+/* Each nesting level is a two-column grid - names in the first column,
+   values in the second, so sibling values line up like in a table */
+.grid-view,
+.grid-children {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    align-content: start;
+    row-gap: 2px;
+}
+
+/* Nodes and leaf rows do not create boxes of their own,
+   their cells participate in the level's grid directly */
+.grid-node,
+.grid-row-leaf {
+    display: contents;
+}
+
+/* A container's header row spans both columns */
+.grid-row-branch {
+    grid-column: 1 / -1;
+}
+
+/* The children block also spans both columns and is indented,
+   with a left frame line marking the container it belongs to */
+.grid-children {
+    grid-column: 1 / -1;
+    margin-left: var(--grid-view-indent);
+    border-left: 1px dashed var(--grid-view-line-color);
+}
+
+/* Blocks holding nothing but leaf rows do not need the frame line */
+.grid-children-leaves {
+    border-left: none;
+}
+
+/* Name cells - bold on the classic silver-gray, every name is clickable */
+.grid-name {
+    background: var(--grid-view-name-bg);
+    color: var(--grid-view-name-color);
+    font-weight: 600;
+    padding: 1px 10px 1px 5px;
+    border-right: 1px dashed var(--grid-view-line-color);
+    border-bottom: 1px dashed var(--grid-view-line-color);
+    user-select: none;
+    cursor: pointer;
+}
+
+/* Value cells - normal face on white */
+.grid-value {
+    padding: 1px 8px;
+    border-bottom: 1px dashed var(--grid-view-line-color);
+    overflow-wrap: anywhere;
+}
+
+/* Attribute rows - the marker and the name in the classic dark red */
+.grid-kind-attribute .grid-name-text {
+    color: var(--grid-view-attribute-color);
+}
+
+.grid-attribute-marker {
+    color: var(--grid-view-attribute-marker-color);
+    font-weight: 400;
+    margin-right: 3px;
+}
+
+/* The expand and collapse control in a container's header - a thin chevron
+   drawn from two borders, pointing down when expanded and right when collapsed */
+.grid-toggle {
+    display: inline-block;
+    margin-right: 7px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.grid-toggle::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-right: 1.5px solid var(--grid-view-toggle-color);
+    border-bottom: 1.5px solid var(--grid-view-toggle-color);
+    transform: rotate(45deg);
+    transition: transform 0.12s ease;
+    vertical-align: 3px;
+}
+
+.grid-collapsed > .grid-row-branch > .grid-name > .grid-toggle::before {
+    transform: rotate(-45deg);
+    vertical-align: 1px;
+}
+
+.grid-collapsed > .grid-children {
+    display: none;
+}
+
+/* *********************************** */
 /*   IDE-specific invoker overrides    */
 /* *********************************** */
 
 #action-area .invoker-tr,
 #action-area .invoker-tr * {
     overflow: visible !important;
+}
+
+/* The rendered panes scroll within their fixed height - without this,
+   the overflow override above would let their content spill below the pane */
+#action-area .invoker-pretty-pane {
+    overflow: auto !important;
+}
+
+/* The raw view's highlight overlay clips to its pane the same way -
+   otherwise a long payload would paint right through whatever sits below */
+#action-area .highlight-backdrop {
+    overflow: hidden !important;
+}
+
+/* The status texts follow the Invoke button at the same distance
+   as the deploy indicator follows the Deploy button */
+#result-header,
+#invoking-please-wait,
+#getting-info-please-wait {
+    margin-left: var(--zato-status-gap);
+}
+
+/* The buttons, the selects and the status texts next to them all line up
+   on their vertical middle instead of the default text baseline */
+#header-links-left input[type="button"],
+#deploying-please-wait,
+#deploy-result-flash,
+#payload-format-select,
+#invoke-mode-select,
+#open-history-overlay,
+#invoke-service,
+#result-header,
+#invoking-please-wait,
+#getting-info-please-wait {
+    vertical-align: middle;
+}
+
+/* Strict middle still reads as slightly too high next to the buttons,
+   so the status texts get nudged down to the optical middle */
+#deploying-please-wait,
+#deploy-result-flash,
+#result-header,
+#invoking-please-wait,
+#getting-info-please-wait {
+    position: relative;
+    top: var(--zato-status-nudge);
+}
+
+/* Per-row fine-tuning - the deploy texts sit a touch higher and
+   the invoke texts a touch closer to their button */
+#deploying-please-wait,
+#deploy-result-flash {
+    top: 0;
+}
+
+#result-header,
+#invoking-please-wait,
+#getting-info-please-wait {
+    margin-left: 3px;
 }
 
 #result-header {

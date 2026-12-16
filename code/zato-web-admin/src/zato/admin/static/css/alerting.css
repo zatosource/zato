@@ -1,0 +1,185 @@
+/* ------------------------------------------------------------ */
+/* Alert rules - shared tokens                                    */
+/* ------------------------------------------------------------ */
+
+:root {
+    --alerting-border-light: rgba(0, 0, 0, 0.06);
+
+    /* The viewport minus the top menu and the section's own margins */
+    --alerting-min-height: calc(100vh - 130px);
+}
+
+/* ------------------------------------------------------------ */
+/* Alert rules - both screens are one full-height card            */
+/* ------------------------------------------------------------ */
+
+.dashboard-hero,
+.dashboard-chart-section {
+    display: none;
+}
+
+/* Where the shared UI's floating surfaces attach - pinned to the viewport's origin
+   so the absolute coordinates the surfaces compute are viewport coordinates */
+.rule-engine-floating-root {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+}
+
+.dashboard-grid-section {
+    grid-template-columns: 1fr;
+    margin-top: 20px;
+    min-height: var(--alerting-min-height);
+}
+
+.dashboard-grid-section .dashboard-card {
+    max-height: none;
+}
+
+/* ------------------------------------------------------------ */
+/* Alert rules - the listing card contains the ruleset browser    */
+/* ------------------------------------------------------------ */
+
+/* The card is the column the shared browser stretches in - the browser brings
+   its own command bar, list and side pane, so the card only frames it */
+.alerting-card {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+
+.alerting-card .ruleset-browser {
+    flex: 1;
+    min-height: 0;
+}
+
+/* The filter box is the same search box the audit log has - the width is this
+   screen's own, the box, its clear control and the room the box keeps for it
+   come from shared/search-box.css */
+.alerting-card .alerting-filter-input {
+    width: 24rem;
+}
+
+/* A matched fragment wears the same blue the listing badges wear, not the
+   shared theme's violet tint */
+.alerting-card .rulesets-mark {
+    background: #e0f0ff;
+    color: #012845;
+}
+
+/* With no head line above them the rules keep their own distance
+   from the ruleset row they stand under */
+.alerting-card .rulesets-rules {
+    padding-top: 10px;
+}
+
+/* With no side pane the rule rows take the full width of the card, and without
+   the condition and action counts they keep just the name and description tracks -
+   the action links flow into the implicit columns after them */
+.alerting-card .rulesets-rule {
+    max-width: none;
+    grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+}
+
+/* The one locked row neither selects nor toggles anything - no pointer on it */
+.alerting-card .rulesets-row {
+    cursor: default;
+}
+
+/* The per-rule action links wear the app's own link face in the listing tables'
+   gray - the scoped reset ate the face's own underline padding, so it is
+   asserted again */
+.alerting-card .rulesets-rule-action {
+    color: var(--zato-table-text);
+    padding-bottom: 2px;
+}
+
+/* Each action link turns blue for its own hover alone - the app's blue only
+   reaches anchors, and these are plain spans inside a plain row */
+.alerting-card .rulesets-rule-action:hover {
+    color: var(--zato-link-hover);
+}
+
+/* The app paints every hovered anchor blue with its own important - the name
+   keeps the shared theme's amber flip instead */
+.alerting-card a.rulesets-rule-name:hover {
+    color: var(--action-ink) !important;
+}
+
+/* ------------------------------------------------------------ */
+/* Alert rules - the editor screen                                */
+/* ------------------------------------------------------------ */
+
+/* The page heading sits above the card and the card takes the rest of the
+   height - the height is a hard one, the same measure the section stands at,
+   so pulling the editor's split bars reshares the room inside the card and
+   never grows the page itself */
+.alerting-editor-column {
+    display: flex;
+    flex-direction: column;
+    height: var(--alerting-min-height);
+    min-height: 0;
+}
+
+/* The heading's rule select shows the name alone - no label in front of it
+   and no badge wash on the value, just the name in the trigger's own ink */
+.section-page-heading .dashboard-select-label {
+    display: none;
+}
+.section-page-heading .dashboard-select-value {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+}
+
+/* One full-height card contains the editor, framed like every other
+   monitoring screen - the card is the column the editor stretches in */
+.alerting-editor-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* The shared editor is a flex item and fills whatever the card leaves it */
+.alerting-editor-card .rule-editor {
+    flex: 1;
+    min-height: 0;
+}
+
+/* The scoped design system's own reset loads after dashboard.css and zeroes the
+   tab strip's padding inside the editor container, so it is asserted again here */
+.alerting-editor-card .rule-editor .dashboard-tabs {
+    padding: 3px;
+}
+
+/* The Save button is the same dark blue button the whole app acts with - the
+   audit log's Search among them - not the shared UI's own blue. The shadows go
+   the same way the app's action-button drops them, formalize paints them on
+   every button otherwise. */
+.alerting-editor-card .button-primary {
+    background: var(--primary-dark);
+    color: var(--white);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+.alerting-editor-card .button-primary:hover {
+    background: var(--primary-dark);
+    color: var(--white);
+}
+
+/* The trigger's width is fixed by the widest rule name - the chevron stays
+   pinned to the right edge inside it, whatever name is on show */
+.section-page-heading .dashboard-select-trigger {
+    justify-content: space-between;
+}

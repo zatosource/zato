@@ -8,17 +8,22 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.email_imap import IMAPImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -35,7 +40,8 @@ class TestEnmasseEmailIMAPExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -54,7 +60,7 @@ class TestEnmasseEmailIMAPExporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -74,7 +80,6 @@ class TestEnmasseEmailIMAPExporter(TestCase):
         imap_list_from_yaml = self.yaml_config.get('email_imap', [])
 
         # 2. Import these definitions into the database to have something to export
-        _ = self.importer.get_cluster(self.session) # Ensure importer has cluster context
         created_imap, _ = self.imap_importer.sync_imap_definitions(imap_list_from_yaml, self.session)
         self.session.commit()
 
@@ -107,6 +112,20 @@ class TestEnmasseEmailIMAPExporter(TestCase):
             for field in ['port', 'ssl', 'timeout', 'get_criteria', 'is_active']:
                 if field in yaml_def:
                     self.assertEqual(exported_def.get(field), yaml_def.get(field), f'Field {field} mismatch for IMAP connection "{name}"')
+
+            # Scheduler fields must round-trip when they were given in YAML
+            for field in ['scheduler_run_every', 'scheduler_run_unit', 'scheduler_service', 'scheduler_invoke_with']:
+                if field in yaml_def:
+                    self.assertEqual(exported_def.get(field), yaml_def.get(field), f'Field {field} mismatch for IMAP connection "{name}"')
+
+            # The linked job ID is internal and must never be exported
+            self.assertNotIn('scheduler_job_id', exported_def, f'scheduler_job_id was exported for IMAP connection "{name}"')
+
+            # The audit log flag is exported only when the YAML turned it off
+            if yaml_def.get('is_audit_log_active') is False:
+                self.assertIs(exported_def['is_audit_log_active'], False, f'is_audit_log_active not exported for "{name}"')
+            else:
+                self.assertNotIn('is_audit_log_active', exported_def, f'is_audit_log_active was exported for "{name}"')
 
             # Verify password is not exported
             self.assertNotIn('password', exported_def, f'Password was exported for IMAP connection "{name}"')

@@ -15,25 +15,55 @@ import sys
 import tempfile
 import time
 import shutil
+from contextlib import ExitStack
 
-sys.path.insert(0, os.path.dirname(__file__))
+# This directory must stay first so `import conftest` in test modules resolves to this very file,
+# not to the conftest of the config_store suite added below.
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'zato-common', 'lib'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'zato-server', 'config_store'))
+sys.path.insert(0, os.path.dirname(__file__))
+
+# Pytest imports this file under a package-qualified name, while test modules do `import conftest`.
+# Alias this very module instance under that plain name so both refer to the same object
+# and the service files test modules register below are seen by the zato_server fixture.
+sys.modules['conftest'] = sys.modules[__name__]
 
 # PyPI
 import pytest
 
 # Zato
+from zato.common.audit_log.api import ModuleCtx as AuditLogCtx
+from zato.common.crypto.api import CryptoManager
+from zato.common.test.process_util import kill_process_tree
 from zato.common.util.config import get_config_object, update_config_file
+from zato.common.test.zato_database import isolated_database_env
+from zato.common.typing_ import cast_
 
-def pytest_addoption(parser):
+# Live environment
+from live_environment.scheduler import SchedulerProcess
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_, anylist
+    anylist = anylist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def pytest_addoption(parser:'any_'):
     parser.addoption('--with-coverage', action='store_true', default=False,
                      help='Enable coverage collection on the Zato server subprocess')
 
-_ZATO_BASE = '/home/dsuch/projects/zatosource-zato/4.1'
+_ZATO_BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 _ZATO_BIN = os.path.join(_ZATO_BASE, 'code', 'bin', 'zato')
 _ZATO_PY = os.path.join(_ZATO_BASE, 'code', 'bin', 'python')
 
-_PASSWORD = 'test.invoke.' + os.urandom(8).hex()
+_PASSWORD = 'test.invoke.' + CryptoManager.generate_hex_string()
+
+# The scheduler of this session, on Redis streams and an HTTP port of its own.
+_scheduler = SchedulerProcess()
 
 _REPORTS_DIR = os.path.join(_ZATO_BASE, 'code', 'tests', 'python', 'zato-scheduler', 'reports')
 
@@ -57,13 +87,7 @@ def _find_free_port():
 
 def _kill_server():
     global _server_proc
-    if _server_proc and _server_proc.poll() is None:
-        _server_proc.terminate()
-        try:
-            _server_proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            _server_proc.kill()
-            _server_proc.wait(timeout=5)
+    kill_process_tree(_server_proc)
     _server_proc = None
 
 # ################################################################################################################################
@@ -71,17 +95,18 @@ def _kill_server():
 
 def _cleanup():
     _kill_server()
+    _scheduler.cleanup()
     global _tmpdir
     if _tmpdir and os.path.isdir(_tmpdir):
         shutil.rmtree(_tmpdir, ignore_errors=True)
     _tmpdir = None
 
-atexit.register(_cleanup)
+_ = atexit.register(_cleanup)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _wait_for_server(host, port, password, timeout=60):
+def _wait_for_server(host:'any_', port:'any_', password:'any_', timeout:'any_' = 60):
     from base64 import b64encode
     from urllib.request import Request, urlopen
 
@@ -108,13 +133,13 @@ def _wait_for_server(host, port, password, timeout=60):
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _setup_coverage(tmpdir):
+def _setup_coverage(tmpdir:'any_'):
     cov_data_dir = os.path.join(tmpdir, 'coverage')
     os.makedirs(cov_data_dir, exist_ok=True)
 
     coveragerc_path = os.path.join(cov_data_dir, '.coveragerc')
     with open(coveragerc_path, 'w') as f:
-        f.write(f"""\
+        _ = f.write(f"""\
 [run]
 source = {_COVERAGE_SOURCE}
 data_file = {cov_data_dir}/.coverage
@@ -136,10 +161,10 @@ title = Scheduler REST Test Coverage
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _generate_coverage_report(cov_data_dir, coveragerc_path):
+def _generate_coverage_report(cov_data_dir:'any_', coveragerc_path:'any_'):
     os.makedirs(_REPORTS_DIR, exist_ok=True)
 
-    subprocess.run(
+    _ = subprocess.run(
         [_ZATO_PY, '-m', 'coverage', 'combine', '--rcfile', coveragerc_path, cov_data_dir],
         capture_output=True,
         timeout=30,
@@ -161,7 +186,7 @@ def _generate_coverage_report(cov_data_dir, coveragerc_path):
 # ################################################################################################################################
 
 @pytest.fixture(scope='session')
-def zato_server(request):
+def zato_server(request:'any_'):
     global _server_proc, _tmpdir
 
     use_coverage = request.config.getoption('--with-coverage')
@@ -169,13 +194,19 @@ def zato_server(request):
     port = _find_free_port()
     _tmpdir = tempfile.mkdtemp(prefix='zato_sched_test_')
 
+    # The Zato database of the session is a new PostgreSQL database, which quickstart, the server and the scheduler
+    # select through the Zato_Database_* variables of this process. The job execution history resides in it,
+    # and the history tests read it back through the server's own services.
+    database_scope = ExitStack()
+    request.addfinalizer(database_scope.close)
+    _ = database_scope.enter_context(isolated_database_env())
+
     qs_env = os.environ.copy()
-    qs_env.pop('COVERAGE_PROCESS_START', None)
+    _ = qs_env.pop('COVERAGE_PROCESS_START', None)
 
     qs_cmd = [
         _ZATO_BIN, 'quickstart', 'create', _tmpdir,
         '--force',
-        '--servers', '1',
         '--server-api-client-for-scheduler-password', _PASSWORD,
     ]
     result = subprocess.run(qs_cmd, capture_output=True, text=True, timeout=120, env=qs_env)
@@ -185,7 +216,7 @@ def zato_server(request):
     server_dir = os.path.join(_tmpdir, 'server1')
     repo_location = os.path.join(server_dir, 'config', 'repo')
 
-    config = get_config_object(repo_location, 'server.conf')
+    config = cast_('any_', get_config_object(repo_location, 'server.conf'))
     config['main']['bind'] = f'0.0.0.0:{port}'
     update_config_file(config, repo_location, 'server.conf')
 
@@ -194,7 +225,7 @@ def zato_server(request):
         os.makedirs(services_dir, exist_ok=True)
         for filename, content in _pre_start_service_files:
             with open(os.path.join(services_dir, filename), 'w') as f:
-                f.write(content)
+                _ = f.write(content)
 
     coveragerc_path = None
     cov_data_dir = None
@@ -203,11 +234,15 @@ def zato_server(request):
 
     broker_port = _find_free_port()
 
+    # The audit log is explicitly enabled, since the job execution history resides in it.
     env = os.environ.copy()
     env['Zato_Config_Bind_Port'] = str(port)
     env['Zato_Broker_HTTP_Port'] = str(broker_port)
-    env.pop('COVERAGE_PROCESS_START', None)
-    if use_coverage:
+    scheduler_environment = _scheduler.server_environment()
+    env.update(scheduler_environment)
+    env[AuditLogCtx.Env_Enabled] = 'True'
+    _ = env.pop('COVERAGE_PROCESS_START', None)
+    if coveragerc_path:
         env['COVERAGE_PROCESS_START'] = coveragerc_path
 
     _server_proc = subprocess.Popen(
@@ -215,6 +250,7 @@ def zato_server(request):
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
 
     t3 = time.monotonic()
@@ -224,7 +260,7 @@ def zato_server(request):
     _server_output_lines = []
 
     def _capture_server_output():
-        for line in iter(_server_proc.stdout.readline, b''):
+        for line in iter(cast_('any_', _server_proc).stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - t3
             _server_output_lines.append(f'[SERVER {elapsed:6.1f}s] {text}')
@@ -243,15 +279,29 @@ def zato_server(request):
         _kill_server()
         raise
 
-    yield {
+    # Start the scheduler, ending the server if it does not come up.
+    scheduler_dir = os.path.join(_tmpdir, 'scheduler')
+
+    try:
+        _scheduler.start()
+    except Exception:
+        _kill_server()
+        raise
+
+    server_info = {
         'host': host,
         'port': port,
+        'base_url': f'http://{host}:{port}',
         'password': _PASSWORD,
         'server_dir': server_dir,
+        'scheduler_dir': scheduler_dir,
         'tmpdir': _tmpdir,
     }
 
+    yield server_info
+
     _kill_server()
+    _scheduler.cleanup()
 
     if use_coverage and cov_data_dir and coveragerc_path:
         time.sleep(2)

@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import errno
+import os
 from datetime import datetime, timedelta
 from logging import getLogger
 from socket import timeout as SocketTimeoutException
@@ -20,8 +20,21 @@ from gevent import socket
 from gevent.server import StreamServer
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
 
 logger = getLogger('zato')
+
+# The tables of TCP sockets of the network namespace of the process, of IPv4 and IPv6 respectively
+_proc_net_tcp_paths = ('/proc/net/tcp', '/proc/net/tcp6')
+
+# The state that a listening socket has in these tables
+_proc_net_tcp_listen = '0A'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -32,8 +45,16 @@ class SocketReaderCtx:
     __slots__ = 'conn_id', 'socket', 'max_wait_time', 'max_msg_size', 'read_buffer_size', 'recv_timeout', \
         'should_log_messages', 'buffer', 'is_ok', 'reason'
 
-    def __init__(self, conn_id, socket, max_wait_time, max_msg_size, read_buffer_size, recv_timeout, should_log_messages):
-        # type: (str, socket, int, int, int, int, object)
+    def __init__(
+        self,
+        conn_id:'str',
+        socket:'socket',
+        max_wait_time:'int',
+        max_msg_size:'int',
+        read_buffer_size:'int',
+        recv_timeout:'int',
+        should_log_messages:'object',
+        ):
         self.conn_id = conn_id
         self.socket = socket
         self.max_wait_time = max_wait_time
@@ -48,40 +69,76 @@ class SocketReaderCtx:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def get_free_port(start=30000):
-    port = start
-    while is_port_taken(port):
-        port += 1
-    return port
+def get_free_port(start:'int' = 30000) -> 'int':
+    """ Returns the first port equal to or greater than start that a server can actually bind to.
+    """
+    out = start
+
+    # Merely checking listeners is not enough because an outbound connection may occupy a port
+    # in a non-LISTEN state, e.g. ESTABLISHED, in which case a server would still not be able
+    # to bind to such a port, which is why each candidate is probed with an actual bind call -
+    # a socket that is only bound, without listening or connecting, leaves no TIME_WAIT behind.
+    while True:
+        tcp_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            tcp_socket.bind(('', out))
+        except OSError:
+            out += 1
+        else:
+            break
+        finally:
+            tcp_socket.close()
+
+    return out
 
 # ################################################################################################################################
 
-# Taken from http://grodola.blogspot.com/2014/04/reimplementing-netstat-in-cpython.html
-def is_port_taken(port):
+def _has_listener(path:'str', port:'int') -> 'bool':
+    """ Returns True if the table of TCP sockets under path has a listening socket of any address on the port.
+    """
+    out = False
 
-    # Zato
-    from .platform_ import is_linux
+    with open(path) as table:
 
-    if not is_linux:
-        return False
+        # The first line of each table contains the names of its columns ..
+        _ = next(table)
 
-    # psutil
-    import psutil
+        # .. and each of the other lines is a socket, with its local address in the form of hex_ip:hex_port.
+        for line in table:
+            fields = line.split()
+            state = fields[3]
 
-    # Shortcut for Linux so as not to bind to a socket which in turn means waiting until it's closed by OS
-    if is_linux:
-        for conn in psutil.net_connections(kind='tcp'):
-            if conn.laddr[1] == port and conn.status == psutil.CONN_LISTEN:
-                return True
-    else:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
-            sock.bind(('', port))
-            sock.close()
-        except socket.error as e:
-            if e.args[0] == errno.EADDRINUSE:
-                return True
-            raise
+            if state != _proc_net_tcp_listen:
+                continue
+
+            local_address = fields[1]
+            _, local_port = local_address.rsplit(':', 1)
+
+            if int(local_port, 16) == port:
+                out = True
+                break
+
+    return out
+
+# ################################################################################################################################
+
+def is_port_taken(port:'int') -> 'bool':
+    """ Returns True if a TCP socket of any address listens on the port. The tables of the kernel are read
+    rather than a socket bound to the port, because a probe like that would occupy the port until the kernel released it.
+    """
+    out = False
+
+    for path in _proc_net_tcp_paths:
+
+        # The table of IPv6 sockets does not exist if the kernel runs with IPv6 disabled
+        if not os.path.exists(path):
+            continue
+
+        if _has_listener(path, port):
+            out = True
+            break
+
+    return out
 
 # ################################################################################################################################
 
@@ -108,7 +165,13 @@ def _wait_for_port(port, timeout, interval, needs_taken):
 
 # ################################################################################################################################
 
-def wait_for_zato(address, url_path, timeout=60, interval=0.1, needs_log=True):
+def wait_for_zato(
+    address:'str',
+    url_path:'str',
+    timeout:'int'=60,
+    interval:'float'=0.1,
+    needs_log:'bool'=True,
+    ) -> 'bool':
     """ Waits until a Zato server responds.
     """
 
@@ -121,23 +184,32 @@ def wait_for_zato(address, url_path, timeout=60, interval=0.1, needs_log=True):
     # Full URL to check a Zato server under
     url = address + url_path
 
-    def _predicate_zato_ping(*ignored_args, **ignored_kwargs):
+    def _predicate_zato_ping(*ignored_args:'any_', **ignored_kwargs:'any_') -> 'bool':
         try:
-            requests_get(url, timeout=interval)
+            _ = requests_get(url, timeout=interval)
         except Exception as e:
-            if needs_log:
-                logger.warning('Waiting for `%s` (%s)', url, e)
-        else:
-            return True
 
-    return wait_for_predicate(_predicate_zato_ping, timeout, interval, address, needs_log=needs_log)
+            # Each attempt that fails is retried until the timeout, which wait_for_predicate reports if it is exceeded
+            if needs_log:
+                logger.info('Waiting for `%s` (%s)', url, e)
+
+            out = False
+        else:
+            out = True
+
+        return out
+
+    out = wait_for_predicate(_predicate_zato_ping, timeout, interval, address, needs_log=needs_log)
+    return out
 
 # ################################################################################################################################
 
 def wait_for_zato_ping(address, timeout=60, interval=0.1, needs_log=True):
     """ Waits for timeout seconds until address replies to a request sent to /zato/ping.
+    Returns whether the address replied within the timeout.
     """
-    wait_for_zato(address, '/zato/ping', timeout, interval, needs_log)
+    out = wait_for_zato(address, '/zato/ping', timeout, interval, needs_log)
+    return out
 
 # ################################################################################################################################
 
@@ -167,7 +239,7 @@ def get_fqdn_by_ip(ip_address, default, log_msg_prefix):
 # ################################################################################################################################
 
 def read_from_socket(
-    ctx, # type: SocketReaderCtx
+    ctx:'SocketReaderCtx',
     _utcnow=datetime.utcnow,
     _timedelta=timedelta
 ) -> 'bytes':
@@ -241,7 +313,7 @@ def parse_address(address):
     # type: (str) -> (str, int)
 
     # First, let's reverse it in case input contains an IPv6 address ..
-    address = address[::-1] # type: str
+    address: 'str' = address[::-1]
 
     # .. now, split on the first colon to give the information we seek ..
     port, host = address.split(':', 1)

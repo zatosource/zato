@@ -1,5 +1,18 @@
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.invoker.config = {
+
+    // How long the "Invoking .." and "Deploying .." indicators stay on screen
+    // at a minimum, otherwise a fast call makes them a barely visible blip
+    "indicator_min_ms": 60,
+
+    // How long the "OK, deployed" confirmation remains on screen
+    // after its attention animation has finished
+    "flash_linger_ms": 200,
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.invoker.on_invoke_submitted = function() {
     let currentObjectSelect = $.fn.zato.ide.get_current_object_select();
     let isModified = currentObjectSelect.attr('data-is-modified') == '1';
@@ -85,7 +98,26 @@ $.fn.zato.invoker.get_sync_invoke_request_url = function() {
     let select = $('#object-select :selected');
     let service = select.attr('data-service-name');
 
-    let out = '/zato/service/invoke/' + service + '/cluster/1/';
+    // The mode selector decides whether the service is invoked directly or through one of its channels
+    let mode = $('#invoke-mode-select').val();
+
+    if (mode != 'service') {
+
+        // The channel type may itself contain a colon-free dash-separated name,
+        // the id is always the part after the last colon.
+        let separator_idx = mode.lastIndexOf(':');
+        let channel_type = mode.substring(0, separator_idx);
+        let channel_id = mode.substring(separator_idx + 1);
+
+        if (channel_type == 'hl7-mllp') {
+            return '/zato/channel/hl7/mllp/invoke/' + channel_id + '/';
+        }
+        else {
+            return '/zato/http-soap/invoke-channel/' + channel_id + '/';
+        }
+    }
+
+    let out = '/zato/service/invoke/' + service + '/';
     return out
 };
 
@@ -99,28 +131,6 @@ $.fn.zato.invoker.draw_attention = function(elementList) {
         wrappedElement.addClass('invoker-draw-attention', 1);
     });
 
-};
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.invoker.format_error_traceback = function(responseData) {
-
-    const responseString = JSON.stringify(responseData);
-
-    let hasErrorMarker = responseString.indexOf('··· Error ···') !== -1;
-
-    if (!hasErrorMarker) {
-        return responseData;
-    }
-
-    let formatted = responseString;
-    formatted = formatted.replace(/^\["/, '');
-    formatted = formatted.replace(/"\]$/, '');
-    formatted = formatted.replace(/\\n/g, '\n');
-    formatted = formatted.replace(/\\"/g, '\"');
-    formatted = formatted.replace(/\\\\/g, '\\');
-
-    return formatted;
 };
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -178,19 +188,24 @@ $.fn.zato.invoker.on_form_ended_common_impl = function(
 
     $('#result-header').text(status);
 
-    const formattedResponse = $.fn.zato.invoker.format_error_traceback(responseData);
-
-    if (typeof formattedResponse === 'string') {
-        $('#data-response').text(formattedResponse);
+    // .val() rather than .text() - the highlight overlay repaints only through the .val() hook,
+    // and .text() does not update a textarea whose value was already set programmatically
+    if (typeof responseData === 'string') {
+        $('#data-response').val(responseData);
     }
     else {
-        $('#data-response').text(JSON.stringify(formattedResponse));
+        $('#data-response').val(JSON.stringify(responseData));
     }
 
     let requestText = $('#data-request').val();
     let responseText = $('#data-response').val();
     if ($.fn.zato.ide && $.fn.zato.ide.save_request_to_history && options.is_invoke) {
         $.fn.zato.ide.save_request_to_history(requestText, responseText);
+    }
+
+    // A new response opens in whatever view is remembered for the pane
+    if ($.fn.zato.ide && $.fn.zato.ide.apply_pane_view) {
+        $.fn.zato.ide.apply_pane_view('response');
     }
 
     if (window.zato && window.zato.updateMessageViewer) {
@@ -213,7 +228,11 @@ $.fn.zato.invoker.on_form_ended_common = function(
         var response = $.parseJSON(data);
     }
 
-    $.fn.zato.invoker.on_form_ended_common_impl(options, status, response)
+    // The blinking indicator stays on screen at least this long,
+    // otherwise a fast call would make it a barely visible blip
+    setTimeout(function() {
+        $.fn.zato.invoker.on_form_ended_common_impl(options, status, response);
+    }, $.fn.zato.invoker.config.indicator_min_ms);
 
 };
 
@@ -231,8 +250,16 @@ $.fn.zato.invoker.on_sync_invoke_ended_success = function(options, data) {
 
     let status = '200 OK';
     let onPostSuccessFunc = options['on_post_success_func'];
+    let onSuccessFlashFunc = options['on_success_flash_func'];
 
-    $.fn.zato.invoker.on_form_ended_common(options, status, data);
+    // A deploy confirms its success with a flash next to the Deploy button,
+    // everything else keeps reporting through the result header and the response area
+    if (onSuccessFlashFunc) {
+        onSuccessFlashFunc(options);
+    }
+    else {
+        $.fn.zato.invoker.on_form_ended_common(options, status, data);
+    }
 
     if(onPostSuccessFunc) {
         onPostSuccessFunc();
@@ -257,11 +284,15 @@ $.fn.zato.invoker.run_sync_form_submitter = function(options) {
         $.fn.zato.toggle_css_class($(element), 'hidden', 'invoker-blinking');
     });
 
-    // Disable all the elements that previously might have needed attention
-    onEndedDrawAttention.each(function(element) {
-        let wrappedElement = $(element);
-        wrappedElement.addClass('hidden');
-    });
+    // Disable all the elements that previously might have needed attention,
+    // except when success reports through a flash - then the result header
+    // stays as it is, otherwise it would flicker for the duration of the call
+    if(!options['on_success_flash_func']) {
+        onEndedDrawAttention.each(function(element) {
+            let wrappedElement = $(element);
+            wrappedElement.addClass('hidden');
+        });
+    }
 
     // Submit the form, if we have one on input
     if(requestFormId) {
@@ -535,7 +566,7 @@ $.fn.zato.invoker._toggle_response_detail = function(wrapper, index, item) {
 
     let header = $('<div class="invoker-history-response-detail-header"></div>');
     let title = $('<div class="invoker-history-response-detail-title">Response</div>');
-    let copyButton = $('<button class="invoker-history-response-detail-copy">Copy</button>');
+    let copyButton = $('<button type="button" class="zato-action-button invoker-history-response-detail-copy">Copy</button>');
 
     copyButton.on('click', function(event) {
         event.stopPropagation();
@@ -659,6 +690,7 @@ $.fn.zato.invoker.render_overlay_html = function() {
         +       '<button class="invoker-modal-close-button" id="invoker-modal-close"></button>'
         +     '</div>'
         +     '<div class="invoker-modal-body">'
+        +       '<div class="invoker-more-options-block" id="invoker-extra-fields"></div>'
         +       '<div id="invoker-modal-request-pane"></div>'
         +       '<div class="invoker-modal-buttons">'
         +         '<button type="button" id="invoker-modal-invoke-button" class="zato-action-button">Invoke</button>'
@@ -833,14 +865,39 @@ $.fn.zato.invoker.toggle_more_options = function() {
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.invoker._collect_extra_fields = function() {
+    let out = {};
+    $('#invoker-extra-fields input').each(function() {
+        let element = $(this);
+        out[element.attr('id')] = element.val();
+    });
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.invoker._restore_extra_fields = function(saved) {
+    let extraFields = saved.extra_fields;
+    if (extraFields === undefined) {
+        return;
+    }
+    $('#invoker-extra-fields input').each(function() {
+        let element = $(this);
+        let value = extraFields[element.attr('id')];
+        if (value !== undefined) {
+            element.val(value);
+        }
+    });
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.invoker.open_overlay = function(config) {
-    console.log('[invoker] 1. open_overlay called, config.default_request=', JSON.stringify(config.default_request));
     $.fn.zato.invoker.render_overlay_html();
 
     if (config.default_request === undefined) {
         config.default_request = '';
     }
-    console.log('[invoker] 2. after normalize, config.default_request=', JSON.stringify(config.default_request));
 
     $.fn.zato.invoker._modal_config = config;
     window.zato_invoker_history_index = -1;
@@ -865,9 +922,16 @@ $.fn.zato.invoker.open_overlay = function(config) {
     }
 
     let saved = $.fn.zato.invoker._load_overlay_state(config.history_key);
-    console.log('[invoker] 3. loaded saved state, keys=', JSON.stringify(Object.keys(saved)));
-    console.log('[invoker] 4. saved.request=', JSON.stringify(saved.request));
-    console.log('[invoker] 5. typeof saved.request=', typeof saved.request);
+
+    // Fields specific to a connection type, e.g. the target a message is sent to, always stay visible.
+    let extraFields = $('#invoker-extra-fields');
+    if (config.extra_fields_html === undefined) {
+        extraFields.empty().addClass('hidden');
+    }
+    else {
+        extraFields.html(config.extra_fields_html).removeClass('hidden');
+        $.fn.zato.invoker._restore_extra_fields(saved);
+    }
 
     let content = $('.invoker-modal-content');
 
@@ -886,13 +950,9 @@ $.fn.zato.invoker.open_overlay = function(config) {
     }
 
     let requestValue = saved.request;
-    console.log('[invoker] 6. initial requestValue=', JSON.stringify(requestValue));
-    console.log('[invoker] 7. !requestValue=', !requestValue);
     if (!requestValue) {
         requestValue = config.default_request;
-        console.log('[invoker] 8. used default_request, requestValue=', JSON.stringify(requestValue));
     }
-    console.log('[invoker] 9. final requestValue=', JSON.stringify(requestValue));
 
     let savedMethod = saved.method;
     if (savedMethod === undefined) {
@@ -913,12 +973,22 @@ $.fn.zato.invoker.open_overlay = function(config) {
     $('#invoker-modal-path-params').val(savedPathParams);
     $('#invoker-modal-status').text('');
 
-    if (saved.more_options_open) {
-        $('#invoker-more-options').removeClass('hidden');
+    // A caller may open the overlay with a request of its own, e.g. the one a queued message contains -
+    // what it gives wins over what was saved last time
+    if (config.request !== undefined) {
+        requestValue = config.request;
     }
-    else {
-        $('#invoker-more-options').addClass('hidden');
+    if (config.method !== undefined) {
+        savedMethod = config.method;
+        $('#invoker-modal-method').val(savedMethod);
     }
+    if (config.query_params !== undefined) {
+        savedQueryParams = config.query_params;
+        $('#invoker-modal-query-params').val(savedQueryParams);
+    }
+
+    // The overlay always opens with the more options section closed, whatever was filled in behind it
+    $('#invoker-more-options').addClass('hidden');
 
     // Show the overlay first so Ace can measure its container ..
     $('#invoker-modal-overlay').removeClass('hidden');
@@ -931,11 +1001,16 @@ $.fn.zato.invoker.open_overlay = function(config) {
         $.fn.zato.invoker._request_pane.destroy();
     }
 
-    console.log('[invoker] 10. passing to highlight_pane.init, text=', JSON.stringify(requestValue));
+    // A caller may name the mode the request is highlighted in, otherwise the text itself decides
+    if (config.request_mode !== undefined) {
+        $.fn.zato.invoker._request_ace_mode = config.request_mode;
+    }
+
     $.fn.zato.invoker._request_pane = $.fn.zato.highlight_pane.init({
         container: $requestContainer,
         text: requestValue,
         editable: true,
+        ace_mode: $.fn.zato.invoker._request_ace_mode,
         ace_options: {maxLines: 12, minLines: 12, alwaysShowScrollbars: true, resizable: true}
     });
 
@@ -1009,9 +1084,9 @@ $.fn.zato.invoker._save_overlay_state = function(historyKey) {
         query_params: $('#invoker-modal-query-params').val(),
         path_params: $('#invoker-modal-path-params').val(),
         variables: $('#invoker-modal-variables').val(),
+        extra_fields: $.fn.zato.invoker._collect_extra_fields(),
         response_raw: responseRaw,
-        status: $('#invoker-modal-status').text(),
-        more_options_open: !$('#invoker-more-options').hasClass('hidden')
+        status: $('#invoker-modal-status').text()
     };
     localStorage.setItem('zato_invoker_state_' + historyKey, JSON.stringify(state));
 };

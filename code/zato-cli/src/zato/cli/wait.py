@@ -52,11 +52,11 @@ class Wait(ZatoCommand):
         # We need to look up the server's address through its client ..
         if args.path:
             client = get_client_from_server_conf(args.path, False)
-            address = client.address # type: str
+            address: 'str' = client.address
 
         # .. unless we are given it explicitly.
         else:
-            address = args.address # type: str
+            address: 'str' = args.address
 
         # Check whether we should log progress
         silent = getattr(args, 'silent', False)

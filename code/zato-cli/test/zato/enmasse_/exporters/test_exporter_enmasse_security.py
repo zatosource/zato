@@ -8,17 +8,22 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,7 +41,8 @@ class TestEnmasseSecurityExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -55,7 +61,7 @@ class TestEnmasseSecurityExporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 
@@ -75,7 +81,6 @@ class TestEnmasseSecurityExporter(TestCase):
         security_list_from_yaml = self.yaml_config.get('security', [])
 
         # 2. Import these definitions into the database to have something to export
-        _ = self.importer.get_cluster(self.session) # Ensure importer has cluster context
         created_security, _ = self.security_importer.sync_security_definitions(security_list_from_yaml, self.session)
         self.session.commit()
 
@@ -114,13 +119,73 @@ class TestEnmasseSecurityExporter(TestCase):
 
             # Check type-specific fields
             if yaml_def.get('type') == 'bearer_token':
-                for field in ['auth_endpoint', 'client_id_field', 'client_secret_field', 'grant_type', 'data_format']:
+                bearer_fields = [
+                    'auth_endpoint', 'client_id_field', 'client_secret_field', 'grant_type', 'data_format',
+                    'client_auth_method', 'jwt_algorithm', 'key_id', 'scopes', 'assertion_audience', 'certificate',
+                ]
+                for field in bearer_fields:
                     if field in yaml_def:
                         self.assertEqual(exported_def.get(field), yaml_def.get(field), f'Field {field} mismatch for security definition "{name}"')
 
                 # Check extra_fields if present
                 if 'extra_fields' in yaml_def:
                     self.assertEqual(exported_def.get('extra_fields'), yaml_def.get('extra_fields'), f'Extra fields mismatch for security definition "{name}"')
+
+                # The private key is import-only, the same as the password
+                self.assertNotIn('private_key', exported_def, f'Private key must not be exported for "{name}"')
+                self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
+
+            # Check WS-Security fields - every mode-specific attribute must round-trip through opaque storage
+            if yaml_def.get('type') == 'wss':
+                wss_fields = [
+                    'is_active', 'mode', 'use_digest', 'sign', 'encrypt', 'signing_key', 'signing_certificate_chain',
+                    'decryption_key', 'peer_certificate', 'trust_anchors', 'issuer', 'subject', 'audience',
+                ]
+
+                for field in wss_fields:
+                    if field in yaml_def:
+                        self.assertIn(field, exported_def, f'Field {field} missing from export of "{name}"')
+                        self.assertEqual(exported_def[field], yaml_def[field], f'Field {field} mismatch for security definition "{name}"')
+
+                # Passwords are never exported
+                self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
+
+            # Check mTLS fields - the certificate material paths and channel match criteria
+            # must round-trip through opaque storage
+            if yaml_def.get('type') == 'mtls':
+                mtls_fields = [
+                    'is_active', 'cert_path', 'key_path', 'ca_certs_path', 'client_cert_fingerprint',
+                    'client_cert_subject_dn',
+                ]
+
+                for field in mtls_fields:
+                    if field in yaml_def:
+                        self.assertIn(field, exported_def, f'Field {field} missing from export of "{name}"')
+                        self.assertEqual(exported_def[field], yaml_def[field], f'Field {field} mismatch for security definition "{name}"')
+
+                # Passwords are never exported
+                self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
+
+                # An mTLS definition has no username either
+                self.assertNotIn('username', exported_def, f'Username must not be exported for "{name}"')
+
+            # Check Kerberos (SPNEGO) fields - the principal and keytab details
+            # must round-trip through opaque storage
+            if yaml_def.get('type') == 'spnego':
+                spnego_fields = [
+                    'is_active', 'principal', 'keytab_path', 'target_spn', 'needs_delegation',
+                ]
+
+                for field in spnego_fields:
+                    if field in yaml_def:
+                        self.assertIn(field, exported_def, f'Field {field} missing from export of "{name}"')
+                        self.assertEqual(exported_def[field], yaml_def[field], f'Field {field} mismatch for security definition "{name}"')
+
+                # Passwords are never exported
+                self.assertNotIn('password', exported_def, f'Password must not be exported for "{name}"')
+
+                # An SPNEGO definition has no username either
+                self.assertNotIn('username', exported_def, f'Username must not be exported for "{name}"')
 
             # Check rate_limiting if present in the YAML definition
             if rate_limiting := yaml_def.get('rate_limiting'):

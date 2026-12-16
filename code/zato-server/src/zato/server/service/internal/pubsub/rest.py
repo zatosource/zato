@@ -8,20 +8,29 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from base64 import b64decode
-from http.client import BAD_REQUEST, FORBIDDEN, UNAUTHORIZED
+from http.client import BAD_REQUEST, CONFLICT, UNAUTHORIZED
 from logging import getLogger
+
+# gevent
+from gevent import get_hub
 
 # Zato
 from zato.common.api import PubSub
+from zato.common.pubsub.sql.config import Max_Pull_Wait_Ms
+from zato.common.pubsub.sql.writes import PubSubDuplicateMsgID
 from zato.common.pubsub.util import validate_topic_name
 from zato.common.util.auth import check_basic_auth
 from zato.server.service import AsIs, Int, Service
+from zato.server.service.internal.pubsub.rest_publication import parse_publication, PublicationError
+
+# Zato - Rust
+from zato_common_core.zato_common_core import encode_pull_response
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, anylist
+    from zato.common.typing_ import anydict, anytuple, strnone
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -31,27 +40,26 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-_min_priority = PubSub.Message.Priority_Min
-_max_priority = PubSub.Message.Priority_Max
-_default_priority = PubSub.Message.Priority_Default
-_default_expiration = PubSub.Message.Default_Expiration
 _max_messages_default = 50
 _max_messages_limit = 1000
 _max_len_default = PubSub.Message.Default_Max_Len
 _max_len_limit = PubSub.Message.Default_Max_Len
 
+# A pull does not wait for publications unless it asks to
+_wait_ms_default = 0
+
 _status_ok = PubSub.Status.OK
 _status_bad_request = PubSub.Status.Bad_Request
 _status_unauthorized = PubSub.Status.Unauthorized
-_status_forbidden = PubSub.Status.Forbidden
+_status_conflict = PubSub.Status.Conflict
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def extract_basic_auth_credentials(wsgi_environ:'anydict') -> 'tuple':
+def extract_basic_auth_credentials(request_ctx:'anydict') -> 'tuple':
     """ Extracts username and password from HTTP Basic Auth header.
     """
-    auth_header = wsgi_environ.get('HTTP_AUTHORIZATION', '')
+    auth_header = request_ctx.get('HTTP_AUTHORIZATION', '')
     if not auth_header.startswith('Basic '):
         return None, None
 
@@ -81,33 +89,73 @@ class PubSubRESTService(Service):
     def authenticate(self) -> 'tuple':
         """ Extract and validate credentials. Returns (username, error_response) tuple.
         """
-        username, password = extract_basic_auth_credentials(self.wsgi_environ)
+        username, _ = extract_basic_auth_credentials(self.request_ctx)
 
         if not username:
             return None, ('Authentication required', _status_unauthorized, UNAUTHORIZED)
 
-        if not self._validate_credentials(username, password):
+        if not self._validate_credentials(username):
             return None, ('Invalid credentials', _status_unauthorized, UNAUTHORIZED)
 
         return username, None
 
-    def _validate_credentials(self, username:'str', password:'str') -> 'bool':
-        """ Validate username/password against all basic auth security definitions.
+    def set_error(self, error:'anytuple') -> 'None':
+        """ Returns to the client the details, status and status code of an error.
         """
-        basic_auth_config = self.server.config_manager.request_dispatcher.url_data.basic_auth_config
-        auth_header = self.wsgi_environ.get('HTTP_AUTHORIZATION', '')
+        self.response.payload.is_ok = False
+        self.response.payload.cid = self.cid
+        self.response.payload.details, self.response.payload.status, self.response.status_code = error
 
-        for sec_def in basic_auth_config.values():
-            config = sec_def['config']
-            if not config['is_active']:
-                continue
-            expected_username = config['username']
-            expected_password = config['password']
-            if expected_username and expected_password:
-                result = check_basic_auth(self.cid, auth_header, expected_username, expected_password)
-                if result is True:
-                    return True
-        return False
+    def _get_sec_def(self, username:'str') -> 'anydict | None':
+        """ Returns the security definition the given username belongs to, out of the pub/sub clients
+        the server knows of - a definition that pub/sub was never told about is not a caller here.
+        """
+        # The pub/sub client store is filled from the permissions and subscriptions of the environment,
+        # so this is both the lookup by username and what says the definition may be used here ..
+        sec_name = self.server.pubsub_subscriptions.get_sec_name_by_username(username)
+
+        if not sec_name:
+            logger.info('No pub/sub client for username `%s`, cid:`%s`', username, self.cid)
+            return None
+
+        # .. and the name it answers with is what the definitions themselves are held under.
+        basic_auth_config = self.server.url_data.basic_auth_config
+        sec_def = basic_auth_config.get(sec_name)
+
+        # A pub/sub client of another definition type has no Basic Auth credentials to be reached with
+        if sec_def is None:
+            logger.info('Pub/sub client `%s` is no Basic Auth definition, cid:`%s`', sec_name, self.cid)
+            return None
+
+        out = sec_def['config']
+        return out
+
+    def _validate_credentials(self, username:'str') -> 'bool':
+        """ Whether the credentials the request contains are those of the pub/sub client
+        the username belongs to.
+        """
+        config = self._get_sec_def(username)
+
+        if config is None:
+            return False
+
+        if not config['is_active']:
+            logger.info('Pub/sub client `%s` is not active, cid:`%s`', config['name'], self.cid)
+            return False
+
+        # A definition with no credentials of its own can be reached with none either
+        expected_username = config['username']
+        expected_password = config['password']
+
+        if not (expected_username and expected_password):
+            logger.info('Pub/sub client `%s` has no credentials, cid:`%s`', config['name'], self.cid)
+            return False
+
+        auth_header = self.request_ctx.get('HTTP_AUTHORIZATION', '')
+        result = check_basic_auth(self.cid, auth_header, expected_username, expected_password)
+
+        out = result is True
+        return out
 
 # ################################################################################################################################
 
@@ -119,7 +167,8 @@ class Publish(PubSubRESTService):
     """
     name = 'pubsub.rest.publish'
 
-    input = 'topic_name', AsIs('data'), '-priority', '-expiration', AsIs('-correl_id'), AsIs('-in_reply_to'), AsIs('-ext_client_id'), '-pub_time'
+    input = 'topic_name', AsIs('data'), '-priority', '-expiration', AsIs('-correl_id'), AsIs('-in_reply_to'), \
+        AsIs('-ext_client_id'), '-pub_time', AsIs('-msg_id')
     output = AsIs('-msg_id'), '-is_ok', '-cid', AsIs('-status'), '-details'
 
 # ################################################################################################################################
@@ -133,93 +182,50 @@ class Publish(PubSubRESTService):
         # Authenticate
         username, error = self.authenticate()
         if error:
-            self.response.payload.is_ok = False
-            self.response.payload.cid = cid
-            self.response.payload.details, self.response.payload.status, self.response.status_code = error
+            self.set_error(error)
             return
 
-        # Get topic name
-        topic_name = input.topic_name
-
-        # Validate topic name
-        try:
-            validate_topic_name(topic_name)
-        except Exception as e:
-            self.response.payload.is_ok = False
-            self.response.payload.cid = cid
-            self.response.payload.status = _status_bad_request
-            self.response.payload.details = str(e)
-            self.response.status_code = BAD_REQUEST
-            return
-
-        # Check permissions
-        matcher = self.server.pubsub_pattern_matcher
-        permission_result = matcher.evaluate(username, topic_name, 'publish')
-
-        if not permission_result.is_ok:
-            self.response.payload.is_ok = False
-            self.response.payload.cid = cid
-            self.response.payload.status = _status_unauthorized
-            self.response.payload.details = 'Permission denied'
-            self.response.status_code = UNAUTHORIZED
-            return
-
-        # Check if the topic is active ..
-        if not self.server.config_manager.is_pubsub_topic_active(topic_name):
-            self.response.payload.is_ok = False
-            self.response.payload.cid = cid
-            self.response.payload.status = _status_forbidden
-            self.response.payload.details = f'Topic {topic_name} is inactive'
-            self.response.status_code = FORBIDDEN
-            return
-
-        # Get message data
-        data = input.data
-
-        if data is None:
-            self.response.payload.is_ok = False
-            self.response.payload.cid = cid
-            self.response.payload.status = _status_bad_request
-            self.response.payload.details = "Invalid input: 'data' element missing"
-            self.response.status_code = BAD_REQUEST
-            return
-
-        # Get optional parameters with safe parsing
-        try:
-            priority = int(input.priority) if input.priority not in (None, '') else _default_priority
-        except (ValueError, TypeError):
-            priority = _default_priority
+        # The publication is validated and checked against the permissions and the state of its topic ..
+        fields:'anydict' = {
+            'topic_name': input.topic_name,
+            'data': input.data,
+            'priority': input.priority,
+            'expiration': input.expiration,
+            'correl_id': input.correl_id,
+            'in_reply_to': input.in_reply_to,
+            'ext_client_id': input.ext_client_id,
+            'pub_time': input.pub_time,
+            'msg_id': input.msg_id,
+        }
 
         try:
-            expiration = int(input.expiration) if input.expiration not in (None, '') else _default_expiration
-        except (ValueError, TypeError):
-            expiration = _default_expiration
+            publication = parse_publication(self.server, username, cid, fields)
+        except PublicationError as e:
+            self.set_error(e.error)
+            return
 
-        correl_id = input.correl_id or cid
-        in_reply_to = input.in_reply_to or ''
-        ext_client_id = input.ext_client_id or ''
-        pub_time = input.pub_time or ''
+        topic_name = publication.topic_name
 
-        # Validate priority
-        if priority < _min_priority or priority > _max_priority:
-            priority = _default_priority
-
-        # Validate expiration
-        if expiration < 1:
-            expiration = 1
-
-        # .. publish to Redis ..
-        result = self.server.pubsub_redis.publish(
-            topic_name,
-            data,
-            priority=priority,
-            expiration=expiration,
-            correl_id=correl_id,
-            in_reply_to=in_reply_to,
-            ext_client_id=ext_client_id,
-            publisher=username,
-            pub_time=pub_time,
-        )
+        # .. and publish to the pub/sub database, where a message ID of the client's own that stands for another message
+        # .. is a conflict.
+        try:
+            result = self.server.pubsub_backend.publish(
+                topic_name,
+                publication.data,
+                priority=publication.priority,
+                expiration=publication.expiration,
+                correl_id=publication.correl_id,
+                in_reply_to=publication.in_reply_to,
+                ext_client_id=publication.ext_client_id,
+                publisher=username,
+                pub_time=publication.pub_time,
+                cid=cid,
+                msg_id=publication.msg_id,
+            )
+        except PubSubDuplicateMsgID as e:
+            error = (str(e), _status_conflict, CONFLICT)
+            self.set_error(error)
+            return
 
         # Build response
         self.response.payload.is_ok = True
@@ -235,7 +241,7 @@ class GetMessages(PubSubRESTService):
     """
     name = 'pubsub.rest.get-messages'
 
-    input = Int('-max_messages'), Int('-max_len')
+    input = Int('-max_messages'), Int('-max_len'), Int('-wait_ms')
     output = AsIs('-messages'), Int('-message_count'), '-is_ok', '-cid', AsIs('-status'), '-details'
 
 # ################################################################################################################################
@@ -268,27 +274,28 @@ class GetMessages(PubSubRESTService):
         # Get optional parameters, capping at documented maximums
         max_messages = min(input.max_messages if input.max_messages else _max_messages_default, _max_messages_limit)
         max_len = min(input.max_len if input.max_len else _max_len_default, _max_len_limit)
+        wait_ms = min(input.wait_ms if input.wait_ms else _wait_ms_default, Max_Pull_Wait_Ms)
 
-        # Fetch messages from Redis
-        raw_messages = self.server.pubsub_redis.fetch_messages(
+        # Lease the messages, which hands each of them to this client alone until it acknowledges them,
+        # waiting for up to wait_ms for a publication if the queue is empty ..
+        raw_messages = self.server.pubsub_backend.pull_messages(
             sub_key,
             max_messages=max_messages,
-            max_len=max_len
+            max_len=max_len,
+            wait_ms=wait_ms,
         )
 
-        # .. format and acknowledge each message for the REST pull path ..
-        messages = self.server.pubsub_redis.format_messages_for_rest(raw_messages, sub_key)
+        # .. format them for the REST pull path ..
+        messages = self.server.pubsub_backend.format_messages_for_rest(raw_messages, sub_key)
 
-        # Build response
-        self.response.payload.is_ok = True
-        self.response.payload.cid = cid
-        self.response.payload.messages = messages
-        self.response.payload.message_count = len(messages)
-        self.response.payload.status = _status_ok
+        # .. and encode the response in a thread of the pool, which writes the JSON without the GIL,
+        # .. so that the event loop serves other requests while megabytes of payloads are encoded.
+        hub = get_hub()
+        self.response.payload = hub.threadpool.apply(encode_pull_response, (cid, _status_ok, messages))
 
 # ################################################################################################################################
 
-    def _get_sub_key_for_user(self, username:'str') -> 'str':
+    def _get_sub_key_for_user(self, username:'str') -> 'strnone':
         """ Get the subscription key for a user.
         """
         # Look up in the subscriptions store
@@ -349,8 +356,8 @@ class Subscribe(PubSubRESTService):
         # Get or create sub_key for this user
         sub_key = self.server.pubsub_subscriptions.get_or_create_sub_key(username)
 
-        # Subscribe in Redis
-        self.server.pubsub_redis.subscribe(sub_key, topic_name)
+        # Record the subscription in the pub/sub database
+        self.server.pubsub_backend.subscribe(sub_key, topic_name)
 
         # Persist subscription in ODB
         self._persist_subscription(username, topic_name, sub_key)
@@ -380,7 +387,7 @@ class Subscribe(PubSubRESTService):
 
 # ################################################################################################################################
 
-    def _get_sec_name(self, username:'str') -> 'str':
+    def _get_sec_name(self, username:'str') -> 'strnone':
         """ Get security definition name for username.
         """
         return self.server.pubsub_subscriptions.get_sec_name_by_username(username)
@@ -435,11 +442,11 @@ class Unsubscribe(PubSubRESTService):
             self.response.payload.status = _status_ok
             return
 
-        # Unsubscribe in Redis
-        self.server.pubsub_redis.unsubscribe(sub_key, topic_name)
+        # Remove the subscription from the pub/sub database
+        self.server.pubsub_backend.unsubscribe(sub_key, topic_name)
 
         # Only clear sub_key if no remaining subscriptions
-        remaining_topics = self.server.pubsub_redis.get_subscribed_topics(sub_key)
+        remaining_topics = self.server.pubsub_backend.get_subscribed_topics(sub_key)
         if not remaining_topics:
             self.server.pubsub_subscriptions.clear_sub_key(username)
 
@@ -467,7 +474,7 @@ class Unsubscribe(PubSubRESTService):
 
 # ################################################################################################################################
 
-    def _get_sec_name(self, username:'str') -> 'str':
+    def _get_sec_name(self, username:'str') -> 'strnone':
         """ Get security definition name for username.
         """
         return self.server.pubsub_subscriptions.get_sec_name_by_username(username)

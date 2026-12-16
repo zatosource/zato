@@ -21,6 +21,7 @@ from zato.common.broker_message import OUTGOING
 from zato.common.odb.model import OutgoingOdoo
 from zato.common.odb.query import out_odoo_list
 from zato.common.util.api import ping_odoo
+from zato.server.service import Int
 from zato.server.service.internal import AdminService, ChangePasswordBase
 from zato.server.service.meta import CreateEditMeta, DeleteMeta, GetListMeta
 
@@ -90,7 +91,7 @@ class ChangePassword(ChangePasswordBase):
 class Ping(AdminService):
     """ Pings an Odoo connection to check its configuration.
     """
-    input = 'id',
+    input = Int('id'),
     output = 'info',
 
     def handle(self):

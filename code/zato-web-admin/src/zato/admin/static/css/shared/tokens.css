@@ -1,0 +1,60 @@
+/* Shared design tokens - the single source of the palette, radii and
+   page-heading metrics, consumed by style.css and by standalone pages
+   that reuse the dashboard kit without the rest of the web admin CSS. */
+
+:root {
+    --zato-seablue: #012845;
+    --zato-seablue-light1: #063c65;
+    --zato-seablue-light2: #14578a;
+    --zato-seablue-light3: #2f81bf;
+    --zato-tile-dark1: #080808;
+    --zato-tile-dark2: #0c0c0c;
+    --zato-tile-darkblue: #060b14;
+    --zato-hero-bg: #1a1a1a;
+    --zato-pill-radius: 3px;
+    --zato-link-hover: #006fbf;
+    --zato-link-dash: rgba(0, 0, 0, 0.35);
+
+    /* The blue an in-text action link is drawn in - detail pagination */
+    --detail-link-color: #037ac7;
+
+    /* The green a status line answers in once something went through */
+    --zato-status-ok-color: #067f39;
+
+    /* The gray the listing tables write in - their cells and the links inside them */
+    --zato-table-text: rgb(64, 64, 64);
+    --zato-row-hover: rgba(210, 195, 120, 0.15);
+    --primary-dark: var(--zato-seablue);
+    --background-light: #f8f9fa;
+    --white: #ffffff;
+    --border-light: #e9ecef;
+    --text-muted: #6c757d;
+    --shadow-dark: var(--zato-seablue-light1);
+    --zato-badge-gold: #ffd700;
+    --zato-badge-shine: rgba(255, 255, 255, 0.15);
+    --zato-badge-border: rgba(255, 255, 255, 0.2);
+
+    --zato-page-heading-margin-inline: 1.875rem;
+    --zato-page-heading-padding-block: 10px;
+    --zato-page-heading-padding-inline-start: 0;
+    --zato-page-heading-padding-inline-end: 10px;
+
+    /* The palette the shared UI kits read - the decision lines, the popover
+       micro-forms, the summary links and the wizards built out of them */
+    --zato-ui-accent: var(--zato-seablue-light2);
+
+    /* What a picked option wears - the lighter of the two dashboard blues,
+       so a choice made reads as a choice made and not as an alarm */
+    --zato-ui-accent-soft: var(--zato-seablue-light3);
+    --zato-ui-done: #28a745;
+    --zato-ui-error: #dc3545;
+    --zato-ui-border: #d9dee3;
+    --zato-ui-border-strong: #b8c0c7;
+    --zato-ui-text: #1a1a2e;
+    --zato-ui-text-muted: #71717a;
+    --zato-ui-text-faint: #9ca3af;
+
+    /* Every button inside one of the kits - a popover's OK, a panel's OK
+       and Cancel, a wizard's footer - reads at this one size */
+    --zato-ui-button-font-size: 11px;
+}

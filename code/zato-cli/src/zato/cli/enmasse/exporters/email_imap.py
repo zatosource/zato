@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
-from zato.common.api import GENERIC
+from zato.common.api import EMAIL, GENERIC
 from zato.common.odb.model import to_json
 from zato.common.odb.query import email_imap_list
 from zato.common.util.sql import parse_instance_opaque_attr
@@ -54,7 +54,7 @@ class IMAPExporter:
 
 # ################################################################################################################################
 
-    def export(self, session:'SASession', cluster_id:'int') -> 'list_[anydict]':
+    def export(self, session:'SASession') -> 'list_[anydict]':
         """ Exports IMAP connection definitions.
         """
         logger.info('Exporting IMAP connection definitions with exclusions')
@@ -68,7 +68,7 @@ class IMAPExporter:
         exported_imap = []
 
         # Get all IMAP connection definitions from the database
-        imap_defs = email_imap_list(session, cluster_id)
+        imap_defs = email_imap_list(session)
 
         imap_items = to_json(imap_defs, return_as_dict=True)
 
@@ -113,6 +113,28 @@ class IMAPExporter:
             # Only include timeout if not the default (30)
             if (timeout := item.get('timeout')) and timeout != 30:
                 imap_conn['timeout'] = timeout
+
+            # Include the linked scheduler job configuration, if any - the job ID itself
+            # is never exported because IDs are not portable across environments.
+            if scheduler_service := item.get('scheduler_service'):
+                imap_conn['scheduler_run_every'] = item['scheduler_run_every']
+                imap_conn['scheduler_run_unit'] = item['scheduler_run_unit']
+                if scheduler_start_date := item.get('scheduler_start_date'):
+                    imap_conn['scheduler_start_date'] = scheduler_start_date
+                imap_conn['scheduler_service'] = scheduler_service
+
+                # The invoke-with mode is exported only if it differs from the default message one
+                if scheduler_invoke_with := item.get('scheduler_invoke_with'):
+                    if scheduler_invoke_with != EMAIL.IMAP.Scheduler.InvokeWith.Message:
+                        imap_conn['scheduler_invoke_with'] = scheduler_invoke_with
+
+            # The audit log is on by default so only the off state is exported
+            if item.get('is_audit_log_active') is False:
+                imap_conn['is_audit_log_active'] = False
+
+            # Payloads leave with the audit export only when the flag is on, so only the on state is exported
+            if item.get('is_audit_export_payload_active') is True:
+                imap_conn['is_audit_export_payload_active'] = True
 
             exported_imap.append(imap_conn)
 

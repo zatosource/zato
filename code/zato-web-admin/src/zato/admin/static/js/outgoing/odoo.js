@@ -28,12 +28,43 @@ $(document).ready(function() {
     });
 })
 
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.outgoing.odoo.field_descriptions = {
+    'id_name': 'A unique name for this connection. Services look it up by this name through self.out.odoo.get.',
+    'id_is_active': 'Whether this connection can be used. ' +
+        'Services cannot invoke Odoo through an inactive connection.',
+    'id_host': 'Host name or IP address the Odoo server listens on, without any protocol prefix.',
+    'id_port': 'Port the Odoo server listens on. The standard Odoo port is 8069.',
+    'id_user': 'Odoo login of the account the connection authenticates as. ' +
+        'Its password is set separately with the Change password link.',
+    'id_database': 'Name of the Odoo database to work with. ' +
+        'One server may host multiple databases and each connection uses exactly one.',
+    'id_protocol': 'Which protocol the connection uses to reach Odoo - XML-RPC or JSON-RPC, ' +
+        'each in plain or TLS form. ' +
+        'The TLS variants require the server to expose HTTPS.',
+    'id_pool_size': 'How many connections are kept open in the pool. ' +
+        'More lets concurrent services call Odoo in parallel at the cost of more open sessions.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.outgoing.odoo.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new outgoing Odoo connection', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.outgoing.odoo.field_descriptions
+    });
 }
 
 $.fn.zato.outgoing.odoo.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Update the outgoing Odoo connection', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.outgoing.odoo.field_descriptions
+    });
 }
 
 $.fn.zato.outgoing.odoo.data_table.new_row = function(item, data, include_tr) {
@@ -79,6 +110,5 @@ $.fn.zato.outgoing.odoo.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.outgoing.odoo.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Odoo connection [{0}] deleted',
-        'Are you sure you want to delete the outgoing Odoo connection [{0}]?',
-        true);
+        'Are you sure you want to delete the outgoing Odoo connection [{0}]?');
 }

@@ -12,13 +12,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 class Microsoft365ConfigObject:
     def __init__(self):
         self._config_attrs = []
-        self.id   = -1         # type: int
-        self.name = ''         # type: str
-        self.is_active = True  # type: bool
-        self.tenant_id = ''    # type: str
-        self.client_id = ''    # type: str
-        self.secret_value = '' # type: str
-        self.auth_redirect_url = '' # type: str
+        self.id: 'int' = -1
+        self.name: 'str' = ''
+        self.is_active: 'bool' = True
+        self.tenant_id: 'str' = ''
+        self.client_id: 'str' = ''
+        self.secret_value: 'str' = ''
+        self.auth_redirect_url: 'str' = ''
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -160,15 +160,11 @@ function showTopicsAlert(pattern, event) {
         dialog.css(newPosition);
     }
 
-    // Make AJAX call to get matching topics
-    var clusterIdVal = '1';
-
     // Get the CSRF token
     var csrfToken = $.cookie('csrftoken');
 
     // Data to be sent to server
     var requestData = {
-        cluster_id: clusterIdVal,
         pattern: pattern,
         csrfmiddlewaretoken: csrfToken
     };
@@ -202,7 +198,7 @@ function showTopicsAlert(pattern, event) {
                     if (index > 0) contentHtml += '<div class="topic-divider"></div>';
                     contentHtml += '<div class="topic-item">';
                     var encodedTopicName = encodeURIComponent(topic.name);
-                    contentHtml += '<div class="topic-item-name"><a href="/zato/pubsub/topic/?cluster=1' + '&query=' + encodedTopicName + '" target="_blank">' + topic.name + '</a></div>';
+                    contentHtml += '<div class="topic-item-name"><a href="/zato/pubsub/topic/?query=' + encodedTopicName + '" target="_blank">' + topic.name + '</a></div>';
                     if (topic.description) {
                         contentHtml += '<div class="topic-item-description">' + topic.description + '</div>';
                     }
@@ -545,8 +541,28 @@ $.fn.zato.pubsub.permission.data_table = {};
 
 // /////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.pubsub.permission.field_descriptions = {
+
+    'id_sec_base_id': 'The Basic Auth definition this permission applies to. ' +
+        'It represents an API client of pub/sub topics, ' +
+        'the same credentials are used to publish and subscribe.',
+    'id_access_type': 'What the client is allowed to do with matching topics. ' +
+        'Publisher can only send messages, subscriber can only receive them, ' +
+        'and publisher and subscriber can do both.',
+    'id_pattern_type_0': 'Topic patterns this permission covers. Use * to match a whole name segment, ' +
+        'e.g. orders.* matches orders.processed but not orders.eu.processed. ' +
+        'Exact patterns are evaluated before wildcards.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.pubsub.permission.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new permission', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.pubsub.permission.field_descriptions
+    });
 
     // Function to populate security definitions and initialize form
     function initializeCreateForm() {
@@ -593,6 +609,11 @@ $.fn.zato.pubsub.permission.edit = function(id) {
     }
 
     $.fn.zato.data_table._create_edit('edit', 'Update permission `' + instance.name + '`', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.pubsub.permission.field_descriptions
+    });
 
     $('#edit-div').hide();
 
@@ -679,8 +700,7 @@ $.fn.zato.pubsub.permission.edit = function(id) {
         $container.append('<input type="hidden" id="id_edit-sec_base_id" name="edit-sec_base_id" value="' + instance.sec_base_id + '"/>');
 
         var secName = instance.name;
-        var clusterID = '1';
-        var secLink = '<a href="/zato/security/basic-auth/?cluster=' + clusterID + '&query=' + encodeURIComponent(secName) + '" target="_blank">' + secName + '</a>';
+        var secLink = '<a href="/zato/security/basic-auth/?query=' + encodeURIComponent(secName) + '" target="_blank">' + secName + '</a>';
         $container.append(secLink);
 
         updatePatternTypeOptions('edit');
@@ -773,7 +793,7 @@ $.fn.zato.pubsub.permission.data_table.new_row = function(item, data, include_tr
     row += "<td class='numbering'>&nbsp;</td>";
     row += "<td class='impexp'><input type='checkbox' /></td>";
     // Format security definition name as a clickable link
-    var secLink = String.format('<a href="/zato/security/basic-auth/?cluster=1&query={0}">{1}</a>',
+    var secLink = String.format('<a href="/zato/security/basic-auth/?query={0}">{1}</a>',
                               encodeURIComponent(item.name),
                               item.name);
     row += String.format('<td>{0}</td>', secLink);
@@ -799,8 +819,7 @@ $.fn.zato.pubsub.permission.data_table.new_row = function(item, data, include_tr
 $.fn.zato.pubsub.permission.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Permission `{0}` deleted',
-        'Are you sure you want to delete permission `{0}`?',
-        true);
+        'Are you sure you want to delete permission `{0}`?');
 }
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -929,8 +948,10 @@ function populatePatterns(formType, patternString) {
             patternValue = patternValue.substring(4);
         }
 
+        // The first select has the id the Patterns caption label points at
+        var selectId = index === 0 ? 'id_' + (formType === 'edit' ? 'edit-' : '') + 'pattern_type_0' : '';
         var row = $('<div class="pattern-row">' +
-            '<select name="pattern_type_' + index + '" class="pattern-type-select">' +
+            '<select' + (selectId ? ' id="' + selectId + '"' : '') + ' name="pattern_type_' + index + '" class="pattern-type-select">' +
             '<option value="pub"' + (patternType === 'pub' ? ' selected' : '') + '>Publish</option>' +
             '<option value="sub"' + (patternType === 'sub' ? ' selected' : '') + '>Subscribe</option>' +
             '</select>' +
@@ -1010,10 +1031,8 @@ function updatePatternTypeOptions(formType) {
 // Live form updates registration
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// Only the create form has a security select - the edit form displays the definition
+// as a link with a hidden input, so there is nothing to update live there.
 $.fn.zato.live_form_updates.register('create', [
-    {object_type: 'security_basic', target_select: '#id_sec_base_id'}
-]);
-
-$.fn.zato.live_form_updates.register('edit', [
-    {object_type: 'security_basic', target_select: '#id_edit-sec_base_id'}
+    {object_type: 'security_pubsub_permission', target_select: '#id_sec_base_id'}
 ]);

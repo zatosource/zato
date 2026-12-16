@@ -8,6 +8,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 from __future__ import absolute_import, division, print_function, unicode_literals
 
+# stdlib
+import os
+
 # Zato
 from zato.cli import ManageCommand
 from zato.common.util.open_ import open_r
@@ -60,10 +63,11 @@ class Stop(ManageCommand):
 
         # stdlib
         import signal
-        
+
         # Zato
-        from zato.common.util.updates import setup_update_file_logger
-        setup_update_file_logger(component_name='server-stop')
+        from zato.common.util.update_log import setup_update_file_logger
+        env_dir = os.path.dirname(self.component_dir)
+        setup_update_file_logger(env_dir, component_name='server-stop')
 
         self.signal('Server', 'SIGTERM', signal.SIGTERM)
 
@@ -73,10 +77,11 @@ class Stop(ManageCommand):
 
         # stdlib
         import signal
-        
+
         # Zato
-        from zato.common.util.updates import setup_update_file_logger
-        setup_update_file_logger(component_name='dashboard-stop')
+        from zato.common.util.update_log import setup_update_file_logger
+        env_dir = os.path.dirname(self.component_dir)
+        setup_update_file_logger(env_dir, component_name='dashboard-stop')
 
         self.signal('Web admin', 'SIGTERM', signal.SIGTERM)
 
@@ -86,10 +91,11 @@ class Stop(ManageCommand):
 
         # stdlib
         import signal
-        
+
         # Zato
-        from zato.common.util.updates import setup_update_file_logger
-        setup_update_file_logger(component_name='scheduler-stop')
+        from zato.common.util.update_log import setup_update_file_logger
+        env_dir = os.path.dirname(self.component_dir)
+        setup_update_file_logger(env_dir, component_name='scheduler-stop')
 
         self.signal('Scheduler', 'SIGTERM', signal.SIGTERM)
 

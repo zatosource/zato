@@ -1,0 +1,64 @@
+/*
+ * MCP gateway wizard - the PII fields of step 2, in the popover of
+ * gateway/mcp-wizard/pii.js. The fields themselves are styled in
+ * gateway/mcp-wizard.css.
+ */
+
+/* ------------------------------------------------------------ */
+/* PII - tokens                                                 */
+/* ------------------------------------------------------------ */
+
+/* The step's longest question is "Allow agent filters", so the column of
+   answers starts after it for every line of the step */
+.mcp-wizard-wide-labels {
+    --decision-line-label-width: 12em;
+}
+
+:root {
+    --mcp-wizard-pii-gap: 12px;
+    --mcp-wizard-pii-label-gap: 6px;
+}
+
+/* ------------------------------------------------------------ */
+/* PII - the fields                                             */
+/* ------------------------------------------------------------ */
+
+.mcp-wizard-pii-holder[hidden] {
+    display: none;
+}
+
+/* Each control stands right by its own label - a switch after its words,
+   a select under its name - and every label reads the same */
+.mcp-wizard-pii-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mcp-wizard-pii-gap);
+}
+
+.mcp-wizard-pii-fields label {
+    font-size: 12px;
+    color: var(--zato-ui-text);
+    cursor: pointer;
+}
+
+.mcp-wizard-pii-switch {
+    display: flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: var(--mcp-wizard-pii-label-gap);
+}
+
+.mcp-wizard-pii-switch > input[type="checkbox"] {
+    margin: 0;
+}
+
+.mcp-wizard-pii-select {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mcp-wizard-pii-label-gap);
+}
+
+/* A label is as wide as its words, so a click beside them does not open the select */
+.mcp-wizard-pii-select > label {
+    align-self: flex-start;
+}

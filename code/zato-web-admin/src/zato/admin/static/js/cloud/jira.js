@@ -24,25 +24,55 @@ $(document).ready(function() {
         'username',
     ]);
 
+    // Generic connection names are unique per connection type,
+    // so the check is scoped to this page's own type.
     var unique_constraints = [
-        {field: 'name', entity_type: 'generic_connection', attr_name: 'name'}
+        {field: 'name', entity_type: 'generic_connection', attr_name: 'name',
+            filter_name: 'type_', filter_value: 'cloud-jira'}
     ];
-    $.each(unique_constraints, function(i, c) {
-        $.fn.zato.validate_unique('#id_' + c.field, c.entity_type, c.attr_name);
-        $.fn.zato.validate_unique('#id_edit-' + c.field, c.entity_type, c.attr_name);
+    $.each(unique_constraints, function(index, constraint) {
+        $.fn.zato.validate_unique('#id_' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
+        $.fn.zato.validate_unique('#id_edit-' + constraint.field, constraint.entity_type, constraint.attr_name, constraint);
     });
 })
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.cloud.jira.field_descriptions = {
+    'id_name': 'A unique name for this Jira connection. ' +
+        'Used to identify it in services, logs and the dashboard.',
+    'id_is_active': 'Whether this connection can be used. Services cannot look up an inactive connection.',
+    'id_is_cloud': 'Whether this is a Jira Cloud instance rather than a self-hosted Server ' +
+        'or Data Center one. Cloud uses email plus API token authentication.',
+    'id_api_version': 'Version of the Jira REST API to invoke. The default of 3 is correct for Cloud instances, ' +
+        'self-hosted ones typically use version 2.',
+    'id_address': 'Base address of the Jira instance, e.g. https://example.atlassian.net. ' +
+        'All API calls the connection makes go to this host.',
+    'id_username': 'Email address or username the connection authenticates as. ' +
+        'Issues are created and read with this user\'s permissions. ' +
+        'The API token is set separately with the Change API token link.',
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.cloud.jira.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new Jira connection', null);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.cloud.jira.field_descriptions
+    });
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.cloud.jira.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Update the Jira connection', id);
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.cloud.jira.field_descriptions
+    });
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -94,8 +124,7 @@ $.fn.zato.cloud.jira.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.cloud.jira.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Jira connection `{0}` deleted',
-        'Are you sure you want to delete Jira connection `{0}`?',
-        true);
+        'Are you sure you want to delete Jira connection `{0}`?');
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

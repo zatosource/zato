@@ -53,8 +53,8 @@ class Address(Model):
 class AddressWithDefaults(Model):
     locality: str = 'abc'
     post_code: optional[str] = '12345'
-    details: optional[dict] = field(default_factory=get_default_address_details) # type: ignore
-    characteristics: optional[list] = field(default_factory=get_default_address_characteristics) # type: ignore
+    details: optional[dict] = field(default_factory=get_default_address_details)
+    characteristics: optional[list] = field(default_factory=get_default_address_characteristics)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -79,7 +79,7 @@ class Role(Model):
 class CreateUserRequest(Model):
     request_id: int
     user: User
-    role_list: list_[Role] = field(default_factory=list) # type: ignore
+    role_list: list_[Role] = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -94,28 +94,28 @@ class Attr(Model):
 
 @dataclass(init=True, repr=False)
 class Phone(Model):
-    attr_list: list_[Attr] = field(default_factory=list) # type: ignore
+    attr_list: list_[Attr] = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 @dataclass(init=True, repr=False)
 class Modem(Model):
-    attr_list: list_[Attr] = field(default_factory=list) # type: ignore
+    attr_list: list_[Attr] = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 @dataclass(init=True, repr=False)
 class CreatePhoneListRequest(Model):
-    phone_list: list_[Phone] = field(default_factory=list) # type: ignore
+    phone_list: list_[Phone] = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 @dataclass(init=True, repr=False)
 class CreateAttrListRequest(Model):
-    attr_list: list_[Attr] = field(default_factory=list) # type: ignore
+    attr_list: list_[Attr] = field(default_factory=list)
 
 # ################################################################################################################################
 # ################################################################################################################################

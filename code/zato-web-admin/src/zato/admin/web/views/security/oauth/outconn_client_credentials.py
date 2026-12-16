@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
+from http import HTTPStatus
 from json import dumps, loads
 from traceback import format_exc
 
@@ -25,6 +26,12 @@ from zato.common.ext.bunch import Bunch
 # ################################################################################################################################
 # ################################################################################################################################
 
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 logger = logging.getLogger(__name__)
 
 # ################################################################################################################################
@@ -38,10 +45,11 @@ class Index(_Index):
     output_class = Bunch
     paginate = True
 
-    input_required = 'cluster_id',
     output_required = 'id', 'name', 'is_active', 'username', 'auth_server_url', 'scopes', \
         'client_id_field', 'client_secret_field', 'grant_type', 'extra_fields', 'data_format', \
-        'static_header', 'static_token', 'static_prefix'
+        'static_header', 'is_static_token', 'static_prefix', \
+        'issuer', 'jwks_url', 'audience', 'claims', 'identity_claim', \
+        'client_auth_method', 'has_private_key', 'jwt_algorithm', 'key_id', 'assertion_audience', 'certificate'
     output_repeated = True
 
     def handle(self):
@@ -61,8 +69,11 @@ class _CreateEdit(CreateEdit):
     input_required = 'name', 'is_active'
     input_optional = 'username', 'auth_server_url', 'scopes', \
         'client_id_field', 'client_secret_field', 'grant_type', 'extra_fields', 'data_format', \
-        'static_header', 'static_token', 'static_prefix'
+        'static_header', 'is_static_token', 'static_prefix', \
+        'issuer', 'jwks_url', 'audience', 'claims', 'identity_claim', \
+        'client_auth_method', 'private_key', 'jwt_algorithm', 'key_id', 'assertion_audience', 'certificate'
     output_required = 'id', 'name'
+    output_optional = 'has_private_key',
 
     def success_message(self, item):
         return 'Bearer token definition `{}` {} successfully'.format(item.name, self.verb)
@@ -73,6 +84,25 @@ class _CreateEdit(CreateEdit):
 class Create(_CreateEdit):
     url_name = 'security-oauth-outconn-client-credentials-create'
     service_name = 'zato.security.oauth.create'
+
+    def __call__(self, req, *args, **kwargs):
+
+        # The create service generates a random secret, so the one from the create form
+        # is stored in a follow-up call, the same way API key definitions do it.
+        # Static tokens are stored through the same call - they live in the password column.
+        response = super().__call__(req, *args, **kwargs)
+
+        if response.status_code == HTTPStatus.OK:
+            data = loads(response.content)
+            secret = req.POST.get('secret', '') or req.POST.get('static_token', '')
+
+            if secret:
+                _ = req.zato.client.invoke('zato.security.oauth.change-password', {
+                    'id': data['id'],
+                    'password': secret,
+                })
+
+        return response
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -100,6 +130,31 @@ def change_secret(req):
 # ################################################################################################################################
 # ################################################################################################################################
 
+@method_allowed('GET')
+def get_public_key(req:'any_', id:'str') -> 'HttpResponse':
+    """ Returns the public half of a definition's private key - the PEM form followed by the JWK set,
+    both of which authorization servers accept when the client is registered with them.
+    """
+    response = req.zato.client.invoke('zato.security.oauth.get-public-key', {'id': id})
+
+    if not response.ok:
+        return HttpResponse(response.details, status=HTTPStatus.INTERNAL_SERVER_ERROR, content_type='text/plain')
+
+    data = response.data
+
+    body  = '# Bearer token definition: {}\n'.format(data['name'])
+    body += '# Algorithm: {}\n'.format(data['jwt_algorithm'])
+    body += '# Key ID: {}\n\n'.format(data['key_id'])
+    body += data['public_key_pem']
+    body += '\n'
+    body += dumps(data['jwks'], indent=2)
+    body += '\n'
+
+    return HttpResponse(body, content_type='text/plain')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 @method_allowed('POST')
 def get_token(req):
 
@@ -123,6 +178,7 @@ def get_token(req):
         return HttpResponse(dumps({
             'is_success': False,
             'exception_message': 'Either a definition ID or raw parameters are required',
+            'status_code': 0,
             'info': 'No ID or parameters were provided in the request.',
         }), content_type='application/json')
 
@@ -175,6 +231,7 @@ def get_token(req):
         return HttpResponse(dumps({
             'is_success': False,
             'exception_message': 'Error while obtaining token',
+            'status_code': 0,
             'info': str(e),
             'response_content_type': 'text/plain',
         }), content_type='application/json')

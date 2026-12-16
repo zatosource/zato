@@ -16,6 +16,18 @@ from urllib.request import Request, urlopen
 # Zato
 from zato.common.hl7.mllp.codec import FrameDecoder, frame_encode
 
+# Zato - test helpers
+from conftest import is_port_open, wait_for_port_closed, wait_for_port_open
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.test.client import AdminClient
+    from zato.common.typing_ import strlist
+
+    AdminClient = AdminClient
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -32,6 +44,9 @@ _http_soap_service_name  = 'zato.http-soap'
 _listener_bind_wait_seconds = 3
 _rest_channel_settle_seconds = 2
 
+# What the server logs for an endpoint that a deletion takes out of the OpenAPI document
+_endpoint_removed_record = 'OpenAPI breaking change: endpoint removed: POST '
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -40,6 +55,7 @@ def _build_adt_a01(control_id:'str') -> 'bytes':
     """
     message = (
         f'MSH|^~\\&|TestSend|TestFac|ZatoRecv|ZatoFac|20260507120000||ADT^A01|{control_id}|P|2.5\r'
+        f'EVN|A01|20260507120000\r'
         f'PID|||12345^^^MRN||Doe^John||19800101|M\r'
         f'PV1||I|ICU^Room1'
     )
@@ -105,29 +121,12 @@ def _send_rest(host:'str', port:'int', url_path:'str', payload_bytes:'bytes', pa
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _port_is_open(host:'str', port:'int') -> 'bool':
-    """ Returns True if the port accepts TCP connections.
-    """
-    test_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    test_socket.settimeout(2.0)
-
-    try:
-        test_socket.connect((host, port))
-        test_socket.close()
-        return True
-    except (ConnectionRefusedError, OSError):
-        return False
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _find_rest_channels_by_name(zato_client:'object', name:'str') -> 'list[dict]':
+def _find_rest_channels_by_name(zato_client:'AdminClient', name:'str') -> 'list[dict]':
     """ Returns all http-soap channels matching the given exact name.
     """
 
     data, _ = zato_client.get_list( # type: ignore[union-attr]
         f'{_http_soap_service_name}.get-list',
-        cluster_id=1,
         connection='channel',
         transport='plain_http',
     )
@@ -156,13 +155,12 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_01_create_backing_rest_channel(self, zato_client:'object') -> 'None':
+    def test_01_create_backing_rest_channel(self, zato_client:'AdminClient') -> 'None':
         """ Creates the backing REST channel that the MLLP channel will reference.
         """
 
         response = zato_client.create( # type: ignore[union-attr]
             f'{_http_soap_service_name}.create',
-            cluster_id=1,
             name=self.__class__.rest_channel_name,
             is_active=True,
             is_internal=False,
@@ -182,14 +180,13 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_02_create_mllp_channel_with_rest(self, zato_client:'object', channel_port:'int') -> 'None':
+    def test_02_create_mllp_channel_with_rest(self, zato_client:'AdminClient', mllp_port:'int') -> 'None':
         """ Creates an MLLP channel with use_rest=True and rest_only=False,
         referencing the backing REST channel.
         """
 
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-mllp-rest-bridge',
             type_=_connection_type_channel,
             is_active=True,
@@ -197,11 +194,14 @@ class TestMLLPRestBridge:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.echo',
-            address=f'127.0.0.1:{channel_port}',
+            is_default=True,
             pool_size=1,
             use_rest=True,
             rest_only=False,
             rest_channel_id=self.__class__.rest_channel_id,
+
+            # The echo service needs the raw ER7 text, not a parsed message object
+            should_parse_on_input=False,
         )
 
         assert 'id' in response
@@ -209,22 +209,23 @@ class TestMLLPRestBridge:
 
         self.__class__.mllp_channel_id = response['id']
 
-        time.sleep(_listener_bind_wait_seconds)
+        # Wait for the shared MLLP listener to bind its port
+        wait_for_port_open(mllp_port)
 
 # ################################################################################################################################
 
-    def test_03_mllp_port_is_open(self, channel_port:'int') -> 'None':
+    def test_03_mllp_port_is_open(self, mllp_port:'int') -> 'None':
         """ Verifies the MLLP listener is active since rest_only=False.
         """
-        assert _port_is_open('127.0.0.1', channel_port)
+        assert is_port_open(mllp_port)
 
 # ################################################################################################################################
 
-    def test_04_send_via_mllp(self, channel_port:'int') -> 'None':
+    def test_04_send_via_mllp(self, mllp_port:'int') -> 'None':
         """ Sends a message via MLLP and verifies the ACK.
         """
         message_bytes = _build_adt_a01('REST-BRIDGE-MLLP-001')
-        ack_bytes = _send_mllp('127.0.0.1', channel_port, message_bytes)
+        ack_bytes = _send_mllp('127.0.0.1', mllp_port, message_bytes)
 
         ack_text = ack_bytes.decode('utf-8')
         assert 'MSA|AA|REST-BRIDGE-MLLP-001' in ack_text
@@ -241,13 +242,13 @@ class TestMLLPRestBridge:
 
         message_bytes = _build_adt_a01('REST-BRIDGE-REST-001')
 
-        _send_rest(host, port, self.__class__.rest_url_path, message_bytes, password)
+        _ = _send_rest(host, port, self.__class__.rest_url_path, message_bytes, password)
 
         time.sleep(0.5)
 
 # ################################################################################################################################
 
-    def test_06_both_messages_received(self, zato_client:'object') -> 'None':
+    def test_06_both_messages_received(self, zato_client:'AdminClient') -> 'None':
         """ Verifies the echo service captured messages from both MLLP and REST paths.
         """
 
@@ -274,10 +275,16 @@ class TestMLLPRestBridge:
 
 # ################################################################################################################################
 
-    def test_07_delete_mllp_channel_cleans_up_rest(self, zato_client:'object', channel_port:'int') -> 'None':
+    def test_07_delete_mllp_channel_cleans_up_rest(
+        self,
+        zato_client:'AdminClient',
+        mllp_port:'int',
+        expected_server_records:'strlist',
+        ) -> 'None':
         """ Deletes the MLLP channel. Since it has rest_channel_id set,
         the wrapper's _delete should also delete the backing REST channel.
         """
+        expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
 
         zato_client.delete( # type: ignore[union-attr]
             f'{_generic_service_name}.delete',
@@ -286,8 +293,8 @@ class TestMLLPRestBridge:
 
         time.sleep(_rest_channel_settle_seconds)
 
-        # .. verify the MLLP port is closed ..
-        assert not _port_is_open('127.0.0.1', channel_port)
+        # .. verify the shared MLLP listener was stopped along with its port ..
+        wait_for_port_closed(mllp_port)
 
         # .. verify the backing REST channel was removed by the wrapper ..
         matching = _find_rest_channels_by_name(zato_client, self.__class__.rest_channel_name)
@@ -307,13 +314,12 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_01_create_backing_rest_channel(self, zato_client:'object') -> 'None':
+    def test_01_create_backing_rest_channel(self, zato_client:'AdminClient') -> 'None':
         """ Creates the backing REST channel for the rest-only MLLP channel.
         """
 
         response = zato_client.create( # type: ignore[union-attr]
             f'{_http_soap_service_name}.create',
-            cluster_id=1,
             name=self.__class__.rest_channel_name,
             is_active=True,
             is_internal=False,
@@ -333,13 +339,12 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_02_create_mllp_channel_rest_only(self, zato_client:'object', forward_channel_port:'int') -> 'None':
+    def test_02_create_mllp_channel_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Creates an MLLP channel with rest_only=True. The MLLP listener should not start.
         """
 
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-mllp-rest-only',
             type_=_connection_type_channel,
             is_active=True,
@@ -347,7 +352,6 @@ class TestMLLPRestOnlyMode:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.echo',
-            address=f'127.0.0.1:{forward_channel_port}',
             pool_size=1,
             use_rest=True,
             rest_only=True,
@@ -361,10 +365,10 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_03_mllp_port_is_closed(self, forward_channel_port:'int') -> 'None':
-        """ Verifies the MLLP port is NOT listening since rest_only=True.
+    def test_03_mllp_port_is_closed(self, mllp_port:'int') -> 'None':
+        """ Verifies the shared MLLP listener was NOT started since rest_only=True.
         """
-        assert not _port_is_open('127.0.0.1', forward_channel_port)
+        assert not is_port_open(mllp_port)
 
 # ################################################################################################################################
 
@@ -378,13 +382,13 @@ class TestMLLPRestOnlyMode:
 
         message_bytes = _build_adt_a01('REST-ONLY-001')
 
-        _send_rest(host, port, self.__class__.rest_url_path, message_bytes, password)
+        _ = _send_rest(host, port, self.__class__.rest_url_path, message_bytes, password)
 
         time.sleep(0.5)
 
 # ################################################################################################################################
 
-    def test_05_message_received_via_rest(self, zato_client:'object') -> 'None':
+    def test_05_message_received_via_rest(self, zato_client:'AdminClient') -> 'None':
         """ Verifies the echo service received the REST-delivered message.
         """
 
@@ -408,9 +412,10 @@ class TestMLLPRestOnlyMode:
 
 # ################################################################################################################################
 
-    def test_06_cleanup(self, zato_client:'object') -> 'None':
+    def test_06_cleanup(self, zato_client:'AdminClient', expected_server_records:'strlist') -> 'None':
         """ Deletes the MLLP channel and verifies the backing REST channel is cleaned up.
         """
+        expected_server_records.append(_endpoint_removed_record + self.rest_url_path)
 
         zato_client.delete( # type: ignore[union-attr]
             f'{_generic_service_name}.delete',
@@ -425,13 +430,12 @@ class TestMLLPRestOnlyMode:
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _find_mllp_channel_by_name(zato_client:'object', name:'str') -> 'dict':
+def _find_mllp_channel_by_name(zato_client:'AdminClient', name:'str') -> 'dict':
     """ Returns the MLLP channel matching the given name from the get-list response.
     """
 
     data, _ = zato_client.get_list( # type: ignore[union-attr]
         f'{_generic_service_name}.get-list',
-        cluster_id=1,
         type_=_connection_type_channel,
     )
 
@@ -454,13 +458,12 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_01_create_with_rest_fields(self, zato_client:'object', error_channel_port:'int') -> 'None':
+    def test_01_create_with_rest_fields(self, zato_client:'AdminClient') -> 'None':
         """ Creates an MLLP channel with REST bridge fields set.
         """
 
         response = zato_client.create( # type: ignore[union-attr]
             f'{_generic_service_name}.create',
-            cluster_id=1,
             name='test-persist-bridge',
             type_=_connection_type_channel,
             is_active=True,
@@ -468,7 +471,6 @@ class TestMLLPRestBridgePersistence:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.echo',
-            address=f'127.0.0.1:{error_channel_port}',
             pool_size=1,
             use_rest=True,
             rest_only=False,
@@ -482,7 +484,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_02_read_back_after_create(self, zato_client:'object') -> 'None':
+    def test_02_read_back_after_create(self, zato_client:'AdminClient') -> 'None':
         """ Reads the channel back and verifies REST bridge fields persisted.
         """
 
@@ -494,14 +496,13 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_03_edit_to_rest_only(self, zato_client:'object', error_channel_port:'int') -> 'None':
+    def test_03_edit_to_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Edits the channel to set rest_only=True.
         """
 
         zato_client.edit( # type: ignore[union-attr]
             f'{_generic_service_name}.edit',
             id=self.__class__.mllp_channel_id,
-            cluster_id=1,
             name='test-persist-bridge',
             type_=_connection_type_channel,
             is_active=True,
@@ -509,7 +510,6 @@ class TestMLLPRestBridgePersistence:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.echo',
-            address=f'127.0.0.1:{error_channel_port}',
             pool_size=1,
             use_rest=True,
             rest_only=True,
@@ -520,7 +520,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_04_read_back_rest_only(self, zato_client:'object') -> 'None':
+    def test_04_read_back_rest_only(self, zato_client:'AdminClient') -> 'None':
         """ Verifies rest_only=True persisted after edit.
         """
 
@@ -532,14 +532,13 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_05_edit_toggle_off_rest(self, zato_client:'object', error_channel_port:'int') -> 'None':
+    def test_05_edit_toggle_off_rest(self, zato_client:'AdminClient') -> 'None':
         """ Edits the channel to set use_rest=False and clears rest_channel_id.
         """
 
         zato_client.edit( # type: ignore[union-attr]
             f'{_generic_service_name}.edit',
             id=self.__class__.mllp_channel_id,
-            cluster_id=1,
             name='test-persist-bridge',
             type_=_connection_type_channel,
             is_active=True,
@@ -547,7 +546,6 @@ class TestMLLPRestBridgePersistence:
             is_channel=True,
             is_outconn=False,
             service='test.hl7.mllp.echo',
-            address=f'127.0.0.1:{error_channel_port}',
             pool_size=1,
             use_rest=False,
             rest_only=False,
@@ -558,7 +556,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_06_read_back_rest_off(self, zato_client:'object') -> 'None':
+    def test_06_read_back_rest_off(self, zato_client:'AdminClient') -> 'None':
         """ Verifies use_rest=False and rest_channel_id=0 persisted.
         """
 
@@ -570,7 +568,7 @@ class TestMLLPRestBridgePersistence:
 
 # ################################################################################################################################
 
-    def test_07_cleanup(self, zato_client:'object') -> 'None':
+    def test_07_cleanup(self, zato_client:'AdminClient') -> 'None':
         """ Deletes the test channel.
         """
 
@@ -583,7 +581,6 @@ class TestMLLPRestBridgePersistence:
 
         data, _ = zato_client.get_list( # type: ignore[union-attr]
             f'{_generic_service_name}.get-list',
-            cluster_id=1,
             type_=_connection_type_channel,
         )
 

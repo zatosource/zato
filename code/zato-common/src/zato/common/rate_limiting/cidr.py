@@ -12,9 +12,10 @@ import logging
 from dataclasses import dataclass
 
 # Zato
-from zato.common.rate_limiting.common import hh_mm_to_minutes, now_us_to_minutes, RateLimitError, time_in_range, TimeRange
+from zato.common.rate_limiting.common import RateLimitError, TimeRange
 from zato.common.rate_limiting.fixed_window import FixedWindowCheckResult, FixedWindowConfig, FixedWindowRegistry
 from zato.common.rate_limiting.token_bucket import CheckResult, TokenBucketConfig, TokenBucketRegistry
+from zato.common.util.time_of_day import hh_mm_to_minutes, now_us_to_minutes, time_in_range
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -35,7 +36,7 @@ class CIDREntry:
     key:     'str'
 
     @classmethod
-    def from_string(class_:'type[CIDREntry]', value:'str') -> 'CIDREntry': # pyright: ignore[reportSelfClsParameterName]
+    def from_string(class_:'type[CIDREntry]', value:'str') -> 'CIDREntry':
         """ Parses a CIDR string and builds an entry with the normalised network and its string key.
         """
         network = parse_cidr(value)
@@ -66,7 +67,7 @@ class CIDRRule:
 
     @classmethod
     def from_parts(
-        class_:'type[CIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[CIDRRule]',
         cidr_list:'list[str]',
         token_bucket_config:'TokenBucketConfig',
         fixed_window_config:'FixedWindowConfig',
@@ -122,7 +123,7 @@ class SlottedCIDRRule:
 
     @classmethod
     def from_parts(
-        class_:'type[SlottedCIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[SlottedCIDRRule]',
         cidr_list:'strlist',
         time_range:'time_range_list',
         ) -> 'SlottedCIDRRule':
@@ -154,7 +155,7 @@ class SlottedCIDRRule:
 
     @classmethod
     def from_dict(
-        class_:'type[SlottedCIDRRule]', # pyright: ignore[reportSelfClsParameterName]
+        class_:'type[SlottedCIDRRule]',
         data:'stranydict',
         ) -> 'SlottedCIDRRule':
         """ Builds a SlottedCIDRRule from a dict as received from other layers.
@@ -437,6 +438,11 @@ class SlottedCheckResult:
     retry_after_us: 'int'
     matched_key:    'str'
 
+    # The most constrained matched limit and how much of it is left - callers surface these
+    # to clients, e.g. through X-RateLimit response headers.
+    limit:     'int'
+    remaining: 'int'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -525,8 +531,11 @@ class SlottedCIDRMatcher:
         fixed_window_registry:'FixedWindowRegistry',
         now_us:'int',
         key_prefix:'str' = '',
+        key_suffix:'str' = '',
         ) -> 'SlottedCheckResult | None':
         """ Resolves the client IP to a rule and time range, then checks both limiters.
+        The suffix, when given, sits between the rule's key and the time range so that
+        callers sharing one rule can still have counters of their own.
         """
 
         # Find which rule (if any) applies to this client ..
@@ -553,7 +562,7 @@ class SlottedCIDRMatcher:
 
         # .. build a composite key so each time range has its own counters ..
         time_range_index = match.rule.time_range.index(time_range)
-        composite_key    = f'{key_prefix}{cidr_key}:{time_range_index}'
+        composite_key    = f'{key_prefix}{cidr_key}:{key_suffix}{time_range_index}'
 
         # Our response to produce
         out = SlottedCheckResult()
@@ -564,6 +573,8 @@ class SlottedCIDRMatcher:
             out.is_disallowed  = True
             out.is_allowed     = False
             out.retry_after_us = 0
+            out.limit          = 0
+            out.remaining      = 0
             logger.info('check; client_ip:%s, composite_key:%s, disallowed', client_ip, composite_key)
             return out
 
@@ -578,8 +589,16 @@ class SlottedCIDRMatcher:
 
         out.is_allowed = token_bucket_result.is_allowed and fixed_window_result.is_allowed
 
-        # .. pick the longer retry-after of the two.
+        # .. pick the longer retry-after of the two ..
         out.retry_after_us = max(token_bucket_result.retry_after_us, fixed_window_result.retry_after_us)
+
+        # .. and surface the more constrained of the two limits so callers can report it.
+        if fixed_window_result.remaining <= token_bucket_result.tokens_remaining:
+            out.limit     = time_range.limit
+            out.remaining = fixed_window_result.remaining
+        else:
+            out.limit     = time_range.burst
+            out.remaining = token_bucket_result.tokens_remaining
 
         logger.info('check; client_ip:%s, composite_key:%s, is_allowed:%s, tb_allowed:%s, fw_allowed:%s, retry_after_us:%s',
             client_ip, composite_key, out.is_allowed, token_bucket_result.is_allowed,

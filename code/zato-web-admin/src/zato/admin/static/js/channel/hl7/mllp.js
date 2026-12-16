@@ -15,356 +15,767 @@ $.fn.zato.data_table.HL7MLLPChannel = new Class({
 $(document).ready(function() {
     $('#data-table').tablesorter();
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.HL7MLLPChannel;
-    $.fn.zato.data_table.new_row_func = $.fn.zato.channel.hl7.mllp.data_table.new_row;
     $.fn.zato.data_table.parse();
-    $.fn.zato.data_table.setup_forms([
-        'name',
-        'service',
-        'logging_level',
-        'max_msg_size',
-        'max_msg_size_unit',
-        'read_buffer_size',
-        'recv_timeout',
-        'start_seq',
-        'end_seq',
-        'default_character_encoding',
-    ]);
-
-    var unique_constraints = [
-        {field: 'name', entity_type: 'generic_connection', attr_name: 'name'},
-        {field: 'rest_url_path', entity_type: 'channel_rest', attr_name: 'url_path'},
-    ];
-    $.each(unique_constraints, function(i, c) {
-        $.fn.zato.validate_unique('#id_' + c.field, c.entity_type, c.attr_name);
-        $.fn.zato.validate_unique('#id_edit-' + c.field, c.entity_type, c.attr_name);
-    });
+    $.fn.zato.channel.hl7.mllp.init_copy_address_link();
+    $.fn.zato.channel.hl7.mllp.row_edit.init();
+    $.fn.zato.channel.hl7.mllp.init_service_menus();
 })
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp.tab_labels = {
-    main:     'Main',
-    routing:  'Routing',
-    protocol: 'Protocol',
-    tolerance: 'Tolerance',
-    dedup:    'Deduplication',
-    logging:  'Logging'
-};
-
-$.fn.zato.channel.hl7.mllp._reset_tabs = function(action) {
-    var is_edit = action === 'edit';
-    $.fn.zato.form_tabs.reset({
-        div_id:       is_edit ? '#edit-div' : '#create-div',
-        panel_prefix: is_edit ? 'mllp-edit-tab-panel-' : 'mllp-create-tab-panel-',
-        default_tab:  'main',
-        tab_labels:   $.fn.zato.channel.hl7.mllp.tab_labels
-    });
-}
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp._routing_fields = [
-    'msh3_sending_app',
-    'msh4_sending_facility',
-    'msh5_receiving_app',
-    'msh6_receiving_facility',
-    'msh9_message_type',
-    'msh9_trigger_event',
-    'msh11_processing_id',
-    'msh12_version_id'
-];
-
-$.fn.zato.channel.hl7.mllp._toggle_routing_fields = function(prefix) {
-    var is_default = $('#' + prefix + 'is_default').is(':checked');
-    var fields = $.fn.zato.channel.hl7.mllp._routing_fields;
-    for (var i = 0; i < fields.length; i++) {
-        var input = $('#' + prefix + fields[i]);
-        input.prop('readonly', is_default);
-        input.toggleClass('routing-disabled', is_default);
-    }
-};
-
-$.fn.zato.channel.hl7.mllp._bind_default_toggle = function(prefix) {
-    var checkbox = $('#' + prefix + 'is_default');
-    checkbox.off('change.routing').on('change.routing', function() {
-        $.fn.zato.channel.hl7.mllp._toggle_routing_fields(prefix);
-    });
-    $.fn.zato.channel.hl7.mllp._toggle_routing_fields(prefix);
-};
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp._toggle_groups = function(selector) {
-    var elem = $(selector);
-    if(elem.is(':visible')) {
-        elem.hide();
-    }
-    else {
-        elem.css('display', '');
-        elem.show();
-    }
-};
-
-$.fn.zato.channel.hl7.mllp._toggle_rest_fields = function(form_selector) {
-    var checkbox = $(form_selector).find('input[name="use_rest"]');
-    var rows = $(form_selector).find('tr.rest-field');
-    if(checkbox.is(':checked')) {
-        rows.css('display', 'table-row');
-    }
-    else {
-        rows.css('display', 'none');
-        $(form_selector).find('.mllp-create-groups-block, .mllp-edit-groups-block').hide();
-    }
-};
-
-$.fn.zato.channel.hl7.mllp._bind_rest_toggle = function(form_selector) {
-    var checkbox = $(form_selector).find('input[name="use_rest"]');
-    checkbox.off('change.rest').on('change.rest', function() {
-        $.fn.zato.channel.hl7.mllp._toggle_rest_fields(form_selector);
-    });
-    $.fn.zato.channel.hl7.mllp._toggle_rest_fields(form_selector);
-};
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp._populate_groups = function(item_list, item_html_prefix, html_elem_id_selector) {
-    $.fn.zato.populate_multi_checkbox(
-        item_list,
-        item_html_prefix,
-        'id',
-        'name',
-        'is_assigned',
-        "/zato/groups/group/zato-api-creds/?cluster=1&query={1}&highlight={2}",
-        'multi-select-table',
-        html_elem_id_selector,
-        'id',
-        false
-    );
-};
-
-$.fn.zato.channel.hl7.mllp._create_populate_groups = function(item_list) {
-    $.fn.zato.channel.hl7.mllp._populate_groups(
-        item_list, 'mllp_security_group_checkbox_', '#mllp-multi-select-div-create');
-};
-
-$.fn.zato.channel.hl7.mllp._edit_populate_groups = function(item_list) {
-    $.fn.zato.channel.hl7.mllp._populate_groups(
-        item_list, 'edit-mllp_security_group_checkbox_', '#mllp-multi-select-div-edit');
-};
-
-$.fn.zato.channel.hl7.mllp._create_populate_groups_callback = function(data, status) {
-    if(status == 'success') {
-        var item_list = $.parseJSON(data.responseText);
-        if(item_list && item_list.length) {
-            $.fn.zato.channel.hl7.mllp._create_populate_groups(item_list);
-        }
-        else {
-            var elem = $('#mllp-multi-select-div-create');
-            elem.removeClass('multi-select-div');
-            elem.html("No security groups found. Click to <a href='/zato/groups/group/zato-api-creds/?cluster=1' target='_blank'>create one</a>.");
-        }
-    }
-};
-
-$.fn.zato.channel.hl7.mllp._edit_populate_groups_callback = function(data, status) {
-    if(status == 'success') {
-        var item_list = $.parseJSON(data.responseText);
-        if(item_list && item_list.length) {
-            $.fn.zato.channel.hl7.mllp._edit_populate_groups(item_list);
-        }
-        else {
-            var elem = $('#mllp-multi-select-div-edit');
-            elem.removeClass('multi-select-div');
-            elem.html("No security groups found. Click to <a href='/zato/groups/group/zato-api-creds/?cluster=1' target='_blank'>create one</a>.");
-        }
-    }
-};
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp.create = function() {
-    $.fn.zato.channel.hl7.mllp._reset_tabs('create');
-    $.fn.zato.post('/zato/http-soap/get-security-groups/zato-api-creds/',
-        $.fn.zato.channel.hl7.mllp._create_populate_groups_callback, '', '', true);
-    $.fn.zato.data_table._create_edit('create', 'Create a new HL7 MLLP channel', null);
-    $.fn.zato.channel.hl7.mllp._bind_default_toggle('id_');
-    $.fn.zato.channel.hl7.mllp._bind_rest_toggle('#create-form');
-    $.fn.zato.how_it_works.init({
-        badgeId: 'create-how-it-works',
-        divId: '#create-div',
-        descriptions: $.fn.zato.channel.hl7.mllp.field_descriptions
-    });
-}
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp.field_descriptions = {
-
-    // Main tab
-    'id_name': 'A unique name for this MLLP channel.<br>Used to identify it in logs and the dashboard.',
-    'id_is_active': 'Whether this channel accepts connections.<br>Inactive channels do not route messages.',
-    'id_service': 'The service invoked for each<br>incoming HL7 message.',
-    'id_use_rest': 'When on, HL7 messages can also be received<br>over REST in addition to MLLP.',
-    'id_rest_only': 'When on, messages are received only over REST.<br>When off, messages are received over both<br>MLLP and REST.',
-    'id_rest_url_path': 'URL path for the REST channel,<br>e.g. /api/hl7/v2.',
-    'id_rest_security_id': 'Security definition used to authenticate<br>incoming REST requests.',
-    'id_rest_security_groups': 'Security groups that can access<br>the REST channel.',
-
-    // Routing tab
-    'id_is_default': 'When enabled, this channel receives all messages<br>that no other channel claimed. Only one channel<br>can be the default at a time.',
-    'id_msh3_sending_app': 'Only accept messages where MSH-3<br>(sending application) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh4_sending_facility': 'Only accept messages where MSH-4<br>(sending facility) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh5_receiving_app': 'Only accept messages where MSH-5<br>(receiving application) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh6_receiving_facility': 'Only accept messages where MSH-6<br>(receiving facility) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh9_message_type': 'Only accept messages where MSH-9.1<br>(message type, e.g. ADT, ORM) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh9_trigger_event': 'Only accept messages where MSH-9.2<br>(trigger event, e.g. A01, O01) equals this value.<br>Empty means any. Case-insensitive.',
-    'id_msh11_processing_id': 'Only accept messages where MSH-11<br>(P=production, T=training, D=debugging)<br>equals this value. Empty means any. Case-insensitive.',
-    'id_msh12_version_id': 'Only accept messages where MSH-12<br>(HL7 version, e.g. 2.5) equals this value.<br>Empty means any. Case-insensitive.',
-
-    // Protocol tab
-    'id_use_msh18_encoding': 'When on, the server reads the character encoding<br>from the MSH-18 field of each incoming message.<br>When off, or if MSH-18 is empty, the Encoding<br>setting below is used instead.',
-    'id_default_character_encoding': 'Character encoding used to decode raw bytes<br>when MSH-18 is absent or the MSH-18 toggle is off.',
-    'id_recv_timeout': 'Per-recv timeout in milliseconds.<br>The connection stays open between messages.',
-    'id_max_msg_size': 'Maximum allowed message size.<br>Frames exceeding this are rejected.',
-    'id_start_seq': 'MLLP start-of-block byte in hex.<br>Standard: 0b.',
-    'id_end_seq': 'MLLP end-of-block bytes in hex.<br>Standard: 1c 0d.',
-
-    // Tolerance tab - wire-level preprocessing
-    'id_normalize_line_endings': 'Converts CRLF and LF to CR<br>as required by HL7 v2.',
-    'id_force_standard_delimiters': 'Rewrites MSH-2 to standard delimiters<br>(^~\\&amp;).',
-    'id_repair_truncated_msh': 'Recovers messages with a corrupted<br>or malformed MSH segment.',
-    'id_split_concatenated_messages': 'Splits a TCP payload containing multiple<br>MSH segments into separate messages.',
-
-    // Tolerance tab - parser-level fixups
-    'id_normalize_obx2_value_type': 'When OBX-2 is empty but OBX-5 has data,<br>fills OBX-2 with ST so the observation<br>value can be accessed.',
-    'id_replace_invalid_obx2_value_type': 'Replaces unrecognized OBX-2 data types<br>with ST. Prevents parse failures from<br>nonstandard value type codes.',
-    'id_normalize_invalid_escape_sequences': 'Removes stray backslash characters that<br>do not form a valid HL7 escape sequence.<br>Prevents parse errors from malformed escapes.',
-    'id_normalize_obx8_abnormal_flags': 'Clears OBX-8 (Abnormal Flags) when it<br>contains the literal string "null" instead<br>of a valid flag value.',
-    'id_normalize_quadruple_quoted_empty': 'Strips sequences of two or more consecutive<br>double-quote characters that some systems<br>emit as empty-field placeholders.',
-    'id_allow_short_encoding_characters': 'Pads MSH-2 with standard encoding characters<br>when the sender provides fewer than the<br>required four.',
-    'id_fix_off_by_one_field_index': 'Removes a spurious empty first field from<br>non-MSH segments. Fixes messages where a<br>leading separator shifts all field indices.',
-
-    // Deduplication tab
-    'id_dedup_ttl_value': 'How long to remember message control IDs (MSH-10).<br>Duplicates within this window are acknowledged<br>but not delivered to the service.',
-    'id_dedup_ttl_unit': 'Time unit for the dedup window<br>(minutes, hours, or days).',
-
-    // Logging tab
-    'id_should_return_errors': 'When on, error details are included<br>in NAK responses sent to the sender (ERR segment).<br>When off, the NAK code is sent without details.',
-    'id_should_log_messages': 'When on, each incoming message body and<br>routing decision is written to the server log<br>(server.log in the server directory).',
-    'id_logging_level': 'Verbosity level for this channel\'s entries<br>in the server log (server.log).',
-};
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp.edit = function(id) {
-    $.fn.zato.channel.hl7.mllp._reset_tabs('edit');
-    $.fn.zato.post('/zato/http-soap/get-security-groups/zato-api-creds/',
-        $.fn.zato.channel.hl7.mllp._edit_populate_groups_callback, '', '', true);
-    $.fn.zato.data_table._create_edit('edit', 'Update the HL7 MLLP channel', id);
-    $.fn.zato.channel.hl7.mllp._bind_default_toggle('id_edit-');
-    $.fn.zato.channel.hl7.mllp._bind_rest_toggle('#edit-form');
-    $.fn.zato.how_it_works.init({
-        badgeId: 'edit-how-it-works',
-        divId: '#edit-div',
-        descriptions: $.fn.zato.channel.hl7.mllp.field_descriptions
-    });
-}
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.channel.hl7.mllp.data_table.new_row = function(item, data, include_tr) {
-    let row = '';
-
-    if(include_tr) {
-        row += String.format("<tr id='tr_{0}' class='updated'>", item.id);
-    }
-
-    let is_active = item.is_active == true;
-    let cluster_id = $(document).getUrlParam('cluster');
-
-    row += "<td class='numbering'>&nbsp;</td>";
-    row += "<td class='impexp'><input type='checkbox' /></td>";
-
-    let use_rest = item.use_rest == true;
-
-    // 1
-    row += String.format('<td>{0}</td>', item.name);
-    row += String.format('<td>{0}</td>', is_active ? 'Yes' : 'No');
-    row += String.format('<td>{0}</td>', use_rest ? 'Yes' : 'No');
-
-    row += String.format('<td>{0}</td>', $.fn.zato.data_table.service_text(item.service, cluster_id));
-
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.channel.hl7.mllp.edit('{0}')\">Edit</a>", item.id));
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.channel.hl7.mllp.delete_('{0}');\">Delete</a>", item.id));
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.channel.hl7.mllp.invoke('{0}')\">Invoke</a>", item.id));
-    row += String.format("<td class='ignore item_id_{0}'>{0}</td>", item.id);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.is_active);
-    row += String.format("<td class='ignore'>{0}</td>", item.service);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.should_parse_on_input);
-    row += String.format("<td class='ignore'>{0}</td>", item.should_validate);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.should_return_errors);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.should_log_messages);
-    row += String.format("<td class='ignore'>{0}</td>", item.logging_level);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.max_msg_size);
-    row += String.format("<td class='ignore'>{0}</td>", item.max_msg_size_unit);
-    row += String.format("<td class='ignore'>{0}</td>", item.read_buffer_size);
-    row += String.format("<td class='ignore'>{0}</td>", item.recv_timeout);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.start_seq);
-    row += String.format("<td class='ignore'>{0}</td>", item.end_seq);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.msh3_sending_app);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh4_sending_facility);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh5_receiving_app);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh6_receiving_facility);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh9_message_type);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh9_trigger_event);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh11_processing_id);
-    row += String.format("<td class='ignore'>{0}</td>", item.msh12_version_id);
-    row += String.format("<td class='ignore'>{0}</td>", item.is_default);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.dedup_ttl_value);
-    row += String.format("<td class='ignore'>{0}</td>", item.dedup_ttl_unit);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.default_character_encoding);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.normalize_line_endings);
-    row += String.format("<td class='ignore'>{0}</td>", item.force_standard_delimiters);
-    row += String.format("<td class='ignore'>{0}</td>", item.repair_truncated_msh);
-    row += String.format("<td class='ignore'>{0}</td>", item.split_concatenated_messages);
-    row += String.format("<td class='ignore'>{0}</td>", item.use_msh18_encoding);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.normalize_obx2_value_type);
-    row += String.format("<td class='ignore'>{0}</td>", item.replace_invalid_obx2_value_type);
-    row += String.format("<td class='ignore'>{0}</td>", item.normalize_invalid_escape_sequences);
-    row += String.format("<td class='ignore'>{0}</td>", item.normalize_obx8_abnormal_flags);
-    row += String.format("<td class='ignore'>{0}</td>", item.normalize_quadruple_quoted_empty);
-    row += String.format("<td class='ignore'>{0}</td>", item.allow_short_encoding_characters);
-    row += String.format("<td class='ignore'>{0}</td>", item.fix_off_by_one_field_index);
-
-    row += String.format("<td class='ignore'>{0}</td>", item.use_rest);
-    row += String.format("<td class='ignore'>{0}</td>", item.rest_only);
-    row += String.format("<td class='ignore'>{0}</td>", item.rest_channel_id);
-
-    if(include_tr) {
-        row += '</tr>';
-    }
-
-    return row;
-}
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.channel.hl7.mllp.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'HL7 MLLP channel `{0}` deleted',
-        'Are you sure you want to delete HL7 MLLP channel `{0}`?',
-        true);
+        'Are you sure you want to delete HL7 MLLP channel `{0}`?');
+}
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.config = {
+    import_demo_url: '/zato/channel/hl7/mllp/import-demo-config',
+
+    // The ports feeds connect on, written in by the page from what the environment has
+    mllp_port: '',
+    mllps_port: '',
+
+    // What each endpoint is called, which button in the popup has it and the address
+    // it hands over, the address filled in once the page knows what name it was reached by
+    mllp_label: 'MLLP',
+    mllps_label: 'MLLPS',
+    mllp_button_id: 'mllp-copy-address-plain',
+    mllps_button_id: 'mllp-copy-address-tls',
+    mllp_address: '',
+    mllps_address: '',
+
+    // What the popup hangs off, and which side of a button in it the copy flash goes on,
+    // the button having the popup's own arrow directly above it
+    copy_address_link_id: 'mllp-copy-address-link',
+    copied_flash_placement: 'right',
+
+    // Where a row goes when it is edited where it stands, its id following it
+    inline_edit_url: '/zato/channel/hl7/mllp/inline-edit/',
+
+    // Where a service is opened, and what a cell with nothing in it says instead
+    service_ide_url: '/zato/service/ide/service/{name}/',
+    empty_cell_label: 'Click to add',
+
+    // The two things a service can be done with, offered in the popup the cell opens
+    open_ide_label: 'Open in IDE',
+    change_service_label: 'Change service',
+    service_menu_theme: 'light',
+    service_menu_placement: 'left',
+
+    // What one destination is told apart from the next by, how many of them a cell names
+    // one by one before it counts them by kind instead, and the order the kinds come in
+    destination_separator: ', ',
+    destination_name_limit: 2,
+    destination_type_order: ['hl7-mllp', 'hl7-fhir', 'rest', 'smtp'],
+
+    // What a row, its two cells and each destination in one of them are named after
+    row_id_prefix: 'tr_',
+    service_link_id_prefix: 'mllp-service-',
+    destinations_cell_id_prefix: 'mllp-destinations-cell-',
+    destination_link_id_prefix: 'mllp-destinations-',
+
+    // What the two flags read as, in the order a boolean puts them
+    flag_labels: ['No', 'Yes']
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.copy_endpoint_address = function(endpoint) {
+
+    var config = $.fn.zato.channel.hl7.mllp.config;
+    var button = document.getElementById(config[endpoint + '_button_id']);
+
+    // Pressed, the button hands the address over and says so beside itself for a moment
+    $.fn.zato.ui_helpers.copy_to_clipboard(button, config[endpoint + '_address'], config.copied_flash_placement);
+}
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.init_copy_address_link = function() {
+
+    var config = $.fn.zato.channel.hl7.mllp.config;
+
+    // Whichever of this machine's names got the browser here is the one a feed on the same
+    // network reaches it by, so the page never has to be told what to call itself
+    var host = window.location.hostname;
+
+    config.mllp_address = host + ':' + config.mllp_port;
+    config.mllps_address = host + ':' + config.mllps_port;
+
+    var content = `
+        <div class="zato-tippy-buttons">
+            <input type="button" id="${config.mllp_button_id}" value="${config.mllp_label} ${config.mllp_address}" onclick="$.fn.zato.channel.hl7.mllp.copy_endpoint_address('mllp');"/>
+            <input type="button" id="${config.mllps_button_id}" value="${config.mllps_label} ${config.mllps_address}" onclick="$.fn.zato.channel.hl7.mllp.copy_endpoint_address('mllps');"/>
+        </div>
+    `;
+
+    tippy('#' + config.copy_address_link_id, {
+        content: content,
+        allowHTML: true,
+        theme: 'light',
+        trigger: 'click',
+        placement: 'bottom',
+        arrow: true,
+        interactive: true,
+    });
+}
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Everything a row changes without leaving the page, worded the way every inline edit is
+$.fn.zato.channel.hl7.mllp.inline = {};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Says beside a row that it went through, for as long as that takes to read
+$.fn.zato.channel.hl7.mllp.inline.flash = function(link, message) {
+    $.fn.zato.inline_edit.flash(link, message);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Sends what one row changed and hands the answer over to whoever asked for the save
+$.fn.zato.channel.hl7.mllp.inline.save = function(link, id, data, on_saved, saved_label) {
+
+    $.fn.zato.inline_edit.post({
+        link: link,
+        url: $.fn.zato.channel.hl7.mllp.config.inline_edit_url + id + '/',
+        data: data,
+        on_saved: on_saved,
+        saved_label: saved_label
+    });
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Yes or No, the way a row shows a flag of its own
+$.fn.zato.channel.hl7.mllp.flag_label = function(value) {
+    var out = $.fn.zato.channel.hl7.mllp.config.flag_labels[value ? 1 : 0];
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Turns one flag of one row over, the opposite of what the row stands at being what is sent
+$.fn.zato.channel.hl7.mllp.toggle_flag = function(id, link, name, after_saved) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var instance = $.fn.zato.data_table.data[id];
+
+    var data = {};
+    data[name] = !$.fn.zato.to_bool(instance[name]);
+
+    var on_saved = function(saved) {
+
+        // The row stands at what came back
+        instance[name] = saved[name];
+        link.textContent = mllp.flag_label(saved[name]);
+
+        after_saved(saved);
+    };
+
+    mllp.inline.save(link, id, data, on_saved, $.fn.zato.inline_edit.config.saved_label);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.toggle_active = function(id, link) {
+
+    // Nothing else on the list changes when one channel is switched on or off
+    var after_saved = function() {};
+
+    $.fn.zato.channel.hl7.mllp.toggle_flag(id, link, 'is_active', after_saved);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Says which row another channel's messages go to when none of the matchers takes them
+$.fn.zato.channel.hl7.mllp.toggle_default = function(id, link) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+
+    var after_saved = function(saved) {
+
+        // The row that held the flag before has just lost it
+        if(saved.default_cleared_id) {
+            mllp.clear_default_cell(saved.default_cleared_id);
+        }
+    };
+
+    mllp.toggle_flag(id, link, 'is_default', after_saved);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Turns another row's Default cell over, it having lost the flag to the one just saved
+$.fn.zato.channel.hl7.mllp.clear_default_cell = function(id) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var instance = $.fn.zato.data_table.data[id];
+
+    instance.is_default = false;
+
+    var row = $('.item_id_' + id).closest('tr');
+    var cell_link = row.find('a[onclick*="toggle_default"]');
+
+    cell_link.text(mllp.flag_label(false));
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The Service and Destinations columns - a row's target is edited in the wizard's own panels,
+// which read their state and their fields off one object, so this page fills that object in.
+$.fn.zato.channel.hl7.mllp.row_edit = {
+
+    config: {
+
+        // What the fields the panels read and write are named after
+        field_prefix: 'mllp-row',
+
+        // What each panel is remembered by, one name for all the rows it opens on
+        service_panel_key: 'mllp-row-service-panel',
+        destinations_panel_key: 'mllp-row-destinations-panel',
+
+        // Where the panels draw their chips, out of sight - the cells say it all
+        slots: {
+            destinations: 'mllp-row-slot-destinations',
+            service: 'mllp-row-slot-service',
+            delivery: 'mllp-row-slot-delivery',
+            reply: 'mllp-row-slot-reply'
+        },
+
+        // What a row that says nothing of either falls back on, the delivery modes
+        // being named in the module that draws them
+        default_delivery: 'same-time',
+
+        // The row being edited, the cell its panel hangs off, and what it opened on
+        row: null,
+        link: null,
+        baseline: null
+    }
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// What the panels hold, filled in from the row each time one is opened
+$.fn.zato.channel.hl7.mllp.wizard.state = {
+    destinationList: [],
+    delivery: $.fn.zato.channel.hl7.mllp.row_edit.config.default_delivery,
+    respondFrom: $.fn.zato.destinations.config.respondFromService
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The fields the wizard's panels edit a row through
+$.fn.zato.channel.hl7.mllp.wizard.field = function(name) {
+    var out = $('#id_' + $.fn.zato.channel.hl7.mllp.row_edit.config.field_prefix + '-' + name);
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Every panel ends in a render, which is where the page learns the row changed
+$.fn.zato.channel.hl7.mllp.wizard.review.refreshSummaries = function() {
+    $.fn.zato.channel.hl7.mllp.row_edit.on_changed();
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.row_edit.init = function() {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var destinations = mllp.wizard.destinations;
+
+    destinations.config.slots = mllp.row_edit.config.slots;
+
+    // The connections are on their way before the first panel opens
+    destinations.init();
+
+    // Every row lists what it delivers to, each of them opening the panel they are picked in
+    $('#data-table tbody tr[id^="tr_"]').each(function() {
+        mllp.row_edit.render_destinations(this.id.substring(mllp.config.row_id_prefix.length));
+    });
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// One destination of one row, the whole list of them opening the same panel
+$.fn.zato.channel.hl7.mllp.row_edit.build_destination_link = function(id, index, text) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+
+    var out = document.createElement('a');
+
+    out.href = 'javascript:void(0)';
+    out.className = 'mllp-destinations-cell';
+    out.id = mllp.config.destination_link_id_prefix + id + '-' + index;
+    out.dataset.id = id;
+    out.textContent = text;
+
+    out.addEventListener('click', function() {
+        mllp.row_edit.open_destinations(out);
+    });
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// What a destination is called where it is listed, the shared module naming the kinds
+$.fn.zato.channel.hl7.mllp.destination_type_label = function(type) {
+
+    var typeList = $.fn.zato.destinations.config.typeList;
+    var out = '';
+
+    for(var typeIdx = 0; typeIdx < typeList.length; typeIdx++) {
+        if(typeList[typeIdx].id === type) {
+            out = typeList[typeIdx].label;
+        }
+    }
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// How many destinations of each kind there are, the kinds in the order they are always read in
+$.fn.zato.channel.hl7.mllp.row_edit.type_counts = function(entries) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var order = mllp.config.destination_type_order;
+    var counts = {};
+
+    for(var entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+        var type = entries[entryIdx].type;
+        counts[type] = counts[type] ? counts[type] + 1 : 1;
+    }
+
+    var out = [];
+
+    for(var typeIdx = 0; typeIdx < order.length; typeIdx++) {
+
+        var name = order[typeIdx];
+
+        if(counts[name]) {
+            out.push(counts[name] + ' ' + mllp.destination_type_label(name));
+        }
+    }
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// What one row delivers to - a couple of them are named, more of them are counted by kind
+$.fn.zato.channel.hl7.mllp.row_edit.render_destinations = function(id) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var config = mllp.config;
+    var row_edit = mllp.row_edit;
+
+    var row = document.getElementById(config.row_id_prefix + id);
+    var cell = document.getElementById(config.destinations_cell_id_prefix + id);
+    var stored = row.dataset.destinations;
+
+    cell.textContent = '';
+
+    if(!stored) {
+        cell.appendChild(row_edit.build_destination_link(id, 0, config.empty_cell_label));
+        return;
+    }
+
+    var entries = JSON.parse(stored);
+    var parts = [];
+
+    if(entries.length > config.destination_name_limit) {
+        parts = row_edit.type_counts(entries);
+    }
+    else {
+        for(var entryIdx = 0; entryIdx < entries.length; entryIdx++) {
+            parts.push(entries[entryIdx].connection);
+        }
+    }
+
+    for(var partIdx = 0; partIdx < parts.length; partIdx++) {
+
+        if(partIdx) {
+            cell.appendChild(document.createTextNode(config.destination_separator));
+        }
+
+        cell.appendChild(row_edit.build_destination_link(id, partIdx, parts[partIdx]));
+    }
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// What the fields hold, which is what a row is saved with
+$.fn.zato.channel.hl7.mllp.row_edit.read_target = function() {
+
+    var wizard = $.fn.zato.channel.hl7.mllp.wizard;
+
+    var out = {
+        service: wizard.field('service').val(),
+        destinations: wizard.field('destinations').val(),
+        respond_from: wizard.field('respond_from').val(),
+        delivery_mode: wizard.field('delivery_mode').val()
+    };
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Opens one of the two panels on the row the cell belongs to. Whichever row it was left
+// on is where either of them opens next, there being one of each rather than one per row.
+$.fn.zato.channel.hl7.mllp.row_edit.open = function(link, panel_spec, geometry_key) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var wizard = mllp.wizard;
+    var row_edit = mllp.row_edit;
+    var config = row_edit.config;
+
+    var row = document.getElementById(mllp.config.row_id_prefix + link.dataset.id);
+
+    wizard.field('service').val(row.dataset.service);
+    wizard.field('destinations').val(row.dataset.destinations);
+    wizard.field('respond_from').val(row.dataset.respondFrom);
+    wizard.field('delivery_mode').val(row.dataset.deliveryMode);
+
+    // A row saying nothing of either is not left with what the row before it said
+    wizard.state.delivery = config.default_delivery;
+    wizard.state.respondFrom = $.fn.zato.destinations.config.respondFromService;
+
+    wizard.destinations.deserialize();
+    wizard.destinations.serialize();
+
+    config.row = row;
+    config.link = link;
+    config.baseline = row_edit.read_target();
+
+    panel_spec.geometryKey = geometry_key;
+
+    $.fn.zato.decision_lines.openPanel(link, panel_spec);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.row_edit.open_service_panel = function(link) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var panel = mllp.wizard.destinations.panels.servicePanel();
+
+    mllp.row_edit.open(link, panel, mllp.row_edit.config.service_panel_key);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.row_edit.open_destinations = function(link) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var panel = mllp.wizard.destinations.panels.destinationsPanel();
+
+    mllp.row_edit.open(link, panel, mllp.row_edit.config.destinations_panel_key);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Saves the row whose panel has just answered, a panel closed on what it opened with saving nothing
+$.fn.zato.channel.hl7.mllp.row_edit.on_changed = function() {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var row_edit = mllp.row_edit;
+    var config = row_edit.config;
+    var baseline = config.baseline;
+
+    // The page renders once on its own, before any row has been opened
+    if(!baseline) {
+        return;
+    }
+
+    mllp.wizard.destinations.serialize();
+
+    var data = row_edit.read_target();
+
+    var is_same = data.service === baseline.service &&
+        data.destinations === baseline.destinations &&
+        data.respond_from === baseline.respond_from &&
+        data.delivery_mode === baseline.delivery_mode;
+
+    if(is_same) {
+        return;
+    }
+
+    var row = config.row;
+    var link = config.link;
+
+    var on_saved = function(saved) {
+
+        config.baseline = data;
+        row_edit.update_row(link, row, data, saved);
+
+        // Whichever link the cells were left with is what the confirmation hangs off
+        return config.link;
+    };
+
+    mllp.inline.save(link, link.dataset.id, data, on_saved, $.fn.zato.inline_edit.config.saved_label);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// What the two cells and the row now stand at
+$.fn.zato.channel.hl7.mllp.row_edit.update_row = function(link, row, data, saved) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var id = link.dataset.id;
+
+    row.dataset.service = saved.service;
+    row.dataset.destinations = data.destinations;
+    row.dataset.respondFrom = data.respond_from;
+    row.dataset.deliveryMode = data.delivery_mode;
+
+    var service_link = document.getElementById(mllp.config.service_link_id_prefix + id);
+    service_link.textContent = saved.service ? saved.service : mllp.config.empty_cell_label;
+
+    // The save had its say on this very link, taking the cell's popup with it
+    mllp.init_service_menu(service_link);
+
+    mllp.row_edit.render_destinations(id);
+
+    // A cell written anew leaves nothing of the link a panel still open saves through
+    if(!document.body.contains(link)) {
+        var first_id = mllp.config.destination_link_id_prefix + id + '-0';
+        mllp.row_edit.config.link = document.getElementById(first_id);
+    }
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// One button of the popup a service cell opens, worn the way the buttons handing over
+// an address are - what a popup offers is pressed rather than followed
+$.fn.zato.channel.hl7.mllp.build_menu_button = function(label) {
+
+    var out = document.createElement('input');
+
+    out.type = 'button';
+    out.value = label;
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The two things a service can be done with, one to a button
+$.fn.zato.channel.hl7.mllp.build_service_menu = function(instance, name) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var config = mllp.config;
+
+    var out = document.createElement('div');
+    out.className = 'zato-tippy-buttons';
+
+    // The IDE is reached with a plain page load, so the browser's own Back button comes
+    // back to this list rather than to wherever the list was opened from
+    var ide_url = config.service_ide_url.replace('{name}', encodeURIComponent(name));
+    var open_ide = mllp.build_menu_button(config.open_ide_label);
+
+    open_ide.addEventListener('click', function() {
+        window.location.href = ide_url;
+    });
+
+    var change_service = mllp.build_menu_button(config.change_service_label);
+
+    change_service.addEventListener('click', function() {
+        instance.hide();
+        mllp.row_edit.open_service_panel(instance.reference);
+    });
+
+    out.appendChild(open_ide);
+    out.appendChild(change_service);
+
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The popup of one service cell. A save anchors its spinner on the very same link, and
+// action_runner destroys whatever tippy it finds there, so a saved cell is given a new one.
+$.fn.zato.channel.hl7.mllp.init_service_menu = function(link) {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var config = mllp.config;
+
+    // One popup to a link, whatever the cell was left with standing down
+    if(link._tippy) {
+        link._tippy.destroy();
+    }
+
+    tippy(link, {
+        content: '',
+        allowHTML: true,
+        theme: config.service_menu_theme,
+        trigger: 'click',
+        placement: config.service_menu_placement,
+        arrow: true,
+        interactive: true,
+        appendTo: document.body,
+
+        onShow: function(instance) {
+
+            var row = document.getElementById(config.row_id_prefix + instance.reference.dataset.id);
+            var name = row.dataset.service;
+
+            // A channel naming no service has nothing to open, so the picker comes up at once
+            if(!name) {
+                mllp.row_edit.open_service_panel(instance.reference);
+                return false;
+            }
+
+            instance.setContent(mllp.build_service_menu(instance, name));
+        }
+    });
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.init_service_menus = function() {
+
+    var mllp = $.fn.zato.channel.hl7.mllp;
+    var links = document.querySelectorAll('#data-table a.mllp-service-cell');
+
+    for(var idx = 0; idx < links.length; idx++) {
+        mllp.init_service_menu(links[idx]);
+    }
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The Match column - each row's matchers are edited in the very popover the wizard
+// edits them in, hosted here on a handful of hidden fields instead of on a wizard form.
+$.fn.zato.channel.hl7.mllp.match = {
+
+    // The kit installs the popover engine here
+    forms: {},
+
+    config: {
+
+        // Every element the popover makes is named after this
+        idPrefix: 'mllp-match',
+
+        // Which micro-form of the ones the kit was given is the one this page opens
+        form_name: 'routing',
+
+        // What a saved row is told beside itself
+        saved_message: 'OK, matchers saved',
+
+        // The row being edited, held while its popover is open
+        link: null
+    }
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The hidden fields the popover reads and writes, named the way it expects
+$.fn.zato.channel.hl7.mllp.match.field = function(name) {
+    var out = $('#id_' + $.fn.zato.channel.hl7.mllp.match.config.idPrefix + '-' + name);
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// A matcher is explained in the same words wherever it is shown, the popover inputs
+// carrying ids of their own for the help to find them under
+$.fn.zato.channel.hl7.mllp.match.helpDescriptions = function() {
+    var match = $.fn.zato.channel.hl7.mllp.match;
+    var out = match.forms.helpDescriptions($.fn.zato.channel.hl7.mllp.field_descriptions);
+    return out;
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Opens the matchers of one row, the popover hanging off the very line that was clicked
+$.fn.zato.channel.hl7.mllp.match.open = function(link) {
+
+    var match = $.fn.zato.channel.hl7.mllp.match;
+    var matchers = $.fn.zato.channel.hl7.mllp.matchers;
+    var values = JSON.parse(link.dataset.match);
+
+    match.config.link = link;
+
+    for(var fieldIdx = 0; fieldIdx < matchers.fields.length; fieldIdx++) {
+        var name = matchers.fields[fieldIdx].field;
+        match.field(name).val(values[name]);
+    }
+
+    match.forms.open(match.config.form_name, link);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Stores what the popover answered - the whole of a channel is not the page's to send,
+// so only the matchers travel and the endpoint puts them into the channel it names
+$.fn.zato.channel.hl7.mllp.match.save = function() {
+
+    var match = $.fn.zato.channel.hl7.mllp.match;
+    var matchers = $.fn.zato.channel.hl7.mllp.matchers;
+    var link = match.config.link;
+
+    var data = {};
+    var values = {};
+
+    for(var fieldIdx = 0; fieldIdx < matchers.fields.length; fieldIdx++) {
+        var name = matchers.fields[fieldIdx].field;
+        var value = match.field(name).val();
+
+        data[name] = value;
+        values[name] = value;
+    }
+
+    var on_saved = function(saved) {
+
+        // The row now matches on what was just sent, so it says so and opens on it next time
+        link.textContent = saved.match_label;
+        link.dataset.match = JSON.stringify(values);
+    };
+
+    $.fn.zato.channel.hl7.mllp.inline.save(link, link.dataset.id, data, on_saved, match.config.saved_message);
+};
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The popover itself, the matchers and their form coming from the module both this page
+// and the wizard build them from - all this page adds is where a saved row goes
+$.fn.zato.micro_forms.setup($.fn.zato.channel.hl7.mllp.match, {
+    descriptors: {'routing': $.fn.zato.channel.hl7.mllp.matchers.descriptor},
+    showCancel: true,
+    doneLabel: 'Save',
+    onDone: $.fn.zato.channel.hl7.mllp.match.save
+});
+
+// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.channel.hl7.mllp.import_demo_config = function() {
+    var config = $.fn.zato.channel.hl7.mllp.config;
+    var import_url = config.import_demo_url;
+
+    var spinner_html = '<div id="import-spinner" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border: 2px solid #ccc; border-radius: 5px; z-index: 9999;"><div style="display: inline-block; width: 16px; height: 16px; border: 2px solid #ccc; border-top: 2px solid #333; border-radius: 50%; animation: spin 1s linear infinite; margin-right: 8px; vertical-align: middle;"></div>Importing ...</div><style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>';
+    $('body').append(spinner_html);
+
+    $.ajax({
+        url: import_url,
+        method: 'POST',
+        headers: {'X-CSRFToken': $.cookie('csrftoken')},
+        success: function() {
+            $('#import-spinner').remove();
+            window.location.reload();
+        },
+        error: function() {
+            $('#import-spinner').remove();
+            alert('Import failed. Check server logs.');
+        }
+    });
 }
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -403,45 +814,5 @@ $.fn.zato.channel.hl7.mllp.invoke = function(id) {
         pane.getEditor().session.setMode('ace/mode/hl7');
     }
 }
-
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// Live form updates registration
-// ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-$.fn.zato.live_form_updates.register('create', [
-    {object_type: 'service', target_select: '#id_service'},
-    {
-        object_type: 'security',
-        target_select: '#id_rest_security_id',
-        label_format: '{sec_type_name}/{name}'
-    },
-    {
-        object_type: 'security_group',
-        handler: 'multi_checkbox',
-        container: '#mllp-multi-select-div-create',
-        reload_callback: function() {
-            $.fn.zato.post('/zato/http-soap/get-security-groups/zato-api-creds/',
-                $.fn.zato.channel.hl7.mllp._create_populate_groups_callback, '', '', true);
-        }
-    }
-]);
-
-$.fn.zato.live_form_updates.register('edit', [
-    {object_type: 'service', target_select: '#id_edit-service'},
-    {
-        object_type: 'security',
-        target_select: '#id_edit-rest_security_id',
-        label_format: '{sec_type_name}/{name}'
-    },
-    {
-        object_type: 'security_group',
-        handler: 'multi_checkbox',
-        container: '#mllp-multi-select-div-edit',
-        reload_callback: function() {
-            $.fn.zato.post('/zato/http-soap/get-security-groups/zato-api-creds/',
-                $.fn.zato.channel.hl7.mllp._edit_populate_groups_callback, '', '', true);
-        }
-    }
-]);
 
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

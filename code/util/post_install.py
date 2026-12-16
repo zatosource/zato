@@ -74,9 +74,9 @@ class PostInstall:
     # This is the path to the directory that 'zato.bat' command is in
     zato_windows_bin_dir: 'str'
 
-    lib_dir_elems         = None # type: any_
-    bin_path_prefix_elems = None # type: any_
-    bin_path_needs_python_dir = None # type: any_
+    lib_dir_elems: 'any_' = None
+    bin_path_prefix_elems: 'any_' = None
+    bin_path_needs_python_dir: 'any_' = None
 
     zato_bin_line:    'int | None' = None
     zato_bin_command: 'str | None' = None
@@ -140,7 +140,7 @@ class PostInstall:
             shutil_copy(name, backup_name)
 
             # Now, we can get the contents of the original file
-            data = open(name, 'r', encoding='utf8').read() # type: str
+            data: 'str' = open(name, 'r', encoding='utf8').read()
 
             if self.orig_build_dir in data:
 
@@ -233,7 +233,7 @@ class PostInstall:
         sub_key = 'Environment'
 
         # Open the registry key ..
-        with OpenKey(root, sub_key, 0, key_all_access) as reg_key_handle: # type: ignore
+        with OpenKey(root, sub_key, 0, key_all_access) as reg_key_handle:
 
             # .. look up the current value of %path% ..
             env_path, _ = QueryValueEx(reg_key_handle, 'path')
@@ -303,7 +303,9 @@ class PostInstall:
         if self.bin_path_needs_python_dir:
             zato_bin_path.append(self.python_dir)
 
-        zato_bin_path.append(self.zato_bin_command) # type: ignore
+        # .. each subclass sets the name of the command ..
+        zato_bin_command = cast_('str', self.zato_bin_command)
+        zato_bin_path.append(zato_bin_command)
         zato_bin_path = os.sep.join(zato_bin_path)
 
         if is_windows:

@@ -2,6 +2,25 @@
 
 // /////////////////////////////////////////////////////////////////////////////
 
+$.fn.zato.pubsub.topic.highlight = function(text) {
+    return '<span class="how-it-works-highlight">' + text + '</span>';
+}
+
+// /////////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.pubsub.topic.fieldDescriptions = {
+
+    'id_name': 'A unique name for this topic. ' +
+        $.fn.zato.pubsub.topic.highlight('Publishers and subscribers refer to the topic by this name') + '.',
+
+    'id_description': 'An optional, free-form description. ' +
+        $.fn.zato.pubsub.topic.highlight('It has no effect on how messages flow') + '.',
+
+    'id_is_audit_log_active': 'Whether this topic\'s messages are recorded in the audit log. On by default.',
+};
+
+// /////////////////////////////////////////////////////////////////////////////
+
 $.fn.zato.data_table.PubSubTopic = new Class({
     toString: function() {
         var template = '<PubSubTopic id:{0} name:{1} description:{2} publisher_count:{3} subscriber_count:{4}>';
@@ -38,12 +57,26 @@ $(document).ready(function() {
 
 $.fn.zato.pubsub.topic.create = function() {
     $.fn.zato.data_table._create_edit('create', 'Create a new pub/sub topic', null);
+
+    // Wire up the field help badge.
+    $.fn.zato.how_it_works.init({
+        badgeId: 'create-how-it-works',
+        divId: '#create-div',
+        descriptions: $.fn.zato.pubsub.topic.fieldDescriptions
+    });
 }
 
 // /////////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.pubsub.topic.edit = function(id) {
     $.fn.zato.data_table._create_edit('edit', 'Edit pub/sub topic', id);
+
+    // Wire up the field help badge.
+    $.fn.zato.how_it_works.init({
+        badgeId: 'edit-how-it-works',
+        divId: '#edit-div',
+        descriptions: $.fn.zato.pubsub.topic.fieldDescriptions
+    });
 }
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -56,22 +89,26 @@ $.fn.zato.pubsub.topic.data_table.new_row = function(item, data, include_tr) {
     }
 
     var is_active = item.is_active == true
+    var is_audit_log_active = item.is_audit_log_active == true;
 
+    // Assemble the whole row.
     row += "<td class='numbering'>&nbsp;</td>";
     row += "<td class='impexp'><input type='checkbox' /></td>";
     row += String.format('<td>{0}</td>', item.name);
     row += String.format('<td>{0}</td>', item.description || $.fn.zato.empty_value);
     row += String.format("<td class='ignore' style='text-align:center'>{0}</td>", item.publisher_count);
     row += String.format("<td class='ignore' style='text-align:center'>{0}</td>", item.subscriber_count);
-    // row += String.format('<td><a href="/zato/pubsub/topic/{0}/?cluster=1">View</a></td>', encodeURIComponent(item.name));
+    // row += String.format('<td><a href="/zato/pubsub/topic/{0}/">View</a></td>', encodeURIComponent(item.name));
     row += String.format('<td>{0}</td>', String.format('<a href="javascript:$.fn.zato.pubsub.topic.edit(\'{0}\')">Edit</a>', item.id));
     row += String.format('<td>{0}</td>', String.format('<a href="javascript:$.fn.zato.pubsub.topic.delete_(\'{0}\');">Delete</a>', item.id));
     row += String.format('<td>{0}</td>', String.format('<a href="javascript:$.fn.zato.pubsub.topic.publishMessage(\'{0}\')">Publish a message</a>', item.id));
+    row += String.format('<td>{0}</td>', String.format('<a href="/zato/audit-log/?source=pubsub&object_name={0}">Audit log</a>', encodeURIComponent(item.name)));
     row += String.format("<td class='ignore item_id_{0}'>{0}</td>", item.id);
     row += String.format("<td class='ignore'>{0}</td>", is_active);
     row += String.format("<td class='ignore'>{0}</td>", item.description);
     row += String.format("<td class='ignore'>{0}</td>", item.publisher_count);
     row += String.format("<td class='ignore'>{0}</td>", item.subscriber_count);
+    row += String.format("<td class='ignore'>{0}</td>", is_audit_log_active);
 
     if(include_tr) {
         row += '</tr>';
@@ -85,8 +122,7 @@ $.fn.zato.pubsub.topic.data_table.new_row = function(item, data, include_tr) {
 $.fn.zato.pubsub.topic.delete_ = function(id) {
     $.fn.zato.data_table.delete_(id, 'td.item_id_',
         'Pub/sub topic `{0}` deleted',
-        'Are you sure you want to delete pub/sub topic `{0}`?',
-        true);
+        'Are you sure you want to delete pub/sub topic `{0}`?');
 }
 
 // /////////////////////////////////////////////////////////////////////////////

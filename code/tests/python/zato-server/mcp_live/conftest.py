@@ -21,26 +21,48 @@ from typing import NamedTuple
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-sys.path.insert(0, os.path.dirname(__file__))
+_this_directory = os.path.dirname(__file__)
+_keycloak_directory = os.path.join(_this_directory, '..', '..', 'zato-common', 'test')
+
+sys.path.insert(0, _this_directory)
+sys.path.insert(0, _keycloak_directory)
 
 # pytest
-import pytest
+import pytest  # noqa: E402
 
 # Zato
-from zato.common.util.config import get_config_object, update_config_file
+from zato.common.test import kill_server_process, rand_string  # noqa: E402
+from zato.common.test.conftest_base_pubsub import Expected_Record_Marker  # noqa: E402
+from zato.common.test.zato_database import create_test_database, drop_test_database  # noqa: E402
+from zato.common.typing_ import cast_  # noqa: E402
+from zato.common.util.config import get_config_object, update_config_file  # noqa: E402
+
+# Zato - test helpers
+import keycloak_  # noqa: E402
+from _constants import _mcp_empty_group_gateway, _mcp_no_public_name_gateway, _mcp_public_name, \
+    _mcp_without_groups_gateway  # noqa: E402
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_
+    from zato.common.typing_ import any_, strlist, tupnone
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class _CoverageConfig(NamedTuple): # type: ignore
-    coveragerc_path: str
-    coverage_data_directory: str
+def pytest_report_teststatus(report:'any_', config:'any_') -> 'tupnone':
+    if report.when == 'call':
+        outcome = report.outcome.upper()
+        return report.outcome, f' {outcome} ', f'{outcome} {report.nodeid}'
+    return None
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _CoverageConfig(NamedTuple):
+    coveragerc_path: 'str'
+    coverage_data_directory: 'str'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,7 +75,32 @@ _zato_py   = os.path.join(_zato_base, 'code', 'bin', 'python')
 _listener_path = os.path.join(
     _zato_base, 'code', 'zato-common', 'src', 'zato', 'common', 'file_transfer', 'listener.py')
 
-_password = 'test.invoke.' + os.urandom(8).hex()
+_password = 'test.invoke.' + rand_string()
+
+_mcp_username       = 'test.mcp.live.user'
+_mcp_password       = 'test.mcp.live.' + rand_string()
+_mcp_sec_def_name   = 'test.mcp.live.auth'
+
+_mcp_username_b     = 'test.mcp.live.user.b'
+_mcp_password_b     = 'test.mcp.live.b.' + rand_string()
+_mcp_sec_def_name_b = 'test.mcp.live.auth.b'
+
+# A member whose definition has a rate limit - three requests a day and no more, for the 429 tests
+_mcp_username_limited     = 'test.mcp.live.user.limited'
+_mcp_password_limited     = 'test.mcp.live.limited.' + rand_string()
+_mcp_sec_def_name_limited = 'test.mcp.live.auth.limited'
+_mcp_limited_daily_limit  = 3
+
+# Bearer token members of the same group - one static and two claim-filtered JWT definitions
+_mcp_bearer_static_name     = 'test.mcp.live.bearer.static'
+_mcp_bearer_static_token    = 'test.mcp.live.bearer.' + rand_string()
+_mcp_bearer_accounting_name = 'test.mcp.live.bearer.accounting'
+_mcp_bearer_sales_name      = 'test.mcp.live.bearer.sales'
+
+_mcp_group_name = 'mcp.test-live-group'
+
+# The group with no members and the two gateways that have no security
+_mcp_empty_group_name       = 'mcp.test-live-empty-group'
 
 _reports_directory = os.path.join(_zato_base, 'code', 'tests', 'python', 'zato-server', 'mcp_live', 'reports')
 
@@ -65,6 +112,7 @@ _server_wait_timeout      = 120
 _coverage_combine_timeout = 30
 _coverage_html_timeout    = 60
 _quickstart_timeout       = 180
+_enmasse_timeout          = 60
 _hot_deploy_settle_seconds = 3
 _coverage_teardown_wait   = 2
 _error_text_max_length    = 80
@@ -76,6 +124,9 @@ _server_process   = None
 _listener_process = None
 _temp_directory   = None
 
+# Fragments of server records that tests provoke deliberately, each such record is relayed with the expected marker
+_expected_server_records:'strlist' = []
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -86,7 +137,9 @@ def _find_free_port() -> 'int':
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
         tcp_socket.bind(('127.0.0.1', 0))
 
-        out = tcp_socket.getsockname()[1]
+        socket_address = tcp_socket.getsockname()
+
+        out = socket_address[1]
         return out
 
 # ################################################################################################################################
@@ -116,14 +169,15 @@ def _kill_process(process:'any_') -> 'None':
 def _kill_server() -> 'None':
     """ Terminates the server and file-listener subprocesses if they are still running.
     """
+
     global _server_process, _listener_process
 
     # Stop the file listener first so it does not race the server shutdown ..
     _kill_process(_listener_process)
     _listener_process = None
 
-    # .. then stop the server.
-    _kill_process(_server_process)
+    # .. then stop the server and its child processes.
+    kill_server_process(_server_process, _process_kill_timeout, server_directory=_temp_directory or '')
     _server_process = None
 
 # ################################################################################################################################
@@ -150,7 +204,7 @@ _ = atexit.register(_cleanup)
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _wait_for_server(host:'str', port:'int', timeout:'int'=_server_wait_timeout) -> 'None':
+def _wait_for_server(host:'str', port:'int', timeout:'int' = _server_wait_timeout) -> 'None':
     """ Polls the server's /zato/ping endpoint until it returns 200 or the timeout expires.
     """
 
@@ -179,6 +233,133 @@ def _wait_for_server(host:'str', port:'int', timeout:'int'=_server_wait_timeout)
         time.sleep(_ping_poll_interval)
 
     raise RuntimeError(f'Server at {host}:{port} did not respond within {timeout}s')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _deploy_mcp_security(server_directory:'str') -> 'None':
+    """ Deploys a basic auth definition and security group for the default MCP gateway
+    via enmasse so that live tests can authenticate.
+    """
+
+    from zato.common.util.gateway import mcp_gateway_name
+
+    keycloak_token_url = keycloak_.get_token_url()
+    keycloak_issuer = keycloak_.get_issuer()
+
+    enmasse_yaml = f'''\
+security:
+  - name: {_mcp_sec_def_name}
+    type: basic_auth
+    username: {_mcp_username}
+    password: "{_mcp_password}"
+  - name: {_mcp_sec_def_name_b}
+    type: basic_auth
+    username: {_mcp_username_b}
+    password: "{_mcp_password_b}"
+  - name: {_mcp_sec_def_name_limited}
+    type: basic_auth
+    username: {_mcp_username_limited}
+    password: "{_mcp_password_limited}"
+    rate_limiting:
+      - cidr_list:
+          - 0.0.0.0/0
+        time_range:
+          - is_all_day: true
+            disabled: false
+            disallowed: false
+            rate: 1000
+            burst: 1000
+            limit: {_mcp_limited_daily_limit}
+            limit_unit: day
+  - name: {_mcp_bearer_static_name}
+    type: bearer_token
+    static_token: "{_mcp_bearer_static_token}"
+  - name: {_mcp_bearer_accounting_name}
+    type: bearer_token
+    username: {keycloak_.Client_Accounting}
+    password: "{keycloak_.Secret_Accounting}"
+    auth_endpoint: {keycloak_token_url}
+    issuer: {keycloak_issuer}
+    audience: {keycloak_.Audience_Main}
+    claims:
+      - {keycloak_.Claim_Department}={keycloak_.Department_Accounting}
+  - name: {_mcp_bearer_sales_name}
+    type: bearer_token
+    username: {keycloak_.Client_Sales}
+    password: "{keycloak_.Secret_Sales}"
+    auth_endpoint: {keycloak_token_url}
+    issuer: {keycloak_issuer}
+    audience: {keycloak_.Audience_Main}
+    claims:
+      - {keycloak_.Claim_Department}={keycloak_.Department_Sales}
+
+groups:
+  - name: {_mcp_group_name}
+    members:
+      - {_mcp_sec_def_name}
+      - {_mcp_sec_def_name_b}
+      - {_mcp_sec_def_name_limited}
+      - {_mcp_bearer_static_name}
+      - {_mcp_bearer_accounting_name}
+      - {_mcp_bearer_sales_name}
+  - name: {_mcp_empty_group_name}
+
+mcp_gateway:
+  - name: {mcp_gateway_name}
+    public_name: {_mcp_public_name}
+    is_active: true
+    url_path: /mcp/demo
+    services:
+      - demo.echo
+      - test.raise
+    security_groups:
+      - {_mcp_group_name}
+  - name: {_mcp_no_public_name_gateway}
+    is_active: true
+    url_path: /mcp/no-public-name
+    services:
+      - demo.echo
+    security_groups:
+      - {_mcp_group_name}
+  - name: {_mcp_without_groups_gateway}
+    is_active: true
+    url_path: /mcp/without-groups
+    services:
+      - demo.echo
+  - name: {_mcp_empty_group_gateway}
+    is_active: true
+    url_path: /mcp/empty-group
+    services:
+      - demo.echo
+    security_groups:
+      - {_mcp_empty_group_name}
+'''
+
+    tmp_yaml = os.path.join(tempfile.gettempdir(), f'zato-mcp-live-security-{os.getpid()}.yaml')
+
+    try:
+        with open(tmp_yaml, 'w') as yaml_file:
+            _ = yaml_file.write(enmasse_yaml)
+
+        print(f'[TIMING] running enmasse --import for MCP security ({tmp_yaml})')
+
+        result = subprocess.run(
+            [_zato_bin, 'enmasse', server_directory, '--verbose', '--import', '--input', tmp_yaml],
+            capture_output=True, text=True, timeout=_enmasse_timeout,
+        )
+
+        if result.returncode != 0:
+            print(f'[ERROR] enmasse --import failed (exit {result.returncode}):')
+            print(f'  stdout: {result.stdout}')
+            print(f'  stderr: {result.stderr}')
+            raise RuntimeError(f'enmasse --import failed: {result.stderr}')
+
+        print('[TIMING] enmasse --import OK')
+
+    finally:
+        if os.path.isfile(tmp_yaml):
+            os.unlink(tmp_yaml)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -250,6 +431,7 @@ def _generate_coverage_report(coverage_data_directory:'str', coveragerc_path:'st
 def pytest_addoption(parser:'any_') -> 'None':
     """ Registers the --with-coverage command-line option.
     """
+
     parser.addoption('--with-coverage', action='store_true', default=False,
                      help='Enable coverage collection on the Zato server subprocess')
 
@@ -261,6 +443,7 @@ def zato_server(request:'any_') -> 'any_':
     """ Session-scoped fixture that spins up a Zato quickstart environment,
     starts the server in foreground mode, waits for it to become ready,
     and yields connection details for the MCP tests.
+    Shared across all tests that do not require session-state isolation.
     """
 
     global _server_process, _temp_directory
@@ -272,14 +455,18 @@ def zato_server(request:'any_') -> 'any_':
     port = _find_free_port()
     _temp_directory = tempfile.mkdtemp(prefix='zato_mcp_live_test_')
 
-    # Create a quickstart environment with a clean env,
+    # The environment receives a Zato database of its own, which the quickstart, the server
+    # and every enmasse command that this process runs use ..
+    database_env = create_test_database()
+    os.environ.update(database_env)
+
+    # .. create a quickstart environment with a clean env,
     # removing stale COVERAGE_PROCESS_START interference ..
     quickstart_env = os.environ.copy()
     _ = quickstart_env.pop('COVERAGE_PROCESS_START', None)
 
     quickstart_command = [
         _zato_bin, 'quickstart', 'create', _temp_directory,
-        '--servers', '1',
         '--password', _password,
         '--server-api-client-for-scheduler-password', _password,
         '--no-scheduler',
@@ -299,8 +486,9 @@ def zato_server(request:'any_') -> 'any_':
     server_directory = os.path.join(_temp_directory, 'server1')
     repo_location = os.path.join(server_directory, 'config', 'repo')
     config = get_config_object(repo_location, 'server.conf')
-    config['main']['port'] = str(port) # pyright: ignore[reportIndexIssue, reportCallIssue, reportArgumentType]
-    update_config_file(config, repo_location, 'server.conf') # pyright: ignore[reportArgumentType]
+    config['main']['port'] = str(port)
+    config['main']['bind'] = f'127.0.0.1:{port}'
+    update_config_file(config, repo_location, 'server.conf') # ty: ignore[invalid-argument-type]
 
     config_time = time.monotonic()
     print(f'[TIMING] config patch: {config_time - quickstart_time:.1f}s')
@@ -320,10 +508,11 @@ def zato_server(request:'any_') -> 'any_':
     server_env = os.environ.copy()
     server_env['Zato_Config_Bind_Port'] = str(port)
     server_env['Zato_Broker_HTTP_Port'] = str(broker_port)
+    server_env['Zato_MCP_Check_Origin'] = 'true'
     _ = server_env.pop('COVERAGE_PROCESS_START', None)
 
     if use_coverage:
-        server_env['COVERAGE_PROCESS_START'] = coveragerc_path # pyright: ignore[reportArgumentType]
+        server_env['COVERAGE_PROCESS_START'] = cast_('str', coveragerc_path)
 
     _server_process = subprocess.Popen(
         [_zato_bin, 'start', server_directory, '--fg'],
@@ -345,9 +534,18 @@ def zato_server(request:'any_') -> 'any_':
         """ Reads server stdout line by line, prints each with a timestamp prefix,
         and writes it to the persistent log file.
         """
-        for line in iter(_server_process.stdout.readline, b''):  # type: ignore
+
+        server_process = _server_process
+        assert server_process is not None
+        assert server_process.stdout is not None
+        stdout = server_process.stdout
+        for line in iter(stdout.readline, b''):
             text = line.decode('utf-8', errors='replace').rstrip()
             elapsed = time.monotonic() - popen_time
+
+            if any(record in text for record in _expected_server_records):
+                text = f'{Expected_Record_Marker} {text}'
+
             print(f'[SERVER {elapsed:6.1f}s] {text}')
 
             # .. mirror to the persistent log file and flush so it is readable on timeout ..
@@ -383,15 +581,20 @@ def zato_server(request:'any_') -> 'any_':
         _kill_server()
         raise
 
+    # .. deploy security configuration for the default MCP gateway via enmasse ..
+    _deploy_mcp_security(server_directory)
+
     # .. start the file-transfer listener that watches the pickup directory, so that
-    # files dropped at runtime trigger hot-deploy (and the MCP tools/list_changed
-    # notification). The server's own boot scan only covers files present at startup ..
+    # files dropped at runtime trigger hot-deploy. The server's own boot scan only
+    # covers files present at startup ..
     global _listener_process
 
     pickup_directory = os.path.join(server_directory, 'pickup', 'incoming', 'services')
+    web_admin_repo = os.path.join(_temp_directory, 'web-admin', 'config', 'repo')
 
     listener_env = os.environ.copy()
     listener_env['Zato_Config_Bind_Port'] = str(port)
+    listener_env['Zato_Web_Admin_Repo_Dir'] = web_admin_repo
     _ = listener_env.pop('COVERAGE_PROCESS_START', None)
 
     _listener_process = subprocess.Popen(
@@ -404,21 +607,36 @@ def zato_server(request:'any_') -> 'any_':
     # .. give the listener a moment to initialize its directory watch ..
     time.sleep(_listener_settle_seconds)
 
-    # .. the default MCP channel auto-creates on /mcp/demo during server startup,
+    # .. the default MCP gateway auto-creates on /mcp/demo during server startup,
     # but demo.echo is hot-deployed a moment later, so we give it a few seconds
     # to ensure the tool registry is built with the deployed service ..
     time.sleep(_hot_deploy_settle_seconds)
 
     mcp_url = f'http://{host}:{port}/mcp/demo'
+    mcp_url_without_groups = f'http://{host}:{port}/mcp/without-groups'
+    mcp_url_no_public_name = f'http://{host}:{port}/mcp/no-public-name'
+    mcp_url_empty_group = f'http://{host}:{port}/mcp/empty-group'
 
     # .. yield connection details to the tests.
     yield {
+        'expected_server_records': _expected_server_records,
         'host': host,
         'port': port,
         'password': _password,
         'mcp_url': mcp_url,
+        'mcp_url_without_groups': mcp_url_without_groups,
+        'mcp_url_no_public_name': mcp_url_no_public_name,
+        'mcp_url_empty_group': mcp_url_empty_group,
+        'mcp_auth': (_mcp_username, _mcp_password),
+        'mcp_auth_b': (_mcp_username_b, _mcp_password_b),
+        'mcp_auth_limited': (_mcp_username_limited, _mcp_password_limited),
+        'mcp_sec_def_name_limited': _mcp_sec_def_name_limited,
+        'mcp_limited_daily_limit': _mcp_limited_daily_limit,
+        'bearer_static_token': _mcp_bearer_static_token,
         'server_directory': server_directory,
         'temp_directory': _temp_directory,
+        'database_env': database_env,
+        'mcp_sec_def_name': _mcp_sec_def_name,
     }
 
     # Teardown: stop the server, optionally generate coverage report ..
@@ -435,6 +653,15 @@ def zato_server(request:'any_') -> 'any_':
             shutil.rmtree(_temp_directory, ignore_errors=True)
 
     _temp_directory = None
+
+    # .. and remove the variables that selected the database together with the database.
+    for name in database_env:
+        del os.environ[name]
+
+    drop_test_database(database_env)
+
+# ################################################################################################################################
+# ################################################################################################################################
 
 # ################################################################################################################################
 # ################################################################################################################################

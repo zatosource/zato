@@ -4,7 +4,7 @@
 // On click, enters help mode: walks through form fields one by one,
 // showing a descriptive tooltip for each. Arrow keys navigate,
 // Esc deactivates help mode (does not close the form).
-// Clicking a label switches to that field's tooltip.
+// Label clicks are left entirely to the browser.
 // Clicking outside the form deactivates help mode.
 
 (function($) {
@@ -16,6 +16,29 @@
 $.fn.zato.how_it_works._state = null;
 $.fn.zato.how_it_works._inlineBadge = null;
 $.fn.zato.how_it_works._inlineHideTimer = null;
+
+// ////////////////////////////////////////////////////////////////////////
+
+// How a field tooltip adapts when its anchor sits close to the window edge -
+// with less room on the tooltip's side than the full-size text wants, the
+// text steps down one size and the tooltip keeps to the room there is,
+// wrapping instead of covering the fields it describes.
+$.fn.zato.how_it_works.compactConfig = {
+
+    // The room a full-size tooltip needs beside its anchor - tippy's
+    // default maxWidth of 350px plus the arrow and the offset
+    minFullSizeSpace: 370,
+
+    // What a compact tooltip leaves free between itself and the anchor
+    anchorGap: 20,
+
+    // The narrowest a compact tooltip goes - below that it would render
+    // as a one-word column
+    minCompactWidth: 160,
+
+    // The class the compact font size hangs off, styled in how-it-works.css
+    compactClass: 'how-it-works-compact'
+};
 
 // ////////////////////////////////////////////////////////////////////////
 
@@ -46,9 +69,99 @@ $.fn.zato.how_it_works.init = function(config) {
         }
     });
 
+    var container = document.getElementById(config.divId.replace('#', ''));
+
+    // .. mark group header cells, e.g. "Pool" next to a Toggle options link ..
+    $.fn.zato.how_it_works._markGroupLabels(config);
+
+    // .. clicking an expanded group's name shows its first field's tooltip ..
+    $(container).off('click.how_it_works_group').on('click.how_it_works_group', 'td.how-it-works-group-label', function(event) {
+        event.stopPropagation();
+
+        var howItWorks = $.fn.zato.how_it_works;
+        var groupSelector = this._howItWorksGroupSelector;
+        var groupRows = container.querySelectorAll(groupSelector);
+
+        // .. do nothing while the group is collapsed ..
+        if (!groupRows.length || groupRows[0].offsetParent === null) {
+            return;
+        }
+
+        // .. if help mode is active for another dialog, leave it first ..
+        if (howItWorks._state && howItWorks._state.container !== container) {
+            howItWorks._deactivate();
+        }
+
+        // .. activate help mode on this badge if nothing is active yet ..
+        if (!howItWorks._state) {
+            howItWorks._activate(badge);
+        }
+
+        var state = howItWorks._state;
+        if (!state) {
+            return;
+        }
+
+        // .. the group was expanded after activation, so re-collect first ..
+        howItWorks._refreshFields(state);
+
+        // .. jump to the first described field inside the group ..
+        for (var rowIndex = 0; rowIndex < groupRows.length; rowIndex++) {
+            var labels = groupRows[rowIndex].querySelectorAll('label[for]');
+            for (var labelIndex = 0; labelIndex < labels.length; labelIndex++) {
+                var fieldIndex = howItWorks._findFieldIndex(state, labels[labelIndex].getAttribute('for'));
+                if (fieldIndex >= 0) {
+                    howItWorks._showFieldTooltip(state, fieldIndex);
+                    return;
+                }
+            }
+        }
+    });
+
+    // .. the help cursor on a group name only makes sense while it is expanded ..
+    $(container).off('mouseenter.how_it_works_group').on('mouseenter.how_it_works_group', 'td.how-it-works-group-label', function() {
+        var groupRows = container.querySelectorAll(this._howItWorksGroupSelector);
+        var isExpanded = groupRows.length && groupRows[0].offsetParent !== null;
+        this.classList.toggle('how-it-works-group-expanded', !!isExpanded);
+    });
+
     // .. set up inline per-row badges if configured ..
     if (config.inlineBadge) {
         $.fn.zato.how_it_works._setupInlineBadges(config, badge);
+    }
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.how_it_works._markGroupLabels = function(config) {
+
+    var container = document.getElementById(config.divId.replace('#', ''));
+
+    // .. any toggle function counts, e.g. toggle_visibility or page-specific ones,
+    // .. as long as it receives a class selector for the rows it expands ..
+    var links = container.querySelectorAll('a[href*="toggle"]');
+
+    for (var linkIndex = 0; linkIndex < links.length; linkIndex++) {
+
+        var link = links[linkIndex];
+        var match = link.getAttribute('href').match(/toggle\w*\('(\.[^']+)'\)/);
+        if (!match) {
+            continue;
+        }
+
+        var row = link.closest('tr');
+        if (!row) {
+            continue;
+        }
+
+        // .. the group's name is the text of the row's first cell ..
+        var nameCell = row.querySelector('td');
+        if (!nameCell || !nameCell.textContent.trim()) {
+            continue;
+        }
+
+        nameCell.classList.add('how-it-works-group-label');
+        nameCell._howItWorksGroupSelector = match[1];
     }
 };
 
@@ -192,6 +305,7 @@ $.fn.zato.how_it_works._activate = function(badge) {
         fieldTippy: null,
         lastIndexPerTab: {},
         tabObserver: null,
+        visibilityObserver: null,
     };
 
     $.fn.zato.how_it_works._state = state;
@@ -221,19 +335,11 @@ $.fn.zato.how_it_works._activate = function(badge) {
     state._keydownTarget = isJqueryDialog ? dialog : document;
     state._keydownTarget.addEventListener('keydown', state._keydownHandler, true);
 
-    // .. bind click on labels to switch field ..
-    $(container).on('click.how_it_works_label', 'label[for]', function(event) {
-        event.stopPropagation();
-        var fieldId = $(this).attr('for');
-        var fieldIndex = $.fn.zato.how_it_works._findFieldIndex(state, fieldId);
-        if (fieldIndex >= 0) {
-            $.fn.zato.how_it_works._showFieldTooltip(state, fieldIndex);
-        }
-    });
-
     // .. bind click on selects to switch field ..
     $(container).on('mousedown.how_it_works_select', 'select', function(event) {
         var fieldId = this.id;
+        // .. the select may sit in a block expanded after activation ..
+        $.fn.zato.how_it_works._refreshFields(state);
         var fieldIndex = $.fn.zato.how_it_works._findFieldIndexByInput(state, fieldId);
         if (fieldIndex >= 0) {
             if (fieldIndex !== state.currentIndex) {
@@ -249,10 +355,20 @@ $.fn.zato.how_it_works._activate = function(badge) {
         if (!row) {
             return;
         }
-        var label = row.querySelector('label[for]');
+        // .. prefer the focused field's own label so multi-field rows
+        // .. switch to the right field, not always the row's first one ..
+        var label = null;
+        if (event.target.id) {
+            label = row.querySelector('label[for="' + event.target.id + '"]');
+        }
+        if (!label) {
+            label = row.querySelector('label[for]');
+        }
         if (!label) {
             return;
         }
+        // .. the focused field may sit in a block expanded after activation ..
+        $.fn.zato.how_it_works._refreshFields(state);
         var fieldIndex = $.fn.zato.how_it_works._findFieldIndex(state, label.getAttribute('for'));
         if (fieldIndex >= 0) {
             if (fieldIndex !== state.currentIndex) {
@@ -276,6 +392,17 @@ $.fn.zato.how_it_works._activate = function(badge) {
         });
     }
 
+    // .. watch for anything that hides the field the tooltip points at, e.g. a collapsed
+    // .. toggle block with callbacks - a tooltip must never outlive its now-invisible field ..
+    state.visibilityObserver = new MutationObserver(function() {
+        $.fn.zato.how_it_works._onVisibilityChange(state);
+    });
+    state.visibilityObserver.observe(container, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden'],
+        subtree: true,
+    });
+
     // .. clicking anywhere except inputs/selects/labels deactivates help mode ..
     $(document).on('mousedown.how_it_works_outside', function(event) {
         var target = event.target;
@@ -290,11 +417,75 @@ $.fn.zato.how_it_works._activate = function(badge) {
         if ($(target).closest('.how-it-works-badge').length) {
             return;
         }
-        if ($(target).closest('.tippy-box').length) {
+        // .. group name cells have their own click handling ..
+        if ($(target).closest('.how-it-works-group-label').length) {
+            return;
+        }
+
+        // .. clicks inside a tooltip keep it - but when the dialog itself
+        // .. is a tippy popover, its own box must not count as a tooltip,
+        // .. otherwise no click inside the popover could ever dismiss ..
+        var tippyBox = $(target).closest('.tippy-box')[0];
+        if (tippyBox && !tippyBox.contains(dialog)) {
             return;
         }
         $.fn.zato.how_it_works._deactivate();
     });
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.how_it_works._refreshFields = function(state) {
+
+    // .. remember which field is currently shown ..
+    var currentField = state.fields[state.currentIndex];
+    var currentFieldId = currentField ? currentField.fieldId : null;
+
+    // .. re-collect, e.g. a toggle block may have been expanded or collapsed
+    // .. since activation, changing which rows are visible ..
+    state.fields = $.fn.zato.how_it_works._collectFields(state.container, state.config);
+
+    // .. keep pointing at the same field if it is still visible ..
+    var newIndex = 0;
+    if (currentFieldId) {
+        var foundIndex = $.fn.zato.how_it_works._findFieldIndex(state, currentFieldId);
+        if (foundIndex >= 0) {
+            newIndex = foundIndex;
+        }
+    }
+    state.currentIndex = newIndex;
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+$.fn.zato.how_it_works._onVisibilityChange = function(state) {
+
+    // .. nothing shown means nothing to hide ..
+    if (!state.fieldTippy) {
+        return;
+    }
+
+    var field = state.fields[state.currentIndex];
+    if (!field) {
+        return;
+    }
+
+    // .. offsetParent is null for an element that is hidden itself
+    // .. or sits inside a hidden ancestor, e.g. a collapsed block ..
+    if (field.element.offsetParent !== null) {
+        return;
+    }
+
+    // .. a field inside a hidden tab panel means a tab switch,
+    // .. which the tab observer handles on its own ..
+    var panel = field.element.closest('.dashboard-tab-panel');
+    if (panel && panel.hidden) {
+        return;
+    }
+
+    // .. the field is gone from view, so help mode ends altogether -
+    // .. the tooltip disappears and the badge pops back up ..
+    $.fn.zato.how_it_works._deactivate();
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -345,11 +536,13 @@ $.fn.zato.how_it_works._onTabSwitch = function(state) {
 
 $.fn.zato.how_it_works._getActiveTabName = function(container) {
 
-    var buttons = container.querySelectorAll('.dashboard-tab-button');
+    // .. a tab is told apart by its visible panel, not by its button - decision
+    // .. line segments inside a panel have the same active tab class ..
+    var panels = container.querySelectorAll('.dashboard-tab-panel');
 
-    for (var buttonIndex = 0; buttonIndex < buttons.length; buttonIndex++) {
-        if (buttons[buttonIndex].classList.contains('active')) {
-            return buttons[buttonIndex].textContent.trim();
+    for (var panelIndex = 0; panelIndex < panels.length; panelIndex++) {
+        if (!panels[panelIndex].hidden) {
+            return panels[panelIndex].id;
         }
     }
 
@@ -375,6 +568,11 @@ $.fn.zato.how_it_works._deactivate = function() {
         state.tabObserver.disconnect();
     }
 
+    // .. disconnect the field visibility observer ..
+    if (state.visibilityObserver) {
+        state.visibilityObserver.disconnect();
+    }
+
     // .. remove depressed look ..
     state.badge.classList.remove('how-it-works-active');
 
@@ -395,7 +593,6 @@ $.fn.zato.how_it_works._deactivate = function() {
     state._keydownTarget.removeEventListener('keydown', state._keydownHandler, true);
     state.container.removeEventListener('focusin', state._focusinHandler, true);
     $(document).off('mousedown.how_it_works_outside');
-    $(state.container).off('click.how_it_works_label');
     $(state.container).off('mousedown.how_it_works_select');
 
     $.fn.zato.how_it_works._state = null;
@@ -419,6 +616,10 @@ $.fn.zato.how_it_works._onKeydown = function(event) {
 
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
         event.preventDefault();
+
+        // .. re-collect fields first, a toggle block may have been expanded meanwhile ..
+        $.fn.zato.how_it_works._refreshFields(state);
+
         var nextIndex = state.currentIndex + 1;
         if (nextIndex < state.fields.length) {
             $.fn.zato.how_it_works._showFieldTooltip(state, nextIndex);
@@ -428,6 +629,10 @@ $.fn.zato.how_it_works._onKeydown = function(event) {
 
     if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
         event.preventDefault();
+
+        // .. re-collect fields first, a toggle block may have been expanded meanwhile ..
+        $.fn.zato.how_it_works._refreshFields(state);
+
         var previousIndex = state.currentIndex - 1;
         if (previousIndex >= 0) {
             $.fn.zato.how_it_works._showFieldTooltip(state, previousIndex);
@@ -476,10 +681,25 @@ $.fn.zato.how_it_works._showFieldTooltip = function(state, index) {
         '<div style="text-align:right;font-size:9px;font-family:monospace;opacity:0.7;margin-top:6px">' +
         'Esc, left arrow, right arrow</div>';
 
-    var result = tippy(target, {
+    // .. a tooltip to the left or right of an anchor near the window edge
+    // .. has less room than its full size wants - it goes compact instead,
+    // .. taking the room there is and stepping the text down one size ..
+    var compactConfig = $.fn.zato.how_it_works.compactConfig;
+    var placement = field.placement || state.config.placement || 'left';
+    var placementSide = placement.split('-')[0];
+    var isCompact = false;
+    var sideSpace = 0;
+
+    if (placementSide === 'left' || placementSide === 'right') {
+        var targetRect = target.getBoundingClientRect();
+        sideSpace = placementSide === 'left' ? targetRect.left : window.innerWidth - targetRect.right;
+        isCompact = sideSpace < compactConfig.minFullSizeSpace;
+    }
+
+    var tippyProps = {
         content: tooltipContent,
         allowHTML: true,
-        placement: state.config.placement || 'left',
+        placement: placement,
         theme: 'dark',
         arrow: true,
         interactive: true,
@@ -487,9 +707,20 @@ $.fn.zato.how_it_works._showFieldTooltip = function(state, index) {
         trigger: 'manual',
         hideOnClick: false,
         appendTo: function() { return state.dialog || document.body; },
-    });
+    };
+
+    if (isCompact) {
+        tippyProps.maxWidth = Math.max(sideSpace - compactConfig.anchorGap, compactConfig.minCompactWidth);
+    }
+
+    var result = tippy(target, tippyProps);
 
     state.fieldTippy = Array.isArray(result) ? result[0] : result;
+
+    if (isCompact) {
+        state.fieldTippy.popper.classList.add(compactConfig.compactClass);
+    }
+
     state.fieldTippy.show();
 
     // .. bind the inline toggle to sync changes back to the real checkbox ..
@@ -535,52 +766,88 @@ $.fn.zato.how_it_works._collectFields = function(container, config) {
     var descriptions = config.descriptions || {};
     var fields = [];
 
-    // .. find the active tab panel ..
-    var panels = container.querySelectorAll('.dashboard-tab-panel');
-    var activePanel = null;
-
-    for (var panelIndex = 0; panelIndex < panels.length; panelIndex++) {
-        if (!panels[panelIndex].hidden) {
-            activePanel = panels[panelIndex];
-            break;
-        }
-    }
-
-    if (!activePanel) {
-        activePanel = container;
-    }
-
-    // .. walk each row in the form table or custom container ..
+    // .. walk each row in the form table or custom container - the whole container,
+    // .. since some forms keep rows outside their tab panels, e.g. a table below them ..
     var rowSelector = config.fieldSelector || 'table.form-data tr';
-    var rows = activePanel.querySelectorAll(rowSelector);
+    var rows = container.querySelectorAll(rowSelector);
 
     for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-        var label = rows[rowIndex].querySelector('label[for]');
-        if (!label) {
+
+        // .. skip rows that are currently hidden, e.g. fields shown only for some selections
+        // .. or fields of a tab other than the active one ..
+        if (rows[rowIndex].offsetParent === null) {
             continue;
         }
 
-        var fieldId = label.getAttribute('for');
-        var lookupId = fieldId.replace('id_edit-', 'id_');
-        var description = descriptions[lookupId];
-        if (!description) {
-            continue;
-        }
+        // .. collect every labeled field in the row so rows holding several fields,
+        // .. e.g. "Active | Pool size", each become separate tooltip stops ..
+        var labels = rows[rowIndex].querySelectorAll('label[for]');
 
-        // .. use a custom target element if configured, otherwise the label ..
-        var targetElement = label;
-        if (config.targetSelector) {
-            var customTarget = rows[rowIndex].querySelector(config.targetSelector);
-            if (customTarget) {
-                targetElement = customTarget;
+        for (var labelIndex = 0; labelIndex < labels.length; labelIndex++) {
+
+            var label = labels[labelIndex];
+
+            // .. a label belongs to its innermost row only, so a row nesting other rows,
+            // .. or a whole tab panel, neither repeats their labels nor reaches hidden ones ..
+            if (label.closest(rowSelector) !== rows[rowIndex]) {
+                continue;
             }
-        }
 
-        fields.push({
-            element: targetElement,
-            fieldId: fieldId,
-            description: description,
-        });
+            var fieldId = label.getAttribute('for');
+            var lookupId = fieldId.replace('id_edit-', 'id_');
+            var description = descriptions[lookupId];
+            if (!description) {
+                continue;
+            }
+
+            // .. use a custom target element if configured, otherwise the label ..
+            var targetElement = label;
+            if (config.targetSelector) {
+                var customTarget = rows[rowIndex].querySelector(config.targetSelector);
+                if (customTarget) {
+                    targetElement = customTarget;
+                }
+            }
+
+            // .. when the label wraps its own control, anchor at the control itself
+            // .. so the tooltip centers on the input, not on the label plus input box,
+            // .. unless the label asks to be the anchor - which is what a row holding
+            // .. a label and its switch does, so that a tooltip beside it clears both ..
+            var control = document.getElementById(fieldId);
+            if (targetElement === label) {
+                if (control && label.contains(control) && label.getAttribute('data-help-anchor') !== 'label') {
+                    targetElement = control;
+                }
+            }
+
+            // .. a label can pin its tooltip to one side itself, which wins
+            // .. over both the page config and the heuristics below ..
+            var labelPlacement = label.getAttribute('data-help-placement');
+
+            // .. an explicit placement in the config rules every field -
+            // .. the heuristics below only run when nothing was configured ..
+            var placement = null;
+
+            if (!labelPlacement && !config.placement) {
+
+                // .. with several fields in one row the tooltip goes above the field,
+                // .. otherwise it would cover the neighboring fields to the left ..
+                placement = labels.length > 1 ? 'top' : null;
+
+                // .. a tooltip beside a toggle would sit right on top of it,
+                // .. so it always goes above, leaving the slider free to click ..
+                if (control && control.type === 'checkbox') {
+                    placement = 'top';
+                }
+            }
+
+            fields.push({
+                element: targetElement,
+                fieldId: fieldId,
+                description: description,
+                placement: labelPlacement || placement,
+            });
+        }
     }
 
     return fields;

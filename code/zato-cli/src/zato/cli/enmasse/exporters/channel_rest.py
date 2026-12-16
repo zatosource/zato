@@ -7,12 +7,14 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-from contextlib import closing
 
 # SQLAlchemy
 from sqlalchemy import and_, select
 
 # Zato
+from zato.cli.enmasse.util import export_channel_delivery_fields, get_non_default_response_cache
+from zato.cli.enmasse.util.alerts import group_alerts
+from zato.common.alerting.object_config import Alerts_Key, alert_type_channels
 from zato.common.api import CONNECTION, Groups, MISC, URL_TYPE
 from zato.common.odb.model import GenericObject, to_json
 from zato.common.odb.query import http_soap_list
@@ -42,45 +44,42 @@ class ChannelExporter:
         self.exporter = exporter
         self.group_id_to_name = {}
 
-    def _load_security_groups(self, session:'SASession', cluster_id:'int') -> 'None':
+    def _load_security_groups(self, session:'SASession') -> 'None':
         """Load security groups from the database and build an ID to name mapping.
         """
         # Clear existing mapping
         self.group_id_to_name = {}
 
-        # Use a direct SQLAlchemy query to get all groups
-        with closing(session) as session:
-            # Build a query for all groups
-            query = select([
-                GenericObject.id,
-                GenericObject.name
-            ]).where(and_(
-                GenericObject.type_ == Groups.Type.Group_Parent,
-                GenericObject.subtype == Groups.Type.API_Clients,
-                GenericObject.cluster_id == cluster_id,
-            ))
+        # The session belongs to the caller, which goes on to list the channels with it,
+        # so this method must not close it.
+        query = select(
+            GenericObject.id,
+            GenericObject.name
+        ).where(and_(
+            GenericObject.type_ == Groups.Type.Group_Parent,
+            GenericObject.subtype == Groups.Type.API_Clients,
+        ))
 
-            # Execute the query and get results
-            groups = session.execute(query).fetchall()
+        # Execute the query and get results
+        groups = session.execute(query).fetchall()
 
-            # Build ID to name mapping
-            for group in groups:
-                self.group_id_to_name[group['id']] = group['name']
+        # Build ID to name mapping
+        for group in groups:
+            self.group_id_to_name[group.id] = group.name
 
         logger.info('Loaded %d security groups', len(self.group_id_to_name))
 
-    def export(self, session: 'SASession', cluster_id: 'int') -> 'channel_def_list':
+    def export(self, session: 'SASession') -> 'channel_def_list':
         """ Exports REST Channel definitions.
         """
         logger.info('Exporting REST channel definitions')
 
         # Load security groups for ID to name conversion
-        self._load_security_groups(session, cluster_id)
+        self._load_security_groups(session)
 
         # Get channels from database
         db_channels = http_soap_list(
             session,
-            cluster_id,
             connection=CONNECTION.CHANNEL,
             transport=URL_TYPE.PLAIN_HTTP,
             return_internal=False,
@@ -138,15 +137,55 @@ class ChannelExporter:
             if channel_row.content_type:
                 exported_channel['content_type'] = channel_row.content_type
 
-            if channel_row.content_encoding:
-                exported_channel['content_encoding'] = channel_row.content_encoding
-
             if gateway_service_list := channel_row.get('gateway_service_list'):
                 if gateway_service_list.strip():
                     exported_channel['gateway_service_list'] = gateway_service_list.strip().split('\n')
 
             if rate_limiting := channel_row.get('rate_limiting'):
                 exported_channel['rate_limiting'] = rate_limiting
+
+            # Only the response caching fields that differ from the defaults are exported
+            if response_cache := channel_row.get('response_cache'):
+                response_cache = get_non_default_response_cache(response_cache)
+                if response_cache:
+                    exported_channel['response_cache'] = response_cache
+
+            # The audit log is on by default so only the off state is exported
+            if channel_row.get('is_audit_log_active') is False:
+                exported_channel['is_audit_log_active'] = False
+
+            # Payloads leave with the audit export only when the flag is on, so only the on state is exported
+            if channel_row.get('is_audit_export_payload_active') is True:
+                exported_channel['is_audit_export_payload_active'] = True
+
+            # Channels are included in OpenAPI documents by default so only the off state is exported
+            if channel_row.get('should_include_in_openapi') is False:
+                exported_channel['should_include_in_openapi'] = False
+
+            # Channels are not deprecated by default so only the deprecated state is exported
+            if channel_row.get('is_deprecated') is True:
+                exported_channel['is_deprecated'] = True
+
+                if deprecation_sunset := channel_row.get('deprecation_sunset'):
+                    exported_channel['deprecation_sunset'] = deprecation_sunset
+
+                if deprecation_successor := channel_row.get('deprecation_successor'):
+                    exported_channel['deprecation_successor'] = deprecation_successor
+
+            # The URL matching options are exported only when the channel names them
+            if channel_row.get('match_slash') is not None:
+                exported_channel['match_slash'] = channel_row.match_slash
+
+            if http_accept := channel_row.get('http_accept'):
+                exported_channel['http_accept'] = http_accept
+
+            # The queue switch, the retry and DLQ settings and the static queue response, only what differs from the defaults
+            export_channel_delivery_fields(exported_channel, channel_row)
+
+            # Alert settings moved away from their defaults travel as one nested mapping
+            alerts = group_alerts(channel_row, alert_type_channels)
+            if alerts is not None:
+                exported_channel[Alerts_Key] = alerts
 
             exported_channels.append(exported_channel)
 

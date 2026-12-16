@@ -31,9 +31,11 @@ from zato.common.util.sql import ElemsWithOpaqueMaker
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import anylist, stranydict
-    from zato.server.connection.ftp import FTPStore
-    FTPStore = FTPStore
+    from zato.common.typing_ import anydict, anylist, callnone, stranydict
+    anydict = anydict
+    anylist = anylist
+    callnone = callnone
+    stranydict = stranydict
 
 # ################################################################################################################################
 
@@ -51,8 +53,8 @@ class ConfigDict:
     details.
     """
     def __init__(self, name, _bunch=None):
-        self.name = name    # type: unicode
-        self._impl = _bunch # type: Bunch
+        self.name: 'unicode' = name
+        self._impl: 'Bunch' = _bunch
         self.lock = RLock()
 
 # ################################################################################################################################
@@ -102,8 +104,7 @@ class ConfigDict:
 
 # ################################################################################################################################
 
-    def update(self, dict_):
-        # type: (dict_)
+    def update(self, dict_:'anydict'):
         with self.lock:
             self._impl.update(dict_)
 
@@ -207,8 +208,11 @@ class ConfigDict:
 # ################################################################################################################################
 
     @staticmethod
-    def from_query(name, query_data, impl_class=Bunch, item_class=Bunch, list_config=False, decrypt_func=None, drop_opaque=False):
-        """ Return a new ConfigDict with items taken from an SQL query.
+    def from_query(name, query_data, impl_class=Bunch, item_class=Bunch, list_config=False, decrypt_func=None, drop_opaque=False,
+        key_func:'callnone'=None):
+        """ Return a new ConfigDict with items taken from an SQL query. Items are keyed by their name unless
+        key_func is given, which is for tables whose names are unique only together with another column,
+        e.g. generic connections, where the same name may be reused across types.
         """
         config_dict = ConfigDict(name)
         config_dict._impl = impl_class()
@@ -218,7 +222,9 @@ class ConfigDict:
 
             for item in query:
 
-                if hasattr(item, 'name'):
+                if key_func:
+                    item_name = key_func(item)
+                elif hasattr(item, 'name'):
                     item_name = item.name
                 elif hasattr(item, 'topic_name'):
                     item_name = item.topic_name
@@ -296,34 +302,33 @@ class ConfigStore:
     def __init__(self):
 
         # Outgoing connections
-        self.out_ftp = None   # type: ConfigDict
-        self.out_odoo = None  # type: ConfigDict
-        self.out_soap = None  # type: ConfigDict
-        self.out_sql = None   # type: ConfigDict
-        self.out_sap = None   # type: ConfigDict
-        self.out_plain_http = None # type: ConfigDict
-        self.out_amqp = None       # type: ConfigDict
-        self.email_smtp = None   # type: ConfigDict
-        self.email_imap = None   # type: ConfigDict
+        self.out_odoo: 'ConfigDict' = None
+        self.out_soap: 'ConfigDict' = None
+        self.out_sql: 'ConfigDict' = None
+        self.out_plain_http: 'ConfigDict' = None
+        self.out_amqp: 'ConfigDict' = None
+        self.email_smtp: 'ConfigDict' = None
+        self.email_imap: 'ConfigDict' = None
 
-        self.generic_connection = None   # type: ConfigDict
-        self.service = None   # type: ConfigDict
-        self.search_es = None   # type: ConfigDict
+        self.generic_connection: 'ConfigDict' = None
+        self.service: 'ConfigDict' = None
 
         # Local on-disk configuraion repository
-        self.repo_location = None # type: str
+        self.repo_location: 'str' = None
 
         # Security definitions
-        self.apikey = None   # type: ConfigDict
-        self.basic_auth = None # type: ConfigDict
-        self.ntlm = None   # type: ConfigDict
-        self.oauth = None   # type: ConfigDict
+        self.apikey: 'ConfigDict' = None
+        self.basic_auth: 'ConfigDict' = None
+        self.mtls: 'ConfigDict' = None
+        self.ntlm: 'ConfigDict' = None
+        self.oauth: 'ConfigDict' = None
+        self.spnego: 'ConfigDict' = None
 
         # URL security
-        self.url_sec = None # type: ConfigDict
+        self.url_sec: 'ConfigDict' = None
 
         # HTTP channels
-        self.http_soap = None # type: anylist
+        self.http_soap: 'anylist' = None
 
         # Configuration for broker clients
         self.broker_config = None
@@ -332,41 +337,26 @@ class ConfigStore:
         self.odb_data = Bunch()
 
         # I/O
-        self.io = None # type: stranydict
+        self.io: 'stranydict' = None
 
         # Services
-        self.service = None # type: ConfigDict
+        self.service: 'ConfigDict' = None
 
         # Pub/sub
-        self.pubsub_subs = None # type: ConfigDict
+        self.pubsub_subs: 'ConfigDict' = None
 
         # MQ
-        self.channel_amqp = None   # type: ConfigDict
+        self.channel_amqp: 'ConfigDict' = None
 
 # ################################################################################################################################
 
-    def get_config_by_item_id(self, attr_name, item_id):
-        # type: (str, object) -> dict
-
-        # Imported here to avoid circular references
-        from zato.server.connection.ftp import FTPStore
+    def get_config_by_item_id(self, attr_name:'str', item_id:'object') -> 'dict':
 
         item_id = int(item_id)
-        config = getattr(self, attr_name) # type: dict
+        config: 'dict' = getattr(self, attr_name)
 
-        if isinstance(config, FTPStore):
-            needs_inner_config = False
-            values = config.conn_params.values()
-        else:
-            needs_inner_config = True
-            values = config.values()
-
-        for value in values:
-            if needs_inner_config:
-                config_dict = value['config']
-            else:
-                config_dict = value
-
+        for value in config.values():
+            config_dict = value['config']
             if config_dict['id'] == item_id:
                 return config_dict
 
@@ -380,7 +370,7 @@ class ConfigStore:
     def outgoing_connections(self):
         """ Returns all the outgoing connections.
         """
-        return self.out_ftp, self.out_odoo, self.out_plain_http, self.out_soap, self.out_sap
+        return self.out_odoo, self.out_plain_http, self.out_soap
 
 # ################################################################################################################################
 

@@ -1,9 +1,25 @@
 {% extends "zato/index.html" %}
+{% load extras %}
 
-{% block html_title %}FTP outconns{% endblock %}
+{% block html_title %}Outgoing FTP connections{% endblock %}
 
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/form-tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-chips.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/summary-link.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/time-slots.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/alerts-tab.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -13,13 +29,39 @@
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
+    {% comment %} Tippy {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+
+    {% comment %} Form tabs and the Alerts tab {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+    {{ alerts_tab_config|json_script:"out-ftp-alerts-tab-config" }}
 
     {% comment %} FTP {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/ftp.js"></script>
 
     <script nonce="{{ CSP_NONCE }}">
+    $.fn.zato.data_table.center_column_names.push('Host', 'Port', 'Username', 'Scheduler');
+
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',
@@ -28,50 +70,50 @@
             {% comment %} 1 {% endcomment %}
             'name',
             '_is_active',
-            'host',
+            '_last_run',
+            '_host',
 
             {% comment %} 2 {% endcomment %}
-            '_user',
-            '_acct',
-            '_timeout',
+            '_port',
+            '_username',
+            '_scheduler',
+            '_command_shell',
+            '_audit_log',
 
             {% comment %} 3 {% endcomment %}
-            'port',
-            '_default_directory',
-            '_change_password',
-
-            {% comment %} 4 {% endcomment %}
             '_edit',
             '_delete',
+            '_ping',
+
+            {% comment %} 4 {% endcomment %}
             'id',
+            'is_active',
+            'host',
 
             {% comment %} 5 {% endcomment %}
-            'is_active',
-            'dircache',
-            'default_directory',
+            'port',
+            'username',
+            'use_ssl',
+            'should_store_content',
+            'verify_how',
 
-            {% comment %} 6 {% endcomment %}
-            'user',
-            'acct',
-            'timeout',
-        ]
+            {% comment %} 6 - the Alerts tab {% endcomment %}
+        ].concat($.fn.zato.alerts_tab.columns());
     }
     </script>
 
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-            <h2 class="zato">Outgoing FTP connections</h2>
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="FTP" %}Outgoing FTP connections</h2>
 
-{% include "zato/search-form.html" with page_prompt="Show connections"%}
+{% with has_generic="1" generic_type="outconn-ftp" %}
+    {% include "zato/search-form.html" with page_prompt="Show outgoing connections" %}
+{% endwith %}
 
         <div class='page_prompt' style="clear:left">
             <a href="javascript:$.fn.zato.outgoing.ftp.create()">Create a new outgoing FTP connection</a>
@@ -86,72 +128,86 @@
                         {% comment %} 1 {% endcomment %}
                         <th><a href="#">Name</a></th>
                         <th><a href="#">Active</a></th>
+                        <th class="zato-time-ago-header"><a href="#">Last run</a></th>
                         <th><a href="#">Host</a></th>
 
                         {% comment %} 2 {% endcomment %}
-                        <th><a href="#">User</a></th>
-                        <th><a href="#">Accounting info</a></th>
-                        <th><a href="#">Timeout</a></th>
+                        <th><a href="#">Port</a></th>
+                        <th><a href="#">Username</a></th>
+                        <th>Scheduler</th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
 
                         {% comment %} 3 {% endcomment %}
-                        <th><a href="#">Port</a></th>
-                        <th><a href="#">Default directory</a></th>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
                         <th>&nbsp;</th>
 
                         {% comment %} 4 {% endcomment %}
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
                         {% comment %} 5 {% endcomment %}
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        {% comment %} 6 - the Alerts tab {% endcomment %}
+                        {% for field_name in alerts_tab_config.storage_field_names %}
+                        <th class='ignore'>&nbsp;</th>
+                        {% endfor %}
+
                 </thead>
 
                 <tbody>
                 {% if items %}
                 {% for item in items %}
                     <tr id='tr_{{ item.id }}'>
-
                         <td class='numbering'>&nbsp;</td>
                         <td class="impexp"><input type="checkbox" /></td>
 
                         {% comment %} 1 {% endcomment %}
                         <td>{{ item.name }}</td>
                         <td>{{ item.is_active|yesno:'Yes,No' }}</td>
-                        <td>{{ item.host }}</td>
+                        <td class="zato-time-ago" data-time-ago-id="{{ item.last_run_job_ids }}" data-time-utc="{{ item.last_run_utc }}" data-duration-ms="{{ item.last_duration_ms }}"></td>
+                        <td>{{ item.host|default:'<span class="form_hint">---</span>' }}</td>
 
                         {% comment %} 2 {% endcomment %}
-                        <td>{{ item.user|default:'<span class="form_hint">---</span>' }}</td>
-                        <td>{{ item.acct|default:'<span class="form_hint">---</span>' }}</td>
-                        <td>{{ item.timeout|default:'<span class="form_hint">---</span>' }}</td>
+                        <td>{{ item.port|default:'<span class="form_hint">---</span>' }}</td>
+                        <td>{{ item.username|default:'<span class="form_hint">---</span>' }}</td>
+                        <td><a href="{% url "out-file-transfer-schedules" 'ftp' item.id item.name|slugify %}?name={{ item.name|urlencode:"" }}">{{ item.scheduler_schedule_count }} schedule{{ item.scheduler_schedule_count|pluralize }}</a></td>
+                        <td class="action"><a href="{{ item.command_shell_url }}">Command shell</a></td>
+                        <td><a href="/zato/audit-log/?source=file-outgoing&amp;object_name={{ item.name|urlencode }}">Audit log</a></td>
 
                         {% comment %} 3 {% endcomment %}
-                        <td>{{ item.port }}</td>
-                        <td>{{ item.default_directory|default:'<span class="form_hint">---</span>' }}</td>
-                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}')">Change password</a></td>
-
-                        {% comment %} 4 {% endcomment %}
                         <td><a href="javascript:$.fn.zato.outgoing.ftp.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.outgoing.ftp.delete_('{{ item.id }}')">Delete</a></td>
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.data_table.ping('{{ item.id }}', this)">Ping</a></td>
+
+                        {% comment %} 4 {% endcomment %}
                         <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
+                        <td class='ignore'>{{ item.is_active }}</td>
+                        <td class='ignore'>{{ item.host }}</td>
 
                         {% comment %} 5 {% endcomment %}
-                        <td class='ignore'>{{ item.is_active }}</td>
-                        <td class='ignore'>{{ item.dircache }}</td>
-                        <td class='ignore'>{{ item.default_directory }}</td>
+                        <td class='ignore'>{{ item.port|default:'' }}</td>
+                        <td class='ignore'>{{ item.username|default:'' }}</td>
+                        <td class='ignore'>{{ item.use_ssl }}</td>
+                        <td class='ignore'>{{ item.should_store_content }}</td>
+                        <td class='ignore'>{{ item.verify_how }}</td>
 
-                        {% comment %} 6 {% endcomment %}
-                        <td class='ignore'>{{ item.user|default:'' }}</td>
-                        <td class='ignore'>{{ item.acct|default:'' }}</td>
-                        <td class='ignore'>{{ item.timeout|default:'' }}</td>
+                        {% comment %} 6 - the Alerts tab {% endcomment %}
+                        {% for field_name in alerts_tab_config.storage_field_names %}
+                        <td class='ignore'>{{ item|get_item:field_name }}</td>
+                        {% endfor %}
 
                     </tr>
                 {% endfor %}
                 {% else %}
                     <tr class='ignore'>
-                        <td colspan='17'>No results</td>
+                        <td colspan='21'>No results</td>
                     </tr>
                 {% endif %}
 
@@ -164,26 +220,49 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-ftp-create" %}" method="post" id="create-form">
+
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ create_alerts_tab.tab_label }}</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-ftp-create-tab-panel-main" role="tabpanel">
                     <table class="form-data">
 
                         <tr>
-                            <td style="vertical-align:middle;width:14%">
-                                <label for="id_name">Name</label>
-                            </td>
+                            <td style="vertical-align:middle;width:10%"><label for="{{ create_form.name.id_for_label }}">Name</label></td>
                             <td>{{ create_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_is_active">Active</label>
-                            </td>
+                            <td style="vertical-align:middle"></td>
                             <td>
+
+                                <label for="{{ create_form.is_active.id_for_label }}">
+                                Active
                                 {{ create_form.is_active }}
+                                </label>
 
                                 |
 
-                                <label for="id_dircache">Cache directories</label>
-                                {{ create_form.dircache }}
+                                <label for="{{ create_form.should_store_content.id_for_label }}">
+                                Store file contents
+                                {{ create_form.should_store_content }}
+                                </label>
+
+                                |
+
+                                <label for="{{ create_form.verify_how.id_for_label }}">
+                                Verify stores by
+                                {{ create_form.verify_how }}
+                                </label>
+
+                                |
+
+                                <label for="{{ create_form.use_ssl.id_for_label }}">
+                                Use SSL (FTPS)
+                                {{ create_form.use_ssl }}
+                                </label>
 
                             </td>
                         </tr>
@@ -192,54 +271,54 @@
                             <td style="vertical-align:middle">
                                 <label for="id_host">Host</label>
                             </td>
-                            <td>{{ create_form.host }}</td>
-                        </tr>
-
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_port">Port</label>
-                            </td>
                             <td>
-                                {{ create_form.port }}
-
+                                {{ create_form.host }}
 
                                 |
 
-                                <label for="id_timeout">Timeout <span class='form_hint'>(in seconds)</span></label>
-                                {{ create_form.timeout }}
+                                <label for="{{ create_form.port.id_for_label }}">
+                                Port
+                                {{ create_form.port }}
+                                </label>
 
                             </td>
                         </tr>
 
                         <tr>
                             <td style="vertical-align:middle">
-                                <label for="id_user">User</label>
+                                <label for="id_username">Username</label>
                             </td>
-                            <td>{{ create_form.user }}</td>
+                            <td>
+                                {{ create_form.username }}
+                            </td>
                         </tr>
 
                         <tr>
                             <td style="vertical-align:middle">
-                                <label for="id_acct">Accounting info</label>
+                                <label for="id_secret">Password</label>
                             </td>
-                            <td>{{ create_form.acct }}</td>
+                            <td>
+                                {{ create_form.secret }}
+                            </td>
                         </tr>
 
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_default_directory">Default dir.</label>
-                            </td>
-                            <td>{{ create_form.default_directory }}</td>
-                        </tr>
+                    </table>
+                    </div>
 
+                    {% include "zato/include/alerts-tab.html" with panel_id="out-ftp-create-tab-panel-alerts" alerts_tab=create_alerts_tab %}
+
+                    <table class="form-data">
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
+
                 </form>
             </div>
         </div>
@@ -247,26 +326,49 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-ftp-edit" %}" method="post" id="edit-form">
+
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ edit_alerts_tab.tab_label }}</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-ftp-edit-tab-panel-main" role="tabpanel">
                     <table class="form-data">
 
                         <tr>
-                            <td style="vertical-align:middle;width:14%">
-                                <label for="id_edit-name">Name</label>
-                            </td>
+                            <td style="vertical-align:middle;width:10%"><label for="{{ edit_form.name.id_for_label }}">Name</label></td>
                             <td>{{ edit_form.name }}</td>
                         </tr>
 
                         <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_edit-is_active">Active</label>
-                            </td>
+                            <td style="vertical-align:middle"></td>
                             <td>
+
+                                <label for="{{ edit_form.is_active.id_for_label }}">
+                                Active
                                 {{ edit_form.is_active }}
+                                </label>
 
                                 |
 
-                                <label for="id_edit-dircache">Cache directories</label>
-                                {{ edit_form.dircache }}
+                                <label for="{{ edit_form.should_store_content.id_for_label }}">
+                                Store file contents
+                                {{ edit_form.should_store_content }}
+                                </label>
+
+                                |
+
+                                <label for="{{ edit_form.verify_how.id_for_label }}">
+                                Verify stores by
+                                {{ edit_form.verify_how }}
+                                </label>
+
+                                |
+
+                                <label for="{{ edit_form.use_ssl.id_for_label }}">
+                                Use SSL (FTPS)
+                                {{ edit_form.use_ssl }}
+                                </label>
 
                             </td>
                         </tr>
@@ -275,89 +377,59 @@
                             <td style="vertical-align:middle">
                                 <label for="id_edit-host">Host</label>
                             </td>
-                            <td>{{ edit_form.host }}</td>
-                        </tr>
-
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_edit-port">Port</label>
-                            </td>
                             <td>
-                                {{ edit_form.port }}
-
+                                {{ edit_form.host }}
 
                                 |
 
-                                <label for="id_edit-timeout">Timeout <span class='form_hint'>(in seconds)</span></label>
-                                {{ edit_form.timeout }}
+                                <label for="{{ edit_form.port.id_for_label }}">
+                                Port
+                                {{ edit_form.port }}
+                                </label>
 
                             </td>
                         </tr>
 
                         <tr>
                             <td style="vertical-align:middle">
-                                <label for="id_edit-user">User</label>
+                                <label for="id_edit-username">Username</label>
                             </td>
-                            <td>{{ edit_form.user }}</td>
+                            <td>
+                                {{ edit_form.username }}
+                            </td>
                         </tr>
 
                         <tr>
                             <td style="vertical-align:middle">
-                                <label for="id_edit-acct">Accounting info</label>
+                                <label for="id_edit-secret">Password</label>
                             </td>
-                            <td>{{ edit_form.acct }}</td>
-                        </tr>
-
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_edit-default_directory">Default dir.</label>
-                            </td>
-                            <td>{{ edit_form.default_directory }}</td>
-                        </tr>
-
-                        <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td>
+                                {{ edit_form.secret }}
                             </td>
                         </tr>
 
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
+                    </div>
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="out-ftp-edit-tab-panel-alerts" alerts_tab=edit_alerts_tab %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
         </div>
 
-        <div id="change_password-div" class='data-popup ignore'>
-            <div class="bd">
-                <form novalidate action="{% url "out-ftp-change-password" %}" method="post" id="change_password-form">
-                    <table class="form-data">
-                        <tr>
-                            <td style="vertical-align:middle">Name</td>
-                            <td id="change-password-name"></td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle">Password</td>
-                            <td>{{ change_password_form.password }}
-                                <input type="hidden" id="id_change_password-id" name="id" />
-                                <input type="hidden" id="id_change_password-cluster_id" name="cluster_id" value='{{ cluster_id}}' />
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
-                            </td>
-                        </tr>
-                    </table>
-                </form>
-            </div>
-        </div>
 
-    {% endif %}
-
-
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

@@ -1,0 +1,658 @@
+{% extends "zato/index.html" %}
+{% load extras %}
+
+{% block html_title %}Outgoing SOAP connections{% endblock %}
+
+{% block "extra_css" %}
+    <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/form-tabs.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/http_soap/invocation.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/outgoing/soap.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/popup.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/datetime-picker.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/tippy-buttons.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-chips.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms-resize.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/decision-lines.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/summary-link.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/time-slots.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/alerts-tab.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/delivery-tab.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/zato_highlight_pane.css">
+{% endblock %}
+
+{% block "extra_js" %}
+
+    {% comment %} jQuery {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/health-check.js"></script>
+
+    {% comment %} The Alerts tab - the micro-forms its popovers are built from, the selects, the time slots and the tab itself {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+    {{ alerts_tab_config|json_script:"out-soap-alerts-tab-config" }}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
+    {{ delivery_tab_config|json_script:"delivery-tab-config" }}
+
+    {% comment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/ebxml-tab.js"></script>
+    {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/soap.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/soap-rows.js"></script>
+
+    {% comment %} The Invoke dialog - an operation and an XML body sent through the connection {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/invoker.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/soap-invoke.js"></script>
+
+    {% comment %} What the inline editors are built from - the shared popup chrome, the wizard
+    kit's panels and the inline machinery the HTTP/SOAP listings share {% endcomment %}
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker-format.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/datetime-picker.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/inline.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/inline-pickers.js"></script>
+
+    <script nonce="{{ CSP_NONCE }}">
+    $.fn.zato.http_soap.inline.config.connection = 'outgoing';
+    $.fn.zato.http_soap.inline.config.transport = 'soap';
+    $.fn.zato.http_soap.inline.config.security_select = '#id_edit-security_id';
+    $.fn.zato.http_soap.inline.config.security_attr = 'security_id';
+    $.fn.zato.http_soap.inline.config.show_sec_type_in_cell = true;
+    $.fn.zato.data_table.get_columns = function() {
+        return [
+            '_numbering',
+            '_selection',
+            'name',
+            '_is_active',
+            'host',
+            'url_path',
+            'soap_action',
+            'soap_version',
+            '_security',
+            '_audit_log',
+            '_ping',
+            '_invoke',
+            '_delivery',
+            '_edit',
+            '_delete',
+            'id',
+            'is_active',
+            'security_id',
+            'validate_tls',
+            'ping_method',
+            'timeout',
+            'content_type',
+            'use_ws_addressing',
+            'use_mtom',
+            'body_credentials',
+            'tls_client_cert',
+            'tls_client_key',
+            'request_operation',
+            'request_message',
+            'request_message_map',
+            'request_soap_headers',
+            'wsa_action',
+            'wsa_to',
+            'wsa_reply_to',
+            'response_map',
+            'response_map_mode',
+            'callback_type',
+            'callback_name',
+            'scheduler_run_every',
+            'scheduler_run_unit',
+            'scheduler_start_date',
+            'scheduler_job_id',
+            'health_check_run_every',
+            'health_check_run_unit',
+            'health_check_job_id',
+            'is_audit_log_active',
+        ].concat($.fn.zato.delivery_tab.columns()).concat($.fn.zato.alerts_tab.columns());
+    }
+    </script>
+
+{% endblock %}
+
+{% block "content" %}
+
+
+    <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
+
+
+        <div id="markup">
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="SOAP" %}Outgoing SOAP connections</h2>
+
+{% include "zato/search-form.html" with page_prompt="Show connections"%}
+
+        <div class='page_prompt' style="clear:left">
+            <a href="javascript:$.fn.zato.outgoing.soap.create()">Create a new outgoing SOAP connection</a>
+        </div>
+
+
+            <table class="zato-table" id="data-table">
+                <thead>
+                    <tr class='ignore'>
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+
+                        {% comment %} 1 {% endcomment %}
+                        <th><a href="#">Name</a></th>
+                        <th><a href="#">Active</a></th>
+
+                        {% comment %} 2 {% endcomment %}
+                        <th><a href="#">Host</a></th>
+                        <th><a href="#">URL path</a></th>
+
+                        {% comment %} 3 {% endcomment %}
+                        <th><a href="#">SOAP action</a></th>
+                        <th><a href="#">SOAP version</a></th>
+                        <th><a href="#">Security</a></th>
+
+                        <th>&nbsp;</th> {% comment %} _audit_log {% endcomment %}
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th> {% comment %} _invoke {% endcomment %}
+                        <th>&nbsp;</th> {% comment %} _delivery {% endcomment %}
+                        <th>&nbsp;</th>
+                        <th>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        {% comment %} Declarative invocation fields {% endcomment %}
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        {% comment %} Health check fields {% endcomment %}
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        <th class='ignore'>&nbsp;</th> {% comment %} is_audit_log_active {% endcomment %}
+
+                        {% comment %} The Delivery tab {% endcomment %}
+                        {% include "zato/include/delivery-tab-headers.html" %}
+
+                        {% comment %} The Alerts tab {% endcomment %}
+                        {% for field_name in alerts_tab_config.storage_field_names %}
+                        <th class='ignore'>&nbsp;</th>
+                        {% endfor %}
+
+                </thead>
+
+                <tbody>
+                {% if items %}
+                {% for item in items %}
+                    <tr id='tr_{{ item.id }}'>
+                        <td class='numbering'>&nbsp;</td>
+                        <td class="impexp"><input type="checkbox" /></td>
+
+                        {% comment %} 1 {% endcomment %}
+                        <td><a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.edit_name('{{ item.id }}', this)"><span class="name-value">{{ item.name }}</span></a></td>
+                        <td><a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.toggle_active('{{ item.id }}', this)">{{ item.is_active|yesno:'Yes,No' }}</a></td>
+
+                        {% comment %} 2 {% endcomment %}
+                        <td>{{ item.host }}</td>
+                        <td><a href="javascript:void(0)" data-id="{{ item.id }}" onclick="$.fn.zato.http_soap.inline.edit_url_path('{{ item.id }}', this)">{{ item.url_path }}</a></td>
+
+                        {% comment %} 3 {% endcomment %}
+                        <td>{{ item.soap_action|default:'' }}</td>
+                        <td>{{ item.soap_version }}</td>
+                        <td>{% if item.security_name %}<a href="javascript:void(0)" class="http-soap-security-cell" data-id="{{ item.id }}" data-href="{{ item.security_href }}">{{ item.sec_type_name }}<br/>{{ item.security_name }}</a>{% else %}<a href="javascript:void(0)" class="http-soap-security-cell" data-id="{{ item.id }}" data-href="">Click to add</a>{% endif %}</td>
+
+                        <td>{% if item.is_internal %}<span class="form_hint">Audit log</span>{% else %}<a href="/zato/audit-log/?source=soap-outgoing&amp;object_name={{ item.name|urlencode }}">Audit log</a>{% endif %}</td>
+                        <td><a href="javascript:void(0)" onclick="$.fn.zato.data_table.ping('{{ item.id }}', this)" class="ping-link">Ping</a></td>
+                        <td><a href="javascript:$.fn.zato.outgoing.soap.invoke('{{ item.id }}')">Invoke</a></td>
+                        {% include "zato/include/delivery-queue-link.html" with conn_type="soap" %}
+                        <td><a href="javascript:$.fn.zato.outgoing.soap.edit('{{ item.id }}')">Edit</a></td>
+                        <td><a href="javascript:$.fn.zato.outgoing.soap.delete_('{{ item.id }}')">Delete</a></td>
+                        <td class='ignore item_id_{{ item.id }}'>{{ item.id }}</td>
+
+                        <td class='ignore'>{{ item.is_active }}</td>
+                        <td class='ignore'>
+                            {% if item.sec_type %}
+                                {{ item.sec_type }}/{{ item.security_id }}
+                            {% else %}
+                            ZATO_NONE
+                            {% endif %}
+                        </td>
+                        <td class='ignore'>{{ item.validate_tls }}</td>
+
+                        <td class='ignore'>{{ item.ping_method }}</td>
+                        <td class='ignore'>{{ item.timeout }}</td>
+
+                        <td class='ignore'>{{ item.content_type|default:'' }}</td>
+
+                        <td class='ignore'>{{ item.use_ws_addressing|default:'False' }}</td>
+                        <td class='ignore'>{{ item.use_mtom|default:'False' }}</td>
+                        <td class='ignore'>{{ item.body_credentials|default:'' }}</td>
+                        <td class='ignore'>{{ item.tls_client_cert|default:'' }}</td>
+                        <td class='ignore'>{{ item.tls_client_key|default:'' }}</td>
+
+                        {% comment %} Declarative invocation fields {% endcomment %}
+                        <td class='ignore'>{{ item.request_operation|default:'' }}</td>
+                        <td class='ignore'>{{ item.request_message|default:'' }}</td>
+                        <td class='ignore'>{{ item.request_message_map|default:'' }}</td>
+                        <td class='ignore'>{{ item.request_soap_headers|default:'' }}</td>
+                        <td class='ignore'>{{ item.wsa_action|default:'' }}</td>
+                        <td class='ignore'>{{ item.wsa_to|default:'' }}</td>
+                        <td class='ignore'>{{ item.wsa_reply_to|default:'' }}</td>
+                        <td class='ignore'>{{ item.response_map|default:'' }}</td>
+                        <td class='ignore'>{{ item.response_map_mode|default:'' }}</td>
+                        <td class='ignore'>{{ item.callback_type|default:'' }}</td>
+                        <td class='ignore'>{{ item.callback_name|default:'' }}</td>
+                        <td class='ignore'>{{ item.scheduler_run_every|default:'' }}</td>
+                        <td class='ignore'>{{ item.scheduler_run_unit|default:'' }}</td>
+                        <td class='ignore'>{{ item.scheduler_start_date|default:'' }}</td>
+                        <td class='ignore'>{{ item.scheduler_job_id|default:'' }}</td>
+
+                        {% comment %} Health check fields {% endcomment %}
+                        <td class='ignore'>{{ item.health_check_run_every|default:'' }}</td>
+                        <td class='ignore'>{{ item.health_check_run_unit|default:'' }}</td>
+                        <td class='ignore'>{{ item.health_check_job_id|default:'' }}</td>
+
+                        <td class='ignore'>{{ item.is_audit_log_active }}</td>
+
+                        {% comment %} The Delivery tab {% endcomment %}
+                        {% include "zato/include/delivery-tab-cells.html" %}
+
+                        {% comment %} The Alerts tab {% endcomment %}
+                        {% for field_name in alerts_tab_config.storage_field_names %}
+                        <td class='ignore'>{{ item|get_item:field_name }}</td>
+                        {% endfor %}
+
+                    </tr>
+                {% endfor %}
+                {% else %}
+                    <tr class='ignore'>
+                        <td colspan='49'>No results</td>
+                    </tr>
+                {% endif %}
+
+                </tbody>
+            </table>
+
+{% include "zato/paginate/action-panel.html" %}
+
+        </div>
+
+        <div id="create-div" class='data-popup ignore'>
+            <div class="bd">
+                <form novalidate action="{% url "out-soap-create" %}" method="post" id="create-form">
+
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ create_alerts_tab.tab_label }}</button>
+                        <button type="button" class="dashboard-tab" data-tab="soap" role="tab" aria-selected="false">SOAP</button>
+                        {% comment %}
+                        <button type="button" class="dashboard-tab" data-tab="ebxml" role="tab" aria-selected="false">ebXML</button>
+                        {% endcomment %}
+                        <button type="button" class="dashboard-tab" data-tab="security" role="tab" aria-selected="false">Security</button>
+                        <button type="button" class="dashboard-tab" data-tab="credentials" role="tab" aria-selected="false">Body credentials</button>
+                        <button type="button" class="dashboard-tab" data-tab="scheduler" role="tab" aria-selected="false">Scheduler</button>
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        <button type="button" class="dashboard-tab" data-tab="request" role="tab" aria-selected="false">Request</button>
+                        <button type="button" class="dashboard-tab" data-tab="response" role="tab" aria-selected="false">Response</button>
+                        <button type="button" class="dashboard-tab" data-tab="callback" role="tab" aria-selected="false">Callback</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-main" role="tabpanel">
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_name">Name</label></td>
+                                <td>{{ create_form.name }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_is_active">Active</label></td>
+                                <td>{{ create_form.is_active }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_is_audit_log_active">Audit log</label></td>
+                                <td>{{ create_form.is_audit_log_active }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_host">Host</label></td>
+                                <td>{{ create_form.host }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_url_path">URL path</label></td>
+                                <td>{{ create_form.url_path }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_soap_action">SOAP action</label></td>
+                                <td>{{ create_form.soap_action }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_timeout">Timeout</label></td>
+                                <td>{{ create_form.timeout }} <span class="form_hint">seconds</span></td>
+                            </tr>
+                            <tr>
+                                <td>More options</td>
+                                <td><a href="javascript:$.fn.zato.toggle_visibility('.more-options-block')">Toggle options</a></td>
+                            </tr>
+                            <tr class="more-options-block hidden">
+                                <td><label for="id_ping_method">Ping method</label></td>
+                                <td>{{ create_form.ping_method }}</td>
+                            </tr>
+                            <tr class="more-options-block hidden">
+                                <td><label for="id_content_type">Content type</label></td>
+                                <td>{{ create_form.content_type }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-soap" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_soap_version">SOAP version</label></td>
+                                <td>{{ create_form.soap_version }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_use_ws_addressing">WS-Addressing</label></td>
+                                <td>{{ create_form.use_ws_addressing }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_use_mtom">MTOM</label></td>
+                                <td>{{ create_form.use_mtom }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    {% comment %}
+                    {% include "zato/http_soap/ebxml-tab.html" with panel_id="out-soap-create-tab-panel-ebxml" %}
+                    {% endcomment %}
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-security" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_security_id">Security definition</label></td>
+                                <td>{{ create_form.security_id }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_validate_tls">Validate TLS</label></td>
+                                <td>{{ create_form.validate_tls }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_tls_client_cert">Client certificate</label></td>
+                                <td>{{ create_form.tls_client_cert }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_tls_client_key">Client key</label></td>
+                                <td>{{ create_form.tls_client_key }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-credentials" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td style="vertical-align:top"><label for="id_body_credentials">Mappings</label></td>
+                                <td>
+                                    <div class="body-credentials-rows" id="body-credentials-create"></div>
+                                    <a href="javascript:$.fn.zato.outgoing.soap.add_body_credential_row('create')">Add a mapping</a>
+                                    {{ create_form.body_credentials }}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-scheduler" role="tabpanel" hidden>
+                        {% include "zato/http_soap/scheduler-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    {% include "zato/include/delivery-tab.html" with panel_id="out-soap-create-tab-panel-delivery" form=create_form %}
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-request" role="tabpanel" hidden>
+                        {% include "zato/http_soap/soap-request-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-response" role="tabpanel" hidden>
+                        {% include "zato/http_soap/response-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-create-tab-panel-callback" role="tabpanel" hidden>
+                        {% include "zato/http_soap/callback-tab.html" with form=create_form action="create" field_prefix="" %}
+                    </div>
+
+                    {% comment %} The health check is a line of the Alerts tab, its job id rides along hidden {% endcomment %}
+                    {{ create_form.health_check_job_id }}
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="out-soap-create-tab-panel-alerts" alerts_tab=create_alerts_tab %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+
+                </form>
+            </div>
+        </div>
+
+        <div id="edit-div" class='data-popup ignore'>
+            <div class="bd">
+                <form novalidate action="{% url "out-soap-edit" %}" method="post" id="edit-form">
+
+                    <div class="dashboard-tabs" role="tablist" aria-label="Connection settings">
+                        <button type="button" class="dashboard-tab dashboard-tab-active" data-tab="main" role="tab" aria-selected="true">Main</button>
+                        <button type="button" class="dashboard-tab" data-tab="alerts" role="tab" aria-selected="false">{{ edit_alerts_tab.tab_label }}</button>
+                        <button type="button" class="dashboard-tab" data-tab="soap" role="tab" aria-selected="false">SOAP</button>
+                        <button type="button" class="dashboard-tab" data-tab="security" role="tab" aria-selected="false">Security</button>
+                        <button type="button" class="dashboard-tab" data-tab="credentials" role="tab" aria-selected="false">Body credentials</button>
+                        <button type="button" class="dashboard-tab" data-tab="scheduler" role="tab" aria-selected="false">Scheduler</button>
+                        {% include "zato/include/delivery-tab-button.html" %}
+                        <button type="button" class="dashboard-tab" data-tab="request" role="tab" aria-selected="false">Request</button>
+                        <button type="button" class="dashboard-tab" data-tab="response" role="tab" aria-selected="false">Response</button>
+                        <button type="button" class="dashboard-tab" data-tab="callback" role="tab" aria-selected="false">Callback</button>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-main" role="tabpanel">
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_edit-name">Name</label></td>
+                                <td>{{ edit_form.name }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-is_active">Active</label></td>
+                                <td>{{ edit_form.is_active }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-is_audit_log_active">Audit log</label></td>
+                                <td>{{ edit_form.is_audit_log_active }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-host">Host</label></td>
+                                <td>{{ edit_form.host }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-url_path">URL path</label></td>
+                                <td>{{ edit_form.url_path }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-soap_action">SOAP action</label></td>
+                                <td>{{ edit_form.soap_action }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-timeout">Timeout</label></td>
+                                <td>{{ edit_form.timeout }} <span class="form_hint">seconds</span></td>
+                            </tr>
+                            <tr>
+                                <td>More options</td>
+                                <td><a href="javascript:$.fn.zato.toggle_visibility('.more-options-block')">Toggle options</a></td>
+                            </tr>
+                            <tr class="more-options-block hidden">
+                                <td><label for="id_edit-ping_method">Ping method</label></td>
+                                <td>{{ edit_form.ping_method }}</td>
+                            </tr>
+                            <tr class="more-options-block hidden">
+                                <td><label for="id_edit-content_type">Content type</label></td>
+                                <td>{{ edit_form.content_type }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-soap" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_edit-soap_version">SOAP version</label></td>
+                                <td>{{ edit_form.soap_version }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-use_ws_addressing">WS-Addressing</label></td>
+                                <td>{{ edit_form.use_ws_addressing }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-use_mtom">MTOM</label></td>
+                                <td>{{ edit_form.use_mtom }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-security" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td><label for="id_edit-security_id">Security definition</label></td>
+                                <td>{{ edit_form.security_id }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-validate_tls">Validate TLS</label></td>
+                                <td>{{ edit_form.validate_tls }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-tls_client_cert">Client certificate</label></td>
+                                <td>{{ edit_form.tls_client_cert }}</td>
+                            </tr>
+                            <tr>
+                                <td><label for="id_edit-tls_client_key">Client key</label></td>
+                                <td>{{ edit_form.tls_client_key }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-credentials" role="tabpanel" hidden>
+                        <table class="form-data">
+                            <tr>
+                                <td style="vertical-align:top"><label for="id_edit-body_credentials">Mappings</label></td>
+                                <td>
+                                    <div class="body-credentials-rows" id="body-credentials-edit"></div>
+                                    <a href="javascript:$.fn.zato.outgoing.soap.add_body_credential_row('edit')">Add a mapping</a>
+                                    {{ edit_form.body_credentials }}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-scheduler" role="tabpanel" hidden>
+                        {% include "zato/http_soap/scheduler-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    {% include "zato/include/delivery-tab.html" with panel_id="out-soap-edit-tab-panel-delivery" form=edit_form %}
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-request" role="tabpanel" hidden>
+                        {% include "zato/http_soap/soap-request-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-response" role="tabpanel" hidden>
+                        {% include "zato/http_soap/response-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    <div class="dashboard-tab-panel" id="out-soap-edit-tab-panel-callback" role="tabpanel" hidden>
+                        {% include "zato/http_soap/callback-tab.html" with form=edit_form action="edit" field_prefix="edit-" %}
+                    </div>
+
+                    {% comment %} The health check is a line of the Alerts tab, its job id rides along hidden {% endcomment %}
+                    {{ edit_form.health_check_job_id }}
+
+                    {% include "zato/include/alerts-tab.html" with panel_id="out-soap-edit-tab-panel-alerts" alerts_tab=edit_alerts_tab %}
+
+                    <table class="form-data">
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <input type="hidden" id="id_edit-id" name="id" />
+                </form>
+            </div>
+        </div>
+
+        <form>
+            <input type="hidden" id="js_date_format" value="{{ js_date_format }}" />
+            <input type="hidden" id="js_time_format" value="{{ js_time_format }}" />
+            <input type="hidden" id="js_ampm" value="{{ js_ampm }}" />
+        </form>
+
+
+
+{% endblock %}

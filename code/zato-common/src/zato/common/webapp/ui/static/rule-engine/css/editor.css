@@ -1,0 +1,974 @@
+/* ---------------------------------------------------------- */
+/* Editor - the root class scopes everything so the editor     */
+/* can sit inside a page that has its own global CSS           */
+/* ---------------------------------------------------------- */
+
+.rule-editor {
+    /* The insertion hint dots - a pure green of their own, apart from the
+       theme's muted green and far from the blue keywords */
+    --editor-hint-green: #00b300;
+
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    font-family: var(--font);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--background);
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - sentence area                                     */
+/* ---------------------------------------------------------- */
+
+.rule-editor .editor-area {
+    flex: 1;
+    overflow: auto;
+    padding: 26px 30px;
+}
+
+.rule-editor .editor-rule-sentence {
+    max-width: 860px;
+    font-size: 15px;
+    line-height: 2.3;
+    color: var(--text2);
+}
+.rule-editor .editor-rule-sentence.editor-expression-mode {
+    font-family: var(--mono);
+    font-size: 13.5px;
+}
+
+.rule-editor .editor-line {
+    /* The line anchors the ghost clause floating over it */
+    position: relative;
+    border: 1px dashed transparent;
+    border-radius: var(--radius-3);
+    padding: 2px 6px;
+}
+/* A drag says one thing - everything that cannot take the drop steps back,
+   the canvas stays untouched and only what is directly under the pointer
+   lights up, with a single quiet signal each */
+.rule-editor.editor-dragging .toolbar,
+.rule-editor.editor-dragging .problems-panel,
+.rule-editor.editor-dragging .vocabulary-pane {
+    opacity: 0.5;
+    transition: opacity 0.12s;
+}
+
+/* The one drop signal - a text-style insertion caret standing halfway
+   between two clauses, an I-beam with its forks on top and bottom, out of
+   the layout flow, so nothing on the line ever moves */
+.rule-editor .editor-insert-marker {
+    position: fixed;
+    z-index: 30;
+    width: 2px;
+    pointer-events: none;
+    background: var(--text);
+}
+.rule-editor .editor-insert-marker::before,
+.rule-editor .editor-insert-marker::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 7px;
+    height: 2px;
+    background: var(--text);
+}
+.rule-editor .editor-insert-marker::before {
+    top: -2px;
+}
+.rule-editor .editor-insert-marker::after {
+    bottom: -2px;
+}
+
+.rule-editor .editor-keyword {
+    color: var(--blue);
+    font-weight: 600;
+    margin: 0 10px 0 2px;
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - token chips                                       */
+/* ---------------------------------------------------------- */
+
+.rule-editor .editor-token {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: var(--radius-2);
+    cursor: pointer;
+    margin: 0 2px;
+    border: 1px solid transparent;
+}
+.rule-editor .editor-token:hover {
+    background-image: var(--hover-veil);
+    border-color: var(--border);
+}
+.rule-editor .editor-token-subject {
+    color: var(--text);
+}
+.rule-editor .editor-token-comparator {
+    color: var(--amber);
+}
+.rule-editor .editor-token-value {
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 0.92em;
+}
+.rule-editor .editor-token-action {
+    color: var(--text);
+}
+.rule-editor .editor-token-joiner {
+    color: var(--blue);
+    font-weight: 600;
+}
+
+.rule-editor .editor-token-active {
+    box-shadow: 0 0 0 2px var(--blue);
+}
+
+/* Hovering either side of the same fact lights both - the token in the
+   canvas and its vocabulary card answer each other */
+.rule-editor .editor-token.editor-path-match,
+.rule-editor .editor-token.editor-path-match:hover {
+    border-color: var(--blue);
+    background: var(--blue-tint-07);
+}
+
+/* The quiet green nod after a save, to the right of the Save button */
+.rule-editor .editor-saved-notice {
+    margin-left: 8px;
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* A joiner travels with the clause it introduces - the two are one
+   wrapping unit, so a row never ends with a dangling "and" or "or", the
+   next row starts with it instead */
+.rule-editor .editor-joined {
+    white-space: nowrap;
+}
+
+.rule-editor .editor-and-group {
+    display: inline-block;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-3);
+    padding: 1px 5px;
+    background: var(--blue-tint-05);
+
+    /* An or-joiner glued to this group must not lock the whole group onto
+       one row - the nowrap it inherits stops at the group's border */
+    white-space: normal;
+}
+
+.rule-editor .editor-token-placeholder {
+    color: var(--indigo);
+    font-family: var(--mono);
+    font-size: 0.88em;
+    border: 1px dashed var(--indigo);
+    opacity: 0.85;
+}
+.rule-editor .editor-token-placeholder:hover {
+    background-image: var(--hover-veil);
+}
+
+.rule-editor .editor-token-invalid {
+    border-bottom: 2px solid var(--red);
+    border-radius: var(--radius-2) var(--radius-2) 0 0;
+}
+
+.rule-editor .editor-token-input {
+    background: var(--panel);
+    border: 1px solid var(--blue);
+    border-radius: var(--radius-2);
+    color: var(--text);
+    font-size: 0.92em;
+    font-family: var(--mono);
+    padding: 1px 7px;
+    margin: 0 2px;
+    outline: none;
+    width: 110px;
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - condition and action groups                       */
+/* ---------------------------------------------------------- */
+
+.rule-editor .editor-group {
+    white-space: nowrap;
+    display: inline-block;
+
+    /* Wide enough a gap for the insertion caret with its forks to stand in
+       the middle with clear space on both sides */
+    margin-right: 12px;
+}
+.rule-editor .editor-group-remove {
+    color: var(--text5);
+    cursor: pointer;
+    padding: 0 3px;
+    border-radius: var(--radius-1);
+    opacity: 0;
+    transition: opacity 0.12s;
+    vertical-align: 1px;
+}
+.rule-editor .editor-group:hover .editor-group-remove {
+    opacity: 1;
+}
+.rule-editor .editor-group-remove:hover {
+    color: var(--red);
+    background-image: var(--hover-veil);
+}
+
+.rule-editor .editor-add-chip {
+    /* The chip stands at the start of its own row, never dangling at the
+       end of one - a drop at the caret before it lands exactly where the
+       caret stood, with the whole row's width to land in */
+    display: flex;
+    width: fit-content;
+
+    align-items: center;
+    gap: 3px;
+    color: var(--text5);
+    font-size: 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-2);
+    padding: 0 8px;
+    cursor: pointer;
+    margin: 0 4px;
+    line-height: 1.9;
+    transition:
+        color 0.15s,
+        border-color 0.15s,
+        background-color 0.15s;
+}
+.rule-editor .editor-add-chip:hover {
+    color: var(--text);
+    border-color: var(--blue);
+}
+
+/* A vocabulary card the rule does not use yet points at where it could go -
+   while the pointer rests on the card and all through a drag, a small green
+   dot breathes gently at every place the drag caret can snap to. */
+.rule-editor .editor-insert-hint {
+    position: fixed;
+    z-index: 30;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: var(--editor-hint-green);
+    animation: editor-hint-pulse 1.6s ease-in-out infinite;
+}
+@keyframes editor-hint-pulse {
+    0%,
+    100% {
+        opacity: 0.3;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.6;
+        transform: scale(1.25);
+    }
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - arrival treatment                                 */
+/* ---------------------------------------------------------- */
+
+/* How a new clause announces itself after a drop - it pops in with a small
+   overshoot, the back-eased curve providing the spring, while a ring pings
+   outwards and dissolves as the clause settles. Transform and shadow only,
+   so nothing else on the line ever moves. */
+.rule-editor .editor-arrive {
+    border-radius: var(--radius-2);
+    animation:
+        editor-arrive-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+        editor-arrive-ring 0.7s ease-out;
+}
+@keyframes editor-arrive-pop {
+    from {
+        transform: scale(0.85);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+@keyframes editor-arrive-ring {
+    from {
+        box-shadow: 0 0 0 1px var(--blue);
+    }
+    to {
+        box-shadow: 0 0 0 9px rgba(0, 0, 0, 0);
+    }
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - the palette rehearsal                             */
+/* ---------------------------------------------------------- */
+
+/* A rule not yet touched teaches itself, in the four beats of a real
+   edit - a ghost of the first card's phrase lifts off the card, rides a
+   runtime-computed arc to the if line with a comet tail streaming behind
+   it, slides into a waiting caret with the same ring a real drop plays,
+   and then the demo finishes the condition the way a person would - the
+   comparator and value type themselves out behind a blinking caret.
+   Every actor runs on the one shared timeline, so nothing ever falls out
+   of step. All of it is out of flow and pointer-transparent. */
+.rule-editor .editor-nudge {
+    --editor-nudge-loop: 10s;
+
+    /* The bead's face - lit above, falling into shade below, the way the
+       flow drawing's cards catch the light */
+    --editor-nudge-bead-light: #4fd24f;
+    --editor-nudge-bead-deep: #007a00;
+
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+}
+
+/* The comet - a lit head and a tail of sparks. The head is a polished
+   bead with a soft glow, the sparks are plain discs that repeat its exact
+   flight a fixed beat later each, sized and dimmed by JS by their place
+   down the tail. All of them ride the same offset-path arc. */
+.rule-editor .editor-nudge-head {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle at 32% 28%,
+        var(--editor-nudge-bead-light),
+        var(--editor-hint-green) 55%,
+        var(--editor-nudge-bead-deep)
+    );
+    box-shadow: 0 0 12px 2px color-mix(in srgb, var(--editor-hint-green) 55%, transparent);
+    offset-rotate: 0deg;
+    opacity: 0;
+    animation: editor-nudge-flight var(--editor-nudge-loop) infinite;
+}
+.rule-editor .editor-nudge-spark {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--editor-hint-green);
+    offset-rotate: 0deg;
+    opacity: 0;
+    animation: editor-nudge-flight-spark var(--editor-nudge-loop) infinite;
+}
+
+/* The pick-up - a ghost of the card's phrase fades in over the card
+   itself, lifts the way a grabbed thing lifts - up a touch, tilted, its
+   shadow deepening - then flies to the bead and condenses into it, and
+   the comet departs from there. The condense run rides two custom
+   properties the JS measured from the live layout. */
+.rule-editor .editor-nudge-lift {
+    position: absolute;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2);
+    background: var(--input-background);
+    color: var(--text);
+    font-size: 13px;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px var(--shadow-soft);
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    animation: editor-nudge-lift var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-lift {
+    0%,
+    1% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.98);
+        box-shadow: 0 1px 2px var(--shadow-soft);
+    }
+
+    /* Fading in on the card - the moment of taking hold */
+    2.5% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* The lift - up off the card, tilted, the shadow deepening */
+    4.5%,
+    7.9% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translateY(-5px) rotate(-2.5deg) scale(1.05);
+        box-shadow: 0 9px 18px var(--shadow-soft);
+    }
+
+    /* The crossfade - the flight ghost takes over at this very spot in
+       this very pose, so the swap happens standing still and the eye
+       never loses the thing */
+    8.5%,
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translateY(-5px) rotate(-2.5deg) scale(1.05);
+        box-shadow: 0 9px 18px var(--shadow-soft);
+    }
+}
+
+/* The flight ghost - the dragged thing itself in the air, translucent
+   the way a real drag ghost is, wearing the lifted pose it took over in
+   and flying the whole way card - bead - landing in one motion, the
+   comet streaming under it as its wake */
+.rule-editor .editor-nudge-ghost {
+    position: absolute;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2);
+    background: var(--input-background);
+    color: var(--text);
+    font-size: 13px;
+    white-space: nowrap;
+    box-shadow: 0 9px 18px var(--shadow-soft);
+    offset-rotate: 0deg;
+    opacity: 0;
+    transform: translateY(-5px) rotate(-2.5deg) scale(1.05);
+    animation:
+        editor-nudge-ghost var(--editor-nudge-loop) infinite,
+        editor-nudge-ghost-posture var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-ghost {
+    0%,
+    7.9% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    8% {
+        offset-distance: 0%;
+        opacity: 0.65;
+        animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
+    }
+    24% {
+        offset-distance: 100%;
+        opacity: 0.65;
+    }
+    26%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+/* The posture - held tilted through the flight, then straightened on the
+   final approach, so the ghost slides into the slot already sitting the
+   way the landed chip will sit */
+@keyframes editor-nudge-ghost-posture {
+    0%,
+    19% {
+        transform: translateY(-5px) rotate(-2.5deg) scale(1.05);
+    }
+    23%,
+    100% {
+        transform: translateY(0) rotate(0deg) scale(1);
+    }
+}
+
+/* The flight - the head appears at the bead the instant the condense
+   completes, flies the arc on one eased run and winks out into the
+   landing; the sparks fly the same keyframes, each at its own dimmer
+   ceiling */
+@keyframes editor-nudge-flight {
+    0%,
+    7.9% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    8% {
+        offset-distance: 0%;
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
+    }
+    24% {
+        offset-distance: 100%;
+        opacity: 1;
+    }
+    25%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+@keyframes editor-nudge-flight-spark {
+    0%,
+    7.9% {
+        offset-distance: 0%;
+        opacity: 0;
+    }
+    8% {
+        offset-distance: 0%;
+        opacity: var(--editor-nudge-spark-opacity);
+        animation-timing-function: cubic-bezier(0.35, 0, 0.25, 1);
+    }
+    24% {
+        offset-distance: 100%;
+        opacity: var(--editor-nudge-spark-opacity);
+    }
+    25%,
+    100% {
+        offset-distance: 100%;
+        opacity: 0;
+    }
+}
+
+/* The halo - green from the very first frame of the grab. It hugs the
+   lifted chip the whole time the chip is held, rides into the flight on
+   the ghost and quietly fades away in place while the flight goes on. */
+.rule-editor .editor-nudge-lift::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 1.5px solid var(--editor-hint-green);
+    border-radius: calc(var(--radius-2) + 3px);
+    opacity: 0;
+    animation: editor-nudge-lift-halo var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-lift-halo {
+    0% {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    1%,
+    7.9% {
+        opacity: 0.55;
+        transform: scale(1);
+    }
+    8%,
+    100% {
+        opacity: 0;
+        transform: scale(1);
+    }
+}
+.rule-editor .editor-nudge-ghost::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 1.5px solid var(--editor-hint-green);
+    border-radius: calc(var(--radius-2) + 3px);
+    opacity: 0;
+    animation: editor-nudge-ghost-pulse var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-ghost-pulse {
+    0%,
+    7.9% {
+        opacity: 0;
+        transform: scale(1);
+    }
+
+    /* Snug at takeoff, exactly where the lift's own halo left it, then
+       simply fading away in place - no swell, no puff */
+    8% {
+        opacity: 0.55;
+        transform: scale(1);
+    }
+    14%,
+    100% {
+        opacity: 0;
+        transform: scale(1);
+    }
+}
+
+/* The chip - a real palette phrase in the same dress the live drag ghost
+   wears. It does not travel - the ghost does - it materialises where the
+   ghost lands and then finishes the job the way a person would: the rest
+   of the condition types itself out, keystroke by keystroke, behind a
+   blinking caret. The typing is the chip's width stepping from the
+   phrase's width to the full condition's, the text clipped by overflow,
+   so glyphs appear one beat at a time. */
+.rule-editor .editor-nudge-chip {
+    position: absolute;
+    box-sizing: border-box;
+    overflow: hidden;
+    width: var(--editor-nudge-chip-width-from);
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2);
+    background: var(--input-background);
+    color: var(--text);
+    font-size: 13px;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px var(--shadow-soft);
+    opacity: 0;
+    transform: translate(0, -50%);
+    animation: editor-nudge-chip var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-chip {
+    0%,
+    23.5% {
+        opacity: 0;
+        width: var(--editor-nudge-chip-width-from);
+        transform: translate(0, -50%) scale(1);
+    }
+
+    /* The takeover - level and in place, fading in under the ghost */
+    25.5% {
+        opacity: 1;
+        transform: translate(0, -50%) scale(1);
+    }
+
+    /* The press - the set-down thing seats itself */
+    27% {
+        transform: translate(0, -50%) scale(0.97);
+    }
+    28.5% {
+        transform: translate(0, -50%) scale(1);
+    }
+
+    /* The typing - the width walks to the full condition in keystrokes */
+    30% {
+        width: var(--editor-nudge-chip-width-from);
+        animation-timing-function: steps(14, end);
+    }
+    48%,
+    70% {
+        opacity: 1;
+        width: var(--editor-nudge-chip-width-to);
+        transform: translate(0, -50%) scale(1);
+    }
+    76%,
+    100% {
+        opacity: 0;
+        width: var(--editor-nudge-chip-width-to);
+        transform: translate(0, -50%) scale(1);
+    }
+}
+
+/* The typing caret - a thin bar riding the chip's clipped edge, blinking
+   the way a text caret blinks, on show only while the typing runs */
+.rule-editor .editor-nudge-chip::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    right: 3px;
+    width: 1.5px;
+    background: var(--text);
+    visibility: hidden;
+    animation:
+        editor-nudge-type-blink 0.9s steps(1) infinite,
+        editor-nudge-type-window var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-type-blink {
+    0%,
+    49.9% {
+        opacity: 1;
+    }
+    50%,
+    100% {
+        opacity: 0;
+    }
+}
+@keyframes editor-nudge-type-window {
+    0%,
+    28% {
+        visibility: hidden;
+    }
+    28.5%,
+    50% {
+        visibility: visible;
+    }
+    50.5%,
+    100% {
+        visibility: hidden;
+    }
+}
+
+/* The caret - the same I-beam a real drag shows, appearing at the landing
+   slot as the chip arrives */
+.rule-editor .editor-nudge-caret {
+    position: absolute;
+    width: 2px;
+    background: var(--text);
+    opacity: 0;
+    animation: editor-nudge-caret var(--editor-nudge-loop) infinite;
+}
+.rule-editor .editor-nudge-caret::before,
+.rule-editor .editor-nudge-caret::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 7px;
+    height: 2px;
+    background: var(--text);
+}
+.rule-editor .editor-nudge-caret::before {
+    top: -2px;
+}
+.rule-editor .editor-nudge-caret::after {
+    bottom: -2px;
+}
+/* The caret shows before the comet lands - the way a real drag's caret
+   stands ready while the thing is still in the air over its slot - and
+   stays through the whole edit */
+@keyframes editor-nudge-caret {
+    0%,
+    20% {
+        opacity: 0;
+    }
+    22%,
+    70% {
+        opacity: 1;
+    }
+    76%,
+    100% {
+        opacity: 0;
+    }
+}
+
+/* The ring - the same landing ping a real drop plays */
+.rule-editor .editor-nudge-ring {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--blue);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.3);
+    animation: editor-nudge-ring var(--editor-nudge-loop) infinite;
+}
+@keyframes editor-nudge-ring {
+    0%,
+    24% {
+        transform: scale(0.3);
+        opacity: 0;
+    }
+    25.5% {
+        opacity: 0.9;
+    }
+    32%,
+    100% {
+        transform: scale(1.15);
+        opacity: 0;
+    }
+}
+
+/* Motion is an explanation here, not decoration - but a reader who asked
+   for calm gets calm, the grip glyph in the palette's head still says
+   what these cards do */
+@media (prefers-reduced-motion: reduce) {
+    .rule-editor .editor-nudge {
+        display: none;
+    }
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - completion menu                                   */
+/* ---------------------------------------------------------- */
+
+.rule-editor.editor-completion-menu {
+    position: fixed;
+    z-index: 1300;
+
+    /* The menu wears the editor's scope class itself, which is the editor's own
+       flex layout - without this the title and the items line up in one row */
+    display: block;
+
+    background: var(--panel);
+    border: 1px solid var(--blue);
+    border-radius: var(--radius-3);
+    box-shadow: 0 6px 24px var(--shadow-strong);
+    min-width: 190px;
+    max-height: 280px;
+    overflow: auto;
+    padding: 4px 0;
+}
+.rule-editor .editor-completion-title {
+    padding: 5px 12px 3px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text4);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+.rule-editor .editor-completion-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    color: var(--text2);
+    cursor: pointer;
+}
+.rule-editor .editor-completion-item:hover,
+.rule-editor .editor-completion-item-active {
+    background-image: var(--hover-veil);
+    color: var(--text);
+}
+.rule-editor .editor-completion-hint {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--text5);
+    font-family: var(--mono);
+    padding-left: 14px;
+}
+.rule-editor .editor-completion-check {
+    width: 13px;
+    flex-shrink: 0;
+    color: var(--blue);
+    display: inline-flex;
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - view switcher                                     */
+/* ---------------------------------------------------------- */
+
+.rule-editor .view-switcher {
+    display: inline-flex;
+}
+.rule-editor .view-switcher .button-ghost {
+    border-radius: 0;
+    margin-left: -1px;
+}
+.rule-editor .view-switcher .button-ghost:first-child {
+    border-radius: var(--radius-2) 0 0 var(--radius-2);
+    margin-left: 0;
+}
+.rule-editor .view-switcher .button-ghost:last-child {
+    border-radius: 0 var(--radius-2) var(--radius-2) 0;
+}
+.rule-editor .view-switcher .button-ghost.toggled {
+    position: relative;
+    z-index: 1;
+}
+
+.rule-editor .editor-view-note {
+    max-width: 760px;
+    font-size: 12px;
+    color: var(--text4);
+    line-height: 1.6;
+    margin-bottom: 16px;
+}
+.rule-editor .editor-view-note a {
+    color: var(--blue);
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - table view                                        */
+/* ---------------------------------------------------------- */
+
+.rule-editor .editor-table {
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.rule-editor .editor-table th {
+    background: var(--panel);
+    color: var(--text3);
+    font-weight: 600;
+    font-size: 11px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    text-align: center;
+    min-width: 120px;
+}
+.rule-editor .editor-table th.editor-table-corner {
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-size: 10px;
+    color: var(--text4);
+    min-width: 200px;
+}
+.rule-editor .editor-table td {
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    color: var(--text2);
+    vertical-align: top;
+}
+.rule-editor .editor-table td.editor-table-label {
+    color: var(--text);
+    background: var(--panel-raised);
+    white-space: nowrap;
+}
+.rule-editor .editor-table td.editor-table-empty {
+    text-align: center;
+    color: var(--text5);
+}
+.rule-editor .editor-table tr.editor-table-actions td {
+    background: var(--filter-span-background);
+}
+.rule-editor .editor-table tr.editor-table-actions td.editor-table-label {
+    color: var(--blue);
+    font-weight: 600;
+    background: var(--panel-raised);
+}
+
+/* ---------------------------------------------------------- */
+/* Editor - document view                                     */
+/* ---------------------------------------------------------- */
+
+/* The one pane of the document view fills whatever the editor area gives it,
+   framed by a line dark enough to read as an edge and corners barely rounded */
+.rule-editor .editor-document {
+    background: var(--input-background);
+    border: 1px solid var(--text4);
+    border-radius: var(--radius-1);
+    padding: 16px 20px;
+    min-height: 100%;
+    box-sizing: border-box;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--text2);
+    overflow: auto;
+    margin: 0;
+}
+
+/* The editable flavour stacks the text and its status line - the status takes
+   only its own height and the text gets all the rest */
+.rule-editor .editor-document-host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+}
+.rule-editor .editor-document-status {
+    display: flex;
+    justify-content: flex-end;
+    padding: 5px 2px 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text4);
+}
+
+/* The highlighted face and a transparent textarea in the same place, the
+   textarea doing the typing and the face doing the colors, so their font
+   metrics must be one and the same to the pixel */
+.rule-editor .editor-document-edit {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
+}
+.rule-editor .editor-document-edit .editor-document {
+    height: 100%;
+}
+.rule-editor .editor-document-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 16px 20px;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-1);
+    background: transparent;
+    color: transparent;
+    caret-color: var(--text2);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    white-space: pre;
+    overflow: auto;
+    resize: none;
+    outline: none;
+    box-shadow: none;
+}

@@ -1,0 +1,193 @@
+{% extends "zato/dashboard_base.html" %}
+
+{% block html_title %}Monitoring rules{% endblock %}
+
+{% block dashboard_extra_css %}
+<link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/status-badge.css">
+<link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/fonts.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/tokens.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/themes/zato-light.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/kit.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/webapp/css/search-clear.css">
+<link rel="stylesheet" type="text/css" href="/shared-ui/rule-engine/css/rulesets.css">
+<link rel="stylesheet" type="text/css" href="/static/css/alerting.css">
+{% endblock %}
+
+{% block dashboard_domain_js %}
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/panel.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-model.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-render.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-actions.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-filter.js"></script>
+<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/alerting.js"></script>
+<script nonce="{{ CSP_NONCE }}">
+$(document).ready(function() {
+
+    var definitionId = {{ definition_id }};
+    var alerting = $.fn.zato.alerting;
+
+    alerting.init({
+        actionUrl: '{% url "alert-rules-action" %}',
+        editorUrl: '{% url "alert-rules-editor" %}',
+        nameExistsUrl: '{% url "alert-rules-api-name-exists" %}',
+        definitionId: definitionId
+    });
+
+    // Floating surfaces attach here rather than to the body, so they sit inside
+    // the shared UI's scope and theme even outside the browser's own container
+    shared.config.floatingRoot = document.getElementById('rule-engine-floating-root');
+
+    rulesetsView.init(document.getElementById('ruleset-browser'), {
+        urls: {
+            rulesets: '{% url "alert-rules-api-definitions" %}?object_type=ruleset&limit=',
+            search: '{% url "alert-rules-api-search" %}?q=',
+            preview: function(id) { return '/zato/alerting/api/preview/' + id + '/'; },
+        },
+        openUrls: {
+            editor: '{% url "alert-rules-editor" %}',
+        },
+        queryURLKey: 'q',
+        rulesetLabels: {'{{ ruleset_name }}': 'Default monitoring rules'},
+        csrfToken: $.cookie('csrftoken'),
+        newLabel: 'Create a new monitoring rule',
+        onNew: function() { alerting.openCreate(); },
+        autoExpandId: definitionId === 0 ? null : definitionId,
+        ruleActionClass: 'zato-link-face',
+        ruleActions: [
+            {label: 'Activate', isShown: function(rule) { return !rule.isActive; },
+                onRun: function(key) { alerting.runAction('activate', key); }},
+            {label: 'Deactivate', isShown: function(rule) { return rule.isActive; },
+                onRun: function(key) { alerting.runAction('deactivate', key); }},
+            {label: 'Edit',
+                onRun: function(key) { alerting.openEdit(key); }},
+            {label: 'Delete',
+                onRun: function(key) { alerting.deleteRule(key); }},
+        ],
+    });
+
+    $.fn.zato.dashboard_kit.reveal();
+});
+</script>
+{% endblock %}
+
+{% block dashboard_tiles %}{% endblock %}
+{% block dashboard_header_pill %}{% endblock %}
+{% block dashboard_chart_header_content %}{% endblock %}
+{% block dashboard_time_range_options %}{% endblock %}
+{% block dashboard_refresh_options %}{% endblock %}
+
+{% block dashboard_grid %}
+
+        <div class="dashboard-card alerting-card">
+
+            <div class="rule-engine-ui ruleset-browser main-column" data-theme="zato-light" id="ruleset-browser">
+                <div class="command-bar">
+                    <span class="search-clear-anchor">
+                        <input class="alerting-filter-input" id="rulesets-search" type="text" autocomplete="off"
+                            spellcheck="false" placeholder="Filter rules">
+                        <button class="search-clear" id="rulesets-clear" data-action="clear-all"></button>
+                    </span>
+                    <span class="command-bar-pipe">|</span>
+                    <button class="button-ghost" data-action="new">Create a new monitoring rule</button>
+                </div>
+
+                <div class="rulesets-split">
+                    <div class="rulesets-list" id="rulesets-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="create-div" class='data-popup ignore'>
+            <div class="bd">
+                <form novalidate id="create-form">
+                    <table class="form-data">
+                        <tr>
+                            <td style="vertical-align:middle; width:1%; white-space:nowrap">
+                                <label for="id_name">Name</label>
+                            </td>
+                            <td>
+                                <input type="text" id="id_name" name="name" style="width:100%" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle; width:1%; white-space:nowrap">
+                                <label for="id_is_active" data-help-placement="left">Active</label>
+                            </td>
+                            <td>
+                                <input type="checkbox" id="id_is_active" name="is_active" checked />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; width:1%; white-space:nowrap">
+                                <label for="id_docs">Description</label>
+                            </td>
+                            <td>
+                                <textarea id="id_docs" name="docs" rows="4" style="width:100%"></textarea>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </form>
+            </div>
+        </div>
+
+        <div id="edit-div" class='data-popup ignore'>
+            <div class="bd">
+                <form novalidate id="edit-form">
+                    <table class="form-data">
+                        <tr>
+                            <td style="vertical-align:middle; width:1%; white-space:nowrap">
+                                <label for="id_edit-name">Name</label>
+                            </td>
+                            <td>
+                                <input type="text" id="id_edit-name" name="edit-name" style="width:100%" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle; width:1%; white-space:nowrap">
+                                <label for="id_edit-is_active" data-help-placement="left">Active</label>
+                            </td>
+                            <td>
+                                <input type="checkbox" id="id_edit-is_active" name="edit-is_active" />
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:top; width:1%; white-space:nowrap">
+                                <label for="id_edit-docs">Description</label>
+                            </td>
+                            <td>
+                                <textarea id="id_edit-docs" name="edit-docs" rows="4" style="width:100%"></textarea>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </form>
+            </div>
+        </div>
+
+        <div class="rule-engine-ui rule-engine-floating-root" data-theme="zato-light" id="rule-engine-floating-root"></div>
+
+{% endblock %}

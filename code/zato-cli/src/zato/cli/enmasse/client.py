@@ -8,22 +8,25 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import logging
-import os
 import time
 from traceback import format_exc
+from typing import NamedTuple
 
 # SQLAlchemy
-from sqlalchemy import MetaData, inspect, text
+from sqlalchemy import bindparam, MetaData, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
 # Zato
 from zato.cli.enmasse.util import get_value_from_environment
+from zato.common.typing_ import cast_, stranydict
+from zato.cli.enmasse.util.secrets import Session_Key_Crypto_Manager, Session_Key_Server_Dir
 from zato.common.crypto.api import ServerCryptoManager
+from zato.common.db_env.fence import set_environment_generation_file
 from zato.common.defaults import default_server_base_dir
-from zato.common.ext.configobj_ import ConfigObj
 from zato.common.odb.model import to_json
 from zato.common.odb.query import service_list
-from zato.common.util.api import get_config, get_odb_session_from_server_config, get_repo_dir_from_component_dir, utcnow
+from zato.common.util.api import get_client_from_server_conf, get_odb_session, \
+    get_repo_dir_from_component_dir, utcnow
 from zato.common.util.cli import read_stdin_data
 
 # ################################################################################################################################
@@ -35,11 +38,15 @@ logger.setLevel(logging.INFO)
 # Default timeout for waiting for services to become available
 Default_Service_Wait_Timeout = 10
 
+# How many seconds a server client waits for the server to respond, unless the command line says otherwise
+Default_Initial_Wait_Time = 10
+
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, bool_, strnone
+    from zato.client import ZatoClient
+    from zato.common.typing_ import any_, anydict, anylist, strlist, strnone, strtuple
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -47,6 +54,9 @@ if 0:
 def get_session_from_server_dir(server_dir:'str', stdin_data:'strnone'=None) -> 'any_':
     """ Creates a new SQLAlchemy session based on server configuration.
     """
+
+    # The transactions of this process confirm the generation that the server of this directory recorded
+    set_environment_generation_file(server_dir)
 
     # Find repository location from server directory
     repo_location = get_repo_dir_from_component_dir(server_dir)
@@ -57,28 +67,96 @@ def get_session_from_server_dir(server_dir:'str', stdin_data:'strnone'=None) -> 
     # Initialize crypto manager for decrypting configuration
     crypto_manager = ServerCryptoManager.from_repo_dir(None, repo_location, stdin_data=stdin_data)
 
-    # Read and parse secrets configuration
-    secrets_config = ConfigObj(os.path.join(repo_location, 'secrets.conf'), use_zato=False)
-    secrets_conf = get_config(
-        repo_location,
-        'secrets.conf',
-        needs_user_config=False,
-        crypto_manager=crypto_manager,
-        secrets_conf=secrets_config
-    )
+    # Create a session of the configuration database ..
+    session = get_odb_session()
 
-    # Parse the server configuration file with crypto manager and secrets
-    config = get_config(
-        repo_location,
-        'server.conf',
-        crypto_manager=crypto_manager,
-        secrets_conf=secrets_conf,
-    )
+    # .. the importers encrypt and decrypt secrets through the session they receive,
+    # .. and the custom connector importer asks the server of this directory about its connector types.
+    session.info[Session_Key_Crypto_Manager] = crypto_manager
+    session.info[Session_Key_Server_Dir] = server_dir
 
-    # Create and return an ODB session from server configuration
-    return get_odb_session_from_server_config(config, crypto_manager, False)
+    return session
 
 # ################################################################################################################################
+
+def get_server_client(server_dir:'str', initial_wait_time:'int'=Default_Initial_Wait_Time) -> 'ZatoClient':
+    """ Returns a client for the server of the given directory, waiting until the server responds to pings.
+    """
+    out = get_client_from_server_conf(
+        server_dir=server_dir,
+        require_server=True,
+        initial_wait_time=initial_wait_time
+    )
+    return out
+
+# ################################################################################################################################
+
+def get_sdk_secret_field_names(server_dir:'str', type_:'str') -> 'strtuple':
+    """ Returns the names of the secret fields the running server's connector class of the given type declares.
+    """
+    client = get_server_client(server_dir)
+    response = client.invoke('zato.server.invoker', {'func_name':'get_sdk_secret_field_names', 'type_':type_})
+
+    if not response.ok:
+        raise Exception(f'Could not look up secret fields of `{type_}` from {client.address} -> {response.details}')
+
+    data = cast_('anydict', response.data)
+
+    out = tuple(data['names'])
+    return out
+
+# ################################################################################################################################
+
+def get_mllp_listener_bounds(server_dir:'str') -> 'stranydict':
+    """ Returns the bounds the running server's HL7 MLLP listener enforces on every channel - the largest
+    message in bytes and the idle timeout in seconds.
+    """
+    client = get_server_client(server_dir)
+    response = client.invoke('zato.server.invoker', {'func_name':'get_hl7_mllp_listener_bounds'})
+
+    if not response.ok:
+        raise Exception(f'Could not look up the HL7 MLLP listener bounds from {client.address} -> {response.details}')
+
+    out = cast_('stranydict', response.data)
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class _NameFilter(NamedTuple):
+    """ The condition that matches the names that begin with any of a list of prefixes, along with its parameters.
+    """
+    where_clause: str
+    params: stranydict
+
+# ################################################################################################################################
+
+def _get_name_filter(prefixes:'strlist') -> '_NameFilter':
+    """ Returns the condition that matches the names that begin with any of the given prefixes.
+    """
+    conditions:'strlist' = []
+    params:'stranydict' = {}
+
+    for index, prefix in enumerate(prefixes):
+        param_name = f'name_prefix_{index}'
+        conditions.append(f'name LIKE :{param_name}')
+        params[param_name] = f'{prefix}%'
+
+    where_clause = ' OR '.join(conditions)
+
+    out = _NameFilter(where_clause, params)
+    return out
+
+# ################################################################################################################################
+
+def _execute_with_ids(session:'any_', query:'str', ids:'anylist') -> 'any_':
+    """ Executes a query whose :ids parameter expands to the given non-empty list of IDs.
+    """
+    statement = text(query).bindparams(bindparam('ids', expanding=True))
+
+    out = session.execute(statement, {'ids': ids})
+    return out
+
 # ################################################################################################################################
 
 def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -> 'None':
@@ -106,21 +184,24 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
         # Store security IDs that need to be cleaned up
         security_ids = []
 
+        # The names of the objects to delete begin with one of the prefixes
+        name_filter = _get_name_filter(prefixes)
+        where_clause = name_filter.where_clause
+
         # Special handling for sec_base table
         try:
             # First fetch IDs from sec_base that match any of the prefixes
-            like_clauses = [f'name LIKE "{p}%"' for p in prefixes]
-            where_clause = ' OR '.join(like_clauses)
             query = f'SELECT id FROM sec_base WHERE {where_clause}'
-            result = session.execute(query)
+            result = session.execute(text(query), name_filter.params)
             security_ids = [row[0] for row in result.fetchall()]
 
             if security_ids:
-                logger.info(f'Found {len(security_ids)} security ID{'s' if len(security_ids) != 1 else ''} in sec_base matching prefixes: {', '.join(prefixes)}') # type: ignore
+                suffix = 's' if len(security_ids) != 1 else ''
+                logger.info(f'Found {len(security_ids)} security ID{suffix} in sec_base matching prefixes: {', '.join(prefixes)}')
 
                 # Delete from sec_base
                 delete_query = f'DELETE FROM sec_base WHERE {where_clause}'
-                result = session.execute(delete_query)
+                result = session.execute(text(delete_query), name_filter.params)
                 session.commit()
                 logger.info(f'Deleted {result.rowcount} row{'s' if result.rowcount != 1 else ''} from sec_base matching prefixes: {', '.join(prefixes)}')
         except SQLAlchemyError as e:
@@ -135,19 +216,13 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
             for table_name in security_tables:
                 try:
                     # Delete records with matching IDs
-                    if len(security_ids) == 1:
-                        ids_string = str(security_ids[0])
-                        query = f'DELETE FROM {table_name} WHERE id = {security_ids[0]}'
-                    else:
-                        ids_string = ', '.join(str(id) for id in security_ids)
-                        query = f'DELETE FROM {table_name} WHERE id IN ({ids_string})'
-
-                    result = session.execute(query)
+                    result = _execute_with_ids(session, f'DELETE FROM {table_name} WHERE id IN :ids', security_ids)
                     session.commit()
 
                     if result.rowcount > 0:
-                        logger.info(f'Deleted {result.rowcount} row{"s" if result.rowcount != 1 else ""} from {table_name} with ID{"s" if len(security_ids) != 1 else ""} from sec_base')
-                        logger.debug(f'Deleted security names from {table_name}: {[row[1] for row in session.execute(f"SELECT name FROM {table_name} WHERE id IN ({ids_string})").fetchall()]}')
+                        row_suffix = 's' if result.rowcount != 1 else ''
+                        id_suffix = 's' if len(security_ids) != 1 else ''
+                        logger.info(f'Deleted {result.rowcount} row{row_suffix} from {table_name} with ID{id_suffix} from sec_base')
                 except SQLAlchemyError as e:
                     session.rollback()
                     logger.debug(f'Could not delete from {table_name}: {e}')
@@ -155,16 +230,10 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
         # Special handling for pubsub_permission table - delete by sec_base_id
         if 'pubsub_permission' in table_names:
             try:
-                pubsub_permission_ids = session.execute(
-                    text('SELECT id FROM pubsub_permission WHERE sec_base_id IN ({})'.format(','.join(map(str, security_ids))))
-                ).fetchall()
-
-                if pubsub_permission_ids:
-                    pubsub_permission_ids = [row[0] for row in pubsub_permission_ids]
-                    session.execute(
-                        text('DELETE FROM pubsub_permission WHERE sec_base_id IN ({})'.format(','.join(map(str, security_ids))))
-                    )
-                    logger.info('Deleted %d rows from pubsub_permission with sec_base_ids from sec_base', len(pubsub_permission_ids))
+                if security_ids:
+                    result = _execute_with_ids(session, 'DELETE FROM pubsub_permission WHERE sec_base_id IN :ids', security_ids)
+                    if result.rowcount > 0:
+                        logger.info('Deleted %d rows from pubsub_permission with sec_base_ids from sec_base', result.rowcount)
 
                 # Also delete any remaining pubsub_permission rows to ensure clean test state
                 remaining_perms = session.execute(
@@ -183,15 +252,18 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
         # Special handling for pubsub_subscription table - delete by sec_base_id
         if 'pubsub_subscription' in table_names and security_ids:
             try:
-                pubsub_subscription_ids = session.execute(
-                    text('SELECT id FROM pubsub_subscription WHERE sec_base_id IN ({})'.format(','.join(map(str, security_ids))))
-                ).fetchall()
+                result = _execute_with_ids(session, 'SELECT id FROM pubsub_subscription WHERE sec_base_id IN :ids', security_ids)
+                pubsub_subscription_ids = [row[0] for row in result.fetchall()]
 
                 if pubsub_subscription_ids:
-                    pubsub_subscription_ids = [row[0] for row in pubsub_subscription_ids]
-                    session.execute(
-                        text('DELETE FROM pubsub_subscription WHERE sec_base_id IN ({})'.format(','.join(map(str, security_ids))))
-                    )
+
+                    # Delete the topic associations of these subscriptions first - they have no name column,
+                    # so the generic prefix-based cleanup below never touches them
+                    result = _execute_with_ids(session,
+                        'DELETE FROM pubsub_subscription_topic WHERE subscription_id IN :ids', pubsub_subscription_ids)
+                    logger.info('Deleted %d rows from pubsub_subscription_topic linked to subscriptions being cleaned up', result.rowcount)
+
+                    _ = _execute_with_ids(session, 'DELETE FROM pubsub_subscription WHERE sec_base_id IN :ids', security_ids)
                     logger.info('Deleted %d rows from pubsub_subscription with sec_base_ids from sec_base', len(pubsub_subscription_ids))
 
                 session.commit()
@@ -199,26 +271,37 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
                 session.rollback()
                 logger.debug(f'Could not delete from pubsub_subscription: {e}')
 
+        # Delete topic associations whose subscription no longer exists - such rows keep old subscription IDs
+        # alive and would be silently attached to future subscriptions once the database reuses those IDs
+        if 'pubsub_subscription_topic' in table_names:
+            try:
+                result = session.execute(
+                    text('DELETE FROM pubsub_subscription_topic WHERE subscription_id NOT IN (SELECT id FROM pubsub_subscription)')
+                )
+                session.commit()
+                if result.rowcount > 0:
+                    suffix = 's' if result.rowcount != 1 else ''
+                    logger.info(f'Deleted {result.rowcount} row{suffix} from pubsub_subscription_topic with no matching subscription')
+            except SQLAlchemyError as e:
+                session.rollback()
+                logger.debug(f'Could not delete from pubsub_subscription_topic: {e}')
+
         # Special handling for job_interval_based table - need to handle it before job records are deleted
         # as it doesn't have a name column but depends on job_id from the job table
         try:
             # First fetch job IDs from the job table that match any of the prefixes
-            like_clauses = [f'name LIKE "{p}%"' for p in prefixes]
-            where_clause = ' OR '.join(like_clauses)
             query = f'SELECT id FROM job WHERE {where_clause}'
-            result = session.execute(query)
+            result = session.execute(text(query), name_filter.params)
             job_ids = [row[0] for row in result.fetchall()]
 
             if job_ids:
                 logger.info(f'Found {len(job_ids)} job ID{'s' if len(job_ids) != 1 else ''} in job table matching prefixes: {', '.join(prefixes)}')
 
                 # Delete from job_interval_based using the job_ids
-                ids_string = ', '.join(str(id) for id in job_ids)
-                delete_query = f'DELETE FROM job_interval_based WHERE job_id IN ({ids_string})'
-
-                result = session.execute(delete_query)
+                result = _execute_with_ids(session, 'DELETE FROM job_interval_based WHERE job_id IN :ids', job_ids)
                 session.commit()
-                logger.info(f'Deleted {result.rowcount} row{'s' if result.rowcount != 1 else ''} from job_interval_based linked to jobs matching prefixes: {', '.join(prefixes)}')
+                suffix = 's' if result.rowcount != 1 else ''
+                logger.info(f'Deleted {result.rowcount} row{suffix} from job_interval_based linked to jobs matching prefixes: {', '.join(prefixes)}')
         except SQLAlchemyError as e:
             session.rollback()
             logger.debug(f'Error handling job_interval_based cleanup: {e}')
@@ -241,10 +324,8 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
                     columns = [col['name'] for col in inspector.get_columns(table_name)] # type: ignore
                     if 'name' in columns:
                         # Execute a delete query for objects with names starting with any of the prefixes
-                        like_clauses = [f'name LIKE "{p}%"' for p in prefixes]
-                        where_clause = ' OR '.join(like_clauses)
                         result = session.execute(
-                            f'DELETE FROM {table_name} WHERE {where_clause}'
+                            text(f'DELETE FROM {table_name} WHERE {where_clause}'), name_filter.params
                         )
 
                         # Commit the changes
@@ -253,7 +334,8 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
                         # If rows were deleted
                         if result.rowcount > 0:
                             changes_made = True
-                            logger.info(f'Deleted {result.rowcount} row{'s' if result.rowcount != 1 else ''} from {table_name} matching prefixes: {', '.join(prefixes)}')
+                            suffix = 's' if result.rowcount != 1 else ''
+                            logger.info(f'Deleted {result.rowcount} row{suffix} from {table_name} matching prefixes: {', '.join(prefixes)}')
                     else:
                         logger.debug(f'Table {table_name} does not have a "name" column, skipping name-based delete.')
 
@@ -271,12 +353,14 @@ def cleanup(prefixes:list['str'], server_dir:'str', stdin_data:'strnone'=None) -
 
 # ################################################################################################################################
 
-def cleanup_enmasse() -> 'None':
-    """ Cleans up all database objects with the 'enmasse' prefix using the default server path.
+def cleanup_enmasse(server_dir:'str') -> 'None':
+    """ Cleans up all database objects with the 'enmasse' prefix in the given server's database.
     """
-    server_path = default_server_base_dir
-    cleanup(['enmasse', 'test_sync_group'], server_path)
-    logger.info('Enmasse cleanup completed for prefixes: enmasse, test_sync_group')
+    # The 'imap.enmasse', 'rest.enmasse', 'soap.enmasse' and 'health.enmasse' prefixes cover
+    # scheduler jobs auto-created for enmasse connections
+    prefixes = ['enmasse', 'test_sync_group', 'imap.enmasse', 'rest.enmasse', 'soap.enmasse', 'health.enmasse']
+    cleanup(prefixes, server_dir)
+    logger.info('Enmasse cleanup completed for prefixes: %s', ', '.join(prefixes))
 
 # ################################################################################################################################
 
@@ -308,6 +392,14 @@ def wait_for_services(
             if service := item.get('service'):
                 service = get_value_from_environment(service)
                 logger.info('channel_rest item service field: %r', service)
+                service_names.add(service)
+
+    # .. same for channel_soap definitions ..
+    if channel_soap := config_dict.get('channel_soap'):
+        for item in channel_soap:
+            if service := item.get('service'):
+                service = get_value_from_environment(service)
+                logger.info('channel_soap item service field: %r', service)
                 service_names.add(service)
 
     # .. same for scheduler definitions.
@@ -349,7 +441,7 @@ def wait_for_services(
                 logger.info(f'Still waiting for {service_label} after {log_after_seconds} seconds')
 
             # Get list of all available services including internal ones
-            db_services = service_list(session, 1, return_internal=True)
+            db_services = service_list(session, True, None, False)
             db_services = to_json(db_services)
             db_service_names = set()
 
@@ -398,7 +490,7 @@ if __name__ == '__main__':
     session = get_session_from_server_dir(server_path)
 
     # Execute a simple query
-    result = session.execute('select 1+1 as result').scalar()
+    result = session.execute(text('select 1+1 as result')).scalar()
 
     # Print the result
     print(f'Query result: {result}')

@@ -1,0 +1,180 @@
+# -*- coding: utf-8 -*-
+
+"""
+Copyright (C) 2026, Zato Source s.r.o. https://zato.io
+
+Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
+"""
+
+# stdlib
+import subprocess
+from functools import partial
+from typing import NamedTuple
+
+# Odoo
+import odoolib
+
+# Zato
+from live_containers.ready import wait_until
+from zato.common.test.reservation import run_container
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+if 0:
+    from zato.common.typing_ import stranydict, strlist
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ModuleCtx:
+
+    # Docker images the servers run from
+    Odoo_Image       = 'odoo:17'
+    PostgreSQL_Image = 'postgres:16'
+
+    # The login the database is created with - the odoo image's own default
+    Login = 'admin'
+    Password = 'admin'
+
+    # The port Odoo listens on inside its container
+    Odoo_Port = 8069
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class OdooServer(NamedTuple):
+    container_name: str
+    db_container_name: str
+    network_name: str
+    details: 'stranydict'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _remove_stale_container(name:'str') -> 'None':
+    """ Removes a container left over from a previous, possibly interrupted, run.
+    """
+    _ = subprocess.run(['docker', 'rm', '-f', '-v', name], capture_output=True, check=False)
+
+# ################################################################################################################################
+
+def _remove_stale_network(name:'str') -> 'None':
+    """ Removes a network left over from a previous, possibly interrupted, run.
+    """
+    _ = subprocess.run(['docker', 'network', 'rm', name], capture_output=True, check=False)
+
+# ################################################################################################################################
+
+def stop_odoo(server:'OdooServer') -> 'None':
+    """ Stops both containers and removes the network they talked over.
+    """
+    _ = subprocess.run(['docker', 'stop', server.container_name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'stop', server.db_container_name], capture_output=True, check=False)
+    _ = subprocess.run(['docker', 'network', 'rm', server.network_name], capture_output=True, check=False)
+
+# ################################################################################################################################
+
+def _check_login(port:'int', db_name:'str') -> 'bool':
+    """ One login with the default credentials.
+    """
+    connection = odoolib.get_connection(
+        hostname='localhost', protocol='jsonrpc', port=port,
+        database=db_name, login=ModuleCtx.Login, password=ModuleCtx.Password)
+
+    connection.check_login()
+
+    return True
+
+# ################################################################################################################################
+
+def _wait_until_ready(port:'int', db_name:'str') -> 'None':
+    """ Retries logging in until Odoo has initialized the database and accepts the default credentials -
+    installing the base module on first start takes a while.
+    """
+    check = partial(_check_login, port, db_name)
+    wait_until(check, f'Odoo at localhost:{port}')
+
+# ################################################################################################################################
+
+def start_odoo(
+    *,
+    container_name:'str',
+    db_container_name:'str',
+    network_name:'str',
+    port:'int',
+    db_name:'str',
+    db_password:'str',
+    ) -> 'OdooServer':
+    """ Starts a real Odoo server - a PostgreSQL container underneath it, both on
+    a network of their own - and initializes a database with the base module
+    and no demo data, waiting until logins are accepted.
+    """
+
+    # Each phase of the startup reports itself.
+    print(f'Starting Odoo containers {container_name} and {db_container_name} on port {port}', flush=True)
+
+    _remove_stale_container(container_name)
+    _remove_stale_container(db_container_name)
+    _remove_stale_network(network_name)
+
+    # The two containers talk over a network of their own
+    _ = subprocess.run(['docker', 'network', 'create', network_name], check=True, capture_output=True)
+
+    # The database server underneath Odoo - the odoo user and the postgres
+    # maintenance database are what the odoo image's entrypoint expects
+    db_command:'strlist' = [
+        'docker', 'run', '-d', '--rm',
+        '--name', db_container_name,
+        '--network', network_name,
+        '-e', 'POSTGRES_USER=odoo',
+        '-e', 'POSTGRES_PASSWORD=' + db_password,
+        '-e', 'POSTGRES_DB=postgres',
+        ModuleCtx.PostgreSQL_Image,
+    ]
+
+    run_container(db_command)
+
+    # Odoo itself - the arguments after the image name go to the odoo process,
+    # creating the database with the base module and no demo data on first start
+    odoo_command:'strlist' = [
+        'docker', 'run', '-d', '--rm',
+        '--name', container_name,
+        '--network', network_name,
+        '-p', f'{port}:{ModuleCtx.Odoo_Port}',
+        '-e', 'HOST=' + db_container_name,
+        '-e', 'USER=odoo',
+        '-e', 'PASSWORD=' + db_password,
+        ModuleCtx.Odoo_Image,
+        '-d', db_name,
+        '-i', 'base',
+        '--without-demo=all',
+    ]
+
+    run_container(odoo_command)
+
+    # Wait until the database is initialized and logins are accepted
+    print(f'Waiting for Odoo container {container_name} to accept logins', flush=True)
+    _wait_until_ready(port, db_name)
+    print(f'Odoo container {container_name} is ready', flush=True)
+
+    details:'stranydict' = {
+        'host': 'localhost',
+        'port': port,
+        'protocol': 'jsonrpc',
+        'database': db_name,
+        'user': ModuleCtx.Login,
+        'password': ModuleCtx.Password,
+    }
+
+    out = OdooServer(
+        container_name=container_name,
+        db_container_name=db_container_name,
+        network_name=network_name,
+        details=details,
+    )
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################

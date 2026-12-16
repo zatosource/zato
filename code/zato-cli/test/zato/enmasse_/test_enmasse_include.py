@@ -149,7 +149,7 @@ class TestEnmasseIncludeFromYAML(TestCase):
         # Verify correct number of items in each section
         self.assertEqual(len(yaml_config['security']), 3)  # From common_security.yaml
         self.assertEqual(len(yaml_config['groups']), 1)    # From common_security.yaml
-        self.assertEqual(len(yaml_config['channel_rest']), 4)  # From channels.yaml
+        self.assertEqual(len(yaml_config['channel_rest']), 6)  # From channels.yaml
         self.assertEqual(len(yaml_config['scheduler']), 2)  # From scheduler.yaml
         self.assertEqual(len(yaml_config['outgoing_rest']), 1)  # From main.yaml
 
@@ -265,7 +265,7 @@ include:
         self.assertIn('ldap', complete_config)
         self.assertIn('sql', complete_config)
         self.assertIn('outgoing_soap', complete_config)
-        self.assertIn('microsoft_365', complete_config)
+        self.assertIn('microsoft_cloud', complete_config)
         self.assertIn('confluence', complete_config)
         self.assertIn('email_imap', complete_config)
         self.assertIn('email_smtp', complete_config)
@@ -273,9 +273,9 @@ include:
         self.assertIn('odoo', complete_config)
 
         # Verify the template has the expected number of each item
-        self.assertEqual(len(complete_config['security']), 8)
+        self.assertEqual(len(complete_config['security']), 16)
         self.assertEqual(len(complete_config['groups']), 2)
-        self.assertEqual(len(complete_config['channel_rest']), 4)
+        self.assertEqual(len(complete_config['channel_rest']), 6)
         self.assertEqual(len(complete_config['scheduler']), 4)
 
 # ################################################################################################################################

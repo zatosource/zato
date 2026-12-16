@@ -7,22 +7,26 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import os
 import time
+
+# Zato
+from zato.common.test.playwright_pubsub import wait_for_row_removed
+from zato.common.crypto.api import CryptoManager
+from zato.common.typing_ import cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from playwright.sync_api import Page
-    from zato.common.typing_ import anydict
+    from playwright.sync_api import Page, Response
+    from zato.common.typing_ import any_, anydict
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-_Page_Url_Pattern = '/zato/security/basic-auth/?cluster=1'
+_Page_Url_Pattern = '/zato/security/basic-auth/'
 
-_Test_Name_Prefix = 'test.life.' + os.urandom(4).hex() + '.'
+_Test_Name_Prefix = 'test.life.' + CryptoManager.generate_hex_string(32) + '.'
 
 _Console_Noise_Patterns = [
     'favicon.ico',
@@ -41,11 +45,11 @@ def _create_definition(page:'Page', suffix:'str') -> 'dict':
     name = _Test_Name_Prefix + suffix
     username = 'user.' + name
     realm = 'realm.' + name
-    password = 'password.' + os.urandom(8).hex()
+    password = 'password.' + CryptoManager.generate_hex_string()
 
     # Open the create dialog ..
     page.click('#markup .page_prompt a')
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
     # .. fill in the fields ..
     page.fill('#id_name', name)
@@ -55,11 +59,11 @@ def _create_definition(page:'Page', suffix:'str') -> 'dict':
 
     # .. submit and wait for the dialog to close ..
     page.click('#create-div input[type="submit"]')
-    page.wait_for_selector('#create-div', state='hidden', timeout=10000)
+    _ = page.wait_for_selector('#create-div', state='hidden', timeout=10000)
 
     # .. wait for the row to appear.
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
     out = {
         'name': name,
@@ -77,7 +81,7 @@ def _get_item_id(page:'Page', name:'str') -> 'str':
     """
 
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    row = page.query_selector(row_selector)
+    row = cast_('any_', page.query_selector(row_selector))
     id_cell = row.query_selector('td[class*="item_id_"]')
     out = id_cell.inner_text().strip()
 
@@ -91,16 +95,16 @@ def _do_full_crud(page:'Page', base_url:'str', suffix:'str') -> 'None':
 
     # Navigate ..
     _ = page.goto(f'{base_url}{_Page_Url_Pattern}')
-    page.wait_for_selector('#data-table', state='visible')
+    _ = page.wait_for_selector('#data-table', state='visible')
 
     # .. create ..
     name = _Test_Name_Prefix + suffix
     username = 'user.' + name
     realm = 'realm.' + name
-    password = 'password.' + os.urandom(8).hex()
+    password = 'password.' + CryptoManager.generate_hex_string()
 
     page.click('#markup .page_prompt a')
-    page.wait_for_selector('#create-div', state='visible')
+    _ = page.wait_for_selector('#create-div', state='visible')
 
     page.fill('#id_name', name)
     page.fill('#id_username', username)
@@ -108,37 +112,36 @@ def _do_full_crud(page:'Page', base_url:'str', suffix:'str') -> 'None':
     page.fill('#id_password', password)
 
     page.click('#create-div input[type="submit"]')
-    page.wait_for_selector('#create-div', state='hidden', timeout=10000)
+    _ = page.wait_for_selector('#create-div', state='hidden', timeout=10000)
 
     row_selector = f'#data-table tbody tr:has(td:text-is("{name}"))'
-    page.wait_for_selector(row_selector, state='visible', timeout=5000)
+    _ = page.wait_for_selector(row_selector, state='visible', timeout=5000)
 
     # .. edit ..
     item_id = _get_item_id(page, name)
     page.evaluate(f'$.fn.zato.security.basic_auth.edit("{item_id}")')
-    page.wait_for_selector('#edit-div', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#edit-div', state='visible', timeout=5000)
 
     edited_name = name + '-edited'
     page.fill('#id_edit-name', '')
     page.fill('#id_edit-name', edited_name)
 
     page.click('#edit-div input[type="submit"]')
-    page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-    time.sleep(0.3)
+    _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
 
     # .. change password ..
     page.evaluate(f'$.fn.zato.data_table.change_password("{item_id}")')
-    page.wait_for_selector('#change_password-div', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#change_password-div', state='visible', timeout=5000)
 
     page.fill('#change_password-div #id_password', 'new-crud-pwd')
     page.click('#change_password-div input[type="submit"]')
-    page.wait_for_function('!document.querySelector("#change_password-div").offsetParent')
+    _ = page.wait_for_function('!document.querySelector("#change_password-div").offsetParent')
 
     # .. delete.
     page.evaluate(f'$.fn.zato.security.basic_auth.delete_("{item_id}")')
-    page.wait_for_selector('#popup_container', state='visible', timeout=5000)
+    _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
     page.click('#popup_ok')
-    time.sleep(0.5)
+    wait_for_row_removed(page, item_id)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -155,11 +158,11 @@ class TestBasicAuthLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect console errors ..
-        console_errors = [] # type: list
+        console_errors: 'list' = []
 
         def _on_console(msg:'object') -> 'None':
-            if msg.type == 'error':
-                console_errors.append(msg.text)
+            if cast_('any_', msg).type == 'error':
+                console_errors.append(cast_('any_', msg).text)
 
         page.on('console', _on_console)
 
@@ -167,7 +170,7 @@ class TestBasicAuthLifecycle:
         _do_full_crud(page, base_url, 'console-check')
 
         # .. filter known noise ..
-        real_errors = [] # type: list
+        real_errors: 'list' = []
 
         for error_text in console_errors:
             is_noise = False
@@ -180,7 +183,7 @@ class TestBasicAuthLifecycle:
                 real_errors.append(error_text)
 
         # .. assert no real errors.
-        assert not real_errors, f'Console errors during CRUD:\n' + '\n'.join(real_errors)
+        assert not real_errors, 'Console errors during CRUD:\n' + '\n'.join(real_errors)
 
 # ################################################################################################################################
 
@@ -192,9 +195,9 @@ class TestBasicAuthLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect server errors ..
-        server_errors = [] # type: list
+        server_errors: 'list' = []
 
-        def _on_response(response:'object') -> 'None':
+        def _on_response(response:'Response') -> 'None':
             if response.status >= 500:
                 server_errors.append(f'{response.status} {response.url}')
 
@@ -204,7 +207,7 @@ class TestBasicAuthLifecycle:
         _do_full_crud(page, base_url, 'http500-check')
 
         # .. assert no 500s.
-        assert not server_errors, f'HTTP 500+ responses during CRUD:\n' + '\n'.join(server_errors)
+        assert not server_errors, 'HTTP 500+ responses during CRUD:\n' + '\n'.join(server_errors)
 
 # ################################################################################################################################
 
@@ -217,7 +220,7 @@ class TestBasicAuthLifecycle:
 
         # Navigate ..
         _ = page.goto(f'{base_url}{_Page_Url_Pattern}')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
 
         # .. create ..
         defn = _create_definition(page, 'crud')
@@ -229,15 +232,14 @@ class TestBasicAuthLifecycle:
         # .. edit the name ..
         item_id = _get_item_id(page, defn['name'])
         page.evaluate(f'$.fn.zato.security.basic_auth.edit("{item_id}")')
-        page.wait_for_selector('#edit-div', state='visible', timeout=5000)
+        _ = page.wait_for_selector('#edit-div', state='visible', timeout=5000)
 
         edited_name = defn['name'] + '-edited'
         page.fill('#id_edit-name', '')
         page.fill('#id_edit-name', edited_name)
 
         page.click('#edit-div input[type="submit"]')
-        page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
-        time.sleep(0.3)
+        _ = page.wait_for_selector('#edit-div', state='hidden', timeout=10000)
 
         # .. verify old name gone, new name present ..
         old_row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
@@ -248,21 +250,21 @@ class TestBasicAuthLifecycle:
 
         # .. change password ..
         page.evaluate(f'$.fn.zato.data_table.change_password("{item_id}")')
-        page.wait_for_selector('#change_password-div', state='visible', timeout=5000)
+        _ = page.wait_for_selector('#change_password-div', state='visible', timeout=5000)
 
         page.fill('#change_password-div #id_password', 'new-crud-pwd')
         page.click('#change_password-div input[type="submit"]')
-        page.wait_for_function('!document.querySelector("#change_password-div").offsetParent')
+        _ = page.wait_for_function('!document.querySelector("#change_password-div").offsetParent')
 
         # .. verify row still present after password change ..
         row_after_pwd = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')
-        assert row_after_pwd is not None, f'Row should remain after password change'
+        assert row_after_pwd is not None, 'Row should remain after password change'
 
         # .. delete ..
         page.evaluate(f'$.fn.zato.security.basic_auth.delete_("{item_id}")')
-        page.wait_for_selector('#popup_container', state='visible', timeout=5000)
+        _ = page.wait_for_selector('#popup_container', state='visible', timeout=5000)
         page.click('#popup_ok')
-        time.sleep(0.5)
+        wait_for_row_removed(page, item_id)
 
         # .. verify gone.
         row_after_delete = page.query_selector(f'#data-table tbody tr:has(td:text-is("{edited_name}"))')
@@ -279,14 +281,14 @@ class TestBasicAuthLifecycle:
 
         # Navigate and create a definition ..
         _ = page.goto(f'{base_url}{_Page_Url_Pattern}')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
 
         defn = _create_definition(page, 'rate-limit')
 
         # .. find the rate limiting link ..
         item_id = _get_item_id(page, defn['name'])
         link_selector = f'#data-table tbody tr:has(td:text-is("{defn["name"]}")) a[href*="rate-limiting"]'
-        link = page.query_selector(link_selector)
+        link = cast_('any_', page.query_selector(link_selector))
         href = link.get_attribute('href')
 
         # .. verify the href pattern ..
@@ -295,7 +297,7 @@ class TestBasicAuthLifecycle:
 
         # .. click the link and wait for the rate limiting page ..
         link.click()
-        page.wait_for_selector('#rate-limiting-container', state='visible', timeout=10000)
+        _ = page.wait_for_selector('#rate-limiting-container', state='visible', timeout=10000)
 
         # .. verify URL ..
         current_url = page.url
@@ -303,13 +305,13 @@ class TestBasicAuthLifecycle:
             f'Expected rate-limiting in URL, got: {current_url}'
 
         # .. verify the heading contains the definition name ..
-        heading = page.query_selector('h2.zato')
+        heading = cast_('any_', page.query_selector('h2.zato'))
         heading_text = heading.inner_text()
         assert defn['name'] in heading_text, f'Expected name in heading, got: "{heading_text}"'
 
         # .. navigate back with query filter so the row is visible ..
-        _ = page.goto(f'{base_url}{_Page_Url_Pattern}&query={defn["name"]}')
-        page.wait_for_selector('#data-table', state='visible', timeout=10000)
+        _ = page.goto(f'{base_url}{_Page_Url_Pattern}?query={defn["name"]}')
+        _ = page.wait_for_selector('#data-table', state='visible', timeout=10000)
 
         # .. verify the row is still present.
         row = page.query_selector(f'#data-table tbody tr:has(td:text-is("{defn["name"]}"))')
@@ -326,7 +328,7 @@ class TestBasicAuthLifecycle:
 
         # Navigate ..
         _ = page.goto(f'{base_url}{_Page_Url_Pattern}')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
 
         # .. create three definitions in non-alphabetical order ..
         name_b = _create_definition(page, 'sort-b')['name']
@@ -337,8 +339,8 @@ class TestBasicAuthLifecycle:
         sorted_desc = [name_c, name_b, name_a]
 
         # .. reload with query filter so all three test rows are visible ..
-        _ = page.goto(f'{base_url}{_Page_Url_Pattern}&query={_Test_Name_Prefix}sort')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.goto(f'{base_url}{_Page_Url_Pattern}?query={_Test_Name_Prefix}sort')
+        _ = page.wait_for_selector('#data-table', state='visible')
 
         # .. click the Name column header to trigger a sort ..
         page.click('#data-table thead th:nth-child(3)')

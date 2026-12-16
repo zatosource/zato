@@ -1,0 +1,47 @@
+/* ------------------------------------------------------------ */
+/* The autocomplete menu - what an editable field offers         */
+/* ------------------------------------------------------------ */
+
+/* The jQuery UI theme stylesheet is not loaded, so the menu the autocomplete
+   widget builds is dressed here. The menu can end up inside a dialog, where
+   ".ui-widget .ui-widget" from jquery.ui.custom.css matches it at (0,2,0) - the
+   extra .ui-menu class keeps these selectors above that. */
+
+/* A list of hundreds is as tall as this many of its rows, and scrolled from there on */
+ul.ui-menu.ui-autocomplete {
+    --zato-autocomplete-row-height: 22px;
+    --zato-autocomplete-row-count: 15;
+    --zato-autocomplete-padding: 2px;
+
+    position: absolute;
+    z-index: 1010;
+    margin: 0;
+    padding: var(--zato-autocomplete-padding) 0;
+    max-height: calc(var(--zato-autocomplete-row-count) * var(--zato-autocomplete-row-height)
+        + var(--zato-autocomplete-padding) * 2);
+    overflow-y: auto;
+    overflow-x: hidden;
+    list-style: none;
+    background-color: #fff;
+    border: 1px solid #dde3ea;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    font-family: sans-serif;
+    font-size: 12px;
+}
+
+/* The row height the menu is measured in - padding and line taken together */
+ul.ui-menu.ui-autocomplete .ui-menu-item-wrapper {
+    display: block;
+    padding: 3px 6px;
+    line-height: 16px;
+    border: none;
+    margin: 0;
+    background-image: none;
+    color: #333;
+    white-space: nowrap;
+}
+
+ul.ui-menu.ui-autocomplete .ui-menu-item-wrapper.ui-state-active {
+    background-color: #f6f8fa;
+}

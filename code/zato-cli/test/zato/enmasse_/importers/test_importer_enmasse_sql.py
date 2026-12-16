@@ -8,10 +8,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
 from zato.cli.enmasse.importers.sql import SQLImporter
@@ -19,7 +25,7 @@ from zato.cli.enmasse.util import get_engine_from_type
 from zato.common.odb.model import SQLConnectionPool
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
+from zato.common.util.sql import parse_instance_opaque_attr
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -37,7 +43,8 @@ class TestEnmasseSQLFromYAML(TestCase):
 
     def setUp(self) -> 'None':
         # Server path for database connection
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         # Create a temporary file using the existing template
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
@@ -58,7 +65,7 @@ class TestEnmasseSQLFromYAML(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
     def _setup_test_environment(self):
         """ Set up the test environment by opening a database session and parsing the YAML file.
@@ -80,8 +87,8 @@ class TestEnmasseSQLFromYAML(TestCase):
         # Process all SQL definitions
         created, updated = self.sql_importer.sync_sql_definitions(sql_defs, self.session)
 
-        # Should have created 2 definitions (based on the number in the template)
-        self.assertEqual(len(created), 2)
+        # Should have created 3 definitions (based on the number in the template)
+        self.assertEqual(len(created), 3)
         self.assertEqual(len(updated), 0)
 
         # Verify SQL connection was created correctly
@@ -92,6 +99,14 @@ class TestEnmasseSQLFromYAML(TestCase):
         self.assertEqual(sql.db_name, 'MYDB_01')
         self.assertEqual(sql.engine, 'mysql+pymysql')
         self.assertTrue(hasattr(sql, 'password'))
+
+        # Verify the SSL/TLS configuration was stored in the opaque attributes
+        opaque = parse_instance_opaque_attr(sql)
+        self.assertTrue(opaque['ssl'])
+        self.assertEqual(opaque['ssl_ca_file'], '/path/to/enmasse-sql-ca.crt')
+        self.assertEqual(opaque['ssl_cert_file'], '/path/to/enmasse-sql-client.crt')
+        self.assertEqual(opaque['ssl_key_file'], '/path/to/enmasse-sql-client.key')
+        self.assertTrue(opaque['ssl_verify'])
 
     def test_sql_update(self):
         """ Test updating existing SQL connection pool definitions.
@@ -140,22 +155,22 @@ class TestEnmasseSQLFromYAML(TestCase):
         sql_created, sql_updated = self.sql_importer.sync_sql_definitions(sql_list, self.session)
 
         # Update importer's SQL definitions
-        self.importer.sql_defs = self.sql_importer.sql_defs
+        self.importer.sql_defs = self.sql_importer.sql_definitions
 
-        # Verify SQL definitions were created (2 in the template)
-        self.assertEqual(len(sql_created), 2)
+        # Verify SQL definitions were created (3 in the template)
+        self.assertEqual(len(sql_created), 3)
         self.assertEqual(len(sql_updated), 0)
 
         # Verify the SQL definitions dictionary was populated
-        self.assertEqual(len(self.sql_importer.sql_defs), 2)
+        self.assertEqual(len(self.sql_importer.sql_definitions), 3)
 
         # Verify that these definitions are accessible from the main importer
-        self.assertEqual(len(self.importer.sql_defs), 2)
+        self.assertEqual(len(self.importer.sql_defs), 3)
 
         # Try importing the same definitions again - should result in updates, not creations
         sql_created2, sql_updated2 = self.sql_importer.sync_sql_definitions(sql_list, self.session)
         self.assertEqual(len(sql_created2), 0)
-        self.assertEqual(len(sql_updated2), 2)
+        self.assertEqual(len(sql_updated2), 3)
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -8,7 +8,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from contextlib import closing
-import logging as _depth_logging
 from logging import getLogger
 from operator import itemgetter
 from traceback import format_exc
@@ -17,29 +16,59 @@ from urllib.parse import quote
 # Bunch
 from zato.common.ext.bunch import Bunch, bunchify
 
+# SQLAlchemy
+from sqlalchemy.exc import NoResultFound
+
 # Zato
 from zato.common.broker_message import PUBSUB
 
 logger = getLogger(__name__)
 
-_depth_debug_logger = _depth_logging.getLogger('zato.depth_debug')
-_depth_debug_logger.setLevel(_depth_logging.DEBUG)
-_depth_file_handler = _depth_logging.FileHandler('/tmp/zato-depth-debug.log')
-_depth_file_handler.setFormatter(_depth_logging.Formatter('%(asctime)s %(message)s'))
-_depth_debug_logger.addHandler(_depth_file_handler)
 from zato.common.api import PubSub, query_parameters
-from zato.common.odb.model import Cluster, HTTPSOAP, PubSubSubscription, PubSubSubscriptionTopic, PubSubTopic, SecurityBase
+from zato.common.exception import BadRequest, NotFound
+from zato.common.odb.model import HTTPSOAP, PubSubSubscription, PubSubSubscriptionTopic, PubSubTopic, SecurityBase
 from zato.common.odb.query import pubsub_subscription_list
-from zato.common.pubsub.util import evaluate_pattern_match, get_security_definition, set_time_since
-from zato.common.util.api import as_bool, new_sub_key, utcnow
+from zato.common.pubsub.util import evaluate_pattern_match, get_security_definition
+from zato.common.util.api import as_bool, new_sub_key
+from zato.common.typing_ import cast_
 from zato.common.util.sql import elems_with_opaque
-from zato.server.service import AsIs, Int, PubSubMessage, Service
+from zato.server.service import AsIs, Int
 from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _build_topic_objects_list(topic_data_list=None, topics=None, topic_data_by_name=None):
+# How many messages one push request of a REST subscription contains, by default and at most
+_push_batch_size_default = PubSub.Delivery.Push_Batch_Size_Default
+_push_batch_size_max     = PubSub.Delivery.Push_Batch_Size_Max
+
+# The fewest messages one push request contains
+_push_batch_size_min = 1
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def get_push_batch_size(cid:'str', push_batch_size:'int | None') -> 'int':
+    """ Returns the number of messages per push request that an input gives, or the default one if it gives none,
+    raising BadRequest for a number outside of the allowed range.
+    """
+    if not push_batch_size:
+        out = _push_batch_size_default
+        return out
+
+    if push_batch_size < _push_batch_size_min:
+        raise BadRequest(cid, f'push_batch_size must be at least {_push_batch_size_min}')
+
+    if push_batch_size > _push_batch_size_max:
+        raise BadRequest(cid, f'push_batch_size must be at most {_push_batch_size_max}')
+
+    out = push_batch_size
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _build_topic_objects_list(topic_data_list:'any_'=None, topics:'any_'=None, topic_data_by_name:'any_'=None) -> 'anylist':
     """ Build topic objects with flags for frontend response.
     """
     topic_objects_list = []
@@ -91,7 +120,7 @@ def _build_topic_objects_list(topic_data_list=None, topics=None, topic_data_by_n
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import anydict, anylist, strdict, strlist
+    from zato.common.typing_ import any_, anydict, anylist, intnone, strdictdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -99,6 +128,10 @@ if 0:
 class ModuleCtx:
     Action_Subsctibe = 'Subscribe'
     Action_Unsubsctibe = 'Unsubscribe'
+
+    # What a subscription of a service stores as the pattern matched by each of its topics,
+    # because a service subscribes to any topic without a permission
+    Pattern_Matched_Service = 'service'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -108,13 +141,67 @@ _push_type = PubSub.Push_Type
 # ################################################################################################################################
 # ################################################################################################################################
 
-def get_topic_link(topic_name:'str', is_pub_enabled:'bool', is_delivery_enabled:'bool') -> 'str':
+def _validate_service_subscriber(session:'any_', input:'any_', sub_id:'intnone') -> 'None':
+    """ Makes sure a subscription without a security definition pushes to a service
+    that has no other subscription, sub_id being the subscription being edited, if any.
+    """
+    if input.delivery_type != PubSub.Delivery_Type.Push:
+        raise Exception('A subscription without a security definition must use push delivery')
+
+    if input.push_type != _push_type.Service:
+        raise Exception('A subscription without a security definition must push to a service')
+
+    if not input.push_service_name:
+        raise Exception('A subscription without a security definition must name a service to push to')
+
+    query = session.query(PubSubSubscription.id).\
+        filter(PubSubSubscription.sec_base_id.is_(None)).\
+        filter(PubSubSubscription.push_service_name==input.push_service_name)
+
+    if sub_id:
+        query = query.filter(PubSubSubscription.id!=sub_id)
+
+    existing = query.first()
+
+    if existing:
+        raise Exception(f'Service `{input.push_service_name}` already has a subscription')
+
+# ################################################################################################################################
+
+def _get_pattern_matched(session:'any_', sec_base:'any_', topic_name:'str') -> 'any_':
+    """ Returns the pattern under which a subscriber may subscribe to a topic.
+    """
+    if sec_base:
+
+        # Use no_autoflush to prevent premature flush during pattern evaluation
+        with session.no_autoflush:
+            out = evaluate_pattern_match(session, sec_base.name, sec_base.id, topic_name)
+
+    else:
+        out = ModuleCtx.Pattern_Matched_Service
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def get_topic_link(
+    topic_name:'str',
+    is_pub_enabled:'bool',
+    is_delivery_enabled:'bool',
+    status:'str'='confirmed',
+    ) -> 'str':
 
     pub_class = 'is-pub-enabled-true' if is_pub_enabled else 'is-pub-enabled-false'
     delivery_class = 'is-delivery-enabled-true' if is_delivery_enabled else 'is-delivery-enabled-false'
 
-    topic_link = '<a href="/zato/pubsub/topic/?cluster=1&query={}" class="{} {}">{}</a>'.format(
+    topic_link = '<a href="/zato/pubsub/topic/?query={}" class="{} {}">{}</a>'.format(
         quote(topic_name), pub_class, delivery_class, topic_name)
+
+    if status != 'confirmed':
+        topic_link = topic_link + ' <span class="ps-pair-status ps-pair-status-{}">{}</span>'.format(
+            status, status)
+
     return topic_link
 
 # ################################################################################################################################
@@ -125,23 +212,31 @@ class GetList(AdminService):
     """
     _filter_by = PubSubSubscription.sub_key,
 
-    input = 'cluster_id', '-needs_password', *query_parameters
+    input = '-needs_password', *query_parameters
     output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', 'created', AsIs('topic_link_list'), 'sec_base_id', \
         'sec_name', 'security', 'username', 'delivery_type', 'push_type', 'rest_push_endpoint_id', 'push_service_name', \
-        '-rest_push_endpoint_name', AsIs('-topic_name_list'), '-password', Int('-pending_depth')
+        Int('push_batch_size'), '-rest_push_endpoint_name', AsIs('-topic_name_list'), '-password', Int('-pending_depth'), \
+        '-has_unconfirmed'
 
-    def get_data(self, session):
+    def get_data(self, session:'any_') -> 'anylist':
 
         # Check if password should be included in the response
         needs_password = self.request.input.needs_password
-        cluster_id = self.request.input.cluster_id
 
         # Query always returns password now, but we only need to use it if requested
-        result = self._search(pubsub_subscription_list, session, cluster_id, None, False)
+        result = self._search(pubsub_subscription_list, session, None, False)
+
+        # The status of each pair of the subscription list, by sub key and topic
+        subscription_list = self.server.pubsub_subscription_list
+        status_by_pair:'anydict' = {}
+
+        for sub_key, topic_name, status in subscription_list.statuses():
+            status_by_pair[(sub_key, topic_name)] = status
 
         # Group by subscription ID
-        subscriptions_by_id = {}
-        topics_by_id = {}
+        subscriptions_by_id:'anydict' = {}
+        topics_by_id:'anydict' = {}
+        sub_key_to_id:'anydict' = {}
 
         for item in result:
             sub_id = item.id
@@ -154,24 +249,38 @@ class GetList(AdminService):
 
                 item_dict = item._asdict()
 
-                # The web-admin template uses 'security' as the display name
-                item_dict['security'] = item_dict['sec_name']
+                # The web-admin template uses 'security' as the display name,
+                # which is the service's name for a subscriber that is a service ..
+                if item_dict['sec_name'] is None:
+                    item_dict['security'] = item_dict['push_service_name']
+                else:
+                    item_dict['security'] = item_dict['sec_name']
 
-                # Include password in response only if requested
+                # .. include password in response only if requested and only a security definition has one.
                 if needs_password:
-                    password = self.crypto.decrypt(password)
-                    item_dict['password'] = password
+                    if password is not None:
+                        password = self.crypto.decrypt(password)
+                        item_dict['password'] = password
 
                 subscriptions_by_id[sub_id] = item_dict
+                sub_key_to_id[item_dict['sub_key']] = sub_id
 
                 # Initialize topics list for this subscription
                 topics_by_id[sub_id] = []
 
             # Store topic with flags if not already present
+            pair = (item.sub_key, topic_name)
+
+            if pair in status_by_pair:
+                pair_status = status_by_pair[pair]
+            else:
+                pair_status = subscription_list.STATUS_CONFIRMED
+
             topic_dict = {
                 'topic_name': topic_name,
                 'is_pub_enabled': is_pub_enabled,
-                'is_delivery_enabled': is_delivery_enabled
+                'is_delivery_enabled': is_delivery_enabled,
+                'status': pair_status,
             }
 
             # Check if this topic is already in the list
@@ -184,6 +293,27 @@ class GetList(AdminService):
             if not topic_exists:
                 topics_by_id[sub_id].append(topic_dict)
 
+        # Pairs pending removal that still belong to a subscription of the configuration database ..
+        for (sub_key, topic_name), status in status_by_pair.items():
+
+            if status != subscription_list.STATUS_PENDING_REMOVAL:
+                continue
+
+            if sub_id := sub_key_to_id.get(sub_key):
+                topic_exists = False
+                for existing_topic in topics_by_id[sub_id]:
+                    if existing_topic['topic_name'] == topic_name:
+                        topic_exists = True
+                        break
+
+                if not topic_exists:
+                    topics_by_id[sub_id].append({
+                        'topic_name': topic_name,
+                        'is_pub_enabled': False,
+                        'is_delivery_enabled': False,
+                        'status': status,
+                    })
+
         # Build (sub_key, topic_name) pairs for the pending depth lookup ..
         sub_topic_pairs:'anylist' = []
 
@@ -193,25 +323,28 @@ class GetList(AdminService):
                 topic_name = topic_dict['topic_name']
                 sub_topic_pairs.append((sub_key, topic_name))
 
-        # .. get pending depths from Redis in a single Lua call ..
-        pending_depths = self.server.pubsub_redis.get_pending_depths(sub_topic_pairs)
-
-        _depth_debug_logger.info('GetList.get_data pairs=%s depths=%s', sub_topic_pairs, pending_depths)
+        # .. get pending depths from the pub/sub backend in one query ..
+        pending_depths = self.server.pubsub_backend.get_pending_depths(sub_topic_pairs)
 
         # .. and process data for each subscription.
         data:'anylist' = []
+        any_unconfirmed = False
 
         for sub_id, sub_dict in subscriptions_by_id.items():
 
             # Sort topics by name ..
-            sorted_topics = sorted(topics_by_id[sub_id], key=lambda topic: topic['topic_name'])
+            sorted_topics = sorted(topics_by_id[sub_id], key=itemgetter('topic_name'))
 
             # .. create topic links from sorted topics ..
             topic_link_list:'anylist' = []
 
             for topic in sorted_topics:
-                topic_link = get_topic_link(topic['topic_name'], topic['is_pub_enabled'], topic['is_delivery_enabled'])
+                topic_link = get_topic_link(
+                    topic['topic_name'], topic['is_pub_enabled'], topic['is_delivery_enabled'], topic['status'])
                 topic_link_list.append(topic_link)
+
+                if topic['status'] != subscription_list.STATUS_CONFIRMED:
+                    any_unconfirmed = True
 
             # .. store fields including the pending depth.
             sub_key = sub_dict['sub_key']
@@ -223,6 +356,61 @@ class GetList(AdminService):
                 sub_dict['pending_depth'] = 0
 
             data.append(sub_dict)
+
+        # Subscriptions deleted from the configuration database whose pairs are still pending removal
+        deleted_topics:'anydict' = {}
+
+        for (sub_key, topic_name), status in status_by_pair.items():
+
+            if status != subscription_list.STATUS_PENDING_REMOVAL:
+                continue
+
+            if sub_key in sub_key_to_id:
+                continue
+
+            any_unconfirmed = True
+
+            if sub_key not in deleted_topics:
+                deleted_topics[sub_key] = []
+
+            deleted_topics[sub_key].append({
+                'topic_name': topic_name,
+                'is_pub_enabled': False,
+                'is_delivery_enabled': False,
+                'status': status,
+            })
+
+        for sub_key, topic_list in deleted_topics.items():
+
+            sorted_topics = sorted(topic_list, key=itemgetter('topic_name'))
+            topic_link_list:'anylist' = []
+
+            for topic in sorted_topics:
+                topic_link = get_topic_link(topic['topic_name'], False, False, topic['status'])
+                topic_link_list.append(topic_link)
+
+            data.append({
+                'id': None,
+                'sub_key': sub_key,
+                'is_delivery_active': False,
+                'is_pub_active': False,
+                'created': None,
+                'topic_link_list': ', '.join(topic_link_list),
+                'topic_name_list': sorted_topics,
+                'sec_base_id': None,
+                'sec_name': None,
+                'security': '',
+                'username': '',
+                'delivery_type': '',
+                'push_type': None,
+                'rest_push_endpoint_id': None,
+                'push_service_name': None,
+                'push_batch_size': _push_batch_size_default,
+                'pending_depth': 0,
+            })
+
+        if data:
+            data[0]['has_unconfirmed'] = any_unconfirmed or subscription_list.has_unconfirmed()
 
         out = elems_with_opaque(data)
         return out
@@ -241,15 +429,21 @@ class GetList(AdminService):
 class Create(AdminService):
     """ Creates a new pub/sub subscription.
     """
-    input = 'cluster_id', AsIs('topic_name_list'), 'sec_base_id', 'delivery_type', \
-        '-is_delivery_active', '-is_pub_active', '-push_type', '-rest_push_endpoint_id', '-push_service_name', '-sub_key'
-    output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', 'created', 'sec_name', 'security', 'delivery_type', \
+    changes_config = True
+    input = AsIs('topic_name_list'), Int('-sec_base_id'), 'delivery_type', \
+        '-is_delivery_active', '-is_pub_active', '-push_type', Int('-rest_push_endpoint_id'), '-push_service_name', \
+        '-sub_key', \
+        Int('-push_batch_size')
+    output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', 'created', '-sec_name', 'security', 'delivery_type', \
         AsIs('-topic_name_list'), AsIs('-topic_link_list')
 
     def handle(self):
 
         # Our input
         input = self.request.input
+
+        # A subscription created without the number of messages per push request has the default one
+        push_batch_size = get_push_batch_size(self.cid, input.push_batch_size)
 
         # A part of what we're returning
         topic_link_list = []
@@ -276,19 +470,32 @@ class Create(AdminService):
 
         with closing(self.odb.session()) as session:
             try:
-                # Get cluster and security definition
-                cluster = session.query(Cluster).filter_by(id=input.cluster_id).first()
-                sec_base = session.query(SecurityBase).filter_by(id=input.sec_base_id).first()
+                # An API client subscribes through its security definition ..
+                if input.sec_base_id:
+                    sec_base = session.query(SecurityBase).filter_by(id=input.sec_base_id).first()
+                    sec_base = cast_('SecurityBase', sec_base)
 
-                logger.info('subscription Create.handle is_active trace -> sec_base.name=%s, sec_base.is_active=%r, type=%s',
-                    sec_base.name, sec_base.is_active, type(sec_base.is_active).__name__)
+                    sec_name = sec_base.name
+                    username = sec_base.username
+                    subscriber_name = sec_name
+
+                    logger.info('subscription Create.handle is_active trace -> sec_base.name=%s, sec_base.is_active=%r, type=%s',
+                        sec_base.name, sec_base.is_active, type(sec_base.is_active).__name__)
+
+                # .. while a service subscribes without one.
+                else:
+                    _validate_service_subscriber(session, input, None)
+                    sec_base = None
+                    sec_name = None
+                    username = None
+                    subscriber_name = input.push_service_name
 
                 # Generate a new subscription key
                 sub_key = input.sub_key or new_sub_key()
 
                 # Get topics
                 topics = []
-                topic_data_by_name = {}
+                topic_data_by_name: 'strdictdict' = {}
 
                 for item in topic_data_list:
                     if isinstance(item, str):
@@ -318,24 +525,23 @@ class Create(AdminService):
 
                 for topic_name in topic_name_list:
                     topic = session.query(PubSubTopic).\
-                        filter(PubSubTopic.cluster_id==input.cluster_id).\
                         filter(PubSubTopic.name==topic_name).first()
 
                     if not topic:
-                        raise Exception('Pub/sub topic with ID `{}` not found in this cluster'.format(topic_name))
+                        raise NotFound(self.cid, f'Pub/sub topic `{topic_name}` not found')
                     else:
                         topics.append(topic)
 
                 # Create the subscription
                 sub = PubSubSubscription()
-                sub.sub_key = sub_key # type: ignore
+                sub.sub_key = sub_key
                 sub.is_pub_active = input.is_pub_active
                 sub.is_delivery_active = input.is_delivery_active
-                sub.cluster = cluster
                 sub.sec_base = sec_base
                 sub.delivery_type = input.delivery_type
                 sub.push_type = input.push_type
                 sub.push_service_name = input.push_service_name
+                sub.push_batch_size = push_batch_size
 
                 # For push subscriptions, set the endpoint
                 if input.delivery_type == 'push' and input.get('rest_push_endpoint_id'):
@@ -352,22 +558,12 @@ class Create(AdminService):
                     sub_topic = PubSubSubscriptionTopic()
                     sub_topic.subscription = sub
                     sub_topic.topic = topic
-                    sub_topic.cluster = cluster
 
                     topic_data = topic_data_by_name[topic.name]
                     sub_topic.is_pub_enabled = topic_data['is_pub_enabled']
                     sub_topic.is_delivery_enabled = topic_data['is_delivery_enabled']
 
-                    with session.no_autoflush:
-                        pattern_matched = evaluate_pattern_match(
-                            session,
-                            sec_base.name,
-                            input.sec_base_id,
-                            input.cluster_id,
-                            topic.name
-                        )
-
-                    sub_topic.pattern_matched = pattern_matched
+                    sub_topic.pattern_matched = _get_pattern_matched(session, sec_base, topic.name)
 
                     session.add(sub_topic)
 
@@ -377,6 +573,12 @@ class Create(AdminService):
 
                 session.commit()
 
+            # A topic that does not exist is the caller's error ..
+            except NotFound:
+                session.rollback()
+                raise
+
+            # .. whereas anything else is a fault of the operation.
             except Exception:
                 self.logger.error('Could not create pub/sub subscription, e:`%s`', format_exc())
                 session.rollback()
@@ -389,28 +591,34 @@ class Create(AdminService):
                 pubsub_msg.sub_key = sub.sub_key
                 pubsub_msg.is_pub_active = sub.is_pub_active
                 pubsub_msg.is_delivery_active = sub.is_delivery_active
-                pubsub_msg.sec_name = sec_base.name # type: ignore
-                pubsub_msg.username = sec_base.username
+                pubsub_msg.sec_name = sec_name
+                pubsub_msg.username = username
                 pubsub_msg.topic_name_list = topic_objects_list
                 pubsub_msg.delivery_type = input.delivery_type
+                pubsub_msg.push_type = sub.push_type
+                pubsub_msg.rest_push_endpoint_id = sub.rest_push_endpoint_id
+                pubsub_msg.push_service_name = sub.push_service_name
+                pubsub_msg.push_batch_size = sub.push_batch_size
                 pubsub_msg.action = PUBSUB.SUBSCRIPTION_CREATE.value
 
-                # .. our own process we invoke directly ..
-                self.server.config_manager.on_config_event_PUBSUB_SUBSCRIPTION_CREATE(pubsub_msg)
+                # .. which every process applies, this one first.
+                self.config_dispatcher.publish(pubsub_msg)
 
                 self.response.payload.id = sub.id
                 self.response.payload.sub_key = sub.sub_key
                 self.response.payload.is_pub_active = sub.is_pub_active
                 self.response.payload.is_delivery_active = sub.is_delivery_active
                 self.response.payload.created = sub.created
-                self.response.payload.sec_name = sec_base.name # type: ignore
-                self.response.payload.security = sec_base.name # type: ignore
+                self.response.payload.sec_name = sec_name
+                self.response.payload.security = subscriber_name
                 self.response.payload.delivery_type = sub.delivery_type
 
                 self.response.payload.topic_name_list = topic_objects_list
                 self.response.payload.topic_link_list = sorted(topic_link_list)
 
-                self.logger.info('CREATE: Subscription(s) created for %s -> %s (%s) with flags: %s', sec_base.name, topic_name_list, sub.sub_key, topic_objects_list)
+                self.logger.info(
+                    'CREATE: Subscription created for %s -> %s (%s) with flags: %s',
+                    subscriber_name, topic_name_list, sub.sub_key, topic_objects_list)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -418,9 +626,11 @@ class Create(AdminService):
 class Edit(AdminService):
     """ Updates a pub/sub subscription.
     """
-    input = 'sub_key', 'cluster_id', AsIs('topic_name_list'), 'sec_base_id', 'delivery_type', \
-        '-is_delivery_active', '-is_pub_active', '-push_type', '-rest_push_endpoint_id', '-push_service_name'
-    output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', 'sec_name', 'security', 'delivery_type', \
+    changes_config = True
+    input = 'sub_key', AsIs('topic_name_list'), Int('-sec_base_id'), 'delivery_type', \
+        '-is_delivery_active', '-is_pub_active', '-push_type', Int('-rest_push_endpoint_id'), '-push_service_name', \
+        Int('-push_batch_size')
+    output = 'id', 'sub_key', 'is_delivery_active', 'is_pub_active', '-sec_name', 'security', 'delivery_type', \
         AsIs('-topic_name_list'), AsIs('-topic_link_list')
 
     def handle(self):
@@ -432,7 +642,6 @@ class Edit(AdminService):
 
                 # Check if the subscription exists before calling one()
                 subscription_query = session.query(PubSubSubscription).\
-                    filter(PubSubSubscription.cluster_id==input.cluster_id).\
                     filter(PubSubSubscription.sub_key==input.sub_key)
 
                 # Now get the actual subscription
@@ -441,7 +650,6 @@ class Edit(AdminService):
                 # Store the old delivery type before updating
                 old_delivery_type = sub.delivery_type
 
-                sub.sec_base_id = input.sec_base_id
                 sub.delivery_type = input.delivery_type
 
                 for key in ('is_delivery_active', 'is_pub_active', 'push_type', 'rest_push_endpoint_id', 'push_service_name'):
@@ -449,10 +657,28 @@ class Edit(AdminService):
                         value = input[key]
                         setattr(sub, key, value)
 
-                # Get the security definition
-                sec_base = session.query(SecurityBase).\
-                    filter(SecurityBase.id==sub.sec_base_id).\
-                    one()
+                # An edit without the number of messages per push request keeps the current one
+                if input.push_batch_size:
+                    sub.push_batch_size = get_push_batch_size(self.cid, input.push_batch_size)
+
+                # An API client subscribes through its security definition ..
+                if input.sec_base_id:
+                    sub.sec_base_id = input.sec_base_id
+                    sec_base = session.query(SecurityBase).\
+                        filter(SecurityBase.id==sub.sec_base_id).\
+                        one()
+                    sec_name = sec_base.name
+                    username = sec_base.username
+                    subscriber_name = sec_name
+
+                # .. while a service subscribes without one.
+                else:
+                    _validate_service_subscriber(session, input, sub.id)
+                    sub.sec_base_id = None
+                    sec_base = None
+                    sec_name = None
+                    username = None
+                    subscriber_name = input.push_service_name
 
                 # Delete all current topic associations
                 _ = session.query(PubSubSubscriptionTopic).\
@@ -465,7 +691,7 @@ class Edit(AdminService):
 
                 topic_link_list = []
                 topics = []
-                topic_data_by_name = {}
+                topic_data_by_name: 'strdictdict' = {}
 
                 for item in topic_data_list:
                     topic_name = item['topic_name']
@@ -488,8 +714,8 @@ class Edit(AdminService):
                     self.response.payload.sub_key = sub.sub_key
                     self.response.payload.is_pub_active = sub.is_pub_active
                     self.response.payload.is_delivery_active = sub.is_delivery_active
-                    self.response.payload.sec_name = sec_base.name
-                    self.response.payload.security = sec_base.name
+                    self.response.payload.sec_name = sec_name
+                    self.response.payload.security = subscriber_name
                     self.response.payload.delivery_type = sub.delivery_type
                     self.response.payload.topic_name_list = []
                     self.response.payload.topic_link_list = []
@@ -505,7 +731,6 @@ class Edit(AdminService):
 
                         # Make sure the topic exists
                         topic = session.query(PubSubTopic).\
-                            filter(PubSubTopic.cluster_id==input.cluster_id).\
                             filter(PubSubTopic.name==topic_name).\
                             first()
 
@@ -514,7 +739,6 @@ class Edit(AdminService):
 
                             # Create subscription-topic association
                             sub_topic = PubSubSubscriptionTopic()
-                            sub_topic.cluster_id = input.cluster_id
                             sub_topic.subscription_id = sub.id
                             sub_topic.topic_id = topic.id
 
@@ -522,16 +746,7 @@ class Edit(AdminService):
                             sub_topic.is_pub_enabled = topic_data['is_pub_enabled']
                             sub_topic.is_delivery_enabled = topic_data['is_delivery_enabled']
 
-                            # Use no_autoflush to prevent premature flush during pattern evaluation
-                            with session.no_autoflush:
-                                pattern_matched = evaluate_pattern_match(
-                                    session,
-                                    sec_base.name,
-                                    input.sec_base_id,
-                                    input.cluster_id,
-                                    topic.name
-                                )
-                            sub_topic.pattern_matched = pattern_matched
+                            sub_topic.pattern_matched = _get_pattern_matched(session, sec_base, topic.name)
 
                             session.add(sub_topic)
 
@@ -542,6 +757,12 @@ class Edit(AdminService):
                 # Commit all changes
                 session.commit()
 
+            # A subscription that does not exist is the caller's error ..
+            except NoResultFound:
+                session.rollback()
+                raise
+
+            # .. whereas anything else is a fault of the operation.
             except Exception:
                 self.logger.error('Could not update pub/sub subscription, e:`%s`', format_exc())
                 session.rollback()
@@ -563,25 +784,26 @@ class Edit(AdminService):
                 pubsub_msg.sub_key = input.sub_key
                 pubsub_msg.is_pub_active = sub.is_pub_active
                 pubsub_msg.is_delivery_active = sub.is_delivery_active
-                pubsub_msg.sec_name = sec_base.name
-                pubsub_msg.username = sec_base.username
+                pubsub_msg.sec_name = sec_name
+                pubsub_msg.username = username
                 pubsub_msg.topic_name_list = topic_objects_list
                 pubsub_msg.delivery_type = sub.delivery_type
                 pubsub_msg.old_delivery_type = old_delivery_type
                 pubsub_msg.push_type = sub.push_type
                 pubsub_msg.rest_push_endpoint_id = sub.rest_push_endpoint_id
                 pubsub_msg.push_service_name = sub.push_service_name
+                pubsub_msg.push_batch_size = sub.push_batch_size
                 pubsub_msg.action = PUBSUB.SUBSCRIPTION_EDIT.value
 
-                # .. our own process we invoke directly ..
-                self.server.config_manager.on_config_event_PUBSUB_SUBSCRIPTION_EDIT(pubsub_msg)
+                # .. which every process applies, this one first.
+                self.config_dispatcher.publish(pubsub_msg)
 
                 self.response.payload.id = sub.id
                 self.response.payload.sub_key = sub.sub_key
                 self.response.payload.is_pub_active = sub.is_pub_active
                 self.response.payload.is_delivery_active = sub.is_delivery_active
-                self.response.payload.sec_name = sec_base.name
-                self.response.payload.security = sec_base.name
+                self.response.payload.sec_name = sec_name
+                self.response.payload.security = subscriber_name
                 self.response.payload.delivery_type = sub.delivery_type
 
                 self.response.payload.topic_name_list = topic_objects_list
@@ -593,9 +815,10 @@ class Edit(AdminService):
 class Delete(AdminService):
     """ Deletes a pub/sub subscription.
     """
+    changes_config = True
     skip_before_handle = True
 
-    input = '-id', '-sub_key', '-should_call_pubsub_consumer_backend', AsIs('-session')
+    input = Int('-id'), '-sub_key', '-should_call_pubsub_consumer_backend', AsIs('-session')
 
     def handle(self):
 
@@ -618,17 +841,26 @@ class Delete(AdminService):
                 filter(PubSubSubscription.id==self.request.input.id).\
                 one()
 
-            sec_def = session.query(SecurityBase).\
-                filter(SecurityBase.id==sub.sec_base_id).\
-                one()
-
-            sec_def_name = sec_def.name
-            sec_def_username = sec_def.username
-
+            # A subscriber that is a service has no security definition
+            if sub.sec_base_id:
+                sec_def = session.query(SecurityBase).\
+                    filter(SecurityBase.id==sub.sec_base_id).\
+                    one()
+                sec_def_name = sec_def.name
+                sec_def_username = sec_def.username
+            else:
+                sec_def_name = None
+                sec_def_username = None
 
             session.delete(sub)
             session.commit()
 
+        # A subscription that does not exist is the caller's error ..
+        except NoResultFound:
+            session.rollback()
+            raise
+
+        # .. whereas anything else is a fault of the operation.
         except Exception:
             self.logger.error('Could not delete pub/sub subscription, e:`%s`', format_exc())
             session.rollback()
@@ -645,11 +877,8 @@ class Delete(AdminService):
         pubsub_msg.sec_name = sec_def_name
         pubsub_msg.action = PUBSUB.SUBSCRIPTION_DELETE.value
 
-        # .. our own consumer task (from the same process) we want to stop synchronously so we call the handler directly ..
-        #if should_call_pubsub_consumer_backend:
-        self.server.config_manager.on_config_event_PUBSUB_SUBSCRIPTION_DELETE(pubsub_msg)
-
-        # .. and now we can notify the pub/sub server, knowing that the consumer is already stopped.
+        # .. which every process applies, this one first, so the consumer of this process stops before this returns.
+        self.config_dispatcher.publish(pubsub_msg)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -660,21 +889,20 @@ class _BaseModifyTopicList(AdminService):
     action = '<Action-Not-Set>'
 
     input = AsIs('topic_name_list'), '-username', '-sec_name', '-is_delivery_active', '-delivery_type', '-push_type', \
-        '-rest_push_endpoint_id', '-push_service_name', '-sub_key'
+        Int('-rest_push_endpoint_id'), '-push_service_name', '-sub_key', Int('-push_batch_size')
     output = AsIs('-topic_name_list'),
 
 # ################################################################################################################################
 
-    def _modify_topic_list(self, existing_topic_names:'strlist', new_topic_names:'strlist') -> 'strlist':
+    def _modify_topic_list(self, existing_topic_names:'anylist', new_topic_names:'anylist') -> 'anylist':
         raise NotImplementedError('Subclasses must implement _modify_topic_list')
 
 # ################################################################################################################################
 
-    def _get_subscriptions_by_sec(self, cluster_id, sec_base_id):
+    def _get_subscriptions_by_sec(self, sec_base_id:'int') -> 'any_':
         """ Get subscriptions for a security definition.
         """
         get_list_request = {
-            'cluster_id': cluster_id,
             'sec_base_id': sec_base_id
         }
 
@@ -687,7 +915,6 @@ class _BaseModifyTopicList(AdminService):
     def handle(self):
 
         input = self.request.input
-        cluster_id = 1
 
         # Get security definition by username
         with closing(self.odb.session()) as session:
@@ -695,7 +922,6 @@ class _BaseModifyTopicList(AdminService):
                 # .. find security definition by username or sec_name ..
                 sec_base, lookup_field, lookup_value = get_security_definition(
                     session,
-                    cluster_id,
                     username=getattr(input, 'username', None),
                     sec_name=getattr(input, 'sec_name', None)
                 )
@@ -703,7 +929,7 @@ class _BaseModifyTopicList(AdminService):
                 sec_base_id = sec_base.id
 
                 # .. find any existing subscriptions using GetList service  ..
-                subscriptions = self._get_subscriptions_by_sec(cluster_id, sec_base_id)
+                subscriptions = self._get_subscriptions_by_sec(sec_base_id)
 
                 # Check if there's a subscription for THIS security definition
                 has_subscription_for_this_sec = False
@@ -724,7 +950,6 @@ class _BaseModifyTopicList(AdminService):
                         # .. prepare our request ..
                         create_request = Bunch()
                         create_request.sub_key = input.sub_key
-                        create_request.cluster_id = cluster_id
                         create_request.topic_name_list = input.topic_name_list
                         create_request.sec_base_id = sec_base_id
                         create_request.delivery_type = input.delivery_type
@@ -732,6 +957,7 @@ class _BaseModifyTopicList(AdminService):
                         create_request.push_type = input.push_type
                         create_request.rest_push_endpoint_id = input.rest_push_endpoint_id
                         create_request.push_service_name = input.push_service_name
+                        create_request.push_batch_size = input.push_batch_size
 
                         # .. invoke the Create service ..
                         _ = self.invoke('zato.pubsub.subscription.create', create_request)
@@ -753,7 +979,7 @@ class _BaseModifyTopicList(AdminService):
                 current_sub = None
 
                 for item in subscriptions:
-                    item = bunchify(item)
+                    item = cast_('any_', bunchify(item))
                     if item.sec_base_id == sec_base_id:
                         current_sub = item
                         break
@@ -768,7 +994,6 @@ class _BaseModifyTopicList(AdminService):
 
                     # Check if the topic exists
                     topic = session.query(PubSubTopic).\
-                        filter(PubSubTopic.cluster_id==cluster_id).\
                         filter(PubSubTopic.name==topic_name).\
                         first()
 
@@ -780,7 +1005,6 @@ class _BaseModifyTopicList(AdminService):
                         session,
                         sec_base.name,
                         sec_base_id,
-                        cluster_id,
                         topic_name
                     )
 
@@ -803,14 +1027,15 @@ class _BaseModifyTopicList(AdminService):
                 # Update existing subscription with the combined topics
                 request = Bunch()
                 request.sub_key = sub_key
-                request.cluster_id = cluster_id
                 request.topic_name_list = all_topic_names
                 request.sec_base_id = sec_base_id
                 request.delivery_type = current_sub.delivery_type
                 request.is_delivery_active = current_sub.is_delivery_active
+                request.is_pub_active = current_sub.is_pub_active
                 request.push_service_name = current_sub.push_service_name
                 request.push_type = current_sub.push_type
                 request.rest_push_endpoint_id = current_sub.rest_push_endpoint_id
+                request.push_batch_size = current_sub.push_batch_size
 
                 # Update the subscription
                 _ = self.invoke('zato.pubsub.subscription.edit', request)
@@ -830,7 +1055,7 @@ class Subscribe(_BaseModifyTopicList):
     """
     action = ModuleCtx.Action_Subsctibe
 
-    def _modify_topic_list(self, existing_topic_names:'strlist', new_topic_names:'strlist') -> 'strlist':
+    def _modify_topic_list(self, existing_topic_names:'anylist', new_topic_names:'anylist') -> 'anylist':
 
         # Start with existing topics
         all_topic_names = existing_topic_names[:]
@@ -862,7 +1087,7 @@ class Unsubscribe(_BaseModifyTopicList):
     """
     action = ModuleCtx.Action_Unsubsctibe
 
-    def _modify_topic_list(self, existing_topic_names:'strlist', new_topic_names:'strlist') -> 'strlist':
+    def _modify_topic_list(self, existing_topic_names:'anylist', new_topic_names:'anylist') -> 'anylist':
 
         # Extract topic names to remove (may be Bunch, dict, or string)
         names_to_remove = set()
@@ -892,143 +1117,6 @@ class Unsubscribe(_BaseModifyTopicList):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class HandleDelivery(Service):
-
-    def build_business_message(self, input:'strdict', sub_key:'str', delivery_count:'int') -> 'PubSubMessage':
-
-        msg = PubSubMessage()
-
-        msg.msg_id = input['msg_id']
-        msg.correl_id = input['correl_id']
-
-        msg.data = input['data']
-        msg.size = input['size']
-
-        msg.publisher = input['publisher']
-
-        msg.pub_time_iso = input['pub_time_iso']
-        msg.recv_time_iso = input['recv_time_iso']
-
-        msg.priority = input['priority']
-        msg.delivery_count = delivery_count
-
-        msg.expiration = input['expiration']
-        msg.expiration_time_iso = input['expiration_time_iso']
-
-        msg.sub_key = sub_key
-        msg.topic_name = input['topic_name']
-
-        # Calculate and set time deltas
-        current_time = utcnow()
-        set_time_since(input, input['pub_time_iso'], input['recv_time_iso'], current_time)
-        msg.time_since_pub = input['time_since_pub']
-        msg.time_since_recv = input['time_since_recv']
-
-        # These are optional
-        if ext_client_id := input.get('ext_client_id'):
-            msg.ext_client_id = ext_client_id
-
-        if in_reply_to := input.get('in_reply_to'):
-            msg.in_reply_to = in_reply_to
-
-        return msg
-
-# ################################################################################################################################
-
-    def build_rest_message(self, input:'strdict', outgoing_connection_config:'strdict') -> 'strdict':
-
-        # .. our message to produce ..
-        out_msg = {}
-
-        # .. now, go through everything we received ..
-        for input_key, input_value in input.items():
-
-            # .. special case the publisher because we don't want to reveal the username as is ..
-            if input_key == 'publisher':
-
-                # .. go through all the Basic Auth definitions ..
-                for sec_config in self.server.config_manager.config_store.basic_auth.values():
-
-                    # .. dive deeper ..
-                    sec_config = sec_config['config']
-
-                    # .. OK, we have our match ..
-                    if sec_config['username'] == input_value:
-                        publisher = sec_config['name']
-                        break
-
-                # .. no match, e.g. it was deleted before we could handle the message ..
-                else:
-                    publisher = 'notset'
-
-                # .. assign the publisher we found ..
-                out_msg['publisher'] = publisher
-
-            # .. assign all the other parameters ..
-            else:
-                out_msg[input_key] = input_value
-
-        # .. calculate and set time deltas ..
-        current_time = utcnow()
-        set_time_since(out_msg, input['pub_time_iso'], input['recv_time_iso'], current_time)
-
-        # .. and finally return the message to our caller.
-        return out_msg
-
-# ################################################################################################################################
-
-    def handle(self):
-
-        # Local aliases
-        input:'strdict' = self.request.raw_request
-
-        # Extract the metadata - and delete it from input because we don't want to deliver it
-        meta = input.pop('_zato_meta')
-
-        # Get the individual variables
-        sub_key = meta['sub_key']
-        delivery_count = meta['delivery_count']
-
-        # Get the detailed configuration of the subscriber ..
-        config = self.server.config_manager.get_pubsub_sub_config(sub_key)
-
-        push_type = config['push_type']
-
-        # .. we go here if we're to invoke a specific service
-        if push_type == _push_type.Service:
-
-            # .. the service we need to invoke ..
-            service_name = config['push_service_name']
-
-            # .. turn the incoming message into a business one ..
-            msg = self.build_business_message(input, sub_key, delivery_count)
-
-            # .. now, we can invoke our push service
-            _ = self.invoke(service_name, msg)
-
-        # .. and we go here if we're invoking a REST endpoint.
-        elif push_type == _push_type.REST:
-
-            # .. the REST connection we'll be invoking ..
-            conn_name = config['rest_push_endpoint_name']
-
-            # .. get the actual connection ..
-            conn = self.out.rest[conn_name].conn
-
-            # .. build the message to send ..
-            out_msg = self.build_rest_message(input, config)
-
-            # .. and OK, we can now invoke the connection
-            _ = conn.post(self.cid, out_msg)
-
-        # .. if we're here, it's an unrecognized push type and we cannot handle this message.
-        else:
-            msg = f'Unrecognized push_type: {repr(input.get("push_type"))} ({input.get("msg_id")} - {input.get("correl_id")})'
-            raise Exception(msg)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 _browse_cursor_start = '-'
 _browse_default_page_size = 50
 _browse_default_page_number = 1
@@ -1036,14 +1124,12 @@ _browse_default_page_number = 1
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _since_timestamp_to_cursor(stream_id:'str') -> 'str':
-    """ Increments the sequence part of a Redis stream ID by 1
+def _since_timestamp_to_cursor(sequence_id:'str') -> 'str':
+    """ Increments the last-seen publication sequence number by 1
     so that the cursor excludes the last-seen entry.
     """
-    parts = stream_id.split('-')
-    timestamp_part = parts[0]
-    next_sequence = int(parts[1]) + 1
-    out = f'{timestamp_part}-{next_sequence}'
+    next_sequence = int(sequence_id) + 1
+    out = str(next_sequence)
     return out
 
 # ################################################################################################################################
@@ -1052,7 +1138,7 @@ def _since_timestamp_to_cursor(stream_id:'str') -> 'str':
 class BrowseQueue(AdminService):
     """ Browses messages in a subscription's queue filtered by delivery state.
     Compatible with the dashboard kit pagination contract (accepts page/page_size, returns rows/total/page).
-    Uses Redis-side pagination - only the requested page is fetched from Redis.
+    Uses database-side pagination - only the requested page is fetched.
     """
 
     name  = 'zato.pubsub.subscription.browse-queue'
@@ -1076,12 +1162,12 @@ class BrowseQueue(AdminService):
             sub_key, state, page_number, page_size, since_timestamp, cursor)
 
         # .. get all topics this subscriber is subscribed to ..
-        topic_names = self.server.pubsub_redis.get_subscribed_topics(sub_key)
+        topic_names = self.server.pubsub_backend.get_subscribed_topics(sub_key)
 
-        # .. get the real total from O(1) Redis commands ..
+        # .. get the real total straight from the backend ..
         total = 0
         for topic_name in topic_names:
-            count = self.server.pubsub_redis.get_total_count(sub_key, topic_name, state)
+            count = self.server.pubsub_backend.get_total_count(sub_key, topic_name, state)
             logger.info('BrowseQueue total_count -> topic:%s, state:%s, count:%s', topic_name, state, count)
             total += count
 
@@ -1091,7 +1177,7 @@ class BrowseQueue(AdminService):
             new_rows:'anylist' = []
 
             for topic_name in topic_names:
-                messages, next_cursor = self.server.pubsub_redis.browse_messages(
+                messages, next_cursor = self.server.pubsub_backend.browse_messages(
                     topic_name, sub_key=sub_key, state=state,
                     cursor=cursor, page_size=page_size, needs_data=False)
                 logger.info('BrowseQueue since_timestamp browse -> topic:%s, cursor:%s, got:%d, next_cursor:%s',
@@ -1102,7 +1188,7 @@ class BrowseQueue(AdminService):
 
             if new_rows:
                 logger.info('BrowseQueue since_timestamp result -> rows:%d, first_id:%s, last_id:%s',
-                    len(new_rows), new_rows[0]['redis_stream_id'], new_rows[-1]['redis_stream_id'])
+                    len(new_rows), new_rows[0]['sequence_id'], new_rows[-1]['sequence_id'])
 
             out = {
                 'rows': new_rows,
@@ -1117,7 +1203,7 @@ class BrowseQueue(AdminService):
             page_rows:'anylist' = []
 
             for topic_name in topic_names:
-                messages, next_cursor = self.server.pubsub_redis.browse_messages(
+                messages, next_cursor = self.server.pubsub_backend.browse_messages(
                     topic_name, sub_key=sub_key, state=state,
                     cursor=cursor, page_size=page_size, needs_data=False,
                     reverse=True)
@@ -1125,8 +1211,8 @@ class BrowseQueue(AdminService):
                     topic_name, cursor, len(messages), next_cursor)
                 if messages:
                     logger.info('BrowseQueue reverse browse first/last -> first_id:%s, first_pub:%s, last_id:%s, last_pub:%s',
-                        messages[0]['redis_stream_id'], messages[0]['pub_time_iso'],
-                        messages[-1]['redis_stream_id'], messages[-1]['pub_time_iso'])
+                        messages[0]['sequence_id'], messages[0]['pub_time_iso'],
+                        messages[-1]['sequence_id'], messages[-1]['pub_time_iso'])
                 page_rows.extend(messages)
 
             page_rows.sort(key=itemgetter('pub_time_iso'), reverse=True)
@@ -1150,149 +1236,66 @@ class BrowseQueue(AdminService):
 # ################################################################################################################################
 
 class GetMessageDetail(AdminService):
-    """ Returns the full detail of a single message for the edit form.
+    """ Returns the full detail of a single message for the edit form, payload included.
     """
 
     name  = 'zato.pubsub.subscription.get-message-detail'
-    input = 'msg_id', 'topic_name', 'redis_stream_id'
+    input = 'msg_id', 'topic_name'
 
     def handle(self) -> 'None':
 
-        # Our response to produce
-        out:'anydict' = {}
-
         # Extract request parameters ..
-        msg_id          = self.request.input.msg_id
-        topic_name      = self.request.input.topic_name
-        redis_stream_id = self.request.input.redis_stream_id
+        msg_id     = self.request.input.msg_id
+        topic_name = self.request.input.topic_name
 
-        # .. check if the full payload still exists on disk ..
-        data_reference = self.server.pubsub_redis.disk_store.make_ref(msg_id, topic_name)
-        has_data = self.server.pubsub_redis.disk_store.exists(data_reference)
+        # .. read the message straight from the pub/sub backend ..
+        details = self.server.pubsub_backend.get_message_details(topic_name, msg_id)
 
-        if has_data:
-            load_result = self.server.pubsub_redis.disk_store.load(data_reference)
-        else:
-            logger.warning('GetMessageDetail -> payload not on disk, msg_id:%s, topic:%s, ref:%s, path:%s',
-                msg_id, topic_name, data_reference, self.server.pubsub_redis.disk_store._ref_to_path(data_reference))
-
-        # .. fetch the stream entry metadata ..
-        stream_key = self.server.pubsub_redis.get_stream_key(topic_name)
-        raw_entries = self.server.pubsub_redis.redis.xrange(stream_key, min=redis_stream_id, max=redis_stream_id)
-
-        if not raw_entries:
-            out = {'error': f'Stream entry not found: {redis_stream_id}'}
-
-            self.response.payload = out
+        if details is None:
+            self.response.payload = {'error': f'Message not found: {msg_id}'}
             return
 
-        # .. build the response with metadata from the stream entry ..
-        first_entry = raw_entries[0]
-        entry_data = first_entry[1]
-
-        out = {
-            'msg_id': msg_id,
-            'topic_name': topic_name,
-            'redis_stream_id': redis_stream_id,
-            'has_data': has_data,
-            'data': load_result.data if has_data else '',
-            'data_class': load_result.data_class if has_data else '',
-            'priority': int(entry_data['priority']),
-            'expiration': int(entry_data['expiration']),
-            'pub_time_iso': entry_data['pub_time_iso'],
-            'recv_time_iso': entry_data['recv_time_iso'],
-            'expiration_time_iso': entry_data['expiration_time_iso'],
-            'data_size': int(entry_data['data_size']),
-        }
-
-        # .. include optional metadata fields ..
-        if correl_id := entry_data.get('correl_id'):
-            out['correl_id'] = correl_id
-
-        if in_reply_to := entry_data.get('in_reply_to'):
-            out['in_reply_to'] = in_reply_to
-
-        if ext_client_id := entry_data.get('ext_client_id'):
-            out['ext_client_id'] = ext_client_id
-
-        if publisher := entry_data.get('publisher'):
-            out['publisher'] = publisher
+        # .. a NULL payload means the message was fully delivered and only its trace remains ..
+        details['has_data'] = bool(details['data'])
 
         # .. and return the response.
-        self.response.payload = out
+        self.response.payload = details
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class GetMessageMetadata(AdminService):
-    """ Returns only the Redis stream metadata for a single message (no disk read).
+    """ Returns only a message's metadata, without its payload.
     """
 
     name  = 'zato.pubsub.subscription.get-message-metadata'
-    input = 'msg_id', 'topic_name', 'redis_stream_id'
+    input = 'msg_id', 'topic_name'
 
     def handle(self) -> 'None':
 
-        # Our response to produce
-        out:'anydict' = {}
-
         # Extract request parameters ..
-        msg_id          = self.request.input.msg_id
-        topic_name      = self.request.input.topic_name
-        redis_stream_id = self.request.input.redis_stream_id
+        msg_id     = self.request.input.msg_id
+        topic_name = self.request.input.topic_name
 
-        # .. fetch the stream entry metadata ..
-        stream_key = self.server.pubsub_redis.get_stream_key(topic_name)
-        raw_entries = self.server.pubsub_redis.redis.xrange(stream_key, min=redis_stream_id, max=redis_stream_id)
+        # .. read the message straight from the pub/sub backend ..
+        details = self.server.pubsub_backend.get_message_details(topic_name, msg_id)
 
-        if not raw_entries:
-            out = {'error': f'Stream entry not found: {redis_stream_id}'}
-
-            self.response.payload = out
+        if details is None:
+            self.response.payload = {'error': f'Message not found: {msg_id}'}
             return
 
-        # .. build the response with metadata from the stream entry ..
-        first_entry = raw_entries[0]
-        entry_data = first_entry[1]
-
-        out = {
-            'msg_id': msg_id,
-            'topic_name': topic_name,
-            'redis_stream_id': redis_stream_id,
-            'priority': int(entry_data['priority']),
-            'expiration': int(entry_data['expiration']),
-            'pub_time_iso': entry_data['pub_time_iso'],
-            'recv_time_iso': entry_data['recv_time_iso'],
-            'expiration_time_iso': entry_data['expiration_time_iso'],
-            'data_size': int(entry_data['data_size']),
-        }
-
-        # .. include optional metadata fields ..
-        if correl_id := entry_data.get('correl_id'):
-            out['correl_id'] = correl_id
-
-        if in_reply_to := entry_data.get('in_reply_to'):
-            out['in_reply_to'] = in_reply_to
-
-        if ext_client_id := entry_data.get('ext_client_id'):
-            out['ext_client_id'] = ext_client_id
-
-        if publisher := entry_data.get('publisher'):
-            out['publisher'] = publisher
+        # .. drop the payload since only the metadata was asked for ..
+        del details['data']
+        del details['data_class']
 
         # .. and return the response.
-        self.response.payload = out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-_default_data_class = ''
+        self.response.payload = details
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class UpdateMessage(AdminService):
-    """ Updates a message's payload on disk.
+    """ Updates a message's payload in the pub/sub database.
     """
 
     name  = 'zato.pubsub.subscription.update-message'
@@ -1305,8 +1308,12 @@ class UpdateMessage(AdminService):
         topic_name = self.request.input.topic_name
         data       = self.request.input.data
 
-        # .. overwrite the payload file on disk ..
-        _ = self.server.pubsub_redis.disk_store.store(msg_id, topic_name, data, _default_data_class)
+        # .. replace the payload in the pub/sub database ..
+        was_updated = self.server.pubsub_backend.update_message(topic_name, msg_id, data)
+
+        if not was_updated:
+            self.response.payload = {'error': f'Message not found: {msg_id}'}
+            return
 
         # .. and return success.
         out = {
@@ -1331,8 +1338,8 @@ class ClearQueue(AdminService):
         # Extract the sub_key ..
         sub_key = self.request.input.sub_key
 
-        # .. delegate to the Redis backend ..
-        result = self.server.pubsub_redis.clear_queue(sub_key)
+        # .. delegate to the pub/sub backend ..
+        result = self.server.pubsub_backend.clear_queue(sub_key)
 
         # .. and return the result.
         self.response.payload = result
@@ -1345,38 +1352,18 @@ class DeleteMessage(AdminService):
     """
 
     name  = 'zato.pubsub.subscription.delete-message'
-    input = 'msg_id', 'topic_name', 'sub_key', 'redis_stream_id'
+    input = 'msg_id', 'topic_name', 'sub_key'
 
     def handle(self) -> 'None':
 
         # Extract request parameters ..
-        msg_id          = self.request.input.msg_id
-        topic_name      = self.request.input.topic_name
-        sub_key         = self.request.input.sub_key
-        redis_stream_id = self.request.input.redis_stream_id
+        msg_id     = self.request.input.msg_id
+        topic_name = self.request.input.topic_name
+        sub_key    = self.request.input.sub_key
 
-        # .. resolve stream key and fetch the entry to get data_ref ..
-        stream_key = self.server.pubsub_redis.get_stream_key(topic_name)
-        raw_entries = self.server.pubsub_redis.redis.xrange(stream_key, min=redis_stream_id, max=redis_stream_id)
-
-        if not raw_entries:
-            self.response.payload = {'error': f'Message not found: {redis_stream_id}'}
-            return
-
-        # .. extract data_ref from the entry ..
-        entry_data = raw_entries[0][1]
-        data_ref = entry_data['data_ref']
-
-        # .. ack the message (cleans up pending sets and disk if last subscriber) ..
-        self.server.pubsub_redis.ack_message(stream_key, sub_key, redis_stream_id, data_ref)
-
-        # .. check if no other subscriber needs this entry ..
-        pending_key = self.server.pubsub_redis._get_pending_key(data_ref)
-        remaining = self.server.pubsub_redis.redis.scard(pending_key)
-
-        # .. if no one else needs it, remove the entry from the queue entirely ..
-        if remaining == 0:
-            _ = self.server.pubsub_redis.redis.xdel(stream_key, redis_stream_id)
+        # .. remove the message from this subscriber's queue - the backend removes
+        # .. the row entirely when no other subscriber needs it anymore ..
+        _ = self.server.pubsub_backend.delete_message(sub_key, topic_name, msg_id)
 
         # .. and return success.
         self.response.payload = {'msg_id': msg_id, 'status': 'ok'}

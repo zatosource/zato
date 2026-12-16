@@ -13,7 +13,7 @@ from contextlib import closing
 # Zato
 from zato.cli import ManageCommand
 from zato.common.const import SECRETS
-from zato.common.util.api import get_odb_session_from_server_dir
+from zato.common.util.api import get_odb_session
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -57,16 +57,15 @@ class SetIDEPassword(ManageCommand):
         encrypted = self._encrypt(ServerCryptoManager, self.args, password, False)
         encrypted = SECRETS.PREFIX + encrypted.decode('utf8')
 
-        session = None
         security_id = None
 
         # Obtain an SQL session to the configuration database ..
-        with closing(get_odb_session_from_server_dir(args.path)) as session:
+        with closing(get_odb_session()) as session:
 
             # .. get our IDE invoker's security definition ..
-            security = session.query(HTTPBasicAuth).\
+            security: 'HTTPBasicAuth' = session.query(HTTPBasicAuth).\
                 filter(HTTPBasicAuth.username == IDEDeploy.Username).\
-                one() # type: HTTPBasicAuth
+                one()
 
             # .. extract the ID needed to change the password ..
             security_id = security.id

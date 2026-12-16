@@ -6,31 +6,20 @@ Copyright (C) 2023, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# stdlib
-from copy import deepcopy
-
 # Zato
-from zato.cli import common_odb_opts, ZatoCommand
+from zato.cli import ZatoCommand
 from zato.common.const import ServiceConst
 from zato.common.util.open_ import open_r, open_w
 
 config_template = """{{
   "host": "{host}",
   "port": {port},
-  "db_type": "{db_type}",
   "log_config": "./config/repo/{log_config}",
     "zato_secret_key": "{zato_secret_key}",
   "well_known_data": "{well_known_data}",
 
   "DEBUG": 0,
   "ALLOWED_HOSTS": ["*"],
-
-  "DATABASE_NAME": "{DATABASE_NAME}",
-  "DATABASE_USER": "{DATABASE_USER}",
-  "DATABASE_PASSWORD": "{DATABASE_PASSWORD}",
-  "DATABASE_HOST": "{DATABASE_HOST}",
-  "DATABASE_PORT": "{DATABASE_PORT}",
-  "DATABASE_OPTIONS": {{"timeout": 30}},
 
   "TIME_ZONE": "America/New_York",
   "LANGUAGE_CODE": "en-us",
@@ -58,13 +47,13 @@ class Create(ZatoCommand):
     """
     needs_empty_dir = True
 
-    opts = deepcopy(common_odb_opts)
-
-    opts.append({'name':'--pub-key-path', 'help':'Path to the web admin\'s public key in PEM'})
-    opts.append({'name':'--priv_key-path', 'help':'Path to the web admin\'s private key in PEM'})
-    opts.append({'name':'--cert-path', 'help':'Path to the web admin\'s certificate in PEM'})
-    opts.append({'name':'--ca-certs-path', 'help':'Path to a bundle of CA certificates to be trusted'})
-    opts.append({'name':'--admin-invoke-password', 'help':'Password for web-admin to connect to servers with'})
+    opts = [
+        {'name':'--pub-key-path', 'help':'Path to the web admin\'s public key in PEM'},
+        {'name':'--priv_key-path', 'help':'Path to the web admin\'s private key in PEM'},
+        {'name':'--cert-path', 'help':'Path to the web admin\'s certificate in PEM'},
+        {'name':'--ca-certs-path', 'help':'Path to a bundle of CA certificates to be trusted'},
+        {'name':'--admin-invoke-password', 'help':'Password for web-admin to connect to servers with'},
+    ]
 
     def __init__(self, args):
 
@@ -81,12 +70,9 @@ class Create(ZatoCommand):
 
     def execute(self, args, show_output=True, admin_password=None, needs_admin_created_flag=False):
 
-        # We need it here to make Django accept PyMySQL as if it was MySQLdb.
-        import pymysql
-        pymysql.install_as_MySQLdb()
-
         # stdlib
-        import os, json
+        import os
+        import json
         from random import getrandbits
         from uuid import uuid4
 
@@ -143,34 +129,19 @@ class Create(ZatoCommand):
         if isinstance(admin_invoke_password, unicode):
             admin_invoke_password = admin_invoke_password.encode('utf8')
 
-        odb_password = args.odb_password or ''
-        odb_password = odb_password.encode('utf8')
-
         config = {
             'host': web_admin_host,
             'port': web_admin_port,
-            'db_type': args.odb_type,
             'log_config': 'logging.conf',
             'zato_secret_key':zato_secret_key,
             'well_known_data': cm.encrypt(well_known_data.encode('utf8')),
-            'DATABASE_NAME': args.odb_db_name or args.sqlite_path,
-            'DATABASE_USER': args.odb_user or '',
-            'DATABASE_PASSWORD': cm.encrypt(odb_password),
-            'DATABASE_HOST': args.odb_host or '',
-            'DATABASE_PORT': args.odb_port or '',
             'SITE_ID': django_site_id,
             'SECRET_KEY': cm.encrypt(django_secret_key),
             'ADMIN_INVOKE_NAME':ServiceConst.API_Admin_Invoke_Username,
             'ADMIN_INVOKE_PASSWORD':cm.encrypt(admin_invoke_password),
         }
-        import platform
-        system = platform.system()
-        is_windows = 'windows' in system.lower()
 
-        if is_windows:
-            config['DATABASE_NAME'] = config['DATABASE_NAME'].replace('\\', '\\\\')
-
-        for name in 'zato_secret_key', 'well_known_data', 'DATABASE_PASSWORD', 'SECRET_KEY', 'ADMIN_INVOKE_PASSWORD':
+        for name in 'zato_secret_key', 'well_known_data', 'SECRET_KEY', 'ADMIN_INVOKE_PASSWORD':
             config[name] = config[name].decode('utf8')
 
         logging_conf_contents = get_logging_conf_contents()
@@ -212,7 +183,7 @@ class Create(ZatoCommand):
             user.save()
 
         except (CommandError, IntegrityError):
-            # This will happen if user 'admin' already exists, e.g. if this is not the first cluster in this database
+            # This will happen if user 'admin' already exists
             admin_created = False
             connection._rollback()
 

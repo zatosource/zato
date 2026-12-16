@@ -1,0 +1,70 @@
+/* ---------------------------------------------------------- */
+/* Shared - theme tokens                                      */
+/*                                                            */
+/* Everything is scoped under .rule-engine-ui, the one root   */
+/* class of the shared UI, which a host page puts on the      */
+/* container of the component it embeds, so nothing else on   */
+/* the page of the host is affected.                          */
+/* ---------------------------------------------------------- */
+
+.rule-engine-ui,
+.rule-engine-ui * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+.rule-engine-ui {
+    --font: "IBM Plex Sans", sans-serif;
+    --mono: "IBM Plex Mono", monospace;
+
+    /* Radius scale, tight on purpose - 1 for inline marks, 2 for controls, 3 for containers */
+    --radius-1: 2px;
+    --radius-2: 3px;
+    --radius-3: 4px;
+
+    /* The edge a control takes when it has the focus, and the edge of a button that acts
+       within a panel - the accent of the acting buttons stirred into the resting border */
+    --focus-edge: color-mix(in srgb, var(--action-edge) 45%, var(--border));
+
+    /* How far into a field its text begins, and how far past that the hint of the field stands,
+       the caret being at the text's own start */
+    --field-indent: 9px;
+    --hint-gap: 4px;
+}
+.rule-engine-ui {
+    font-family: var(--font);
+    color: var(--text);
+}
+
+/* The app shell layout - only when the root class sits on the page's own body */
+body.rule-engine-ui {
+    background: var(--background);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+.rule-engine-ui svg {
+    vertical-align: -2px;
+}
+
+.rule-engine-ui,
+.rule-engine-ui * {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.rule-engine-ui ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+.rule-engine-ui ::-webkit-scrollbar-track {
+    background: transparent;
+}
+.rule-engine-ui ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--radius-3);
+}
+.rule-engine-ui ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+.rule-engine-ui ::-webkit-scrollbar-corner {
+    background: transparent;
+}

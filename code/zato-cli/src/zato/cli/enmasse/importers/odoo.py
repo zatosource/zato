@@ -12,6 +12,7 @@ from uuid import uuid4
 
 # Zato
 from zato.cli.enmasse.util import preprocess_item
+from zato.cli.enmasse.util.secrets import encrypt_secret, ensure_encrypted, is_usable_secret, redact_secrets
 from zato.common.odb.model import OutgoingOdoo, to_json
 from zato.common.odb.query import out_odoo_list
 from zato.common.util.sql import set_instance_opaque_attrs
@@ -53,11 +54,11 @@ class OdooImporter:
 
 # ################################################################################################################################
 
-    def get_odoo_defs_from_db(self, session:'SASession', cluster_id:'int') -> 'anydict':
+    def get_odoo_defs_from_db(self, session:'SASession') -> 'anydict':
         out = {}
 
-        logger.info('Retrieving odoo connection definitions from database for cluster_id=%s', cluster_id)
-        odoo_connections = out_odoo_list(session, cluster_id)
+        logger.info('Retrieving odoo connection definitions from database')
+        odoo_connections = out_odoo_list(session)
 
         self._process_odoo_defs(odoo_connections, out)
         logger.info('Total odoo connection definitions from DB: %d', len(out))
@@ -83,12 +84,12 @@ class OdooImporter:
             if name in db_defs:
                 update_def = yaml_def.copy()
                 update_def['id'] = db_defs[name]['id']
-                logger.info('Adding to update: %s', update_def)
+                logger.info('Adding to update: %s', redact_secrets(update_def))
                 to_update.append(update_def)
 
             # Create new definition
             else:
-                logger.info('Adding to create: %s', yaml_def)
+                logger.info('Adding to create: %s', redact_secrets(yaml_def))
                 to_create.append(yaml_def)
 
         return to_create, to_update
@@ -97,11 +98,8 @@ class OdooImporter:
 
     def create_odoo_definition(self, odoo_def:'anydict', session:'SASession') -> 'any_':
 
-        # Get the cluster instance from the importer
-        cluster = self.importer.get_cluster(session)
-
         # Create a new odoo connection instance
-        odoo_conn = OutgoingOdoo(cluster)
+        odoo_conn = OutgoingOdoo()
 
         # Set default values
         defaults = {
@@ -125,11 +123,13 @@ class OdooImporter:
                 logger.error('Missing required field %s for odoo connection %s', field, odoo_def.get('name', 'unknown'))
                 raise ValueError(f'Missing required field {field} for odoo connection')
 
-        # Set password if provided, otherwise generate one
-        if 'password' in odoo_def:
-            odoo_conn.password = odoo_def['password']
-        else:
-            odoo_conn.password = uuid4().hex
+        # A definition gets a generated password if it gives none, or names an environment variable that is not set,
+        # and whichever it is, it is stored encrypted
+        password = odoo_def.get('password')
+        if not is_usable_secret(password):
+            password = uuid4().hex
+
+        odoo_conn.password = encrypt_secret(session, password)
 
         # Set any opaque attributes from the configuration
         set_instance_opaque_attrs(odoo_conn, odoo_def)
@@ -155,14 +155,18 @@ class OdooImporter:
         for key, value in odoo_def.items():
 
             # Skip special fields that shouldn't be directly updated
-            if key not in ['id', 'type']:
-
-                # Special handling for password - only update if provided
-                if key == 'password' and not value:
-                    continue
+            if key not in ['id', 'type', 'password']:
 
                 # Set the attribute on the odoo connection object
                 setattr(odoo_conn, key, value)
+
+        # A password is updated only if a usable one was given, otherwise the stored one is kept
+        # and encrypted in place if it is still in clear text.
+        password = odoo_def.get('password')
+        if is_usable_secret(password):
+            odoo_conn.password = encrypt_secret(session, password)
+        else:
+            odoo_conn.password = ensure_encrypted(session, odoo_conn.password)
 
         # Set any opaque attributes
         set_instance_opaque_attrs(odoo_conn, odoo_def)
@@ -175,7 +179,7 @@ class OdooImporter:
     def sync_odoo_definitions(self, odoo_list:'anylist', session:'SASession') -> 'listtuple':
         logger.info('Processing %d odoo connection definitions from YAML', len(odoo_list))
 
-        db_defs = self.get_odoo_defs_from_db(session, self.importer.cluster_id)
+        db_defs = self.get_odoo_defs_from_db(session)
         to_create, to_update = self.compare_odoo_defs(odoo_list, db_defs)
 
         out_created = []
@@ -211,9 +215,7 @@ class OdooImporter:
             session.commit()
             logger.info('Successfully committed all changes')
 
-        except Exception as e:
-            logger.error('Error syncing odoo connection definitions: %s', e)
-            logger.exception('Full exception details:')
+        except Exception:
             session.rollback()
             raise
 

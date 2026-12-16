@@ -8,11 +8,17 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 import yaml
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -21,7 +27,6 @@ from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.cli.enmasse.importers.outgoing_rest import OutgoingRESTImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -45,7 +50,8 @@ class TestEnmasseOutgoingRESTExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -72,9 +78,6 @@ class TestEnmasseOutgoingRESTExporter(TestCase):
 
         if not self.yaml_config:
             self.yaml_config = self.importer.from_path(self.temp_file.name)
-
-        # Ensure importer has cluster context
-        _ = self.importer.get_cluster(self.session)
 
         # Import security definitions first, as outgoing connections may depend on them
         security_defs_from_yaml = self.yaml_config.get('security', [])
@@ -110,7 +113,7 @@ class TestEnmasseOutgoingRESTExporter(TestCase):
             self.assertTrue(len(created) + len(updated) > 0, 'No outgoing REST connections were created or updated from YAML.')
 
             # Test that the imported outgoing REST connections can be exported correctly
-            all_exported_connections = self.outgoing_rest_exporter.export(self.session, self.importer.cluster_id)
+            all_exported_connections = self.outgoing_rest_exporter.export(self.session)
 
             # Filter exported connections to only include those with names starting with "enmasse"
             exported_connections = [conn for conn in all_exported_connections if conn['name'].startswith('enmasse')]
@@ -144,9 +147,13 @@ class TestEnmasseOutgoingRESTExporter(TestCase):
                     conn_required['security'] = conn_def['security']
 
                 # Add optional fields if present in the template
-                for field in ['data_format', 'is_active', 'timeout', 'method', 'content_type', 'content_encoding', 'pool_size', 'ping_method', 'tls_verify']:
+                for field in ['data_format', 'is_active', 'timeout', 'method', 'content_type', 'pool_size', 'ping_method', 'tls_verify']:
                     if field in conn_def and conn_def[field] is not None:
                         conn_required[field] = conn_def[field]
+
+                # The audit log flag is exported only when it is off
+                if conn_def.get('is_audit_log_active') is False:
+                    conn_required['is_audit_log_active'] = False
 
                 # Add this connection's requirements to our dictionary
                 required_conn_fields[conn_name] = conn_required
@@ -177,11 +184,51 @@ class TestEnmasseOutgoingRESTExporter(TestCase):
 
 # ################################################################################################################################
 
+    def test_outgoing_rest_retry_export(self) -> 'None':
+        """ Tests that the retry config fields are exported only when they differ from the shared defaults.
+        """
+        self._setup_test_environment()
+
+        retry_def = {
+            'name': 'enmasse.outgoing.rest.retry.export.1',
+            'host': 'https://example.com',
+            'url_path': '/retry-export',
+            'max_retries': 5,
+            'retry_sleep_time': 2, # Equal to the shared default, so it must not be exported
+            'retry_backoff_threshold': 120,
+            'retry_backoff_multiplier': 4,
+        }
+
+        # Create the connection and store it in the database
+        _ = self.outgoing_rest_importer.create_outgoing_rest(retry_def, self.session)
+        _ = self.session.commit()
+
+        # Export everything and find the connection just created
+        all_exported_connections = self.outgoing_rest_exporter.export(self.session)
+
+        exported = cast_('stranydict', None)
+        for conn in all_exported_connections:
+            if conn['name'] == 'enmasse.outgoing.rest.retry.export.1':
+                exported = conn
+                break
+
+        self.assertIsNotNone(exported, 'The retry test connection was not exported')
+
+        # The values that differ from the shared defaults are exported ..
+        self.assertEqual(exported['max_retries'], 5)
+        self.assertEqual(exported['retry_backoff_threshold'], 120)
+        self.assertEqual(exported['retry_backoff_multiplier'], 4)
+
+        # .. while the sleep time equals the shared default so it is not.
+        self.assertNotIn('retry_sleep_time', exported)
+
+# ################################################################################################################################
+
     def tearDown(self) -> 'None':
         if self.session:
             _ = self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 # ################################################################################################################################

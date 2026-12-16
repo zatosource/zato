@@ -13,12 +13,18 @@ from unittest.mock import MagicMock
 # Zato
 from zato.common.json_internal import dumps
 from zato.common.rate_limiting.common import Window_Unit_Second
-from zato.server.service.internal.http_soap import RateLimitingGet
+from zato.server.service.internal.http_soap.rate_limiting import RateLimitingGet
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _make_service(channel_id, existing_opaque=None):
+if 0:
+    from zato.common.typing_ import any_
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _make_service(channel_id:'any_', existing_opaque:'any_' = None):
     """ Builds a bare object with just enough state for handle() to work.
     """
     service = object.__new__(RateLimitingGet)
@@ -128,4 +134,4 @@ class RateLimitingGetTestCase(unittest.TestCase):
 # ################################################################################################################################
 
 if __name__ == '__main__':
-    unittest.main()
+    _ = unittest.main()

@@ -1,0 +1,236 @@
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the run summary                               */
+/* ------------------------------------------------------------ */
+
+/* The facts of a run stand in the same rows as the facts of any event, running out to the
+   frame's edges, and the ledger under them keeps to the rows' own inset */
+
+.dashboard-run-summary {
+    padding: 0 0 10px;
+}
+
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the run summary filter chips                  */
+/* ------------------------------------------------------------ */
+
+.dashboard-run-filters {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* A chip is pressed, so it says so with the cursor alone - it never moves under the pointer */
+
+.dashboard-run-filter-chip {
+    cursor: pointer;
+}
+
+/* The tones are inks for a light panel - on the dark one each chip reads in the lighter reading
+   of its hue over a faint fill of the same hue, the way the dark role tags do */
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-tag-neutral {
+    color: var(--dashboard-badge-dark-text);
+    background: var(--dashboard-badge-dark-fill);
+}
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-tag-muted {
+    color: var(--dashboard-tone-dim);
+    background: var(--dashboard-badge-dark-fill);
+}
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-tag-good {
+    color: #74cf92;
+    background: rgba(116, 207, 146, 0.18);
+}
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-tag-bad {
+    color: var(--dashboard-error-ink-dark);
+    background: rgba(255, 138, 128, 0.18);
+}
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-tag-running {
+    color: var(--dashboard-tone-accent-dark);
+    background: var(--dashboard-tone-accent-dark-fill);
+}
+
+/* The chip narrowing the ledger down reads in amber on a lighter fill in every tone */
+
+.dashboard-run-summary-light .dashboard-run-filter-chip.dashboard-run-filter-chip-active {
+    color: #a1670f;
+    background: rgba(161, 103, 15, 0.12);
+}
+
+.dashboard-run-summary-dark .dashboard-run-filter-chip.dashboard-run-filter-chip-active {
+    color: #e8c46f;
+    background: var(--dashboard-badge-dark-fill-hover);
+}
+
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the run summary ledger                        */
+/* ------------------------------------------------------------ */
+
+.dashboard-run-ledger-host {
+    min-height: 20px;
+    padding: 8px 10px 0;
+}
+
+.dashboard-run-ledger {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.dashboard-run-ledger th {
+    padding: 4px 10px 6px 0;
+    font-size: var(--dashboard-font-small);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dashboard-run-ledger td {
+    padding: 5px 10px 5px 0;
+    font-size: var(--dashboard-font-body);
+    vertical-align: middle;
+}
+
+.dashboard-run-ledger th:last-child,
+.dashboard-run-ledger td:last-child {
+    padding-right: 0;
+}
+
+.dashboard-run-summary-light .dashboard-run-ledger th {
+    color: var(--dashboard-muted);
+    border-bottom: 1px solid var(--dashboard-line);
+}
+
+.dashboard-run-summary-light .dashboard-run-ledger td {
+    color: var(--dashboard-line-strong);
+    border-bottom: 1px solid var(--dashboard-line);
+}
+
+.dashboard-run-summary-light .dashboard-run-ledger-row:hover td {
+    background: var(--dashboard-fact-tint);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger th {
+    color: var(--dashboard-fact-label-dark);
+    border-bottom: 1px solid var(--dashboard-fact-line-dark);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger td {
+    color: var(--dashboard-panel-text);
+    border-bottom: 1px solid var(--dashboard-fact-line-dark);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-row:hover td {
+    background: var(--dashboard-fact-tint-dark);
+}
+
+.dashboard-run-ledger-name {
+    font-family: var(--dashboard-mono);
+    overflow-wrap: break-word;
+}
+
+/* The counted columns - the place, the size and the duration - are centred, header and cells alike */
+
+.dashboard-run-ledger-number,
+.dashboard-run-ledger-size,
+.dashboard-run-ledger-duration {
+    font-family: var(--dashboard-mono);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.dashboard-run-ledger-number {
+    color: var(--dashboard-muted);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-number {
+    color: var(--dashboard-tone-dim);
+}
+
+.dashboard-run-ledger-modified {
+    font-family: var(--dashboard-mono);
+    white-space: nowrap;
+}
+
+.dashboard-run-ledger-reason {
+    color: var(--dashboard-muted);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-reason {
+    color: var(--dashboard-tone-dim);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-link {
+    color: var(--dashboard-tone-accent-dark);
+}
+
+.dashboard-run-ledger-loading,
+.dashboard-run-ledger-overflow {
+    padding: 6px 0;
+    font-size: var(--dashboard-font-body);
+    color: var(--dashboard-muted);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-loading,
+.dashboard-run-summary-dark .dashboard-run-ledger-overflow {
+    color: var(--dashboard-tone-dim);
+}
+
+/* The empty line is a cell of the table, so it outranks the cell rules above it */
+
+.dashboard-run-summary-light .dashboard-run-ledger td.dashboard-run-ledger-empty {
+    color: var(--dashboard-muted);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger td.dashboard-run-ledger-empty {
+    color: var(--dashboard-tone-dim);
+}
+
+.dashboard-run-ledger-fold {
+    padding: 6px 0 0;
+}
+
+.dashboard-run-ledger-fold-toggle {
+    margin-left: 0;
+}
+
+.dashboard-run-summary-light .dashboard-run-ledger-fold-toggle {
+    color: var(--dashboard-line-strong);
+    background: var(--dashboard-frame-fill);
+}
+
+.dashboard-run-summary-dark .dashboard-run-ledger-fold-toggle {
+    color: var(--dashboard-badge-dark-text);
+    background: var(--dashboard-badge-dark-fill);
+}
+
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the run summary traceback                     */
+/* ------------------------------------------------------------ */
+
+/* The traceback stands under the facts, flush with the table's edges, a little air between the two */
+
+.dashboard-run-traceback {
+    max-height: 240px;
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border-radius: 4px;
+    overflow: auto;
+    font-family: var(--dashboard-mono);
+    font-size: var(--dashboard-font-caption);
+    line-height: 1.45;
+    color: var(--dashboard-line-strong);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--dashboard-frame-fill-soft);
+}
+
+.dashboard-run-summary-dark .dashboard-run-traceback {
+    color: var(--dashboard-panel-text);
+    background: var(--dashboard-frame-dark-fill-strong);
+}

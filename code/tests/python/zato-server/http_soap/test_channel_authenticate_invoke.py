@@ -23,8 +23,10 @@ from zato.common.exception import (
     NotFound, ServiceMissingException, TooManyRequests, Unauthorized,
 )
 from zato.server.connection.http_soap.channel import (
-    RequestDispatcher, RequestHandler, _RequestMeta, status_response
+    logger as channel_logger, RequestDispatcher, RequestHandler, _RequestMeta, status_response
 )
+from zato.common.typing_ import cast_
+from zato.common.test.expected_records import expected_records
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,8 +46,8 @@ def _make_meta(
     http_method:'str'='GET',
     http_accept:'str'='accept_any_internal',
     path_info:'str'='/test/path',
-    wsgi_raw_uri:'str'='/test/path',
-    wsgi_remote_port:'str'='12345',
+    raw_uri:'str'='/test/path',
+    remote_port:'str'='12345',
 ) -> '_RequestMeta':
     """ Builds a _RequestMeta with sane defaults.
     """
@@ -53,8 +55,8 @@ def _make_meta(
         http_method=http_method,
         http_accept=http_accept,
         path_info=path_info,
-        wsgi_raw_uri=wsgi_raw_uri,
-        wsgi_remote_port=wsgi_remote_port,
+        raw_uri=raw_uri,
+        remote_port=remote_port,
     )
     return out
 
@@ -72,7 +74,6 @@ def _make_channel_item(overrides:'anydict | None'=None) -> 'anydict':
         'match_target': '/test/path::GET::*::*',
         'data_format': DATA_FORMAT.JSON,
         'transport': 'plain_http',
-        'content_encoding': '',
         'merge_url_params_req': True,
         'url_params_pri': 'qs-over-path',
         'params_pri': 'qs-over-path',
@@ -93,7 +94,7 @@ def _make_sec(sec_def:'any_'=ZATO_NONE) -> 'MagicMock':
 
 # ################################################################################################################################
 
-def _make_wsgi_environ(overrides:'anydict | None'=None) -> 'anydict':
+def _make_request_ctx(overrides:'anydict | None'=None) -> 'anydict':
     """ Builds a minimal WSGI environ dict.
     """
     out:'anydict' = {
@@ -158,6 +159,13 @@ def _make_dispatcher(
     server = MagicMock()
     server.rest_log_ignore = set()
 
+    # The channel's service is deployed and, like every ordinary service, it does not
+    # accept requests whose credentials did not authenticate.
+    service_class = MagicMock()
+    service_class.handles_auth_rejection = False
+    server.service_store.name_to_impl_name = {channel_item['service_name']: channel_item['service_impl_name']}
+    server.service_store.services = {channel_item['service_impl_name']: {'service_class': service_class}}
+
     url_data = MagicMock()
     url_data.match.return_value = ('/test/path', channel_item)
     url_data.url_sec = {channel_item['match_target']: sec}
@@ -200,9 +208,9 @@ class ExtractPostDataTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': DATA_FORMAT.JSON})
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {})
 
@@ -213,9 +221,9 @@ class ExtractPostDataTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/json'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/json'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {})
 
@@ -228,9 +236,9 @@ class ExtractPostDataTestCase(unittest.TestCase):
         mock_get_form_data.return_value = {'key': 'value'}
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {'key': 'value'})
 
@@ -238,27 +246,27 @@ class ExtractPostDataTestCase(unittest.TestCase):
 
     @patch('zato.server.connection.http_soap.channel.util_get_form_data')
     def test_form_data_sets_oauth_post_data(self, mock_get_form_data:'MagicMock') -> 'None':
-        """ When form data is extracted, it is also stored in wsgi_environ under 'zato.oauth.post_data'.
+        """ When form data is extracted, it is also stored in request_ctx under 'zato.oauth.post_data'.
         """
         mock_get_form_data.return_value = {'token': 'abc'}
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
 
-        _ = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        _ = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
-        self.assertEqual(wsgi_environ['zato.oauth.post_data'], {'token': 'abc'})
+        self.assertEqual(request_ctx['zato.oauth.post_data'], {'token': 'abc'})
 
 # ################################################################################################################################
 
     def test_form_data_no_content_type_header_returns_empty_dict(self) -> 'None':
-        """ When CONTENT_TYPE is missing from wsgi_environ, an empty dict is returned.
+        """ When CONTENT_TYPE is missing from request_ctx, an empty dict is returned.
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {})
 
@@ -271,9 +279,9 @@ class ExtractPostDataTestCase(unittest.TestCase):
         mock_get_form_data.return_value = {'file': 'data'}
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'multipart/form-data; boundary=---abc'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'multipart/form-data; boundary=---abc'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {'file': 'data'})
 
@@ -292,11 +300,11 @@ class CheckSecurityTestCase(unittest.TestCase):
         ctx = _make_dispatcher(sec=_make_sec(ZATO_NONE))
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
         ctx.mock_check_security.assert_not_called()
 
@@ -310,15 +318,15 @@ class CheckSecurityTestCase(unittest.TestCase):
         ctx = _make_dispatcher(sec=sec)
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
         ctx.mock_check_security.assert_called_once_with(
             sec, _test_cid, channel_item, meta.path_info,
-            b'payload', wsgi_environ, {}, worker_store, enforce_auth=True)
+            b'payload', request_ctx, {}, config_manager, enforce_auth=True)
 
 # ################################################################################################################################
 
@@ -330,12 +338,12 @@ class CheckSecurityTestCase(unittest.TestCase):
         ctx.mock_check_security.side_effect = Unauthorized(_test_cid, 'Bad creds', 'basic')
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         with self.assertRaises(Unauthorized):
             ctx.dispatcher._check_security(
-                _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+                _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
 # ################################################################################################################################
 
@@ -344,14 +352,14 @@ class CheckSecurityTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': None})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
         mock_groups_check.assert_not_called()
 
@@ -363,16 +371,17 @@ class CheckSecurityTestCase(unittest.TestCase):
         groups_ctx = MagicMock()
         groups_ctx.has_members.return_value = False
 
-        ctx = _make_dispatcher()
+        sec = _make_sec('basic_auth')
+        ctx = _make_dispatcher(sec=sec)
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
         mock_groups_check.assert_not_called()
 
@@ -386,17 +395,17 @@ class CheckSecurityTestCase(unittest.TestCase):
 
         ctx = _make_dispatcher()
         mock_groups_check = MagicMock()
-        ctx.dispatcher.check_security_via_groups = mock_groups_check # type: ignore
+        ctx.dispatcher.check_security_via_groups = mock_groups_check
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
         mock_groups_check.assert_called_once_with(
-            _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+            _test_cid, 'test.channel', groups_ctx, request_ctx)
 
 # ################################################################################################################################
 
@@ -407,34 +416,54 @@ class CheckSecurityTestCase(unittest.TestCase):
         groups_ctx.has_members.return_value = True
 
         ctx = _make_dispatcher()
-        ctx.dispatcher.check_security_via_groups = MagicMock(side_effect=Forbidden(_test_cid, 'Denied')) # type: ignore
+        ctx.dispatcher.check_security_via_groups = MagicMock(side_effect=Forbidden(_test_cid, 'Denied'))
         channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         with self.assertRaises(Forbidden):
             ctx.dispatcher._check_security(
-                _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store)
+                _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
 # ################################################################################################################################
 
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_needs_details_logs_debug_info(self, mock_logger:'MagicMock') -> 'None':
-        """ When _needs_details is True, debug info is logged.
+    @expected_records(channel_logger.name)
+    def test_empty_security_groups_only_protection_rejects(self) -> 'None':
+        """ A channel whose only protection is a group with no members rejects the request.
         """
+        groups_ctx = MagicMock()
+        groups_ctx.has_members.return_value = False
+
+        ctx = _make_dispatcher()
+        channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
+        meta = _make_meta()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
+
+        with self.assertRaises(Forbidden):
+            ctx.dispatcher._check_security(
+                _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
+
+# ################################################################################################################################
+
+    def test_empty_security_groups_with_sec_def_does_not_reject(self) -> 'None':
+        """ A channel with a security definition of its own is not rejected by an empty group.
+        """
+        groups_ctx = MagicMock()
+        groups_ctx.has_members.return_value = False
+
         sec = _make_sec('basic_auth')
         ctx = _make_dispatcher(sec=sec)
-        channel_item = _make_channel_item()
+        channel_item = _make_channel_item({'security_groups_ctx': groups_ctx})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store,
-            _needs_details=True)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
-        self.assertTrue(mock_logger.info.called)
+        ctx.mock_check_security.assert_called_once()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -451,12 +480,12 @@ class InvokeServiceTestCase(unittest.TestCase):
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'merge_url_params_req': True})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {}, config_manager, {})
 
         ctx.mock_create_channel_params.assert_called_once()
 
@@ -469,12 +498,12 @@ class InvokeServiceTestCase(unittest.TestCase):
         ctx = _make_dispatcher(response=response)
         channel_item = _make_channel_item({'merge_url_params_req': False})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {}, config_manager, {})
 
         call_args = ctx.mock_handle.call_args[0]
         channel_params_arg = call_args[9]
@@ -489,17 +518,17 @@ class InvokeServiceTestCase(unittest.TestCase):
         ctx = _make_dispatcher(response=response)
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
         headers_container = {'x-custom': 'val'}
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {'key': 'val'}, worker_store, headers_container)
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {'key': 'val'}, config_manager, headers_container)
 
         ctx.mock_handle.assert_called_once_with(
-            _test_cid, '/test/path', channel_item, wsgi_environ,
-            b'payload', worker_store,
+            _test_cid, '/test/path', channel_item, request_ctx,
+            b'payload', config_manager,
             {'key': 'val'}, meta.path_info, {'param1': 'value1'}, headers_container)
 
 # ################################################################################################################################
@@ -511,32 +540,32 @@ class InvokeServiceTestCase(unittest.TestCase):
         ctx = _make_dispatcher(response=response)
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         result = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {}, config_manager, {})
 
         self.assertIs(result, response)
 
 # ################################################################################################################################
 
     def test_create_channel_params_called_with_correct_args(self) -> 'None':
-        """ create_channel_params is called with url_match, channel_item, wsgi_environ, payload, post_data.
+        """ create_channel_params is called with url_match, channel_item, request_ctx, payload, post_data.
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'merge_url_params_req': True})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {'post': 'data'}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {'post': 'data'}, config_manager, {})
 
         ctx.mock_create_channel_params.assert_called_once_with(
-            '/test/path', channel_item, wsgi_environ, b'payload', {'post': 'data'})
+            '/test/path', channel_item, request_ctx, b'payload', {'post': 'data'})
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -552,24 +581,24 @@ class FormatResponseTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         response = _make_response(content_type='text/html')
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        _ = ctx.dispatcher._format_response(_make_channel_item(), wsgi_environ, response)
+        _ = ctx.dispatcher._format_response(_make_channel_item(), request_ctx, response)
 
-        self.assertEqual(wsgi_environ['zato.http.response.headers']['Content-Type'], 'text/html')
+        self.assertEqual(request_ctx['zato.http.response.headers']['Content-Type'], 'text/html')
 
 # ################################################################################################################################
 
     def test_merges_response_headers(self) -> 'None':
-        """ Response headers are merged into wsgi_environ response headers.
+        """ Response headers are merged into request_ctx response headers.
         """
         ctx = _make_dispatcher()
         response = _make_response(headers={'X-Custom': 'abc'})
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        _ = ctx.dispatcher._format_response(_make_channel_item(), wsgi_environ, response)
+        _ = ctx.dispatcher._format_response(_make_channel_item(), request_ctx, response)
 
-        self.assertEqual(wsgi_environ['zato.http.response.headers']['X-Custom'], 'abc')
+        self.assertEqual(request_ctx['zato.http.response.headers']['X-Custom'], 'abc')
 
 # ################################################################################################################################
 
@@ -578,86 +607,11 @@ class FormatResponseTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         response = _make_response(status_code=200)
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        _ = ctx.dispatcher._format_response(_make_channel_item(), wsgi_environ, response)
+        _ = ctx.dispatcher._format_response(_make_channel_item(), request_ctx, response)
 
-        self.assertEqual(wsgi_environ['zato.http.response.status'], status_response[200])
-
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.GzipFile')
-    @patch('zato.server.connection.http_soap.channel.StringIO')
-    def test_gzip_encoding_sets_header(self, mock_stringio:'MagicMock', mock_gzipfile:'MagicMock') -> 'None':
-        """ When content_encoding is 'gzip', Content-Encoding header is set.
-        """
-        mock_s = MagicMock()
-        mock_s.getvalue.return_value = b'compressed'
-        mock_stringio.return_value = mock_s
-        mock_gzipfile.return_value.__enter__ = MagicMock(return_value=MagicMock())
-        mock_gzipfile.return_value.__exit__ = MagicMock(return_value=False)
-
-        ctx = _make_dispatcher()
-        channel_item = _make_channel_item({'content_encoding': 'gzip'})
-        response = _make_response()
-        wsgi_environ = _make_wsgi_environ()
-
-        _ = ctx.dispatcher._format_response(channel_item, wsgi_environ, response)
-
-        self.assertEqual(wsgi_environ['zato.http.response.headers']['Content-Encoding'], 'gzip')
-
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.GzipFile')
-    @patch('zato.server.connection.http_soap.channel.StringIO')
-    def test_gzip_encoding_compresses_payload(self, mock_stringio:'MagicMock', mock_gzipfile:'MagicMock') -> 'None':
-        """ When content_encoding is 'gzip', the payload is gzip-compressed.
-        """
-        mock_s = MagicMock()
-        mock_s.getvalue.return_value = b'compressed-bytes'
-        mock_stringio.return_value = mock_s
-
-        mock_f = MagicMock()
-        mock_gzipfile.return_value.__enter__ = MagicMock(return_value=mock_f)
-        mock_gzipfile.return_value.__exit__ = MagicMock(return_value=False)
-
-        ctx = _make_dispatcher()
-        channel_item = _make_channel_item({'content_encoding': 'gzip'})
-        response = _make_response(payload=b'original')
-        wsgi_environ = _make_wsgi_environ()
-
-        _ = ctx.dispatcher._format_response(channel_item, wsgi_environ, response)
-
-        mock_f.write.assert_called_once_with(b'original')
-
-# ################################################################################################################################
-
-    def test_non_gzip_no_content_encoding_header(self) -> 'None':
-        """ When content_encoding is not 'gzip', no Content-Encoding header is set.
-        """
-        ctx = _make_dispatcher()
-        channel_item = _make_channel_item({'content_encoding': ''})
-        response = _make_response()
-        wsgi_environ = _make_wsgi_environ()
-
-        _ = ctx.dispatcher._format_response(channel_item, wsgi_environ, response)
-
-        self.assertNotIn('Content-Encoding', wsgi_environ['zato.http.response.headers'])
-
-# ################################################################################################################################
-
-    def test_identity_encoding_no_gzip(self) -> 'None':
-        """ When content_encoding is 'identity' (sorts higher than 'gzip'), gzip is NOT applied.
-        """
-        ctx = _make_dispatcher()
-        channel_item = _make_channel_item({'content_encoding': 'identity'})
-        response = _make_response(payload=b'not-compressed')
-        wsgi_environ = _make_wsgi_environ()
-
-        result = ctx.dispatcher._format_response(channel_item, wsgi_environ, response)
-
-        self.assertEqual(result, b'not-compressed')
-        self.assertNotIn('Content-Encoding', wsgi_environ['zato.http.response.headers'])
+        self.assertEqual(request_ctx['zato.http.response.status'], status_response[200])
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -675,9 +629,9 @@ class HypothesisTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': content_type})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': content_type})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertIsInstance(result, dict)
 
@@ -690,10 +644,10 @@ class HypothesisTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item()
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
         response = _make_response(payload=payload_str)
 
-        result = ctx.dispatcher._format_response(channel_item, wsgi_environ, response)
+        result = ctx.dispatcher._format_response(channel_item, request_ctx, response)
 
         self.assertEqual(result, payload_str)
 
@@ -707,11 +661,11 @@ class HypothesisTestCase(unittest.TestCase):
         ctx = _make_dispatcher(sec=_make_sec(ZATO_NONE))
         channel_item = _make_channel_item()
         meta = _make_meta(path_info=path_info)
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'', {}, worker_store)
+            _test_cid, meta, channel_item, request_ctx, b'', {}, config_manager)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -817,9 +771,9 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH)
-        wsgi_environ:'anydict' = {'QUERY_STRING': 'shared=qs_val', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': 'shared=qs_val', 'zato.http.response.headers': {}}
 
-        result = handler.create_channel_params({'shared': 'path_val'}, item, wsgi_environ, b'', None)
+        result = handler.create_channel_params({'shared': 'path_val'}, item, request_ctx, b'', None)
 
         self.assertEqual(result['shared'], 'qs_val')
 
@@ -830,9 +784,9 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.PATH_OVER_QS)
-        wsgi_environ:'anydict' = {'QUERY_STRING': 'key=qs_val', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': 'key=qs_val', 'zato.http.response.headers': {}}
 
-        result = handler.create_channel_params({'key': 'path_val'}, item, wsgi_environ, b'', None)
+        result = handler.create_channel_params({'key': 'path_val'}, item, request_ctx, b'', None)
 
         self.assertEqual(result['key'], 'path_val')
 
@@ -843,9 +797,9 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH)
-        wsgi_environ:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
 
-        result = handler.create_channel_params({'pk': 'pv'}, item, wsgi_environ, b'', None)
+        result = handler.create_channel_params({'pk': 'pv'}, item, request_ctx, b'', None)
 
         self.assertEqual(result, {'pk': 'pv'})
 
@@ -856,9 +810,9 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.PATH_OVER_QS)
-        wsgi_environ:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
 
-        result = handler.create_channel_params({'pk': 'pv'}, item, wsgi_environ, b'', None)
+        result = handler.create_channel_params({'pk': 'pv'}, item, request_ctx, b'', None)
 
         self.assertEqual(result, {'pk': 'pv'})
 
@@ -869,11 +823,11 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH)
-        wsgi_environ:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
 
-        _ = handler.create_channel_params({}, item, wsgi_environ, b'raw', {'post_key': 'post_val'})
+        _ = handler.create_channel_params({}, item, request_ctx, b'raw', {'post_key': 'post_val'})
 
-        self.assertEqual(wsgi_environ['zato.http.POST'], {'post_key': 'post_val'})
+        self.assertEqual(request_ctx['zato.http.POST'], {'post_key': 'post_val'})
 
 # ################################################################################################################################
 
@@ -882,11 +836,11 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH, data_format='')
-        wsgi_environ:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
 
-        _ = handler.create_channel_params({}, item, wsgi_environ, b'x=hello', None)
+        _ = handler.create_channel_params({}, item, request_ctx, b'x=hello', None)
 
-        self.assertEqual(wsgi_environ['zato.http.POST'], {'x': 'hello'})
+        self.assertEqual(request_ctx['zato.http.POST'], {'x': 'hello'})
 
 # ################################################################################################################################
 
@@ -895,24 +849,24 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH, data_format='json')
-        wsgi_environ:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': '', 'zato.http.response.headers': {}}
 
-        _ = handler.create_channel_params({}, item, wsgi_environ, b'ignored', None)
+        _ = handler.create_channel_params({}, item, request_ctx, b'ignored', None)
 
-        self.assertEqual(wsgi_environ['zato.http.POST'], {})
+        self.assertEqual(request_ctx['zato.http.POST'], {})
 
 # ################################################################################################################################
 
     def test_sets_zato_http_get(self) -> 'None':
-        """ wsgi_environ['zato.http.GET'] is set to the parsed query string.
+        """ request_ctx['zato.http.GET'] is set to the parsed query string.
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.QS_OVER_PATH)
-        wsgi_environ:'anydict' = {'QUERY_STRING': 'k=v', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': 'k=v', 'zato.http.response.headers': {}}
 
-        _ = handler.create_channel_params({}, item, wsgi_environ, b'', None)
+        _ = handler.create_channel_params({}, item, request_ctx, b'', None)
 
-        self.assertEqual(wsgi_environ['zato.http.GET'], {'k': 'v'})
+        self.assertEqual(request_ctx['zato.http.GET'], {'k': 'v'})
 
 # ################################################################################################################################
 
@@ -921,9 +875,9 @@ class CreateChannelParamsTestCase(unittest.TestCase):
         """
         handler = self._make_handler()
         item = self._make_item(URL_PARAMS_PRIORITY.PATH_OVER_QS)
-        wsgi_environ:'anydict' = {'QUERY_STRING': 'shared=qs_val&only_qs=q', 'zato.http.response.headers': {}}
+        request_ctx:'anydict' = {'QUERY_STRING': 'shared=qs_val&only_qs=q', 'zato.http.response.headers': {}}
 
-        result = handler.create_channel_params({'shared': 'path_val', 'only_path': 'p'}, item, wsgi_environ, b'', None)
+        result = handler.create_channel_params({'shared': 'path_val', 'only_path': 'p'}, item, request_ctx, b'', None)
 
         self.assertEqual(result['shared'], 'path_val')
         self.assertEqual(result['only_qs'], 'q')
@@ -945,12 +899,12 @@ class InvokeServiceSecDefTestCase(unittest.TestCase):
         ctx = _make_dispatcher(sec=sec)
         channel_item = _make_channel_item({'merge_url_params_req': True})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {}, config_manager, {})
 
         ctx.mock_create_channel_params.assert_called_once()
 
@@ -962,12 +916,12 @@ class InvokeServiceSecDefTestCase(unittest.TestCase):
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'merge_url_params_req': False})
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx()
+        config_manager = MagicMock()
 
         _ = ctx.dispatcher._invoke_service(
-            _test_cid, meta, '/test/path', channel_item, wsgi_environ,
-            b'payload', {}, worker_store, {})
+            _test_cid, meta, cast_('any_', '/test/path'), channel_item, request_ctx,
+            b'payload', {}, config_manager, {})
 
         ctx.mock_create_channel_params.assert_not_called()
 
@@ -980,24 +934,25 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_both_basic_auth_and_apikey_raises_bad_request(self) -> 'None':
         """ When both HTTP_AUTHORIZATION and apikey header are present, BadRequest is raised.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
-        ctx.dispatcher.url_data.basic_auth_get_by_id = MagicMock()
-        ctx.dispatcher.url_data.apikey_get_by_id = MagicMock()
+        ctx.mock_url_data.basic_auth_get_by_id = MagicMock()
+        ctx.mock_url_data.apikey_get_by_id = MagicMock()
 
-        wsgi_environ = _make_wsgi_environ({
+        request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
             'HTTP_X_API_KEY': 'some-key',
         })
 
         groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
 
         with self.assertRaises(BadRequest):
             ctx.dispatcher.check_security_via_groups(
-                _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
 
 # ################################################################################################################################
 
@@ -1005,43 +960,44 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
         """ When only HTTP_AUTHORIZATION is present, check_security_basic_auth is called.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
 
         groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_basic_auth.return_value = 123
-        ctx.dispatcher.url_data.basic_auth_get_by_id.return_value = {'username': 'u', 'sec_type': 'basic_auth'}
+        ctx.mock_url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
 
-        wsgi_environ = _make_wsgi_environ({
+        request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
         })
 
         with patch('zato.server.connection.http_soap.channel.extract_basic_auth', return_value=('user', 'pass')):
             with patch('zato.server.connection.http_soap.channel.enrich_with_sec_data') as mock_enrich:
                 ctx.dispatcher.check_security_via_groups(
-                    _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                    _test_cid, 'test.channel', groups_ctx, request_ctx)
 
         groups_ctx.check_security_basic_auth.assert_called_once_with(_test_cid, 'test.channel', 'user', 'pass')
         mock_enrich.assert_called_once()
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_only_basic_auth_invalid_raises_forbidden(self) -> 'None':
         """ When basic_auth check fails (returns falsy), Forbidden is raised.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
 
         groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_basic_auth.return_value = None
 
-        wsgi_environ = _make_wsgi_environ({
+        request_ctx = _make_request_ctx({
             'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
         })
 
         with patch('zato.server.connection.http_soap.channel.extract_basic_auth', return_value=('user', 'pass')):
             with self.assertRaises(Forbidden):
                 ctx.dispatcher.check_security_via_groups(
-                    _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                    _test_cid, 'test.channel', groups_ctx, request_ctx)
 
 # ################################################################################################################################
 
@@ -1049,56 +1005,134 @@ class CheckSecurityGroupsTestCase(unittest.TestCase):
         """ When only apikey header is present, check_security_apikey is called.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
 
         groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_apikey.return_value = 456
-        ctx.dispatcher.url_data.apikey_get_by_id.return_value = {'api_key': 'k', 'sec_type': 'apikey'}
+        ctx.mock_url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
 
-        wsgi_environ = _make_wsgi_environ({
+        request_ctx = _make_request_ctx({
             'HTTP_X_API_KEY': 'my-api-key',
         })
 
         with patch('zato.server.connection.http_soap.channel.enrich_with_sec_data') as mock_enrich:
             ctx.dispatcher.check_security_via_groups(
-                _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
 
         groups_ctx.check_security_apikey.assert_called_once_with(_test_cid, 'test.channel', 'my-api-key')
         mock_enrich.assert_called_once()
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_only_apikey_invalid_raises_forbidden(self) -> 'None':
         """ When apikey check fails (returns falsy), Forbidden is raised.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
 
         groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
         groups_ctx.check_security_apikey.return_value = None
 
-        wsgi_environ = _make_wsgi_environ({
+        request_ctx = _make_request_ctx({
             'HTTP_X_API_KEY': 'bad-key',
         })
 
         with self.assertRaises(Forbidden):
             ctx.dispatcher.check_security_via_groups(
-                _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
 
 # ################################################################################################################################
 
+    @expected_records(channel_logger.name)
     def test_neither_auth_nor_apikey_raises_forbidden(self) -> 'None':
         """ When neither basic auth nor apikey is present, Forbidden is raised.
         """
         ctx = _make_dispatcher()
-        ctx.dispatcher.server.api_key_header_wsgi = 'HTTP_X_API_KEY'
 
         groups_ctx = MagicMock()
-        wsgi_environ = _make_wsgi_environ()
+        groups_ctx.apikey_header = 'HTTP_X_API_KEY'
+        request_ctx = _make_request_ctx()
 
         with self.assertRaises(Forbidden):
             ctx.dispatcher.check_security_via_groups(
-                _test_cid, 'test.channel', groups_ctx, wsgi_environ)
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class CheckSecurityGroupsCustomHeaderTestCase(unittest.TestCase):
+    """ Tests for check_security_via_groups with a custom, per-channel API key header.
+    """
+
+# ################################################################################################################################
+
+    def test_custom_header_calls_check_apikey(self) -> 'None':
+        """ When the custom header configured for the channel is present, check_security_apikey is called with its value.
+        """
+        ctx = _make_dispatcher()
+
+        groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_CUSTOM_TOKEN'
+        groups_ctx.check_security_apikey.return_value = 789
+        ctx.mock_url_data.apikey_get_by_id.return_value = {'name': 'test.apikey', 'api_key': 'k', 'sec_type': 'apikey'}
+
+        request_ctx = _make_request_ctx({
+            'HTTP_X_CUSTOM_TOKEN': 'my-api-key',
+        })
+
+        with patch('zato.server.connection.http_soap.channel.enrich_with_sec_data') as mock_enrich:
+            ctx.dispatcher.check_security_via_groups(
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
+
+        groups_ctx.check_security_apikey.assert_called_once_with(_test_cid, 'test.channel', 'my-api-key')
+        mock_enrich.assert_called_once()
+
+# ################################################################################################################################
+
+    @expected_records(channel_logger.name)
+    def test_default_header_ignored_when_custom_configured(self) -> 'None':
+        """ When the channel is configured with a custom header, a key sent in the default X-API-Key header is ignored,
+        which means neither Basic Auth nor API key is found and Forbidden is raised.
+        """
+        ctx = _make_dispatcher()
+
+        groups_ctx = MagicMock()
+        groups_ctx.apikey_header = 'HTTP_X_CUSTOM_TOKEN'
+
+        request_ctx = _make_request_ctx({
+            'HTTP_X_API_KEY': 'my-api-key',
+        })
+
+        with self.assertRaises(Forbidden):
+            ctx.dispatcher.check_security_via_groups(
+                _test_cid, 'test.channel', groups_ctx, request_ctx)
+
+        groups_ctx.check_security_apikey.assert_not_called()
+
+# ################################################################################################################################
+
+    def test_no_apikey_header_configured_basic_auth_still_works(self) -> 'None':
+        """ When the ctx has no API key header configured at all (None), Basic Auth via groups still works.
+        """
+        ctx = _make_dispatcher()
+
+        groups_ctx = MagicMock()
+        groups_ctx.apikey_header = None
+        groups_ctx.check_security_basic_auth.return_value = 123
+        ctx.mock_url_data.basic_auth_get_by_id.return_value = {'name': 'test.basic-auth', 'username': 'u', 'sec_type': 'basic_auth'}
+
+        request_ctx = _make_request_ctx({
+            'HTTP_AUTHORIZATION': 'Basic dXNlcjpwYXNz',
+        })
+
+        with patch('zato.server.connection.http_soap.channel.extract_basic_auth', return_value=('user', 'pass')):
+            with patch('zato.server.connection.http_soap.channel.enrich_with_sec_data') as mock_enrich:
+                ctx.dispatcher.check_security_via_groups(
+                    _test_cid, 'test.channel', groups_ctx, request_ctx)
+
+        groups_ctx.check_security_basic_auth.assert_called_once_with(_test_cid, 'test.channel', 'user', 'pass')
+        mock_enrich.assert_called_once()
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1114,9 +1148,9 @@ class MatchURLTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         ctx.mock_url_data.match.return_value = (None, None)
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._match_url(_make_meta(), wsgi_environ)
+        result = ctx.dispatcher._match_url(_make_meta(), request_ctx)
 
         self.assertEqual(result.channel_name, '(None)')
 
@@ -1127,9 +1161,9 @@ class MatchURLTestCase(unittest.TestCase):
         """
         channel_item = _make_channel_item({'name': 'my.channel'})
         ctx = _make_dispatcher(channel_item=channel_item)
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._match_url(_make_meta(), wsgi_environ)
+        result = ctx.dispatcher._match_url(_make_meta(), request_ctx)
 
         self.assertEqual(result.channel_name, 'my.channel')
 
@@ -1139,36 +1173,36 @@ class MatchURLTestCase(unittest.TestCase):
         """ The payload is read from zato.http.raw_request.
         """
         ctx = _make_dispatcher()
-        wsgi_environ = _make_wsgi_environ({'zato.http.raw_request': b'request-body'})
+        request_ctx = _make_request_ctx({'zato.http.raw_request': b'request-body'})
 
-        result = ctx.dispatcher._match_url(_make_meta(), wsgi_environ)
+        result = ctx.dispatcher._match_url(_make_meta(), request_ctx)
 
         self.assertEqual(result.payload, b'request-body')
 
 # ################################################################################################################################
 
     def test_sets_zato_channel_item(self) -> 'None':
-        """ wsgi_environ['zato.channel_item'] is set to the matched channel_item.
+        """ request_ctx['zato.channel_item'] is set to the matched channel_item.
         """
         channel_item = _make_channel_item()
         ctx = _make_dispatcher(channel_item=channel_item)
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        _ = ctx.dispatcher._match_url(_make_meta(), wsgi_environ)
+        _ = ctx.dispatcher._match_url(_make_meta(), request_ctx)
 
-        self.assertIs(wsgi_environ['zato.channel_item'], channel_item)
+        self.assertIs(request_ctx['zato.channel_item'], channel_item)
 
 # ################################################################################################################################
 
     def test_sets_zato_http_raw_request(self) -> 'None':
-        """ wsgi_environ['zato.http.raw_request'] is set to the raw payload.
+        """ request_ctx['zato.http.raw_request'] is set to the raw payload.
         """
         ctx = _make_dispatcher()
-        wsgi_environ = _make_wsgi_environ({'zato.http.raw_request': b'the-body'})
+        request_ctx = _make_request_ctx({'zato.http.raw_request': b'the-body'})
 
-        _ = ctx.dispatcher._match_url(_make_meta(), wsgi_environ)
+        _ = ctx.dispatcher._match_url(_make_meta(), request_ctx)
 
-        self.assertEqual(wsgi_environ['zato.http.raw_request'], b'the-body')
+        self.assertEqual(request_ctx['zato.http.raw_request'], b'the-body')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1212,30 +1246,12 @@ class LogIncomingRequestTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     @patch('zato.server.connection.http_soap.channel.logger')
-    def test_gzip_content_encoding_logs_payload_len(self, mock_logger:'MagicMock') -> 'None':
-        """ When content_encoding is 'gzip', the logged len reflects the payload length.
+    def test_payload_len_is_logged(self, mock_logger:'MagicMock') -> 'None':
+        """ The logged len reflects the raw payload length.
         """
         ctx = _make_dispatcher()
         ctx.dispatcher.server.rest_log_ignore = set()
-        channel_item = _make_channel_item({'content_encoding': 'gzip'})
-        meta = _make_meta(path_info='/api/gz')
-        payload = b'x' * 100
-
-        ctx.dispatcher._log_incoming_request(
-            _test_cid, meta, channel_item, 'test.channel', payload, 'agent', '1.2.3.4')
-
-        call_args = mock_logger.info.call_args[0][0]
-        self.assertIn('len=100', call_args)
-
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_non_gzip_content_encoding_logs_payload_len(self, mock_logger:'MagicMock') -> 'None':
-        """ When content_encoding is not 'gzip', the logged len still reflects the raw payload length.
-        """
-        ctx = _make_dispatcher()
-        ctx.dispatcher.server.rest_log_ignore = set()
-        channel_item = _make_channel_item({'content_encoding': ''})
+        channel_item = _make_channel_item()
         meta = _make_meta(path_info='/api/plain')
         payload = b'y' * 50
 
@@ -1256,10 +1272,31 @@ class LogIncomingRequestTestCase(unittest.TestCase):
         meta = _make_meta(path_info='/api/test')
 
         ctx.dispatcher._log_incoming_request(
-            _test_cid, meta, None, 'none-channel', b'', 'agent', '1.2.3.4')  # type: ignore
+            _test_cid, meta, None, 'none-channel', b'', 'agent', '1.2.3.4')
 
         call_args = mock_logger.info.call_args[0][0]
         self.assertIn('<no-channel>', call_args)
+
+# ################################################################################################################################
+
+    @patch('zato.server.connection.http_soap.channel.logger')
+    def test_nonprintable_characters_are_escaped(self, mock_logger:'MagicMock') -> 'None':
+        """ Non-printable characters in the URI, user agent and remote address are logged as escape sequences.
+        """
+        ctx = _make_dispatcher()
+        ctx.dispatcher.server.rest_log_ignore = set()
+        channel_item = _make_channel_item()
+        meta = _make_meta(path_info='/api/test', raw_uri='/api/test\x9e\x0e\x1b[2J')
+
+        ctx.dispatcher._log_incoming_request(
+            _test_cid, meta, channel_item, 'test.channel', b'', 'TestAgent/1.0\n', '1.2.3.4\x07')
+
+        call_args = mock_logger.info.call_args[0][0]
+
+        self.assertTrue(call_args.isprintable())
+        self.assertIn('/api/test\\x9e\\x0e\\x1b[2J', call_args)
+        self.assertIn('agent=TestAgent/1.0\\n;', call_args)
+        self.assertIn('remote-addr=1.2.3.4\\x07:', call_args)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1277,12 +1314,12 @@ class ExtractPostDataMutantKillTestCase(unittest.TestCase):
         mock_get_form_data.return_value = {'field': 'val'}
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': IO.FORMAT.FORM_DATA})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {'field': 'val'})
-        mock_get_form_data.assert_called_once_with(wsgi_environ)
+        mock_get_form_data.assert_called_once_with(request_ctx)
 
 # ################################################################################################################################
 
@@ -1292,9 +1329,9 @@ class ExtractPostDataMutantKillTestCase(unittest.TestCase):
         """
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': 'csv'})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {})
 
@@ -1308,9 +1345,9 @@ class ExtractPostDataMutantKillTestCase(unittest.TestCase):
         mock_get_form_data.return_value = {'should_not': 'be_called'}
         ctx = _make_dispatcher()
         channel_item = _make_channel_item({'data_format': DATA_FORMAT.JSON})
-        wsgi_environ = _make_wsgi_environ({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
+        request_ctx = _make_request_ctx({'CONTENT_TYPE': 'application/x-www-form-urlencoded'})
 
-        result = ctx.dispatcher._extract_post_data(channel_item, wsgi_environ)
+        result = ctx.dispatcher._extract_post_data(channel_item, request_ctx)
 
         self.assertEqual(result, {})
         mock_get_form_data.assert_not_called()
@@ -1318,72 +1355,30 @@ class ExtractPostDataMutantKillTestCase(unittest.TestCase):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CheckSecurityNeedsDetailsTestCase(unittest.TestCase):
-    """ Tests targeting the _needs_details logging branch in _check_security.
+class CheckSecurityNoDumpsTestCase(unittest.TestCase):
+    """ Tests that authentication leaves no request details in the log.
     """
 
 # ################################################################################################################################
 
     @patch('zato.server.connection.http_soap.channel.logger')
-    def test_needs_details_true_logs_exact_separator(self, mock_logger:'MagicMock') -> 'None':
-        """ When _needs_details is True, exactly '*' * 60 is logged (not 59 or 61).
+    def test_no_payload_or_environ_logged(self, mock_logger:'MagicMock') -> 'None':
+        """ Neither the payload nor the WSGI environment is logged during authentication.
         """
         sec = _make_sec('basic_auth')
         ctx = _make_dispatcher(sec=sec)
         channel_item = _make_channel_item()
         meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
+        request_ctx = _make_request_ctx({'HTTP_AUTHORIZATION': 'Basic secret-material'})
+        config_manager = MagicMock()
 
         ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store,
-            _needs_details=True)
+            _test_cid, meta, channel_item, request_ctx, b'payload', {}, config_manager)
 
-        first_info_call = mock_logger.info.call_args_list[0]
-        self.assertEqual(first_info_call[0][0], '*' * 60)
+        logged = [str(item) for item in mock_logger.info.call_args_list]
 
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_needs_details_true_logs_sorted_environ(self, mock_logger:'MagicMock') -> 'None':
-        """ When _needs_details is True, sorted wsgi_environ items are logged.
-        """
-        sec = _make_sec('basic_auth')
-        ctx = _make_dispatcher(sec=sec)
-        channel_item = _make_channel_item()
-        meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ({'AAA_KEY': 'aaa_val', 'ZZZ_KEY': 'zzz_val'})
-        worker_store = MagicMock()
-
-        ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store,
-            _needs_details=True)
-
-        logged_values = [str(c) for c in mock_logger.info.call_args_list]
-        aaa_idx = next(i for i, c in enumerate(logged_values) if 'AAA_KEY' in c)
-        zzz_idx = next(i for i, c in enumerate(logged_values) if 'ZZZ_KEY' in c)
-        self.assertLess(aaa_idx, zzz_idx)
-
-# ################################################################################################################################
-
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_needs_details_false_no_separator(self, mock_logger:'MagicMock') -> 'None':
-        """ When _needs_details is False, no separator is logged.
-        """
-        sec = _make_sec('basic_auth')
-        ctx = _make_dispatcher(sec=sec)
-        channel_item = _make_channel_item()
-        meta = _make_meta()
-        wsgi_environ = _make_wsgi_environ()
-        worker_store = MagicMock()
-
-        ctx.dispatcher._check_security(
-            _test_cid, meta, channel_item, wsgi_environ, b'payload', {}, worker_store,
-            _needs_details=False)
-
-        logged_calls = [str(c) for c in mock_logger.info.call_args_list]
-        separator_found = any('*' * 60 in c for c in logged_calls)
-        self.assertFalse(separator_found)
+        self.assertFalse(any('secret-material' in item for item in logged))
+        self.assertFalse(any('payload' in item for item in logged))
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -1394,35 +1389,35 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
-    def _call(self, e:'Exception', channel_item:'anydict | None'=None, wsgi_environ:'anydict | None'=None) -> 'tuple':
-        """ Helper that calls _handle_dispatch_error and returns (result, wsgi_environ).
+    def _call(self, e:'Exception', channel_item:'anydict | None'=None, request_ctx:'anydict | None'=None) -> 'tuple':
+        """ Helper that calls _handle_dispatch_error and returns (result, request_ctx).
         """
         ctx = _make_dispatcher()
         if channel_item is None:
             channel_item = _make_channel_item()
-        if wsgi_environ is None:
-            wsgi_environ = _make_wsgi_environ()
-        result = ctx.dispatcher._handle_dispatch_error(_test_cid, e, channel_item, wsgi_environ)
-        return result, wsgi_environ
+        if request_ctx is None:
+            request_ctx = _make_request_ctx()
+        result = ctx.dispatcher._handle_dispatch_error(_test_cid, e, channel_item, request_ctx)
+        return result, request_ctx
 
 # ################################################################################################################################
 
     def test_unauthorized_sets_401_status(self) -> 'None':
-        result, env = self._call(Unauthorized(_test_cid, 'No auth', 'Basic realm="test"'))
+        _, env = self._call(Unauthorized(_test_cid, 'No auth', 'Basic realm="test"'))
 
         self.assertIn('401', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
     def test_unauthorized_with_challenge_sets_www_authenticate(self) -> 'None':
-        result, env = self._call(Unauthorized(_test_cid, 'No auth', 'Basic realm="test"'))
+        _, env = self._call(Unauthorized(_test_cid, 'No auth', 'Basic realm="test"'))
 
         self.assertEqual(env['zato.http.response.headers']['WWW-Authenticate'], 'Basic realm="test"')
 
 # ################################################################################################################################
 
     def test_unauthorized_without_challenge_no_www_authenticate(self) -> 'None':
-        result, env = self._call(Unauthorized(_test_cid, 'No auth', ''))
+        _, env = self._call(Unauthorized(_test_cid, 'No auth', ''))
 
         self.assertNotIn('WWW-Authenticate', env['zato.http.response.headers'])
 
@@ -1440,7 +1435,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
     def test_bad_request_non_admin_needs_msg_true(self) -> 'None':
         exc = BadRequest(_test_cid, 'Visible msg')
         exc.needs_msg = True
-        result, env = self._call(exc)
+        result, _ = self._call(exc)
 
         self.assertIn('Visible msg', result)
 
@@ -1449,7 +1444,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
     def test_bad_request_non_admin_needs_msg_false(self) -> 'None':
         exc = BadRequest(_test_cid, 'Secret msg')
         exc.needs_msg = False
-        result, env = self._call(exc)
+        result, _ = self._call(exc)
 
         self.assertIn('Bad request', result)
         self.assertNotIn('Secret msg', result)
@@ -1457,47 +1452,51 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 # ################################################################################################################################
 
     def test_not_found_sets_404_status(self) -> 'None':
-        result, env = self._call(NotFound(_test_cid, 'Gone'))
+        _, env = self._call(NotFound(_test_cid, 'Gone'))
 
         self.assertIn('404', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
     def test_method_not_allowed_sets_405_status(self) -> 'None':
-        result, env = self._call(MethodNotAllowed(_test_cid, 'No PUT'))
+        _, env = self._call(MethodNotAllowed(_test_cid, 'No PUT'))
 
         self.assertIn('405', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
     def test_forbidden_sets_403_status(self) -> 'None':
-        result, env = self._call(Forbidden(_test_cid, 'Denied'))
+        _, env = self._call(Forbidden(_test_cid, 'Denied'))
 
         self.assertIn('403', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
     def test_too_many_requests_sets_429_status(self) -> 'None':
-        result, env = self._call(TooManyRequests(_test_cid, 'Slow down'))
+        _, env = self._call(TooManyRequests(_test_cid, 'Slow down'))
 
         self.assertIn('429', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
     def test_backend_invocation_error_sets_400_status(self) -> 'None':
-        result, env = self._call(BackendInvocationError(_test_cid, 'Backend fail'))
+        _, env = self._call(BackendInvocationError(_test_cid, 'Backend fail'))
 
         self.assertIn('400', env['zato.http.response.status'])
 
 # ################################################################################################################################
 
-    @patch('zato.server.connection.http_soap.channel.pretty_format_exception', return_value='formatted')
-    def test_generic_exception_admin_channel_sets_x_zato_message(self, _mock:'MagicMock') -> 'None':
+    def test_generic_exception_admin_channel_sets_x_zato_message(self) -> 'None':
         channel_item = _make_channel_item({'name': MISC.DefaultAdminInvokeChannel})
-        result, env = self._call(RuntimeError('Boom'), channel_item=channel_item)
+        result, env = self._call(RuntimeError('Test error message'), channel_item=channel_item)
 
         self.assertIn('X-Zato-Message', env['zato.http.response.headers'])
         self.assertIn('500', env['zato.http.response.status'])
+
+        # The response contains the error and the CID - the traceback goes to the server log only.
+        self.assertIn('RuntimeError: Test error message', result)
+        self.assertIn(f'CID: {_test_cid}', result)
+        self.assertNotIn('Traceback', result)
 
 # ################################################################################################################################
 
@@ -1505,11 +1504,11 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
         ctx = _make_dispatcher()
         ctx.dispatcher.return_tracebacks = True
         channel_item = _make_channel_item({'transport': 'unknown', 'data_format': 'unknown'})
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._handle_dispatch_error(_test_cid, RuntimeError('details'), channel_item, wsgi_environ)
+        result = ctx.dispatcher._handle_dispatch_error(_test_cid, RuntimeError('details'), channel_item, request_ctx)
 
-        self.assertEqual(result[0], 'details')
+        self.assertEqual(result, 'details')
 
 # ################################################################################################################################
 
@@ -1518,9 +1517,9 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
         ctx.dispatcher.return_tracebacks = False
         ctx.dispatcher.default_error_message = 'Oops'
         channel_item = _make_channel_item({'transport': 'unknown', 'data_format': 'unknown'})
-        wsgi_environ = _make_wsgi_environ()
+        request_ctx = _make_request_ctx()
 
-        result = ctx.dispatcher._handle_dispatch_error(_test_cid, RuntimeError('secret'), channel_item, wsgi_environ)
+        result = ctx.dispatcher._handle_dispatch_error(_test_cid, RuntimeError('secret'), channel_item, request_ctx)
 
         self.assertEqual(result, 'Oops')
 
@@ -1528,7 +1527,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 
     def test_json_data_format_sets_json_content_type(self) -> 'None':
         channel_item = _make_channel_item({'data_format': DATA_FORMAT.JSON})
-        result, env = self._call(RuntimeError('err'), channel_item=channel_item)
+        _, env = self._call(RuntimeError('err'), channel_item=channel_item)
 
         self.assertEqual(env['zato.http.response.headers']['Content-Type'], CONTENT_TYPE['JSON'])
 
@@ -1536,7 +1535,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 
     def test_non_json_data_format_no_json_content_type(self) -> 'None':
         channel_item = _make_channel_item({'data_format': 'xml'})
-        result, env = self._call(RuntimeError('err'), channel_item=channel_item)
+        _, env = self._call(RuntimeError('err'), channel_item=channel_item)
 
         self.assertNotEqual(env['zato.http.response.headers'].get('Content-Type'), CONTENT_TYPE['JSON'])
 
@@ -1545,7 +1544,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
     def test_service_missing_exception_no_traceback_logged(self) -> 'None':
         with patch('zato.server.connection.http_soap.channel.logger') as mock_logger:
             mock_logger.isEnabledFor.return_value = False
-            self._call(ServiceMissingException(_test_cid, 'Not deployed'))
+            _ = self._call(ServiceMissingException(_test_cid, 'Not deployed'))
 
             info_calls = [str(c) for c in mock_logger.info.call_args_list]
             traceback_logged = any('Caught an exception' in c for c in info_calls)
@@ -1556,7 +1555,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
     @patch('zato.server.connection.http_soap.channel.logger')
     def test_non_service_missing_logs_traceback(self, mock_logger:'MagicMock') -> 'None':
         mock_logger.isEnabledFor.return_value = False
-        self._call(RuntimeError('Crash'))
+        _ = self._call(RuntimeError('Crash'))
 
         info_calls = [str(c) for c in mock_logger.info.call_args_list]
         traceback_logged = any('Caught an exception' in c for c in info_calls)
@@ -1564,22 +1563,11 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 
 # ################################################################################################################################
 
-    @patch('zato.server.connection.http_soap.channel.stack_format')
-    @patch('zato.server.connection.http_soap.channel.logger')
-    def test_stack_format_called_when_available(self, mock_logger:'MagicMock', mock_stack_format:'MagicMock') -> 'None':
-        mock_logger.isEnabledFor.return_value = False
-        mock_stack_format.return_value = 'formatted'
-        self._call(RuntimeError('Err'))
-
-        mock_stack_format.assert_called_once()
-
-# ################################################################################################################################
-
     @patch('zato.server.connection.http_soap.channel.logger')
     def test_trace1_enabled_logs_no_wrapper_message(self, mock_logger:'MagicMock') -> 'None':
         mock_logger.isEnabledFor.return_value = True
         channel_item = _make_channel_item({'transport': 'unknown', 'data_format': 'unknown'})
-        self._call(RuntimeError('err'), channel_item=channel_item)
+        _ = self._call(RuntimeError('err'), channel_item=channel_item)
 
         mock_logger.log.assert_called()
 
@@ -1589,7 +1577,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
     def test_trace1_disabled_no_log(self, mock_logger:'MagicMock') -> 'None':
         mock_logger.isEnabledFor.return_value = False
         channel_item = _make_channel_item({'transport': 'unknown', 'data_format': 'unknown'})
-        self._call(RuntimeError('err'), channel_item=channel_item)
+        _ = self._call(RuntimeError('err'), channel_item=channel_item)
 
         mock_logger.log.assert_not_called()
 
@@ -1597,7 +1585,7 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 
     def test_error_wrapper_applied_for_json(self) -> 'None':
         channel_item = _make_channel_item({'data_format': DATA_FORMAT.JSON, 'transport': 'plain_http'})
-        result, env = self._call(RuntimeError('err'), channel_item=channel_item)
+        result, _ = self._call(RuntimeError('err'), channel_item=channel_item)
 
         self.assertIsNotNone(result)
 
@@ -1605,4 +1593,4 @@ class HandleDispatchErrorTestCase(unittest.TestCase):
 # ################################################################################################################################
 
 if __name__ == '__main__':
-    unittest.main()
+    _ = unittest.main()

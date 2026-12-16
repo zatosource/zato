@@ -29,7 +29,7 @@ from zato.common.util.open_ import open_w
 from zato.server.commands import CommandResult, Config
 from zato.common.api import CONNECTION, GENERIC, SEC_DEF_TYPE, URL_TYPE
 from zato.common.util.auth import check_basic_auth
-from zato.server.connection.http_soap import Forbidden, Unauthorized
+from zato.server.connection.http_soap import Forbidden
 from zato.server.service import Model, Service
 
 # ################################################################################################################################
@@ -50,6 +50,9 @@ logger = getLogger(__name__)
 default_services_allowed = (
     'zato.ping',
 )
+
+# The scheduler's HTTP query API binds on this port unless the environment overrides it
+_scheduler_http_port = os.environ.get('Zato_Scheduler_HTTP_Port', '35100')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -146,7 +149,7 @@ class Echo(Service):
     name = 'helpers.echo'
 
     def handle(self) -> 'None':
-        self.response.payload = self.request.raw_request
+        self.response.payload = self.request.raw
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -164,7 +167,7 @@ class GetMetrics(Service):
 
         scheduler_text = ''
         try:
-            with urlopen('http://127.0.0.1:35100/metrics', timeout=2) as resp:
+            with urlopen(f'http://127.0.0.1:{_scheduler_http_port}/metrics', timeout=2) as resp:
                 scheduler_text = resp.read().decode('utf-8')
         except Exception:
             pass
@@ -234,7 +237,7 @@ class APISpecHelperUser(Service):
     def handle(self):
 
         # Our request
-        request = self.request.input # type: GetUserRequest
+        request: 'GetUserRequest' = self.request.input
 
         # Response to produce
         out = GetUserResponse()
@@ -558,19 +561,19 @@ class CommandsService(Service):
 
         def test_invoke_with_callback_service_class(self):
 
-            # stdlib
-            from zato.server.service.internal.helpers import PubInputLogger
+            # Zato
+            from zato.server.service.internal.helpers import Echo
 
-            self._test_impl(callback=PubInputLogger)
+            self._test_impl(callback=Echo)
 
 # ################################################################################################################################
 
         def test_invoke_with_callback_service_name(self):
 
-            # stdlib
-            from zato.server.service.internal.helpers import PubInputLogger
+            # Zato
+            from zato.server.service.internal.helpers import Echo
 
-            self._test_impl(callback=PubInputLogger.get_name())
+            self._test_impl(callback=Echo.get_name())
 
 # ################################################################################################################################
 
@@ -687,7 +690,6 @@ class OpenAPIHandler(Service):
             if rest_channel.service:
                 try:
                     source_info = self.invoke('zato.service.get-source-info', {
-                        'cluster_id': self.server.cluster_id,
                         'name': rest_channel.service.name,
                     })
                     if source_info:
@@ -719,7 +721,7 @@ class OpenAPIHandler(Service):
         from zato.server.connection.http_soap import BadRequest
 
         # Credentials are required - reject immediately if missing
-        auth_header = self.wsgi_environ.get('HTTP_AUTHORIZATION', '')
+        auth_header = self.request_ctx.get('HTTP_AUTHORIZATION', '')
         if not auth_header:
             raise Forbidden(self.cid)
 
@@ -735,7 +737,6 @@ class OpenAPIHandler(Service):
                 channel = session.query(GenericConn).filter(
                     GenericConn.type_ == GENERIC.CONNECTION.TYPE.CHANNEL_OPENAPI,
                     GenericConn.name == channel_name,
-                    GenericConn.cluster_id == self.server.cluster_id,
                 ).first()
 
                 # Reject if channel not found
@@ -750,7 +751,6 @@ class OpenAPIHandler(Service):
                 if active_rest_channel_ids:
                     rest_channels = list(session.query(HTTPSOAP).filter(
                         HTTPSOAP.id.in_(active_rest_channel_ids),
-                        HTTPSOAP.cluster_id == self.server.cluster_id,
                         HTTPSOAP.connection == CONNECTION.CHANNEL,
                         HTTPSOAP.transport == URL_TYPE.PLAIN_HTTP,
                     ))

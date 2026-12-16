@@ -8,11 +8,17 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import logging
 import os
+import sys
 import tempfile
 from unittest import TestCase, main
 import yaml
 
+# The directory with the throwaway test environment helpers
+_enmasse_tests_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, _enmasse_tests_dir)
+
 # Zato
+from zato.common.test.enmasse_.env_helper import get_shared_environment
 from zato.cli.enmasse.client import cleanup_enmasse, get_session_from_server_dir
 from zato.cli.enmasse.exporter import EnmasseYAMLExporter
 from zato.cli.enmasse.importer import EnmasseYAMLImporter
@@ -22,7 +28,6 @@ from zato.cli.enmasse.importers.group import GroupImporter
 from zato.cli.enmasse.importers.channel_rest import ChannelImporter
 from zato.common.test.enmasse_._template_complex_01 import template_complex_01
 from zato.common.typing_ import cast_
-from zato.common.defaults import default_server_base_dir
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,7 +49,8 @@ class TestEnmasseChannelRESTExporter(TestCase):
     """
 
     def setUp(self) -> 'None':
-        self.server_path = default_server_base_dir
+        environment = get_shared_environment()
+        self.server_path = environment.server_dir
 
         self.temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.yaml')
         _ = self.temp_file.write(template_complex_01.encode('utf-8'))
@@ -72,9 +78,6 @@ class TestEnmasseChannelRESTExporter(TestCase):
 
         if not self.yaml_config:
             self.yaml_config = self.importer.from_path(self.temp_file.name)
-
-        # Ensure importer has cluster context
-        _ = self.importer.get_cluster(self.session)
 
         # Import security definitions first, as channels may depend on them
         security_defs_from_yaml = self.yaml_config.get('security', [])
@@ -112,12 +115,11 @@ class TestEnmasseChannelRESTExporter(TestCase):
                 self.importer.group_defs = self.group_importer.group_defs
 
             # Import the channel definitions
-            self.channel_importer.importer.cluster_id = self.importer.cluster_id
             created, updated = self.channel_importer.sync_channel_rest(rest_channels, self.session)
             logger.info('Imported %d REST channels (created=%d, updated=%d)', len(created) + len(updated), len(created), len(updated))
 
             # Test that the imported channels can be exported correctly
-            all_exported_channels = self.channel_exporter.export(self.session, self.importer.cluster_id)
+            all_exported_channels = self.channel_exporter.export(self.session)
 
             # Filter exported channels to only include those with names starting with "enmasse"
             exported_channels = [channel for channel in all_exported_channels if channel['name'].startswith('enmasse')]
@@ -159,6 +161,29 @@ class TestEnmasseChannelRESTExporter(TestCase):
                 if rate_limiting := channel_def.get('rate_limiting'):
                     channel_required['rate_limiting'] = rate_limiting
 
+                # Add response_cache if present - the template contains only non-default values,
+                # so the export returns the same block verbatim
+                if response_cache := channel_def.get('response_cache'):
+                    channel_required['response_cache'] = response_cache
+
+                # The audit log flag is exported only when it is off
+                if channel_def.get('is_audit_log_active') is False:
+                    channel_required['is_audit_log_active'] = False
+
+                # The OpenAPI flag is exported only when it is off
+                if channel_def.get('should_include_in_openapi') is False:
+                    channel_required['should_include_in_openapi'] = False
+
+                # The deprecation attributes are exported only when the channel is deprecated
+                if channel_def.get('is_deprecated') is True:
+                    channel_required['is_deprecated'] = True
+
+                    if deprecation_sunset := channel_def.get('deprecation_sunset'):
+                        channel_required['deprecation_sunset'] = deprecation_sunset
+
+                    if deprecation_successor := channel_def.get('deprecation_successor'):
+                        channel_required['deprecation_successor'] = deprecation_successor
+
                 # Add this channel's requirements to our dictionary
                 required_channel_fields[channel_name] = channel_required
 
@@ -189,7 +214,7 @@ class TestEnmasseChannelRESTExporter(TestCase):
         if self.session:
             self.session.close()
         os.unlink(self.temp_file.name)
-        cleanup_enmasse()
+        cleanup_enmasse(self.server_path)
 
 # ################################################################################################################################
 # ################################################################################################################################

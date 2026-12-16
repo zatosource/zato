@@ -7,6 +7,7 @@
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
     <link rel="stylesheet" type="text/css" href="/static/css/invoker.css">
     <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -22,6 +23,7 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
 
     {% comment %} LDAP {% endcomment %}
@@ -94,15 +96,11 @@
 {% endblock %}
 
 {% block "content" %}
-{% if not zato_clusters %}
-    {% include "zato/no-clusters.html" %}
-{% else %}
 
     <div id="user-message-div" style='display:none'><pre id="user-message" class="user-message"></pre></div>
 
-    {% if cluster_id %}
         <div id="markup">
-            <h2 class="zato">Outgoing LDAP connections</h2>
+            <h2 class="zato">{% include "zato/include/header-brand.html" with badge="LDAP" %}Outgoing LDAP connections</h2>
 
 {% with has_generic="1" generic_type="outconn-ldap" %}
     {% include "zato/search-form.html" with page_prompt="Show outgoing connections" %}
@@ -254,9 +252,9 @@
         <div id="create-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-ldap-create" %}" method="post" id="create-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
                         <tr>
-                            <td style="vertical-align:middle;width:8%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ create_form.name.id_for_label }}">Name</label></td>
                             <td>{{ create_form.name }}</td>
                         </tr>
 
@@ -264,12 +262,12 @@
                             <td style="vertical-align:middle"></td>
                             <td>
 
-                                <label>
+                                <label for="{{ create_form.is_active.id_for_label }}">
                                 Active
                                 {{ create_form.is_active }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.pool_size.id_for_label }}">
                                 Pool size
                                 {{ create_form.pool_size }}
                                 </label>
@@ -277,7 +275,7 @@
                         </tr>
                         <tr>
                             <td>
-                                Username
+                                <label for="{{ create_form.username.id_for_label }}">Username</label>
                             </td>
                             <td>
                                 <label>
@@ -287,7 +285,7 @@
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
-                                Servers
+                                <label for="{{ create_form.server_list.id_for_label }}">Servers</label>
                         </td>
                             <td>
                                 {{ create_form.server_list }}
@@ -305,12 +303,12 @@
                         <tr class="pool-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.pool_name.id_for_label }}">
                                 Name
                                 {{ create_form.pool_name }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.pool_max_cycles.id_for_label }}">
                                 Max. cycles
                                 {{ create_form.pool_max_cycles }}
                                 </label>
@@ -319,17 +317,17 @@
                         <tr class="pool-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.pool_ha_strategy.id_for_label }}">
                                 HA
                                 {{ create_form.pool_ha_strategy }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.get_info.id_for_label }}">
                                 Info
                                 {{ create_form.get_info }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.auto_bind.id_for_label }}">
                                 Auto-bnd
                                 {{ create_form.auto_bind }}
                                 </label>
@@ -347,17 +345,17 @@
                         <tr class="timeout-block hidden">
                             <td>Timeout</td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.connect_timeout.id_for_label }}">
                                 Connection
                                 {{ create_form.connect_timeout }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.pool_exhaust_timeout.id_for_label }}">
                                 Exhaust
                                 {{ create_form.pool_exhaust_timeout }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.pool_keep_alive.id_for_label }}">
                                 Keep-alive
                                 {{ create_form.pool_keep_alive }}
                                 </label>
@@ -442,12 +440,12 @@
                         <tr class="auth-block hidden">
                             <td>Auth</td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.auth_type.id_for_label }}">
                                 Type
                                 {{ create_form.auth_type }}
-                                <label>
+                                </label>
                                 |
-                                <label>
+                                <label for="{{ create_form.sasl_mechanism.id_for_label }}">
                                 SASL
                                 {{ create_form.sasl_mechanism }}
                                 </label>
@@ -464,7 +462,7 @@
                         <tr class="misc-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ create_form.is_read_only.id_for_label }}">
                                     R/O
                                     {{ create_form.is_read_only }}
                                     </label>
@@ -474,17 +472,17 @@
                                     {{ create_form.is_stats_enabled }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ create_form.use_auto_range.id_for_label }}">
                                     Auto-rng
                                     {{ create_form.use_auto_range }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ create_form.should_check_names.id_for_label }}">
                                     Chk. names
                                     {{ create_form.should_check_names }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ create_form.should_return_empty_attrs.id_for_label }}">
                                     Emp. attrs
                                     {{ create_form.should_return_empty_attrs }}
                                     </label>
@@ -492,13 +490,15 @@
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="create-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                 </form>
             </div>
         </div>
@@ -506,10 +506,10 @@
         <div id="edit-div" class='data-popup ignore'>
             <div class="bd">
                 <form novalidate action="{% url "out-ldap-edit" %}" method="post" id="edit-form">
-                    <table class="form-data">
+                    <table class="form-data fit-labels">
 
                         <tr>
-                            <td style="vertical-align:middle;width:8%">Name</td>
+                            <td style="vertical-align:middle"><label for="{{ edit_form.name.id_for_label }}">Name</label></td>
                             <td>{{ edit_form.name }}</td>
                         </tr>
 
@@ -517,12 +517,12 @@
                             <td style="vertical-align:middle"></td>
                             <td>
 
-                                <label>
+                                <label for="{{ edit_form.is_active.id_for_label }}">
                                 Active
                                 {{ edit_form.is_active }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.pool_size.id_for_label }}">
                                 Pool size
                                 {{ edit_form.pool_size }}
                                 </label>
@@ -530,7 +530,7 @@
                         </tr>
                         <tr>
                             <td>
-                                Username
+                                <label for="{{ edit_form.username.id_for_label }}">Username</label>
                             </td>
                             <td>
                                 <label>
@@ -540,7 +540,7 @@
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
-                                Servers
+                                <label for="{{ edit_form.server_list.id_for_label }}">Servers</label>
                         </td>
                             <td>
                                 {{ edit_form.server_list }}
@@ -558,12 +558,12 @@
                         <tr class="pool-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.pool_name.id_for_label }}">
                                 Name
                                 {{ edit_form.pool_name }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.pool_max_cycles.id_for_label }}">
                                 Max. cycles
                                 {{ edit_form.pool_max_cycles }}
                                 </label>
@@ -572,17 +572,17 @@
                         <tr class="pool-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.pool_ha_strategy.id_for_label }}">
                                 HA
                                 {{ edit_form.pool_ha_strategy }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.get_info.id_for_label }}">
                                 Info
                                 {{ edit_form.get_info }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.auto_bind.id_for_label }}">
                                 Auto-bnd
                                 {{ edit_form.auto_bind }}
                                 </label>
@@ -600,17 +600,17 @@
                         <tr class="timeout-block hidden">
                             <td>Timeout</td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.connect_timeout.id_for_label }}">
                                 Connection
                                 {{ edit_form.connect_timeout }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.pool_exhaust_timeout.id_for_label }}">
                                 Exhaust
                                 {{ edit_form.pool_exhaust_timeout }}
                                 </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.pool_keep_alive.id_for_label }}">
                                 Keep-alive
                                 {{ edit_form.pool_keep_alive }}
                                 </label>
@@ -695,12 +695,12 @@
                         <tr class="auth-block hidden">
                             <td>Auth</td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.auth_type.id_for_label }}">
                                 Type
                                 {{ edit_form.auth_type }}
-                                <label>
+                                </label>
                                 |
-                                <label>
+                                <label for="{{ edit_form.sasl_mechanism.id_for_label }}">
                                 SASL
                                 {{ edit_form.sasl_mechanism }}
                                 </label>
@@ -717,7 +717,7 @@
                         <tr class="misc-block hidden">
                             <td></td>
                             <td>
-                                <label>
+                                <label for="{{ edit_form.is_read_only.id_for_label }}">
                                     R/O
                                     {{ edit_form.is_read_only }}
                                     </label>
@@ -727,17 +727,17 @@
                                     {{ edit_form.is_stats_enabled }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ edit_form.use_auto_range.id_for_label }}">
                                     Auto-rng
                                     {{ edit_form.use_auto_range }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ edit_form.should_check_names.id_for_label }}">
                                     Chk. names
                                     {{ edit_form.should_check_names }}
                                     </label>
                                     |
-                                    <label>
+                                    <label for="{{ edit_form.should_return_empty_attrs.id_for_label }}">
                                     Emp. attrs
                                     {{ edit_form.should_return_empty_attrs }}
                                     </label>
@@ -745,13 +745,15 @@
                         </tr>
 
                         <tr>
-                            <td colspan="2" style="text-align:right">
-                                <input type="submit" value="OK" />
-                                <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                            <td colspan="2" class="form-actions">
+                                <span class="how-it-works-badge" id="edit-how-it-works">How does it work?</span>
+                                <span class="form-buttons">
+                                    <input type="submit" value="OK" />
+                                    <button type='button' onclick='javascript:$.fn.zato.data_table.close(this)'>Cancel</button>
+                                </span>
                             </td>
                         </tr>
                     </table>
-                    <input type="hidden" id="id_edit-cluster_id" name="cluster_id" value="{{ cluster_id }}" />
                     <input type="hidden" id="id_edit-id" name="id" />
                 </form>
             </div>
@@ -766,10 +768,9 @@
                             <td id="change-password-name"></td>
                         </tr>
                         <tr>
-                            <td style="vertical-align:middle">Password</td>
+                            <td style="vertical-align:middle"><label for="{{ change_password_form.password.id_for_label }}">Password</label></td>
                             <td>{{ change_password_form.password }}
                                 <input type="hidden" id="id_change_password-id" name="id" />
-                                <input type="hidden" id="id_change_password-cluster_id" name="cluster_id" value='{{ cluster_id}}' />
                             </td>
                         </tr>
                         <tr>
@@ -783,9 +784,7 @@
             </div>
         </div>
 
-    {% endif %}
 
 
-{% endif %}{% comment %}not zato_clusters{% endcomment %}
 
 {% endblock %}

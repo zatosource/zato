@@ -1,0 +1,92 @@
+@import url("tag.css");
+
+/* Dashboard kit - the role tag.
+   A short uppercase word tinted by the part the message plays in its exchange.
+   The face itself is the shared dashboard tag - this file only names the hues. */
+
+.dashboard-role-request {
+    color: #0f6ea8;
+    background: rgba(15, 110, 168, 0.1);
+}
+
+.dashboard-role-response {
+    color: #1b813e;
+    background: rgba(27, 129, 62, 0.1);
+}
+
+/* What the platform itself wrote down, which asked for nothing and answered nothing */
+
+.dashboard-role-none {
+    color: #7d8794;
+    background: rgba(110, 110, 115, 0.1);
+}
+
+/* A scheduler job's run - work done at its appointed time */
+
+.dashboard-role-job {
+    color: #a1670f;
+    background: rgba(161, 103, 15, 0.1);
+}
+
+/* A service's request, response or note - the service that ran, whichever way it was invoked */
+
+.dashboard-role-service {
+    color: #6a3fb5;
+    background: rgba(106, 63, 181, 0.1);
+}
+
+/* A file transfer event - a file moving, which asks for nothing and answers nothing */
+
+.dashboard-role-transfer {
+    color: #0d7a73;
+    background: rgba(13, 122, 115, 0.1);
+}
+
+/* A log access record - a config change or someone reading a message body */
+
+.dashboard-role-access {
+    color: #7d8794;
+    background: rgba(110, 110, 115, 0.1);
+}
+
+/* ------------------------------------------------------------ */
+/* Inside a dark frame                                           */
+/* ------------------------------------------------------------ */
+
+/* The same three tags lifted to where they can be read against a dark panel, since a tint
+   meant to sit on white all but disappears on one */
+
+.dashboard-role-dark.dashboard-role-request {
+    color: #6fb6e8;
+    background: rgba(111, 182, 232, 0.18);
+}
+
+.dashboard-role-dark.dashboard-role-response {
+    color: #74cf92;
+    background: rgba(116, 207, 146, 0.18);
+}
+
+.dashboard-role-dark.dashboard-role-none {
+    color: #a8aebc;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.dashboard-role-dark.dashboard-role-job {
+    color: #e8c46f;
+    background: rgba(232, 196, 111, 0.18);
+}
+
+.dashboard-role-dark.dashboard-role-service {
+    color: #b899f0;
+    background: rgba(184, 153, 240, 0.18);
+}
+
+.dashboard-role-dark.dashboard-role-transfer {
+    color: #6fd3c9;
+    background: rgba(111, 211, 201, 0.18);
+}
+
+.dashboard-role-dark.dashboard-role-access {
+    color: #a8aebc;
+    background: rgba(255, 255, 255, 0.12);
+}

@@ -1,0 +1,25 @@
+{% comment %}
+Health check tab - a generic component attachable to any connection type that has a ping,
+starting with outgoing REST and SOAP connections. The connection is pinged on the given
+schedule and each ping's outcome lands in the connection's audit log under its health source,
+which is what the Alerts tab's rules read.
+
+Expects in the context:
+* form         - the create or edit form
+* action       - "create" or "edit"
+* field_prefix - "" for create, "edit-" for edit
+{% endcomment %}
+
+<table class="form-data">
+
+    <tr>
+        <td style="vertical-align:middle;width:19%"><label for="id_{{ field_prefix }}health_check_run_every">Run every</label></td>
+        <td>
+            {{ form.health_check_run_every }}
+            {{ form.health_check_run_unit }}
+        </td>
+    </tr>
+
+</table>
+
+{{ form.health_check_job_id }}

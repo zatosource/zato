@@ -7,13 +7,14 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-import os
 import time
 
 # Zato
+from zato.common.crypto.api import CryptoManager
 from zato.common.test.playwright_pubsub import collect_console_errors, collect_http_errors, confirm_delete, create_topic, \
     filter_console_noise, get_item_id, get_table_row_count, navigate_to_page, open_create_dialog, open_edit_dialog, \
-    open_publish_overlay, submit_create_form, submit_edit_form, trigger_delete
+    open_publish_overlay, submit_edit_form, trigger_delete
+from zato.common.typing_ import any_, cast_
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -25,9 +26,9 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
-_Page_Url_Pattern = '/zato/pubsub/topic/?cluster=1'
+_Page_Url_Pattern = '/zato/pubsub/topic/'
 
-_Test_Name_Prefix = 'test.life.' + os.urandom(4).hex() + '.'
+_Test_Name_Prefix = 'test.life.' + CryptoManager.generate_hex_string(32) + '.'
 
 _Page_Size = 20
 
@@ -78,7 +79,7 @@ class TestPubSubTopicLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect console errors ..
-        console_errors = [] # type: list
+        console_errors: 'list' = []
         collect_console_errors(page, console_errors)
 
         # .. perform the full CRUD cycle ..
@@ -96,7 +97,7 @@ class TestPubSubTopicLifecycle:
         base_url = zato_dashboard['dashboard_url']
 
         # Collect server errors ..
-        server_errors = [] # type: list
+        server_errors: 'list' = []
         collect_http_errors(page, server_errors)
 
         # .. perform the full CRUD cycle ..
@@ -168,7 +169,7 @@ class TestPubSubTopicLifecycle:
         sorted_desc = [name_c, name_b, name_a]
 
         # .. reload with query filter so our test rows are visible ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={_Test_Name_Prefix}sort')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={_Test_Name_Prefix}sort')
 
         # .. click the Name column header to trigger a sort ..
         page.click('#data-table thead th:nth-child(3)')
@@ -219,12 +220,12 @@ class TestPubSubTopicLifecycle:
         topic = create_topic(page, base_url, _Test_Name_Prefix, 'edit-desc')
 
         # .. reload so the server renders the no-value indicator ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={topic["name"]}')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={topic["name"]}')
 
         # .. verify the description cell shows the placeholder ..
         row_selector = f'#data-table tbody tr:has(td:text-is("{topic["name"]}"))'
         row = page.query_selector(row_selector)
-        cells = row.query_selector_all('td')
+        cells = cast_('any_', row).query_selector_all('td')
         desc_text = cells[3].inner_text().strip()
         assert desc_text == '---', f'Expected "---" for empty description, got: "{desc_text}"'
 
@@ -238,7 +239,7 @@ class TestPubSubTopicLifecycle:
 
         # .. verify the description cell is updated.
         row = page.query_selector(row_selector)
-        cells = row.query_selector_all('td')
+        cells = cast_('any_', row).query_selector_all('td')
         desc_text = cells[3].inner_text().strip()
         assert desc_text == 'Added description', \
             f'Expected "Added description", got: "{desc_text}"'
@@ -257,12 +258,12 @@ class TestPubSubTopicLifecycle:
         topic = create_topic(page, base_url, _Test_Name_Prefix, 'edit-desc-clear', 'Has a description')
 
         # .. reload so the server renders the row ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={topic["name"]}')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={topic["name"]}')
 
         # .. verify the description is shown ..
         row_selector = f'#data-table tbody tr:has(td:text-is("{topic["name"]}"))'
         row = page.query_selector(row_selector)
-        cells = row.query_selector_all('td')
+        cells = cast_('any_', row).query_selector_all('td')
         desc_text = cells[3].inner_text().strip()
         assert desc_text == 'Has a description', \
             f'Expected "Has a description", got: "{desc_text}"'
@@ -277,7 +278,7 @@ class TestPubSubTopicLifecycle:
 
         # .. verify the description cell now shows the form_hint placeholder.
         row = page.query_selector(row_selector)
-        cells = row.query_selector_all('td')
+        cells = cast_('any_', row).query_selector_all('td')
         desc_text = cells[3].inner_text().strip()
         desc_html = cells[3].inner_html()
 
@@ -304,7 +305,7 @@ class TestPubSubTopicLifecycle:
         open_publish_overlay(page, topic['item_id'])
 
         # .. verify the title contains the topic name.
-        title_elem = page.query_selector('#invoker-modal-title')
+        title_elem = cast_('any_', page.query_selector('#invoker-modal-title'))
         title_text = title_elem.inner_text()
         assert topic['name'] in title_text, \
             f'Expected topic name "{topic["name"]}" in overlay title, got: "{title_text}"'
@@ -370,7 +371,7 @@ class TestPubSubTopicLifecycle:
 
         # .. click Next to page 2 ..
         page.click('.action-panel a:has-text("Next")')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
         time.sleep(0.3)
 
         cells_p2 = page.query_selector_all('#data-table tbody tr:not(.ignore) td:nth-child(3)')
@@ -381,7 +382,7 @@ class TestPubSubTopicLifecycle:
 
         # .. click Next to page 3 ..
         page.click('.action-panel a:has-text("Next")')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
         time.sleep(0.3)
 
         cells_p3 = page.query_selector_all('#data-table tbody tr:not(.ignore) td:nth-child(3)')
@@ -391,7 +392,7 @@ class TestPubSubTopicLifecycle:
 
         # .. click Previous back to page 2 ..
         page.click('.action-panel a:has-text("Previous")')
-        page.wait_for_selector('#data-table', state='visible')
+        _ = page.wait_for_selector('#data-table', state='visible')
         time.sleep(0.3)
 
         cells_back = page.query_selector_all('#data-table tbody tr:not(.ignore) td:nth-child(3)')
@@ -420,7 +421,7 @@ class TestPubSubTopicLifecycle:
             created_names.append(topic['name'])
 
         # .. navigate with query filter ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={filter_prefix}')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={filter_prefix}')
 
         # .. collect all visible names ..
         cells = page.query_selector_all('#data-table tbody tr:not(.ignore) td:nth-child(3)')
@@ -452,7 +453,7 @@ class TestPubSubTopicLifecycle:
         navigate_to_page(page, base_url, _Page_Url_Pattern)
 
         # .. verify info text ..
-        action_panel = page.query_selector('.action-panel')
+        action_panel = cast_('any_', page.query_selector('.action-panel'))
         panel_text = action_panel.inner_text()
 
         assert 'Page 1 of' in panel_text, f'Expected "Page 1 of" in panel, got: "{panel_text}"'
@@ -471,12 +472,17 @@ class TestPubSubTopicLifecycle:
         # .. count rows before ..
         count_before = get_table_row_count(page)
 
-        # .. click "Import demo config" ..
-        page.click('a:has-text("Import demo config")')
+        # .. click "Import demo config" and wait for the import GET itself - the import runs
+        # .. a synchronous enmasse subprocess server-side, so it needs a generous timeout,
+        # .. and on success the page calls window.location.reload(), hence the navigation wait ..
+        with page.expect_navigation(wait_until='load', timeout=150000):
+            with page.expect_response('**/zato/pubsub/import-demo-config', timeout=120000) as response_info:
+                page.click('a:has-text("Import demo config")')
 
-        # .. wait for page reload ..
-        page.wait_for_load_state('networkidle', timeout=30000)
-        page.wait_for_selector('#data-table', state='visible')
+        response = response_info.value
+        assert response.status == 200, f'Import demo config returned {response.status}'
+
+        _ = page.wait_for_selector('#data-table', state='visible')
 
         # .. verify topics appeared.
         count_after = get_table_row_count(page)
@@ -510,7 +516,7 @@ class TestPubSubTopicLifecycle:
         indicator = page.wait_for_selector(
             '#create-form .zato-name-invalid', state='visible', timeout=10000)
 
-        indicator_text = indicator.inner_text()
+        indicator_text = cast_('any_', indicator).inner_text()
         assert 'Name cannot be used' in indicator_text, \
             f'Expected "Name cannot be used", got: "{indicator_text}"'
 
@@ -546,7 +552,7 @@ class TestPubSubTopicLifecycle:
         indicator = page.wait_for_selector(
             '#create-form .zato-name-invalid', state='visible', timeout=10000)
 
-        indicator_text = indicator.inner_text()
+        indicator_text = cast_('any_', indicator).inner_text()
         assert 'Name cannot be used' in indicator_text, \
             f'Expected "Name cannot be used", got: "{indicator_text}"'
 
@@ -579,7 +585,7 @@ class TestPubSubTopicLifecycle:
         indicator = page.wait_for_selector(
             '#create-form .zato-name-invalid', state='visible', timeout=10000)
 
-        indicator_text = indicator.inner_text()
+        indicator_text = cast_('any_', indicator).inner_text()
         assert 'Name cannot be used' in indicator_text, \
             f'Expected "Name cannot be used", got: "{indicator_text}"'
 
@@ -621,7 +627,7 @@ class TestPubSubTopicLifecycle:
         topic = create_topic(page, base_url, _Test_Name_Prefix, 'edit-invalid')
 
         # .. reload so the server knows about it ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={topic["name"]}')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={topic["name"]}')
 
         # .. open the edit dialog ..
         open_edit_dialog(page, 'topic', topic['item_id'])
@@ -635,7 +641,7 @@ class TestPubSubTopicLifecycle:
         indicator = page.wait_for_selector(
             '#edit-form .zato-name-invalid', state='visible', timeout=10000)
 
-        indicator_text = indicator.inner_text()
+        indicator_text = cast_('any_', indicator).inner_text()
         assert 'Name cannot be used' in indicator_text, \
             f'Expected "Name cannot be used", got: "{indicator_text}"'
 
@@ -661,7 +667,7 @@ class TestPubSubTopicLifecycle:
         topic_b = create_topic(page, base_url, _Test_Name_Prefix, 'dup-b')
 
         # .. reload so the server knows about both ..
-        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}&query={_Test_Name_Prefix}dup')
+        navigate_to_page(page, base_url, f'{_Page_Url_Pattern}?query={_Test_Name_Prefix}dup')
 
         # .. edit topic_b to have topic_a's name ..
         item_id = get_item_id(page, topic_b['name'])
@@ -675,7 +681,7 @@ class TestPubSubTopicLifecycle:
         taken_indicator = page.wait_for_selector(
             '#edit-form .zato-unique-taken', state='visible', timeout=10000)
 
-        taken_text = taken_indicator.inner_text()
+        taken_text = cast_('any_', taken_indicator).inner_text()
         assert 'Already taken' in taken_text, f'Expected "Already taken", got: "{taken_text}"'
 
 # ################################################################################################################################
