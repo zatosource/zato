@@ -18,7 +18,7 @@ from zato.admin.web.alerts_tab_picks import get_live_items, Live_Type_Email_Conn
 from zato.admin.web.util import get_pubsub_security_definitions
 from zato.admin.web.views import method_allowed
 from zato.admin.web.views.http_soap import _outgoing_only_security_types, _rest_security_type_supported
-from zato.common.api import Sec_Def_Type_Name
+from zato.common.api import MCP, Sec_Def_Type_Name
 from zato.common.json_internal import dumps, loads
 
 # ################################################################################################################################
@@ -61,6 +61,13 @@ def _security_rest_outgoing_filter(item:'strdict') -> 'bool':
 
     # This must match the filter that the outgoing REST connection page applies when it renders its own select.
     return item['sec_type'] in _rest_security_type_supported
+
+# ################################################################################################################################
+
+def _user_service_filter(item:'strdict') -> 'bool':
+
+    # This must match the services that the workflow designer offers for a call - those not internal to Zato.
+    return not item['name'].startswith(MCP.Internal_Service_Prefixes)
 
 # ################################################################################################################################
 
@@ -118,6 +125,29 @@ OBJECT_TYPE_CONFIG:'stranydict' = {
         'id_field': 'name',
         'label_format': '{name}',
         'extra_params': {
+            'paginate': False,
+        },
+        'filter_func': None,
+    },
+
+    'user_service': {
+        'service_name': 'zato.service.get-list',
+        'id_field': 'name',
+        'label_format': '{name}',
+        'extra_params': {
+            'paginate': False,
+        },
+        'filter_func': _user_service_filter,
+    },
+
+    'security_workflow_channel': {
+        'service_name': 'zato.security.get-list',
+        'id_field': 'id',
+        'label_format': '{name}',
+        'extra_params': {
+            # This must match the types and the definitions that the channels of the workflow designer offer
+            'sec_type': ['basic_auth', 'apikey', 'oauth', 'mtls', 'wss'],
+            'needs_internal': False,
             'paginate': False,
         },
         'filter_func': None,
