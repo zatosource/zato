@@ -2428,8 +2428,14 @@ class Echo(Service):
         payload = self.request.payload
         self.logger.info(f'Received request: `{{payload}}`')
 
+        # .. a list or an object counts its items, a scalar such as an integer counts as one item ..
+        if isinstance(payload, (dict, list)):
+            item_count = len(payload)
+        else:
+            item_count = 1
+
         # .. write a note with the payload as its data ..
-        self.audit.write('Echoed the request back', data=payload, item_count=len(payload))
+        self.audit.write('Echoed the request back', data=payload, item_count=item_count)
 
         # .. and return the payload unchanged.
         self.response.payload = payload
