@@ -15,6 +15,9 @@ import sys
 # gevent
 from gevent import sleep
 
+# Zato
+from zato.common.defaults import default_server_base_dir
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -22,6 +25,12 @@ if 0:
     from sh import RunningCommand
     from zato.cli import ServerAwareCommand
     from zato.common.typing_ import any_, anydict, anylist, stranydict
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# What a command that returns no response prints to stdout
+_default_stdout = b'(None)\n'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -106,14 +115,11 @@ class CommandLineInvoker:
         server_location:'str' = ''
         ) -> 'None':
 
-        # Imported here to rule out circular references
-        from zato.common.test.config import TestConfig
-
         self.check_stdout = check_stdout
         self.check_exit_code = check_exit_code
 
-        self.expected_stdout = expected_stdout or TestConfig.default_stdout
-        self.server_location = server_location or TestConfig.server_location
+        self.expected_stdout = expected_stdout or _default_stdout
+        self.server_location = server_location or default_server_base_dir
 
 # ################################################################################################################################
 

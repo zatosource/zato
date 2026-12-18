@@ -1,6 +1,4 @@
 
-.PHONY: test
-
 Zato_Python_Dir=$(CURDIR)/../bin
 Zato_Package_Name=zato-client
 PYTHON_BIN = python3

@@ -1,6 +1,3 @@
-.coverage
-.coverage_*
-.cr-session.sqlite
 .hypothesis
 /.lock
 /.tmp
@@ -46,7 +43,6 @@ code/sec-wall-trunk-src/*
 code/share/*
 code/src/*
 code/support-linux/bin/uvx
-code/tests/.pytest_*
 code/tmp
 code/util/extra/
 code/uv.lock
@@ -93,36 +89,8 @@ vscode
 **/artifacts/
 **/coverage/
 
-# Playwright
-.pytest_cache_playwright/
-
-# Where each multi-suite test target remembers which suite it stopped on
-.test-*-resume
-
-# Where each make goal records the stages and the tests that its next run resumes from
-.resume-state/
-
-# Where each set of make goals records the times at which its runs reached their milestones
-code/tests/.progress/
-
-# Where the standalone HL7 systems of the live tests record their state and keep their fetched artifacts
-.hl7-live/
-
-# Cosmic-ray mutation testing
-*.py.meta
-
 # CycloneDX SBOM output
 /sbom/
-
-# Compiled clients of the MLLP language tests, built on demand from their own sources
-code/tests/python/zato-server/mllp_languages/clients/*/.build/
-
-# The Gradle-built HL7 MLLP client and listener, and the Gradle distribution they bootstrap
-code/tests/java/hl7-mllp-client/build/
-code/tests/java/hl7-mllp-client/.gradle/
-code/tests/java/hl7-mllp-server/build/
-code/tests/java/hl7-mllp-server/.gradle/
-code/tests/java/.gradle-dist/
 
 demo.css
 demo.js

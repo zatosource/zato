@@ -1,9 +1,0 @@
-{
-  "resourceType": "DetectedIssue",
-  "id": "allergy",
-  "text": {
-    "status": "generated",
-    "{http://www.w3.org/1999/xhtml}div": null
-  },
-  "status": "final"
-}

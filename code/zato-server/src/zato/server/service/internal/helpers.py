@@ -13,16 +13,17 @@ from dataclasses import dataclass
 from io import StringIO
 from json import loads
 from logging import DEBUG, getLogger
+from random import randint
 from tempfile import gettempdir
 from traceback import format_exc
 from unittest import TestCase
 from urllib.request import urlopen
+from uuid import uuid4
 
 # Prometheus
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 # Zato
-from zato.common.test import rand_csv, rand_string
 from zato.common.typing_ import cast_, intnone, list_, optional
 from zato.common.util.api import utcnow
 from zato.common.util.open_ import open_w
@@ -53,6 +54,14 @@ default_services_allowed = (
 
 # The scheduler's HTTP query API binds on this port unless the environment overrides it
 _scheduler_http_port = os.environ.get('Zato_Scheduler_HTTP_Port', '35100')
+
+# The default data of a command test - this many random integers, each in this range, separated by commas
+_command_test_data_count = 3
+_command_test_data_min   = 1
+_command_test_data_max   = 100
+
+# The prefix of the name of the file with the data of a command test
+_command_test_file_prefix = 'a-commands-test_invoke_core-'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -382,7 +391,10 @@ class CommandsService(Service):
             tmp_dir = gettempdir()
 
             # Test data that we will expect to read back from a test file
-            data = data or rand_csv()
+            if not data:
+                numbers = [randint(_command_test_data_min, _command_test_data_max) for _ in range(_command_test_data_count)]
+                data = ','.join(str(number) for number in numbers)
+
             len_data = len(data)
 
             # If we use the default timeout, it actually means that we do not want to have any
@@ -390,7 +402,7 @@ class CommandsService(Service):
                 timeout = cast_('float', None)
 
             # Where our test data is
-            test_file_name = rand_string(prefix='commands-test_invoke_core') + '.txt'
+            test_file_name = _command_test_file_prefix + uuid4().hex + '.txt'
             full_path = os.path.join(tmp_dir, test_file_name)
 
             # Log useful details
