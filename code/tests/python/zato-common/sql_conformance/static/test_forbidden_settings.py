@@ -9,8 +9,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Zato
 from zato.common.test.sql_conformance.forbidden import get_forbidden_patterns, ModuleCtx as ForbiddenModuleCtx
 from zato.common.test.sql_conformance.linked import get_linked_entries, ModuleCtx as LinkedModuleCtx
-from zato.common.test.sql_conformance.rust_source import get_line
-from zato.common.test.sql_conformance.sources import get_setting_files
+from zato.common.test.sql_conformance.sources import get_line, get_setting_files
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -8,13 +8,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import ast
-import re
 
 # Zato
 from zato.common.test.sql_conformance.python_ast import get_calls, get_dotted_name, get_import_aliases, get_module_name, parse
-from zato.common.test.sql_conformance.rust_source import get_enclosing_function, get_line, get_test_module_paths, \
-     remove_test_modules
-from zato.common.test.sql_conformance.sources import get_python_files, get_rust_files
+from zato.common.test.sql_conformance.sources import get_python_files
 
 # Local
 from registry import Customer_Engine_Sites, Engine_Constructors, External_Database_Tests, ModuleCtx as RegistryModuleCtx
@@ -23,9 +20,7 @@ from registry import Customer_Engine_Sites, Engine_Constructors, External_Databa
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import intlist, strlist
-
-    intlist = intlist
+    from zato.common.typing_ import strlist
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,10 +33,6 @@ class ModuleCtx:
         'sqlalchemy.engine.create_engine',
         'sqlalchemy.ext.asyncio.create_async_engine',
     })
-
-    # The connection of tokio-postgres, in a module that uses it, other than a call of a method of the same type
-    Rust_PostgreSQL_Crate = 'tokio_postgres'
-    Rust_PostgreSQL_Connect = re.compile(r'(?<!\bself)\.connect\s*\(')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -109,39 +100,6 @@ def test_python_customer_sites_exist() -> 'None':
 
     missing = set(Customer_Engine_Sites) - found
     assert not missing, missing
-
-# ################################################################################################################################
-
-def test_rust_opens_no_connections() -> 'None':
-    """ The Rust code opens no database.
-    """
-    findings:'strlist' = []
-
-    sources = get_rust_files()
-    test_module_paths = get_test_module_paths(sources)
-
-    for source in sources:
-
-        # A module in a file of its own that only the tests compile is not production code ..
-        if source.path in test_module_paths:
-            continue
-
-        # .. and neither is one within a file.
-        text = source.read()
-        text = remove_test_modules(text)
-
-        indexes:'intlist' = []
-
-        if ModuleCtx.Rust_PostgreSQL_Crate in text:
-            for match in ModuleCtx.Rust_PostgreSQL_Connect.finditer(text):
-                indexes.append(match.start())
-
-        for index in indexes:
-            function_name = get_enclosing_function(text, index)
-            line = get_line(text, index)
-            findings.append(f'{source.path}:{line} -> {function_name}')
-
-    assert not findings, '\n'.join(findings)
 
 # ################################################################################################################################
 # ################################################################################################################################

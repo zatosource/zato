@@ -35,9 +35,8 @@ class ModuleCtx:
 
     # The suffixes of the files that the checks read
     Python_Suffix = '.py'
-    Rust_Suffix   = '.rs'
 
-    Setting_Suffixes = ('.py', '.rs', '.sql', '.yaml', '.yml', '.sh', '.mk', '.toml', '.c', '.conf', '.ini')
+    Setting_Suffixes = ('.py', '.sql', '.yaml', '.yml', '.sh', '.mk', '.toml', '.c', '.conf', '.ini')
 
     # The names of the files without a suffix that the checks read
     Setting_Names = ('Makefile', 'Dockerfile', 'Dockerfile.apt-base')
@@ -210,16 +209,10 @@ def get_python_files(*, is_production:'bool') -> 'source_file_list':
 
 # ################################################################################################################################
 
-def get_rust_files() -> 'source_file_list':
-    """ Returns the Rust files of production code.
+def get_line(text:'str', index:'int') -> 'int':
+    """ Returns the line number of the given index.
     """
-    out:'source_file_list' = []
-
-    for item in get_source_files():
-        if item.path.endswith(ModuleCtx.Rust_Suffix):
-            if item.is_production:
-                out.append(item)
-
+    out = text.count('\n', 0, index) + 1
     return out
 
 # ################################################################################################################################

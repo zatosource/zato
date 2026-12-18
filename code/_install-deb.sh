@@ -84,15 +84,6 @@ fi
 mkdir -p "$CURDIR/zato-libs"
 cp "$CURDIR/zato-libs.pth" "$SITE_PACKAGES/zato-libs.pth"
 
-if ! [ -x "$(command -v cargo)" ] && ! [ -f "$HOME/.cargo/env" ]; then
-    echo Installing Rust
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-fi
-
-if [ -f "$HOME/.cargo/env" ]; then
-    . "$HOME/.cargo/env"
-fi
-
 # lego obtains certificates from Let's Encrypt and Pebble is the local ACME server that its tests run against
 Lego_Version=v5.5.1
 Pebble_Version=v2.10.1
@@ -119,10 +110,7 @@ install -m 0755 "$ACME_Download_Dir/pebble-linux-$ACME_Architecture/linux/$ACME_
 
 rm -rf "$ACME_Download_Dir"
 
-echo Installing maturin
-$UV_BIN pip install maturin
-
-echo Building Rust components
+echo Installing Rust components
 make -C "$CURDIR/.." build
 
 echo ⭐ Successfully installed `zato --version`

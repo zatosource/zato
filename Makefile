@@ -1,7 +1,6 @@
 .PHONY: build install clean default \
 	server-build ipc-build kafka-build scheduler-build ha-node-build io-build common-core-build pg-wire-build queue-bridge-build \
 	rust-root-build \
-	server-clean io-clean common-core-clean queue-bridge-clean rust-target-prune \
 	runner-lower-guard \
 	server-install ipc-install kafka-install scheduler-install ha-node-install io-install common-core-install pg-wire-install \
 	queue-bridge-install \
@@ -35,12 +34,7 @@
 	fabric-reading-events fabric-notebook-results fabric-pipelines-and-reports fabric-local-systems \
 	test-all test-all-no-static test test-all-reset test-all-no-static-reset test-clear-test-all test-clear test-perf \
 	health-ruff health-clippy \
-	format format-zato \
-	clippy clippy-zato \
-	dylint dylint-zato \
-	rust-deny rust-deny-zato \
-	vet \
-	geiger geiger-zato \
+	format clippy dylint rust-deny vet geiger \
 	rust-lint lint \
 	hl7-haproxy hl7-backend-mllp hl7-backend-rest hl7-send-message \
 	quickstart dashboard server listener haproxy dev sbom scalar-update themes css
@@ -51,15 +45,6 @@ MAKEFLAGS += --silent --no-print-directory
 
 CARGO_ENV := $(HOME)/.cargo/env
 LOAD_CARGO_ENV := if [ -f $(CARGO_ENV) ]; then . $(CARGO_ENV); fi
-
-ZATO_RUST := $(CURDIR)/code/zato-rust
-
-# The target directory that all the crates share. It must match build.target-dir in .cargo/config.toml.
-ZATO_RUST_TARGET := $(ZATO_RUST)/target
-
-# Cargo retains the artifacts of every earlier feature set, dependency version and toolchain,
-# so a target directory above this size in megabytes is removed before the next build.
-ZATO_RUST_TARGET_MAX_MB ?= 6144
 
 # IBM MQ redistributable client, needed by the queue bridge at runtime
 MQ_CLIENT_DIR := $(CURDIR)/lib/mqm
@@ -72,9 +57,6 @@ SCALAR_BUNDLE := $(CURDIR)/code/zato-openapi/src/zato/openapi/app/static/scalar/
 SITE_PACKAGES := $(shell $(CURDIR)/code/bin/python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])" 2>/dev/null)
 
 ZATO_PY := $(CURDIR)/code/bin/python
-
-# The directory of the Python shared library, which the test binaries of zato_server_core load at startup
-ZATO_PY_LIBDIR = $(shell $(ZATO_PY) -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")
 
 # Tests and their subprocesses resolve the zato command of this repository from PATH
 export PATH := $(CURDIR)/code/bin:$(PATH)
@@ -199,11 +181,9 @@ ifndef Zato_Runner_Overlay_Dirs
 	fi
 endif
 
-server-build: runner-lower-guard rust-target-prune
-	@echo ">>> Building server"
-	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml
+server-build: runner-lower-guard
+	@echo ">>> Installing server"
+	$(call Zato_Rust_Install_Extension,zato_server_core)
 
 ipc-build: runner-lower-guard
 	@echo ">>> Installing the shared memory region of the server"
@@ -221,17 +201,13 @@ ha-node-build: runner-lower-guard
 	@echo ">>> Installing the active-standby node"
 	$(call Zato_Rust_Install_Executable,_zato_ha_node)
 
-io-build: runner-lower-guard rust-target-prune
-	@echo ">>> Building I/O"
-	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_input_output/Cargo.toml
+io-build: runner-lower-guard
+	@echo ">>> Installing I/O"
+	$(call Zato_Rust_Install_Extension,zato_input_output)
 
-common-core-build: runner-lower-guard rust-target-prune
-	@echo ">>> Building common-core"
-	$(LOAD_CARGO_ENV) && \
-	VIRTUAL_ENV=$(CURDIR)/code PATH=$(CURDIR)/code/bin:$(CURDIR)/code/support-linux/bin:$$PATH \
-	$(CURDIR)/code/bin/maturin develop --uv --release --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml
+common-core-build: runner-lower-guard
+	@echo ">>> Installing common-core"
+	$(call Zato_Rust_Install_Extension,zato_common_core)
 
 pg-wire-build: runner-lower-guard
 	@echo ">>> Installing pg-wire"
@@ -241,12 +217,9 @@ rust-root-build: ## Build Zato_Rust_Root.
 	@if [ -z "$(Zato_Rust_Root)" ]; then echo "ERROR: Zato_Rust_Root is not set"; exit 1; fi
 	$(MAKE) -C $(Zato_Rust_Root) build
 
-queue-bridge-build: runner-lower-guard rust-target-prune
-	@echo ">>> Building queue-bridge"
-	$(LOAD_CARGO_ENV) && \
-	cargo build --release --manifest-path $(ZATO_RUST)/zato_queue_bridge/Cargo.toml --bin _zato_queue_bridge && \
-	rm -f $(CURDIR)/code/bin/_zato_queue_bridge && \
-	cp $(ZATO_RUST_TARGET)/release/_zato_queue_bridge $(CURDIR)/code/bin/_zato_queue_bridge
+queue-bridge-build: runner-lower-guard
+	@echo ">>> Installing queue-bridge"
+	$(call Zato_Rust_Install_Executable,_zato_queue_bridge)
 
 fhir-rust-build:
 	@echo ">>> Building FHIR Rust extension"
@@ -455,28 +428,6 @@ queue-bridge-install: queue-bridge-build
 clean:
 	$(CURDIR)/code/clean.sh
 
-server-clean:
-	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml -p zato_server_core
-
-io-clean:
-	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_input_output/Cargo.toml -p zato_input_output
-
-common-core-clean:
-	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml -p zato_common_core
-
-queue-bridge-clean:
-	$(LOAD_CARGO_ENV) && cargo clean --manifest-path $(ZATO_RUST)/zato_queue_bridge/Cargo.toml -p zato_queue_bridge
-
-rust-target-prune: ## Remove the shared Rust target directory when it is larger than ZATO_RUST_TARGET_MAX_MB.
-	for target_dir in $(wildcard $(ZATO_RUST_TARGET)); do \
-		size_mb=$$(du -sm $$target_dir | cut -f1); \
-		if [ $$size_mb -gt $(ZATO_RUST_TARGET_MAX_MB) ]; then \
-			echo ">>> Removing $$target_dir ($$size_mb MB, limit $(ZATO_RUST_TARGET_MAX_MB) MB)"; \
-			rm -rf $$target_dir; \
-		fi; \
-	done
-
-
 health-clean: ## Clean health build artifacts and zato-libs entries.
 	@if [ -z "$(Zato_Health)" ]; then echo "ERROR: Zato_Health_Root is not set"; exit 1; fi
 	$(MAKE) -C $(Zato_Health) clean
@@ -499,12 +450,8 @@ ty-install: ## Build ty from Zato_Ty_Root and install it over the ty of qa-requi
 	$(LOAD_CARGO_ENV) && cd $(Zato_Ty)/ruff && cargo build --release --target-dir $(Zato_Ty)/ruff/target -p ty --bin ty
 	install -m 755 $(Zato_Ty)/ruff/target/release/ty $(TY)
 
-rust-lint-tools-install: ## Install the cargo subcommands the Rust lint pipeline needs - dylint, deny, vet and geiger.
-	$(LOAD_CARGO_ENV) && cargo install cargo-deny cargo-vet
-# These need --locked - their newest dependency versions want a newer rustc than the toolchain ships.
-# Dylint and geiger are pinned to the last releases whose locked dependencies build with rustc 1.95.
-	$(LOAD_CARGO_ENV) && cargo install --locked dylint-link@$(DYLINT_CRATE_VERSION) cargo-dylint@$(DYLINT_CRATE_VERSION) \
-		cargo-geiger@$(GEIGER_CRATE_VERSION)
+rust-lint-tools-install:
+	$(call Zato_Rust_Root_Make,lint-tools-install)
 
 unify:
 	mkdir -p $(SITE_PACKAGES)/lib2to3/pgen2
@@ -712,7 +659,7 @@ test-hot-deployment: ## Hot deployment - the import graph offline, then a live s
 # fuzz_disabled
 test-server-fuzz: ## Server property, fuzz and mutation tests.
 #	$(Zato_Log_Reset)
-#	$(MAKE) -C $(CURDIR)/code/zato-server fuzz timeout=$(timeout) $(Zato_Log)
+#	$(call Zato_Rust_Root_Make,fuzz-server-core Server_Fuzz_Timeout=$(timeout)) $(Zato_Log)
 
 test-rest: ## REST channel and outgoing audit log tests.
 	$(Zato_Log_Reset)
@@ -740,7 +687,7 @@ test-rest-outgoing: ## Outgoing REST invocation tests, in-process and through a 
 
 test-rest-redirects: ## Pub/sub push redirects - the network scopes in Rust, the redirect policy, the follow loop against local endpoints and the delivery through a running server.
 	$(Zato_Log_Reset)
-	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing::scope $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-server-core Cargo_Test_Args='--lib outgoing::scope') $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-server/pubsub_push_redirect/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_pubsub_push_redirect -W ignore::DeprecationWarning \
@@ -925,7 +872,7 @@ test-ha-pubsub-subscription-in-process: ## Governed subscription rows of the con
 	$(Zato_Log_Reset)
 	$(Zato_Test_FSFault_Build)
 	$(MAKE) common-core-build $(Zato_Log)
-	-$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml --lib pubsub_subscription_list $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-common-core Cargo_Test_Args='--lib pubsub_subscription_list') $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) -m pytest \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/importers/test_importer_enmasse_pubsub_subscription_flags.py \
 		$(CURDIR)/code/tests/python/zato-cli/enmasse_/exporters/test_exporter_enmasse_pubsub_subscription_flags.py \
@@ -1472,16 +1419,17 @@ test-sql-conformance-fast: ## The static scans and the engine settings of SQL co
 test-sql-conformance-static: ## The static scans of SQL conformance.
 	$(Zato_Log_Reset)
 	@status=0; $(call Zato_Test_Step_Run_Once,sql-conformance-static) exit $$status
+	$(call Zato_Rust_Root_Make,test-sql-conformance) $(Zato_Log)
 
 test-pubsub-encoding-rust: ## The Rust unit tests of the split push envelope encoder and of the vectored writes of the outgoing HTTP transport.
 	$(Zato_Log_Reset)
-	-$(LOAD_CARGO_ENV) && cargo test --manifest-path $(ZATO_RUST)/zato_common_core/Cargo.toml --lib json $(Zato_Log)
-	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib outgoing $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-common-core Cargo_Test_Args='--lib json') $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-server-core Cargo_Test_Args='--lib outgoing') $(Zato_Log)
 	$(Zato_Target_Status)
 
 test-http-server-rust: ## The Rust unit tests of the HTTP server - its responses, their heads and the vectored writes of large bodies.
 	$(Zato_Log_Reset)
-	-$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib http $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-server-core Cargo_Test_Args='--lib http') $(Zato_Log)
 	$(Zato_Target_Status)
 
 test-response-encoding: ## The JSON serialization of service response payloads - dicts, lists, models, dates, decimals and bytes.
@@ -1494,7 +1442,7 @@ test-response-encoding: ## The JSON serialization of service response payloads -
 
 test-pubsub-push-engine-rust: ## The Rust unit tests of the push engine - its threads, its queue of jobs, redirects, timeouts, its wake-ups of the server and its stop.
 	$(Zato_Log_Reset)
-	$(LOAD_CARGO_ENV) && LD_LIBRARY_PATH=$(ZATO_PY_LIBDIR) cargo test --manifest-path $(ZATO_RUST)/zato_server_core/Cargo.toml --lib push_engine $(Zato_Log)
+	$(call Zato_Rust_Root_Make,test-server-core Cargo_Test_Args='--lib push_engine') $(Zato_Log)
 
 test-pubsub-encoding: ## Push payload encoding once per message - the Rust unit tests, the Python unit tests and the live tests of broadcast, edit, retry and the vectored transport, which test-pubsub runs as a step of its own.
 	$(Zato_Log_Reset)
@@ -2419,7 +2367,7 @@ test-pg-wire-rust: ## The Rust unit tests of the PostgreSQL wire encoders and of
 test-common: ## Common library tests.
 	$(Zato_Log_Reset)
 	-$(MAKE) test-pg-wire-rust
-	-$(MAKE) -C $(CURDIR)/code/zato-common test $(Zato_Log)
+	-$(call Zato_Rust_Root_Make,test-input-output) $(Zato_Log)
 	-ZATO_TEST_BASE_DIR=$(CURDIR) $(ZATO_PY) $(Zato_Test_Step_Gevent) $(CURDIR)/code/tests/python/zato-common/common_db/ \
 		-v -s -o cache_dir=$(CURDIR)/code/tests/.pytest_cache_common_db -W ignore::DeprecationWarning \
 		$(PYTEST_ARGS) $(Zato_Log)
@@ -2593,81 +2541,29 @@ test-perf: ## Every performance suite - not part of test-all.
 test: test-all ## Alias for test-all.
 
 # ############################################################################
-# Rust lint infrastructure
-#
-# The lint configuration is in code/tests/rust/rust-lint. Crates ship only
-# unsafe_code = "forbid" and overflow-checks = true.
-#
-# CLIPPY_CONF_DIR points clippy at our clippy.toml.
-# ZATO_CLIPPY_FLAGS passes -W/-D/-A lint levels via the -- separator.
-# Same pattern as the Linux kernel and TiKV.
+# Rust lint
 # ############################################################################
 
-ZATO_CLIPPY_CONF := $(CURDIR)/code/tests/rust/rust-lint
-ZATO_RUST_DIR    := $(CURDIR)/code/zato-rust
-
-include $(ZATO_CLIPPY_CONF)/flags.mk
-
-CLIPPY_CMD = . $(HOME)/.cargo/env && CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) \
-	cargo clippy --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS)
-
-format-zato: ## Check Rust formatting across all public crates.
-	. $(HOME)/.cargo/env && \
-	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_common_core/Cargo.toml    -- --check && \
-	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    -- --check && \
-	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             -- --check && \
-	cargo fmt --manifest-path $(ZATO_RUST_DIR)/zato_queue_bridge/Cargo.toml   -- --check
-
-format: format-zato ## Check Rust formatting everywhere.
+format: ## Check Rust formatting.
 	$(call Zato_Rust_Root_Make,format)
 
-clippy-zato: rust-target-prune ## Clippy all public Rust crates.
-	. $(HOME)/.cargo/env && \
-	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_common_core/Cargo.toml    --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
-	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
-	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS) && \
-	CLIPPY_CONF_DIR=$(ZATO_CLIPPY_CONF) cargo clippy --manifest-path $(ZATO_RUST_DIR)/zato_queue_bridge/Cargo.toml   --all-targets --all-features -- $(ZATO_CLIPPY_FLAGS)
-
-clippy: clippy-zato ## Clippy everything.
+clippy: ## Clippy.
 	$(call Zato_Rust_Root_Make,clippy)
 
-# The version of the dylint-link and cargo-dylint crates that rust-lint-tools-install installs
-DYLINT_CRATE_VERSION := 6.0.4
-
-# The version of cargo-geiger that rust-lint-tools-install installs, the last release that builds with rustc 1.95
-GEIGER_CRATE_VERSION := 0.13.0
-
-dylint-zato: rust-target-prune ## Dylint all public Rust crates.
-	. $(HOME)/.cargo/env && \
-	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_common_core/Cargo.toml    -- --tests && \
-	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml    -- --tests && \
-	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_input_output/Cargo.toml             -- --tests && \
-	DYLINT_RUSTFLAGS="$(ZATO_DYLINT_FLAGS)" cargo dylint $(DYLINT_LIBS) --manifest-path $(ZATO_RUST_DIR)/zato_queue_bridge/Cargo.toml   -- --tests
-
-dylint: dylint-zato ## Dylint everything.
+dylint: ## Dylint.
 	$(call Zato_Rust_Root_Make,dylint)
 
-# Every Cargo manifest of the product crates, their fuzz crates and the Rust test crates. The list is discovered
-# at invocation time, so a crate added to the repository is audited without being registered here.
-ZATO_DENY_CONF       := $(CURDIR)/code/tests/rust/rust-lint/deny.toml
-ZATO_RUST_MANIFESTS   = $(shell find $(ZATO_RUST_DIR) $(CURDIR)/code/tests/rust -name Cargo.toml -not -path '*/target/*' | sort)
-
-rust-deny-zato: ## Dependency audit - advisories, licenses, bans and sources - of every Rust manifest in the repository.
-	$(call Zato_Rust_Deny,$(ZATO_RUST_MANIFESTS),$(ZATO_DENY_CONF))
-
-rust-deny: rust-deny-zato ## Dependency audit everywhere.
+rust-deny: ## Dependency audit - advisories, licenses, bans and sources.
 	$(call Zato_Rust_Root_Make,rust-deny)
 
-vet: ## Supply-chain audit everywhere.
+vet: ## Supply-chain audit.
 	$(call Zato_Rust_Root_Make,vet)
 
-geiger-zato: ## Report unsafe usage in public crate dependency trees.
-	$(call Zato_Geiger,$(ZATO_RUST_DIR)/zato_common_core/Cargo.toml $(ZATO_RUST_DIR)/zato_server_core/Cargo.toml)
-
-geiger: geiger-zato ## Report unsafe usage everywhere.
+geiger: ## Report unsafe usage.
 	$(call Zato_Rust_Root_Make,geiger)
 
-rust-lint: format clippy dylint rust-deny vet geiger ## Full Rust static analysis pipeline.
+rust-lint: ## Full Rust static analysis pipeline.
+	$(call Zato_Rust_Root_Make,lint)
 
 health-ruff: ## Run ruff inside the health repo.
 	@if [ -z "$(Zato_Health)" ]; then echo "ERROR: Zato_Health_Root is not set"; exit 1; fi

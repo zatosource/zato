@@ -10,11 +10,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import io
 import re
 import tokenize
-from functools import cache
 
 # Zato
-from zato.common.test.sql_conformance.rust_source import get_line, get_test_module_paths, remove_test_modules
-from zato.common.test.sql_conformance.sources import get_rust_files, get_setting_files, ModuleCtx as SourcesModuleCtx
+from zato.common.test.sql_conformance.durability import ModuleCtx as DurabilityModuleCtx
+from zato.common.test.sql_conformance.sources import get_line, get_setting_files, ModuleCtx as SourcesModuleCtx
 
 # Local
 from registry import ModuleCtx as RegistryModuleCtx
@@ -32,13 +31,6 @@ if 0:
 # ################################################################################################################################
 
 class ModuleCtx:
-
-    # A statement that sets one of the settings of durability, whatever its value
-    Setting_Patterns = (
-        re.compile(r'\bpragma\s+(?:\w+\.)?(?:synchronous|journal_mode)\s*=', re.IGNORECASE),
-        re.compile(r'\bpragma_update\s*\([^;]*?[\'"](?:synchronous|journal_mode)[\'"]', re.IGNORECASE),
-        re.compile(r'\bsynchronous_commit\s*(?:=|\bto\b)', re.IGNORECASE),
-    )
 
     # A statement whose value is a literal word
     Literal_Value_Pattern = re.compile(r'.*?(?:=|\bto\b|[\'"]\s*,)\s*[\'"]?[A-Za-z0-9_]+\b', re.IGNORECASE)
@@ -69,34 +61,6 @@ def _is_allowed_site(source:'SourceFile') -> 'bool':
         return False
 
     out = source.relative_path in RegistryModuleCtx.Setting_Module_Paths
-    return out
-
-# ################################################################################################################################
-
-@cache
-def _get_test_module_paths() -> 'set[str]':
-    """ Returns the path of each Rust file that contains a module only the tests compile.
-    """
-    out = get_test_module_paths(get_rust_files())
-    return out
-
-# ################################################################################################################################
-
-def _get_text(source:'SourceFile') -> 'str':
-    """ Returns the text of a source, without the Rust modules that only the tests compile.
-    """
-
-    # A module in a file of its own that only the tests compile has no text to scan ..
-    if source.path in _get_test_module_paths():
-        out = ''
-
-    # .. while the modules within a file are removed from it.
-    else:
-        out = source.read()
-
-        if source.path.endswith(SourcesModuleCtx.Rust_Suffix):
-            out = remove_test_modules(out)
-
     return out
 
 # ################################################################################################################################
@@ -134,7 +98,7 @@ def _get_setting_matches(source:'SourceFile', text:'str') -> 'list[re.Match[str]
     else:
         string_ranges = []
 
-    for pattern in ModuleCtx.Setting_Patterns:
+    for pattern in DurabilityModuleCtx.Setting_Patterns:
         for match in pattern.finditer(text):
 
             if is_python:
@@ -156,7 +120,7 @@ def test_settings_only_in_their_module() -> 'None':
     findings:'strlist' = []
 
     for source in get_setting_files():
-        text = _get_text(source)
+        text = source.read()
 
         for match in _get_setting_matches(source, text):
             if not _is_allowed_site(source):
@@ -174,7 +138,7 @@ def test_settings_are_literal() -> 'None':
     findings:'strlist' = []
 
     for source in get_setting_files():
-        text = _get_text(source)
+        text = source.read()
 
         for match in _get_setting_matches(source, text):
             statement = _get_statement(text, match.start())

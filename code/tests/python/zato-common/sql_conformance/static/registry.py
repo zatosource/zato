@@ -56,10 +56,7 @@ Engine_Constructors = (
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The words in the name of an environment variable that may change when or how a write becomes durable.
-Environment_Variable_Keywords = ('Flush', 'Buffer', 'Async', 'Batch', 'Delay', 'Synchronous', 'Durab')
-
-# Each environment variable of production code whose name contains one of the words, with what it controls,
+# Each environment variable of production code whose name contains one of the words of durability, with what it controls,
 # none of which acknowledges a write before its commit.
 Environment_Variables = (
     ('Zato_Audit_Log_Export_Batch_Size',        'How many committed events one OTLP export request has'),

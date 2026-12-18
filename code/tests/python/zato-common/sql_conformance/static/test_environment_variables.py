@@ -10,11 +10,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import re
 
 # Zato
+from zato.common.test.sql_conformance.durability import has_durability_keyword
 from zato.common.test.sql_conformance.linked import get_linked_entries, ModuleCtx as LinkedModuleCtx
 from zato.common.test.sql_conformance.sources import get_source_files, ModuleCtx as SourcesModuleCtx
 
 # Local
-from registry import Environment_Variable_Keywords, Environment_Variables
+from registry import Environment_Variables
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -23,21 +24,6 @@ class ModuleCtx:
 
     # The name of an environment variable of Zato
     Name_Pattern = re.compile(r'\bZato_[A-Za-z0-9_]+')
-
-    # The suffixes of the production sources in which an environment variable is read
-    Suffixes = (SourcesModuleCtx.Python_Suffix, SourcesModuleCtx.Rust_Suffix)
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _has_keyword(name:'str') -> 'bool':
-    lower_name = name.lower()
-
-    for keyword in Environment_Variable_Keywords:
-        if keyword.lower() in lower_name:
-            return True
-
-    return False
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -50,12 +36,12 @@ def test_environment_variables_listed() -> 'None':
 
     for source in get_source_files():
         if source.is_production:
-            if source.path.endswith(ModuleCtx.Suffixes):
+            if source.path.endswith(SourcesModuleCtx.Python_Suffix):
                 text = source.read()
 
                 for match in ModuleCtx.Name_Pattern.finditer(text):
                     name = match.group(0)
-                    if _has_keyword(name):
+                    if has_durability_keyword(name):
                         found.add(name)
 
     listed:'set[str]' = set()
