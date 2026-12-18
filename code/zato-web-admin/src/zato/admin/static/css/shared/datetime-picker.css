@@ -20,6 +20,15 @@
     --zato-datetime-picker-hover: color-mix(in srgb, var(--zato-ui-accent) 10%, transparent);
     --zato-datetime-picker-select-width: 5.5em;
     --zato-datetime-picker-select-height: 24px;
+    --zato-datetime-picker-field: #fff;
+    --zato-datetime-picker-on-accent: #fff;
+    --zato-datetime-picker-button-background: #fff;
+    --zato-datetime-picker-button-ink: var(--primary-dark);
+    --zato-datetime-picker-button-edge: var(--primary-dark);
+    --zato-datetime-picker-button-face: var(--primary-dark);
+    --zato-datetime-picker-button-face-hover: var(--zato-seablue-light1);
+    --zato-datetime-picker-button-hover: var(--zato-datetime-picker-hover);
+    --zato-datetime-picker-edge: transparent;
     position: absolute;
     z-index: var(--zato-datetime-picker-z-index);
     width: var(--zato-datetime-picker-width);
@@ -29,11 +38,13 @@
 }
 
 /* The formalize button face - the gradient, the glow on focus, the dent on
-   press, the white text shadow - is named away on every button in here */
+   press, the light edges on hover and on press, the white text shadow - is named
+   away on every button in here. Each button names its own edge in a token. */
 .zato-datetime-picker button,
 .zato-datetime-picker button:hover,
 .zato-datetime-picker button:focus,
 .zato-datetime-picker button:active {
+    border-color: var(--zato-datetime-picker-edge);
     background-image: none;
     box-shadow: none;
     text-shadow: none;
@@ -173,7 +184,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--zato-ui-text);
     background: none;
-    border: var(--zato-datetime-picker-today-ring) solid transparent;
+    border: var(--zato-datetime-picker-today-ring) solid var(--zato-datetime-picker-edge);
     border-radius: 3px;
     cursor: pointer;
 }
@@ -183,15 +194,15 @@
 }
 
 .zato-datetime-picker-day-today {
+    --zato-datetime-picker-edge: var(--zato-datetime-picker-today);
     color: var(--zato-datetime-picker-today);
-    border-color: var(--zato-datetime-picker-today);
 }
 
 .zato-datetime-picker-day-selected,
 .zato-datetime-picker-day-selected:hover {
-    color: #fff;
+    --zato-datetime-picker-edge: var(--zato-ui-accent);
+    color: var(--zato-datetime-picker-on-accent);
     background: var(--zato-ui-accent);
-    border-color: var(--zato-ui-accent);
 }
 
 /* ------------------------------------------------------------ */
@@ -229,7 +240,7 @@
     font-size: 12px;
     line-height: normal;
     color: var(--zato-ui-text);
-    background: #fff;
+    background: var(--zato-datetime-picker-field);
     border: 1px solid var(--zato-ui-border-strong);
     border-radius: 3px;
     outline: none;
@@ -259,9 +270,10 @@
 .zato-datetime-picker-button {
     padding: 6px 12px;
     font: 600 var(--zato-ui-button-font-size)/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: var(--primary-dark);
-    background: #fff;
-    border: 1px solid var(--primary-dark);
+    color: var(--zato-datetime-picker-button-ink);
+    background: var(--zato-datetime-picker-button-background);
+    --zato-datetime-picker-edge: var(--zato-datetime-picker-button-edge);
+    border: 1px solid var(--zato-datetime-picker-edge);
     border-radius: 0;
     box-shadow: none;
     text-shadow: none;
@@ -269,15 +281,49 @@
 }
 
 .zato-datetime-picker-button:hover {
-    background: var(--zato-datetime-picker-hover);
+    background: var(--zato-datetime-picker-button-hover);
 }
 
 .zato-datetime-picker-button-primary {
-    color: #fff;
-    background: var(--primary-dark);
+    color: var(--zato-datetime-picker-on-accent);
+    --zato-datetime-picker-edge: var(--zato-datetime-picker-button-face);
+    background: var(--zato-datetime-picker-button-face);
 }
 
 .zato-datetime-picker-button-primary:hover {
-    background: var(--zato-seablue-light1);
-    border-color: var(--zato-seablue-light1);
+    --zato-datetime-picker-edge: var(--zato-datetime-picker-button-face-hover);
+    background: var(--zato-datetime-picker-button-face-hover);
+}
+
+/* ------------------------------------------------------------ */
+/* Datetime picker - the dark theme                              */
+/* ------------------------------------------------------------ */
+
+/* Chosen with the theme option of the picker, on pages with a dark palette. It names the tokens of the popup chrome
+   and of the shared palette again for this popup alone. */
+.zato-datetime-picker.zato-datetime-picker-theme-dark {
+    --zato-popup-border: #454545;
+    --zato-popup-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    --zato-popup-sand: #161616;
+    --zato-popup-sand-line: #2e2e2e;
+    --zato-ui-text: #ededed;
+    --zato-ui-text-muted: #ababab;
+    --zato-ui-text-faint: #8e8e8e;
+    --zato-ui-border: #2e2e2e;
+    --zato-ui-border-strong: #454545;
+    --zato-ui-accent: #2a589f;
+    --zato-ui-accent-soft: #6fb6e8;
+    --zato-datetime-picker-month-other: #8e8e8e;
+    --zato-datetime-picker-hover: transparent;
+    --zato-datetime-picker-field: #0a0a0a;
+    --zato-datetime-picker-on-accent: #eef0ff;
+    --zato-datetime-picker-button-background: #1d1d1d;
+    --zato-datetime-picker-button-ink: #d0d0d0;
+    --zato-datetime-picker-button-edge: #454545;
+    --zato-datetime-picker-button-face: #2a589f;
+    --zato-datetime-picker-button-face-hover: #2a589f;
+    --zato-datetime-picker-button-hover: #1d1d1d;
+    color: var(--zato-ui-text);
+    background: var(--zato-popup-sand);
+    color-scheme: dark;
 }

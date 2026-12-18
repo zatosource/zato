@@ -17,6 +17,9 @@ var picker = $.fn.zato.datetime_picker;
 
 picker.config = {
     popupClass: 'zato-popup zato-datetime-picker',
+    themeClassPrefix: 'zato-datetime-picker-theme-',
+    defaultTheme: 'light',
+    changeEvent: 'change',
     stateKey: 'zato-datetime-picker',
     popupOffset: 4,
     monthNames: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
@@ -393,9 +396,9 @@ picker.render = function(popup, api) {
 
 picker.attach = function(input, options) {
 
-    var popup = picker.element('div', picker.config.popupClass);
+    // The popup is on the page only while it is open, so a field that is drawn again leaves nothing behind
+    var popup = picker.element('div', picker.config.popupClass + ' ' + picker.config.themeClassPrefix + options.theme);
     popup.hidden = true;
-    document.body.appendChild(popup);
 
     var listeners = [];
 
@@ -404,6 +407,7 @@ picker.attach = function(input, options) {
         popup: popup,
         options: options,
         pinned: false,
+        isWriting: false,
         state: {
             value: null,
             viewYear: 0,
@@ -432,9 +436,12 @@ picker.attach = function(input, options) {
         api.state.viewMonth = parsed.getMonth();
     };
 
+    // A native event reaches the listeners of jQuery and the plain DOM alike
     api.write = function() {
         input.value = picker.format(api.state.value, options);
-        $(input).trigger('change');
+        api.isWriting = true;
+        input.dispatchEvent(new Event(picker.config.changeEvent, {bubbles: true}));
+        api.isWriting = false;
     };
 
     // The months shown stay where they are when a day in a side month is picked
@@ -504,6 +511,7 @@ picker.attach = function(input, options) {
         api.pinned = false;
         popup.innerHTML = '';
         picker.render(popup, api);
+        document.body.appendChild(popup);
         popup.hidden = false;
         picker.position(popup, input);
         document.addEventListener('mousedown', onOutside, true);
@@ -517,6 +525,7 @@ picker.attach = function(input, options) {
             return;
         }
         popup.hidden = true;
+        popup.remove();
         document.removeEventListener('mousedown', onOutside, true);
         document.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', reposition);
@@ -532,8 +541,8 @@ picker.attach = function(input, options) {
     });
 
     // A value typed straight into the field while the popup is open moves the popup to it
-    input.addEventListener('change', function() {
-        if(popup.hidden) {
+    input.addEventListener(picker.config.changeEvent, function() {
+        if(popup.hidden || api.isWriting) {
             return;
         }
         readInput();
@@ -546,8 +555,13 @@ picker.attach = function(input, options) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The entry point every page calls, with the options the timepicker addon took
+// The entry point every page calls, with the options the timepicker addon took and the theme of the popup,
+// which is one of the themes in css/shared/datetime-picker.css
 $.fn.datetimepicker = function(options) {
+    var theme = options.theme;
+    if(theme === undefined) {
+        theme = picker.config.defaultTheme;
+    }
     return this.each(function() {
         if($(this).data(picker.config.stateKey)) {
             return;
@@ -555,7 +569,8 @@ $.fn.datetimepicker = function(options) {
         picker.attach(this, {
             dateFormat: options.dateFormat,
             timeFormat: options.timeFormat,
-            ampm: options.ampm
+            ampm: options.ampm,
+            theme: theme
         });
     });
 };
