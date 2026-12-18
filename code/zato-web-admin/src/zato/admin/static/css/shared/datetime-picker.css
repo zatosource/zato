@@ -246,8 +246,9 @@
     outline: none;
 }
 
+/* A focused select keeps its look, the formalize glow included */
 .zato-datetime-picker-select:focus {
-    border-color: var(--zato-ui-accent);
+    border-color: var(--zato-ui-border-strong);
     box-shadow: none;
 }
 
@@ -317,12 +318,12 @@
     --zato-datetime-picker-hover: transparent;
     --zato-datetime-picker-field: #0a0a0a;
     --zato-datetime-picker-on-accent: #eef0ff;
-    --zato-datetime-picker-button-background: #1d1d1d;
+    --zato-datetime-picker-button-background: #2a2a2a;
     --zato-datetime-picker-button-ink: #d0d0d0;
-    --zato-datetime-picker-button-edge: #454545;
+    --zato-datetime-picker-button-edge: transparent;
     --zato-datetime-picker-button-face: #2a589f;
     --zato-datetime-picker-button-face-hover: #2a589f;
-    --zato-datetime-picker-button-hover: #1d1d1d;
+    --zato-datetime-picker-button-hover: #2a2a2a;
     color: var(--zato-ui-text);
     background: var(--zato-popup-sand);
     color-scheme: dark;
