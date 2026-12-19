@@ -26,6 +26,7 @@ from zato.admin.settings import LOGIN_REDIRECT_URL
 from zato.admin.web.forms.main import AuthenticationForm
 from zato.admin.web.util import get_user_profile
 from zato.admin.web.views import method_allowed
+from zato.common.webapp.request import client_address as get_client_address
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -75,18 +76,6 @@ def get_login_response(req:'any_', needs_post_form_data:'bool', has_errors:'any_
 
 # ################################################################################################################################
 
-def _get_client_address(req:'any_') -> 'str':
-    """ Returns the address of the client, as forwarded by the load balancer if there is one.
-    """
-    if out := req.META.get('HTTP_X_FORWARDED_FOR'):
-        pass
-    else:
-        out = req.META['REMOTE_ADDR']
-
-    return out
-
-# ################################################################################################################################
-
 def login(req:'any_') -> 'any_':
 
     logger.info('Login request received')
@@ -114,7 +103,7 @@ def login(req:'any_') -> 'any_':
 
         logger.info('Login request -> POST')
 
-        client_address = _get_client_address(req)
+        client_address = get_client_address(req)
         form = AuthenticationForm(req.POST)
 
         # A request without a user name or a password is rejected as invalid credentials ..

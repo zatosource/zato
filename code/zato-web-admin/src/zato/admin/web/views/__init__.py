@@ -131,6 +131,16 @@ def get_js_dt_format(user_profile):
 
 # ################################################################################################################################
 
+def get_method_not_allowed_response(req:'any_', view:'any_') -> 'HttpResponseNotAllowed':
+    """ Returns HTTP 405 for a request to a class-based view made with a method other than the one the view allows.
+    """
+    logger.error('Method `%s` is not allowed here `%s`, method allowed:`%s`', req.method, view, view.method_allowed)
+
+    out = HttpResponseNotAllowed([view.method_allowed])
+    return out
+
+# ################################################################################################################################
+
 def method_allowed(
     *methods_allowed:'str',
     ) -> 'Callable[[Callable[_view_params, _view_result]], Callable[_view_params, _view_result]]':
@@ -546,6 +556,7 @@ class Index(BaseView):
 class CreateEdit(BaseView):
     """ Subclasses of this class will handle the creation/updates of Zato objects.
     """
+    method_allowed = 'POST'
 
     def __init__(self, *args, **kwargs):
         super(CreateEdit, self).__init__()
@@ -556,6 +567,10 @@ class CreateEdit(BaseView):
         """ Handles the request, taking care of common things and delegating
         control to the subclass for fetching this view-specific data.
         """
+        if req.method != self.method_allowed:
+            response = get_method_not_allowed_response(req, self)
+            return response
+
         initial_input_dict = initial_input_dict or {}
         initial_return_data = initial_return_data or {}
         self.input_dict.clear()
@@ -649,6 +664,11 @@ class BaseCallView(BaseView):
         return HttpResponse()
 
     def __call__(self, req, initial_input_dict=None, *args, **kwargs):
+
+        if req.method != self.method_allowed:
+            response = get_method_not_allowed_response(req, self)
+            return response
+
         initial_input_dict = initial_input_dict or {}
         try:
             super(BaseCallView, self).__call__(req, *args, **kwargs)
