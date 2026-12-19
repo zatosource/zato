@@ -195,7 +195,6 @@ $.fn.zato.scheduler.data_table.on_submit = function(action, job_type) {
 
 $.fn.zato.scheduler._create_edit = function(action, job_type, id) {
 
-    $.fn.zato.cleanup_chosen("");
     $.fn.zato.cleanup_form_css_attention(".data-popup");
 
     var title = action == 'create' ? 'Create a new job' : 'Edit the job';
@@ -228,7 +227,7 @@ $.fn.zato.scheduler._create_edit = function(action, job_type, id) {
         }
     }
 
-    $.fn.zato.turn_selects_into_chosen("");
+    $.fn.zato.enhance_selects("");
 }
 
 // /////////////////////////////////////////////////////////////////////////////

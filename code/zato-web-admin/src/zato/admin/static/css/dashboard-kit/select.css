@@ -44,11 +44,14 @@
     box-shadow:
         0 0 0 1px rgba(0, 0, 0, 0.12),
         0 2px 5px rgba(0, 0, 0, 0.08);
+    transition-delay: 0.12s;
 }
 
-/* While its menu is up, the edge becomes the accent ring */
+/* While its menu is up or the keyboard is on it, the edge becomes the accent ring */
 
-.dashboard-select-face.dashboard-select-trigger-open {
+.dashboard-select-face.dashboard-select-trigger-open,
+.dashboard-select-face:focus-visible {
+    outline: none;
     box-shadow:
         0 0 0 1px #5469d4,
         0 0 0 4px rgba(84, 105, 212, 0.12);
@@ -136,4 +139,34 @@ input.dashboard-select-filter:focus {
     background: transparent;
     outline: none;
     box-shadow: none;
+}
+
+/* ------------------------------------------------------------ */
+/* Dashboard kit - the trigger of a form's select element        */
+/* ------------------------------------------------------------ */
+
+/* The trigger takes the whole width of its field, the way the form's inputs do */
+
+.dashboard-select-trigger.dashboard-native-select {
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 26px;
+    line-height: 16px;
+    text-align: left;
+    color: #1a202c;
+}
+
+.dashboard-native-select-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The select element remains in the form for the value it submits, and it stays
+   hidden when a page sets an inline display on it */
+
+select.dashboard-native-select-source {
+    display: none !important;
 }

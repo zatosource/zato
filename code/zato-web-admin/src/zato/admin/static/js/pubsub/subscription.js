@@ -482,6 +482,7 @@ $.fn.zato.pubsub.subscription.populateRestEndpoints = function(form_type, select
 
 
     var $endpointSelect = $(endpointSelectId);
+    var selectUpdatedEvent = $.fn.zato.dashboard_kit.select.native.config.updated_event;
 
     // Clear existing options
     $endpointSelect.empty();
@@ -523,13 +524,13 @@ $.fn.zato.pubsub.subscription.populateRestEndpoints = function(form_type, select
 
             $endpointSelect.append('<option value="__create_new__">Create a new endpoint \u2192</option>');
 
-            $endpointSelect.trigger('chosen:updated');
+            $endpointSelect.trigger(selectUpdatedEvent);
 
             $endpointSelect.off('change.create_new').on('change.create_new', function() {
                 if ($(this).val() === '__create_new__') {
                     window.open('/zato/http-soap/?connection=outgoing&transport=plain_http', '_blank');
                     $(this).val('');
-                    $endpointSelect.trigger('chosen:updated');
+                    $endpointSelect.trigger(selectUpdatedEvent);
                 }
             });
 
@@ -591,14 +592,9 @@ $.fn.zato.pubsub.subscription.populateServices = function(form_type, selectedId,
             });
         }
 
-        // If Chosen plugin is being used
-        if ($serviceSelect.next('.chosen-container').length > 0) {
-            // Trigger Chosen update to refresh the dropdown
-            $serviceSelect.trigger('chosen:updated');
-        } else {
-            // Initialize Chosen with the original width
-            $serviceSelect.chosen({width: '163%'});
-        }
+        // The first call shows the trigger and every later one refreshes it
+        var nativeSelect = $.fn.zato.dashboard_kit.select.native;
+        nativeSelect.enhance($serviceSelect[0], nativeSelect.config.form_options);
 
         // Only show the span if explicitly requested and the current push type is 'service'
         var deliveryType = form_type === 'create' ? $('#id_delivery_type').val() : $('#id_edit-delivery_type').val();

@@ -19,7 +19,7 @@
 
 <div class="dashboard-tab-panel rate-limiting-tier-panel" id="rate-limiting-tier-panel" role="tabpanel"{% if not quota_tier %} hidden{% endif %}>
     {% if tier_list %}
-    <select id="quota-tier-select" class="noChosen">
+    <select id="quota-tier-select" class="dashboard-select-plain">
         {% for tier in tier_list %}
         <option value="{{ tier.id }}"{% if tier.id == quota_tier %} selected{% endif %}>{{ tier.name }}</option>
         {% endfor %}

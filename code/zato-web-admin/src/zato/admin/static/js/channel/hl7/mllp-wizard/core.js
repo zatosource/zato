@@ -203,7 +203,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
 
         // .. an open REST popover clones the security select into its rows,
         // so a live update to the underlying form select re-clones them.
-        wizard.field('rest_security_id').on('chosen:updated', function() {
+        wizard.field('rest_security_id').on($.fn.zato.dashboard_kit.select.native.config.updated_event, function() {
             wizard.forms.refreshSecuritySelect();
         });
     },

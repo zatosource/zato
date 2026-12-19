@@ -11,8 +11,6 @@
     <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
     <link rel="stylesheet" type="text/css" href="/static/css/shared/buttons.css">
     <link rel="stylesheet" type="text/css" href="/static/css/shared/micro-forms.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/shared/dropdown-menu.css">
-    <link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/select.css">
     <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking.css">
     <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-masking-popover.css">
     <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-search-box.css">
@@ -200,15 +198,16 @@
             width: 100% !important;
         }
 
-        #id_rest_push_endpoint_id_chosen.chosen-container,
-        #id_edit_rest_push_endpoint_id_chosen.chosen-container {
-            min-width: 98.8% !important;
+        #id_rest_push_endpoint_id-picker,
+        #id_edit-rest_push_endpoint_id-picker {
+            width: 98.8%;
         }
 
-        #id_push_service_name_chosen.chosen-container,
-        #id_edit_push_service_name_chosen.chosen-container {
-            width: 165.48% !important;
+        #id_push_service_name-picker,
+        #id_edit-push_service_name-picker {
+            position: relative;
             right: 2.54px;
+            width: 165.48%;
         }
 
         /* Stylish input field */
@@ -331,9 +330,6 @@
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
-
     {% comment %} Security Common JS {% endcomment %}
     <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
 

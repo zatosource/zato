@@ -123,7 +123,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
         wizard.forms.initLines();
 
         // .. the searchable select for services ..
-        $.fn.zato.turn_selects_into_chosen('#file-transfer-wizard-service-row');
+        $.fn.zato.enhance_selects('#file-transfer-wizard-service-row');
 
         // .. keep the services fresh while the page is open -
         // no reloading to pick up new ones ..

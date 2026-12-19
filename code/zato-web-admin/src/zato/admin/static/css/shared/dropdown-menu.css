@@ -62,12 +62,6 @@
     background: rgba(84, 105, 212, 0.07);
 }
 
-.zato-dropdown-item-value {
-    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-    font-weight: 500;
-    color: #1a56a8;
-}
-
 .zato-dropdown-item-label {
     color: rgba(26, 32, 44, 0.55);
     font-size: 11px;
@@ -78,6 +72,14 @@
     flex: 1;
     color: #1a202c;
     font-size: 12px;
+}
+
+/* After the plain text, so a single-line row in the value style takes the accent ink */
+
+.zato-dropdown-item-value {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-weight: 500;
+    color: #1a56a8;
 }
 
 .zato-dropdown-item-selected {

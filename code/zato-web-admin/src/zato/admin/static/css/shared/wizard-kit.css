@@ -376,7 +376,6 @@
 .wizard-card select:focus,
 .wizard-card textarea:focus,
 .wizard-card button:focus,
-.wizard-card .chosen-container-active .chosen-single,
 .wizard-card .chosen-container-active .chosen-choices {
     outline: none;
     box-shadow: none;
@@ -590,35 +589,25 @@ a.wizard-select-delete:hover::before {
     margin-bottom: 6px;
 }
 
-.wizard-service-row .chosen-container {
-    width: 100% !important;
-}
-
-/* The service picker is chosen-ized for its search box, so its face is
+/* The service picker is the kit's select for its filter box, so its face is
    repainted to read as one more of the selects in the rows above it */
-.wizard-service-row .chosen-container-single .chosen-single {
-    height: 24px;
+.wizard-service-row .dashboard-native-select {
+    min-height: 24px;
     padding: 0 8px;
     border: 1px solid var(--zato-ui-border-strong);
     border-radius: 3px;
-    background: #fff;
-    box-shadow: none;
     font-size: 12px;
     line-height: 22px;
     color: var(--zato-ui-text);
+    background: #fff;
+    box-shadow: none;
 }
 
-/* An open or focused picker keeps the wizard accent instead of the stock
-   chosen blue, and its gradient stays off as well */
-.wizard-service-row .chosen-container-active .chosen-single,
-.wizard-service-row .chosen-container-active.chosen-with-drop .chosen-single {
+/* An open or focused picker has the wizard accent on its border */
+.wizard-service-row .dashboard-native-select.dashboard-select-trigger-open,
+.wizard-service-row .dashboard-native-select:focus-visible {
     border-color: var(--zato-ui-accent);
-    background-image: none;
-}
-
-/* The arrow rides one pixel higher against the shorter face */
-.wizard-service-row .chosen-container-single .chosen-single div b {
-    background-position: 0 1px;
+    box-shadow: none;
 }
 
 /* ------------------------------------------------------------ */

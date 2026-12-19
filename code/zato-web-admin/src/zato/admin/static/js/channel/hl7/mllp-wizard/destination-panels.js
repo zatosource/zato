@@ -120,7 +120,7 @@ panels._buildPickerFilter = function(action) {
     filter.id = 'badge-filter-' + action;
 
     var typeSelect = document.createElement('select');
-    typeSelect.className = 'noChosen';
+    typeSelect.className = 'dashboard-select-plain';
     typeSelect.id = 'badge-security-type-' + action;
 
     var anyOption = document.createElement('option');

@@ -303,9 +303,9 @@ kit.core.setup = function(wizard, config) {
                 return;
             }
 
-            // .. and a chosen select answers it with the option under the cursor, which is
+            // .. and a select's trigger answers it with the option of its menu, which is
             // an answer to that field rather than to the step it sits on ..
-            if($(event.target).closest('.chosen-container').length) {
+            if($(event.target).closest($.fn.zato.dashboard_kit.select.native.config.trigger_selector).length) {
                 return;
             }
 

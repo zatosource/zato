@@ -191,7 +191,7 @@
 /* Wizard surface - fields                                      */
 /* ------------------------------------------------------------ */
 
-.wizard-card :is(input[type="text"], input[type="number"], input[type="password"], select, textarea):not(.chosen-container *) {
+.wizard-card :is(input[type="text"], input[type="number"], input[type="password"], select, textarea, .dashboard-native-select):not(.chosen-container *) {
     border: 1px solid var(--wizard-surface-field-border);
     border-radius: var(--wizard-surface-control-radius);
     color: var(--wizard-surface-text);
@@ -200,7 +200,8 @@
     transition: border-color var(--wizard-surface-motion) ease, box-shadow var(--wizard-surface-motion) ease;
 }
 
-.wizard-card :is(input[type="text"], input[type="number"], input[type="password"], select, textarea):not(.chosen-container *):focus {
+.wizard-card :is(input[type="text"], input[type="number"], input[type="password"], select, textarea):not(.chosen-container *):focus,
+.wizard-card .dashboard-native-select:not(.chosen-container *):is(.dashboard-select-trigger-open, :focus-visible) {
     border-color: var(--wizard-surface-accent-light);
     box-shadow: 0 0 0 var(--wizard-surface-ring-width) var(--wizard-surface-accent-ring);
 }
@@ -210,7 +211,6 @@
     background-color: var(--wizard-surface-raised);
 }
 
-.wizard-card .chosen-container-single .chosen-single,
 .wizard-card .chosen-container-multi .chosen-choices {
     border-color: var(--wizard-surface-field-border);
     border-radius: var(--wizard-surface-control-radius);
@@ -218,7 +218,6 @@
     transition: border-color var(--wizard-surface-motion) ease, box-shadow var(--wizard-surface-motion) ease;
 }
 
-.wizard-card .wizard-service-row .chosen-container-active .chosen-single,
 .wizard-card .chosen-container-multi.chosen-container-active .chosen-choices {
     border-color: var(--wizard-surface-accent-light);
     box-shadow: 0 0 0 var(--wizard-surface-ring-width) var(--wizard-surface-accent-ring);

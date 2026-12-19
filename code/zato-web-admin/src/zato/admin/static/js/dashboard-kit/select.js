@@ -33,7 +33,15 @@
     var open_class = 'dashboard-select-trigger-open';
     var active_row_class = 'zato-dropdown-item-active';
 
+    ns.select.openClass = open_class;
     ns.select.activeRowClass = active_row_class;
+
+    /* The classes of the one span of a single-line row, by the style of the row -
+       plain ink, or the monospace accent of the suggestion rows' values */
+    var text_class_by_style = {
+        text: 'zato-dropdown-item-text',
+        value: 'zato-dropdown-item-text zato-dropdown-item-value'
+    };
 
     /* What the All row of a multi-select has as its value - no real item
        has an empty one */
@@ -93,7 +101,8 @@
 
     /* One row of the menu. item_style 'value_label' draws the value and its label as
        two spans - the suggestion flavour - and 'text' draws one plain span, the select
-       flavour, marked when config.is_picked says the value is a picked one. */
+       flavour, marked when config.is_picked says the value is a picked one. 'value' is
+       the select flavour with its one span drawn in the accent of the suggestion values. */
     ns.select.make_item = function(item, config) {
         var row = document.createElement('div');
         row.className = 'zato-dropdown-item';
@@ -114,7 +123,7 @@
             row.setAttribute('data-value', item.value);
 
             var text_span = document.createElement('span');
-            text_span.className = 'zato-dropdown-item-text';
+            text_span.className = text_class_by_style[config.item_style];
             text_span.textContent = item.label;
             row.appendChild(text_span);
 
@@ -157,6 +166,22 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
+    /* A filter matches the text a row shows - its label, and its value only in the
+       rows that draw the value, since elsewhere the value is an internal key */
+    ns.select.item_matches = function(item, filter, config) {
+        if (item.label.toLowerCase().indexOf(filter) !== -1) {
+            return true;
+        }
+
+        if (config.item_style === 'value_label') {
+            return item.value.toLowerCase().indexOf(filter) !== -1;
+        }
+
+        return false;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
     /* The rows of the menu - group headers, separators and items - as one fragment,
        so a filter box can swap the rows out without taking the menu itself down.
        Returns null when nothing matches, which is the caller's cue to show nothing. */
@@ -179,8 +204,7 @@
                 }
 
                 // Apply text filter
-                if (filter && item.value.toLowerCase().indexOf(filter) === -1 &&
-                        item.label.toLowerCase().indexOf(filter) === -1) {
+                if (filter && !ns.select.item_matches(item, filter, config)) {
                     continue;
                 }
 
@@ -229,8 +253,8 @@
          excluded:    map of values left out, e.g. ones already picked as pills
          keep_open:   a pick removes its row rather than the menu
          toggle_pick: a pick flips its own mark and leaves the menu up
-         item_style:  'value_label' or 'text'
-         is_picked:   function(value) saying which rows are marked (item_style 'text')
+         item_style:  'value_label', 'text' or 'value'
+         is_picked:   function(value) saying which rows are marked (item_style 'text' or 'value')
          get_state:   optional function(value) answering 'included', 'excluded' or 'unset' -
                       the tri-state flavour, taking precedence over is_picked for the rows
          with_filter: put a filter box at the top of the menu
@@ -285,6 +309,13 @@
             filter_input.oninput = function() {
                 config.filter = filter_input.value;
                 config.rerender();
+
+                // A narrowed list has its first row ready for Enter
+                var first_row = rows_host.querySelector('.zato-dropdown-item');
+
+                if (config.filter !== '' && first_row !== null) {
+                    first_row.classList.add(active_row_class);
+                }
             };
 
             menu.appendChild(filter_input);

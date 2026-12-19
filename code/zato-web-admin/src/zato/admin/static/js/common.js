@@ -980,8 +980,6 @@ $.fn.zato.data_table._create_edit = function(action, title, id, remove_multirow,
     var div_id = String.format('#{0}-div', action)
     var div = $(div_id);
 
-    $.fn.zato.cleanup_chosen(div_id);
-
     // Clean up all the multirow elements that were possibly
     // automatically generated for that form.
     if(_remove_multirow) {
@@ -1014,7 +1012,7 @@ $.fn.zato.data_table._create_edit = function(action, title, id, remove_multirow,
         }
     }
 
-    $.fn.zato.turn_selects_into_chosen(div_id);
+    $.fn.zato.enhance_selects(div_id);
 
     // Start live form updates polling if any configs are registered for this action,
     // but skip if all configs use badge_picker handler (those start polling after their async load)
@@ -1750,8 +1748,8 @@ $.fn.zato.cleanup_elem_css_attention = function(elem) {
     $.fn.zato.remove_css_attention(elem);
     $.fn.zato.remove_elem_placeholder(elem);
 
-    let chosen_elems = $.fn.zato.get_chosen_elems_by_elem(elem);
-    $.fn.zato.remove_css_attention(chosen_elems);
+    let select_trigger = $.fn.zato.get_select_trigger_by_elem(elem);
+    $.fn.zato.remove_css_attention(select_trigger);
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1779,17 +1777,17 @@ $.fn.zato.cleanup_form_css_attention = function(parent_id) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-$.fn.zato.get_chosen_elems_by_elem = function(elem) {
+$.fn.zato.get_select_trigger_by_elem = function(elem) {
     let elem_id = $(elem).attr("id");
 
-    // Elements without an ID, e.g. inputs in inline edit forms, have no chosen counterpart.
+    // Elements without an ID, e.g. inputs in inline edit forms, have no trigger.
     if(elem_id === undefined) {
         return $();
     }
 
-    let chosen_elem_id = elem_id.replaceAll("-", "_") + "_chosen";
-    let chosen_elems = $("#" + chosen_elem_id + " .chosen-single");
-    return chosen_elems;
+    let trigger_id = elem_id + $.fn.zato.dashboard_kit.select.native.config.trigger_id_suffix;
+    let select_trigger = $(document.getElementById(trigger_id));
+    return select_trigger;
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1836,15 +1834,13 @@ $.fn.zato.remove_elem_placeholder = function(elem) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-$.fn.zato.turn_selects_into_chosen = function(parent_id) {
+$.fn.zato.enhance_selects = function(parent_id) {
 
-    var chosen_options = {
-        "allow_single_deselect": true,
-        "search_contains": true,
-    }
+    var native_select = $.fn.zato.dashboard_kit.select.native;
 
-    // If a select has an ID beginning with one of this, it will be turned into a chosen element.
-    var prefix_list = [
+    // A select whose ID contains one of these is shown as the kit's select with a filter box,
+    // unless it has the plain class. A select that already has its trigger only has it refreshed.
+    var id_part_list = [
         "service",
         "security",
         "id_out_rest_http_soap_id",
@@ -1852,18 +1848,13 @@ $.fn.zato.turn_selects_into_chosen = function(parent_id) {
         "endpoint_id",
     ]
 
-    $.each(prefix_list, function(ignored, prefix) {
-        $(parent_id + ' select[id*="'+ prefix +'"]').not('.noChosen').chosen(chosen_options);
+    $.each(id_part_list, function(ignored, id_part) {
+        let select_list = $(parent_id + ' select[id*="'+ id_part +'"]').not('.' + native_select.config.plain_class);
+
+        select_list.each(function(ignored, select_elem) {
+            native_select.enhance(select_elem, native_select.config.form_options);
+        });
     })
-}
-
-/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
-
-$.fn.zato.cleanup_chosen = function(parent_id) {
-
-    $(parent_id + ' select[id*="service"]').chosen('destroy');
-    $(parent_id + ' select[id*="security"]').chosen('destroy');
-
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1923,17 +1914,17 @@ $.fn.zato.is_form_valid = function(form) {
         if(!elem_value || !elem_value.trim()) {
 
             let msg = elem.attr($.fn.zato.validate_required_msg_attr);
-            let chosen_elems = $.fn.zato.get_chosen_elems_by_elem(elem);
+            let select_trigger = $.fn.zato.get_select_trigger_by_elem(elem);
 
-            if(!chosen_elems.length) {
+            if(!select_trigger.length) {
                 $.fn.zato.blink_elem(elem);
             }
             else {
-                $.fn.zato.blink_elem(chosen_elems);
+                $.fn.zato.blink_elem(select_trigger);
             }
 
             $.fn.zato.add_css_attention(elem);
-            $.fn.zato.add_css_attention(chosen_elems);
+            $.fn.zato.add_css_attention(select_trigger);
 
             $.fn.zato.add_elem_placeholder(elem, msg);
 
@@ -2059,13 +2050,13 @@ $.fn.zato.set_select_values_on_source_change = function(source_id, target_id, ta
         target.append(option);
     });
 
-    // .. let chosen know that it needs to rebuild its elements ..
-    target.trigger('chosen:updated');
+    // .. let the select's trigger show the new value ..
+    target.trigger($.fn.zato.dashboard_kit.select.native.config.updated_event);
 
     // .. optionally, let the user know that the element changed.
     if(needs_blink) {
-        let chosen_elems = $.fn.zato.get_chosen_elems_by_elem(target);
-        $.fn.zato.blink_elem(chosen_elems);
+        let select_trigger = $.fn.zato.get_select_trigger_by_elem(target);
+        $.fn.zato.blink_elem(select_trigger);
     };
 };
 
@@ -2190,8 +2181,8 @@ $.fn.zato.pubsub.subscription.before_submit_hook = function(form) {
     var prefix = is_edit ? 'edit-' : '';
 
     // Clear anything potentially left over from the previous run
-    var rest_chosen_pattern = "#id_" + prefix.replace("-", "_") + "out_rest_http_soap_id_chosen a";
-    $.fn.zato.remove_css_attention(rest_chosen_pattern);
+    var rest_select_trigger = $.fn.zato.get_select_trigger_by_elem('#id_' + prefix + 'out_rest_http_soap_id');
+    $.fn.zato.remove_css_attention(rest_select_trigger);
 
     if(!$.fn.zato.is_form_valid(form)) {
         is_valid = false;
@@ -2217,7 +2208,7 @@ $.fn.zato.pubsub.subscription.before_submit_hook = function(form) {
 
         if(delivery_method.val() == 'notify') {
             if(!out_rest_http_soap_id.val()) {
-                $.fn.zato.draw_attention_to(rest_chosen_pattern);
+                $.fn.zato.draw_attention_to(rest_select_trigger);
                 is_valid = false;
             }
         }
@@ -4992,9 +4983,9 @@ $.fn.zato.validate_unique_on_submit = function(form) {
             changed = true;
         }
 
-        // Refresh Chosen if applicable
+        // Let the select's trigger show the new options
         if(changed) {
-            $select.trigger('chosen:updated');
+            $select.trigger($.fn.zato.dashboard_kit.select.native.config.updated_event);
             if(!skip_puff) {
                 $.fn.zato.live_form_updates.puff($select.closest('td'));
             }

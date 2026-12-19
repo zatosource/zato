@@ -138,7 +138,7 @@
                                 <label for="id_quota_tier">Quota tier</label>
                             </td>
                             <td>
-                                <select id="id_quota_tier" name="quota_tier" class="noChosen">
+                                <select id="id_quota_tier" name="quota_tier" class="dashboard-select-plain">
                                     <option value="">----------</option>
                                     {% for tier in tier_list %}
                                     <option value="{{ tier.id }}">{{ tier.name }}</option>
@@ -152,7 +152,7 @@
                             </td>
                             <td>
                                 <div class="badge-picker-filter" id="badge-filter-create">
-                                    <select id="badge-security-type-create" class="noChosen">
+                                    <select id="badge-security-type-create" class="dashboard-select-plain">
                                         <option value="">----------</option>
                                         <option value="apikey">API Key</option>
                                         <option value="basic_auth">Basic Auth</option>
@@ -206,7 +206,7 @@
                                 <label for="id_edit-quota_tier">Quota tier</label>
                             </td>
                             <td>
-                                <select id="id_edit-quota_tier" name="edit-quota_tier" class="noChosen">
+                                <select id="id_edit-quota_tier" name="edit-quota_tier" class="dashboard-select-plain">
                                     <option value="">----------</option>
                                     {% for tier in tier_list %}
                                     <option value="{{ tier.id }}">{{ tier.name }}</option>
@@ -220,7 +220,7 @@
                             </td>
                             <td>
                                 <div class="badge-picker-filter" id="badge-filter-edit">
-                                    <select id="badge-security-type-edit" class="noChosen">
+                                    <select id="badge-security-type-edit" class="dashboard-select-plain">
                                         <option value="">----------</option>
                                         <option value="apikey">API Key</option>
                                         <option value="basic_auth">Basic Auth</option>

@@ -23,9 +23,9 @@ form.buildSelectField = function(stateKey, labelText, options) {
     label.setAttribute('for', inputId);
     label.textContent = labelText;
 
-    // The data table turns a select whose id names a service into a Chosen widget unless it opts out
+    // The data table shows a select whose id names a service as the kit's select unless it opts out
     var select = document.createElement('select');
-    select.className = 'micro-form-select noChosen';
+    select.className = 'micro-form-select dashboard-select-plain';
     select.id = inputId;
     select.setAttribute('data-key', stateKey);
 
