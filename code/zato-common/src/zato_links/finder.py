@@ -23,7 +23,7 @@ if 0:
     from collections.abc import Sequence
     from importlib.machinery import ModuleSpec
     from types import ModuleType
-    from zato.common.typing_ import any_, anylist, strlist, strset
+    from zato.common.typing_ import any_, anydict, anylist, strlist, strset
 
     strlistdict     = dict[str, strlist]
     strsequencenone = Sequence[str] | None
@@ -51,6 +51,9 @@ class ModuleCtx:
 
     # The key of a link with its name, which is the name of its file without the suffix
     Name_Key = 'name'
+
+    # The key of a link file with the path of the manifest of its repository, from which the link is read
+    Manifest_Path_Key = 'manifest_path'
 
     # What separates the module of an extension from the function in it
     Extension_Separator = ':'
@@ -172,8 +175,43 @@ class LinkFinder:
 # ################################################################################################################################
 # ################################################################################################################################
 
+def read_manifest(manifest_path:'str') -> 'anydict':
+    """ Returns the manifest of a repository, together with the link that the manifest gives, which has the directory
+    of the repository, its source roots resolved against that directory, the extensions it declares and, if it names one,
+    the module with its registries for the static checks of the installation.
+    """
+    with open(manifest_path) as manifest_file:
+        manifest = load(manifest_file)
+
+    repository_dir = os.path.dirname(manifest_path)
+
+    source_roots:'strlist' = []
+
+    for source_root in manifest['source_roots']:
+        source_root = os.path.join(repository_dir, source_root)
+        source_roots.append(source_root)
+
+    link = {
+        'repository_dir': repository_dir,
+        'source_roots': source_roots,
+        'extensions': manifest['extensions'],
+    }
+
+    if registries := manifest.get('registries'):
+        link['registries'] = registries
+
+    out = {
+        'manifest': manifest,
+        'link': link,
+    }
+
+    return out
+
+# ################################################################################################################################
+
 def _read_links() -> 'anylist':
-    """ Returns the links of this installation in the order of the names of their files.
+    """ Returns the links of this installation in the order of the names of their files. Each link file points
+    to the manifest of its repository, which is read each time, so that a link follows every change to its manifest.
     """
     out:'anylist' = []
 
@@ -189,7 +227,10 @@ def _read_links() -> 'anylist':
                 link_path = os.path.join(ModuleCtx.Links_Dir, file_name)
 
                 with open(link_path) as link_file:
-                    link = load(link_file)
+                    link_file_data = load(link_file)
+
+                manifest_path = link_file_data[ModuleCtx.Manifest_Path_Key]
+                link = read_manifest(manifest_path)['link']
 
                 link[ModuleCtx.Name_Key] = file_name.removesuffix(ModuleCtx.Link_Suffix)
                 out.append(link)
@@ -199,7 +240,7 @@ def _read_links() -> 'anylist':
 # ################################################################################################################################
 
 def get_links() -> 'anylist':
-    """ Returns each link of this installation as stored in its link file.
+    """ Returns each link of this installation as the manifest of its repository gives it.
     """
     out = _read_links()
     return out
