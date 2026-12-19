@@ -15,7 +15,7 @@ from zato.common.alerting.notification_config import set_notification_config
 from zato.common.alerting.seed import ensure_alerting_definitions
 from zato.common.api import Alerting, GENERIC
 from zato.common.db_env.database import get_database_engine
-from zato.common.db_env.fence import follow_environment_generation
+from zato.common.db_env.management import follow_environment_generation
 from zato.common.odb.model import GenericConn
 from zato.common.rule_engine.sql import RuleSQLBackend
 from zato.common.util.scheduler import ensure_alerting_job_exists

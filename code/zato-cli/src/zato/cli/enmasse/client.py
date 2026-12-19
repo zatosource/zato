@@ -21,7 +21,7 @@ from zato.cli.enmasse.util import get_value_from_environment
 from zato.common.typing_ import cast_, stranydict
 from zato.cli.enmasse.util.secrets import Session_Key_Crypto_Manager, Session_Key_Server_Dir
 from zato.common.crypto.api import ServerCryptoManager
-from zato.common.db_env.fence import set_environment_generation_file
+from zato.common.db_env.management import set_environment_generation_file
 from zato.common.defaults import default_server_base_dir
 from zato.common.odb.model import to_json
 from zato.common.odb.query import service_list

@@ -20,7 +20,7 @@ from zato.common.audit_log.common import get_commit_max_events, get_retention_da
 from zato.common.db_env.commit_queue import Default_Max_In_Flight
 from zato.common.db_env.connection import Standby_Count_Query
 from zato.common.db_env.database import get_database_engine
-from zato.common.ha.common import is_active_standby, ModuleCtx as HACtx
+from zato.common.management.node import is_active_standby, ModuleCtx as HACtx
 from zato.common.pubsub.sql.config import get_commit_max_messages, get_commits_in_flight, get_delivered_max_days, \
     get_delivered_max_messages, get_pull_lease_seconds, Urgent_Commits_In_Flight
 from zato.common.version import get_version

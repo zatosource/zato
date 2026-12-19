@@ -85,14 +85,14 @@ import yaml
 # Zato
 from zato.common.api import SERVER_STARTUP, TRACE1, ZATO_CRYPTO_WELL_KNOWN_DATA
 from zato.common.crypto.api import ServerCryptoManager
-from zato.common.db_env.fence import set_environment_generation_file
 from zato.common.ext.configobj_ import ConfigObj
 from zato.common.odb.api import ODBManager, PoolStore
 from zato.common.repo import RepoManager
 from zato.common.typing_ import cast_
 from zato.common.ext.bunch import Bunch
+from zato.common.db_env.management import set_environment_generation_file
 from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
-from zato.common.ha.common import ActivationError, ModuleCtx as HACtx, wait_for_activation
+from zato.common.management.node import ActivationError, ModuleCtx as HACtx, wait_for_activation
 from zato.common.util.api import asbool, get_config, is_encrypted, new_cid_server, parse_cmd_line_options, \
      register_diag_handlers, store_pidfile
 from zato.common.util.env import populate_environment_from_file

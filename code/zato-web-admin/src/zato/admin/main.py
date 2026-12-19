@@ -24,7 +24,7 @@ from django.core.management import call_command, execute_from_command_line
 
 # Zato
 from zato.admin.zato_settings import update_globals
-from zato.common.db_env.fence import follow_environment_generation, set_environment_generation_file
+from zato.common.db_env.management import follow_environment_generation, set_environment_generation_file
 from zato.common.json_internal import loads
 from zato.common.repo import RepoManager
 from zato.common.util.api import store_pidfile

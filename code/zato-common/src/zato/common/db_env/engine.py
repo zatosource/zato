@@ -27,7 +27,7 @@ from zato.common.db_env.common import check_env_values, get_env_values
 from zato.common.db_env.connection import build_connect_args_from_values, build_engine_url_from_values, \
     PostgreSQL_Connect_Timeout_Seconds, set_postgresql_keepalive, set_postgresql_no_delay, set_postgresql_read_timeout, \
     set_postgresql_session, verify_postgresql_server
-from zato.common.db_env.fence import install_fence
+from zato.common.db_env.management import install_fence
 from zato.common.db_env.pg8000_common import Driver_Name as PG8000_Driver_Name
 from zato.common.db_env.write_path import check_write_path, get_write_path, Mechanism, run_in_write_path, write_path
 from zato.common.webapp.dashboard_db import Busy_Timeout_Seconds as Dashboard_Busy_Timeout_Seconds
