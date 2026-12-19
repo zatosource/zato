@@ -18,6 +18,7 @@ from gevent import spawn
 
 # Zato
 from zato.common.api import CHANNEL, CONTENT_TYPE, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE
+from zato.common.bearer_token_identity import Identity_Key
 from zato.common.json_ import dumps
 from zato.common.pubsub.outgoing import Attempts_None, Body_Mode_JSON, Body_Mode_XML, decode_payload, detect_body_mode, \
     http_soap_inbound_types, Key_Data, Key_Data_Format, Key_Headers, Key_Is_Base64, Key_Method, Key_Params, Key_Path, \
@@ -33,7 +34,7 @@ from zato.server.service import Invoke_Mode
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, callable_, stranydict, strdict, strnone, strstrdict
+    from zato.common.typing_ import any_, anydict, anydictnone, callable_, stranydict, strdict, strnone, strstrdict
     from zato.server.base.config_manager import ConfigManager
     from zato.server.base.parallel import ParallelServer
 
@@ -73,6 +74,15 @@ _wsgi_authorization = 'HTTP_AUTHORIZATION'
 
 _authorization_sec_types = {SEC_DEF_TYPE.BASIC_AUTH, SEC_DEF_TYPE.OAUTH}
 
+# The envelope key of the security definition the caller was authenticated with
+Key_Security = 'security'
+
+# The fields of that definition the envelope stores, none of them a secret
+_security_fields = ('id', 'name', 'type', 'username')
+
+# The key of the caller's identity inside the stored security definition
+_security_identity = 'identity'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -98,6 +108,24 @@ def _get_credential_key(request_ctx:'stranydict') -> 'strnone':
 
         elif sec_type in _authorization_sec_types:
             out = _wsgi_authorization
+
+    return out
+
+# ################################################################################################################################
+
+def _get_security(request_ctx:'stranydict') -> 'anydictnone':
+    """ Returns the security definition the caller was authenticated with, along with the caller's identity,
+    or None if the channel has no security.
+    """
+    out = None
+
+    if sec_def_info := request_ctx.get('zato.sec_def'):
+        out = {}
+
+        for name in _security_fields:
+            out[name] = sec_def_info[name]
+
+        out[_security_identity] = request_ctx.get(Identity_Key)
 
     return out
 
@@ -164,6 +192,8 @@ def build_channel_request(
         credential_header = _to_header_name(credential_key)
         del headers[credential_header]
 
+    security = _get_security(request_ctx)
+
     out = {
         Key_Service: channel_item['service_name'],
         Key_Method: request_ctx['REQUEST_METHOD'],
@@ -175,6 +205,7 @@ def build_channel_request(
         Key_Is_Base64: is_base64,
         Key_Data_Format: channel_item['data_format'],
         Key_Transport: channel_item['transport'],
+        Key_Security: security,
     }
 
     return out
@@ -366,6 +397,20 @@ def build_delivery_request_ctx(channel_item:'anydict', request:'stranydict') -> 
     out['zato.request.headers'] = headers
     out['zato.channel_item'] = channel_item
     out['zato.http.response.headers'] = {}
+
+    # The service reads the caller's security definition as self.channel.security. Requests queued
+    # before envelopes stored the definition have no such key.
+    if security := request.get(Key_Security):
+
+        sec_def_info:'stranydict' = {}
+
+        for name in _security_fields:
+            sec_def_info[name] = security[name]
+
+        out['zato.sec_def'] = sec_def_info
+
+        if identity := security[_security_identity]:
+            out[Identity_Key] = identity
 
     return out
 

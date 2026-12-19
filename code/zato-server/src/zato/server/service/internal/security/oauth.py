@@ -276,7 +276,7 @@ class ChangePassword(ChangePasswordBase):
 
     def handle(self):
         def _auth(instance:'any_', password:'str'):
-            instance.password = password
+            instance.password = self.encrypt_input_secret(password)
 
             # Static tokens used to be kept in the opaque attributes - the password column
             # is their only home now, so the old copy is removed here.

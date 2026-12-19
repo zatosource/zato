@@ -48,7 +48,6 @@ from zato.server.reqresp.payload import IOPayload
 from zato.server.connection.ccda import CCDAFacade
 from zato.server.connection.http_soap import BadRequest, ClientHTTPError, Forbidden, NotFound, Unauthorized
 from zato.server.connection.http_soap import response_cache
-from zato.server.connection.http_soap.cors import add_cors_response_headers, handle_preflight_request, is_allowed_origin
 from zato.server.connection.http_soap.channel_queue import QueuedChannelHandler
 from zato.server.connection.http_soap.channel_soap import build_soap_fault_response, build_soap_response, \
     parse_soap_request, resolve_soap_payload
@@ -102,7 +101,6 @@ _ccda_reason_not_cda = HL7.CCDA.Reason.Not_CDA
 _default_soap_version = SOAPVersion.V11
 _bad_request_types = (BadRequest, ModelValidationError, BackendInvocationError)
 _default_admin_channel = MISC.DefaultAdminInvokeChannel
-_http_options = 'OPTIONS'
 _queue = HTTP_SOAP.Queue
 
 # Response bodies are serialized without indentation, which the C encoder of the json module requires
@@ -1084,21 +1082,6 @@ class RequestDispatcher:
 
         # Extract core request metadata from the request context
         meta = self._extract_request_meta(request_ctx)
-
-        # Cross-origin browser requests include the Origin header - anything else, e.g. curl or server-to-server calls,
-        # skips this block at the cost of a single dictionary lookup ..
-        if origin := request_ctx.get('HTTP_ORIGIN'):
-            if is_allowed_origin(origin):
-
-                # .. a preflight request is answered right away, before authentication,
-                # because preflights never include credentials ..
-                if meta.http_method == _http_options:
-                    out = handle_preflight_request(origin, request_ctx)
-                    return out
-
-                # .. and an actual request gets the header that lets the browser expose our response to the page.
-                else:
-                    add_cors_response_headers(origin, request_ctx)
 
         # Immediately reject the request if it is not a support HTTP method, no matter what channel
         # it would have otherwise matched.

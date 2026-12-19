@@ -163,7 +163,8 @@ class Create(AdminService):
                 if existing_one:
                     raise Exception('WS-Security definition `{}` already exists'.format(input.name))
 
-                auth = WSSecurity(None, input.name, input.is_active, input.username, input.password)
+                password = self.encrypt_input_secret(input.password)
+                auth = WSSecurity(None, input.name, input.is_active, input.username, password)
                 set_instance_opaque_attrs(auth, input)
 
                 session.add(auth)
@@ -271,7 +272,7 @@ class ChangePassword(ChangePasswordBase):
 
     def handle(self):
         def _auth(instance, password): # type: ignore
-            instance.password = password
+            instance.password = self.encrypt_input_secret(password)
 
         return self._handle(WSSecurity, _auth, SECURITY.WSS_CHANGE_PASSWORD.value)
 

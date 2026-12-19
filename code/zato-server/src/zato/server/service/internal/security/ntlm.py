@@ -69,7 +69,8 @@ class Create(AdminService):
                 if existing_one:
                     raise Exception('NTLM definition [{0}] already exists'.format(input.name))
 
-                auth = NTLM(None, input.name, input.is_active, input.username, input.password)
+                password = self.encrypt_input_secret(input.password)
+                auth = NTLM(None, input.name, input.is_active, input.username, password)
 
                 session.add(auth)
                 session.commit()
@@ -149,7 +150,7 @@ class ChangePassword(ChangePasswordBase):
 
     def handle(self):
         def _auth(instance, password):
-            instance.password = password
+            instance.password = self.encrypt_input_secret(password)
 
         return self._handle(NTLM, _auth, SECURITY.NTLM_CHANGE_PASSWORD.value)
 

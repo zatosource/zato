@@ -84,8 +84,10 @@ class Create(AdminService):
                 logger.info('Create.handle is_active trace -> before constructor, is_active=%r, type=%s, name=%s',
                     input.is_active, type(input.is_active).__name__, input.name)
 
+                password = self.encrypt_input_secret(input.password)
+
                 auth = HTTPBasicAuth(None, input.name, input.is_active, input.username,
-                    realm, input.password)
+                    realm, password)
                 set_instance_opaque_attrs(auth, input)
 
                 session.add(auth)
@@ -238,7 +240,7 @@ class ChangePassword(ChangePasswordBase):
 
     def handle(self):
         def _auth(instance, password):
-            instance.password = password
+            instance.password = self.encrypt_input_secret(password)
 
         return self._handle(HTTPBasicAuth, _auth, SECURITY.BASIC_AUTH_CHANGE_PASSWORD.value)
 

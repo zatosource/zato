@@ -618,11 +618,20 @@ class BearerTokenManager:
             if sec_row:
                 opaque = getattr(sec_row, GENERIC.ATTR_NAME, None)
                 opaque = json_loads_internal(opaque) if opaque else {}
+
+                password = sec_row.password
+
+                if password is None:
+                    password = ''
+
+                # The database stores the password encrypted
+                password = self.server.decrypt(password)
+
                 out = {
                     'id': sec_row.id,
                     'name': sec_row.name,
                     'username': sec_row.username or '',
-                    'password': sec_row.password or '',
+                    'password': password,
                     'auth_server_url': opaque.get('auth_server_url', ''),
                     'client_id_field': opaque.get('client_id_field', OAuth.Default.Client_ID_Field),
                     'client_secret_field': opaque.get('client_secret_field', OAuth.Default.Client_Secret_Field),

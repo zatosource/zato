@@ -165,7 +165,7 @@ class ChangePassword(ChangePasswordBase):
     def handle(self) -> 'None':
 
         def _auth(instance:'any_', password:'str') -> 'None':
-            instance.password = password
+            instance.password = self.encrypt_input_secret(password)
 
         return self._handle(APIKeySecurity, _auth, SECURITY.APIKEY_CHANGE_PASSWORD.value)
 
