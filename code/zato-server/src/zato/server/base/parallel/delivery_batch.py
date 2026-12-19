@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 
 # Zato
 from zato.common.api import DATA_FORMAT
-from zato.common.audit_log.service import Push_Delivery_Key
+from zato.common.audit_log.service import Push_Delivery_Key, Push_Delivery_Msg_Id_Key, Push_Delivery_Sub_Key_Key
 from zato.common.db_env.errors import is_transient
 from zato.common.pubsub.delivery_scope import close_delivery_scope, get_delivery_scope, open_delivery_scope
 from zato.common.pubsub.sql.fast_path import Attempt_Recorded_Key
@@ -214,8 +214,13 @@ def deliver_to_service(server:'ParallelServer', message:'anydict', sub_config:'a
     service_name = sub_config['push_service_name']
     data_raw = message['data']
 
-    # The invocation is recorded in the audit log by the Delivered event of the message alone ..
-    request_ctx = {Push_Delivery_Key: True}
+    # The invocation is recorded in the audit log by the Delivered event of the message alone,
+    # and the service receives the message ID and the subscription key, which every delivery of the message repeats ..
+    request_ctx = {
+        Push_Delivery_Key: True,
+        Push_Delivery_Msg_Id_Key: message['msg_id'],
+        Push_Delivery_Sub_Key_Key: sub_config['sub_key'],
+    }
 
     # .. if a data_class was stored, reconstruct the original Model ..
     if data_class_name := message['data_class']:
