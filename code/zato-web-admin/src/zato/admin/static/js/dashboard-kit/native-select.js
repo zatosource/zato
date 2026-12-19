@@ -37,7 +37,7 @@
         // The value of the empty choice, which is shown muted as no real option
         empty_value: '',
 
-        // The class of the input while it shows a picked option rather than a filter
+        // The class that marks the input while it shows a picked option rather than a filter
         picked_class: 'dashboard-native-select-picked',
 
         // The keys that start a filter by removing the picked option's text
@@ -123,18 +123,25 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* The input shows the element's picked option in the value accent and its disabled
-       state. The empty choice is no option at all, so the input stays empty for it. */
+    /* The input shows the element's picked option as its text, and the empty choice
+       as its placeholder in the placeholder's muted ink, until the focus clears it */
     var refresh = function(element) {
         var config = select.native.config;
         var input = select.native.trigger_of(element);
         var is_picked = element.selectedIndex !== -1 && element.value !== config.empty_value;
+        var label = config.empty_label;
+
+        if (element.selectedIndex !== -1) {
+            label = label_of(element.options[element.selectedIndex]);
+        }
 
         if (is_picked) {
-            input.value = label_of(element.options[element.selectedIndex]);
+            input.value = label;
+            input.placeholder = '';
         }
         else {
             input.value = '';
+            input.placeholder = label;
         }
 
         input.classList.toggle(config.picked_class, is_picked);
@@ -168,9 +175,11 @@
     // ////////////////////////////////////////////////////////////////////////
 
     /* A pick sets the element's value and fires change on it, which listeners added
-       with jQuery and natively both receive */
+       with jQuery and natively both receive. A pick of the value already picked
+       changes nothing but still shows it in the input again. */
     var pick = function(element, value) {
         if (value === element.value) {
+            $(element).trigger(select.native.config.updated_event);
             return;
         }
 
@@ -264,15 +273,18 @@
             open_menu(element, input, options, input.value);
         };
 
-        // The focus opens the whole menu, with the picked option in the input ..
+        // The focus opens the whole menu, with the picked option in the input
+        // and the empty choice's placeholder cleared ..
         input.addEventListener('focus', function() {
             is_filtering = false;
+            input.placeholder = '';
             open_menu(element, input, options, '');
         });
 
         // .. a click into the input after a pick opens the menu again ..
         input.addEventListener('click', function() {
             if (select.activeAnchor() !== input) {
+                input.placeholder = '';
                 open_menu(element, input, options, current_filter());
             }
         });
