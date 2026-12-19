@@ -33,7 +33,7 @@ from typing_utils import issubtype
 # Zato
 from zato.common.api import ZatoNotGiven
 from zato.common.exception import BackendInvocationError
-from zato.common.json_ import dumps_response
+from zato.common.json_ import _default_handler, dumps_response
 from zato.common.marshal_.model import BaseModel
 from zato.common.typing_ import cast_, datetimez, extract_from_union, is_union, isotimestamp, optional, type_
 from zato.common.util.time_ import parse_datetime
@@ -504,8 +504,8 @@ class Model(BaseModel):
         elif isinstance(value, bytes):
             return value.decode('utf8')
 
-        # We do not know how to serialize it
-        return value
+        # Dates, decimals and nested models are serialized the way every other response serializes them
+        return _default_handler(value)
 
     def to_json(self, default:'callable_ | None'=None) -> 'bytes':
         return dumps_response(self, default or self._json_default_serializer)
