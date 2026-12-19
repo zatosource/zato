@@ -150,41 +150,48 @@ class CreateForm(DataFormatForm):
 
         super(CreateForm, self).__init__(post_data, prefix=prefix)
 
-        self.fields['url_params_pri'].choices = []
+        url_params_pri_choices = []
         for value, label in url_params_priority:
-            self.fields['url_params_pri'].choices.append([value, label])
+            url_params_pri_choices.append([value, label])
+        self.fields['url_params_pri'].choices = url_params_pri_choices
 
-        self.fields['params_pri'].choices = []
+        params_pri_choices = []
         for value, label in params_priority:
-            self.fields['params_pri'].choices.append([value, label])
+            params_pri_choices.append([value, label])
+        self.fields['params_pri'].choices = params_pri_choices
 
-
-        self.fields['soap_version'].choices = []
+        soap_version_choices = []
         for name in sorted(soap_versions):
-            self.fields['soap_version'].choices.append([name, name])
+            soap_version_choices.append([name, name])
+        self.fields['soap_version'].choices = soap_version_choices
 
-        self.fields['validate_tls'].choices = []
+        validate_tls_field_choices = []
         for value, label in validate_tls_choices:
-            self.fields['validate_tls'].choices.append([value, label])
+            validate_tls_field_choices.append([value, label])
+        self.fields['validate_tls'].choices = validate_tls_field_choices
 
         self.fields['ping_method'].initial = MISC.DEFAULT_HTTP_PING_METHOD
         self.fields['pool_size'].initial = MISC.DEFAULT_HTTP_POOL_SIZE
 
-        self.fields['scheduler_run_unit'].choices = []
+        scheduler_run_unit_field_choices = []
         for value, label in scheduler_run_unit_choices:
-            self.fields['scheduler_run_unit'].choices.append([value, label])
+            scheduler_run_unit_field_choices.append([value, label])
+        self.fields['scheduler_run_unit'].choices = scheduler_run_unit_field_choices
 
-        self.fields['callback_type'].choices = []
+        callback_type_field_choices = []
         for value, label in callback_type_choices:
-            self.fields['callback_type'].choices.append([value, label])
+            callback_type_field_choices.append([value, label])
+        self.fields['callback_type'].choices = callback_type_field_choices
 
-        self.fields['request_data_mode'].choices = []
+        request_data_mode_choices = []
         for value, label in request_value_mode_choices:
-            self.fields['request_data_mode'].choices.append([value, label])
+            request_data_mode_choices.append([value, label])
+        self.fields['request_data_mode'].choices = request_data_mode_choices
 
-        self.fields['response_map_mode'].choices = []
+        response_map_mode_field_choices = []
         for value, label in response_map_mode_choices:
-            self.fields['response_map_mode'].choices.append([value, label])
+            response_map_mode_field_choices.append([value, label])
+        self.fields['response_map_mode'].choices = response_map_mode_field_choices
 
         # The generic health check tab shares its fields across connection types
         add_health_check_fields(self)

@@ -39,13 +39,15 @@ class CreateForm(Form):
     def __init__(self, prefix=None, post_data=None):
         super(CreateForm, self).__init__(post_data, prefix=prefix)
 
-        self.fields['delivery_mode'].choices = []
+        delivery_mode_choices = []
 
         # Sort modes by their friendly name.
         modes = sorted(iteritems(delivery_friendly_name), key=itemgetter(1))
 
         for mode, friendly_name in modes:
-            self.fields['delivery_mode'].choices.append([mode, friendly_name]) # type: ignore
+            delivery_mode_choices.append([mode, friendly_name])
+
+        self.fields['delivery_mode'].choices = delivery_mode_choices
 
 class EditForm(CreateForm):
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput())

@@ -56,17 +56,20 @@ class CreateForm(Form):
         add_services(self, req)
         self.fields['mode'].choices = ((item, item) for item in EMAIL.IMAP.MODE())
 
-        self.fields['server_type'].choices = []
+        server_type_choices = []
         for key, value in EMAIL.IMAP.ServerTypeHuman.items():
-            self.fields['server_type'].choices.append([key, value])
+            server_type_choices.append([key, value])
+        self.fields['server_type'].choices = server_type_choices
 
-        self.fields['scheduler_run_unit'].choices = []
+        scheduler_run_unit_choices = []
         for item in EMAIL.IMAP.Scheduler.UnitList:
-            self.fields['scheduler_run_unit'].choices.append([item, item])
+            scheduler_run_unit_choices.append([item, item])
+        self.fields['scheduler_run_unit'].choices = scheduler_run_unit_choices
 
-        self.fields['scheduler_invoke_with'].choices = []
+        scheduler_invoke_with_choices = []
         for key, value in EMAIL.IMAP.Scheduler.InvokeWithHuman.items():
-            self.fields['scheduler_invoke_with'].choices.append([key, value])
+            scheduler_invoke_with_choices.append([key, value])
+        self.fields['scheduler_invoke_with'].choices = scheduler_invoke_with_choices
 
 # ################################################################################################################################
 # ################################################################################################################################

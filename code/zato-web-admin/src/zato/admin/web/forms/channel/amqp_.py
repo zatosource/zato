@@ -31,9 +31,10 @@ class CreateForm(DataFormatForm):
         super(CreateForm, self).__init__(post_data, prefix=prefix)
         add_services(self, req)
 
-        self.fields['ack_mode'].choices = []
+        ack_mode_choices = []
         for item in AMQP.ACK_MODE():
-            self.fields['ack_mode'].choices.append([item.id, item.name]) # type: ignore
+            ack_mode_choices.append([item.id, item.name])
+        self.fields['ack_mode'].choices = ack_mode_choices
 
 class EditForm(CreateForm):
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput())

@@ -103,8 +103,7 @@ def add_health_check_fields(form):
 # ################################################################################################################################
 
 def add_initial_select(form, field_name):
-    form.fields[field_name].choices = []
-    form.fields[field_name].choices.append(INITIAL_CHOICES)
+    form.fields[field_name].choices = [INITIAL_CHOICES]
 
 # ################################################################################################################################
 
@@ -113,10 +112,11 @@ def add_select(form, field_name, elems, needs_initial_select=True, skip=None):
     if not isinstance(skip, (list, tuple)):
         skip = [skip]
 
+    # Django gives the widget a copy of the choices on assignment, so the list is built first and assigned once ..
+    choices = []
+
     if needs_initial_select:
-        add_initial_select(form, field_name)
-    else:
-        form.fields[field_name].choices = []
+        choices.append(INITIAL_CHOICES)
 
     for elem in elems:
 
@@ -130,19 +130,23 @@ def add_select(form, field_name, elems, needs_initial_select=True, skip=None):
         if id in skip:
             continue
 
-        form.fields[field_name].choices.append([id, name])
+        choices.append([id, name])
+
+    # .. and assigned to the field.
+    form.fields[field_name].choices = choices
 
 # ################################################################################################################################
 
 def add_security_select(form, security_list, needs_no_security=True, field_name='security'):
-    form.fields[field_name].choices = []
-    form.fields[field_name].choices.append(INITIAL_CHOICES)
+    choices = [INITIAL_CHOICES]
 
     if needs_no_security:
-        form.fields[field_name].choices.append([ZATO_NONE, 'No security definition'])
+        choices.append([ZATO_NONE, 'No security definition'])
 
     for value, label in security_list:
-        form.fields[field_name].choices.append([value, label])
+        choices.append([value, label])
+
+    form.fields[field_name].choices = choices
 
 # ################################################################################################################################
 
@@ -152,12 +156,10 @@ def add_http_soap_select(form, field_name, req, connection, transport, needs_ini
     if not isinstance(skip, (list, tuple)):
         skip = [skip]
 
-    if needs_initial_select:
-        add_initial_select(form, field_name)
-    else:
-        form.fields[field_name].choices = []
+    choices = []
 
-    field = form.fields[field_name]
+    if needs_initial_select:
+        choices.append(INITIAL_CHOICES)
 
     response = req.zato.client.invoke('zato.http-soap.get-list', {
         'connection': connection,
@@ -166,7 +168,9 @@ def add_http_soap_select(form, field_name, req, connection, transport, needs_ini
 
     for item in response.data:
         value = item.id if by_id else item.name
-        field.choices.append([value, item.name])
+        choices.append([value, item.name])
+
+    form.fields[field_name].choices = choices
 
 # ################################################################################################################################
 
@@ -186,8 +190,7 @@ def add_services(form, req, by_id=False, initial_service=None, api_name='zato.se
 
     for field_name, field in fields.items():
 
-        field.choices = []
-        field.choices.append(INITIAL_CHOICES)
+        choices = [INITIAL_CHOICES]
 
         request = {
             'name_filter':'*',
@@ -204,7 +207,9 @@ def add_services(form, req, by_id=False, initial_service=None, api_name='zato.se
 
             # Older parts of web-admin use service names only but newer ones prefer service ID
             id_attr = service.id if by_id else service.name
-            field.choices.append([id_attr, service.name])
+            choices.append([id_attr, service.name])
+
+        field.choices = choices
 
         if initial_service:
             form.initial[field_name] = initial_service
@@ -220,8 +225,7 @@ def add_select_from_service(form, req, service_name, field_names, by_id=True, se
         if field:
             break
 
-    field.choices = []
-    field.choices.append(INITIAL_CHOICES)
+    choices = [INITIAL_CHOICES]
 
     service_request = {}
     service_request.update(service_extra or {})
@@ -231,7 +235,9 @@ def add_select_from_service(form, req, service_name, field_names, by_id=True, se
 
     for item in response:
         id_attr = item.id if by_id else item.name
-        field.choices.append([id_attr, item.name])
+        choices.append([id_attr, item.name])
+
+    field.choices = choices
 
 # ################################################################################################################################
 
@@ -286,11 +292,12 @@ class DataFormatForm(Form):
 
     def __init__(self, *args, **kwargs):
         super(DataFormatForm, self).__init__(*args, **kwargs)
-        self.fields['data_format'].choices = []
-        self.fields['data_format'].choices.append(INITIAL_CHOICES)
+        choices = [INITIAL_CHOICES]
 
         for code, name in iteritems(self.data_formats_allowed or IO.COMMON_FORMAT):
-            self.fields['data_format'].choices.append([code, name])
+            choices.append([code, name])
+
+        self.fields['data_format'].choices = choices
 
 # ################################################################################################################################
 # ################################################################################################################################

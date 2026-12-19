@@ -99,25 +99,30 @@ class CreateForm(Form):
         security_list = security_list or []
         super(CreateForm, self).__init__(post_data, prefix=prefix)
 
-        self.fields['soap_version'].choices = []
+        soap_version_choices = []
         for name in sorted(SOAP_VERSIONS):
-            self.fields['soap_version'].choices.append([name, name])
+            soap_version_choices.append([name, name])
+        self.fields['soap_version'].choices = soap_version_choices
 
-        self.fields['validate_tls'].choices = []
+        validate_tls_field_choices = []
         for value, label in _validate_tls_choices:
-            self.fields['validate_tls'].choices.append([value, label])
+            validate_tls_field_choices.append([value, label])
+        self.fields['validate_tls'].choices = validate_tls_field_choices
 
-        self.fields['scheduler_run_unit'].choices = []
+        scheduler_run_unit_field_choices = []
         for value, label in scheduler_run_unit_choices:
-            self.fields['scheduler_run_unit'].choices.append([value, label])
+            scheduler_run_unit_field_choices.append([value, label])
+        self.fields['scheduler_run_unit'].choices = scheduler_run_unit_field_choices
 
-        self.fields['callback_type'].choices = []
+        callback_type_field_choices = []
         for value, label in callback_type_choices:
-            self.fields['callback_type'].choices.append([value, label])
+            callback_type_field_choices.append([value, label])
+        self.fields['callback_type'].choices = callback_type_field_choices
 
-        self.fields['response_map_mode'].choices = []
+        response_map_mode_field_choices = []
         for value, label in response_map_mode_choices:
-            self.fields['response_map_mode'].choices.append([value, label])
+            response_map_mode_field_choices.append([value, label])
+        self.fields['response_map_mode'].choices = response_map_mode_field_choices
 
         # The health check is a line of the Alerts tab, its fields shared across connection types
         add_health_check_fields(self)

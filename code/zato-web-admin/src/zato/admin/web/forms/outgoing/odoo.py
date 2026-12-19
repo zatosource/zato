@@ -28,9 +28,10 @@ class CreateForm(Form):
     def __init__(self, prefix=None, post_data=None):
         super(CreateForm, self).__init__(post_data, prefix=prefix)
 
-        self.fields['protocol'].choices = []
+        protocol_choices = []
         for item in ODOO.PROTOCOL():
-            self.fields['protocol'].choices.append([item.id, item.name])
+            protocol_choices.append([item.id, item.name])
+        self.fields['protocol'].choices = protocol_choices
 
 class EditForm(CreateForm):
     pass
