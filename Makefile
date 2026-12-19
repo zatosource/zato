@@ -6,7 +6,7 @@
 	health-install health-build health-clean \
 	analytics update cron-update update-on-prem-gateway stop-server restart-server restart-server-with-scheduler \
 	stop-dashboard restart-dashboard scheduler queue-bridge on-prem-gateway on-prem-gateway-hub file-listener sftp api-portal api-portal-demo api-portal-tutorial b2b-portal mcp-demo \
-	help install-fhir-converter \
+	help \
 	hl7-haproxy \
 	quickstart dashboard server listener haproxy dev sbom scalar-update
 
@@ -271,9 +271,6 @@ install:
 	else \
 		$(CURDIR)/code/support-linux/bin/uv pip install --upgrade --python $(CURDIR)/code/bin/python $(MAKEOVERRIDES); \
 	fi
-
-install-fhir-converter: ## Build the C-CDA to FHIR converter from source and install it next to the Python binary.
-	$(CURDIR)/../../zato-docker/build-scripts/08d-install-fhir-converter.sh $(CURDIR)/code/bin/fhir-converter
 
 health-install: ## Install health deps and build.
 	@if [ -z "$(Zato_Health)" ]; then echo "ERROR: Zato_Health_Root is not set"; exit 1; fi

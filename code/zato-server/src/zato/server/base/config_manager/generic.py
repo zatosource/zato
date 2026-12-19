@@ -27,7 +27,6 @@ from zato.common.util.api import as_bool, parse_simple_type
 from zato.common.util.config import replace_query_string_items_in_dict
 from zato.server.base.config_manager.common import ConfigManagerImpl
 from zato.server.generic.api.channel_hl7_mllp import channel_config_defaults, channel_int_config_keys
-from zato.server.generic.api.chat_discord import discord_config_defaults, discord_int_config_keys
 from zato.server.generic.api.cloud_salesforce import cloud_salesforce_config_defaults
 from zato.server.generic.api.config_defaults import cloud_atlassian_config_defaults, cloud_aws_config_defaults, \
     cloud_aws_int_config_keys, outconn_es_bool_config_keys, outconn_es_config_defaults, outconn_es_int_config_keys, outconn_grpc_bool_config_keys, \
@@ -641,28 +640,6 @@ class Generic(ConfigManagerImpl):
             value = config[key]
             if isinstance(value, str):
                 config[key] = as_bool(value)
-
-# ################################################################################################################################
-
-    def _generic_normalize_config_chat_discord(self, config:'stranydict') -> 'None':
-        """ Fills in defaults for fields that the create path did not supply and coerces
-        numeric fields that may arrive as strings from opaque storage.
-        """
-
-        # Apply a default for every field that is missing or None ..
-        for key, default in discord_config_defaults.items():
-            if config.get(key) is None:
-                config[key] = default
-
-        # .. and make sure numeric fields are integers - an empty string means
-        # .. the create path had no value for the field, so its default applies.
-        for key in discord_int_config_keys:
-            value = config[key]
-            if isinstance(value, str):
-                if value:
-                    config[key] = int(value)
-                else:
-                    config[key] = discord_config_defaults[key]
 
 # ################################################################################################################################
 

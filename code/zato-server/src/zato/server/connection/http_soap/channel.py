@@ -29,7 +29,6 @@ from zato.common.bearer_token import extract_bearer_token
 from zato.common.const import ServiceConst
 from zato.common.model.security import BearerAuthInfo, BearerRefusalReason
 from zato.common.exception import HTTP_RESPONSES, BackendInvocationError, ServiceMissingException
-from zato.common.hl7.ccda.exception import CCDAError
 from zato.common.json_ import dumps, dumps_response
 from zato.common.marshal_.api import Model, ModelValidationError
 from zato.common.rate_limiting.common import current_time_us
@@ -45,7 +44,6 @@ from zato.common.util.http_ import get_form_data as util_get_form_data, QueryDic
 from zato.common.util.logging_ import current_cid, current_service_name, escape_nonprintable
 from zato.common.util.url_dispatcher import normalize_path_info, to_internal_accept
 from zato.server.reqresp.payload import IOPayload
-from zato.server.connection.ccda import CCDAFacade
 from zato.server.connection.http_soap import BadRequest, ClientHTTPError, Forbidden, NotFound, Unauthorized
 from zato.server.connection.http_soap import response_cache
 from zato.server.connection.http_soap.channel_queue import QueuedChannelHandler
@@ -96,8 +94,6 @@ _content_type_sse = 'text/event-stream'
 _transport_plain_http = URL_TYPE.PLAIN_HTTP
 _transport_soap = URL_TYPE.SOAP
 _data_format_hl7_v2 = HL7.Const.Version.v2.id
-_data_format_ccda = HL7.CCDA.Data_Format
-_ccda_reason_not_cda = HL7.CCDA.Reason.Not_CDA
 _default_soap_version = SOAPVersion.V11
 _bad_request_types = (BadRequest, ModelValidationError, BackendInvocationError)
 _default_admin_channel = MISC.DefaultAdminInvokeChannel
@@ -1639,20 +1635,6 @@ class RequestHandler:
         # An HL7 channel hands its service the message as text, the same as an MLLP channel does
         if channel_item['data_format'] == _data_format_hl7_v2:
             payload = raw_request.decode('utf-8')
-
-        # A C-CDA channel converts the document first and hands its service the resulting bundle ..
-        elif channel_item['data_format'] == _data_format_ccda:
-            ccda = CCDAFacade()
-            ccda.init(cid, self.server, channel_item['name'])
-            try:
-                payload = ccda.to_fhir(raw_request)
-            except CCDAError as e:
-
-                # .. a document that is not CDA at all is the caller's error, anything else is ours.
-                if e.reason == _ccda_reason_not_cda:
-                    raise BadRequest(cid, e.msg, needs_msg=True)
-                else:
-                    raise
 
         # A channel whose queue is on stores the request and acknowledges it instead of invoking the service now -
         # the service is not even instantiated here unless it has the hook that shapes the response ..

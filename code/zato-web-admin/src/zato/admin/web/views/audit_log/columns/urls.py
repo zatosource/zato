@@ -32,7 +32,6 @@ _source_page_url = {
     AuditSource.MLLP_Channel: '/zato/channel/hl7/mllp/',
     AuditSource.MLLP_Outgoing: '/zato/outgoing/hl7/mllp/',
     AuditSource.FHIR: '/zato/outgoing/hl7/fhir/',
-    AuditSource.CCDA: '/zato/channel/hl7/rest/',
     AuditSource.SQL_Outgoing: '/zato/outgoing/sql/',
     AuditSource.Email_IMAP: '/zato/email/imap/',
     AuditSource.Email_SMTP: '/zato/email/smtp/',

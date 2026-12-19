@@ -232,7 +232,7 @@ extra_secret_keys = (
     # Kafka
     KAFKA.Field_SSL_Key_Password,
 
-    # Discord and Slack
+    # Slack
     'token',
 
 )
@@ -263,9 +263,6 @@ skip_simple_type = {
     # Secrets and API keys must stay strings too - an all-digit key would otherwise
     # arrive as an integer and encryption works only with text.
     'secret',
-
-    # Discord IDs are snowflakes, all-digit text with more digits than a JavaScript number represents exactly
-    'default_channel_id',
 
     # Kafka fields that are text even when they look like a number, a boolean or JSON - acks of `1` or `0`
     # are what Kafka calls these settings, not a count or a flag

@@ -54,15 +54,14 @@ from zato.server.connection.email import EMailAPI
 from zato.server.connection.facade import ESFacade, FHIRFacade, FTPFacade, IBMMQFacade, KafkaFacade, GraphQLFacade, \
     KeysightContainer, MLLPFacade, MongoDBFacade, ODataFacade, RESTFacade, SalesforceFacade, SchedulerFacade, SFTPFacade, \
     SMBFacade, SOAPFacade
-from zato.server.connection.ccda import CCDAFacade
 from zato.server.connection.grpc_facade import GRPCFacade
 from zato.server.destination.facade import DestinationFacade
 from zato.server.destination.hook import run_for_service as run_destinations_for_service
 from zato.server.pattern.api import FanOut
 from zato.server.pattern.api import InvokeRetry
 from zato.server.pattern.api import ParallelExec
-from zato.server.service.reqresp import AMQPRequestData, AWSFacade, Cloud, DiscordFacade, LLMFacade, Microsoft, Outgoing, \
-    Request, SlackFacade
+from zato.server.service.reqresp import AMQPRequestData, AWSFacade, Cloud, LLMFacade, Microsoft, Outgoing, Request, \
+    SlackFacade
 
 # Zato
 from zato.server.reqresp.payload import IOPayload
@@ -408,7 +407,6 @@ class Service:
     # Class-wide attributes shared by all services thus created here instead of assigning to self.
     aws = AWSFacade()
     cloud = Cloud()
-    discord = DiscordFacade()
     llm = LLMFacade()
     microsoft = Microsoft()
     slack = SlackFacade()
@@ -522,9 +520,6 @@ class Service:
 
         # FHIR facade for outgoing connections
         self.fhir = FHIRFacade()
-
-        # C-CDA to FHIR conversion
-        self.ccda = CCDAFacade()
 
         # IBM MQ facade for outgoing connections
         self.ibm_mq = IBMMQFacade()
@@ -695,9 +690,6 @@ class Service:
 
         # FHIR facade
         self.fhir.init(self.cid, self._config_manager)
-
-        # C-CDA conversion
-        self.ccda.init(self.cid, self.server, self.name)
 
         # MLLP facade
         self.mllp.init(self.cid, self._config_manager)

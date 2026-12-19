@@ -82,7 +82,6 @@ from zato.server.base.parallel.delivery import PushDelivery
 from zato.server.base.parallel.stream_consumer import claim_own_pending, get_consumer_name, spawn_then_ack
 from zato.server.base.config_manager import ConfigManager
 from zato.server.config import ConfigStore
-from zato.server.connection.ccda import log_converter_status
 from zato.server.connection.mcp.session import MCPSessionReaper
 from zato.server.connection.outgoing_delivery import register_delivery_handlers
 from zato.server.generic.connection import GenericConnection
@@ -378,9 +377,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
             # The audit log for invocations of user-defined services.
             self.service_audit_log = AuditLog(self.name)
-
-            # Whether C-CDA documents can be converted on this server
-            log_converter_status()
 
             internal = self.service_store.import_internal_services(internal_service_modules, self.base_dir, self.sync_internal)
             locally_deployed.extend(internal)
