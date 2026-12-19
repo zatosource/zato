@@ -122,8 +122,17 @@
             row.className = ns.select.row_class(item.value, config);
             row.setAttribute('data-value', item.value);
 
+            // A muted row, the empty choice of a form's select, is drawn in plain ink
+            // and marked in gray, so it does not read as one of the real options
+            var text_style = config.item_style;
+
+            if (item.muted === true) {
+                row.classList.add('zato-dropdown-item-muted');
+                text_style = 'text';
+            }
+
             var text_span = document.createElement('span');
-            text_span.className = text_class_by_style[config.item_style];
+            text_span.className = text_class_by_style[text_style];
             text_span.textContent = item.label;
             row.appendChild(text_span);
 

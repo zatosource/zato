@@ -127,7 +127,7 @@
 
         var cidr_input = document.createElement('input');
         cidr_input.type = 'text';
-        cidr_input.className = 'rate-limiting-pill-input';
+        cidr_input.className = 'rate-limiting-pill-input dashboard-select-input';
         cidr_input.placeholder = 'e.g. 10.0.0.0/8';
 
         cidr_input.onkeydown = function(event) {
@@ -375,7 +375,7 @@
 
         var input = document.createElement('input');
         input.type = 'text';
-        input.className = 'rate-limiting-pill-input';
+        input.className = 'rate-limiting-pill-input dashboard-select-input';
         input.placeholder = 'e.g. 10.0.0.0/8';
 
         input.onkeydown = function(event) {

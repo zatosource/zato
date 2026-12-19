@@ -263,21 +263,10 @@ table.rate-limiting-form select:focus,
 /* Rate limiting - pill input                                   */
 /* ------------------------------------------------------------ */
 
-.rate-limiting-pill-input {
-    border: 1px dashed #b0b0b0;
-    border-radius: var(--zato-pill-radius);
-    padding: 3px 8px;
-    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-    font-size: 11px;
-    width: 130px;
-    outline: none;
-    background: #ffffff;
-    transition: border-color 0.15s;
-}
+/* The look is the kit's select input, dashboard-kit/select.css */
 
-.rate-limiting-pill-input:focus {
-    border-color: #5794d0;
-    box-shadow: 0 0 0 2px #5794d01a;
+.rate-limiting-pill-input {
+    width: 130px;
 }
 
 .rate-limiting-pill-add-button {

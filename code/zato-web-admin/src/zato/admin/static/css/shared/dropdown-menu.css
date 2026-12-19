@@ -74,9 +74,12 @@
     font-size: 12px;
 }
 
-/* After the plain text, so a single-line row in the value style takes the accent ink */
+/* After the plain text, so a single-line row in the value style takes the accent ink.
+   The input of a form's select shows its picked option in the same ink, named as an
+   input so formalize.css, which inks every text input, is outweighed. */
 
-.zato-dropdown-item-value {
+.zato-dropdown-item-value,
+input.dashboard-native-select-picked {
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-weight: 500;
     color: #1a56a8;
@@ -84,6 +87,19 @@
 
 .zato-dropdown-item-selected {
     background: rgba(84, 105, 212, 0.08);
+}
+
+/* The empty choice of a form's select is not a real option - muted ink, and gray
+   instead of the accent tint under the pointer, the keyboard or the pick */
+
+.zato-dropdown-item-muted .zato-dropdown-item-text {
+    color: rgba(26, 32, 44, 0.45);
+}
+
+.zato-dropdown-item-muted:hover,
+.zato-dropdown-item-muted.zato-dropdown-item-active,
+.zato-dropdown-item-muted.zato-dropdown-item-selected {
+    background: rgba(0, 0, 0, 0.04);
 }
 
 /* A picked row has a light floating checkmark - drawn strokes, no box.

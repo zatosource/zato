@@ -592,7 +592,7 @@ $.fn.zato.pubsub.subscription.populateServices = function(form_type, selectedId,
             });
         }
 
-        // The first call shows the trigger and every later one refreshes it
+        // The first call shows the input and every later one refreshes it
         var nativeSelect = $.fn.zato.dashboard_kit.select.native;
         nativeSelect.enhance($serviceSelect[0], nativeSelect.config.form_options);
 

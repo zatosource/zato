@@ -47,11 +47,9 @@
     transition-delay: 0.12s;
 }
 
-/* While its menu is up or the keyboard is on it, the edge becomes the accent ring */
+/* While its menu is up, the edge becomes the accent ring */
 
-.dashboard-select-face.dashboard-select-trigger-open,
-.dashboard-select-face:focus-visible {
-    outline: none;
+.dashboard-select-face.dashboard-select-trigger-open {
     box-shadow:
         0 0 0 1px #5469d4,
         0 0 0 4px rgba(84, 105, 212, 0.12);
@@ -142,26 +140,32 @@ input.dashboard-select-filter:focus {
 }
 
 /* ------------------------------------------------------------ */
-/* Dashboard kit - the trigger of a form's select element        */
+/* Dashboard kit - the input a menu opens from                   */
 /* ------------------------------------------------------------ */
 
-/* The trigger takes the whole width of its field, the way the form's inputs do */
+/* The text input of the rate-limiting IP ranges and of a form's select element,
+   its text filtering the menu under it */
 
-.dashboard-select-trigger.dashboard-native-select {
-    display: flex;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 26px;
-    line-height: 16px;
-    text-align: left;
-    color: #1a202c;
+.dashboard-select-input {
+    border: 1px dashed #b0b0b0;
+    border-radius: var(--zato-pill-radius);
+    padding: 3px 8px;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 11px;
+    outline: none;
+    background: #ffffff;
+    transition: border-color 0.15s;
 }
 
-.dashboard-native-select-value {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.dashboard-select-input:focus {
+    border-color: #5794d0;
+    box-shadow: 0 0 0 2px #5794d01a;
+}
+
+/* The input of a form's select element takes the whole width of its field */
+
+.dashboard-native-select {
+    width: 100%;
 }
 
 /* The select element remains in the form for the value it submits, and it stays

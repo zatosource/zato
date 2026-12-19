@@ -1,8 +1,8 @@
 
-// Dashboard kit - a form's own select element shown as the kit's select. The element
-// stays in the form, hidden, and remains what the form reads and submits. The trigger
-// next to it shows the picked option and opens the shared menu over the element's options.
-// Loaded after dashboard-kit/select.js.
+// Dashboard kit - a form's own select element shown as a text input that opens the
+// kit's menu. The select element stays in the form, hidden, and remains what the form
+// reads and submits. The input shows the picked option, and while it has the focus,
+// its text filters the menu. Loaded after dashboard-kit/select.js.
 
 (function() {
     var ns = $.fn.zato.dashboard_kit;
@@ -12,36 +12,40 @@
 
     select.native.config = {
 
-        // The kit's layout, the kit's face and the class the trigger is found by
-        trigger_class: 'dashboard-select-trigger dashboard-select-face dashboard-native-select',
+        // The look shared with the rate-limiting input and the class the input is found by
+        input_class: 'dashboard-select-input dashboard-native-select',
         trigger_selector: '.dashboard-native-select',
 
-        // The trigger's ID is the ID of its select element followed by this suffix
+        // The input's ID is the ID of its select element followed by this suffix
         trigger_id_suffix: '-picker',
 
-        // The class of a select element that a trigger is shown for
+        // The class of a select element that an input is shown for
         source_class: 'dashboard-native-select-source',
 
         // The class of a select element that keeps its native look
         plain_class: 'dashboard-select-plain',
 
-        disabled_class: 'dashboard-select-trigger-disabled',
-
         // Fired on a select element by whoever replaces its options or sets its value
         updated_event: 'zato:select-updated',
 
-        // The keys that open the menu from a focused trigger
-        open_keys: ['Enter', ' ', 'ArrowDown'],
+        // The keys that open the menu from the input while the menu is closed
+        open_keys: ['Enter', 'ArrowDown'],
 
-        // What a trigger or a row shows for no option picked or an option without text
+        // What the menu shows for an option without text
         empty_label: '---',
 
-        // The selects of the forms list each option on one line in the value accent,
-        // under a filter box
-        form_options: {item_style: 'value', with_filter: true}
-    };
+        // The value of the empty choice, which is shown muted as no real option
+        empty_value: '',
 
-    var event_namespace = '.dashboardNativeSelect';
+        // The class of the input while it shows a picked option rather than a filter
+        picked_class: 'dashboard-native-select-picked',
+
+        // The keys that start a filter by removing the picked option's text
+        clearing_keys: ['Backspace', 'Delete'],
+
+        // The selects of the forms list each option on one line in the value accent
+        form_options: {item_style: 'value'}
+    };
 
     // ////////////////////////////////////////////////////////////////////////
 
@@ -51,6 +55,18 @@
         if (out === '') {
             out = select.native.config.empty_label;
         }
+
+        return out;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    var item_of = function(option) {
+        var out = {
+            value: option.value,
+            label: label_of(option),
+            muted: option.value === select.native.config.empty_value
+        };
 
         return out;
     };
@@ -74,7 +90,7 @@
                     var grouped_option = child.children[option_idx];
 
                     if (!grouped_option.disabled) {
-                        named_group.items.push({value: grouped_option.value, label: label_of(grouped_option)});
+                        named_group.items.push(item_of(grouped_option));
                     }
                 }
 
@@ -92,7 +108,7 @@
                 out.push(loose_group);
             }
 
-            loose_group.items.push({value: child.value, label: label_of(child)});
+            loose_group.items.push(item_of(child));
         }
 
         return out;
@@ -107,32 +123,46 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* The trigger shows the element's picked option and its disabled state */
+    /* The input shows the element's picked option in the value accent and its disabled
+       state. The empty choice is no option at all, so the input stays empty for it. */
     var refresh = function(element) {
         var config = select.native.config;
-        var trigger = select.native.trigger_of(element);
-        var value_span = trigger.querySelector('.dashboard-native-select-value');
+        var input = select.native.trigger_of(element);
+        var is_picked = element.selectedIndex !== -1 && element.value !== config.empty_value;
 
-        if (element.selectedIndex === -1) {
-            value_span.textContent = config.empty_label;
+        if (is_picked) {
+            input.value = label_of(element.options[element.selectedIndex]);
         }
         else {
-            value_span.textContent = label_of(element.options[element.selectedIndex]);
+            input.value = '';
         }
 
-        trigger.classList.toggle(config.disabled_class, element.disabled);
+        input.classList.toggle(config.picked_class, is_picked);
+        input.disabled = element.disabled;
 
-        if (element.disabled) {
-            trigger.tabIndex = -1;
-        }
-        else {
-            trigger.tabIndex = 0;
-        }
-
-        // A disabled select with its menu open loses the menu
-        if (element.disabled && select.activeAnchor() === trigger) {
+        if (element.disabled && select.activeAnchor() === input) {
             select.hide_menu();
         }
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* A key that types a character into the input, as opposed to a shortcut */
+    var is_typed_character = function(event) {
+        if (event.key.length !== 1) {
+            return false;
+        }
+
+        if (event.metaKey) {
+            return false;
+        }
+
+        // AltGr reports Ctrl and Alt together and types characters of its own
+        if (event.ctrlKey && !event.altKey) {
+            return false;
+        }
+
+        return true;
     };
 
     // ////////////////////////////////////////////////////////////////////////
@@ -152,11 +182,12 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    var open_menu = function(element, trigger, options) {
+    /* Opens the menu narrowed by the filter, rebuilt on every keystroke */
+    var open_menu = function(element, input, options, filter) {
         select.show_menu({
-            anchor: trigger,
+            anchor: input,
             groups: groups_of(element),
-            filter: '',
+            filter: filter,
             on_select: function(value) {
                 pick(element, value);
             },
@@ -168,41 +199,38 @@
                 return value === element.value;
             },
             get_state: null,
-            with_filter: options.with_filter,
-
-            // The filter box goes away with the menu, and the focus it had returns
-            // to the trigger, so the keyboard continues from where the menu was opened
-            on_close: function() {
-                if (document.activeElement === document.body) {
-                    trigger.focus();
-                }
-            }
+            with_filter: false,
+            on_close: null
         });
 
-        // A menu without a filter box and without options does not open
+        // A filter that nothing matches opens no menu
         var menu = document.getElementById(select.menuId);
 
         if (menu === null) {
             return;
         }
 
-        trigger.classList.add(select.openClass);
+        // The arrow keys and Enter start from the first row matching the filter,
+        // or from the picked row while nothing is typed, which the menu scrolls to
+        var active_row = menu.querySelector('.zato-dropdown-item');
 
-        // The arrow keys start from the picked row, which the menu scrolls to
-        var picked_row = menu.querySelector('.zato-dropdown-item-selected');
+        if (filter === '') {
+            var picked_row = menu.querySelector('.zato-dropdown-item-selected');
 
-        if (picked_row !== null) {
-            picked_row.classList.add(select.activeRowClass);
-            picked_row.scrollIntoView({block: 'nearest'});
+            if (picked_row !== null) {
+                active_row = picked_row;
+            }
         }
+
+        active_row.classList.add(select.activeRowClass);
+        active_row.scrollIntoView({block: 'nearest'});
     };
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* Shows a trigger for the select element, which must have an ID. options:
-         item_style:  'text' or 'value', as in show_menu
-         with_filter: put a filter box at the top of the menu
-       A select element that already has its trigger only has the trigger refreshed. */
+    /* Shows an input for the select element, which must have an ID. options:
+         item_style: 'text' or 'value', as in show_menu
+       A select element that already has its input only has the input refreshed. */
     select.native.enhance = function(element, options) {
         var config = select.native.config;
 
@@ -211,33 +239,75 @@
             return;
         }
 
-        var trigger = document.createElement('span');
-        trigger.className = config.trigger_class;
-        trigger.id = element.id + config.trigger_id_suffix;
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = config.input_class;
+        input.id = element.id + config.trigger_id_suffix;
+        input.autocomplete = 'off';
+        input.spellcheck = false;
 
-        var value_span = document.createElement('span');
-        value_span.className = 'dashboard-native-select-value';
-        trigger.appendChild(value_span);
+        // The input shows either the picked option or a filter that is being typed,
+        // and only the latter narrows the menu
+        var is_filtering = false;
 
-        // The chevron is drawn by the stylesheet, not a glyph, so it can turn over
-        var chevron = document.createElement('span');
-        chevron.className = 'dashboard-select-chevron';
-        trigger.appendChild(chevron);
+        var current_filter = function() {
+            if (is_filtering) {
+                return input.value;
+            }
 
-        // The trigger is also how an open menu is put away
-        trigger.onclick = function() {
-            if (select.activeAnchor() === trigger) {
+            return '';
+        };
+
+        var start_filter = function() {
+            is_filtering = true;
+            input.classList.remove(config.picked_class);
+            open_menu(element, input, options, input.value);
+        };
+
+        // The focus opens the whole menu, with the picked option in the input ..
+        input.addEventListener('focus', function() {
+            is_filtering = false;
+            open_menu(element, input, options, '');
+        });
+
+        // .. a click into the input after a pick opens the menu again ..
+        input.addEventListener('click', function() {
+            if (select.activeAnchor() !== input) {
+                open_menu(element, input, options, current_filter());
+            }
+        });
+
+        // .. every keystroke narrows the menu afresh ..
+        input.addEventListener('input', start_filter);
+
+        input.addEventListener('keydown', function(event) {
+            var is_open = select.activeAnchor() === input;
+            var shows_pick = !is_filtering && input.classList.contains(config.picked_class);
+
+            // .. the picked option's text gives way to the first character typed,
+            // which the input event then makes the filter ..
+            if (shows_pick && is_typed_character(event)) {
+                input.value = '';
+            }
+
+            // .. or to a key that removes text, which starts an empty filter ..
+            if (shows_pick && config.clearing_keys.indexOf(event.key) !== -1) {
+                event.preventDefault();
+                input.value = '';
+                start_filter();
+                return;
+            }
+
+            // .. Escape puts the menu away and nothing else, not the dialog the input is in ..
+            if (event.key === 'Escape' && is_open) {
+                event.preventDefault();
+                event.stopPropagation();
                 select.hide_menu();
                 return;
             }
 
-            open_menu(element, trigger, options);
-        };
-
-        trigger.addEventListener('keydown', function(event) {
-
-            // An open menu is driven by the document's own keyboard handler ..
-            if (document.getElementById(select.menuId) !== null) {
+            // .. an open menu is driven by the document's own keyboard handler ..
+            if (is_open) {
                 return;
             }
 
@@ -245,25 +315,35 @@
                 return;
             }
 
-            // .. and the key that opens the menu goes no further - neither to the
-            // document's handler, which would pick the row it starts on,
-            // nor to the dialog or the form the trigger is in.
+            // .. the key that opens the menu goes no further - neither to the document's
+            // handler, which would pick the row it starts on, nor to the form the input is in ..
             event.preventDefault();
             event.stopPropagation();
 
-            open_menu(element, trigger, options);
+            open_menu(element, input, options, current_filter());
+        });
+
+        // .. and leaving the input puts the menu away and shows the picked option again.
+        input.addEventListener('blur', function() {
+            if (select.activeAnchor() === input) {
+                select.hide_menu();
+            }
+
+            is_filtering = false;
+            refresh(element);
         });
 
         element.classList.add(config.source_class);
-        element.parentNode.insertBefore(trigger, element.nextSibling);
+        element.parentNode.insertBefore(input, element.nextSibling);
 
-        $(element).on('change' + event_namespace, function() {
+        // A pick, or a value or options set by the page, ends any filter being typed
+        var on_element_changed = function() {
+            is_filtering = false;
             refresh(element);
-        });
+        };
 
-        $(element).on(config.updated_event + event_namespace, function() {
-            refresh(element);
-        });
+        $(element).on('change.dashboardNativeSelect', on_element_changed);
+        $(element).on(config.updated_event + '.dashboardNativeSelect', on_element_changed);
 
         refresh(element);
     };

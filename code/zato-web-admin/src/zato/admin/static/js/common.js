@@ -1838,8 +1838,8 @@ $.fn.zato.enhance_selects = function(parent_id) {
 
     var native_select = $.fn.zato.dashboard_kit.select.native;
 
-    // A select whose ID contains one of these is shown as the kit's select with a filter box,
-    // unless it has the plain class. A select that already has its trigger only has it refreshed.
+    // A select whose ID contains one of these is shown as an input that filters the kit's menu,
+    // unless it has the plain class. A select that already has its input only has it refreshed.
     var id_part_list = [
         "service",
         "security",
