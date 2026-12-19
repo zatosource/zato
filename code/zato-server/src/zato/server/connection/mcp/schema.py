@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import dataclasses
+import sys
 import types
 from datetime import date as stdlib_date
 from datetime import datetime as stdlib_datetime
@@ -18,6 +19,7 @@ from typing import get_args, get_origin, Union
 from uuid import UUID as stdlib_UUID
 
 # Zato
+from zato.common import typing_ as zato_typing
 from zato.common.marshal_.io import DataClassIO
 from zato.input_output import AsIs, Bool, CSV, Date, DateTime, Decimal, Dict, DictList, Elem, Float, \
     Int, IOProcessor, List, Secret, Text, UTC, UUID
@@ -273,6 +275,22 @@ def _is_field_required(field:'dataclasses.Field', annotation:'any_') -> 'bool':
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _resolve_annotation(annotation:'any_', namespace:'stranydict') -> 'any_':
+    """ Returns the type that a string annotation names in the namespace of the module of its class and of the Zato
+    type aliases, or the string itself if it names a type that exists only for type checkers.
+    """
+    if not isinstance(annotation, str):
+        return annotation
+
+    try:
+        out = eval(annotation, namespace)
+    except NameError:
+        out = annotation
+
+    return out
+
+# ################################################################################################################################
+
 def dataclass_model_to_schema(input_class:'dataclass_type') -> 'stranydict':
     """ Converts a dataclass class to a JSON Schema dict.
     Walks dataclasses.fields() and __annotations__ to build properties and required lists.
@@ -291,7 +309,12 @@ def dataclass_model_to_schema(input_class:'dataclass_type') -> 'stranydict':
     annotations:'stranydict' = {}
 
     for class_ in reversed(input_class.__mro__):
-        annotations.update(get_annotations(class_))
+
+        namespace = dict(vars(zato_typing))
+        namespace.update(vars(sys.modules[class_.__module__]))
+
+        for name, annotation in get_annotations(class_).items():
+            annotations[name] = _resolve_annotation(annotation, namespace)
 
     properties:'stranydict' = {}
     required:'list[str]' = []
