@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 
 # Zato
-from zato.common.alerting.collectors.evidence import collect_baseline, collect_measure_rows
+from zato.common.alerting.collectors.evidence_measures import collect_baseline, collect_measure_rows
 from zato.common.alerting.engine import Empty_Explanation
 from zato.common.alerting.explain.evidence import build_evidence_document, build_prompt, group_failures
 from zato.common.alerting.explain.explanation import parse_explanation

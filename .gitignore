@@ -79,6 +79,9 @@ vscode
 !code/zato-common/src/zato/fhir_r4_0_1_core/*.so
 !code/zato-common/src/zato/common/pubsub/*.so
 !code/zato-common/src/zato/common/audit_log/*.so
+!code/zato-common/src/zato/common/monitoring/*.so
+!code/zato-common/src/zato/common/alerting/*.so
+!code/zato-common/src/zato/common/rate_limiting/*.so
 *.swp
 *.*~
 ~

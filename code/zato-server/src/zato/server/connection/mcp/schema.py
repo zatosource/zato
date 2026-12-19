@@ -12,6 +12,7 @@ import types
 from datetime import date as stdlib_date
 from datetime import datetime as stdlib_datetime
 from decimal import Decimal as stdlib_Decimal
+from inspect import get_annotations
 from logging import getLogger
 from typing import get_args, get_origin, Union
 from uuid import UUID as stdlib_UUID
@@ -285,7 +286,12 @@ def dataclass_model_to_schema(input_class:'dataclass_type') -> 'stranydict':
     if not fields:
         return out
 
-    annotations = input_class.__annotations__
+    # A field may be declared in a base class, whose annotations the class itself does not include,
+    # and a subclass that redeclares a field replaces the annotation of its base class.
+    annotations:'stranydict' = {}
+
+    for class_ in reversed(input_class.__mro__):
+        annotations.update(get_annotations(class_))
 
     properties:'stranydict' = {}
     required:'list[str]' = []

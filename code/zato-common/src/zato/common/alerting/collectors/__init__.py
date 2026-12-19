@@ -7,7 +7,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # Zato
-from zato.common.alerting.collectors.api import collect_facts as collect_facts
 from zato.common.alerting.collectors.backlogs import collect_feed_silent_facts as collect_feed_silent_facts, \
     collect_outstanding_facts as collect_outstanding_facts
 from zato.common.alerting.collectors.channels import collect_channel_silence_facts as collect_channel_silence_facts, \
@@ -32,6 +31,7 @@ from zato.common.alerting.collectors.common import ack_sources as ack_sources, a
     Measure_Truncations as Measure_Truncations, Measure_Volume as Measure_Volume, \
     Probe_Source_Certificate as Probe_Source_Certificate, Probe_Source_Microsoft_Health as Probe_Source_Microsoft_Health, \
     Probe_Source_Test_Transfer as Probe_Source_Test_Transfer, Window_Seconds_By_Measure_Key as Window_Seconds_By_Measure_Key
+from zato.common.alerting.collectors.facts import collect_facts as collect_facts
 from zato.common.alerting.collectors.file_transfer import collect_file_transfer_facts as collect_file_transfer_facts
 from zato.common.alerting.collectors.llm import collect_llm_completion_facts as collect_llm_completion_facts, \
     collect_llm_token_facts as collect_llm_token_facts
@@ -42,7 +42,7 @@ from zato.common.alerting.collectors.mcp import collect_invalid_call_facts as co
 from zato.common.alerting.collectors.mllp import collect_ack_code_facts as collect_ack_code_facts, \
     collect_mllp_connection_failure_facts as collect_mllp_connection_failure_facts
 from zato.common.alerting.collectors.outgoing import collect_outgoing_status_facts as collect_outgoing_status_facts
-from zato.common.alerting.collectors.probes import collect_certificate_facts as collect_certificate_facts, \
+from zato.common.alerting.collectors.probe_facts import collect_certificate_facts as collect_certificate_facts, \
     collect_health_facts as collect_health_facts, collect_test_transfer_facts as collect_test_transfer_facts
 from zato.common.alerting.collectors.queues import collect_queue_facts as collect_queue_facts
 from zato.common.alerting.collectors.rates import collect_auth_failure_facts as collect_auth_failure_facts, \

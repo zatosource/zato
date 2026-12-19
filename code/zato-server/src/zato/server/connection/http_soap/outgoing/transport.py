@@ -23,7 +23,8 @@ from requests.utils import DEFAULT_CA_BUNDLE_PATH, get_encoding_from_headers, ge
 
 # urllib3
 from urllib3.exceptions import DecodeError
-from urllib3.response import HTTPResponse, _get_decoder
+from urllib3 import response as urllib3_response
+from urllib3.response import HTTPResponse
 
 # Zato
 from zato.common.api import NotGiven, URL_TYPE
@@ -66,6 +67,10 @@ _set_cookie_header = 'Set-Cookie'
 
 # How urllib3 reports a body it could not decode
 _decode_error_message = 'Received response with content-encoding: {}, but failed to decode it.'
+
+# The decoders of urllib3 and the errors they raise, which its type stubs do not declare
+_get_decoder = cast_('any_', urllib3_response)._get_decoder
+_decoder_error_classes = cast_('any_', HTTPResponse).DECODER_ERROR_CLASSES
 
 # How requests encodes the params of a call as a query string
 _encode_params = cast_('any_', RequestEncodingMixin)._encode_params
@@ -217,7 +222,7 @@ def decode_content(content_encoding:'str', body:'bytes') -> 'bytes':
 
     try:
         out = decoder.decompress(body)
-    except HTTPResponse.DECODER_ERROR_CLASSES as e:
+    except _decoder_error_classes as e:
         message = _decode_error_message.format(content_encoding)
         raise ContentDecodingError(DecodeError(message, e))
 
