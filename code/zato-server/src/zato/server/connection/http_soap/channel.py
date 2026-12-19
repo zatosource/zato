@@ -352,6 +352,10 @@ class _RequestMeta(NamedTuple):
     http_method: 'str'
     http_accept: 'str'
     path_info: 'str'
+
+    # The decoded path with its non-printable characters escaped, which is the form logs receive
+    path_info_log: 'str'
+
     raw_uri: 'str'
     remote_port: 'str'
 
@@ -417,10 +421,13 @@ class RequestDispatcher:
         path_info = normalize_path_info(request_ctx['PATH_INFO'])
         request_ctx['PATH_INFO'] = path_info
 
+        path_info_log = escape_nonprintable(path_info)
+
         out = _RequestMeta(
             http_method=http_method,
             http_accept=http_accept,
             path_info=path_info,
+            path_info_log=path_info_log,
             raw_uri=request_ctx['RAW_URI'],
             remote_port=request_ctx['REMOTE_PORT'],
         )
@@ -512,7 +519,7 @@ class RequestDispatcher:
                     sec,
                     cid,
                     channel_item,
-                    meta.path_info,
+                    meta.path_info_log,
                     payload,
                     request_ctx,
                     post_data,
@@ -607,7 +614,7 @@ class RequestDispatcher:
             channel_params = {}
 
         out = self.request_handler.handle(cid, url_match, channel_item, request_ctx,
-            payload, config_manager, post_data, meta.path_info, channel_params,
+            payload, config_manager, post_data, channel_params,
             zato_response_headers_container)
 
         return out
@@ -1192,7 +1199,7 @@ class RequestDispatcher:
 
                 response = response_405.format(cid)
 
-                logger.warning(response_405_log, meta.path_info, meta.http_method, allow_header, cid)
+                logger.warning(response_405_log, meta.path_info_log, meta.http_method, allow_header, cid)
 
                 return response
 
@@ -1206,7 +1213,7 @@ class RequestDispatcher:
                 response = response_404.format(cid)
 
                 # .. this goes to logs and it includes the URL sent by the client.
-                logger.warning(response_404_log, meta.path_info, meta.http_method, meta.http_accept, cid)
+                logger.warning(response_404_log, meta.path_info_log, meta.http_method, meta.http_accept, cid)
 
                 # This is the payload for the caller
                 return response
@@ -1628,7 +1635,6 @@ class RequestHandler:
         raw_request:'bytes',
         config_manager:'ConfigManager',
         post_data:'dictnone',
-        path_info:'str',
         channel_params:'stranydict',
         zato_response_headers_container:'stranydict',
     ) -> 'any_':
@@ -1672,7 +1678,7 @@ class RequestHandler:
             service_class = service_data['service_class']
 
             if not service_data['is_active']:
-                self._raise_inactive(cid, service_class.get_name(), path_info, request_ctx)
+                self._raise_inactive(cid, service_class.get_name())
 
             out = self.queued_handler.handle(cid, service_class, payload, raw_request, url_match, channel_item, request_ctx,
                 config_manager, channel_params, zato_response_headers_container)
@@ -1680,7 +1686,7 @@ class RequestHandler:
 
         service, is_active = service_store.new_instance(impl_name)
         if not is_active:
-            self._raise_inactive(cid, service.get_name(), path_info, request_ctx)
+            self._raise_inactive(cid, service.get_name())
 
         # .. otherwise, invoke the service ..
         response = service.update_handle(self._set_response_data, service, payload,
@@ -1697,12 +1703,12 @@ class RequestHandler:
 
 # ################################################################################################################################
 
-    def _raise_inactive(self, cid:'str', service_name:'str', path_info:'str', request_ctx:'stranydict') -> 'None':
+    def _raise_inactive(self, cid:'str', service_name:'str') -> 'None':
         """ An inactive service is not there as far as the caller is concerned.
         """
         logger.warning('Could not invoke an inactive service:`%s`, cid:`%s`', service_name, cid)
-        raise NotFound(cid, response_404.format(
-            path_info, request_ctx.get('REQUEST_METHOD'), request_ctx.get('HTTP_ACCEPT'), cid))
+        message = response_404.format(cid)
+        raise NotFound(cid, message)
 
 # ################################################################################################################################
 

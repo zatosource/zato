@@ -23,7 +23,8 @@ from urllib.parse import quote
 from zato.common.ext.bunch import Bunch
 
 # Django
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseServerError, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseNotAllowed, HttpResponseServerError, \
+    JsonResponse
 from django.utils.html import escape
 
 # pytz
@@ -36,6 +37,7 @@ from zato.common.api import CONNECTION, SEC_DEF_TYPE, Sec_Def_Type_Name, URL_TYP
 from zato.common.content_type import format_content, get_content_type
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
+from zato.common.typing_ import cast_
 from zato.common.util.api import validate_python_syntax
 
 # ################################################################################################################################
@@ -133,9 +135,8 @@ def method_allowed(
     *methods_allowed:'str',
     ) -> 'Callable[[Callable[_view_params, _view_result]], Callable[_view_params, _view_result]]':
     """ Accepts a list (possibly one-element long) of HTTP methods allowed
-    for a given view. An exception will be raised if a request has been made
-    with a method outside of those allowed, otherwise the view executes
-    unchanged.
+    for a given view. A request made with a method outside of those allowed
+    is answered with HTTP 405, otherwise the view executes unchanged.
     """
     def inner_method_allowed(view:'Callable[_view_params, _view_result]') -> 'Callable[_view_params, _view_result]':
         def inner_view(*args:'_view_params.args', **kwargs:'_view_params.kwargs') -> '_view_result':
@@ -144,7 +145,9 @@ def method_allowed(
                 msg = 'Method `{}` is not allowed here `{}`, methods allowed:`{}`'.format(
                     req.method, view, methods_allowed)
                 logger.error(msg)
-                raise Exception(msg)
+                response = HttpResponseNotAllowed(methods_allowed)
+                response = cast_('_view_result', response)
+                return response
             return view(*args, **kwargs)
         return inner_view
     return inner_method_allowed
@@ -170,10 +173,11 @@ def change_password(req, service_name, field='password', success_msg='Password u
         }
         req.zato.client.invoke(service_name, input_dict)
 
-    except Exception:
-        msg = 'Caught an exception22, e:`{}`'.format(format_exc())
-        logger.error(msg)
-        return HttpResponseServerError(msg)
+    except Exception as e:
+        logger.error('Password could not be changed, e:`%s`', format_exc())
+        msg = str(e)
+        response = HttpResponseServerError(msg)
+        return response
     else:
         return HttpResponse(dumps({'message':success_msg}))
 

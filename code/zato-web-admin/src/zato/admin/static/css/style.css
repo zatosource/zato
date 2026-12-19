@@ -659,8 +659,19 @@ a:not(.menu-link):not(.chosen-single):not(.status-badge):is(.top):hover {
     vertical-align: baseline;
 }
 
-a.top.header-link-styled {
+a.top.header-link-styled,
+#logout-form .header-link-styled {
     padding-bottom: 3px;
+}
+
+#logout-form {
+    display: inline;
+    margin: 0;
+}
+
+#logout-form .header-link-styled {
+    margin: 0;
+    cursor: pointer;
 }
 
 a.hint {

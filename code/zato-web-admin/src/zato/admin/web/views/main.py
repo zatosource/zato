@@ -75,6 +75,18 @@ def get_login_response(req:'any_', needs_post_form_data:'bool', has_errors:'any_
 
 # ################################################################################################################################
 
+def _get_client_address(req:'any_') -> 'str':
+    """ Returns the address of the client, as forwarded by the load balancer if there is one.
+    """
+    if out := req.META.get('HTTP_X_FORWARDED_FOR'):
+        pass
+    else:
+        out = req.META['REMOTE_ADDR']
+
+    return out
+
+# ################################################################################################################################
+
 def login(req:'any_') -> 'any_':
 
     logger.info('Login request received')
@@ -102,9 +114,18 @@ def login(req:'any_') -> 'any_':
 
         logger.info('Login request -> POST')
 
-        # Get credentials from request
-        username = req.POST['username']
-        password = req.POST['password']
+        client_address = _get_client_address(req)
+        form = AuthenticationForm(req.POST)
+
+        # A request without a user name or a password is rejected as invalid credentials ..
+        if not form.is_valid():
+            logger.warning('Login request without credentials from `%s`', client_address)
+            response = get_login_response(req, True, has_errors)
+            return response
+
+        # .. otherwise, the credentials are taken from the form.
+        username = form.cleaned_data['username']
+        password = form.cleaned_data['password']
 
         logger.info('Login username -> `%s`', username)
 
@@ -146,7 +167,7 @@ def login(req:'any_') -> 'any_':
             return HttpResponseRedirect(redirect_to)
 
         else:
-            logger.warning('User password validation error `%s`', username)
+            logger.warning('User password validation error `%s` from `%s`', username, client_address)
             needs_post_form_data = True
 
     # Here, we know that we need to return the form, either because it is a GET request
@@ -172,7 +193,7 @@ def session_keepalive(req:'any_') -> 'any_':
 
 # ################################################################################################################################
 
-@method_allowed('GET')
+@method_allowed('POST')
 def logout(req:'any_') -> 'any_':
     django_logout(req)
     return index_redirect(req)

@@ -114,7 +114,7 @@
             function updateSessionTimer() {
                 if (sessionSeconds <= 0) {
                     sessionSeconds = 0;
-                    window.location.href = '{% url "logout" %}';
+                    document.getElementById('logout-form').submit();
                     return;
                 }
 
@@ -239,7 +239,7 @@
                         <span id="update-status-text"></span>
                     </a>
                     {% if 0 %}<a class="top header-link-styled" href="{% url "account-settings-basic" %}">My settings</a>{% endif %}
-                    <a class="top header-link-styled" href="{% url "logout" %}"><span id="session-timer">00:00:00</span> (log out)</a>
+                    <form id="logout-form" method="post" action="{% url "logout" %}">{% csrf_token %}<button type="submit" class="header-link-styled"><span id="session-timer">00:00:00</span> (log out)</button></form>
                 </span>
             {% endif %}
             </div>

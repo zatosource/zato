@@ -259,9 +259,12 @@ class KafkaEngineClient:
 # ################################################################################################################################
 
     def add_channel(self, config:'anydict') -> 'None':
-        """ Starts the consumer of a channel.
+        """ Starts the consumer of a channel, an inactive channel has none.
         """
         if not is_worker_process():
+            return
+
+        if not config['is_active']:
             return
 
         engine_config = build_channel_config(self.server.config_manager, self.server.env_name, self.server.name, config)
@@ -275,11 +278,17 @@ class KafkaEngineClient:
     def edit_channel(self, config:'anydict') -> 'None':
         """ Gives the consumer of a channel its edited configuration. The engine subscribes again only if what it consumes
         with changed, so an edit of a service or of a routing rule leaves the partitions of the channel where they are.
+        A channel that the edit made inactive is stopped.
         """
         if not is_worker_process():
             return
 
         channel_id = config['id']
+
+        if not config['is_active']:
+            self.delete_channel(channel_id)
+            return
+
         engine_config = build_channel_config(self.server.config_manager, self.server.env_name, self.server.name, config)
 
         self.consumers.update(config)
@@ -306,9 +315,12 @@ class KafkaEngineClient:
 # ################################################################################################################################
 
     def add_outgoing(self, config:'anydict') -> 'None':
-        """ Builds the producer of an outgoing connection.
+        """ Builds the producer of an outgoing connection, an inactive connection has none.
         """
         if not is_worker_process():
+            return
+
+        if not config['is_active']:
             return
 
         engine_config = build_outgoing_config(self.server.config_manager, config)
@@ -320,11 +332,17 @@ class KafkaEngineClient:
 
     def edit_outgoing(self, config:'anydict') -> 'None':
         """ Rebuilds the producer of an outgoing connection, a renamed connection is removed under its previous name.
+        A connection that the edit made inactive is removed.
         """
         if not is_worker_process():
             return
 
         conn_id = config['id']
+
+        if not config['is_active']:
+            self.delete_outgoing(conn_id)
+            return
+
         engine_config = build_outgoing_config(self.server.config_manager, config)
 
         if previous := self._outgoing_configs.get(conn_id):
@@ -356,16 +374,20 @@ class KafkaEngineClient:
 
     def sync(self, channels:'anylist', outgoing:'anylist') -> 'None':
         """ Makes the engine run the full list of the channels and outgoing connections of the server - a connection
-        that is new is added, one that is known is edited and one that is gone is deleted.
+        that is new is added, one that is known is edited and one that is gone or inactive is deleted.
         """
         channel_ids = set()
         outgoing_ids = set()
 
         for config in channels:
+            if not config['is_active']:
+                continue
             channel_ids.add(config['id'])
             self._apply(config, self.edit_channel, self.add_channel, config['id'] in self._channel_configs)
 
         for config in outgoing:
+            if not config['is_active']:
+                continue
             outgoing_ids.add(config['id'])
             self._apply(config, self.edit_outgoing, self.add_outgoing, config['id'] in self._outgoing_configs)
 

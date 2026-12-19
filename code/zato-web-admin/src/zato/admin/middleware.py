@@ -104,18 +104,19 @@ class Client(ZatoClient):
 
 # ################################################################################################################################
 
-    def invoke(self, *args:'any_', **kwargs:'any_') -> 'any_':
+    def invoke(self, name:'str', *args:'any_', **kwargs:'any_') -> 'any_':
         headers = kwargs.pop('headers', {})
         headers['X-Zato-Forwarded-For'] = self.forwarded_for
         headers['X-Zato-User'] = self.zato_user
 
-        logger.info('WebAdmin Client.invoke args=%r, kwargs_keys=%r', args, list(kwargs.keys()))
+        kwargs_keys = list(kwargs.keys())
+        logger.info('WebAdmin Client.invoke service=%s, kwargs_keys=%r', name, kwargs_keys)
 
-        response = super(Client, self).invoke(*args, headers=headers, **kwargs)
+        response = super(Client, self).invoke(name, *args, headers=headers, **kwargs)
 
-        logger.info('WebAdmin Client.invoke response ok=%s, status=%s, data_type=%s, data=%r',
-            response.ok, response.inner.status_code, type(response.data).__name__,
-            str(response.data)[:500] if response.data else '(None)')
+        data_type = type(response.data).__name__
+        logger.info('WebAdmin Client.invoke response ok=%s, status=%s, data_type=%s',
+            response.ok, response.inner.status_code, data_type)
 
         if response.inner.status_code != HTTPStatus.OK:
 

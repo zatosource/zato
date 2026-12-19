@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 from gevent import spawn
 
 # Zato
-from zato.common.api import CHANNEL, CONTENT_TYPE, HTTP_SOAP, URL_TYPE
+from zato.common.api import CHANNEL, CONTENT_TYPE, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE
 from zato.common.json_ import dumps
 from zato.common.pubsub.outgoing import Attempts_None, Body_Mode_JSON, Body_Mode_XML, decode_payload, detect_body_mode, \
     http_soap_inbound_types, Key_Data, Key_Data_Format, Key_Headers, Key_Is_Base64, Key_Method, Key_Params, Key_Path, \
@@ -33,7 +33,7 @@ from zato.server.service import Invoke_Mode
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydict, callable_, stranydict, strdict, strstrdict
+    from zato.common.typing_ import any_, anydict, callable_, stranydict, strdict, strnone, strstrdict
     from zato.server.base.config_manager import ConfigManager
     from zato.server.base.parallel import ParallelServer
 
@@ -68,7 +68,39 @@ _header_content_length = 'content-length'
 
 _wsgi_header_prefix = 'HTTP_'
 
+# The WSGI key of the header that Basic Auth and bearer token definitions read the credentials from
+_wsgi_authorization = 'HTTP_AUTHORIZATION'
+
+_authorization_sec_types = {SEC_DEF_TYPE.BASIC_AUTH, SEC_DEF_TYPE.OAUTH}
+
 # ################################################################################################################################
+# ################################################################################################################################
+
+def _to_header_name(key:'str') -> 'str':
+    """ Returns the header name, lower-case and dash-separated, of a prefixed WSGI key.
+    """
+    out = key[len(_wsgi_header_prefix):].replace('_', '-').lower()
+    return out
+
+# ################################################################################################################################
+
+def _get_credential_key(request_ctx:'stranydict') -> 'strnone':
+    """ Returns the WSGI key of the header that the channel's security definition read the credentials from,
+    or None if the request was not authenticated with a header.
+    """
+    out = None
+
+    if sec_def_info := request_ctx.get('zato.sec_def'):
+        sec_type = sec_def_info['type']
+
+        if sec_type == SEC_DEF_TYPE.APIKEY:
+            out = sec_def_info['impl']['header']
+
+        elif sec_type in _authorization_sec_types:
+            out = _wsgi_authorization
+
+    return out
+
 # ################################################################################################################################
 
 def extract_request_headers(request_ctx:'stranydict') -> 'strstrdict':
@@ -79,7 +111,7 @@ def extract_request_headers(request_ctx:'stranydict') -> 'strstrdict':
 
     for key, value in request_ctx.items():
         if key.startswith(_wsgi_header_prefix):
-            header_name = key[len(_wsgi_header_prefix):].replace('_', '-').lower()
+            header_name = _to_header_name(key)
             out[header_name] = value
 
     if _wsgi_content_type in request_ctx:
@@ -125,13 +157,20 @@ def build_channel_request(
     """
     data, is_base64 = decode_payload(payload)
 
+    headers = extract_request_headers(request_ctx)
+
+    # The header the caller was authenticated with is not stored with the request
+    if credential_key := _get_credential_key(request_ctx):
+        credential_header = _to_header_name(credential_key)
+        del headers[credential_header]
+
     out = {
         Key_Service: channel_item['service_name'],
         Key_Method: request_ctx['REQUEST_METHOD'],
         Key_Path: request_ctx['PATH_INFO'],
         Key_Path_Params: dict(url_match),
         Key_Params: query_params,
-        Key_Headers: extract_request_headers(request_ctx),
+        Key_Headers: headers,
         Key_Data: data,
         Key_Is_Base64: is_base64,
         Key_Data_Format: channel_item['data_format'],

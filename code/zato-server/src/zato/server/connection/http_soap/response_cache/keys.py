@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl
 
 # Zato
 from zato.common.api import HTTP_SOAP
+from zato.common.bearer_token import extract_bearer_token
 from zato.server.connection.http_soap.response_cache.common import ModuleCtx, parse_cache_control, ResponseCacheContext
 from zato.server.connection.http_soap.response_cache.config import get_channel_config
 from zato.server.metrics import zato_rest_channel_cache_operations_total
@@ -128,7 +129,7 @@ def _build_key_material(
     sorted_query = '&'.join(kept_parameters)
 
     # .. the caller's security definition name joins the key unless the channel explicitly
-    # shares responses across callers - no response can cross between consumers by omission ..
+    # shares responses across callers ..
     if config.is_shared_across_callers:
         caller = ''
     else:
@@ -136,6 +137,12 @@ def _build_key_material(
             caller = sec_def_info['name']
         else:
             caller = ''
+
+        # .. one bearer token definition admits many tokens, so the hash of the token joins the key too ..
+        if authorization := request_ctx.get('HTTP_AUTHORIZATION'):
+            if bearer_token := extract_bearer_token(authorization):
+                token_hash = sha256(bearer_token.encode('utf8')).hexdigest()
+                caller = f'{caller}\n{token_hash}'
 
     # .. values of the opted-in headers join the key too ..
     vary_values:'strlist' = []
