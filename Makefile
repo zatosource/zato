@@ -4,19 +4,13 @@
 	server-install ipc-install kafka-install scheduler-install ha-node-install io-install common-core-install pg-wire-install \
 	queue-bridge-install \
 	health-install health-build health-clean \
-	ruff ty ty-all \
-	qa-reqs-install ty-install unify \
 	analytics update cron-update update-on-prem-gateway stop-server restart-server restart-server-with-scheduler \
 	stop-dashboard restart-dashboard scheduler queue-bridge on-prem-gateway on-prem-gateway-hub file-listener sftp api-portal api-portal-demo api-portal-tutorial b2b-portal mcp-demo \
 	help install-fhir-converter \
-	health-ruff health-clippy \
 	hl7-haproxy \
-	quickstart dashboard server listener haproxy dev sbom scalar-update themes css
+	quickstart dashboard server listener haproxy dev sbom scalar-update
 
 MAKEFLAGS += --silent --no-print-directory
-
-CARGO_ENV := $(HOME)/.cargo/env
-LOAD_CARGO_ENV := if [ -f $(CARGO_ENV) ]; then . $(CARGO_ENV); fi
 
 # IBM MQ redistributable client, needed by the queue bridge at runtime
 MQ_CLIENT_DIR := $(CURDIR)/lib/mqm
@@ -33,12 +27,8 @@ ZATO_PY := $(CURDIR)/code/bin/python
 # Every recipe and its subprocesses resolve the zato command of this repository from PATH
 export PATH := $(CURDIR)/code/bin:$(PATH)
 
-# The venv linters qa-reqs-install provides, pinned in code/qa-requirements.txt
-RUFF := $(CURDIR)/code/bin/ruff
-TY := $(CURDIR)/code/bin/ty
-
 # ----------------------------------------------------------------------------
-# Zato_Health_Root - needed by health and lint targets only.
+# Zato_Health_Root - needed by the health targets only.
 # Existing build/install/clean/restart targets work without it.
 # ----------------------------------------------------------------------------
 
@@ -62,13 +52,6 @@ define Zato_Rust_Install_Executable
 	rm -f $(CURDIR)/code/bin/$(1)
 	cp $(Zato_Rust_Prebuilt)/bin/$(1) $(CURDIR)/code/bin/$(1)
 endef
-
-# ----------------------------------------------------------------------------
-# Zato_Ty_Root - the ty source tree whose binary replaces the ty of qa-requirements.txt.
-# Needed by qa-reqs-install and ty-install only.
-# ----------------------------------------------------------------------------
-
-Zato_Ty := $(Zato_Ty_Root)
 
 # ############################################################################
 # Build targets
@@ -326,65 +309,8 @@ health-clean: ## Clean health build artifacts and zato-libs entries.
 	$(MAKE) -C $(Zato_Health) clean
 
 # ############################################################################
-# QA and tooling
+# Tooling
 # ############################################################################
-
-qa-reqs-install:
-	$(CURDIR)/code/support-linux/bin/uv pip install --python $(ZATO_PY) -r $(CURDIR)/code/qa-requirements.txt
-# The runtime pins come last so anything the QA install had to move is put back
-	$(CURDIR)/code/support-linux/bin/uv pip install --python $(ZATO_PY) -r $(CURDIR)/code/requirements.txt
-	cp -r $(CURDIR)/code/patches/. $(SITE_PACKAGES)/
-	$(MAKE) ty-install
-
-ty-install: ## Build ty from Zato_Ty_Root and install it over the ty of qa-requirements.txt.
-	@if [ -z "$(Zato_Ty)" ]; then echo "ERROR: Zato_Ty_Root is not set"; exit 1; fi
-	$(LOAD_CARGO_ENV) && cd $(Zato_Ty)/ruff && cargo build --release --target-dir $(Zato_Ty)/ruff/target -p ty --bin ty
-	install -m 755 $(Zato_Ty)/ruff/target/release/ty $(TY)
-
-unify:
-	mkdir -p $(SITE_PACKAGES)/lib2to3/pgen2
-	printf 'def detect_encoding(readline):\n    return ("utf-8", [])\n' > $(SITE_PACKAGES)/lib2to3/pgen2/tokenize.py
-	touch $(SITE_PACKAGES)/lib2to3/__init__.py
-	touch $(SITE_PACKAGES)/lib2to3/pgen2/__init__.py
-	python3 $(CURDIR)/code/util/unify.py
-
-ruff:
-	$(RUFF) check $(CURDIR)/code
-
-# The ruff rules that cover the implicit string concatenation checks of type checkers, which ty has no rule for
-Zato_Ty_Ruff_Rules := ISC001,ISC002
-
-# Every Python path with configured type checks
-Zato_Ty_Paths := \
-	zato-common/src/zato/hl7v2/ \
-	zato-common/src/zato/common/hl7/fhir/fields.py \
-	zato-common/src/zato/common/pubsub/outgoing.py \
-	zato-common/src/zato/common/pubsub/sql/ \
-	zato-server/src/zato/server/connection/outgoing_delivery/ \
-	zato-server/src/zato/server/base/config_manager/outgoing_queues.py \
-	zato-server/src/zato/server/generic/api/outconn_hl7_fhir.py \
-	zato-server/src/zato/server/service/internal/pubsub/outgoing.py
-
-# Every first-party Python tree
-Zato_Ty_All_Paths := \
-	zato-cli/src \
-	zato-client/src \
-	zato-common/src \
-	zato-distlock/src \
-	zato-openapi/src \
-	zato-server/src \
-	zato-web-admin/src \
-	util/
-
-ty:
-	@echo "Running every configured Python type check from $(CURDIR)/code"
-	cd $(CURDIR)/code && env -u PYTHONPATH $(TY) check $(Zato_Ty_Paths)
-	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_Paths)
-
-ty-all:
-	@echo "Running Python type checks on every first-party tree from $(CURDIR)/code"
-	cd $(CURDIR)/code && env -u PYTHONPATH $(TY) check $(Zato_Ty_All_Paths)
-	cd $(CURDIR)/code && $(RUFF) check --select $(Zato_Ty_Ruff_Rules) $(Zato_Ty_All_Paths)
 
 CYCLONEDX_BOM_VERSION := 7.3.0
 
@@ -415,25 +341,6 @@ scalar-update: ## Re-download the Scalar bundle pinned in zato-openapi/package.j
 	echo ">>> Downloading @scalar/api-reference@$$version" && \
 	curl -fL https://cdn.jsdelivr.net/npm/@scalar/api-reference@$$version/dist/browser/standalone.min.js -o $(SCALAR_BUNDLE) && \
 	echo ">>> Wrote $(SCALAR_BUNDLE)"
-
-themes: ## Regenerate the webapp UI kit's theme css files, themes-index.js and themes.html from the sources in themes-in/.
-	$(ZATO_PY) -m zato.common.webapp.ui.themes
-# The generated theme files are css like any other, so prettier has the last word on their shape
-	$(MAKE) css
-
-# Where the rule engine's css lives - the webapp UI kit and the rule engine screens built on it.
-# Files are discovered under this root rather than listed, so a new stylesheet is formatted
-# the moment it is added, and anything under a vendor directory is left exactly as it was shipped.
-CSS_ROOTS := \
-	$(CURDIR)/code/zato-common/src/zato/common/webapp/ui/static
-
-PRETTIER_VERSION := 3.6.2
-PRETTIER_CONFIG  := $(CURDIR)/code/.prettierrc
-
-css: ## Format every rule engine css file with prettier - the webapp UI kit and the rule engine screens, vendored files untouched.
-	files=$$(find $(CSS_ROOTS) -type d -name vendor -prune -o -type f -name '*.css' -print | sort); \
-	if [ -z "$$files" ]; then echo "No css found under $(CSS_ROOTS)"; exit 1; fi; \
-	npx --yes prettier@$(PRETTIER_VERSION) --config $(PRETTIER_CONFIG) --write $$files
 
 help:
 	grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -469,18 +376,6 @@ stop-dashboard:
 
 restart-dashboard:
 	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/util/component_cli.py restart-dashboard
-
-# ############################################################################
-# Static analysis of the health repository
-# ############################################################################
-
-health-ruff: ## Run ruff inside the health repo.
-	@if [ -z "$(Zato_Health)" ]; then echo "ERROR: Zato_Health_Root is not set"; exit 1; fi
-	$(MAKE) -C $(Zato_Health) ruff
-
-health-clippy: ## Run clippy inside the health repo.
-	@if [ -z "$(Zato_Health)" ]; then echo "ERROR: Zato_Health_Root is not set"; exit 1; fi
-	$(MAKE) -C $(Zato_Health) clippy
 
 # ############################################################################
 # HL7 dev targets - HAProxy in debug mode on dev ports

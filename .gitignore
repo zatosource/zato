@@ -77,6 +77,8 @@ vscode
 !code/support-linux/zato-rust/*/*.so
 !code/zato-common/src/zato/hl7v2_rs/*.so
 !code/zato-common/src/zato/fhir_r4_0_1_core/*.so
+!code/zato-common/src/zato/common/pubsub/*.so
+!code/zato-common/src/zato/common/audit_log/*.so
 *.swp
 *.*~
 ~
@@ -91,6 +93,7 @@ vscode
 
 # CycloneDX SBOM output
 /sbom/
+
 
 demo.css
 demo.js
