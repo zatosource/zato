@@ -8,9 +8,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # Config-audit producers for the service layer - every create, edit and delete
 # of a configuration object lands in the audit trail with the acting user,
-# a before/after summary of only the fields that changed and secrets masked.
-# The core lives in zato.common.audit_log.config_audit, this module binds it
-# to what a running service knows - its server, its cid and its channel's identity.
+# a before/after summary of only the fields that changed and secrets masked,
+# together with the server, the cid and the channel identity of the service.
 
 # Zato
 from zato.common.api import GENERIC

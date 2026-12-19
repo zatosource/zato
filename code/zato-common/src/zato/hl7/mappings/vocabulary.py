@@ -6,8 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This module is generated from the HL7 v2-to-FHIR ConceptMap files
-# by tests/python/zato-common/hl7_fhir/generate_vocabulary.py - do not edit it by hand.
+# This module is generated from the HL7 v2-to-FHIR ConceptMap files - do not edit it by hand.
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -328,7 +327,7 @@ telecom_use = {
 
 # ################################################################################################################################
 
-# Which ConceptMap fixture each map above was generated from
+# Which ConceptMap each map above was generated from
 table_sources = {
     'abnormal_flags': 'table-hl70078-to-v3-observationinterpretation',
     'address_type': 'table-hl70190-to-address-use',
