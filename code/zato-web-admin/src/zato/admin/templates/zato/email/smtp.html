@@ -12,19 +12,19 @@
 
 {% block "extra_js" %}
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/email/smtp.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/email/smtp.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $.fn.zato.email.smtp.config = {
         'providers': {{ smtp_providers|safe }},
         'mode_port': {{ smtp_mode_port|safe }},

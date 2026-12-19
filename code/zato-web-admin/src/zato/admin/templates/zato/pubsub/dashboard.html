@@ -4,8 +4,8 @@
 {% block html_title %}Pub/sub dashboard{% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/dashboard.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/dashboard.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.pubsub.dashboard.config.base_url = '{{ dashboard_base_url }}';
     $.fn.zato.pubsub.dashboard.init({{ dashboard_data|safe }});

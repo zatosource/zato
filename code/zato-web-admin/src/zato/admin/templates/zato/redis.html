@@ -11,12 +11,12 @@
 {% endblock %}
 
 {% block "extra_js" %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/redis.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/redis.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $(document).ready(function() {
         $.fn.zato.redis.init('/zato/redis', {{ config_json|safe }});
     });

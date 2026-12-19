@@ -17,9 +17,10 @@ from zato.common.ext.future.utils import iteritems
 
 # Zato
 from zato.admin.settings import delivery_friendly_name
+from zato.admin.web.forms.base import Form
 from zato.common.api import AMQP
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     address = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))

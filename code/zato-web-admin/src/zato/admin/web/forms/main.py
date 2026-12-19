@@ -11,7 +11,10 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 # Django
 from django import forms
 
-class AuthenticationForm(forms.Form):
+# Zato
+from zato.admin.web.forms.base import Form
+
+class AuthenticationForm(Form):
     """ A form to log a user in.
     """
     username = forms.CharField(max_length=254, widget=forms.TextInput(attrs={'autocomplete':'username'}))

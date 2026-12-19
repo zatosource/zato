@@ -12,9 +12,10 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 from django import forms
 
 # Zato
+from zato.admin.web.forms.base import Form
 from zato.common.api import ODOO
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     host = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))

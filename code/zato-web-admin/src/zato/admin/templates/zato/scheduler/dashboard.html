@@ -14,8 +14,8 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/dashboard.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/scheduler/dashboard.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.scheduler.dashboard.config.base_url = '{{ dashboard_base_url }}';
     $.fn.zato.scheduler.dashboard.init({{ dashboard_data|safe }});

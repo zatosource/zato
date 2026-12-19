@@ -26,38 +26,38 @@
 {% block "extra_js" %}
 
     {% comment %} jQuery {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
 
     {% comment %} Form tabs and the Alerts tab {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
     {{ alerts_tab_config|json_script:"out-fhir-alerts-tab-config" }}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
     {{ delivery_tab_config|json_script:"delivery-tab-config" }}
 
     {% comment %} FHIR {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/fhir.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/hl7/fhir.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',

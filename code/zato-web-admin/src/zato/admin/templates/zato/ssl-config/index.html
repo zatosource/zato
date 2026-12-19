@@ -8,10 +8,10 @@
 {% endblock %}
 
 {% block "extra_js" %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/ssl-config.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/ssl-config.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $(document).ready(function() {
         $.fn.zato.ssl_config.init({{ ssl_config_json|safe }});
     });

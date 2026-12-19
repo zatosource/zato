@@ -18,8 +18,7 @@ dacite==1.6.0
 dateparser==1.5.1
 decorator==5.1.0
 distro==1.5.0
-Django==4.2.30
-django-csp==3.8
+Django==6.1.4
 django-zato-plugin
 edwh_uuid7==0.2.3
 elasticsearch==9.0.1

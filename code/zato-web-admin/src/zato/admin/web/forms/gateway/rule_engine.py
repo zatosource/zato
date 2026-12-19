@@ -10,11 +10,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from django import forms
 
 # Zato
+from zato.admin.web.forms.base import Form
 from zato.common.util.rule_engine_api import default_rule_engine_api_url_path
 
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     url_path = forms.CharField(initial=default_rule_engine_api_url_path,

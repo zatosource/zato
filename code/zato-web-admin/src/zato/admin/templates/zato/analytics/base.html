@@ -2,9 +2,9 @@
 {% load extras %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/analytics/common.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/analytics/tables.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/analytics/common.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/analytics/tables.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     var dash = $.fn.zato.analytics.dashboard;
     dash.config.screen = '{% block analytics_screen %}{% endblock %}';

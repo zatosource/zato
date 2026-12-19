@@ -27,8 +27,8 @@ its final state and nothing visibly slides at load.
 
 {% block dashboard_domain_js %}
 {{ demo_config_sets|json_script:"demo-config-data" }}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/demo-config/index.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/demo-config/index.js"></script>
 {% endblock %}
 
 {% block dashboard_tiles %}{% endblock %}

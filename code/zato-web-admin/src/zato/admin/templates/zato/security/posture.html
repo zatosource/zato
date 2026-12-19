@@ -10,9 +10,9 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/posture.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/security/posture.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.security.posture.init({{ scan_data|safe }});
 });

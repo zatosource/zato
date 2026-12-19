@@ -9,11 +9,11 @@
 {% endblock %}
 
 {% block "extra_js" %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/http_soap/response-caching.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/http_soap/response-caching.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $(document).ready(function() {
         $.fn.zato.response_caching.init('{{ channel_id }}', '/zato/http-soap/response-caching',
             {{ config_json|safe }}, '{{ transport }}');

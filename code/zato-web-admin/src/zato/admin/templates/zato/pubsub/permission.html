@@ -370,21 +370,21 @@
 {% block "extra_js" %}
 
     {% comment %} jQuery {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
     {% comment %} Common JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
 
     {% comment %} Security Common JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
 
     {% comment %} PubSub Permission {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/permission.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/permission.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',

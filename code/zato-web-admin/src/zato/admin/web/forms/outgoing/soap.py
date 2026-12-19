@@ -12,6 +12,7 @@ from django import forms
 # Zato
 from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.forms import add_health_check_fields, add_security_select, add_services
+from zato.admin.web.forms.base import Form
 from zato.admin.web.forms.http_soap import callback_type_choices, response_map_mode_choices, scheduler_run_unit_choices
 from zato.common.api import HTTP_SOAP, MISC, SOAP_VERSIONS
 
@@ -28,7 +29,7 @@ _retry = HTTP_SOAP.Retry
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
 
     # The Delivery tab's DLQ switch is on for a new connection and reads its stored value on an existing one
     is_edit_form = False

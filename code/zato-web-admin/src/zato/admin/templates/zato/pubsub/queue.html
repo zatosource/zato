@@ -58,10 +58,10 @@
 
 {% block detail_js %}
 {{ queue_data|json_script:"queue-data-json" }}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/queue.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/queue.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.pubsub.queue.init('{{ sub_key|escapejs }}', {
         poll_url: '{{ poll_url }}',

@@ -16,18 +16,18 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/panel.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-model.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-render.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-actions.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-filter.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/alerting.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/panel.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-model.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-render.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-actions.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/rulesets-filter.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/alerting.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
 
     var definitionId = {{ definition_id }};

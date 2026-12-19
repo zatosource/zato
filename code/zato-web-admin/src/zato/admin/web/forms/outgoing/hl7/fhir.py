@@ -12,6 +12,7 @@ from django import forms
 # Zato
 from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.forms import add_health_check_fields, add_select, add_security_select
+from zato.admin.web.forms.base import Form
 from zato.common.alerting.object_config import alert_type_fhir
 from zato.common.api import HL7, HTTP_SOAP
 
@@ -52,7 +53,7 @@ def _new_checkbox_field(is_checked:'bool'=False) -> 'any_':
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     is_edit_form = False
 
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))

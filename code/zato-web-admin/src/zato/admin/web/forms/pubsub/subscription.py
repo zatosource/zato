@@ -13,6 +13,7 @@ import logging
 from django import forms
 
 # Zato
+from zato.admin.web.forms.base import Form
 from zato.admin.web.util import get_pubsub_security_choices
 from zato.common.api import PubSub
 
@@ -52,7 +53,7 @@ def get_rest_endpoint_choices(request:'HttpRequest') -> 'list':
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     """ Form for creating a pub/sub subscription.
     """
     is_delivery_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))

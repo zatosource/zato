@@ -25,37 +25,37 @@
 {% block "extra_js" %}
 
     {% comment %} jQuery {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
     {% comment %} Common JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
 
     {% comment %} Form tabs, the Consumer, Routing and Delivery tabs {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/form-tabs.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
     {{ delivery_tab_config|json_script:"delivery-tab-config" }}
 
     {% comment %} Kafka {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/kafka.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/kafka-consumer-tab.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/kafka-routing-tab.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/channel/kafka.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/channel/kafka-consumer-tab.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/channel/kafka-routing-tab.js"></script>
     {{ consumer_tab_config|json_script:"kafka-consumer-tab-config" }}
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',

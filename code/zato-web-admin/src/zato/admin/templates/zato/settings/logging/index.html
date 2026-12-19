@@ -8,10 +8,10 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/logging/levels.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/logging/destinations.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/logging/main.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/levels.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/destinations.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/main.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.logging.init({{ page_data|safe }});
 });

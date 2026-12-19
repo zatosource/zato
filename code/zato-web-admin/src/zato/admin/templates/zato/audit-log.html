@@ -3,8 +3,8 @@
 {% block html_title %}{{ audit_log_title }}{% endblock %}
 
 {% block "extra_css" %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 <link rel="stylesheet" type="text/css" href="/static/zato/css/wizard.css">
 <link rel="stylesheet" type="text/css" href="/static/css/driver.css">
 <link rel="stylesheet" type="text/css" href="/static/css/status-message.css">
@@ -29,56 +29,56 @@
 
 {% block "extra_js" %}
 <link rel="stylesheet" media="screen" href="/static/css/tippy.css" />
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/driver.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/settings.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/kit.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/palette.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/sparkline.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/tooltip.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/pagination.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/detail-kit/url_state.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/auto_refresh.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time_range.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time-scrub.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/chips.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/role.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/http-method.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/payload_panel.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/list-detail.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/fact_rows.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/attachments.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/activity-strip.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/run-summary.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/journey.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/search-clear.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/core.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/actions.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/config.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/rows.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/pane.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/poll.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/resubmit.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/filters.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/listing/init.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/default.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/config.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/scheduler.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/service.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/mllp.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/words.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/chips.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/facts.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/summary.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/journey.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/presenter.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/driver.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/settings.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/kit.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/palette.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/sparkline.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/detail-kit/tooltip.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/detail-kit/pagination.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/detail-kit/url_state.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/auto_refresh.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/ace-builds/src/ace.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/zato_highlight_pane.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/time_range.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/time-scrub.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/chips.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/role.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/http-method.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/payload_panel.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/list-detail.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/tabs.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/fact_rows.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/attachments.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/activity-strip.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/run-summary.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/journey.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/search-clear.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/actions.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/config.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/rows.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/pane.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/poll.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/resubmit.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/filters.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/listing/init.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/default.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/config.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/scheduler.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/service.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/mllp.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/words.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/chips.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/facts.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/summary.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/journey.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/audit-log/sources/file-outgoing/presenter.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.audit_log.init({
         poll_url: '{{ poll_url }}',

@@ -11,7 +11,10 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 # Django
 from django import forms
 
-class CreateForm(forms.Form):
+# Zato
+from zato.admin.web.forms.base import Form
+
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     data = forms.CharField(widget=forms.Textarea(attrs={'style':'overflow:auto; width:100%; white-space: pre-wrap;height:400px'}))
 

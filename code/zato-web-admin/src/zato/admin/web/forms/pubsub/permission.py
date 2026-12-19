@@ -9,6 +9,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Django
 from django import forms
 
+# Zato
+from zato.admin.web.forms.base import Form
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -27,7 +30,7 @@ ACCESS_TYPE_CHOICES = [
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     """ Form for creating a pub/sub permission.
     """
     sec_base_id = forms.ChoiceField(widget=forms.Select(attrs={'class':'required', 'style':'width:50%'}))

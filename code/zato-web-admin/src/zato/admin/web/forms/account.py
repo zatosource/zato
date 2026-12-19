@@ -14,8 +14,9 @@ from django import forms
 # Zato
 from zato.admin.web import DATE_FORMATS, TIME_FORMATS
 from zato.admin.web.common import tz_names
+from zato.admin.web.forms.base import Form
 
-class BasicSettingsForm(forms.Form):
+class BasicSettingsForm(Form):
     """ All the basic settings not including the environment color marker.
     """
     timezone = forms.ChoiceField(widget=forms.Select(attrs={'style':'width:100%'}))

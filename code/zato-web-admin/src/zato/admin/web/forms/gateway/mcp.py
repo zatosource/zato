@@ -11,6 +11,7 @@ from django import forms
 
 # Zato
 from zato.admin.web import alerts_tab
+from zato.admin.web.forms.base import Form
 from zato.common.alerting.object_config import alert_type_mcp
 from zato.common.util.safeguards.names import get_detector_choices, get_land_choices
 
@@ -42,7 +43,7 @@ _size_cap_mode_choices = (
 
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     url_path = forms.CharField(initial='/mcp/', widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))

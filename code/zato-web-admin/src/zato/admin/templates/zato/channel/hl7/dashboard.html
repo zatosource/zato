@@ -8,10 +8,10 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/channel/hl7/dashboard.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/channel/hl7/dashboard.js"></script>
 {{ dashboard_data|json_script:"dashboard-data" }}
 
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     var dash = $.fn.zato.channel.hl7.dashboard;
     dash.config.poll_url = '{{ poll_url }}';

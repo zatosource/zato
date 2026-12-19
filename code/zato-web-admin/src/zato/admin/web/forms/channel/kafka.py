@@ -12,6 +12,7 @@ from django import forms
 # Zato
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_security_select, add_select, add_services
+from zato.admin.web.forms.base import Form
 from zato.common.api import HTTP_SOAP, KAFKA
 
 # ################################################################################################################################
@@ -29,7 +30,7 @@ _retry = HTTP_SOAP.Retry
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     is_edit_form = False
 
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))

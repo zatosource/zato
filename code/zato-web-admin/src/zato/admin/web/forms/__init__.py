@@ -16,6 +16,7 @@ from zato.common.ext.future.utils import iteritems
 from zato.common.py23_.past.builtins import basestring
 
 # Zato
+from zato.admin.web.forms.base import Form
 from zato.common.api import IO, ZATO_NONE
 
 # ################################################################################################################################
@@ -260,7 +261,7 @@ def populate_form_initial(form:'any_', item:'stranydict') -> 'None':
 # ################################################################################################################################
 # ################################################################################################################################
 
-class SearchForm(forms.Form):
+class SearchForm(Form):
 
     query = forms.CharField(widget=forms.TextInput(
         attrs={'style':'width:40%', 'class':'required', 'placeholder':'Enter search terms'}))
@@ -272,14 +273,14 @@ class SearchForm(forms.Form):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class ChangePasswordForm(forms.Form):
+class ChangePasswordForm(Form):
     password = forms.CharField(widget=forms.PasswordInput(
         attrs={'class':'required', 'style':'width:100%'}))
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class DataFormatForm(forms.Form):
+class DataFormatForm(Form):
     data_format = forms.ChoiceField(widget=forms.Select(attrs={'style':'width:100px'}))
     data_formats_allowed = None
 
@@ -294,7 +295,7 @@ class DataFormatForm(forms.Form):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class UploadForm(forms.Form):
+class UploadForm(Form):
     file = forms.FileField(widget=forms.FileInput(attrs={'size':'70'}))
 
 # ################################################################################################################################

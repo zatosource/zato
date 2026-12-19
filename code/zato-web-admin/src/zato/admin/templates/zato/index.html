@@ -5,8 +5,8 @@
 
 
 {% block head %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery-3.7.1.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/hide-show-password.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery-3.7.1.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/hide-show-password.js"></script>
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.ui.custom.css">
     <link rel="stylesheet" media="screen" href="/static/css/formalize.css" />
     <link rel="stylesheet" media="screen" href="/static/chosen/chosen.css" />
@@ -19,33 +19,33 @@
     <link rel="stylesheet" type="text/css" href="/static/css/dashboard-kit/select.css">
 
     {% if user.is_authenticated %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery-ui-1.13.2/jquery-ui.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.getUrlParam.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/stringformat.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/chosen/chosen.jquery.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery-ui-1.13.2/jquery-ui.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.getUrlParam.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/stringformat.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/chosen/chosen.jquery.js"></script>
 
     {% comment %} This is used in common.js {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/underscore-min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/underscore-min.js"></script>
 
     {% comment %} This is needed for its Class object {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/mootools/mootools.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/mootools/mootools.js"></script>
 
     <link rel="stylesheet" type="text/css" href="/static/css/tippy.css">
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/popperjs.core.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/native-select.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/form-highlight.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/log_streaming.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/select.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/select-placement.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/native-select.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/form-highlight.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/log_streaming.js"></script>
 
 
     <link rel="stylesheet" media="screen" href="/static/css/navigation/pure-css-navigation.css" />
 
-    <style nonce="{{ CSP_NONCE }}">
+    <style nonce="{{ csp_nonce }}">
         .menu-wide {
             width: 9.9rem !important;
         }
@@ -69,7 +69,7 @@
     {% comment %} After the stylesheets of each page, which it restyles {% endcomment %}
     <link rel="stylesheet" type="text/css" href="/static/css/shared/search-box.css">
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
 
         $(document).ready(function() {
             $('input[type="password"]').hidePassword(true);

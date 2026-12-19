@@ -8,7 +8,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 from django import forms
 
-class PublishForm(forms.Form):
+# Zato
+from zato.admin.web.forms.base import Form
+
+class PublishForm(Form):
 
     topic_name = forms.CharField(widget=forms.Select(attrs={
         'class': 'required',

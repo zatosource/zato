@@ -11,6 +11,7 @@ from django import forms
 
 # Zato
 from zato.admin.web import alerts_tab
+from zato.admin.web.forms.base import Form
 from zato.common.alerting.object_config import alert_type_file_transfer
 from zato.common.api import SMB
 from zato.common.file_transfer.api import Verify_How_Human, Verify_How_List
@@ -18,7 +19,7 @@ from zato.common.file_transfer.api import Verify_How_Human, Verify_How_List
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
 

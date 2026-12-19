@@ -15,8 +15,8 @@
 
 {% block "extra_js" %}
     <link rel="stylesheet" media="screen" href="/static/css/tippy.css" />
-    <script type="text/javascript" src="/static/js/driver.js" nonce="{{ CSP_NONCE }}"></script>
-    <script type="text/javascript" src="/static/js/settings.js" nonce="{{ CSP_NONCE }}"></script>
+    <script type="text/javascript" src="/static/js/driver.js" nonce="{{ csp_nonce }}"></script>
+    <script type="text/javascript" src="/static/js/settings.js" nonce="{{ csp_nonce }}"></script>
 {% block extra_page_js %}{% endblock %}
 {% endblock %}
 

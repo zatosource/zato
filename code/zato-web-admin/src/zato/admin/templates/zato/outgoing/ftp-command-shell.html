@@ -8,9 +8,9 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/file-command-shell.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/zato_ui_helpers.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/file-command-shell.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.outgoing.fileCommandShell.init();
 });

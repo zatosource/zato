@@ -11,6 +11,7 @@ from django import forms
 
 # Zato
 from zato.admin.web.forms import add_services
+from zato.admin.web.forms.base import Form
 from zato.common.api import FileTransfer
 from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By, Default_Expected_Days, \
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff, Encoding_Human
@@ -39,7 +40,7 @@ _default_arrival_window = '0'
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
 
     # What to pick up
     name = forms.CharField(widget=forms.TextInput(attrs={'placeholder':'e.g. invoices.hourly'}))

@@ -323,33 +323,33 @@
 {% block "extra_js" %}
 
     {% comment %} jQuery {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.tablesorter.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.cookie.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/jquery/jquery.alerts.min.js"></script>
 
     {% comment %} Common JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     {% comment %} Security Common JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/security/common-security.js"></script>
 
     {% comment %} PubSub Common Topics JS {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/common-topics.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/common-topics.js"></script>
 
     {% comment %} Multi-checkbox component {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/multi-checkbox.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/multi-checkbox.js"></script>
 
     {% comment %} PubSub Subscription {% endcomment %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/data.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/render.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/subscriber.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/pane.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/layouts.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/pubsub/subscription-create/dialog.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/data.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/render.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/subscriber.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/pane.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/layouts.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/pubsub/subscription-create/dialog.js"></script>
 
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $.fn.zato.data_table.get_columns = function() {
         return [
 
@@ -386,7 +386,7 @@
     }
     </script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $(document).ready(function() {
         $.fn.zato.pubsub.subscription_create.init();
 

@@ -11,12 +11,13 @@ from django import forms
 
 # Zato
 from zato.admin.web.forms import add_security_select, add_select, add_services
+from zato.admin.web.forms.base import Form
 from zato.common.api import HL7
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     should_parse_on_input = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))

@@ -10,14 +10,14 @@
 {% endblock %}
 
 {% block "extra_js" %}
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/sortable/Sortable.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/lucide/lucide.min.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
-    <script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/rate-limiting.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/sortable/Sortable.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/lucide/lucide.min.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/rate-limiting.js"></script>
 
-    <script nonce="{{ CSP_NONCE }}">
+    <script nonce="{{ csp_nonce }}">
     $(document).ready(function() {
         $.fn.zato.rate_limiting.init('rate-limiting-container', 'edit', '{{ entity_id }}', '/zato/security/basic-auth/rate-limiting', true);
         {% if rules_json and rules_json != '[]' %}

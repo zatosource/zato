@@ -12,8 +12,9 @@ from django import forms
 # Zato
 from zato.admin.web.common import tz_names
 from zato.admin.web.forms import add_services
+from zato.admin.web.forms.base import Form
 
-class _Base(forms.Form):
+class _Base(Form):
     id = forms.CharField(widget=forms.HiddenInput())
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))

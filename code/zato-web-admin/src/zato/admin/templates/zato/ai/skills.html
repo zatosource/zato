@@ -27,26 +27,26 @@ skill parameter and what MCP gateways serve as prompts. The view provides:
 {% endblock %}
 
 {% block "extra_js" %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/highlight.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/resizer.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/copy.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/log.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/url.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/draft.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/stream.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/edit.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/text.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/split.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/wash.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/gutter.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/listing.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/parse.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/files.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/menu.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/config-files/core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/highlight.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/resizer.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/copy.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/log.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/url.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/draft.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/stream.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/edit.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/text.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/split.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/wash.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/gutter.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/listing.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/parse.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/files.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/menu.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/config-files/core.js"></script>
 
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.config_files.init({
         screen: {

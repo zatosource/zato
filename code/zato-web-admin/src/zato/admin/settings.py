@@ -11,6 +11,9 @@ import logging
 import logging.config
 import os
 
+# Django
+from django.utils.csp import CSP
+
 # Zato
 from zato.common.lets_encrypt.config import get_dashboard_host_names
 from zato.common.util.open_ import open_r
@@ -191,32 +194,29 @@ SHARED_UI_ROOT = os.path.join(os.path.dirname(_webapp_ui.__file__), 'static')
 # Examples: 'https://media.lawrence.com', 'https://example.com/media/'
 MEDIA_URL = '/static/'
 
-# URL prefix for admin media -- CSS, JavaScript and images. Make sure to use a
-# trailing slash.
-# Examples: 'https://foo.com/media/', '/media/'.
-ADMIN_MEDIA_PREFIX = '/media/'
+# CSP.NONCE is not added to any directive. Templates render nonce attributes, but a nonce in script-src
+# makes browsers ignore 'unsafe-inline', which the inline onclick= handlers and javascript: links require.
+SECURE_CSP = {
 
-# Same origin rather than nothing at all, because every fetch kind that has no
-# directive of its own falls back to this one - the web manifest, the media and
-# what the browser itself reads back, e.g. a devtools fetch of a page or of a
-# script it already loaded, each of which was logged as a violation under
-# 'none' even though the page's own loads went through. Plugins stay banned
-# outright below and everything that matters keeps its own directive.
-CSP_DEFAULT_SRC = ["'self'"]
-CSP_OBJECT_SRC  = ["'none'"]
-CSP_IMG_SRC     = ["'self'", "data:", "https://upcdn.io"]
-CSP_STYLE_SRC   = ["'self'"]
-CSP_FONT_SRC   = ["'self'", "data:"]
-CSP_SCRIPT_SRC  = ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
-CSP_CONNECT_SRC = ["'self'"]
-# GitHub is where the form that creates the dashboard's GitHub App is posted to.
-CSP_FORM_ACTION = ["'self'", "https://github.com"]
-CSP_STYLE_SRC_ATTR = ["'self'", "'unsafe-inline'"]
-CSP_STYLE_SRC_ELEM = ["'self'", "'unsafe-inline'"]
-# Empty on purpose - templates still render nonce attributes but the nonce is not added to any directive yet.
-# It can only go into script-src once the inline onclick= handlers and javascript: links are migrated,
-# because a nonce in script-src makes browsers ignore 'unsafe-inline' which those still require.
-CSP_INCLUDE_NONCE_IN = []
+    # Same origin rather than nothing at all, because every fetch kind that has no
+    # directive of its own falls back to this one - the web manifest, the media and
+    # what the browser itself reads back, e.g. a devtools fetch of a page or of a
+    # script it already loaded, each of which was logged as a violation under
+    # 'none' even though the page's own loads went through. Plugins stay banned
+    # outright below and everything that matters keeps its own directive.
+    'default-src':    [CSP.SELF],
+    'object-src':     [CSP.NONE],
+    'img-src':        [CSP.SELF, 'data:', 'https://upcdn.io'],
+    'style-src':      [CSP.SELF],
+    'font-src':       [CSP.SELF, 'data:'],
+    'script-src':     [CSP.SELF, CSP.UNSAFE_INLINE, CSP.UNSAFE_EVAL],
+    'connect-src':    [CSP.SELF],
+
+    # GitHub is where the form that creates the dashboard's GitHub App is posted to.
+    'form-action':    [CSP.SELF, 'https://github.com'],
+    'style-src-attr': [CSP.SELF, CSP.UNSAFE_INLINE],
+    'style-src-elem': [CSP.SELF, CSP.UNSAFE_INLINE],
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -226,7 +226,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'csp.middleware.CSPMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'zato.admin.middleware.ZatoMiddleware',
 ]
 
@@ -244,7 +244,7 @@ TEMPLATES = [{
             'django.template.context_processors.static',
             'django.template.context_processors.tz',
             'django.contrib.messages.context_processors.messages',
-            'csp.context_processors.nonce',
+            'django.template.context_processors.csp',
             'zato.admin.web.views.workflows.menu_context',
         ],
         'loaders': ['django.template.loaders.filesystem.Loader']

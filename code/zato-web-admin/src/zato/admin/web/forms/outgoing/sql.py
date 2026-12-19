@@ -13,6 +13,7 @@ from django import forms
 
 # Zato
 from zato.admin.web.forms import add_select_from_service
+from zato.admin.web.forms.base import Form
 from zato.common.audit_log.sql import Level_Full, Level_Off, Level_Statement, Level_Statement_Params
 
 # What each audit level means, in the order the dropdown shows them
@@ -23,7 +24,7 @@ audit_log_choices = (
     (Level_Full, 'Statements, parameters and rows'),
 )
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     engine = forms.ChoiceField(widget=forms.Select(attrs={'class':'required', 'style':'width:50%'}))

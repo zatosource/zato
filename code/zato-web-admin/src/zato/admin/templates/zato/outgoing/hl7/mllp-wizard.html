@@ -47,34 +47,34 @@ a failed one opens when its details are asked for {% endcomment %}
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/action-runner.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/core.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/collapse.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/wizard-alerts.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/popup.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/wizard-kit/core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/decision-lines.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/wizard-kit/collapse.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/popover.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/fields.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/resize.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/micro-forms/chips.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots-fields.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/time-slots.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/alerts-tab-slots.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/alerts-tab.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/wizard-alerts.js"></script>
 {% comment %} The Retries and Dead-letter queue popovers are the shared Delivery tab's own micro-forms {% endcomment %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/probe.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/wizard-kit/review.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-descriptions.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/core.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/forms.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/review.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common/delivery-tab.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/wizard-kit/probe.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/wizard-kit/review.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-descriptions.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/core.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/forms.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/outgoing/hl7/mllp-wizard/review.js"></script>
 
 {{ alerts_tab_config|json_script:"mllp-outconn-wizard-alerts-tab-config" }}
 
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.outgoing.hl7.mllp.wizard.init({
         list_url: '{% url "outgoing-hl7-mllp" %}?type_=outconn-hl7-mllp',

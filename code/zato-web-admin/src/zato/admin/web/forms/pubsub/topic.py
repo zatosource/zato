@@ -9,10 +9,13 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Django
 from django import forms
 
+# Zato
+from zato.admin.web.forms.base import Form
+
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     """ Form for creating a pub/sub topic.
     """
     id = forms.CharField(widget=forms.HiddenInput())

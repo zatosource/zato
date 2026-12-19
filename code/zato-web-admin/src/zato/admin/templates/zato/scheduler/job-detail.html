@@ -5,7 +5,7 @@
 
 {% block detail_css %}
 <link rel="stylesheet" type="text/css" href="/static/css/scheduler/job_detail.css">
-<style nonce="{{ CSP_NONCE }}">img.help-icon[id=""] { display: none; }</style>
+<style nonce="{{ csp_nonce }}">img.help-icon[id=""] { display: none; }</style>
 {% endblock %}
 
 {% block section_title %}
@@ -60,14 +60,14 @@
 {% block detail_page_class %}detail-page-scheduler{% endblock %}
 
 {% block detail_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/record_detail.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/time_range.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/dashboard-kit/activity-strip.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/dashboard.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/scheduler/job-detail.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/outcome.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/log_line.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/record_detail.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/time_range.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/activity-strip.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/scheduler/dashboard.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/scheduler/job-detail.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
     $.fn.zato.scheduler.dashboard.config.base_url = '{{ dashboard_base_url }}';
     $.fn.zato.scheduler.job_detail.init(

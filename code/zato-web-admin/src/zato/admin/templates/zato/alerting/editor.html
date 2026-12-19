@@ -16,19 +16,19 @@
 {% endblock %}
 
 {% block dashboard_domain_js %}
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/static/js/shared/highlight.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/pane-split.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/vocabulary.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-model.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-checks.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-render.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-views.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-drag.js"></script>
-<script nonce="{{ CSP_NONCE }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-actions.js"></script>
-<script nonce="{{ CSP_NONCE }}">
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/highlight.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/shared.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/pane-split.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/webapp/js/shell.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/data.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/vocabulary.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-model.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-checks.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-render.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-views.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-drag.js"></script>
+<script nonce="{{ csp_nonce }}" type="text/javascript" src="/shared-ui/rule-engine/js/editor-actions.js"></script>
+<script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
 
     shared.initShell();

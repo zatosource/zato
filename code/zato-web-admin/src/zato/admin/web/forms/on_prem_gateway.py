@@ -9,6 +9,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Django
 from django import forms
 
+# Zato
+from zato.admin.web.forms.base import Form
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -27,7 +30,7 @@ _hosts_placeholder = 'erp-db.corp.local:5432\ncrm.corp.local:443'
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     is_key_reset_required = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))

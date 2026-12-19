@@ -9,7 +9,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # Django
 from django import forms
 
-class CreateForm(forms.Form):
+# Zato
+from zato.admin.web.forms.base import Form
+
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     address = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}), initial='localhost:1414')

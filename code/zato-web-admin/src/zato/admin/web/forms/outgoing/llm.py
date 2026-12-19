@@ -11,6 +11,7 @@ from django import forms
 
 # Zato
 from zato.admin.web import alerts_tab
+from zato.admin.web.forms.base import Form
 from zato.admin.web.util import get_server_user_conf_directory
 from zato.common.alerting.object_config import alert_type_llm
 from zato.common.api import LLM
@@ -35,7 +36,7 @@ _provider_address = {
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
 

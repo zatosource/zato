@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from django import forms
 
 # Zato
+from zato.admin.web.forms.base import Form
 from zato.common.api import OAuth as OAuthCommon, IO
 from zato.admin.web.forms import add_select
 
@@ -21,7 +22,7 @@ _default = OAuthCommon.Default
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     id = forms.CharField(widget=forms.HiddenInput())
 
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:60%'}))

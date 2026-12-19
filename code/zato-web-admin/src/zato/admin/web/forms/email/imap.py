@@ -14,12 +14,13 @@ from django import forms
 
 # Zato
 from zato.admin.web.forms import add_services
+from zato.admin.web.forms.base import Form
 from zato.common.api import EMAIL
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-class CreateForm(forms.Form):
+class CreateForm(Form):
     id = forms.CharField(widget=forms.HiddenInput())
     name = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
