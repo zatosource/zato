@@ -10,6 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import os
 from datetime import datetime
 
+# gevent
+from gevent.event import Event
+
 # Zato
 from zato.common.alerting.collectors.evidence_measures import collect_baseline, collect_measure_rows
 from zato.common.alerting.engine import Empty_Explanation
@@ -20,6 +23,7 @@ from zato.common.alerting.explain.store import ExplanationStore
 from zato.common.alerting.object_config import LLM_Connection_Config_Key
 from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome
 from zato.common.db_env.database import get_database_engine
+from zato.common.typing_ import cast_, dict_
 from zato.common.util.api import utcnow
 from zato.server.service.internal.alerting.object_info import get_object_info
 
@@ -34,9 +38,17 @@ if 0:
 # ################################################################################################################################
 # ################################################################################################################################
 
+strevent_dict = dict_[str, Event]
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 # The name explanations are stored under - the unique part is the id of the alert
 # they explain, so one alert produces one explanation, not one per sweep.
 _explanation_name_prefix = 'explanation.'
+
+# The explanations that this process produces, by name, each with the event that is set once it is no longer produced.
+_in_progress:'strevent_dict' = {}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -61,9 +73,43 @@ def get_explanation(service:'AdminService', payload:'stranydict') -> 'stranydict
     store = ExplanationStore(service.odb.session)
     name = _explanation_name_prefix + str(payload['alert_id'])
 
-    if stored := store.get(name):
-        service.logger.debug('An explanation already exists for `%s`, delivering `%s` with it', name, object_name)
-        return stored
+    # A repetition that arrives while this process produces the explanation waits for it ..
+    while in_progress := _in_progress.get(name):
+        _ = in_progress.wait()
+
+    # .. and nothing yields between the wait and the registration, so one dispatch at a time produces the explanation ..
+    event = Event()
+    _in_progress[name] = event
+
+    try:
+        if stored := store.get(name):
+            service.logger.debug('An explanation already exists for `%s`, delivering `%s` with it', name, object_name)
+            out = stored
+
+        # .. which the LLM produces only when no dispatch before stored one.
+        else:
+            out = _new_explanation(service, payload, skill, store, name)
+
+    finally:
+        del _in_progress[name]
+        event.set()
+
+    return out
+
+# ################################################################################################################################
+
+def _new_explanation(
+    service:'AdminService',
+    payload:'stranydict',
+    skill:'Skill',
+    store:'ExplanationStore',
+    name:'str',
+    ) -> 'stranydict':
+    """ Has the LLM explain one alert and stores the explanation, unless a dispatch of the same alert
+    in another server process stored one first, in which case the alert keeps that one.
+    """
+    source = payload['source']
+    object_name = payload['object_name']
 
     # Collect the evidence - the rows the measures were counted from, grouped and fitted
     # to the budget, the object's definition and the baseline around the failures,
@@ -115,7 +161,14 @@ def get_explanation(service:'AdminService', payload:'stranydict') -> 'stranydict
         'created_iso': now.isoformat(),
     }
 
-    store.create(name, details)
+    is_created = store.create(name, details)
+
+    # .. unless another server process stored an explanation of the same alert first ..
+    if not is_created:
+        service.logger.debug('An explanation of `%s` was stored in the meantime, delivering `%s` with it', name, object_name)
+        stored = store.get(name)
+        out = cast_('stranydict', stored)
+        return out
 
     # .. and leave a trace in the audit log.
     audit_log = AuditLog(service.server.name)
