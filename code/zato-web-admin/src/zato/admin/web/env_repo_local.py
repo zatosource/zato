@@ -17,7 +17,6 @@ from threading import Thread
 
 # Zato
 from zato.common.env_repo import Env_Repo, get_link_dir, parse_repo_name, read_status, write_json
-from zato.common.github_app import get_git_auth_for_url, GitHubAppError, uninstall_app
 from zato.common.repo_text import count_text, get_repo_label, summarize_changes
 
 # ################################################################################################################################
@@ -143,15 +142,9 @@ class Status:
 # ################################################################################################################################
 
 def _run_git(status:'Status', arguments:'strlist', cwd:'strnone'=None) -> 'CompletedProcess':
-    """ Runs git with the App's token for an HTTPS address or the keys for an SSH one, and keeps what it printed.
+    """ Runs git with the deploy key and keeps what it printed.
     """
-    try:
-        auth = get_git_auth_for_url(get_link_dir(), status.url)
-    except GitHubAppError as exception:
-        raise RequestError(exception.message)
-
     command = ['git']
-    command.extend(auth)
     command.extend(arguments)
 
     # The dashboard's own key is offered along with the user's, and neither git nor ssh may prompt for anything.
@@ -388,13 +381,8 @@ def _pull(status:'Status') -> 'None':
 # ################################################################################################################################
 
 def _disconnect(status:'Status') -> 'None':
-    """ Takes the App's access away on GitHub, removes the checkout and current.json - nothing of the repository is left.
+    """ Removes the checkout and current.json - nothing of the repository is left.
     """
-    try:
-        uninstall_app(get_link_dir())
-    except GitHubAppError as exception:
-        raise RequestError(exception.message)
-
     repo_dir = _get_checkout_dir(status)
 
     if os.path.exists(repo_dir):

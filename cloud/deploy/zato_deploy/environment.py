@@ -105,7 +105,7 @@ def _clone(progress:'Progress', config:'EnvRepoConfig') -> 'str':
     repo_dir = os.path.join(Path.Env_Repos_Dir, timestamp)
 
     progress.log(f'Cloning {config.url} at {config.branch}')
-    result = run_git(['clone', '--branch', config.branch, '--single-branch', config.url, repo_dir], is_verbose=True, url=config.url)
+    result = run_git(['clone', '--branch', config.branch, '--single-branch', config.url, repo_dir], is_verbose=True)
 
     if result.exit_code != 0:
         shutil.rmtree(repo_dir, ignore_errors=True)
@@ -132,7 +132,7 @@ def _clone(progress:'Progress', config:'EnvRepoConfig') -> 'str':
 def _pull(progress:'Progress', config:'EnvRepoConfig', repo_dir:'str') -> 'None':
     """ Brings the checkout up to date, and if that fails, the boot goes on with what the checkout has.
     """
-    result = run_git(['pull', '--ff-only'], cwd=repo_dir, is_verbose=True, url=config.url)
+    result = run_git(['pull', '--ff-only'], cwd=repo_dir, is_verbose=True)
 
     if result.exit_code == 0:
         progress.log(_get_last_line(result.stdout))

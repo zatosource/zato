@@ -124,32 +124,3 @@ $.fn.zato.envRepo.fetchStatus = function(onStatus) {
         }
     });
 };
-
-// ////////////////////////////////////////////////////////////////////////
-
-// The repositories that the GitHub App may read, as owner/name.
-$.fn.zato.envRepo.fetchRepos = function(onRepos, onError) {
-
-    $.ajax({
-        url: $.fn.zato.envRepo.config.apiPrefix + 'github-app/repos',
-        type: 'GET',
-        success: function(response) {
-
-            // The App may turn out to be gone from GitHub, in which case the page is one without an App.
-            if(response.app_state) {
-                $.fn.zato.envRepo.state.appState = response.app_state;
-            }
-
-            onRepos(response.repos || []);
-        },
-        error: function(xhr) {
-            let errorMessage = 'The repositories could not be listed';
-            try {
-                const response = JSON.parse(xhr.responseText);
-                errorMessage = response.error || errorMessage;
-            } catch(e) {
-            }
-            onError(errorMessage);
-        }
-    });
-};

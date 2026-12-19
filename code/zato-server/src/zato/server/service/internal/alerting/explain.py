@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+from datetime import datetime
 
 # Zato
 from zato.common.alerting.collectors.evidence_measures import collect_baseline, collect_measure_rows
@@ -65,17 +66,19 @@ def get_explanation(service:'AdminService', payload:'stranydict') -> 'stranydict
         return stored
 
     # Collect the evidence - the rows the measures were counted from, grouped and fitted
-    # to the budget, the object's definition and the baseline around the failures ..
+    # to the budget, the object's definition and the baseline around the failures,
+    # all of them as of the time the sweep measured the alert at ..
     now = utcnow()
+    measured_at = datetime.fromisoformat(payload['measured_iso'])
     engine = get_database_engine()
     fact = payload['fact']
 
     object_info, baseline_object_name, test_transfers_on = get_object_info(service, source, object_name)
 
-    rows = collect_measure_rows(engine, fact, payload['measures'], now)
+    rows = collect_measure_rows(engine, fact, payload['measures'], measured_at)
     groups = group_failures(rows, source)
 
-    baseline = collect_baseline(engine, fact, now, baseline_object_name=baseline_object_name,
+    baseline = collect_baseline(engine, fact, measured_at, baseline_object_name=baseline_object_name,
         test_transfers_on=test_transfers_on)
 
     alert = {
@@ -89,7 +92,7 @@ def get_explanation(service:'AdminService', payload:'stranydict') -> 'stranydict
         'measures': payload['measures'],
     }
 
-    document = build_evidence_document(alert, object_info, groups, baseline, now)
+    document = build_evidence_document(alert, object_info, groups, baseline, measured_at)
 
     # .. have the LLM explain it ..
     out = _explain(service, payload, skill, document)

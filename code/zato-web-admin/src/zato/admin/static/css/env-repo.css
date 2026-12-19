@@ -255,10 +255,6 @@ table.rate-limiting-form select#repo-branch {
     display: none;
 }
 
-#github-app-form.hidden {
-    display: none;
-}
-
 /* The link and Push are there whether or not the page is connected, only greyed out while it is not,
    so nothing moves when it connects */
 .env-repo-link.env-repo-link-disabled {

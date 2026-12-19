@@ -62,7 +62,7 @@ def deliver(service:'AdminService', payload:'stranydict', explanation:'stranydic
     template_dir = _get_template_dir(service)
 
     dispatch_action(rule, finding, payload['alert_id'], payload['count'], transports, defaults, template_dir,
-        explanation)
+        explanation, measured_iso=payload['measured_iso'])
 
 # ################################################################################################################################
 # ################################################################################################################################

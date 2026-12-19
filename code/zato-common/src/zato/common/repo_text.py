@@ -6,7 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# This module has no Zato imports on purpose, the same file is also part of the Azure deploy program.
+# This module has no Zato imports on purpose, the same file is also part of the deployment program of environment hosts.
 
 # stdlib
 import re

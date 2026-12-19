@@ -84,8 +84,8 @@ $.fn.zato.envRepo.onPullDone = function(status) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Disconnects from the repository entirely - the App's access on GitHub is taken away, the checkout and current.json
-// are removed, a host goes back to the public blueprint. A spinner stands where the link was until it is done,
+// Disconnects from the repository entirely - the checkout and current.json are removed,
+// a host goes back to the public blueprint. A spinner stands where the link was until it is done,
 // then the page is as it was before anything was connected.
 $.fn.zato.envRepo.handleDisconnect = function(e) {
 
@@ -130,23 +130,14 @@ $.fn.zato.envRepo.onDisconnectDone = function(status) {
         return;
     }
 
-    // Nothing of the repository is left, here or on GitHub, and the page is as it was before anything was connected.
-    const config = $.fn.zato.envRepo.config;
-
+    // Nothing of the repository is left here, and the page is as it was before anything was connected.
     state.isConnected = false;
-    state.knownRepos = null;
-
-    if(state.appState === config.appStateInstalled) {
-        state.appState = config.appStateCreated;
-        state.installUrl = $('#repo-form').data('new-install-url');
-    }
 
     $.fn.zato.envRepo.stopAll();
     $.fn.zato.envRepo.resetFlow();
     $.fn.zato.envRepo.isCreating(true);
 
     $('#repo-url').val('').data('current-url', '').data('current-branch', '');
-    $('#repo-list').empty();
 
     $.fn.zato.envRepo.setMode('connect');
 };

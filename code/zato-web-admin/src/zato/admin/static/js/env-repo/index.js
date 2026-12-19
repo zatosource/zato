@@ -1,11 +1,9 @@
 $.fn.zato.envRepo = {};
 
-// One button on the right. Connect with no App yet creates this dashboard's GitHub App and installs it, which is
-// two pages on GitHub, then the repositories the App may read fill the address field. Connect with an address checks it
-// with GitHub and lists the branches, and once they are listed, the button reads Pull with Push next to it - Pull of the
-// repository and branch that run now is a plain pull, Pull of any other switches the environment over to it first.
-// When GitHub refuses, the button reads Allow access and opens the App's page to add the repository on, or without
-// an App, GitHub's deploy key page, then waits until GitHub lets us in.
+// One button on the right. Connect with an address checks it with GitHub and lists the branches, and once they are
+// listed, the button reads Pull with Push next to it - Pull of the repository and branch that run now is a plain pull,
+// Pull of any other switches the environment over to it first. When GitHub refuses, the button reads Allow access and
+// opens GitHub's deploy key page, then waits until GitHub lets us in.
 
 $.fn.zato.envRepo.config = {
     apiPrefix: '/zato/env-repo/',
@@ -29,10 +27,6 @@ $.fn.zato.envRepo.config = {
     badAddressMessage: 'The address must look like https://github.com/owner/name',
     copiedMessage: 'Copied to clipboard',
     copiedShownDelay: 950,
-    appStateNone: 'none',
-    appStateCreated: 'created',
-    appStateInstalled: 'installed',
-    addressKey: 'zato.envRepo.address',
     creatingKey: 'zato.envRepo.creating',
     hintPlacement: 'right',
     hintTheme: 'dark',
@@ -40,8 +34,6 @@ $.fn.zato.envRepo.config = {
 
 $.fn.zato.envRepo.state = {
     mode: 'connect',
-    appState: 'none',
-    installUrl: '',
     requestTime: null,
     pollTimer: null,
     pollDeadline: null,
@@ -53,7 +45,6 @@ $.fn.zato.envRepo.state = {
     isChecked: false,
     isHost: false,
     hint: null,
-    knownRepos: null,
     isQuiet: false,
     lastMessage: '',
     lineCount: 0,
@@ -73,8 +64,6 @@ $.fn.zato.envRepo.init = function() {
     });
 
     state.isConnected = $('#disconnect-button').data('is-connected') === 1;
-    state.appState = $('#repo-form').data('app-state');
-    state.installUrl = $('#repo-form').data('install-url');
     state.isChecked = $('#repo-form').data('is-checked') === 1;
     state.isHost = $('#repo-form').data('is-host') === 1;
     state.mode = $('#repo-form').data('mode');
@@ -94,46 +83,8 @@ $.fn.zato.envRepo.init = function() {
     $.fn.zato.envRepo.initHint();
     $.fn.zato.envRepo.updateSide();
 
-    // Back from GitHub with a repository just created, the App knows about it already.
-    $(window).on('focus', $.fn.zato.envRepo.handleFocus);
-
-    // What GitHub's pages send the browser back with is read once and taken off the address bar.
-    const params = new URLSearchParams(window.location.search);
-    const isInstalledNow = params.get('installed') === '1';
-    const error = params.get('error');
-
-    if(params.has('installed') || params.has('error')) {
-        window.history.replaceState(null, '', window.location.pathname);
-    }
-
-    if(error) {
-        $.fn.zato.envRepo.showStatus(error, false);
-    }
-
-    // Back from GitHub with the App installed, the address typed before leaving is back in the field and is connected
-    // right away, the App was installed for its sake.
-    if(isInstalledNow) {
-        const address = window.sessionStorage.getItem(config.addressKey) || '';
-        window.sessionStorage.removeItem(config.addressKey);
-
-        if(address && state.appState === config.appStateInstalled) {
-            $('#repo-url').val(address);
-            $.fn.zato.envRepo.handleConnect();
-            return;
-        }
-    }
-
     // The page came with the address checked already, its panel shows how that went.
     $.fn.zato.envRepo.showInitialStatus();
-
-    // With an App installed but no address, the repositories the App may read are what the field offers.
-    if(state.appState !== config.appStateInstalled) {
-        return;
-    }
-
-    if(!$('#repo-url').val().trim()) {
-        $.fn.zato.envRepo.pickRepo(isInstalledNow);
-    }
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -439,22 +390,6 @@ $.fn.zato.envRepo.handleConnect = function() {
     const config = $.fn.zato.envRepo.config;
     const state = $.fn.zato.envRepo.state;
 
-    // No App yet - the App comes first, GitHub sends the browser back here once it is created, and if it is created
-    // but not installed yet, its install page is where the browser goes. The address typed, if any, waits for the return.
-    if(state.appState !== config.appStateInstalled) {
-
-        window.sessionStorage.setItem(config.addressKey, $('#repo-url').val().trim());
-
-        if(state.appState === config.appStateNone) {
-            document.getElementById('github-app-form').submit();
-        }
-        else {
-            window.location.href = state.installUrl;
-        }
-
-        return;
-    }
-
     const address = $.fn.zato.envRepo.getValidAddress();
 
     if(address === null) {
@@ -542,8 +477,8 @@ $.fn.zato.envRepo.onConnected = function(status) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Opens GitHub's page in a new tab for the repository to be added on - the App's installation page with an App,
-// the deploy key page with the key to copy without one - and keeps checking until GitHub lets us in.
+// Opens GitHub's deploy key page for the repository in a new tab, with the key to copy, and keeps checking
+// until GitHub lets us in.
 $.fn.zato.envRepo.handleAllow = function() {
 
     const config = $.fn.zato.envRepo.config;
@@ -558,14 +493,6 @@ $.fn.zato.envRepo.handleAllow = function() {
 
     state.repo = $.fn.zato.envRepo.parseAddress(address);
     state.keyDeadline = Date.now() + config.keyWaitTimeout;
-
-    // With the App, GitHub's page for its repositories is where the browser goes, and GitHub brings it back here
-    // once the repository is added, with the address waiting to be connected again.
-    if(state.appState === config.appStateInstalled) {
-        window.sessionStorage.setItem(config.addressKey, address);
-        window.location.href = state.installUrl;
-        return;
-    }
 
     const url = $.fn.zato.envRepo.getKeyUrl(state.repo);
 

@@ -211,9 +211,7 @@ SECURE_CSP = {
     'font-src':       [CSP.SELF, 'data:'],
     'script-src':     [CSP.SELF, CSP.UNSAFE_INLINE, CSP.UNSAFE_EVAL],
     'connect-src':    [CSP.SELF],
-
-    # GitHub is where the form that creates the dashboard's GitHub App is posted to.
-    'form-action':    [CSP.SELF, 'https://github.com'],
+    'form-action':    [CSP.SELF],
     'style-src-attr': [CSP.SELF, CSP.UNSAFE_INLINE],
     'style-src-elem': [CSP.SELF, CSP.UNSAFE_INLINE],
 }

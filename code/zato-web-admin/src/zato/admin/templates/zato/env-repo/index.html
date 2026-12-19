@@ -18,7 +18,7 @@
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/index.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/address.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/actions.js"></script>
-    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/repos.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/hint.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/env-repo/requests.js"></script>
 {% endblock %}
 
@@ -30,7 +30,7 @@
     {{ page_config.title }}
 </h2>
 
-<form id="repo-form" method="get" action="" autocomplete="on" data-app-state="{{ app_state }}" data-install-url="{{ app_install_url }}" data-new-install-url="{{ app_new_install_url }}" data-mode="{{ mode }}" data-is-checked="{% if is_checked %}1{% else %}0{% endif %}" data-is-host="{% if is_host %}1{% else %}0{% endif %}">
+<form id="repo-form" method="get" action="" autocomplete="on" data-mode="{{ mode }}" data-is-checked="{% if is_checked %}1{% else %}0{% endif %}" data-is-host="{% if is_host %}1{% else %}0{% endif %}">
 <table class="rate-limiting-form">
     <tr>
         <td class="rate-limiting-form-label">
@@ -38,12 +38,11 @@
         </td>
         <td>
             <span class="env-repo-field">
-                <input type="text" id="repo-url" name="github-repository" class="env-repo-input" value="{{ address }}" placeholder="GitHub repository, e.g. https://github.com/owner/{{ new_repo_name }}" autocomplete="on" spellcheck="false" data-current-url="{{ current_url }}" data-current-branch="{{ current_branch }}" list="repo-list" />
+                <input type="text" id="repo-url" name="github-repository" class="env-repo-input" value="{{ address }}" placeholder="GitHub repository, e.g. https://github.com/owner/{{ new_repo_name }}" autocomplete="on" spellcheck="false" data-current-url="{{ current_url }}" data-current-branch="{{ current_branch }}" />
                 <span class="how-it-works-badge env-repo-chip {% if is_checked %}env-repo-chip-on{% else %}env-repo-chip-off{% endif %}" id="connection-chip"
                     data-not-connected-label="{{ page_config.not_connected_label }}"
                     data-connected-label="{{ page_config.connected_label }}">{% if is_checked %}{{ page_config.connected_label }}{% else %}{{ page_config.not_connected_label }}{% endif %}</span>
             </span>
-            <datalist id="repo-list">{% for repo in repos %}<option value="https://github.com/{{ repo }}"></option>{% endfor %}</datalist>
         </td>
     </tr>
     <tr>
@@ -77,10 +76,6 @@
             data-new-repo-hint="{{ page_config.new_repo_hint }}" />
     </span>
 </div>
-</form>
-
-<form id="github-app-form" method="post" action="{{ manifest_action }}" class="hidden">
-    <input type="hidden" name="manifest" value="{{ manifest }}" />
 </form>
 
 <div class="env-repo-progress" id="progress-log" data-status="{{ initial_status }}"></div>
