@@ -134,8 +134,7 @@ on-prem-gateway: ## The on-prem gateway built and run from the source tree in Za
 on-prem-gateway-hub: ## The on-prem gateway hub built and run from the source tree in Zato_On_Prem_Gateway_Root.
 	$(MAKE) -C $(Zato_On_Prem_Gateway_Root) hub
 
-file-listener:
-	$(CURDIR)/code/bin/py $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py
+file-listener: listener
 
 sftp: ## Three development OpenSSH SFTP servers in containers on ports 33101-33103 for local file transfer work, each logging under its own label.
 	$(CURDIR)/code/bin/py $(CURDIR)/code/zato-common/src/zato/common/sftp_dev/run.py
