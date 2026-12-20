@@ -21,6 +21,7 @@ from django.urls import reverse
 from zato.admin.middleware import HeadersEnrichedException
 from zato.admin.web import from_user_to_utc, from_utc_to_user
 from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
+from zato.admin.web.handler import get_handler_service
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
 from zato.admin.web.views.scheduler import default_last_duration_ms, default_last_run_utc, get_last_run_by_id
 from zato.common.api import FileTransfer, GENERIC
@@ -475,7 +476,7 @@ def schedule_wizard_edit(req:'any_', transfer_type:'str', conn_id:'str', name_sl
     form.fields['stability_delay'].initial = schedule['stability_delay']
     form.fields['marker_suffix'].initial = schedule['marker_suffix']
     form.fields['should_claim'].initial = schedule['should_claim']
-    form.fields['scheduler_service'].initial = schedule['service']
+    form.fields['handler'].initial = schedule['service']
     form.fields['on_success'].initial = schedule['on_success']
     form.fields['move_directory'].initial = schedule['move_directory']
     form.fields['run_every'].initial = schedule['run_every']
@@ -510,7 +511,7 @@ def _schedule_request_from_post(req:'any_') -> 'stranydict':
         'marker_suffix': req.POST['marker_suffix'],
         'should_claim': bool(req.POST.get('should_claim')),
         'encoding': req.POST['encoding'],
-        'service': req.POST['scheduler_service'],
+        'service': get_handler_service(req.POST, ''),
         'on_success': req.POST['on_success'],
         'move_directory': req.POST['move_directory'],
         'run_every': req.POST['run_every'],

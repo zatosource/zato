@@ -22,7 +22,9 @@ $.fn.zato.time_slots.showMenu = function(anchor, filterText, onSelect) {
         keep_open: false,
         toggle_pick: false,
         item_style: 'value_label',
-        with_filter: false
+        with_filter: false,
+        tabs: null,
+        decorate_row: null
     });
 };
 

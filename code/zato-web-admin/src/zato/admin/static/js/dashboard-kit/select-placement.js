@@ -39,6 +39,57 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
+    // The page, or a dialog the anchor is in, scrolling under the menu moves the menu with its anchor
+    document.addEventListener('scroll', function(event) {
+        var menu = document.getElementById(select.menuId);
+        var activeAnchor = select.activeAnchor();
+
+        if (menu === null) {
+            return;
+        }
+
+        if (event.target === menu) {
+            return;
+        }
+
+        if (activeAnchor !== null) {
+            select.placeMenu(menu, activeAnchor);
+        }
+    }, true);
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    // The wheel over the menu scrolls the menu alone - past either end of its rows,
+    // and in a menu with nothing to scroll, it scrolls nothing under the menu either
+    document.addEventListener('wheel', function(event) {
+        var menu = document.getElementById(select.menuId);
+
+        if (menu === null) {
+            return;
+        }
+
+        if (!menu.contains(event.target)) {
+            return;
+        }
+
+        var maxScrollTop = menu.scrollHeight - menu.clientHeight;
+        var scrollTop = Math.ceil(menu.scrollTop);
+
+        if (event.deltaY < 0) {
+            if (scrollTop <= 0) {
+                event.preventDefault();
+            }
+        }
+
+        if (event.deltaY > 0) {
+            if (scrollTop >= maxScrollTop) {
+                event.preventDefault();
+            }
+        }
+    }, {passive: false});
+
+    // ////////////////////////////////////////////////////////////////////////
+
     // A press on a row picks it without taking focus from the anchor. The filter
     // box is the one thing in the menu that does take focus.
     document.addEventListener('mousedown', function(event) {

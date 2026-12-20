@@ -29,8 +29,52 @@
     min-width: 220px;
     max-height: 280px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 5px 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* The tabs above the rows stay in place while the rows scroll under them */
+
+.zato-dropdown-tabs {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    gap: 2px;
+    margin: -5px 0 4px;
+    padding: 5px 10px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    background: #ffffff;
+}
+
+.zato-dropdown-tab {
+    margin-bottom: -1px;
+    padding: 5px 10px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    font-size: 12px;
+    color: rgba(26, 32, 44, 0.55);
+    user-select: none;
+    transition: color 0.1s ease;
+}
+
+.zato-dropdown-tab:hover {
+    color: #1a202c;
+    transition-delay: 0.12s;
+}
+
+.zato-dropdown-tab-active,
+.zato-dropdown-tab-active:hover {
+    border-bottom-color: #5469d4;
+    color: #1a202c;
+}
+
+.zato-dropdown-empty {
+    padding: 5px 14px;
+    font-size: 12px;
+    color: rgba(26, 32, 44, 0.45);
+    user-select: none;
 }
 
 .zato-dropdown-header {
@@ -84,6 +128,14 @@
 
 .zato-dropdown-item-selected {
     background: rgba(84, 105, 212, 0.08);
+}
+
+/* What a row shows dimmed after its text, e.g. the version of a workflow */
+
+.zato-dropdown-item-detail {
+    margin-left: 6px;
+    font-size: 11px;
+    color: rgba(26, 32, 44, 0.45);
 }
 
 /* The empty choice of a form's select is not a real option - muted ink, and gray

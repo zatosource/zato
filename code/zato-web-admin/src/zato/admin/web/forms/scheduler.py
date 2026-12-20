@@ -13,12 +13,14 @@ from django import forms
 from zato.admin.web.common import tz_names
 from zato.admin.web.forms import add_services
 from zato.admin.web.forms.base import Form
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 
 class _Base(Form):
     id = forms.CharField(widget=forms.HiddenInput())
     name = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:100%'}))
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
-    service = forms.ChoiceField(widget=forms.Select(attrs={'class':'required', 'style':'width:100%'}))
+    handler = new_handler_field()
+    handler_type = new_handler_type_field()
     extra = forms.CharField(widget=forms.Textarea(attrs={'style':'width:100%'}))
     start_date = forms.CharField(widget=forms.TextInput(attrs={'class':'required', 'style':'width:30%; height:19px'}))
     on_success_service = forms.ChoiceField(required=False, widget=forms.Select(attrs={'style':'width:100%'}))
@@ -29,6 +31,7 @@ class _Base(Form):
     def __init__(self, prefix, req):
         super(_Base, self).__init__(prefix=prefix)
         add_services(self, req, should_include_scheduler=True)
+        _ = add_handlers(self, req, should_include_scheduler=True)
         self._populate_job_choices(req)
 
     def _populate_job_choices(self, req):

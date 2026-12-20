@@ -150,10 +150,8 @@ $.fn.zato.http_soap.inline.open_service_panel = function(link) {
 
     var options = [];
 
-    $('#id_edit-service option').each(function() {
-        if(this.value) {
-            options.push({value: this.value, label: this.value});
-        }
+    $.fn.zato.handler_service_options('#id_edit-handler').each(function() {
+        options.push({value: this.value, label: this.value});
     });
 
     var on_pick = function(option) {

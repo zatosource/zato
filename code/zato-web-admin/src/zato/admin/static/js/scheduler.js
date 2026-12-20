@@ -99,8 +99,8 @@ $(document).ready(function() {
         });
     });
 
-    var one_time_attrs = ['name', 'start_date', 'service'];
-    var interval_based_attrs = ['name', 'start_date', 'service'];
+    var one_time_attrs = ['name', 'start_date', 'handler'];
+    var interval_based_attrs = ['name', 'start_date', 'handler'];
 
     var job_types_dict = {
         'one_time':one_time_attrs,
@@ -204,6 +204,9 @@ $.fn.zato.scheduler._create_edit = function(action, job_type, id) {
         var name_prefix = String.format('{0}-{1}-', action, job_type);
         var id_prefix = '#id_' + name_prefix
         var instance = $.fn.zato.data_table.data[id];
+
+        // The job's service is shown as its handler
+        $.fn.zato.set_handler_from_service(instance);
 
         var form = $('#' + action +'-form-'+ job_type);
         $.fn.zato.form.populate(form, instance, name_prefix, id_prefix);
@@ -337,6 +340,7 @@ $.fn.zato.scheduler.data_table.add_row = function(data, action, job_type, includ
     job.id = data.id;
     job.is_active = $.fn.zato.to_bool(job.is_active);
     job.job_type = job_type;
+    job.service = job.handler;
 
     $.fn.zato.data_table.data[job.id] = job;
     return $.fn.zato.scheduler.data_table.new_row(job, data, include_tr);
@@ -352,7 +356,7 @@ $.fn.zato.scheduler.field_descriptions = {
             'An inactive job keeps its definition but never fires.',
         'start_date': 'The exact date and time the job runs. ' +
             'A one-time job fires once at this moment and never again.',
-        'service': 'The service invoked when the job fires. ' +
+        'handler': 'The service or workflow invoked when the job fires. ' +
             'Data from the extra field is available to it as self.request.input.',
         'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
             'Use it to parameterize the service.',
@@ -385,7 +389,7 @@ $.fn.zato.scheduler.field_descriptions = {
             'Runs exceeding it count as timed out on the dashboard. Leave empty for no limit.',
         'start_date': 'When the first execution takes place. ' +
             'Later runs follow at each interval, counted from this moment.',
-        'service': 'The service invoked each time the job fires. ' +
+        'handler': 'The service or workflow invoked each time the job fires. ' +
             'Data from the extra field is available to it as self.request.input.',
         'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
             'Use it to parameterize the service.',

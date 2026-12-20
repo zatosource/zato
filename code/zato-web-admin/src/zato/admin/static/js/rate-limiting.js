@@ -55,7 +55,9 @@
             keep_open: keep_open,
             toggle_pick: false,
             item_style: 'value_label',
-            with_filter: false
+            with_filter: false,
+            tabs: null,
+            decorate_row: null
         });
     };
 

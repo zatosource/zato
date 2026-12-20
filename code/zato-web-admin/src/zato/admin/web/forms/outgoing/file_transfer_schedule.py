@@ -10,8 +10,8 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from django import forms
 
 # Zato
-from zato.admin.web.forms import add_services
 from zato.admin.web.forms.base import Form
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 from zato.common.api import FileTransfer
 from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By, Default_Expected_Days, \
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff, Encoding_Human
@@ -59,7 +59,8 @@ class CreateForm(Form):
     should_claim = forms.BooleanField(required=False, widget=forms.CheckboxInput())
 
     # What happens next
-    scheduler_service = forms.ChoiceField(widget=forms.Select())
+    handler = new_handler_field()
+    handler_type = new_handler_type_field()
     on_success = forms.CharField(initial=_scheduler.OnSuccess.Move, widget=forms.HiddenInput())
     move_directory = forms.CharField(initial=_scheduler.Default_Move_Directory, widget=forms.TextInput())
 
@@ -85,7 +86,7 @@ class CreateForm(Form):
 
     def __init__(self, prefix:'strnone'=None, post_data:'anydictnone'=None, req:'any_'=None) -> 'None':
         super().__init__(post_data, prefix=prefix)
-        add_services(self, req)
+        _ = add_handlers(self, req)
 
         # One choice per interval unit the scheduler understands.
         choices = []

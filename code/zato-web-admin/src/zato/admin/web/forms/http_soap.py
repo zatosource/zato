@@ -13,6 +13,7 @@ from django import forms
 from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.forms import add_health_check_fields, add_security_select, add_services, \
     SearchForm as _SearchForm, DataFormatForm
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 from zato.common.api import HTTP_SOAP, MISC, PARAMS_PRIORITY, IO, SOAP_VERSIONS, URL_PARAMS_PRIORITY
 
 # ################################################################################################################################
@@ -95,7 +96,8 @@ class CreateForm(DataFormatForm):
     soap_action = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
     soap_version = forms.ChoiceField(widget=forms.Select())
     use_mtom = forms.BooleanField(required=False, widget=forms.CheckboxInput())
-    service = forms.ChoiceField(widget=forms.Select(attrs={'class':'required', 'style':'width:100%'}))
+    handler = new_handler_field()
+    handler_type = new_handler_type_field()
     ping_method = forms.CharField(widget=forms.TextInput(attrs={'style':'width:20%'}))
     pool_size = forms.CharField(widget=forms.TextInput(attrs={'style':'width:10%'}))
     timeout = forms.CharField(widget=forms.TextInput(attrs={'style':'width:10%'}), initial=MISC.DEFAULT_HTTP_TIMEOUT)
@@ -201,6 +203,7 @@ class CreateForm(DataFormatForm):
         add_security_select(self, security_list)
 
         add_services(self, req)
+        _ = add_handlers(self, req)
 
         if alert_type:
             alerts_tab.add_alerts_fields(self, alert_type, req)

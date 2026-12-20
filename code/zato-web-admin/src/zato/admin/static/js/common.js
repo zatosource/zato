@@ -1138,6 +1138,11 @@ $.fn.zato.data_table.add_row = function(data, action, new_row_func, include_tr) 
         instance.name = data.name;
     }
 
+    // A handler that is a service is the service the rows show
+    if(instance.handler_type === $.fn.zato.handler_type.service) {
+        instance.service = instance.handler;
+    }
+
     console.log('Instance created: ' + instance);
 
     $.fn.zato.data_table.data[instance.id] = instance;
@@ -1832,6 +1837,44 @@ $.fn.zato.remove_elem_placeholder = function(elem) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
+// The types of a handler, as the options of its select have them, and the group of the select its services are in
+$.fn.zato.handler_type = {
+    service: 'service',
+    workflow: 'workflow'
+};
+
+$.fn.zato.handler_services_group = 'Services';
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// The options of the services of the select of a handler, by the select's ID, e.g. '#id_handler'
+$.fn.zato.handler_service_options = function(select_id) {
+    var out = $(select_id + ' option[data-type="' + $.fn.zato.handler_type.service + '"]');
+    return out;
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// The live updates of the services of the select of a handler, by the select's ID
+$.fn.zato.handler_live_update_config = function(select_id) {
+    var out = {
+        object_type: 'service',
+        target_select: select_id + ' optgroup[label="' + $.fn.zato.handler_services_group + '"]',
+        option_attributes: {'data-type': $.fn.zato.handler_type.service}
+    };
+    return out;
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// The edit form of an object that invokes a service shows that service as its handler
+$.fn.zato.set_handler_from_service = function(instance) {
+    instance.handler = instance.service;
+    instance.handler_type = $.fn.zato.handler_type.service;
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
 $.fn.zato.enhance_selects = function(parent_id) {
 
     var native_select = $.fn.zato.dashboard_kit.select.native;
@@ -1840,6 +1883,7 @@ $.fn.zato.enhance_selects = function(parent_id) {
     // unless it has the plain class. A select that already has its input only has it refreshed.
     var id_part_list = [
         "service",
+        "handler",
         "security",
         "id_out_rest_http_soap_id",
         "id_edit-out_rest_http_soap_id",
@@ -4973,6 +5017,12 @@ $.fn.zato.validate_unique_on_submit = function(form) {
                 }
 
                 var $new_opt = $('<option/>').val(item._id).text(item._label);
+
+                // The options of a group of a select may have attributes of their own, e.g. the type of a handler
+                if(config.option_attributes !== undefined) {
+                    $new_opt.attr(config.option_attributes);
+                }
+
                 $select.append($new_opt);
                 if(!skip_puff) {
                     $.fn.zato.live_form_updates.puff($new_opt);

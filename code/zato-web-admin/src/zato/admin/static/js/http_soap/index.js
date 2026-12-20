@@ -39,7 +39,7 @@ $(document).ready(function() {
     var _transport_suffix = _transport === 'plain_http' ? 'rest' : 'soap';
     var _entity_type = (_is_channel ? 'channel_' : 'outgoing_') + _transport_suffix;
 
-    var _required_fields = ['name', 'service', 'security', 'validate_tls'];
+    var _required_fields = ['name', 'handler', 'security', 'validate_tls'];
     if(_is_channel) {
         _required_fields.splice(1, 0, 'url_path');
     }
@@ -76,8 +76,8 @@ $(document).ready(function() {
 
     $.each(['', 'edit-'], function(ignored, suffix) {
 
-        var service_elem = $(String.format('#id_{0}service', suffix));
-        service_elem.change(function() {
+        var handler_elem = $(String.format('#id_{0}handler', suffix));
+        handler_elem.change(function() {
             $.fn.zato.http_soap.toggle_gateway_service_list(suffix, this.value);
             $.fn.zato.http_soap.set_gateway_url_path(suffix, this.value);
         });
@@ -88,8 +88,8 @@ $(document).ready(function() {
 
 $.fn.zato.data_table.after_populate = function() {
     $.each(['', 'edit-'], function(ignored, suffix) {
-        var service_elem = $(String.format('#id_{0}service', suffix));
-        $.fn.zato.http_soap.toggle_gateway_service_list(suffix, service_elem.val());
+        var handler_elem = $(String.format('#id_{0}handler', suffix));
+        $.fn.zato.http_soap.toggle_gateway_service_list(suffix, handler_elem.val());
     });
 
     if($.fn.zato.http_soap.is_rest_outgoing()) {
@@ -199,7 +199,7 @@ $.fn.zato.http_soap.field_descriptions = {
     'id_deprecation_successor': 'URL path of the endpoint that replaces this deprecated one, ' +
         'e.g. /api/v2/example. Sent to callers in the Link header.',
     'id_url_path': 'URL path this endpoint listens on, e.g. /services/endpoint.',
-    'id_service': 'The service invoked for each message this endpoint receives.',
+    'id_handler': 'The service or workflow invoked for each message this endpoint receives.',
     'id_security': 'Security definition each incoming message must satisfy, e.g. WS-Security or Basic Auth.',
 
     'id_soap_action': 'Value of the SOAPAction header expected with each request. ' +
@@ -356,6 +356,12 @@ $.fn.zato.http_soap.edit = function(id) {
     var url = String.format('/zato/http-soap/get-security-groups/zato-api-creds/?http_soap_channel_id=' + id);
     $.fn.zato.post(url, $.fn.zato.http_soap.edit_populate_groups_callback, '', '', true);
     $.fn.zato.http_soap.reset_tabs('edit');
+
+    // A channel's edit form shows its service as its handler
+    if($(document).getUrlParam('connection') === 'channel') {
+        $.fn.zato.set_handler_from_service($.fn.zato.data_table.data[id]);
+    }
+
     $.fn.zato.data_table._create_edit('edit', 'Update the object', id);
 
     if($.fn.zato.http_soap.is_rest_outgoing()) {
@@ -522,10 +528,7 @@ $.fn.zato.http_soap.invoke = function(id) {
     ];
 
     if(is_channel) {
-        create_configs.push({
-            object_type: 'service',
-            target_select: '#id_service'
-        });
+        create_configs.push($.fn.zato.handler_live_update_config('#id_handler'));
         create_configs.push({
             object_type: 'security_group',
             handler: 'multi_checkbox',
@@ -536,10 +539,7 @@ $.fn.zato.http_soap.invoke = function(id) {
             }
         });
 
-        edit_configs.push({
-            object_type: 'service',
-            target_select: '#id_edit-service'
-        });
+        edit_configs.push($.fn.zato.handler_live_update_config('#id_edit-handler'));
         edit_configs.push({
             object_type: 'security_group',
             handler: 'multi_checkbox',

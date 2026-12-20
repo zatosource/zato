@@ -11,8 +11,9 @@ from django import forms
 
 # Zato
 from zato.admin.web import delivery_tab, kafka_consumer_tab
-from zato.admin.web.forms import add_security_select, add_select, add_services
+from zato.admin.web.forms import add_security_select, add_select
 from zato.admin.web.forms.base import Form
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 from zato.common.api import HTTP_SOAP, KAFKA
 
 # ################################################################################################################################
@@ -37,7 +38,8 @@ class CreateForm(Form):
     is_active = forms.BooleanField(required=False, widget=forms.CheckboxInput(attrs={'checked':'checked'}))
     address = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}), initial=KAFKA.Default.Address)
     group_id = forms.CharField(widget=forms.TextInput(attrs={'style':'width:100%'}))
-    service = forms.ChoiceField(widget=forms.Select(attrs={'style':'width:100%'}))
+    handler = new_handler_field()
+    handler_type = new_handler_type_field()
     security_id = forms.ChoiceField(widget=forms.Select(attrs={'style':'width:100%'}))
     sasl_mechanism = forms.ChoiceField(widget=forms.Select(attrs={'style':'width:100%'}))
     ssl = forms.BooleanField(required=False, widget=forms.CheckboxInput())
@@ -63,13 +65,13 @@ class CreateForm(Form):
         super().__init__(post_data, prefix=prefix)
         sasl_mechanisms = KAFKA.SASL_MECHANISM()
 
-        add_services(self, req)
+        service_choices = add_handlers(self, req)
         add_security_select(self, security_list, field_name='security_id')
         add_select(self, 'sasl_mechanism', sasl_mechanisms, needs_initial_select=True)
 
         # The Consumer, Routing and Delivery tabs' fields
         kafka_consumer_tab.add_consumer_fields(self, self.is_edit_form)
-        kafka_consumer_tab.copy_service_choices(self)
+        kafka_consumer_tab.add_routing_service_choices(self, service_choices)
         delivery_tab.add_delivery_fields(self, self.is_edit_form)
 
 # ################################################################################################################################

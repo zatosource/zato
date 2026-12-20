@@ -160,9 +160,9 @@ $(document).ready(function() {
                     <div class="decision-lines file-transfer-wizard-rows">
 
                         <div class="wizard-field-row" id="file-transfer-wizard-service-row">
-                            <label for="id_scheduler_service">Service</label>
+                            <label for="id_handler">Handler</label>
                             <div class="wizard-service-row file-transfer-wizard-service-picker">
-                                {{ form.scheduler_service }}
+                                {{ form.handler }}{{ form.handler_type }}
                             </div>
                         </div>
 

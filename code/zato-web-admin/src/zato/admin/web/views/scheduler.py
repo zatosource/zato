@@ -30,6 +30,7 @@ from zato.admin.web import from_naive_to_user, from_user_to_naive, from_user_to_
 from zato.admin.web.views import get_js_dt_format, method_allowed, ping_json_response, Delete as _Delete
 from zato.admin.settings import job_type_friendly_names
 from zato.admin.web.forms.scheduler import IntervalBasedSchedulerJobForm, OneTimeSchedulerJobForm
+from zato.admin.web.handler import get_handler_service
 from zato.common.api import SCHEDULER, TRACE1
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
@@ -165,7 +166,7 @@ def _get_create_edit_message(user_profile, params, form_prefix=''):
     message = {
         'name': params[form_prefix + 'name'],
         'is_active': bool(params.get(form_prefix + 'is_active')),
-        'service': params.get(form_prefix + 'service', ''),
+        'service': get_handler_service(params, form_prefix),
         'extra': params.get(form_prefix + 'extra', ''),
         'start_date': start_date.isoformat(),
     }

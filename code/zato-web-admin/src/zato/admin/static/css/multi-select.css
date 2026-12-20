@@ -339,9 +339,12 @@ label.toggle:hover {
     font-size: 12px;
 }
 
+.badge-picker-filter .dashboard-native-select-host {
+    flex-shrink: 0;
+}
+
 .badge-picker-filter .dashboard-native-select {
     width: auto;
-    flex-shrink: 0;
 }
 
 .badge-picker-filter input[type="text"] {

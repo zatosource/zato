@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
+from zato.admin.web.handler import get_handler_service
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
 from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE
 from zato.common.ext.bunch import Bunch
@@ -114,7 +115,7 @@ class Index(_Index):
 class _CreateEdit(CreateEdit):
     method_allowed = 'POST'
 
-    input_required = 'name', 'address', 'group_id', 'service'
+    input_required = 'name', 'address', 'group_id'
     input_optional = ('is_active', KAFKA.Field_SSL_Key_Password) + _ssl_field_names + _security_field_names + \
         _consumer.FieldList + _retry_field_names + _delivery_field_names
     output_required = 'id', 'name'
@@ -141,6 +142,9 @@ class _CreateEdit(CreateEdit):
 # ################################################################################################################################
 
     def pre_process_input_dict(self, input_dict:'anydict') -> 'None':
+
+        # The channel invokes its handler
+        input_dict['service'] = get_handler_service(self.req.POST, self.form_prefix)
 
         # The Consumer and Routing tabs' fields
         input_dict.update(kafka_consumer_tab.get_consumer_fields(self.req.POST, self.form_prefix))

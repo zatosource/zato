@@ -71,7 +71,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
         'pattern',
         'stability_delay',
         'marker_suffix',
-        'scheduler_service',
+        'handler',
         'move_directory',
         'run_every',
         'start_date',
@@ -94,7 +94,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
                             anchorSelector: '#file-transfer-wizard-line-ready'},
         marker_suffix:     {group: wizard.config_own.groups.source, label: 'Readiness check',
                             anchorSelector: '#file-transfer-wizard-line-ready'},
-        scheduler_service: {group: wizard.config_own.groups.processing, label: 'Service',
+        handler:           {group: wizard.config_own.groups.processing, label: 'Handler',
                             anchorSelector: '#file-transfer-wizard-service-row'},
         move_directory:    {group: wizard.config_own.groups.processing, label: 'Post-processing',
                             anchorSelector: '#file-transfer-wizard-line-success'},
@@ -122,13 +122,13 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
         // The decision lines of both steps and the popovers behind them ..
         wizard.forms.initLines();
 
-        // .. the searchable select for services ..
+        // .. the searchable select for handlers ..
         $.fn.zato.enhance_selects('#file-transfer-wizard-service-row');
 
         // .. keep the services fresh while the page is open -
         // no reloading to pick up new ones ..
         $.fn.zato.live_form_updates.register('create', [
-            {object_type: 'service', target_select: '#id_scheduler_service'}
+            $.fn.zato.handler_live_update_config('#id_handler')
         ]);
         $.fn.zato.live_form_updates.start('create');
 
