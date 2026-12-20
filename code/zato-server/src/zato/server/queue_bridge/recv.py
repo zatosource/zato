@@ -34,7 +34,7 @@ from zato.server.queue_bridge.client import get_recv_stream
 
 if 0:
     from redis import Redis
-    from zato.common.typing_ import any_, anydict, anylist, anynone, anytuple, stranydict, strdict
+    from zato.common.typing_ import any_, anydict, anylist, anynone, anytuple, stranydict, strdict, strnone
     from zato.server.base.parallel import ParallelServer
 
 # ################################################################################################################################
@@ -108,7 +108,7 @@ def invoke_channel_service(server:'ParallelServer', cid:'str', service:'str', pa
 
 # ################################################################################################################################
 
-def parse_routing(value:'str') -> 'anylist':
+def parse_routing(value:'strnone') -> 'anylist':
     """ The routing rules of a channel as a list, out of the stored JSON text.
     """
     if not value:

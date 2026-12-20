@@ -18,7 +18,7 @@ from zato.common.util.workflow_handler import get_handler_keys
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydictnone, anylist, stranydict, strintdict, strnone, strtuple
+    from zato.common.typing_ import any_, anydictnone, anylist, stranydict, strintdict, strnone
 
     any_ = any_
     anydictnone = anydictnone
@@ -26,7 +26,6 @@ if 0:
     stranydict = stranydict
     strintdict = strintdict
     strnone = strnone
-    strtuple = strtuple
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -151,7 +150,7 @@ def add_handlers(form:'any_', req:'any_', should_include_scheduler:'bool'=False)
 
 # ################################################################################################################################
 
-def get_listed_handler(service_name:'strnone', workflow_name:'strnone') -> 'strtuple':
+def get_listed_handler(service_name:'strnone', workflow_name:'strnone') -> 'tuple[strnone, str]':
     """ The name and the type of the handler of a listed object, which has either a service or a workflow.
     """
     if workflow_name:
