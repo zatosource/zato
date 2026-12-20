@@ -20,7 +20,7 @@ $.fn.zato.outgoing.file_transfer.schedules.config = {
     hasCommandShellValue: 'true',
 
     // The logical columns in the order they are shown, the Command shell one only where the table has it
-    columns: ['_numbering', '_selection', 'name', '_is_active', '_interval', '_last_run', 'directory', 'pattern', 'service'],
+    columns: ['_numbering', '_selection', 'name', '_is_active', '_interval', '_last_run', 'directory', 'pattern', '_handler'],
     commandShellColumn: '_command_shell',
     actionColumns: ['_edit', '_delete'],
 

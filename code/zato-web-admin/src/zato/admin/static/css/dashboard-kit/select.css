@@ -269,6 +269,12 @@ input[type="text"].dashboard-native-select-chipped {
     --dashboard-select-chip-tone: var(--dashboard-chip-blue);
 }
 
+/* The chip of a handler in a listing stands before the name of the handler */
+
+.dashboard-handler-chip {
+    margin-right: 6px;
+}
+
 /* The select element remains in the form for the value it submits, and it stays
    hidden when a page sets an inline display on it */
 

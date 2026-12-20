@@ -16,7 +16,8 @@ from django import forms
 
 # Zato
 from zato.admin.web.delivery_tab import duration_unit_choices, join_duration, split_duration, Unit_Field_Suffix, unit_field_name
-from zato.admin.web.forms import add_select, INITIAL_CHOICES
+from zato.admin.web.forms import add_select
+from zato.admin.web.handler import HandlerSelect, new_handler_type_field
 from zato.admin.web.kafka_producer_tab import _unit_choices, join_unit, Select_Class, Size_Units, split_unit
 from zato.common.api import KAFKA
 
@@ -50,11 +51,15 @@ Field_Routing_Header_Name = Routing_Field_Prefix + _routing.Key_Header_Name
 Field_Routing_Header_Value = Routing_Field_Prefix + _routing.Key_Header_Value
 Field_Routing_Service = Routing_Field_Prefix + _routing.Key_Service
 
+# The type of the handler picked in the select of a rule, which the select keeps up to date
+Field_Routing_Service_Type = Field_Routing_Service + '_type'
+
 Routing_Scratch_Fields = (
     Field_Routing_Topic,
     Field_Routing_Header_Name,
     Field_Routing_Header_Value,
     Field_Routing_Service,
+    Field_Routing_Service_Type,
 )
 
 # The fields that have a unit select, each with its units
@@ -136,14 +141,19 @@ def add_consumer_fields(form:'any_', is_edit:'bool'=False) -> 'None':
     form.fields[Field_Routing_Topic] = forms.CharField(required=False, widget=forms.TextInput())
     form.fields[Field_Routing_Header_Name] = forms.CharField(required=False, widget=forms.TextInput())
     form.fields[Field_Routing_Header_Value] = forms.CharField(required=False, widget=forms.TextInput())
-    form.fields[Field_Routing_Service] = forms.ChoiceField(required=False, widget=forms.Select())
+    form.fields[Field_Routing_Service] = forms.ChoiceField(required=False, widget=HandlerSelect())
+    form.fields[Field_Routing_Service_Type] = new_handler_type_field()
 
 # ################################################################################################################################
 
-def add_routing_service_choices(form:'any_', service_choices:'anylist') -> 'None':
-    """ A rule's service is picked from the same services the channel's own handler is.
+def add_routing_handler_choices(form:'any_') -> 'None':
+    """ A rule's handler is picked from the same services and workflows the channel's own handler is.
     """
-    form.fields[Field_Routing_Service].choices = [INITIAL_CHOICES] + service_choices
+    handler_field = form.fields['handler']
+    routing_field = form.fields[Field_Routing_Service]
+
+    routing_field.choices = handler_field.choices
+    routing_field.widget.workflow_versions = handler_field.widget.workflow_versions
 
 # ################################################################################################################################
 # ################################################################################################################################

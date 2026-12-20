@@ -2337,6 +2337,13 @@ class Workflow_Handler:
     # The admin service that returns the objects that refer to a workflow
     Service_Get_References = 'zato.workflow.get-references'
 
+    # The types of the objects that refer to a workflow, as the admin service returns them
+    Ref_Channel_REST           = 'channel_rest'
+    Ref_Channel_SOAP           = 'channel_soap'
+    Ref_Scheduler_Job          = 'scheduler'
+    Ref_Channel_Kafka          = 'channel_kafka'
+    Ref_File_Transfer_Schedule = 'file_transfer_schedule'
+
     # The HTTP header with the idempotency key of a request to a channel handled by a workflow
     Header_Idempotency_Key = 'Idempotency-Key'
 

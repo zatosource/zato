@@ -1,0 +1,2 @@
+{% comment %} The handler of one listed object with its chip and the link to it, included with handler and handler_type {% endcomment %}
+{% include "zato/include/handler-chip.html" with handler_type=handler_type %}{% if handler_type == 'workflow' %}<a href="/zato/workflows/designer/{{ handler|urlencode:'' }}/">{{ handler }}</a>{% else %}<a href="{% url "service-ide" "service" handler %}">{{ handler }}</a>{% endif %}

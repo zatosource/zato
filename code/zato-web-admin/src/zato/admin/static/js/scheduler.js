@@ -5,9 +5,9 @@ $.fn.zato.scheduler.dashboard_base_url = '/zato/scheduler/dashboard/';
 
 $.fn.zato.data_table.Job = new Class({
     toString: function() {
-        var s = '<Job id:{0} name:{1} is_active:{2} job_type:{3} service:{4}>';
+        var s = '<Job id:{0} name:{1} is_active:{2} job_type:{3} handler:{4}>';
         return String.format(s, this.id, this.name, this.is_active, this.job_type,
-            this.service);
+            this.handler);
     }
 });
 
@@ -205,9 +205,6 @@ $.fn.zato.scheduler._create_edit = function(action, job_type, id) {
         var id_prefix = '#id_' + name_prefix
         var instance = $.fn.zato.data_table.data[id];
 
-        // The job's service is shown as its handler
-        $.fn.zato.set_handler_from_service(instance);
-
         var form = $('#' + action +'-form-'+ job_type);
         $.fn.zato.form.populate(form, instance, name_prefix, id_prefix);
 
@@ -275,7 +272,7 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format('<td class="zato-time-ago" data-time-ago-id="{0}" data-time-utc="{1}" data-duration-ms="{2}"></td>',
         job.id, last_run_utc, last_duration_ms);
 
-    row += String.format('<td>{0}</td>', $.fn.zato.data_table.service_text(job.service));
+    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(job.handler, job.handler_type));
     row += String.format('<td><a href="' + $.fn.zato.scheduler.dashboard_base_url + 'job/{0}/?outcomes=all&range={1}">Audit log</a></td>', job.id, $.fn.zato.scheduler.default_time_range_minutes);
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:void(0)\" onclick=\"$.fn.zato.scheduler.execute('{0}', this)\">Execute</a>", job.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.scheduler.edit('{0}', {1})\">Edit</a>", job.job_type, job.id));
@@ -313,6 +310,8 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format("<td class='ignore'>{0}</td>", job.on_success_job);
     row += String.format("<td class='ignore'>{0}</td>", job.on_error_service);
     row += String.format("<td class='ignore'>{0}</td>", job.on_error_job);
+    row += String.format("<td class='ignore'>{0}</td>", job.handler);
+    row += String.format("<td class='ignore'>{0}</td>", job.handler_type);
 
     if(include_tr) {
         row += '</tr>';
@@ -340,7 +339,6 @@ $.fn.zato.scheduler.data_table.add_row = function(data, action, job_type, includ
     job.id = data.id;
     job.is_active = $.fn.zato.to_bool(job.is_active);
     job.job_type = job_type;
-    job.service = job.handler;
 
     $.fn.zato.data_table.data[job.id] = job;
     return $.fn.zato.scheduler.data_table.new_row(job, data, include_tr);

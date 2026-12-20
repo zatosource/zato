@@ -46,12 +46,20 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
 
     if(is_channel) {
 
-        // Internal services stay where they are - the channels running them are not to be repointed
-        if($.fn.zato.data_table.internal_services[item.service]) {
-            service_tr += String.format('<td>{0}</td>', item.service);
+        // A workflow is shown with a link to it ..
+        if(item.handler_type === $.fn.zato.handler_type.workflow) {
+            service_tr += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(item.handler, item.handler_type));
         }
+
+        // .. internal services stay where they are - the channels running them are not to be repointed ..
+        else if($.fn.zato.data_table.internal_services[item.service]) {
+            service_tr += String.format('<td>{0}{1}</td>', $.fn.zato.data_table.handler_chip(item.handler_type), item.service);
+        }
+
+        // .. and any other service can be changed in place.
         else {
-            service_tr += String.format('<td><a href="javascript:void(0)" class="http-soap-service-cell" data-id="{0}">{1}</a></td>', item.id, item.service);
+            service_tr += String.format('<td>{0}<a href="javascript:void(0)" class="http-soap-service-cell" data-id="{1}">{2}</a></td>',
+                $.fn.zato.data_table.handler_chip(item.handler_type), item.id, item.service);
         }
         merge_url_params_req_tr += String.format('<td class="ignore">{0}</td>', merge_url_params_req);
         url_params_pri_tr += String.format('<td class="ignore">{0}</td>', item.url_params_pri);
@@ -152,9 +160,11 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
         row += String.format("<td class='ignore'>{0}</td>", item.use_mtom == true ? 'True' : 'False');
     }
 
-    /* 12, 13 */
+    /* 12, 13, 13a, 13b */
     if(is_channel) {
         row += String.format("<td class='ignore'>{0}</td>", data.service);
+        row += String.format("<td class='ignore'>{0}</td>", item.handler);
+        row += String.format("<td class='ignore'>{0}</td>", item.handler_type);
     }
 
     /* 14, 15, 15a, 16 */

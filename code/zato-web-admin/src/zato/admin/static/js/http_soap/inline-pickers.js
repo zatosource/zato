@@ -171,6 +171,7 @@ $.fn.zato.http_soap.inline.open_service_panel = function(link) {
 
             // The row stands at what came back
             instance.service = saved.service_name;
+            instance.handler = saved.service_name;
             link.textContent = saved.service_name;
 
             // A save anchors its spinner on the very same link, and action_runner destroys

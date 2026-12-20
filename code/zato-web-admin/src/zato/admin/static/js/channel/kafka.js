@@ -19,7 +19,6 @@ $.fn.zato.channel.kafka.config = {
         'basic_auth': '/zato/security/basic-auth/',
         'oauth': '/zato/security/oauth/outconn/client-credentials/',
     },
-    serviceHref: '/zato/service/ide/service/',
 
     // The connection type of a channel's DLQ page
     deliveryConnType: 'kafka-channel',
@@ -161,7 +160,6 @@ $.fn.zato.channel.kafka.create = function() {
 
 $.fn.zato.channel.kafka.edit = function(id) {
     $.fn.zato.channel.kafka._reset_tabs('edit');
-    $.fn.zato.set_handler_from_service($.fn.zato.data_table.data[id]);
     $.fn.zato.data_table._create_edit('edit', 'Update the Kafka channel', id);
     $.fn.zato.channel.kafka._bind_tabs('edit', 'edit-');
     $.fn.zato.channel.kafka._bind_ssl_rows('edit', 'edit-');
@@ -238,7 +236,6 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     var is_active = item.is_active == true;
     var ssl = item.ssl == true;
     var security = $.fn.zato.channel.kafka.securityCell(item);
-    var serviceHref = config.serviceHref + item.service + '/';
 
     row += "<td class='numbering'>&nbsp;</td>";
     row += "<td class='impexp'><input type='checkbox' /></td>";
@@ -249,7 +246,7 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     row += String.format('<td>{0}</td>', item.address);
     row += String.format('<td>{0}</td>', $.fn.zato.channel.kafka.topicsText(item));
     row += String.format('<td>{0}</td>', item.group_id);
-    row += String.format('<td><a href="{0}">{1}</a></td>', serviceHref, item.service);
+    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(item.handler, item.handler_type));
     row += String.format('<td>{0}</td>', security.cell);
 
     // 2
@@ -271,6 +268,10 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     row += String.format("<td class='ignore'>{0}</td>", security.securityId);
     row += String.format("<td class='ignore'>{0}</td>", security.secType);
     row += String.format("<td class='ignore'>{0}</td>", item.sasl_mechanism);
+
+    // 5a - the handler
+    row += String.format("<td class='ignore'>{0}</td>", item.handler);
+    row += String.format("<td class='ignore'>{0}</td>", item.handler_type);
 
     // 6
     row += $.fn.zato.channel.kafka.consumer_tab.row_cells(item);

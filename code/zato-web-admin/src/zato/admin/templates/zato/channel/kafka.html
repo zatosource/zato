@@ -67,7 +67,7 @@
             'address',
             '_topics',
             'group_id',
-            'service',
+            '_handler',
             'security',
 
             {% comment %} 2 {% endcomment %}
@@ -89,6 +89,10 @@
             'security_id',
             'sec_type',
             'sasl_mechanism',
+
+            {% comment %} 5a - the handler {% endcomment %}
+            'handler',
+            'handler_type',
 
             {% comment %} 6 - the Consumer and Routing tabs, then 7 - the Delivery tab {% endcomment %}
         ].concat($.fn.zato.channel.kafka.consumer_tab.columns()).concat($.fn.zato.delivery_tab.columns());
@@ -125,7 +129,7 @@
                         <th><a href="#">Address</a></th>
                         <th><a href="#">Topics</a></th>
                         <th><a href="#">Group</a></th>
-                        <th><a href="#">Service</a></th>
+                        <th><a href="#">Handler</a></th>
                         <th><a href="#">Security</a></th>
 
                         {% comment %} 2 {% endcomment %}
@@ -145,6 +149,10 @@
 
                         {% comment %} 5 - security {% endcomment %}
                         <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+                        <th class='ignore'>&nbsp;</th>
+
+                        {% comment %} 5a - the handler {% endcomment %}
                         <th class='ignore'>&nbsp;</th>
                         <th class='ignore'>&nbsp;</th>
 
@@ -171,7 +179,7 @@
                         <td>{{ item.address }}</td>
                         <td>{{ item.topics_text }}</td>
                         <td>{{ item.group_id }}</td>
-                        <td><a href="{% url "service-ide" "service" item.service %}">{{ item.service }}</a></td>
+                        <td>{% include "zato/include/handler-cell.html" with handler=item.handler handler_type=item.handler_type %}</td>
                         <td>
                             {% if item.security_name %}
                                 {% if item.sec_type == 'oauth' %}
@@ -204,6 +212,10 @@
                         <td class='ignore'>{% if item.sec_type %}{{ item.sec_type }}/{{ item.security_id }}{% endif %}</td>
                         <td class='ignore'>{{ item.sec_type }}</td>
                         <td class='ignore'>{{ item.sasl_mechanism }}</td>
+
+                        {% comment %} 5a - the handler {% endcomment %}
+                        <td class='ignore'>{{ item.handler }}</td>
+                        <td class='ignore'>{{ item.handler_type }}</td>
 
                         {% comment %} 6 - the Consumer and Routing tabs {% endcomment %}
                         {% for field_name in consumer_tab_config.field_names %}

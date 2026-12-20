@@ -30,7 +30,7 @@ from zato.admin.web import from_naive_to_user, from_user_to_naive, from_user_to_
 from zato.admin.web.views import get_js_dt_format, method_allowed, ping_json_response, Delete as _Delete
 from zato.admin.settings import job_type_friendly_names
 from zato.admin.web.forms.scheduler import IntervalBasedSchedulerJobForm, OneTimeSchedulerJobForm
-from zato.admin.web.handler import get_handler
+from zato.admin.web.handler import get_handler, get_listed_handler
 from zato.common.api import SCHEDULER, TRACE1
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
@@ -331,6 +331,7 @@ def index(req):
                 job_type = job_elem.job_type
                 start_date = job_elem.start_date
                 service_name = job_elem.service_name
+                workflow_name = job_elem.workflow_name
                 extra = job_elem.extra
                 job_type_friendly = job_type_friendly_names[job_type]
                 timezone = getattr(job_elem, 'timezone', default_timezone)
@@ -348,6 +349,7 @@ def index(req):
                     job.start_date = from_utc_to_user(start_date+'+00:00', req.zato.user_profile)
                 job.extra = extra
                 job.service_name = service_name
+                job.handler, job.handler_type = get_listed_handler(service_name, workflow_name)
                 job.job_type_friendly = job_type_friendly
 
                 if job_type == SCHEDULER.JOB_TYPE.ONE_TIME:

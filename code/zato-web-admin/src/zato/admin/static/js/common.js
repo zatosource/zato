@@ -384,8 +384,16 @@ $.fn.zato.form.populate = function(form, instance, name_prefix, id_prefix) {
                     }
                     else if(form_elem.is('select')) {
                         // Set the value only if it exists in SELECT, otherwise reset the field
-                        // so it doesn't get automatically populated with previous instance's value
-                        var option_value = $(String.format("{0} option[value='{1}']", form_elem_name, value));
+                        // so it doesn't get automatically populated with previous instance's value.
+                        // A handler is picked among the options of its own type.
+                        var option_selector;
+                        if(field_name === $.fn.zato.handler_config.field) {
+                            option_selector = $.fn.zato.handler_option_selector(form_elem_name, value, instance.handler_type);
+                        }
+                        else {
+                            option_selector = String.format("{0} option[value='{1}']", form_elem_name, value);
+                        }
+                        var option_value = $(option_selector);
                         if($.fn.zato.data_table.select_has_value(option_value)) {
                             option_value.attr('selected', 'selected');
                         }
@@ -1845,6 +1853,17 @@ $.fn.zato.handler_type = {
 
 $.fn.zato.handler_services_group = 'Services';
 
+// The field of a form that has the handler, the chip of each type of a handler in a listing, and the address of a workflow
+$.fn.zato.handler_config = {
+    field: 'handler',
+    chip_class: 'dashboard-select-chip dashboard-select-chip-handler dashboard-handler-chip',
+    chip_labels: {
+        service: 'Service',
+        workflow: 'Workflow'
+    },
+    workflow_href: '/zato/workflows/designer/{0}/'
+};
+
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
 // The options of the services of the select of a handler, by the select's ID, e.g. '#id_handler'
@@ -1867,10 +1886,37 @@ $.fn.zato.handler_live_update_config = function(select_id) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// The edit form of an object that invokes a service shows that service as its handler
-$.fn.zato.set_handler_from_service = function(instance) {
-    instance.handler = instance.service;
-    instance.handler_type = $.fn.zato.handler_type.service;
+// The option of the select of a handler that has the name and the type of the handler,
+// since a service and a workflow can have the same name
+$.fn.zato.handler_option_selector = function(select_id, handler, handler_type) {
+    var out = String.format("{0} option[value='{1}'][data-type='{2}']", select_id, handler, handler_type);
+    return out;
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// The chip of the type of a handler, as a listing shows it before the name of the handler
+$.fn.zato.data_table.handler_chip = function(handler_type) {
+    var config = $.fn.zato.handler_config;
+    var out = String.format('<span class="{0}">{1}</span>', config.chip_class, config.chip_labels[handler_type]);
+    return out;
+}
+
+// The handler of a listed object with its chip and the link to the service or the workflow
+$.fn.zato.data_table.handler_text = function(handler, handler_type) {
+    var chip = $.fn.zato.data_table.handler_chip(handler_type);
+    var link;
+
+    if(handler_type === $.fn.zato.handler_type.workflow) {
+        var href = String.format($.fn.zato.handler_config.workflow_href, encodeURIComponent(handler));
+        link = String.format('<a href="{0}">{1}</a>', href, handler);
+    }
+    else {
+        link = $.fn.zato.data_table.service_text(handler);
+    }
+
+    var out = chip + link;
+    return out;
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */

@@ -90,7 +90,7 @@ recurring pickup task created through the schedule wizard. The view provides:
                     {% comment %} 2 {% endcomment %}
                     <th><a href="#">Directory</a></th>
                     <th><a href="#">File pattern</a></th>
-                    <th><a href="#">Service</a></th>
+                    <th><a href="#">Handler</a></th>
                     {% if has_command_shell %}
                     <th>&nbsp;</th>
                     {% endif %}
@@ -119,7 +119,7 @@ recurring pickup task created through the schedule wizard. The view provides:
                     {% comment %} 2 {% endcomment %}
                     <td>{{ item.directory }}</td>
                     <td>{{ item.pattern }}</td>
-                    <td><a href="{% url "service-ide" "service" item.service %}">{{ item.service }}</a></td>
+                    <td>{% include "zato/include/handler-cell.html" with handler=item.handler handler_type=item.handler_type %}</td>
                     {% if has_command_shell %}
                     <td><a href="{{ item.command_shell_url }}">Command shell</a></td>
                     {% endif %}

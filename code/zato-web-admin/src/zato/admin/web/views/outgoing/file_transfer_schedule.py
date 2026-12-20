@@ -24,19 +24,21 @@ from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
 from zato.admin.web.handler import get_handler
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
 from zato.admin.web.views.scheduler import default_last_duration_ms, default_last_run_utc, get_last_run_by_id
-from zato.common.api import FileTransfer, GENERIC
+from zato.common.api import FileTransfer, GENERIC, Workflow_Handler
 from zato.common.json_internal import dumps
 from zato.common.util.interval import interval_from_unit, interval_text
+from zato.common.util.workflow_handler import get_handler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist, dictlist, stranydict
+    from zato.common.typing_ import any_, anylist, dictlist, stranydict, strtuple
     any_ = any_
     anylist = anylist
     dictlist = dictlist
     stranydict = stranydict
+    strtuple = strtuple
 
     dictlists = list['dictlist']
 
@@ -85,7 +87,7 @@ _shell_escaped_chars = ('\\', '"', "'", ' ')
 
 # The stored fields of a schedule, as the edit service's input names them.
 _schedule_stored_fields = ('name', 'is_active', 'directory', 'pattern', 'ready_how', 'stability_delay', 'marker_suffix',
-    'should_claim', 'encoding', 'service', 'on_success', 'move_directory', 'start_date', 'arrival_window', 'max_attempts',
+    'should_claim', 'encoding', 'on_success', 'move_directory', 'start_date', 'arrival_window', 'max_attempts',
     'retry_backoff', 'quarantine_directory', 'expected_files', 'expected_by', 'expected_days')
 
 # The stored fields the wizard's form edits.
@@ -93,6 +95,19 @@ _schedule_form_fields = ('encoding', 'arrival_window', 'max_attempts', 'retry_ba
     'expected_files', 'expected_by', 'expected_days')
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+def get_schedule_handler(schedule:'stranydict') -> 'strtuple':
+    """ Returns the name of the service or the workflow that handles a schedule, and the type of that handler.
+    A schedule stores only the key of its own handler.
+    """
+    if Workflow_Handler.Key_Workflow in schedule:
+        out = schedule[Workflow_Handler.Key_Workflow], Workflow_Handler.Type_Workflow
+    else:
+        out = schedule[Workflow_Handler.Key_Service], Workflow_Handler.Type_Service
+
+    return out
+
 # ################################################################################################################################
 
 def get_schedules_by_conn_id(req:'any_', conn_id:'str') -> 'dictlist':
@@ -310,6 +325,7 @@ def schedules(req:'any_', transfer_type:'str', conn_id:'str', name_slug:'str') -
 
         # The Last run cells are keyed by the scheduler job that runs the schedule.
         job_id = str(schedule['job_id'])
+        handler, handler_type = get_schedule_handler(schedule)
 
         item = {
             'id': schedule['id'],
@@ -317,7 +333,8 @@ def schedules(req:'any_', transfer_type:'str', conn_id:'str', name_slug:'str') -
             'is_active': schedule['is_active'],
             'directory': schedule['directory'],
             'pattern': schedule['pattern'],
-            'service': schedule['service'],
+            'handler': handler,
+            'handler_type': handler_type,
             'job_id': job_id,
         }
 
@@ -476,7 +493,9 @@ def schedule_wizard_edit(req:'any_', transfer_type:'str', conn_id:'str', name_sl
     form.fields['stability_delay'].initial = schedule['stability_delay']
     form.fields['marker_suffix'].initial = schedule['marker_suffix']
     form.fields['should_claim'].initial = schedule['should_claim']
-    form.fields['handler'].initial = schedule['service']
+    handler, handler_type = get_schedule_handler(schedule)
+    form.fields['handler'].initial = handler
+    form.fields['handler_type'].initial = handler_type
     form.fields['on_success'].initial = schedule['on_success']
     form.fields['move_directory'].initial = schedule['move_directory']
     form.fields['run_every'].initial = schedule['run_every']
@@ -618,6 +637,9 @@ def schedule_edit_interval_action(req:'any_') -> 'HttpResponse':
 
     for field in _schedule_stored_fields:
         request[field] = schedule[field]
+
+    handler, handler_type = get_schedule_handler(schedule)
+    request.update(get_handler_keys(handler, handler_type))
 
     response = _schedule_action(req, 'zato.outgoing.file-transfer.schedule.edit', request)
 

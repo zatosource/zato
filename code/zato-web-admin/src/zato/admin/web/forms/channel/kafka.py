@@ -65,13 +65,13 @@ class CreateForm(Form):
         super().__init__(post_data, prefix=prefix)
         sasl_mechanisms = KAFKA.SASL_MECHANISM()
 
-        service_choices = add_handlers(self, req)
+        _ = add_handlers(self, req)
         add_security_select(self, security_list, field_name='security_id')
         add_select(self, 'sasl_mechanism', sasl_mechanisms, needs_initial_select=True)
 
         # The Consumer, Routing and Delivery tabs' fields
         kafka_consumer_tab.add_consumer_fields(self, self.is_edit_form)
-        kafka_consumer_tab.add_routing_service_choices(self, service_choices)
+        kafka_consumer_tab.add_routing_handler_choices(self)
         delivery_tab.add_delivery_fields(self, self.is_edit_form)
 
 # ################################################################################################################################

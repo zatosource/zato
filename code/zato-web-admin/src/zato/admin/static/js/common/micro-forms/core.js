@@ -126,6 +126,11 @@ microForms.defaults = {
     // The attribute an option of a unit select keeps its plural label in
     unitPluralAttr: 'data-plural',
 
+    // The attribute an option of the select of a handler keeps the type of the handler in,
+    // and the tag of a group of options, which a cloned select keeps
+    typeAttribute: 'data-type',
+    optgroupTag: 'OPTGROUP',
+
     // Fired on the document as a popover is dragged
     movedEvent: 'zato:popup-moved',
 
@@ -319,6 +324,12 @@ microForms.setup = function(host, config) {
 
             if(fieldSpec.kind === 'checkbox') {
                 formField.prop('checked', input.checked);
+            }
+
+            // A select is a clone of its form field, so the same option is picked by its position,
+            // which tells apart two options of the same value, e.g. a service and a workflow of the same name
+            else if(fieldSpec.kind === 'select') {
+                formField.prop('selectedIndex', input.selectedIndex);
             }
             else {
                 formField.val(input.value);

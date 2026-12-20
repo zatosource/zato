@@ -357,11 +357,6 @@ $.fn.zato.http_soap.edit = function(id) {
     $.fn.zato.post(url, $.fn.zato.http_soap.edit_populate_groups_callback, '', '', true);
     $.fn.zato.http_soap.reset_tabs('edit');
 
-    // A channel's edit form shows its service as its handler
-    if($(document).getUrlParam('connection') === 'channel') {
-        $.fn.zato.set_handler_from_service($.fn.zato.data_table.data[id]);
-    }
-
     $.fn.zato.data_table._create_edit('edit', 'Update the object', id);
 
     if($.fn.zato.http_soap.is_rest_outgoing()) {

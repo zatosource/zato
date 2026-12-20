@@ -21,6 +21,7 @@ from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.delivery_tab import has_delivery_tab
 from zato.admin.web.forms import add_http_soap_select, add_select_from_service
 from zato.admin.web.forms.http_soap import SearchForm, CreateForm, EditForm
+from zato.admin.web.handler import get_listed_handler
 from zato.admin.web.views import get_group_list as common_get_group_list, get_http_channel_security_id, \
     get_js_dt_format, get_security_id_from_select, id_only_service, method_allowed, ping_json_response, SecurityList
 from zato.admin.web.views.http_soap_message import fill_row_from_item, get_edit_create_message
@@ -278,6 +279,7 @@ def index(req): # type: ignore
         if connection == 'channel':
             http_soap.service_id = item.service_id
             http_soap.service_name = item.service_name
+            http_soap.handler, http_soap.handler_type = get_listed_handler(item.service_name, item.workflow_name)
             http_soap.merge_url_params_req = item.merge_url_params_req
             http_soap.url_params_pri = item.url_params_pri
             http_soap.params_pri = item.params_pri
@@ -455,6 +457,10 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
     # .. the edit service knows a channel's service under this name ..
     if service_name := item_dict.get('service_name'):
         item_dict['service'] = service_name
+
+    # .. and a channel handled by a workflow under this one ..
+    if workflow_name := item_dict.get('workflow_name'):
+        item_dict['workflow'] = workflow_name
 
     # .. a flag travels as the word it is written with, a text line as itself ..
     for name in _inline_field_names:

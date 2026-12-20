@@ -232,17 +232,40 @@ microForms.installFields = function(host, forms) {
         }
         else if(fieldSpec.kind === 'select') {
 
-            // The choices are cloned from the Django select, the single source of options
+            // The choices are cloned from the Django select, the single source of options,
+            // each with the type of its handler and in the group it is in, e.g. the services and the workflows
             input = document.createElement('select');
             input.id = inputId;
 
-            formField.find('option').each(function() {
+            var cloneOption = function(source) {
                 var option = document.createElement('option');
-                option.value = this.value;
-                option.textContent = this.textContent;
-                input.appendChild(option);
+                option.value = source.value;
+                option.textContent = source.textContent;
+
+                if(source.hasAttribute(forms.config.typeAttribute)) {
+                    option.setAttribute(forms.config.typeAttribute, source.getAttribute(forms.config.typeAttribute));
+                }
+
+                return option;
+            };
+
+            formField.children().each(function() {
+
+                if(this.tagName === forms.config.optgroupTag) {
+                    var group = document.createElement('optgroup');
+                    group.label = this.label;
+
+                    $(this).children('option').each(function() {
+                        group.appendChild(cloneOption(this));
+                    });
+
+                    input.appendChild(group);
+                }
+                else {
+                    input.appendChild(cloneOption(this));
+                }
             });
-            input.value = formField.val();
+            input.selectedIndex = formField.prop('selectedIndex');
         }
         else {
             input = document.createElement('input');

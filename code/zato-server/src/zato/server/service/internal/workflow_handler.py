@@ -6,15 +6,23 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from contextlib import closing
+
 # Zato
-from zato.common.api import Workflow_Handler
+from zato.common.api import CONNECTION, FileTransfer, GENERIC, KAFKA, URL_TYPE, Workflow_Handler
+from zato.common.odb.model import GenericConn, HTTPSOAP, Job
+from zato.common.util.sql import parse_instance_opaque_attr
 from zato.common.util.workflow_handler import validate_handler, validate_handler_keys
+from zato.server.queue_bridge.recv import parse_routing
+from zato.server.service.internal import AdminService
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anylist, stranydict
+    from sqlalchemy.orm.session import Session as SASession
+    from zato.common.typing_ import any_, anylist, stranydict, strdictlist
     from zato.server.service import Service
 
 # ################################################################################################################################
@@ -66,6 +74,139 @@ def ensure_handler_list(service:'Service', data_list:'anylist', object_descripti
     """
     for data in data_list:
         ensure_handler_keys(service, data, object_description)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The type of each channel that refers to a workflow, by its transport
+_channel_ref_type = {
+    URL_TYPE.PLAIN_HTTP: Workflow_Handler.Ref_Channel_REST,
+    URL_TYPE.SOAP: Workflow_Handler.Ref_Channel_SOAP,
+}
+
+# The types of the connections that have file transfer schedules
+_file_transfer_conn_types = tuple(FileTransfer.Scheduler.Job_Prefix)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def _new_reference(object_type:'str', name:'str', detail:'str') -> 'stranydict':
+    """ Returns one object that refers to a workflow - its type, its name and the part of it that names the workflow.
+    """
+    out = {
+        'object_type': object_type,
+        'name': name,
+        'detail': detail,
+    }
+
+    return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class GetReferences(AdminService):
+    """ Returns the REST and SOAP channels, the scheduler jobs, the Kafka channels and the file transfer schedules
+    that name a workflow as their handler.
+    """
+    name = Workflow_Handler.Service_Get_References
+
+    input = 'workflow_name'
+
+    def _get_channel_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the REST and SOAP channels handled by the workflow.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(HTTPSOAP.name, HTTPSOAP.transport).\
+            filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
+            filter(HTTPSOAP.workflow_name==workflow_name).\
+            order_by(HTTPSOAP.name)
+
+        for item in query.all():
+            reference = _new_reference(_channel_ref_type[item.transport], item.name, '')
+            out.append(reference)
+
+        return out
+
+    def _get_job_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the scheduler jobs handled by the workflow.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(Job.name).\
+            filter(Job.workflow_name==workflow_name).\
+            order_by(Job.name)
+
+        for item in query.all():
+            reference = _new_reference(Workflow_Handler.Ref_Scheduler_Job, item.name, '')
+            out.append(reference)
+
+        return out
+
+    def _get_kafka_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the Kafka channels handled by the workflow, either themselves or through one of their routing rules.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(GenericConn.name, GenericConn.opaque1).\
+            filter(GenericConn.type_==GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA).\
+            order_by(GenericConn.name)
+
+        for item in query.all():
+            opaque = parse_instance_opaque_attr(item)
+
+            # The channel itself may be handled by the workflow ..
+            if opaque[Workflow_Handler.Key_Workflow] == workflow_name:
+                reference = _new_reference(Workflow_Handler.Ref_Channel_Kafka, item.name, '')
+                out.append(reference)
+
+            # .. and so may each of its routing rules.
+            rules = parse_routing(opaque[KAFKA.Consumer.Field_Routing])
+
+            for idx, rule in enumerate(rules, 1):
+                if rule[KAFKA.Routing.Key_Workflow] == workflow_name:
+                    reference = _new_reference(Workflow_Handler.Ref_Channel_Kafka, item.name, f'Routing rule {idx}')
+                    out.append(reference)
+
+        return out
+
+    def _get_file_transfer_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the file transfer schedules handled by the workflow, each with the name of its connection.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(GenericConn.name, GenericConn.opaque1).\
+            filter(GenericConn.type_.in_(_file_transfer_conn_types)).\
+            order_by(GenericConn.name)
+
+        for item in query.all():
+            opaque = parse_instance_opaque_attr(item)
+
+            # A connection without schedules has no list of them
+            if FileTransfer.Scheduler.Schedules_Field not in opaque:
+                continue
+
+            # A schedule has only the key of its own handler
+            for schedule in opaque[FileTransfer.Scheduler.Schedules_Field]:
+                if Workflow_Handler.Key_Workflow in schedule:
+                    if schedule[Workflow_Handler.Key_Workflow] == workflow_name:
+                        reference = _new_reference(Workflow_Handler.Ref_File_Transfer_Schedule, schedule['name'], item.name)
+                        out.append(reference)
+
+        return out
+
+    def handle(self) -> 'None':
+
+        workflow_name = self.request.input.workflow_name
+        out:'strdictlist' = []
+
+        with closing(self.odb.session()) as session:
+            out.extend(self._get_channel_references(session, workflow_name))
+            out.extend(self._get_job_references(session, workflow_name))
+            out.extend(self._get_kafka_references(session, workflow_name))
+            out.extend(self._get_file_transfer_references(session, workflow_name))
+
+        self.response.payload = out
 
 # ################################################################################################################################
 # ################################################################################################################################

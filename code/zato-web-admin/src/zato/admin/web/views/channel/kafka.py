@@ -16,7 +16,7 @@ from django.http import HttpResponse
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
-from zato.admin.web.handler import get_handler
+from zato.admin.web.handler import get_handler, get_listed_handler
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
 from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.ext.bunch import Bunch
@@ -72,7 +72,10 @@ class Index(_Index):
         if 'security_id' in item:
             item.sec_type = item.auth_type
 
-        # The Consumer and Routing tabs' fields are opaque attributes ..
+        # The channel is handled either by a service or by a workflow ..
+        item.handler, item.handler_type = get_listed_handler(item.service, item.workflow)
+
+        # .. the Consumer and Routing tabs' fields are opaque attributes ..
         kafka_consumer_tab.fill_row(item)
 
         # .. and so are the retry fields ..

@@ -157,9 +157,11 @@
                 'use_mtom',
             {% endif %}
 
-            // 12, 13
+            // 12, 13, 13a, 13b
             {% if connection == 'channel' %}
                 'service',
+                'handler',
+                'handler_type',
             {% endif %}
 
             // 14, 15, 15a, 16
@@ -328,7 +330,7 @@
 
                         <!-- 7, 8 -->
                         {% if connection == 'channel' %}
-                            <th><a href="#">Service</a></th>
+                            <th><a href="#">Handler</a></th>
                             <th class='ignore'><a href="#">Cache</a></th>
                         {% endif %}
 
@@ -487,7 +489,7 @@
 
                         <!-- 7, 8 -->
                         {% if connection == 'channel' %}
-                            <td>{% if item.service_name in internal_services %}{{ item.service_name }}{% else %}<a href="javascript:void(0)" class="http-soap-service-cell" data-id="{{ item.id }}">{{ item.service_name }}</a>{% endif %}</td>
+                            <td>{% if item.handler_type == 'workflow' %}{% include "zato/include/handler-cell.html" with handler=item.handler handler_type=item.handler_type %}{% else %}{% include "zato/include/handler-chip.html" with handler_type=item.handler_type %}{% if item.service_name in internal_services %}{{ item.service_name }}{% else %}<a href="javascript:void(0)" class="http-soap-service-cell" data-id="{{ item.id }}">{{ item.service_name }}</a>{% endif %}{% endif %}</td>
                         {% endif %}
 
                         <!-- 9 -->
@@ -500,9 +502,11 @@
                             <td class='ignore'>{{ item.use_mtom }}</td>
                         {% endif %}
 
-                        <!-- 12, 13 -->
+                        <!-- 12, 13, 13a, 13b -->
                         {% if connection == 'channel' %}
-                            <td class='ignore'>{{ item.service_name }}</td>
+                            <td class='ignore'>{% if item.service_name %}{{ item.service_name }}{% endif %}</td>
+                            <td class='ignore'>{{ item.handler }}</td>
+                            <td class='ignore'>{{ item.handler_type }}</td>
                         {% endif %}
 
                         <!-- 14, 15, 15a, 16 -->
