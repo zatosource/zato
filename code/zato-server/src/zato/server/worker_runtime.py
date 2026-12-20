@@ -105,6 +105,10 @@ class WorkerRuntime:
         self.is_reloading = False
         self.is_reload_requested = False
 
+        # Set while no reload runs or is requested, which a job that fires waits for
+        self.is_config_current = Event()
+        self.is_config_current.set()
+
         self.client = ControlClient(ctx.control_fd, ctx.body_dir, self.on_event, self.on_query, self.on_drain,
             self.on_reload, reopen_worker_logs)
 
@@ -233,6 +237,7 @@ class WorkerRuntime:
     def on_reload(self) -> 'None':
         """ Reads the configuration again, because the config process may have committed a change whose event it never sent.
         """
+        self.is_config_current.clear()
         self.is_reload_requested = True
 
         # The reload in progress is followed by one more, which reads the configuration of this request
@@ -277,6 +282,15 @@ class WorkerRuntime:
                 retry_delay = Reload_Retry_Initial_Seconds
 
         self.is_reloading = False
+        self.is_config_current.set()
+
+# ################################################################################################################################
+
+    def wait_for_config(self, timeout:'float') -> 'bool':
+        """ Waits until no reload runs or is requested, and returns False if one still is when the timeout elapses.
+        """
+        out = self.is_config_current.wait(timeout)
+        return out
 
 # ################################################################################################################################
 

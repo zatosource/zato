@@ -127,6 +127,18 @@ loggers:
     'pytds':
         level: WARN
         handlers: [stdout, default]
+    'smbprotocol':
+        level: WARN
+        handlers: [stdout, default]
+        propagate: false
+    'smbclient':
+        level: WARN
+        handlers: [stdout, default]
+        propagate: false
+    'spnego':
+        level: WARN
+        handlers: [stdout, default]
+        propagate: false
     zato:
         level: INFO
         handlers: [stdout, default]

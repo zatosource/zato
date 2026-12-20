@@ -159,6 +159,9 @@ _listener_error_log_interval = 60.0
 # How long a worker waits before it connects to the scheduler again after Redis refused the connection (in seconds).
 _scheduler_start_retry_interval = 1.0
 
+# How long a job that fires waits for a reload of the configuration of its worker to complete (in seconds).
+_fire_config_wait = 30.0
+
 # The consumer group in which the workers read the fire and timeout streams of the scheduler.
 _scheduler_fire_group = 'server-fire'
 
@@ -1462,7 +1465,15 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         extra = parse_job_extra(ctx.get('extra'))
 
-        # The run's record opens now, with the actual fire time being the moment this server
+        # Another worker that completed a reload first sends the scheduler the jobs that the reload read,
+        # so a job may fire here before this worker reads the connections that the job uses ..
+        worker = cast_('WorkerRuntime', self.worker)
+
+        if not worker.wait_for_config(_fire_config_wait):
+            logger.warning('Fire event: job `%s` runs while the configuration of the worker is still being reloaded after %ss',
+                job_name, _fire_config_wait)
+
+        # .. the run's record opens now, with the actual fire time being the moment this server
         # picked the message up and the delay measured against the planned fire time ..
         planned_fire_dt = datetime.fromisoformat(planned_fire_time_iso)
         delay_ms = int((datetime.now(timezone.utc) - planned_fire_dt).total_seconds() * 1000)
