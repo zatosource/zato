@@ -11,6 +11,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from dataclasses import dataclass
+from json import loads
 from logging import getLogger
 from time import monotonic
 from traceback import format_exc
@@ -20,7 +21,7 @@ from gevent import sleep, spawn
 from gevent.queue import Queue
 
 # Zato
-from zato.common.api import HTTP_SOAP, KAFKA, PubSub
+from zato.common.api import HTTP_SOAP, KAFKA, PubSub, Workflow_Handler
 from zato.common.audit_log.common import AuditBody, AuditEvent, AuditOutcome, AuditSource
 from zato.common.pubsub.delivery import deliver_with_policy, DeliveryExhausted, DeliveryInterrupted, wait_between_rounds
 from zato.common.pubsub.dlq import move_to_dlq
@@ -28,7 +29,7 @@ from zato.common.pubsub.outgoing import Attempts_None, build_envelope, decode_pa
     Key_Service
 from zato.common.util.api import new_cid_server
 from zato.common.util.retry import RetryPolicy
-from zato.server.queue_bridge.recv import build_channel_request, invoke_channel_service, parse_routing, route_message
+from zato.server.queue_bridge.recv import build_channel_request, invoke_channel_service, parse_routing, Route, route_message
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -130,14 +131,57 @@ def _audit_kafka_attempt(
 
 # ################################################################################################################################
 
-def invoke_kafka_service(server:'ParallelServer', cid:'str', service:'str', payload:'bytes', headers:'strdict') -> 'any_':
-    """ One attempt at the service a Kafka channel's message was routed to, recorded in the audit log under the message's cid,
-    so that a replay from the DLQ lines up with the first attempts.
+def _workflow_input(payload:'bytes') -> 'any_':
+    """ The input of a workflow started by a Kafka message - the parsed JSON of the message, or its text
+    when the message is not JSON.
+    """
+    data, _ = decode_payload(payload)
+
+    try:
+        out = loads(data)
+    except ValueError:
+        out = data
+
+    return out
+
+# ################################################################################################################################
+
+def start_kafka_workflow(server:'ParallelServer', cid:'str', workflow:'str', payload:'bytes', headers:'strdict') -> 'any_':
+    """ Starts a workflow with a Kafka message, under the topic, the partition and the offset of the message
+    as the idempotency key, so that a repeated delivery of the message starts no second instance.
+    """
+    topic = headers[_header.Topic]
+    partition = headers[_header.Partition]
+    offset = headers[_header.Offset]
+
+    separator = Workflow_Handler.Key_Separator
+    key = f'{topic}{separator}{partition}{separator}{offset}'
+
+    workflow_input = _workflow_input(payload)
+    request = {'workflow_name': workflow, 'key': key, 'input': workflow_input}
+
+    out = server.invoke(Workflow_Handler.Service_Start, request, cid=cid)
+    return out
+
+# ################################################################################################################################
+
+def invoke_kafka_service(server:'ParallelServer', cid:'str', route:'Route', payload:'bytes', headers:'strdict') -> 'any_':
+    """ One attempt at the service or the workflow a Kafka channel's message was routed to, recorded in the audit log
+    under the message's cid, so that a replay from the DLQ lines up with the first attempts.
     """
     start = monotonic()
 
+    # A message routed to a workflow is recorded under the service that starts it
+    if route.workflow:
+        service = Workflow_Handler.Service_Start
+    else:
+        service = route.service
+
     try:
-        out = invoke_channel_service(server, cid, service, payload, headers)
+        if route.workflow:
+            out = start_kafka_workflow(server, cid, route.workflow, payload, headers)
+        else:
+            out = invoke_channel_service(server, cid, service, payload, headers)
     except Exception as e:
         _audit_kafka_attempt(server, cid, service, payload, headers, start, AuditOutcome.Error, str(e))
         raise
@@ -152,7 +196,9 @@ def invoke_channel_request(server:'ParallelServer', cid:'str', request:'stranydi
     """
     payload = encode_payload(request)
 
-    out = invoke_kafka_service(server, cid, request[Key_Service], payload, request[Key_Headers])
+    route = Route(request[Key_Service], request[Workflow_Handler.Key_Workflow])
+
+    out = invoke_kafka_service(server, cid, route, payload, request[Key_Headers])
     return out
 
 # ################################################################################################################################
@@ -299,10 +345,10 @@ class KafkaChannel:
                 return
 
         # .. a message no rule and no service takes goes nowhere ..
-        service = route_message(self.routing, config['service'], topic, headers)
+        route = route_message(self.routing, config['service'], config['workflow'], topic, headers)
 
-        if not service:
-            logger.info('Skipping message from `%s` at %s/%s, channel `%s` has no service for it',
+        if not route.has_handler():
+            logger.info('Skipping message from `%s` at %s/%s, channel `%s` has no service or workflow for it',
                 topic, partition, offset, channel_name)
             self._resolve(message)
             return
@@ -320,10 +366,10 @@ class KafkaChannel:
         # Each message has a correlation id of its own.
         cid = new_cid_server()
 
-        request = build_channel_request(service, payload, headers)
+        request = build_channel_request(route, payload, headers)
 
         def attempt() -> 'None':
-            _ = invoke_kafka_service(self.server, cid, service, payload, headers)
+            _ = invoke_kafka_service(self.server, cid, route, payload, headers)
 
         # The rounds go on until the message is delivered or moved to the DLQ.
         while not self._is_stopped:

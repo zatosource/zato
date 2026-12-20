@@ -38,6 +38,7 @@ channel_config_defaults:'anydict' = {
     'topic': '',
     'group_id': '',
     'service': '',
+    'workflow': '',
     'sasl_mechanism': '',
     'ssl': False,
     'ssl_ca_file': '',

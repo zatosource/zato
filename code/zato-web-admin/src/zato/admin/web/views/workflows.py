@@ -19,6 +19,7 @@ from django.views.static import serve as static_serve
 
 # Zato
 from zato.admin.web.views import method_allowed
+from zato.common.api import Workflow_Handler
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -55,13 +56,14 @@ if _extra_root is not None:
 
 class WorkflowItem(NamedTuple):
     name: str
-    version: str
+    version: int
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-def get_workflow_list() -> 'workflow_item_list':
-    """ The workflows of the integrations page, each with its current version.
+def get_workflow_list(req:'any_') -> 'workflow_item_list':
+    """ The deployed workflows, each with the number of its latest version, which are exactly the workflows
+    that the server accepts as the handler of a channel, a job or a schedule.
     """
     out:'workflow_item_list' = []
 
@@ -69,20 +71,11 @@ def get_workflow_list() -> 'workflow_item_list':
     if _extra_root is None:
         return out
 
-    # .. otherwise, each integration is listed with its newest version, which is the first one,
-    # .. shortened as on the integrations page, and a draft that has no version yet is listed without one.
-    store_module = import_module('workflows.data.store')
-    formatting_module = import_module('workflows.ui.formatting')
+    # .. otherwise, the server lists the workflows that its engine has deployed.
+    response = req.zato.client.invoke(Workflow_Handler.Service_Get_List)
 
-    for integration in store_module.store.integrations:
-        versions = integration['versions']
-
-        if versions:
-            version = formatting_module.short_version(versions[0]['version'])
-        else:
-            version = ''
-
-        item = WorkflowItem(integration['name'], version)
+    for workflow in response.data:
+        item = WorkflowItem(workflow['name'], workflow['version'])
         out.append(item)
 
     return out

@@ -16,6 +16,7 @@ from traceback import format_exc
 from zato.common.api import FileTransfer
 from zato.common.audit_log.common import AuditEvent, AuditOutcome
 from zato.common.audit_log.file_transfer import record_schedule_event
+from zato.common.util.file_transfer_scheduler import get_schedule_service_name
 from zato.common.util.logging_ import file_transfer_logger_name
 from zato.server.service.internal.outgoing.file_transfer.run import error_summary
 
@@ -158,10 +159,11 @@ def record_acked(
 
     acked['ack_ms'] = ack_ms
     attrs_extra = {'current_run': run.data['current_run']}
+    service_name = get_schedule_service_name(schedule)
 
     _ = record_schedule_event(audit_log, conn_name, AuditEvent.File_Acked, full_path,
         cid=file_cid, correl_id=run.run_cid, schedule=schedule['name'], outcome=AuditOutcome.OK,
-        file_name=file_name, service=schedule['service'], duration_ms=ack_ms, extra=acked, attrs_extra=attrs_extra)
+        file_name=file_name, service=service_name, duration_ms=ack_ms, extra=acked, attrs_extra=attrs_extra)
 
 # ################################################################################################################################
 

@@ -15,13 +15,14 @@ from json import dumps, loads
 from logging import getLogger
 from time import monotonic
 from traceback import format_exc
+from typing import NamedTuple
 
 # gevent
 from gevent import sleep, spawn
 from gevent.queue import Queue
 
 # Zato
-from zato.common.api import DATA_FORMAT, KAFKA, PubSub
+from zato.common.api import DATA_FORMAT, KAFKA, PubSub, Workflow_Handler
 from zato.common.pubsub.outgoing import decode_payload, Key_Data, Key_Headers, Key_Is_Base64, Key_Service
 from zato.common.typing_ import cast_
 from zato.common.util.api import new_cid_server
@@ -64,13 +65,30 @@ _error_log_interval = 60.0
 # ################################################################################################################################
 # ################################################################################################################################
 
-def build_channel_request(service:'str', payload:'bytes', headers:'strdict') -> 'stranydict':
+class Route(NamedTuple):
+    """ The handler that a message of a channel goes to, exactly one of a service and a workflow,
+    or neither for a message that no rule and no handler of the channel takes.
+    """
+    service: str
+    workflow: str
+
+    def has_handler(self) -> 'bool':
+        """ Returns whether the route names a service or a workflow.
+        """
+        out = bool(self.service) or bool(self.workflow)
+        return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def build_channel_request(route:'Route', payload:'bytes', headers:'strdict') -> 'stranydict':
     """ The request part of a channel message's envelope.
     """
     data, is_base64 = decode_payload(payload)
 
     out = {
-        Key_Service: service,
+        Key_Service: route.service,
+        Workflow_Handler.Key_Workflow: route.workflow,
         Key_Data: data,
         Key_Is_Base64: is_base64,
         Key_Headers: headers,
@@ -101,8 +119,15 @@ def parse_routing(value:'str') -> 'anylist':
 
 # ################################################################################################################################
 
-def route_message(rules:'anylist', default_service:'str', topic:'str', headers:'strdict') -> 'str':
-    """ The service a message goes to - the first rule it matches picks it, otherwise the channel's own service.
+def route_message(
+    rules:'anylist',
+    default_service:'str',
+    default_workflow:'str',
+    topic:'str',
+    headers:'strdict',
+    ) -> 'Route':
+    """ The service or the workflow a message goes to - the first rule it matches picks it,
+    otherwise the channel's own handler.
     """
     for rule in rules:
 
@@ -120,10 +145,10 @@ def route_message(rules:'anylist', default_service:'str', topic:'str', headers:'
             if header_value and headers[header_name] != header_value:
                 continue
 
-        out = rule[_routing.Key_Service]
+        out = Route(rule[_routing.Key_Service], rule[_routing.Key_Workflow])
         return out
 
-    out = default_service
+    out = Route(default_service, default_workflow)
     return out
 
 # ################################################################################################################################

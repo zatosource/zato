@@ -450,8 +450,9 @@ class KAFKA:
         Key_Header_Name = 'header_name'
         Key_Header_Value = 'header_value'
         Key_Service = 'service'
+        Key_Workflow = 'workflow'
 
-        KeyList = (Key_Topic, Key_Header_Name, Key_Header_Value, Key_Service)
+        KeyList = (Key_Topic, Key_Header_Name, Key_Header_Value, Key_Service, Key_Workflow)
 
     class Header:
         """ The headers a service receives next to a message's own, and the ones a send can include.
@@ -2311,6 +2312,42 @@ Wrapper_Name_Prefix_List = {
 class Wrapper_Type:
     Keysight_Hawkeye = 'KeysightHawkeye'
     Keysight_Vision  = 'KeysightVision'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class Workflow_Handler:
+
+    # The keys that name the handler of a channel, a job or a schedule, exactly one of which is given
+    Key_Service  = 'service'
+    Key_Workflow = 'workflow'
+
+    # The types of a handler, as the Dashboard sends them
+    Type_Service  = 'service'
+    Type_Workflow = 'workflow'
+
+    # The key under which a workflow receives an input that is not a dictionary
+    Input_Data_Key = 'data'
+
+    # The internal services of the workflow engine, deployed only when the engine is linked to the server
+    Service_Start    = 'zato.workflows.handler.start'
+    Service_Check    = 'zato.workflows.handler.check'
+    Service_Get_List = 'zato.workflows.get-list'
+
+    # The admin service that returns the objects that refer to a workflow
+    Service_Get_References = 'zato.workflow.get-references'
+
+    # The HTTP header with the idempotency key of a request to a channel handled by a workflow
+    Header_Idempotency_Key = 'Idempotency-Key'
+
+    # The WSGI form of the header
+    WSGI_Idempotency_Key = 'HTTP_IDEMPOTENCY_KEY'
+
+    # The key of the request context under which a channel gives the idempotency key to the workflow it starts
+    Request_Ctx_Key = 'zato.workflow.idempotency_key'
+
+    # The separator of the parts of an idempotency key
+    Key_Separator = ':'
 
 # ################################################################################################################################
 # ################################################################################################################################

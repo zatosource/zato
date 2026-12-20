@@ -17,11 +17,10 @@ from zato.common.broker_message import CHANNEL, OUTGOING
 from zato.common.odb.model import HTTPSOAP
 from zato.common.util.api import utcnow
 from zato.common.util.channel import validate_channel_url_path
-from zato.common.util.gateway import mcp_service_name
 from zato.common.util.sql import get_security_by_id, set_instance_opaque_attrs
 from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal.http_soap.alert_settings import alert_input, prepare_alert_settings
-from zato.server.service.internal.http_soap.common import _CreateEdit, _invocation_input, \
+from zato.server.service.internal.http_soap.common import _CreateEdit, _invocation_input, ChannelHandler, \
     _is_declarative, _normalize_retry_config, _retry_input, _validate_invocation_config
 from zato.server.service.internal.http_soap.delivery_settings import delivery_input, prepare_delivery_settings
 from zato.server.service.internal.http_soap.destination_settings import destination_input, prepare_destination_settings
@@ -42,7 +41,7 @@ class Create(_CreateEdit):
     name = 'zato.http-soap.create'
 
     input = 'name', 'url_path', 'connection', \
-        '-service', Int('-service_id'), AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
+        '-service', Int('-service_id'), '-workflow', AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
         '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', '-params_pri', \
         '-timeout', '-content_type', \
         Boolean('-match_slash'), '-http_accept', \
@@ -148,11 +147,9 @@ class Create(_CreateEdit):
 
             # A gateway's channel serves its URL path with every method, so it collides with any other channel of that path
             if input.connection == CONNECTION.CHANNEL:
-                service = self._get_service_from_input(session, input)
-                claims_whole_path = service.name == mcp_service_name
+                handler = self._get_channel_handler(session, input)
             else:
-                service = None
-                claims_whole_path = False
+                handler = ChannelHandler(None, None, False)
 
             # Will raise exception if the security type doesn't match connection
             # type and transport
@@ -162,7 +159,7 @@ class Create(_CreateEdit):
             if input.connection == CONNECTION.CHANNEL:
                 validate_channel_url_path(input.url_path)
                 self.ensure_channel_is_unique(session,
-                    input.url_path, input.http_accept, input.method, None, claims_whole_path)
+                    input.url_path, input.http_accept, input.method, None, handler.claims_whole_path)
                 self.ensure_channel_does_not_conflict(session, input, None)
 
             try:
@@ -186,7 +183,8 @@ class Create(_CreateEdit):
                 item.soap_action = input.soap_action.strip()
                 item.soap_version = input.soap_version or None
                 item.data_format = input.data_format
-                item.service = service
+                item.service = handler.service
+                item.workflow_name = handler.workflow_name
                 item.ping_method = input.ping_method
                 item.pool_size = input.get('pool_size') or MISC.DEFAULT_HTTP_POOL_SIZE
                 item.merge_url_params_req = input.merge_url_params_req
@@ -217,10 +215,7 @@ class Create(_CreateEdit):
                 session.commit()
 
                 if input.connection == CONNECTION.CHANNEL:
-                    if service:
-                        input.impl_name = service.impl_name
-                        input.service_id = service.id
-                        input.service_name = service.name
+                    self._set_channel_handler_info(input, handler)
 
                 input.id = item.id
                 input.update(sec_info)

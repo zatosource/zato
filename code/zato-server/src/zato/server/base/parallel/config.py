@@ -11,7 +11,7 @@ from contextlib import closing
 from logging import getLogger
 
 # Zato
-from zato.common.api import HTTP_SOAP
+from zato.common.api import HTTP_SOAP, Workflow_Handler
 from zato.common.ext.bunch import Bunch
 from zato.common.const import SECRETS
 from zato.common.db_env.connection import Dialect_Name, get_port_from_values
@@ -248,9 +248,13 @@ class ConfigLoader:
 
             channel['name'] = resolve_name(channel['name'])
 
-            # A channel without a service of its own comes back with the outer-joined column
+            # A channel handled by a workflow is served by the service that starts the workflow ..
+            if channel['workflow_name']:
+                channel['service_name'] = Workflow_Handler.Service_Start
+
+            # .. and a channel without a service of its own comes back with the outer-joined column
             # set to NULL - the runtime spells that as an empty string.
-            if channel['service_name'] is None:
+            elif channel['service_name'] is None:
                 channel['service_name'] = ''
 
             # The Accept value a channel names is an opaque attribute, so a channel saved without one

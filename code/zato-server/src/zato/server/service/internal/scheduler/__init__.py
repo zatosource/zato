@@ -37,6 +37,7 @@ from zato.common.util.sql import elems_with_opaque, parse_instance_opaque_attr, 
 from zato.common.util.time_ import parse_utc
 from zato.server.service import Int, Bool, List
 from zato.server.service.internal import AdminService
+from zato.server.service.internal.workflow_handler import ensure_handler
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -86,6 +87,18 @@ default_page = 1
 default_page_size = 50
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+def _job_service_name(job:'any_') -> 'any_':
+    """ Returns the name of the service of a job, or None for a job handled by a workflow.
+    """
+    if job.service:
+        out = job.service.name
+    else:
+        out = None
+
+    return out
+
 # ################################################################################################################################
 
 def _item_by_id(items:'anylist', id_:'int') -> 'anydict | None':
@@ -268,12 +281,13 @@ class _SchedulerAdmin(AdminService):
         return out
 
     def _enrich_job(self, item:'anydict') -> 'anydict':
-        """ Adds resolved service_name and service_id to a job dict.
+        """ Adds resolved service_name and service_id to a job dict, both of which are None for a job
+        handled by a workflow.
         """
         out = dict(item)
         service_name = item['service']
         out['service_name'] = service_name
-        if self._service_by_name(service_name):
+        if service_name and self._service_by_name(service_name):
             out['service_id'] = self.server.service_store.get_service_id_by_name(service_name)
         else:
             out['service_id'] = None
@@ -295,6 +309,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     job_type = input.job_type
     name = input.name
     service_name = input.service
+    workflow_name = input.workflow
     logger = self.logger
     cid = self.cid
 
@@ -331,10 +346,15 @@ def _create_edit(self:'any_', action:'str') -> 'None':
             return
         raise ZatoException(cid, f'Job `{name}` already exists')
 
-    if not self._service_by_name(service_name):
-        msg = f'Service `{service_name}` does not exist'
-        logger.info(msg)
-        raise ServiceMissingException(cid, msg)
+    # A job is handled by exactly one of a service and a workflow ..
+    ensure_handler(self, service_name, workflow_name, f'Job `{name}`')
+
+    # .. and a service that handles a job must exist.
+    if service_name:
+        if not self._service_by_name(service_name):
+            msg = f'Service `{service_name}` does not exist'
+            logger.info(msg)
+            raise ServiceMissingException(cid, msg)
 
     # An edit only ever changes what it names - everything the caller left out is read back
     # from the job before anything else looks at the input.
@@ -367,6 +387,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
         'job_type': job_type,
         'start_date': start_iso,
         'service': service_name,
+        'workflow': workflow_name,
         'extra': extra if extra else None,
     })
 
@@ -405,9 +426,13 @@ def _create_edit(self:'any_', action:'str') -> 'None':
 
     try:
         with closing(self.odb.session()) as session:
-            service_row = session.query(ServiceModel).filter_by(name=service_name).first()
-            if not service_row:
-                raise ZatoException(cid, f'Service `{service_name}` not found in ODB')
+            # A job handled by a workflow has no service row
+            if service_name:
+                service_row = session.query(ServiceModel).filter_by(name=service_name).first()
+                if not service_row:
+                    raise ZatoException(cid, f'Service `{service_name}` not found in ODB')
+            else:
+                service_row = None
 
             if action == 'edit':
                 job_row:'any_' = session.query(Job).filter_by(id=input.id).first()
@@ -419,6 +444,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                 job_row.job_type = job_type
                 job_row.start_date = start_date
                 job_row.service = service_row
+                job_row.workflow_name = workflow_name
                 job_row.extra = extra if extra else None
             else:
                 previous_name = name
@@ -428,6 +454,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                 job_row.job_type = job_type
                 job_row.start_date = start_date
                 job_row.service = service_row
+                job_row.workflow_name = workflow_name
                 job_row.extra = extra if extra else None
                 session.add(job_row)
                 session.flush()
@@ -558,7 +585,7 @@ def _create_edit(self:'any_', action:'str') -> 'None':
 class _CreateEdit(_SchedulerAdmin):
     """ A base class for both creating and editing scheduler jobs.
     """
-    input = 'name', '-is_active', 'job_type', 'service', 'start_date', \
+    input = 'name', '-is_active', 'job_type', '-service', '-workflow', 'start_date', \
         Int('-id'), '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', \
         '-cron_definition', '-should_ignore_existing', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
@@ -575,7 +602,7 @@ class _CreateEdit(_SchedulerAdmin):
 class _Get(_SchedulerAdmin):
     """ Base class for services that return scheduler job data.
     """
-    output = 'id', 'name', 'is_active', 'job_type', 'start_date', 'service_id', 'service_name', \
+    output = 'id', 'name', 'is_active', 'job_type', 'start_date', '-service_id', '-service_name', '-workflow_name', \
         '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', '-cron_definition', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
         '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
@@ -653,8 +680,8 @@ class GetByID(_Get):
             job = session.query(Job).filter_by(id=job_id).first()
             if job:
                 item = {'id': job.id, 'name': job.name, 'is_active': job.is_active, 'job_type': job.job_type,
-                        'start_date': job.start_date.isoformat(), 'service': job.service.name,
-                        'extra': job.extra}
+                        'start_date': job.start_date.isoformat(), 'service': _job_service_name(job),
+                        'workflow_name': job.workflow_name, 'extra': job.extra}
                 item.update(parse_instance_opaque_attr(job))
                 ib = session.query(IntervalBasedJob).filter_by(job_id=job.id).first()
                 if ib:
@@ -714,8 +741,8 @@ class GetByName(_Get):
             job = session.query(Job).filter_by(name=self.request.input.name).first()
             if job:
                 item = {'id': job.id, 'name': job.name, 'is_active': job.is_active, 'job_type': job.job_type,
-                        'start_date': job.start_date.isoformat(), 'service': job.service.name,
-                        'extra': job.extra}
+                        'start_date': job.start_date.isoformat(), 'service': _job_service_name(job),
+                        'workflow_name': job.workflow_name, 'extra': job.extra}
                 item.update(parse_instance_opaque_attr(job))
                 ib = session.query(IntervalBasedJob).filter_by(job_id=job.id).first()
                 if ib:

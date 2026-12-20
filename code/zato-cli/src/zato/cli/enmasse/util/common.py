@@ -13,6 +13,7 @@ import uuid
 
 # Zato
 from zato.common.api import EnvVariable, HTTP_SOAP
+from zato.common.odb.model import Service
 from zato.common.util.api import asbool
 from zato.common.util.sql import get_security_by_id
 
@@ -23,7 +24,7 @@ if 0:
     from sqlalchemy.orm.session import Session as SASession
     from zato.cli.enmasse.importer import EnmasseYAMLImporter
     from zato.common.odb.model import HTTPSOAP
-    from zato.common.typing_ import any_, anydict, anylist, strdict, strlist
+    from zato.common.typing_ import any_, anydict, anylist, strdict, strlist, strnone
 
     # Add dummy assignments to satisfy type checkers
     SASession = SASession
@@ -289,6 +290,22 @@ def assign_security(item:'HTTPSOAP', item_def:'anydict', importer:'EnmasseYAMLIm
         sec_def = importer.sec_defs[security_name]
         security_id = sec_def['id']
         item.security = get_security_by_id(session, security_id)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+def get_handler_service(session:'SASession', service_name:'strnone') -> 'Service | None':
+    """ Returns the service that handles an object, or None for an object that a workflow handles.
+    """
+    if service_name is None:
+        return None
+
+    out = session.query(Service).filter_by(name=service_name).first()
+
+    if not out:
+        raise Exception(f'Service not found: {service_name}')
+
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

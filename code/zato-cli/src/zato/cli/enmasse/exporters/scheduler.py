@@ -15,6 +15,7 @@ from zato.cli.enmasse.util.common import text_to_lines
 from zato.common.api import SchedulerLink
 from zato.common.odb.model import to_json
 from zato.common.odb.query import job_list
+from zato.common.util.workflow_handler import get_handler_entry
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -69,11 +70,11 @@ class SchedulerExporter:
 
             item = {
                 'name': row['name'],
-                'service': row['service_name'],
-                'job_type': row['job_type'],
-                'start_date': start_date,
-                'is_active': row['is_active'],
             }
+            item.update(get_handler_entry(row['service_name'], row['workflow_name']))
+            item['job_type'] = row['job_type']
+            item['start_date'] = start_date
+            item['is_active'] = row['is_active']
 
             for attr in ['weeks', 'days', 'hours', 'minutes', 'seconds']:
                 if value := row.get(attr):

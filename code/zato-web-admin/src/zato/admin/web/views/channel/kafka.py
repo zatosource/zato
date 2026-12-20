@@ -16,9 +16,9 @@ from django.http import HttpResponse
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
-from zato.admin.web.handler import get_handler_service
+from zato.admin.web.handler import get_handler
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
-from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE
+from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.ext.bunch import Bunch
 
 # ################################################################################################################################
@@ -58,7 +58,7 @@ class Index(_Index):
     paginate = True
 
     input_required = 'type_',
-    output_required = 'id', 'name', 'is_active', 'address', 'group_id', 'service'
+    output_required = 'id', 'name', 'is_active', 'address', 'group_id', 'service', 'workflow'
     output_optional = ('topic', 'security_name', 'auth_type') + _ssl_field_names + _security_field_names + \
         _consumer.FieldList + _retry_field_names + _delivery_field_names
     output_repeated = True
@@ -143,8 +143,10 @@ class _CreateEdit(CreateEdit):
 
     def pre_process_input_dict(self, input_dict:'anydict') -> 'None':
 
-        # The channel invokes its handler
-        input_dict['service'] = get_handler_service(self.req.POST, self.form_prefix)
+        # The channel invokes its handler, which is either a service or a workflow, and the other key is kept empty
+        input_dict[Workflow_Handler.Key_Service] = ''
+        input_dict[Workflow_Handler.Key_Workflow] = ''
+        input_dict.update(get_handler(self.req.POST, self.form_prefix))
 
         # The Consumer and Routing tabs' fields
         input_dict.update(kafka_consumer_tab.get_consumer_fields(self.req.POST, self.form_prefix))

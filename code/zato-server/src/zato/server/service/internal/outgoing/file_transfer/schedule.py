@@ -12,7 +12,7 @@ from datetime import datetime
 from posixpath import normpath
 
 # Zato
-from zato.common.api import FileTransfer, SCHEDULER, SchedulerLink
+from zato.common.api import FileTransfer, SCHEDULER, SchedulerLink, Workflow_Handler
 from zato.common.exception import BadRequest
 from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By, Default_Expected_Days, \
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff, Encoding_List
@@ -24,6 +24,7 @@ from zato.common.util.interval import interval_from_unit
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.server.service import Boolean, Int
 from zato.server.service.internal import AdminService
+from zato.server.service.internal.workflow_handler import ensure_handler
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -41,7 +42,7 @@ _scheduler = FileTransfer.Scheduler
 # The switch is optional because an edit that says nothing about it keeps whatever the schedule
 # and its job already agree on, which is how a job switched off by hand stays off.
 _schedule_input = ('name', Boolean('-is_active'), 'directory', '-pattern', 'ready_how', Int('-stability_delay'),
-    '-marker_suffix', Boolean('-should_claim'), '-encoding', 'service', 'on_success', '-move_directory', Int('run_every'),
+    '-marker_suffix', Boolean('-should_claim'), '-encoding', '-service', '-workflow', 'on_success', '-move_directory', Int('run_every'),
     'run_unit', 'start_date', Int('-arrival_window'), Int('-max_attempts'), Int('-retry_backoff'),
     '-quarantine_directory', Int('-expected_files'), '-expected_by', '-expected_days')
 
@@ -117,8 +118,16 @@ def _validate_schedule(service:'Service', input:'any_') -> 'None':
     if input.on_success not in _scheduler.OnSuccessList:
         raise BadRequest(service.cid, f'On-success `{input.on_success}` is not one of `{_scheduler.OnSuccessList}`')
 
-    if input.service not in service.server.service_store.name_to_impl_name:
-        raise BadRequest(service.cid, f'Service `{input.service}` does not exist')
+    # A schedule is handled by exactly one of a service and a deployed workflow ..
+    try:
+        ensure_handler(service, input.service, input.workflow, f'Schedule `{input.name}`')
+    except Exception as e:
+        raise BadRequest(service.cid, str(e))
+
+    # .. and a service that handles a schedule must exist.
+    if input.service:
+        if input.service not in service.server.service_store.name_to_impl_name:
+            raise BadRequest(service.cid, f'Service `{input.service}` does not exist')
 
     if input.encoding not in _not_given:
         if input.encoding not in Encoding_List:
@@ -243,7 +252,6 @@ def _build_schedule_dict(input:'any_', schedule_id:'str', job_id:'int', is_activ
         'marker_suffix': marker_suffix,
         'should_claim': should_claim,
         'encoding': encoding,
-        'service': input.service,
         'on_success': input.on_success,
         'move_directory': input.move_directory,
         'run_every': input.run_every,
@@ -258,6 +266,12 @@ def _build_schedule_dict(input:'any_', schedule_id:'str', job_id:'int', is_activ
         'expected_days': input.expected_days or Default_Expected_Days,
         'job_id': job_id,
     }
+
+    # A schedule has the key of its workflow or the key of its service, never both
+    if input.workflow:
+        out[Workflow_Handler.Key_Workflow] = input.workflow
+    else:
+        out[Workflow_Handler.Key_Service] = input.service
 
     return out
 

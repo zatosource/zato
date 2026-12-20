@@ -12,17 +12,19 @@ from django import forms
 # Zato
 from zato.admin.web.forms import INITIAL_CHOICES
 from zato.admin.web.views.workflows import get_workflow_list
+from zato.common.util.workflow_handler import get_handler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, anydictnone, anylist, strstrdict
+    from zato.common.typing_ import any_, anydictnone, anylist, stranydict, strintdict
 
     any_ = any_
     anydictnone = anydictnone
     anylist = anylist
-    strstrdict = strstrdict
+    stranydict = stranydict
+    strintdict = strintdict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -51,6 +53,9 @@ _select_attrs = {
 _type_attribute   = 'data-type'
 _detail_attribute = 'data-detail'
 
+# What the version of a workflow is shown with before it
+_version_prefix = 'v'
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -60,7 +65,7 @@ class HandlerSelect(forms.Select):
     """
     def __init__(self) -> 'None':
         super().__init__(_select_attrs)
-        self.workflow_versions:'strstrdict' = {}
+        self.workflow_versions:'strintdict' = {}
 
 # ################################################################################################################################
 
@@ -80,11 +85,10 @@ class HandlerSelect(forms.Select):
             for option in options:
                 option['attrs'][_type_attribute] = handler_type
 
-                # .. and a workflow has its version too, unless it is a draft without one.
+                # .. and a workflow has the number of its latest version too.
                 if handler_type == Handler_Type.Workflow:
                     version = self.workflow_versions[option['value']]
-                    if version:
-                        option['attrs'][_detail_attribute] = version
+                    option['attrs'][_detail_attribute] = f'{_version_prefix}{version}'
 
         return out
 
@@ -124,7 +128,7 @@ def add_handlers(form:'any_', req:'any_', should_include_scheduler:'bool'=False)
         out.append([service.name, service.name])
 
     # .. the workflows, each with its version ..
-    workflow_list = get_workflow_list()
+    workflow_list = get_workflow_list(req)
     workflow_choices = []
     workflow_versions = {}
 
@@ -145,19 +149,14 @@ def add_handlers(form:'any_', req:'any_', should_include_scheduler:'bool'=False)
 
 # ################################################################################################################################
 
-def get_handler_service(params:'any_', prefix:'str') -> 'str':
-    """ The name of the service that the handler posted in a form is.
+def get_handler(params:'any_', prefix:'str') -> 'stranydict':
+    """ The handler posted in a form as the key of a request to an admin service with its name,
+    either {'service': name} or {'workflow': name}.
     """
+    handler = params[prefix + 'handler']
     handler_type = params[prefix + 'handler_type']
 
-    # A service is given by its name ..
-    if handler_type == Handler_Type.Service:
-        out = params[prefix + 'handler']
-
-    # .. and no other type of a handler is supported.
-    else:
-        raise Exception(f'Handler type `{handler_type}` is not supported')
-
+    out = get_handler_keys(handler, handler_type)
     return out
 
 # ################################################################################################################################

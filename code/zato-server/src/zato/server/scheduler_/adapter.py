@@ -32,6 +32,7 @@ class SchedulerODBAdapter:
                     'is_active': job.is_active,
                     'job_type': job.job_type,
                     'service': job.service.name if job.service else '',
+                    'workflow': job.workflow_name,
                     'start_date': job.start_date.isoformat() if job.start_date else '',
                     'extra': job.extra or '',
                 }

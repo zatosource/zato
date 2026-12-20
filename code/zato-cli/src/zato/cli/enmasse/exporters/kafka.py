@@ -58,6 +58,7 @@ Channel_Field_Defaults:'anydict' = dict(_common_field_defaults)
 Channel_Field_Defaults.update({
     'group_id': '',
     'service': '',
+    'workflow': '',
     'is_audit_log_active': True,
     'is_audit_export_payload_active': False,
 })

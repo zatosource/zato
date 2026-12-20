@@ -58,7 +58,7 @@ class GetList(_BaseGet):
     input = '-include_wrapper', '-connection', '-transport', '-data_format', '-needs_security_group_names', \
         *query_parameters
     output = 'id', 'name', 'is_active', 'is_internal', 'url_path', \
-        '-service_id', '-service_name', '-security_id', '-security_name', '-sec_type', \
+        '-service_id', '-service_name', '-workflow_name', '-security_id', '-security_name', '-sec_type', \
         '-method', '-soap_action', '-soap_version', '-data_format', '-host', '-ping_method', '-pool_size', \
         '-merge_url_params_req', '-url_params_pri', '-params_pri', '-timeout', \
         '-content_type', \

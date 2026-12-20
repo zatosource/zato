@@ -21,7 +21,7 @@ from django.urls import reverse
 from zato.admin.middleware import HeadersEnrichedException
 from zato.admin.web import from_user_to_utc, from_utc_to_user
 from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
-from zato.admin.web.handler import get_handler_service
+from zato.admin.web.handler import get_handler
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
 from zato.admin.web.views.scheduler import default_last_duration_ms, default_last_run_utc, get_last_run_by_id
 from zato.common.api import FileTransfer, GENERIC
@@ -511,7 +511,6 @@ def _schedule_request_from_post(req:'any_') -> 'stranydict':
         'marker_suffix': req.POST['marker_suffix'],
         'should_claim': bool(req.POST.get('should_claim')),
         'encoding': req.POST['encoding'],
-        'service': get_handler_service(req.POST, ''),
         'on_success': req.POST['on_success'],
         'move_directory': req.POST['move_directory'],
         'run_every': req.POST['run_every'],
@@ -525,6 +524,9 @@ def _schedule_request_from_post(req:'any_') -> 'stranydict':
         'expected_by': req.POST['expected_by'],
         'expected_days': req.POST['expected_days'],
     }
+
+    # The schedule is handled either by a service or by a workflow
+    out.update(get_handler(req.POST, ''))
 
     return out
 

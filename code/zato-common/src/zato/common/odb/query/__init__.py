@@ -194,6 +194,7 @@ def _job(session):
         Job.start_date,
         Job.extra,
         Job.opaque1,
+        Job.workflow_name,
         Service.name.label('service_name'),
         Service.impl_name.label('service_impl_name'),
         Service.id.label('service_id'),
@@ -205,7 +206,7 @@ def _job(session):
         IntervalBasedJob.repeats,
         ).\
         outerjoin(IntervalBasedJob, Job.id==IntervalBasedJob.job_id).\
-        filter(Job.service_id==Service.id)
+        outerjoin(Service, Job.service_id==Service.id)
 
 @query_wrapper
 def job_list(session, service_name=None, needs_columns=False):
@@ -516,6 +517,7 @@ def _http_soap(session):
         HTTPSOAP.timeout,
         HTTPSOAP.opaque1,
         SecurityBase.sec_type,
+        HTTPSOAP.workflow_name,
         Service.name.label('service_name'),
         Service.id.label('service_id'),
         Service.impl_name.label('service_impl_name'),

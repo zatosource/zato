@@ -10,8 +10,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from json import dumps
 
 # Zato
-from zato.common.api import GENERIC, HTTP_SOAP, KAFKA, SEC_DEF_TYPE, Sec_Def_Type_Name
+from zato.common.api import GENERIC, HTTP_SOAP, KAFKA, SEC_DEF_TYPE, Sec_Def_Type_Name, Workflow_Handler
 from zato.common.util.delivery_config import Delivery_Field_Defaults
+from zato.common.util.workflow_handler import validate_handler_keys
 from zato.cli.enmasse.importers.generic import GenericConnectionImporter
 from zato.cli.enmasse.util.delivery import prepare_delivery_fields
 from zato.cli.enmasse.util.invocation import Retry_Field_Defaults
@@ -56,7 +57,8 @@ Channel_Extra_Field_Defaults = dict(_common_extra_field_defaults)
 Channel_Extra_Field_Defaults.update({
     'topic': '',
     'group_id': '',
-    'service': '',
+    Workflow_Handler.Key_Service: '',
+    Workflow_Handler.Key_Workflow: '',
 })
 Channel_Extra_Field_Defaults.update(_consumer.Defaults)
 Channel_Extra_Field_Defaults.update(Retry_Field_Defaults)
@@ -123,8 +125,7 @@ def routing_to_text(value:'any_', conn_name:'str') -> 'str':
             if key not in _routing.KeyList:
                 raise Exception(f'Routing rule #{idx} of Kafka channel `{conn_name}` has an unknown key `{key}`')
 
-        if not rule.get(_routing.Key_Service):
-            raise Exception(f'Routing rule #{idx} of Kafka channel `{conn_name}` needs a service')
+        validate_handler_keys(rule, f'Routing rule #{idx} of Kafka channel `{conn_name}`')
 
         stored = {}
 
@@ -295,16 +296,15 @@ class ChannelKafkaImporter(_KafkaImporter):
 # ################################################################################################################################
 
     def validate_definition(self, connection_def:'anydict') -> 'None':
-        """ A channel needs at least one topic and a service, and what it includes of the consumer's settings
-        and the delivery fields has to be what each field takes.
+        """ A channel needs at least one topic and exactly one of a service and a workflow, and what it includes
+        of the consumer's settings and the delivery fields has to be what each field takes.
         """
         name = connection_def['name']
 
         if not connection_def.get(_consumer.Field_Topics):
             raise Exception(f'{self.label} `{name}` needs at least one topic')
 
-        if not connection_def.get('service'):
-            raise Exception(f'{self.label} `{name}` needs a service')
+        validate_handler_keys(connection_def, f'{self.label} `{name}`')
 
         validate_choice(connection_def, _consumer.Field_Auto_Offset_Reset, KAFKA.AUTO_OFFSET_RESET(), self.label)
         validate_int_fields(connection_def, Channel_Int_Fields, self.label)

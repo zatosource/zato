@@ -164,10 +164,13 @@ input.dashboard-select-filter:focus {
     box-shadow: 0 0 0 2px #5794d01a;
 }
 
-/* The input of a form's select element takes the whole width of its field */
+/* The input of a form's select element takes the whole width of its field, and it shows
+   neither a caret nor the text cursor, since its filter is typed into the menu */
 
 .dashboard-native-select {
     width: 100%;
+    cursor: default;
+    caret-color: transparent;
 }
 
 /* The input and the chip of its picked option, the chip standing over the start of the input */
@@ -177,7 +180,7 @@ input.dashboard-select-filter:focus {
     position: relative;
 }
 
-.dashboard-native-select-host > .dashboard-security-chip {
+.dashboard-native-select-host > .dashboard-select-chip {
     position: absolute;
     top: 50%;
     left: 4px;
@@ -186,22 +189,37 @@ input.dashboard-select-filter:focus {
 }
 
 input[type="text"].dashboard-native-select-chipped {
-    padding-left: calc(var(--dashboard-security-chip-width) + 10px);
+    padding-left: calc(var(--dashboard-select-chip-width) + 10px);
+}
+
+/* The text shown dimmed after the picked option, e.g. the version of a workflow, placed
+   after the option's text by the script, in the font of the input */
+
+.dashboard-native-select-host > .dashboard-native-select-detail {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    color: rgba(26, 32, 44, 0.45);
+    pointer-events: none;
 }
 
 /* ------------------------------------------------------------ */
-/* Dashboard kit - the chip of a security definition's type      */
+/* Dashboard kit - the chip of a security type or handler type  */
 /* ------------------------------------------------------------ */
 
 :root {
-    --dashboard-security-chip-width: 84px;
+    --dashboard-select-chip-width: 84px;
+
+    /* The tone of the basic auth chip, which the chip of a handler and the active tab of a menu have too */
+    --dashboard-chip-blue: #0f6ea8;
 }
 
-.dashboard-security-chip {
+.dashboard-select-chip {
     display: inline-block;
     flex: none;
     box-sizing: border-box;
-    width: var(--dashboard-security-chip-width);
+    width: var(--dashboard-select-chip-width);
     padding: 1px 0;
     border-radius: 3px;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -211,36 +229,44 @@ input[type="text"].dashboard-native-select-chipped {
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
-    color: var(--dashboard-security-chip-tone);
-    background: color-mix(in srgb, var(--dashboard-security-chip-tone) 12%, transparent);
+    color: var(--dashboard-select-chip-tone);
+    background: color-mix(in srgb, var(--dashboard-select-chip-tone) 12%, transparent);
 }
 
-.dashboard-security-chip-apikey {
-    --dashboard-security-chip-tone: #1b813e;
+.dashboard-select-chip-apikey {
+    --dashboard-select-chip-tone: #1b813e;
 }
 
-.dashboard-security-chip-basic-auth {
-    --dashboard-security-chip-tone: #0f6ea8;
+.dashboard-select-chip-basic-auth {
+    --dashboard-select-chip-tone: var(--dashboard-chip-blue);
 }
 
-.dashboard-security-chip-bearer-token {
-    --dashboard-security-chip-tone: #6a3fb5;
+.dashboard-select-chip-bearer-token {
+    --dashboard-select-chip-tone: #6a3fb5;
 }
 
-.dashboard-security-chip-kerberos {
-    --dashboard-security-chip-tone: #4b5a8c;
+.dashboard-select-chip-kerberos {
+    --dashboard-select-chip-tone: #4b5a8c;
 }
 
-.dashboard-security-chip-mtls {
-    --dashboard-security-chip-tone: #0d7a73;
+.dashboard-select-chip-mtls {
+    --dashboard-select-chip-tone: #0d7a73;
 }
 
-.dashboard-security-chip-ntlm {
-    --dashboard-security-chip-tone: #b3366b;
+.dashboard-select-chip-ntlm {
+    --dashboard-select-chip-tone: #b3366b;
 }
 
-.dashboard-security-chip-wss {
-    --dashboard-security-chip-tone: #a1670f;
+.dashboard-select-chip-wss {
+    --dashboard-select-chip-tone: #a1670f;
+}
+
+.dashboard-select-chip-unprotected {
+    --dashboard-select-chip-tone: var(--zato-ui-error);
+}
+
+.dashboard-select-chip-handler {
+    --dashboard-select-chip-tone: var(--dashboard-chip-blue);
 }
 
 /* The select element remains in the form for the value it submits, and it stays

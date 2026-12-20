@@ -12,10 +12,13 @@ from datetime import datetime, timedelta, timezone
 
 # Zato
 from zato.cli.enmasse.util import preprocess_item
-from zato.common.odb.model import Job, IntervalBasedJob, Service, to_json
+from zato.cli.enmasse.util.common import get_handler_service
+from zato.common.api import Workflow_Handler
+from zato.common.odb.model import Job, IntervalBasedJob, to_json
 from zato.common.odb.query import job_list
 from zato.common.util.api import parse_datetime
 from zato.common.util.sql import set_instance_opaque_attrs
+from zato.common.util.workflow_handler import get_handler_names
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,6 +37,9 @@ logger = logging.getLogger(__name__)
 # ################################################################################################################################
 
 _interval_based_job_attrs = {'weeks', 'days', 'hours', 'minutes', 'seconds', 'repeats'}
+
+# The keys of the service or the workflow that handles a job, set as the relationship and the column of the job
+_handler_keys = (Workflow_Handler.Key_Service, Workflow_Handler.Key_Workflow)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -128,6 +134,9 @@ class SchedulerImporter:
             yaml_def = preprocess_item(yaml_def)
             name = yaml_def['name']
 
+            # A job is handled by exactly one of a service and a workflow
+            _ = get_handler_names(yaml_def, f'Scheduler job `{name}`')
+
             # Update existing definition
             if name in db_defs:
                 update_def = yaml_def.copy()
@@ -146,9 +155,9 @@ class SchedulerImporter:
 
     def create_job_definition(self, job_def:'anydict', session:'SASession') -> 'any_':
 
-        # Get the service instance
-        service_name = job_def['service']
-        service = session.query(Service).filter(Service.name==service_name).one() # type: ignore
+        # Get the service instance, there is none for a job that a workflow handles
+        service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{job_def["name"]}`')
+        service = get_handler_service(session, service_name)
 
         # Parse the start_date from string to datetime object, defaulting to now
         start_date_value = job_def.get('start_date')
@@ -173,6 +182,7 @@ class SchedulerImporter:
 
         # Create a new job instance
         job = Job(job_id, job_name, job_is_active, job_type, start_date, job_extra, service=service)
+        job.workflow_name = workflow_name
 
         # Add to session and flush to get ID
         session.add(job)
@@ -191,7 +201,7 @@ class SchedulerImporter:
         session.flush()
 
         # Set any opaque attributes from the configuration
-        set_instance_opaque_attrs(job, job_def)
+        set_instance_opaque_attrs(job, job_def, skip=_handler_keys)
 
         return job
 
@@ -206,6 +216,11 @@ class SchedulerImporter:
 
         # Get the job instance
         job = session.query(Job).filter_by(id=job_id).one()
+
+        # The service or the workflow that handles the job, exactly one of them
+        service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{def_name}`')
+        job.service = get_handler_service(session, service_name)
+        job.workflow_name = workflow_name
 
         # Update all attributes provided in YAML
         for key, value in job_def.items():
@@ -225,13 +240,9 @@ class SchedulerImporter:
 
                 setattr(job, key, next_start_date)
 
-            # Handle service specially - it's a relationship, not a string
-            elif key == 'service':
-                service_name = value
-                service = session.query(Service).filter_by(name=service_name).first()
-                if not service:
-                    raise Exception(f'Service {service_name} not found')
-                job.service = service
+            # The service and the workflow are set above
+            elif key in _handler_keys:
+                continue
 
             # Handle extra - convert list to string if needed
             elif key == 'extra':
@@ -244,7 +255,7 @@ class SchedulerImporter:
                 setattr(job, key, value)
 
         # Set any opaque attributes
-        set_instance_opaque_attrs(job, job_def)
+        set_instance_opaque_attrs(job, job_def, skip=_handler_keys)
 
         # Get the associated IntervalBasedJob
         interval_job = session.query(IntervalBasedJob).filter_by(job_id=job.id).one()

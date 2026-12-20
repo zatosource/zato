@@ -14,11 +14,13 @@ from json import loads
 from zato.cli.enmasse.util import Channel_Delivery_Fields, channel_delivery_needs_update, prepare_channel_delivery_fields, \
     preprocess_item, security_needs_update, take_channel_delivery_attrs
 from zato.cli.enmasse.util.alerts import alerts_need_update, take_alert_attrs
+from zato.cli.enmasse.util.common import get_handler_service
 from zato.common.alerting.object_config import Alerts_Key, alert_type_channels
-from zato.common.api import CONNECTION, URL_TYPE
+from zato.common.api import CONNECTION, URL_TYPE, Workflow_Handler
 from zato.common.odb.model import HTTPSOAP, Service, to_json
 from zato.common.util.channel import ensure_channel_definitions_are_unique
 from zato.common.util.sql import get_security_by_id, set_instance_opaque_attrs
+from zato.common.util.workflow_handler import get_handler_names
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -34,7 +36,7 @@ if 0:
 logger = logging.getLogger(__name__)
 
 # Keys that never map to database columns directly - they are handled separately.
-_non_column_keys = ('id', 'service', 'security', 'groups', 'rate_limiting', 'response_cache', 'use_mtom', 'is_audit_log_active',
+_non_column_keys = ('id', 'service', Workflow_Handler.Key_Workflow, 'security', 'groups', 'rate_limiting', 'response_cache', 'use_mtom', 'is_audit_log_active',
     'is_audit_export_payload_active') + Channel_Delivery_Fields
 
 # What the alert settings name the object as in the errors they raise
@@ -60,10 +62,22 @@ class ChannelSOAPImporter:
         channels = to_json(query, return_as_dict=True)
         logger.info('Processing %d SOAP channels', len(channels))
 
+        # The name of each service, so that a channel moved to another handler can be told apart
+        service_names = {}
+        for service in session.query(Service):
+            service_names[service.id] = service.name
+
         for item in channels:
             item = item['fields']
             name = item['name']
             logger.info('Processing SOAP channel: %s (id=%s)', name, item['id'])
+
+            # A channel that a workflow handles has no service
+            service_id = item['service_id']
+            if service_id is None:
+                item['service_name'] = None
+            else:
+                item['service_name'] = service_names[service_id]
 
             # Unpack opaque attributes into top-level keys so comparisons see fields
             # like use_mtom, security groups or rate limiting definitions.
@@ -95,6 +109,7 @@ class ChannelSOAPImporter:
 
             if not db_def:
                 logger.info('SOAP channel %s not found in DB, will create new', name)
+                _ = get_handler_names(item, f'SOAP channel `{name}`')
                 to_create.append(item)
             else:
                 logger.info('SOAP channel %s exists in DB with id=%s', name, db_def['id'])
@@ -105,7 +120,8 @@ class ChannelSOAPImporter:
                 # separately and the service name is not a column in the database row (only service_id is).
                 for key, value in item.items():
 
-                    if key in ('security', 'security_name', 'groups', 'rate_limiting', 'response_cache', 'service', Alerts_Key):
+                    if key in ('security', 'security_name', 'groups', 'rate_limiting', 'response_cache', 'service',
+                        Workflow_Handler.Key_Workflow, Alerts_Key):
                         continue
 
                     # The delivery keys are compared on their own, with their defaults standing in for absent values
@@ -122,6 +138,13 @@ class ChannelSOAPImporter:
                         logger.info('Value mismatch for %s.%s: YAML=%s DB=%s', name, key, value, db_def[key])
                         needs_update = True
                         break
+
+                # Check the service or the workflow that handles the channel
+                service_name, workflow_name = get_handler_names(item, f'SOAP channel `{name}`')
+                if service_name != db_def['service_name'] or workflow_name != db_def['workflow_name']:
+                    logger.info('Handler changed for SOAP channel %s: yaml=%s/%s db=%s/%s', name,
+                        service_name, workflow_name, db_def['service_name'], db_def['workflow_name'])
+                    needs_update = True
 
                 # Check security definition
                 if security_needs_update(item, db_def, self.importer):
@@ -307,12 +330,13 @@ class ChannelSOAPImporter:
 
         alert_attrs = take_alert_attrs(channel_def, alert_type_channels, _connection_type, session)
 
-        service_name = channel_def['service']
-        service = session.query(Service).filter_by(name=service_name).one()
+        service_name, workflow_name = get_handler_names(channel_def, f'SOAP channel `{name}`')
+        service = get_handler_service(session, service_name)
 
         security_item = self._get_security_item(channel_def, session)
 
         channel = HTTPSOAP(service=service)
+        channel.workflow_name = workflow_name
         channel.name = name
         channel.connection = CONNECTION.CHANNEL
         channel.transport = URL_TYPE.SOAP
@@ -358,11 +382,9 @@ class ChannelSOAPImporter:
         if url_path := channel_def.get('url_path'):
             channel.url_path = url_path
 
-        if service_name := channel_def.get('service'):
-            service = session.query(Service).filter_by(name=service_name).first()
-            if not service:
-                raise Exception(f'Service not found: {service_name}')
-            channel.service = service
+        service_name, workflow_name = get_handler_names(channel_def, f'SOAP channel `{channel_def["name"]}`')
+        channel.service = get_handler_service(session, service_name)
+        channel.workflow_name = workflow_name
 
         # Process standard attributes
         for key, value in channel_def.items():

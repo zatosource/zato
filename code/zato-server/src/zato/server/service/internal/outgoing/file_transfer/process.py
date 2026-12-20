@@ -12,7 +12,7 @@ from time import monotonic
 from traceback import format_exc
 
 # Zato
-from zato.common.api import FileTransfer
+from zato.common.api import FileTransfer, Workflow_Handler
 from zato.common.audit_log.common import AuditEvent, AuditOutcome
 from zato.common.audit_log.file_transfer import record_schedule_event
 from zato.common.audit_log.file_transfer_run import build_ledger_record, days_ago, Decision_Failed, Decision_Picked_Up, \
@@ -23,7 +23,7 @@ from zato.common.exception import JobRunFailed
 from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
-from zato.common.util.file_transfer_scheduler import apply_schedule_defaults
+from zato.common.util.file_transfer_scheduler import apply_schedule_defaults, get_schedule_service_name
 from zato.server.service.internal.outgoing.file_transfer.ack import ack_one_file, elapsed_ms, move_out_of_the_way, \
     note_failed_ack, record_acked, resolve_subdirectory, retry_failed_acks
 from zato.server.service.internal.outgoing.file_transfer.candidates import get_candidates, get_file_name, \
@@ -197,6 +197,22 @@ def _quarantine_one_file(
 
 # ################################################################################################################################
 
+def _workflow_request(workflow_name:'str', item:'FileTransferItem') -> 'stranydict':
+    """ Returns the request that starts a workflow with one file, under the connection, the schedule, the path,
+    the modification time and the size of the file as the idempotency key, so that the same file found again
+    starts no second instance.
+    """
+    size = str(item.size)
+    key_parts = (item.conn_name, item.schedule_name, item.full_path, item.last_modified, size)
+    key = Workflow_Handler.Key_Separator.join(key_parts)
+
+    workflow_input = item.to_dict()
+
+    out = {'workflow_name': workflow_name, 'key': key, 'input': workflow_input}
+    return out
+
+# ################################################################################################################################
+
 def _process_one_file(
     service:'Service',
     conn:'any_',
@@ -219,8 +235,11 @@ def _process_one_file(
     conn_name     = context[_scheduler.Extra_Conn_Name]
     conn_type     = context[_scheduler.Extra_Conn_Type]
     schedule_name = schedule['name']
-    service_name  = schedule['service']
     max_attempts  = schedule['max_attempts']
+
+    # A schedule handled by a workflow delivers each file to the service that starts the workflow
+    workflow_name = schedule.get(Workflow_Handler.Key_Workflow)
+    service_name = get_schedule_service_name(schedule)
 
     # The run's cid is the correlation id of every event of the run ..
     run_cid = run.run_cid
@@ -317,7 +336,13 @@ def _process_one_file(
             run.set_phase(Phase_Delivering, file_name)
 
             service_start = monotonic()
-            _ = service.invoke(service_name, item, cid=file_cid)
+
+            if workflow_name:
+                request = _workflow_request(workflow_name, item)
+                _ = service.invoke(service_name, request, cid=file_cid)
+            else:
+                _ = service.invoke(service_name, item, cid=file_cid)
+
             service_ms = elapsed_ms(service_start)
 
             service.logger.info('Delivered `%s` to `%s`, %s bytes, checksum %s, read %s ms, service %s ms, cid %s',

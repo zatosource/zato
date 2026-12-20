@@ -10,11 +10,12 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from json import dumps, loads
 
 # Zato
-from zato.common.api import FileTransfer
+from zato.common.api import FileTransfer, Workflow_Handler
 from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By, Default_Expected_Days, \
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff
 from zato.common.odb.model import GenericConn
 from zato.common.util.api import new_cid
+from zato.common.util.workflow_handler import validate_handler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -224,6 +225,19 @@ def export_schedule_list(schedules:'dictlist') -> 'dictlist':
 
 # ################################################################################################################################
 
+def get_schedule_service_name(schedule:'stranydict') -> 'str':
+    """ Returns the name of the service that a schedule delivers its files to, which is the service that starts
+    the workflow of a schedule handled by a workflow.
+    """
+    if Workflow_Handler.Key_Workflow in schedule:
+        out = Workflow_Handler.Service_Start
+    else:
+        out = schedule[Workflow_Handler.Key_Service]
+
+    return out
+
+# ################################################################################################################################
+
 def schedule_from_yaml(schedule_def:'stranydict', schedule_id:'str') -> 'stranydict':
     """ Turns the YAML shape of one schedule back into a full entry of a connection's list,
     filling in the defaults for everything the YAML left out. The id comes from the caller because
@@ -235,12 +249,19 @@ def schedule_from_yaml(schedule_def:'stranydict', schedule_id:'str') -> 'stranyd
         'id': schedule_id,
         'name': name,
         'directory': schedule_def['directory'],
-        'service': schedule_def['service'],
         'run_every': schedule_def['run_every'],
         'run_unit': schedule_def['run_unit'],
         'start_date': schedule_def.get('start_date') or '',
         'job_id': 0,
     }
+
+    # A schedule is handled by exactly one of a service and a workflow, and it keeps only the key it names
+    validate_handler_keys(schedule_def, f'Schedule `{name}`')
+
+    if workflow_name := schedule_def.get(Workflow_Handler.Key_Workflow):
+        out[Workflow_Handler.Key_Workflow] = workflow_name
+    else:
+        out[Workflow_Handler.Key_Service] = schedule_def[Workflow_Handler.Key_Service]
 
     # Everything optional means its default unless the YAML says otherwise
     for field, default in _optional_field_defaults.items():

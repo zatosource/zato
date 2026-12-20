@@ -32,7 +32,7 @@ from redis.exceptions import RedisError
 from zato.common.config_dispatcher import ConfigDispatchReceiver, ConfigDispatcher
 from zato.common.ext.bunch import Bunch, bunchify
 from zato.common.api import API_Key, DATA_FORMAT, EnvFile, EnvVariable, GENERIC, Groups, HotDeploy, On_Prem_Gateway, \
-    PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, ZATO_ODB_POOL_NAME
+    PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, Workflow_Handler, ZATO_ODB_POOL_NAME
 from zato.common.audit_log.api import AuditLog
 from zato.common.audit_log.scheduler import record_job_complete, record_job_start, record_job_timeout
 from zato.common.bearer_token import BearerTokenManager
@@ -1465,6 +1465,18 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         extra = parse_job_extra(ctx.get('extra'))
 
+        # A job handled by a workflow invokes the service that starts it, with the ID of the job and the planned
+        # fire time as the idempotency key, so that a repeated delivery of the same firing starts no second instance ..
+        if workflow_name := ctx['workflow']:
+            service_name = Workflow_Handler.Service_Start
+            idempotency_key = f'{job_id}{Workflow_Handler.Key_Separator}{planned_fire_time_iso}'
+            service_payload = {'workflow_name': workflow_name, 'key': idempotency_key, 'input': extra}
+
+        # .. and any other job invokes its own service with its extra data.
+        else:
+            service_name = ctx['service']
+            service_payload = extra
+
         # Another worker that completed a reload first sends the scheduler the jobs that the reload read,
         # so a job may fire here before this worker reads the connections that the job uses ..
         worker = cast_('WorkerRuntime', self.worker)
@@ -1504,7 +1516,7 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
                 current_run=current_run,
                 planned_fire_time=planned_fire_dt,
                 delay_ms=delay_ms,
-                service=ctx['service'],
+                service=service_name,
             )
         except Exception:
             logger.warning('Fire event: run not recorded job_id=%s name=%s traceback=%s', job_id, job_name, format_exc())
@@ -1513,8 +1525,8 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         msg = Bunch({
             'action': SCHEDULER_MSG.JOB_EXECUTED.value,
             'name': ctx['name'],
-            'service': ctx['service'],
-            'payload': extra,
+            'service': service_name,
+            'payload': service_payload,
             'cid': cid,
             'job_type': ctx['job_type'],
             'zato_ctx': {

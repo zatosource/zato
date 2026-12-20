@@ -13,7 +13,7 @@ from uuid import uuid4
 
 # Zato
 from zato.common.api import Audit_Config, FileTransfer, GENERIC as COMMON_GENERIC, HTTP_SOAP, KAFKA, \
-    SchedulerLink, SEC_DEF_TYPE, Sec_Def_Type_Name, ZATO_NONE
+    SchedulerLink, SEC_DEF_TYPE, Sec_Def_Type_Name, Workflow_Handler, ZATO_NONE
 from zato.common.alerting import config_map
 from zato.common.alerting.object_config import conn_type_to_alert_type, get_field_kinds as get_alert_field_kinds, \
     storage_name as alert_storage_name
@@ -37,17 +37,20 @@ from zato.common.util.sql import parse_instance_opaque_attr
 from zato.common.util.tcp import parse_address
 from zato.common.util.gateway import on_mcp_gateway_create_edit, on_mcp_gateway_delete
 from zato.common.util.rule_engine_api import on_rule_engine_api_create_edit, on_rule_engine_api_delete
+from zato.common.util.workflow_handler import validate_handler
 from zato.server.config_audit import get_model_snapshot, record_service_config_change
 from zato.server.generic.api.channel_hl7_mllp import clear_other_default_channels as clear_other_mllp_default_channels, \
     delete_rest_channel as delete_mllp_rest_channel
 from zato.server.generic.api.outconn_sdk import get_secret_field_names
 from zato.server.generic.connection import GenericConnection
+from zato.server.queue_bridge.recv import parse_routing
 from zato.server.service.internal import AdminService, ChangePasswordBase
 from zato.server.service.internal.generic import _BaseService
 from zato.server.service.internal.generic.alert_settings import prepare_generic_alert_settings
 from zato.server.service.internal.health_check import delete_health_check_job, has_health_check_config, sync_health_check_job, \
     validate_run_every
 from zato.server.service.internal.outgoing.file_transfer.schedule import delete_connection_jobs, resync_connection_jobs
+from zato.server.service.internal.workflow_handler import ensure_handler_list, ensure_workflow_is_deployed
 from zato.server.service.meta import DeleteMeta
 
 # Python 2/3 compatibility
@@ -114,6 +117,33 @@ def on_kafka_create_edit(service:'Service', data:'Bunch', model:'any_', old_name
 
 # ################################################################################################################################
 
+def on_kafka_channel_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
+    """ Checks a Kafka channel the way any Kafka connection is checked, and that the channel and each of its
+    routing rules name a service or a deployed workflow. A channel may name neither when its routing rules
+    take its messages, whereas each rule names exactly one.
+    """
+    on_kafka_create_edit(service, data, model, old_name)
+
+    name = data['name']
+    service_name = data.get(Workflow_Handler.Key_Service)
+    workflow_name = data.get(Workflow_Handler.Key_Workflow)
+
+    try:
+        if service_name:
+            if workflow_name:
+                validate_handler(service_name, workflow_name, f'Kafka channel `{name}`')
+
+        if workflow_name:
+            ensure_workflow_is_deployed(service, workflow_name)
+
+        rules = parse_routing(data.get(KAFKA.Consumer.Field_Routing))
+        ensure_handler_list(service, rules, f'A routing rule of Kafka channel `{name}`')
+
+    except Exception as e:
+        raise BadRequest(service.cid, str(e))
+
+# ################################################################################################################################
+
 def on_mllp_outgoing_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
     """ Checks that an HL7 MLLP outgoing connection's address names a host and a port
     and that its client certificate comes with a CA bundle.
@@ -156,7 +186,7 @@ def prepare_delivery_settings(service:'Service', data:'Bunch') -> 'None':
 # ################################################################################################################################
 
 hook = {
-    COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA: on_kafka_create_edit,
+    COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA: on_kafka_channel_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP: on_mcp_gateway_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_RULE_ENGINE: on_rule_engine_api_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP: on_mllp_outgoing_create_edit,

@@ -8,6 +8,8 @@
     /* How many items a select contains before its menu grows a filter box */
     var filter_threshold = 8;
 
+    ns.select.filterThreshold = filter_threshold;
+
     /* What the All row of a multi-select has as its value - no real item
        has an empty one */
     var all_value = '';

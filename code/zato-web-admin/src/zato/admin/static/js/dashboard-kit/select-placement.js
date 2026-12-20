@@ -48,7 +48,7 @@
             return;
         }
 
-        if (event.target === menu) {
+        if (menu.contains(event.target)) {
             return;
         }
 
@@ -72,8 +72,21 @@
             return;
         }
 
-        var maxScrollTop = menu.scrollHeight - menu.clientHeight;
-        var scrollTop = Math.ceil(menu.scrollTop);
+        // A menu with tabs scrolls its rows in a container of their own, and any other menu scrolls itself
+        var scroller = menu.querySelector('.' + select.scrollClass);
+
+        if (scroller === null) {
+            scroller = menu;
+        }
+
+        // The wheel over the tabs of a menu scrolls nothing at all
+        if (!scroller.contains(event.target)) {
+            event.preventDefault();
+            return;
+        }
+
+        var maxScrollTop = scroller.scrollHeight - scroller.clientHeight;
+        var scrollTop = Math.ceil(scroller.scrollTop);
 
         if (event.deltaY < 0) {
             if (scrollTop <= 0) {

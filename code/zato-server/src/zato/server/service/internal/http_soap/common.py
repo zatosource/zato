@@ -6,9 +6,11 @@ Copyright (C) 2024, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
+# stdlib
+from typing import NamedTuple
 
 # Zato
-from zato.common.api import CONNECTION, Groups, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE, ZATO_NONE
+from zato.common.api import CONNECTION, Groups, HTTP_SOAP, SEC_DEF_TYPE, URL_TYPE, Workflow_Handler, ZATO_NONE
 from zato.common.const import SECRETS
 from zato.common.exception import ServiceMissingException
 from zato.common.json_internal import dumps
@@ -23,6 +25,7 @@ from zato.server.connection.http_soap import BadRequest
 from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal import AdminService
 from zato.server.service.internal.http_soap.delivery_settings import delivery_input
+from zato.server.service.internal.workflow_handler import ensure_handler
 from zato.server.service.internal.http_soap.health_check import has_health_check_config, \
     has_scheduler_config, validate_run_every
 
@@ -31,8 +34,18 @@ from zato.server.service.internal.http_soap.health_check import has_health_check
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_, anylist, intnone, strdict, strintdict
+    from zato.common.typing_ import any_, anylist, intnone, strdict, strintdict, strnone
     Bunch = Bunch
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ChannelHandler(NamedTuple):
+    """ The service or the workflow that handles a channel, and whether the channel serves its whole URL path.
+    """
+    service: 'any_'
+    workflow_name: 'strnone'
+    claims_whole_path: bool
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -283,7 +296,7 @@ class _BaseGet(AdminService):
     """ Base class for services returning information about HTTP/SOAP objects.
     """
     output = 'id', 'name', 'is_active', 'is_internal', 'url_path', \
-        '-service_id', '-service_name', '-security_id', '-security_name', '-sec_type', \
+        '-service_id', '-service_name', '-workflow_name', '-security_id', '-security_name', '-sec_type', \
         '-method', '-soap_action', '-soap_version', '-data_format', '-host', '-ping_method', '-pool_size', \
         '-merge_url_params_req', '-url_params_pri', '-params_pri', '-timeout', \
         '-content_type', \
@@ -343,7 +356,7 @@ class _CreateEdit(AdminService, _HTTPSOAPService):
         claims_whole_path:'bool',
         ) -> 'None':
         existing_ones = session.query(HTTPSOAP, Service.name).\
-            join(Service, HTTPSOAP.service_id==Service.id).\
+            outerjoin(Service, HTTPSOAP.service_id==Service.id).\
             filter(HTTPSOAP.url_path==url_path).\
             filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
             all()
@@ -463,6 +476,47 @@ class _CreateEdit(AdminService, _HTTPSOAPService):
 
         # Return what we have to our caller
         return new_input_security_groups
+
+# ################################################################################################################################
+
+    def _get_channel_handler(self, session:'any_', input:'Bunch') -> 'ChannelHandler':
+        """ Returns the service or the workflow that handles a channel, rejecting a channel that does not name
+        exactly one of them, or that names a workflow which is not deployed.
+        """
+        if workflow_name := input.workflow:
+            has_service = input.service or input.service_id
+            ensure_handler(self, has_service, workflow_name, f'Channel `{input.name}`')
+
+            out = ChannelHandler(None, workflow_name, False)
+
+        # .. a channel without a workflow is handled by a service, which is required.
+        else:
+            service = self._get_service_from_input(session, input)
+            claims_whole_path = service.name == mcp_service_name
+
+            out = ChannelHandler(service, None, claims_whole_path)
+
+        return out
+
+# ################################################################################################################################
+
+    def _set_channel_handler_info(self, input:'Bunch', handler:'ChannelHandler') -> 'None':
+        """ Adds the handler of a channel to the message that the servers receive about it.
+        """
+        input.workflow_name = handler.workflow_name
+
+        # A channel handled by a workflow is served by the service that starts the workflow ..
+        if handler.workflow_name:
+            input.impl_name = None
+            input.service_id = None
+            input.service_name = Workflow_Handler.Service_Start
+
+        # .. and any other channel by its own service.
+        else:
+            service = handler.service
+            input.impl_name = service.impl_name
+            input.service_id = service.id
+            input.service_name = service.name
 
 # ################################################################################################################################
 

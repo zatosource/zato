@@ -20,7 +20,7 @@ from typing import NamedTuple
 
 # Zato
 from zato.common.api import CHANNEL, CONTENT_TYPE, DATA_FORMAT, HL7, HTTP_SOAP, MISC, SEC_DEF_TYPE, IO, \
-    TRACE1, URL_PARAMS_PRIORITY, URL_TYPE, ZATO_NONE
+    TRACE1, URL_PARAMS_PRIORITY, URL_TYPE, Workflow_Handler, ZATO_NONE
 from zato.common.audit_log.api import AuditEvent, AuditLog, AuditOutcome, AuditSource
 from zato.common.hl7.audit import get_wire_attrs, get_wire_msa_control_id
 from zato.common.hl7.mllp.dedup import extract_control_id
@@ -1620,7 +1620,20 @@ class RequestHandler:
         """ Create a new instance of a service and invoke it.
         """
         service_store = self.server.service_store
-        impl_name = channel_item.service_impl_name
+
+        # A channel handled by a workflow invokes the service that starts it, under the idempotency key
+        # of the request, which is the Idempotency-Key header or, without the header, the CID of the request ..
+        if channel_item['workflow_name']:
+            impl_name = service_store.name_to_impl_name[Workflow_Handler.Service_Start]
+
+            if not (idempotency_key := request_ctx.get(Workflow_Handler.WSGI_Idempotency_Key)):
+                idempotency_key = cid
+
+            request_ctx[Workflow_Handler.Request_Ctx_Key] = idempotency_key
+
+        # .. and any other channel invokes its own service.
+        else:
+            impl_name = channel_item.service_impl_name
 
         # Add any path params matched to the request context so it can be easily accessible later on
         request_ctx['zato.http.path_params'] = url_match

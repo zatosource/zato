@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from zato.admin.web import alerts_tab, delivery_tab, from_user_to_utc, from_utc_to_user
 from zato.admin.web.delivery_tab import has_delivery_tab
 from zato.admin.web.forms import health_check_unit_for_form, health_check_unit_to_scheduler
-from zato.admin.web.handler import get_handler_service
+from zato.admin.web.handler import get_handler
 from zato.admin.web.views import get_security_id_from_select, get_security_groups_from_checkbox_list
 from zato.common.alerting.object_config import get_alert_type
 from zato.common.api import generic_attrs, HTTP_SOAP, PARAMS_PRIORITY, URL_PARAMS_PRIORITY, URL_TYPE
@@ -107,7 +107,7 @@ def get_edit_create_message(params:'any_', prefix:'str'='', user_profile:'any_'=
 
     # A channel invokes its handler, an outgoing connection has none
     if params['connection'] == 'channel':
-        message['service'] = get_handler_service(params, prefix)
+        message.update(get_handler(params, prefix))
     else:
         message['service'] = None
 

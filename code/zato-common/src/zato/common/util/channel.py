@@ -457,7 +457,7 @@ def get_channel_collision_items(session:'any_') -> 'anylist':
     from zato.common.util.url_dispatcher import resolve_match_slash
 
     existing_ones = session.query(HTTPSOAP, Service.name).\
-        join(Service, HTTPSOAP.service_id == Service.id).\
+        outerjoin(Service, HTTPSOAP.service_id == Service.id).\
         filter(HTTPSOAP.connection==CONNECTION.CHANNEL).\
         all()
 

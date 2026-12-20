@@ -1001,7 +1001,7 @@ class URLData(PyURLData):
             'security_groups', 'security_groups_ctx', 'gateway_service_list', 'use_mtom', 'is_audit_log_active',
             'is_audit_export_payload_active',
             'should_include_in_openapi', 'response_cache',
-            'is_deprecated', 'deprecation_sunset', 'deprecation_successor', 'deprecation_since'):
+            'is_deprecated', 'deprecation_sunset', 'deprecation_successor', 'deprecation_since', 'workflow_name'):
 
             channel_item[name] = msg.get(name)
 

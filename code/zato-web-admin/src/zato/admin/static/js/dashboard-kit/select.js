@@ -251,17 +251,33 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    var make_tab = function(tabs, tab_idx) {
+    /* A menu with tabs has them as chips in a header above its rows, over its filter box,
+       and its rows scroll in a container of their own under the header's edge */
+    var tabbed_menu_class = 'zato-dropdown-menu-tabbed';
+    var tabs_header_class = 'zato-dropdown-tabs-header';
+    var tabs_class = 'zato-dropdown-tabs';
+    var tab_class = 'dashboard-select-chip zato-dropdown-tab';
+    var active_tab_class = 'dashboard-select-chip zato-dropdown-tab zato-dropdown-tab-active';
+    var filter_class = 'dashboard-select-filter';
+    var scroll_class = 'zato-dropdown-scroll';
+    var empty_class = 'zato-dropdown-empty';
+
+    ns.select.scrollClass = scroll_class;
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    var make_tab = function(config, tab_idx) {
+        var tabs = config.tabs;
         var tab = document.createElement('div');
-        tab.className = 'zato-dropdown-tab';
+        tab.className = tab_class;
         tab.textContent = tabs.labels[tab_idx];
 
         if (tab_idx === tabs.active) {
-            tab.classList.add('zato-dropdown-tab-active');
+            tab.className = active_tab_class;
         }
 
         tab.onclick = function() {
-            tabs.on_pick(tab_idx);
+            tabs.on_pick(tab_idx, config.filter);
         };
 
         return tab;
@@ -269,16 +285,141 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    var make_tabs = function(tabs) {
+    var make_tabs = function(config) {
         var bar = document.createElement('div');
-        bar.className = 'zato-dropdown-tabs';
+        bar.className = tabs_class;
 
-        for (var tab_idx = 0; tab_idx < tabs.labels.length; tab_idx++) {
-            var tab = make_tab(tabs, tab_idx);
+        for (var tab_idx = 0; tab_idx < config.tabs.labels.length; tab_idx++) {
+            var tab = make_tab(config, tab_idx);
             bar.appendChild(tab);
         }
 
         return bar;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* The filter box takes the focus with the caret after the text it already has */
+    var focus_filter = function(menu) {
+        var filter_input = menu.querySelector('.' + filter_class);
+        var text_length = filter_input.value.length;
+
+        filter_input.focus();
+        filter_input.setSelectionRange(text_length, text_length);
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* The element whose rows scroll - the container of the rows in a menu with tabs,
+       and the menu itself in any other */
+    var scroller_of = function(menu) {
+        var out = menu.querySelector('.' + scroll_class);
+
+        if (out === null) {
+            out = menu;
+        }
+
+        return out;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* The menu sizes itself to its widest row, but a vertical scrollbar then eats
+       into that width from the inside - the widest row overflows into the padding
+       and its checkmark drifts off the common edge - so the menu grows by the
+       scrollbar's own width and every row keeps the full width it asked for */
+    var fit_width = function(menu) {
+        menu.style.width = '';
+
+        var scroller = scroller_of(menu);
+        var scrollbar_width = scroller.offsetWidth - scroller.clientWidth;
+
+        if (scrollbar_width > 0) {
+            menu.style.width = (menu.offsetWidth + scrollbar_width) + 'px';
+        }
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* Puts the filter box, the tabs and the rows into the menu. The rows are in a container
+       of their own so they can be redrawn in place - after a keystroke of the filter box
+       and after every toggling pick - while the menu itself stays up. */
+    var fill_menu = function(menu, config, rows) {
+        var has_tabs = config.tabs !== null;
+        var rows_host = document.createElement('div');
+
+        // A tab with nothing to show names the absence
+        var show_rows = function(new_rows) {
+            rows_host.textContent = '';
+
+            if (new_rows !== null) {
+                rows_host.appendChild(new_rows);
+            }
+            else if (has_tabs) {
+                var empty_row = document.createElement('div');
+                empty_row.className = empty_class;
+                empty_row.textContent = config.tabs.empty_label;
+                rows_host.appendChild(empty_row);
+            }
+        };
+
+        config.rerender = function() {
+            show_rows(ns.select.build_rows(config));
+        };
+
+        // The keyboard's active row stays active whatever mark it now wears
+        config.remark = function() {
+            var marked_rows = rows_host.querySelectorAll('.zato-dropdown-item');
+
+            for (var row_idx = 0; row_idx < marked_rows.length; row_idx++) {
+                var row = marked_rows[row_idx];
+                var is_active = row.classList.contains(active_row_class);
+
+                row.className = ns.select.row_class(row.getAttribute('data-value'), config);
+                row.classList.toggle(active_row_class, is_active);
+            }
+        };
+
+        // The filter box and the tabs of a menu with tabs stand in its header
+        var header = menu;
+
+        if (has_tabs) {
+            header = document.createElement('div');
+            header.className = tabs_header_class;
+            menu.appendChild(header);
+        }
+
+        if (has_tabs) {
+            rows_host.className = scroll_class;
+            header.appendChild(make_tabs(config));
+        }
+
+        if (config.with_filter) {
+            var filter_input = document.createElement('input');
+            filter_input.type = 'text';
+            filter_input.className = filter_class;
+            filter_input.placeholder = 'Filter ..';
+            filter_input.autocomplete = 'off';
+            filter_input.spellcheck = false;
+            filter_input.value = config.filter;
+
+            filter_input.oninput = function() {
+                config.filter = filter_input.value;
+                config.rerender();
+
+                // A narrowed list has its first row ready for Enter
+                var first_row = rows_host.querySelector('.zato-dropdown-item');
+
+                if (config.filter !== '' && first_row !== null) {
+                    first_row.classList.add(active_row_class);
+                }
+            };
+
+            header.appendChild(filter_input);
+        }
+
+        menu.appendChild(rows_host);
+        show_rows(rows);
     };
 
     // ////////////////////////////////////////////////////////////////////////
@@ -298,7 +439,7 @@
          with_filter: put a filter box at the top of the menu
          on_close:    optional callback(), fired once when the menu goes away
          tabs:        null, or {labels, active, empty_label, on_pick} - tabs above the rows,
-                      on_pick(tab_idx) called on a click on a tab
+                      on_pick(tab_idx, filter) called on a click on a tab with the filter typed so far
          decorate_row: null, or function(row, text_span, item) adding to a row of the select flavour */
     ns.select.show_menu = function(config) {
 
@@ -315,72 +456,11 @@
         menu.className = 'zato-dropdown-menu';
         menu.id = menu_id;
 
-        /* The rows live in a host of their own so they can be redrawn in place -
-           after a keystroke of the filter box and after every toggling pick -
-           while the menu itself stays up */
-        var rows_host = document.createElement('div');
-
-        config.rerender = function() {
-            var new_rows = ns.select.build_rows(config);
-            rows_host.textContent = '';
-
-            if (new_rows !== null) {
-                rows_host.appendChild(new_rows);
-            }
-        };
-
-        // The keyboard's active row stays active whatever mark it now wears
-        config.remark = function() {
-            var marked_rows = rows_host.querySelectorAll('.zato-dropdown-item');
-
-            for (var row_idx = 0; row_idx < marked_rows.length; row_idx++) {
-                var row = marked_rows[row_idx];
-                var is_active = row.classList.contains(active_row_class);
-
-                row.className = ns.select.row_class(row.getAttribute('data-value'), config);
-                row.classList.toggle(active_row_class, is_active);
-            }
-        };
-
-        if (config.with_filter) {
-            var filter_input = document.createElement('input');
-            filter_input.type = 'text';
-            filter_input.className = 'dashboard-select-filter';
-            filter_input.placeholder = 'Filter ..';
-
-            filter_input.oninput = function() {
-                config.filter = filter_input.value;
-                config.rerender();
-
-                // A narrowed list has its first row ready for Enter
-                var first_row = rows_host.querySelector('.zato-dropdown-item');
-
-                if (config.filter !== '' && first_row !== null) {
-                    first_row.classList.add(active_row_class);
-                }
-            };
-
-            menu.appendChild(filter_input);
-        }
-
         if (has_tabs) {
-            var tab_bar = make_tabs(config.tabs);
-            menu.appendChild(tab_bar);
+            menu.className = 'zato-dropdown-menu ' + tabbed_menu_class;
         }
 
-        menu.appendChild(rows_host);
-
-        if (rows !== null) {
-            rows_host.appendChild(rows);
-        }
-
-        // A tab with nothing to show names the absence
-        else if (has_tabs) {
-            var empty_row = document.createElement('div');
-            empty_row.className = 'zato-dropdown-empty';
-            empty_row.textContent = config.tabs.empty_label;
-            rows_host.appendChild(empty_row);
-        }
+        fill_menu(menu, config, rows);
 
         // Position below the anchor element, never narrower than the anchor itself
         var anchorWidth = config.anchor.getBoundingClientRect().width;
@@ -389,16 +469,7 @@
         ns.select.placeMenu(menu, config.anchor);
 
         document.body.appendChild(menu);
-
-        // The menu sizes itself to its widest row, but a vertical scrollbar then eats
-        // into that width from the inside - the widest row overflows into the padding
-        // and its checkmark drifts off the common edge - so the menu grows by the
-        // scrollbar's own width and every row keeps the full width it asked for
-        var scrollbar_width = menu.offsetWidth - menu.clientWidth;
-
-        if (scrollbar_width > 0) {
-            menu.style.width = (menu.offsetWidth + scrollbar_width) + 'px';
-        }
+        fit_width(menu);
 
         active_anchor = config.anchor;
 
@@ -411,7 +482,53 @@
         }
 
         if (config.with_filter) {
-            menu.querySelector('.dashboard-select-filter').focus();
+            focus_filter(menu);
+        }
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* Redraws the open menu of the anchor in place, so that a keystroke or a pick of a tab
+       neither takes the menu down nor makes it narrower, and a menu with tabs keeps its height too.
+       Without an open menu of the anchor, the menu opens as in show_menu. */
+    ns.select.refill_menu = function(config) {
+        var menu = document.getElementById(menu_id);
+
+        if (menu === null) {
+            ns.select.show_menu(config);
+            return;
+        }
+
+        if (active_anchor !== config.anchor) {
+            ns.select.show_menu(config);
+            return;
+        }
+
+        var rows = ns.select.build_rows(config);
+
+        // A menu that show_menu would not open goes away
+        if (rows === null && !config.with_filter && config.tabs === null) {
+            ns.select.hide_menu();
+            return;
+        }
+
+        var width = menu.offsetWidth;
+        var height = menu.offsetHeight;
+
+        menu.textContent = '';
+        fill_menu(menu, config, rows);
+        fit_width(menu);
+
+        if (menu.offsetWidth < width) {
+            menu.style.width = width + 'px';
+        }
+
+        if (config.tabs !== null) {
+            menu.style.minHeight = height + 'px';
+        }
+
+        if (config.with_filter) {
+            focus_filter(menu);
         }
     };
 

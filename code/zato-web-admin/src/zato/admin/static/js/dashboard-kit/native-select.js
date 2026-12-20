@@ -7,6 +7,7 @@
 (function() {
     var ns = $.fn.zato.dashboard_kit;
     var select = ns.select;
+    var chips = select.native_chips;
 
     select.native = {};
 
@@ -37,20 +38,11 @@
         // The value of the empty choice, which is shown muted as no real option
         empty_value: '',
 
-        // The class that marks the input while it shows a picked option rather than a filter
-        picked_class: 'dashboard-native-select-picked',
-
-        // The keys that start a filter by removing the picked option's text
-        clearing_keys: ['Backspace', 'Delete'],
-
         // The selects of the forms list each option on one line in the plain ink of a form
         form_options: {item_style: 'text'},
 
         // The element the input and the chip of its picked option are in
         host_class: 'dashboard-native-select-host',
-
-        // The input while a chip stands before its text
-        chipped_class: 'dashboard-native-select-chipped',
 
         // A select with this class shows each of its optgroups as a tab of the menu
         tabbed_class: 'dashboard-select-tabbed',
@@ -61,35 +53,14 @@
         no_match_label: 'No matches',
 
         // A tabbed select keeps the input whose ID is its own followed by this suffix
-        // set to the type of the picked option, read from the option's attribute
+        // set to the type of the picked option, read from the option's attribute in the chips' config
         type_input_suffix: '_type',
-        type_attribute: 'data-type',
 
         // The type of the empty choice and of an option without one
         empty_type: '',
 
-        // The attribute of an option with the text shown dimmed after its label
-        detail_attribute: 'data-detail',
-        detail_class: 'zato-dropdown-item-detail',
-
-        // The value of an option for a security definition is its type, this separator and its ID,
-        // and its text may start with the name of the type and this separator
-        security_separator: '/',
-
-        // The chip of a security definition's type - its class, followed by the type's tone
-        chip_class: 'dashboard-security-chip',
-
-        // The types of security definitions - the name each one's options may start with,
-        // what its chip says and the tone of the chip
-        security_types: {
-            apikey:     {type_name: 'API key',           chip: 'API key',      tone: 'apikey'},
-            basic_auth: {type_name: 'Basic Auth',        chip: 'Basic Auth',   tone: 'basic-auth'},
-            mtls:       {type_name: 'mTLS',              chip: 'mTLS',         tone: 'mtls'},
-            ntlm:       {type_name: 'NTLM',              chip: 'NTLM',         tone: 'ntlm'},
-            oauth:      {type_name: 'Bearer token',      chip: 'Bearer token', tone: 'bearer-token'},
-            spnego:     {type_name: 'Kerberos (SPNEGO)', chip: 'Kerberos',     tone: 'kerberos'},
-            wss:        {type_name: 'WS-Security',       chip: 'WS-Security',  tone: 'wss'}
-        }
+        // The class of the text a row shows dimmed after its label, read from the option's attribute in the chips' config
+        detail_class: 'zato-dropdown-item-detail'
     };
 
     // ////////////////////////////////////////////////////////////////////////
@@ -106,58 +77,15 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* The type of the security definition an option stands for and the name it is shown with,
-       or null for an option that is not a security definition */
-    var security_of = function(option) {
-        var config = select.native.config;
-        var separator_idx = option.value.indexOf(config.security_separator);
-
-        if (separator_idx === -1) {
-            return null;
-        }
-
-        var type = option.value.substring(0, separator_idx);
-
-        if (!Object.prototype.hasOwnProperty.call(config.security_types, type)) {
-            return null;
-        }
-
-        // The text names the type before the definition, which the chip names instead
-        var name = option.text;
-        var type_prefix = config.security_types[type].type_name + config.security_separator;
-
-        if (name.indexOf(type_prefix) === 0) {
-            name = name.substring(type_prefix.length);
-        }
-
-        var out = {type: type, name: name};
-        return out;
-    };
-
-    // ////////////////////////////////////////////////////////////////////////
-
-    var make_chip = function(type) {
-        var config = select.native.config;
-        var security_type = config.security_types[type];
-
-        var out = document.createElement('span');
-        out.className = config.chip_class + ' ' + config.chip_class + '-' + security_type.tone;
-        out.textContent = security_type.chip;
-
-        return out;
-    };
-
-    // ////////////////////////////////////////////////////////////////////////
-
     /* An item's value is the index of its option, which tells apart options of one value in two groups */
     var item_of = function(option) {
         var config = select.native.config;
-        var security = security_of(option);
+        var security = chips.security_of(option);
         var label = label_of(option);
         var chip = null;
 
         if (security !== null) {
-            chip = security.type;
+            chip = security.kind;
             label = security.name;
         }
 
@@ -166,7 +94,7 @@
             label: label,
             muted: option.value === config.empty_value,
             chip: chip,
-            detail: option.getAttribute(config.detail_attribute)
+            detail: option.getAttribute(chips.config.detail_attribute)
         };
 
         return out;
@@ -179,7 +107,7 @@
         var config = select.native.config;
 
         if (item.chip !== null) {
-            var chip = make_chip(item.chip);
+            var chip = chips.make_chip(item.chip);
             row.insertBefore(chip, text_span);
         }
 
@@ -193,12 +121,29 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
+    /* A select of security definitions has an option of at least one of them, or of no security definition */
+    var is_security_select = function(element) {
+        for (var option_idx = 0; option_idx < element.options.length; option_idx++) {
+            if (chips.security_of(element.options[option_idx]) !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
     /* The element's options as the menu's groups. An optgroup is a group named by its
        label, and the options outside of any optgroup form unnamed groups in the order
        they appear in. A disabled option is not offered. */
     var groups_of = function(element) {
+        var config = select.native.config;
         var out = [];
         var loose_group = null;
+
+        // A select of security definitions does not offer the empty choice
+        var skips_empty = is_security_select(element);
 
         for (var child_idx = 0; child_idx < element.children.length; child_idx++) {
             var child = element.children[child_idx];
@@ -220,6 +165,10 @@
             }
 
             if (child.disabled) {
+                continue;
+            }
+
+            if (skips_empty && child.value === config.empty_value) {
                 continue;
             }
 
@@ -281,27 +230,6 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* The chip of a security definition's type stands in the input, before the definition's name,
-       and a null type takes the chip away */
-    var show_chip = function(input, type) {
-        var config = select.native.config;
-        var host = input.parentNode;
-        var existing = host.querySelector('.' + config.chip_class);
-
-        if (existing !== null) {
-            host.removeChild(existing);
-        }
-
-        input.classList.toggle(config.chipped_class, type !== null);
-
-        if (type !== null) {
-            var chip = make_chip(type);
-            host.appendChild(chip);
-        }
-    };
-
-    // ////////////////////////////////////////////////////////////////////////
-
     /* A tabbed select's type input has the type of the picked option */
     var refresh_type = function(element) {
         var config = select.native.config;
@@ -309,7 +237,7 @@
         var type = config.empty_type;
 
         if (element.selectedIndex !== -1) {
-            var picked_type = element.options[element.selectedIndex].getAttribute(config.type_attribute);
+            var picked_type = element.options[element.selectedIndex].getAttribute(chips.config.type_attribute);
 
             if (picked_type !== null) {
                 type = picked_type;
@@ -321,39 +249,57 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* The input shows the element's picked option as its text, and the empty choice
-       as its placeholder in the placeholder's muted ink, until the focus clears it */
+    /* The input shows the element's picked option as its text, with the chip of its security definition
+       or of its handler before it and its detail after it, and the empty choice as its placeholder
+       in the placeholder's muted ink */
     var refresh = function(element) {
         var config = select.native.config;
         var input = select.native.trigger_of(element);
         var is_picked = element.selectedIndex !== -1 && element.value !== config.empty_value;
         var label = config.empty_label;
         var chip = null;
+        var detail = null;
 
         if (element.selectedIndex !== -1) {
             var option = element.options[element.selectedIndex];
-            var security = security_of(option);
+            var security = chips.security_of(option);
 
             label = label_of(option);
 
             if (security !== null) {
-                chip = security.type;
+                chip = security.kind;
                 label = security.name;
+            }
+
+            // Only the options of a tabbed select are handlers
+            if (is_tabbed(element)) {
+                var handler = chips.handler_of(option);
+
+                if (handler !== null) {
+                    chip = handler;
+                    detail = option.getAttribute(chips.config.detail_attribute);
+                }
             }
         }
 
         if (is_picked) {
             input.value = label;
             input.placeholder = '';
-            show_chip(input, chip);
+            chips.show_chip(input, chip);
+            chips.show_detail(input, detail);
         }
         else {
             input.value = '';
             input.placeholder = label;
-            show_chip(input, null);
+            chips.show_chip(input, null);
+            chips.show_detail(input, null);
         }
 
-        input.classList.toggle(config.picked_class, is_picked);
+        // A select of security definitions shows nothing while its empty choice is picked
+        if (!is_picked && is_security_select(element)) {
+            input.placeholder = '';
+        }
+
         input.disabled = element.disabled;
 
         if (is_tabbed(element)) {
@@ -440,9 +386,9 @@
                 labels: labels,
                 active: state.active_tab,
                 empty_label: empty_label,
-                on_pick: function(tab_idx) {
+                on_pick: function(tab_idx, typed_filter) {
                     state.active_tab = tab_idx;
-                    open_menu(element, input, options, filter, state);
+                    open_menu(element, input, options, typed_filter, state);
                 }
             },
 
@@ -455,10 +401,19 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* Opens the menu narrowed by the filter, rebuilt on every keystroke */
+    /* A select with more options than the kit's threshold has a filter box in its menu */
+    var has_filter = function(element) {
+        var out = element.options.length > select.filterThreshold;
+        return out;
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
+    /* Opens the menu narrowed by the filter, or redraws the open menu in place on a pick of a tab */
     var open_menu = function(element, input, options, filter, state) {
         var groups = groups_of(element);
         var tabs = null;
+        var with_filter = has_filter(element);
 
         if (is_tabbed(element)) {
             var tabbed = tabs_of(element, input, options, filter, state, groups);
@@ -466,7 +421,7 @@
             groups = tabbed.groups;
         }
 
-        select.show_menu({
+        select.refill_menu({
             anchor: input,
             groups: groups,
             filter: filter,
@@ -481,17 +436,27 @@
                 return value === String(element.selectedIndex);
             },
             get_state: null,
-            with_filter: false,
-            on_close: null,
+            with_filter: with_filter,
+            on_close: function() {
+                on_menu_closed(input, state, with_filter);
+            },
             tabs: tabs,
             decorate_row: decorate_row
         });
 
-        // A filter that nothing matches opens no menu
         var menu = document.getElementById(select.menuId);
 
         if (menu === null) {
             return;
+        }
+
+        // Tab in the filter box puts the menu away and moves on from the input, as from any field
+        if (with_filter) {
+            menu.querySelector('.dashboard-select-filter').addEventListener('keydown', function(event) {
+                if (event.key === 'Tab') {
+                    select.hide_menu();
+                }
+            });
         }
 
         // The arrow keys and Enter start from the first row matching the filter,
@@ -517,6 +482,22 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
+    /* The focus goes back to the input from the filter box that the closed menu took away,
+       and the next menu opens on the tab of the picked option again */
+    var on_menu_closed = function(input, state, with_filter) {
+        state.active_tab = null;
+
+        if (!with_filter) {
+            return;
+        }
+
+        if (document.activeElement === document.body) {
+            input.focus();
+        }
+    };
+
+    // ////////////////////////////////////////////////////////////////////////
+
     /* Shows an input for the select element, which must have an ID. options:
          item_style: 'text' or 'value', as in show_menu
        A select element that already has its input only has the input refreshed. */
@@ -531,73 +512,39 @@
         var host = document.createElement('span');
         host.className = config.host_class;
 
+        // The input only shows the picked option, and the filter is typed into the menu's own box
         var input = document.createElement('input');
         input.type = 'text';
         input.className = config.input_class;
         input.id = element.id + config.trigger_id_suffix;
+        input.readOnly = true;
         input.autocomplete = 'off';
         input.spellcheck = false;
 
         host.appendChild(input);
 
-        // The input shows either the picked option or a filter that is being typed,
-        // and only the latter narrows the menu
-        var is_filtering = false;
-
-        // The tab the menu of a tabbed select stands on, chosen anew each time the input gets the focus
+        // The tab the menu of a tabbed select stands on, chosen anew each time the menu opens
         var state = {active_tab: null};
 
-        var current_filter = function() {
-            if (is_filtering) {
-                return input.value;
+        // A press on the input opens the menu, or puts away the menu it already has ..
+        input.addEventListener('mousedown', function(event) {
+            if (input.disabled) {
+                return;
             }
 
-            return '';
-        };
+            event.preventDefault();
 
-        var start_filter = function() {
-            is_filtering = true;
-            input.classList.remove(config.picked_class);
-            show_chip(input, null);
-            open_menu(element, input, options, input.value, state);
-        };
+            if (select.activeAnchor() === input) {
+                select.hide_menu();
+                return;
+            }
 
-        // The focus opens the whole menu, with the picked option in the input
-        // and the empty choice's placeholder cleared ..
-        input.addEventListener('focus', function() {
-            is_filtering = false;
-            input.placeholder = '';
+            input.focus();
             open_menu(element, input, options, '', state);
         });
 
-        // .. a click into the input after a pick opens the menu again ..
-        input.addEventListener('click', function() {
-            if (select.activeAnchor() !== input) {
-                input.placeholder = '';
-                open_menu(element, input, options, current_filter(), state);
-            }
-        });
-
-        // .. every keystroke narrows the menu afresh ..
-        input.addEventListener('input', start_filter);
-
         input.addEventListener('keydown', function(event) {
             var is_open = select.activeAnchor() === input;
-            var shows_pick = !is_filtering && input.classList.contains(config.picked_class);
-
-            // .. the picked option's text gives way to the first character typed,
-            // which the input event then makes the filter ..
-            if (shows_pick && is_typed_character(event)) {
-                input.value = '';
-            }
-
-            // .. or to a key that removes text, which starts an empty filter ..
-            if (shows_pick && config.clearing_keys.indexOf(event.key) !== -1) {
-                event.preventDefault();
-                input.value = '';
-                start_filter();
-                return;
-            }
 
             // .. Escape puts the menu away and nothing else, not the dialog the input is in ..
             if (event.key === 'Escape' && is_open) {
@@ -612,35 +559,43 @@
                 return;
             }
 
+            // .. a character typed into the input opens the menu with the character in its filter box ..
+            if (is_typed_character(event) && has_filter(element)) {
+                event.preventDefault();
+                open_menu(element, input, options, event.key, state);
+                return;
+            }
+
             if (config.open_keys.indexOf(event.key) === -1) {
                 return;
             }
 
-            // .. the key that opens the menu goes no further - neither to the document's
-            // handler, which would pick the row it starts on, nor to the form the input is in ..
+            // .. and the key that opens the menu goes no further - neither to the document's
+            // handler, which would pick the row it starts on, nor to the form the input is in.
             event.preventDefault();
             event.stopPropagation();
 
-            open_menu(element, input, options, current_filter(), state);
+            open_menu(element, input, options, '', state);
         });
 
-        // .. and leaving the input puts the menu away and shows the picked option again.
-        input.addEventListener('blur', function() {
-            if (select.activeAnchor() === input) {
-                select.hide_menu();
+        // A menu without a filter box goes away with the focus leaving its input
+        input.addEventListener('blur', function(event) {
+            if (select.activeAnchor() !== input) {
+                return;
             }
 
-            is_filtering = false;
-            state.active_tab = null;
-            refresh(element);
+            var menu = document.getElementById(select.menuId);
+
+            if (!menu.contains(event.relatedTarget)) {
+                select.hide_menu();
+            }
         });
 
         element.classList.add(config.source_class);
         element.parentNode.insertBefore(host, element.nextSibling);
 
-        // A pick, or a value or options set by the page, ends any filter being typed
+        // A pick, or a value or options set by the page, is shown in the input
         var on_element_changed = function() {
-            is_filtering = false;
             refresh(element);
         };
 
