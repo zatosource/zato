@@ -77,25 +77,6 @@ def _get_logging_text(req:'any_') -> 'str':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_destinations(req:'any_') -> 'any_':
-    """ Returns all the configured log destinations, grouped by vendor.
-    """
-    try:
-        response = req.zato.client.invoke('zato.server.invoker', {'func_name': 'get_log_destinations'})
-        if response.ok:
-            out = response.data['destinations']
-        else:
-            out = {}
-            logger.error('logging destinations: invoke failed: %s', response)
-    except Exception:
-        out = {}
-        logger.error('logging destinations: %s', format_exc())
-
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 @method_allowed('GET')
 def index(req:'HttpRequest') -> 'TemplateResponse':
 
@@ -103,7 +84,6 @@ def index(req:'HttpRequest') -> 'TemplateResponse':
 
     page_data = {
         'logging_text': _get_logging_text(req),
-        'destinations': _get_destinations(req),
     }
 
     out = TemplateResponse(req, 'zato/settings/logging/index.html', {
@@ -152,78 +132,6 @@ def test(req:'HttpRequest') -> 'HttpResponse':
 @method_allowed('POST')
 def save(req:'HttpRequest') -> 'HttpResponse':
     out = _invoke_with_text(req, 'set_logging')
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-@method_allowed('POST')
-def destination_save(req:'any_') -> 'HttpResponse':
-
-    try:
-        body = req.body.decode('utf-8')
-        config_data = loads(body)
-
-        response = req.zato.client.invoke('zato.server.invoker', {
-            'func_name': 'set_log_destination',
-            'vendor': config_data['vendor'],
-            'destination': config_data['destination'],
-        })
-
-        if response.ok:
-            out = json_response(response.data)
-        else:
-            out = json_response({'error': str(response)}, success=False)
-
-        return out
-
-    except Exception as e:
-        logger.error('destination_save exception: %s', format_exc())
-        out = json_response({'error': str(e)}, success=False)
-        return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _invoke_with_destination_id(req:'any_', func_name:'str') -> 'HttpResponse':
-    """ Passes a vendor and a destination id to a server function and relays the result.
-    """
-    try:
-        body = req.body.decode('utf-8')
-        config_data = loads(body)
-
-        response = req.zato.client.invoke('zato.server.invoker', {
-            'func_name': func_name,
-            'vendor': config_data['vendor'],
-            'destination_id': config_data['destination_id'],
-        })
-
-        if response.ok:
-            out = json_response(response.data)
-        else:
-            out = json_response({'error': str(response)}, success=False)
-
-        return out
-
-    except Exception as e:
-        logger.error('%s exception: %s', func_name, format_exc())
-        out = json_response({'error': str(e)}, success=False)
-        return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-@method_allowed('POST')
-def destination_delete(req:'HttpRequest') -> 'HttpResponse':
-    out = _invoke_with_destination_id(req, 'delete_log_destination')
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-@method_allowed('POST')
-def destination_ping(req:'HttpRequest') -> 'HttpResponse':
-    out = _invoke_with_destination_id(req, 'ping_log_destination')
     return out
 
 # ################################################################################################################################

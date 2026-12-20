@@ -9,7 +9,6 @@
 
 {% block dashboard_domain_js %}
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/levels.js"></script>
-<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/destinations.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/logging/main.js"></script>
 <script nonce="{{ csp_nonce }}">
 $(document).ready(function() {
@@ -38,16 +37,6 @@ $(document).ready(function() {
                         <span class="dashboard-tab-label">Logging</span>
                     </button>
 
-                    {% if 0 %}
-                    <button type="button"
-                            class="dashboard-tab{% if active_tab == 'splunk' %} dashboard-tab-active{% endif %}"
-                            data-tab="splunk"
-                            role="tab"
-                            aria-selected="{% if active_tab == 'splunk' %}true{% else %}false{% endif %}">
-                        <span class="dashboard-tab-label">Splunk</span>
-                    </button>
-                    {% endif %}
-
                 </div>
             </div>
 
@@ -70,60 +59,6 @@ $(document).ready(function() {
                 </div>
 
             </div>
-
-            {% if 0 %}
-            <!-- Splunk -->
-            <div class="dashboard-tab-panel"
-                 id="logging-tab-panel-splunk"
-                 role="tabpanel"
-                 {% if active_tab != 'splunk' %}hidden{% endif %}>
-
-                <div class="logging-destination-list" id="logging-list-splunk"></div>
-
-                <div class="logging-destination-form" id="logging-form-splunk" hidden>
-
-                    <div class="logging-form-row">
-                        <label for="logging-splunk-name">Name</label>
-                        <input type="text" id="logging-splunk-name" data-field="name">
-                    </div>
-
-                    <div class="logging-form-row">
-                        <label for="logging-splunk-address">HEC endpoint URL</label>
-                        <input type="text" id="logging-splunk-address" data-field="address"
-                               placeholder="https://splunk.example.com:8088/services/collector/event">
-                    </div>
-
-                    <div class="logging-form-row">
-                        <label for="logging-splunk-token">Token</label>
-                        <input type="password" id="logging-splunk-token" data-field="token">
-                    </div>
-
-                    <div class="logging-form-row">
-                        <label for="logging-splunk-index">Index</label>
-                        <input type="text" id="logging-splunk-index" data-field="index" placeholder="zato">
-                    </div>
-
-                    <div class="logging-form-row">
-                        <label for="logging-splunk-sourcetype">Sourcetype</label>
-                        <input type="text" id="logging-splunk-sourcetype" data-field="sourcetype" placeholder="zato:audit">
-                    </div>
-
-                    <div class="logging-form-row logging-form-row-toggle">
-                        <label for="logging-splunk-is-active">Active</label>
-                        <input type="checkbox" id="logging-splunk-is-active" data-field="is_active" checked>
-                    </div>
-
-                </div>
-
-                <div class="logging-actions">
-                    <span class="logging-status" id="logging-status-splunk"></span>
-                    <button type="button" class="secondary-button" id="logging-cancel-splunk" hidden>Cancel</button>
-                    <button type="button" class="action-button" id="logging-add-splunk">Add destination</button>
-                    <button type="button" class="action-button" id="logging-save-splunk" hidden>Save destination</button>
-                </div>
-
-            </div>
-            {% endif %}
 
         </div>
 

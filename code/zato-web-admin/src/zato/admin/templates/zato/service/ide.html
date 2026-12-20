@@ -16,7 +16,6 @@
 <script type="text/javascript" src="/static/js/shared/popup.js"></script>
 <script type="text/javascript" src="/static/js/shared/highlight.js"></script>
 <script type="text/javascript" src="/static/js/invoker.js"></script>
-<script type="text/javascript" src="/static/js/log_streaming.js"></script>
 <script type="module" src="/static/message-viewer-src/message-viewer-init.js"></script>
 <script type="text/javascript" src="/static/js/service/ide-tokenizers.js"></script>
 <script type="text/javascript" src="/static/js/service/ide-highlight.js"></script>
@@ -240,12 +239,6 @@ Ctrl+K for full history"></textarea></form>
 <script src="/static/ace-builds/src/ext-language_tools.js" type="text/javascript" charset="utf-8"></script>
 <script type="text/javascript">
     $.fn.zato.ide.init_editor("{{ current_object_name_url_safe }}");
-    $.fn.zato.log_streaming.init();
-
-
-    window.addEventListener('beforeunload', function() {
-        $.fn.zato.log_streaming.stop_streaming();
-    });
 
     setTimeout(function() {
         var metaTag = document.querySelector('meta[name="generator"]');

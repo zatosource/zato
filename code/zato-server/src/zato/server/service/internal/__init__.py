@@ -250,14 +250,6 @@ class ServerFunctionInvoker(AdminService):
         elif func_name in ('test_logging', 'set_logging'):
             text = self.request.raw['text']
             response = func(text)
-        elif func_name == 'set_log_destination':
-            vendor = self.request.raw['vendor']
-            destination = self.request.raw['destination']
-            response = func(vendor, destination)
-        elif func_name in ('delete_log_destination', 'ping_log_destination'):
-            vendor = self.request.raw['vendor']
-            destination_id = self.request.raw['destination_id']
-            response = func(vendor, destination_id)
         elif func_name == 'get_bearer_token':
             from json import loads as json_loads
             security_id = self.request.raw.get('security_id', '')
@@ -280,11 +272,6 @@ class ServerFunctionInvoker(AdminService):
         elif func_name == 'resolve_on_prem_gateway_remote_address':
             id = int(self.request.raw['id'])
             response = func(id)
-        elif func_name == 'deploy_env_repo':
-            path = self.request.raw['path']
-            files = self.request.raw.get('files') or []
-            is_full = bool(self.request.raw.get('is_full'))
-            response = func(path, files, is_full)
         elif func_name == 'reload_config':
 
             # The worker loads the configuration database whether or not a step of the reload of the config process failed,

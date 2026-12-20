@@ -49,7 +49,7 @@ def check_workflow_in_process(server:'ParallelServer', workflow_name:'str') -> '
     """ Returns whether a workflow is deployed in the engine of this process.
     """
     request = {ModuleCtx.Key_Workflow_Name: workflow_name}
-    response = server.invoke(Workflow_Handler.Service_Check, request, serialize=False, skip_response_elem=True)
+    response = server.invoke(Workflow_Handler.Service_Check, request)
 
     out = response[ModuleCtx.Key_Is_Deployed]
     return out

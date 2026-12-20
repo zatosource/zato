@@ -13,9 +13,9 @@ from django.views.static import serve as static_serve
 
 # Zato
 from zato.admin import settings
-from zato.admin.web.views import account, demo_config, destinations, env_repo, env_variables, \
-    highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, log_streaming, logging_, \
-    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, ssl_config, updates, workflows
+from zato.admin.web.views import account, demo_config, destinations, env_variables, \
+    highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, logging_, \
+    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, updates, workflows
 from zato.admin.web.views.channel import amqp_ as channel_amqp
 from zato.admin.web.views.channel.hl7 import dashboard as channel_hl7_dashboard
 from zato.admin.web.views.channel.hl7 import mllp as channel_hl7_mllp
@@ -40,7 +40,6 @@ from zato.admin.web.views.channel import ibm_mq as channel_ibm_mq
 from zato.admin.web.views.channel import kafka as channel_kafka
 from zato.admin.web.views.gateway import mcp as gateway_mcp
 from zato.admin.web.views.gateway import mcp_connection_lists as gateway_mcp_connection_lists
-from zato.admin.web.views.gateway import rule_engine as gateway_rule_engine
 from zato.admin.web.views.outgoing import graphql as out_graphql
 from zato.admin.web.views.outgoing import grpc as out_grpc
 from zato.admin.web.views.outgoing import ibm_mq as out_ibm_mq
@@ -67,7 +66,6 @@ from zato.admin.web.views.security import tier as security_tier
 from zato.admin.web.views.security.oauth import outconn_client_credentials as oauth_outconn_client_credentials
 from zato.admin.web.views.stats import user as stats_user
 from zato.admin.web.views.monitoring import alert_templates as monitoring_alert_templates
-from zato.admin.web.views.monitoring import config as monitoring_config
 from zato.admin.web.views.vendors import keysight_vision
 from zato.admin.web.views.pubsub import dashboard as pubsub_dashboard
 from zato.admin.web.views.pubsub import queue as pubsub_queue
@@ -80,7 +78,6 @@ from zato.admin.web.views.analytics import screens as analytics_screens
 from zato.admin.web.views import channel_usage
 from zato.admin.web.views import detail_poll
 from zato.admin.web.views import alerting
-from zato.admin.web.views import mapping
 from zato.admin.web.views import message_flow
 from zato.admin.web.views import scheduler_dashboard
 from zato.admin.web.views.check_attr import check_attr_exists
@@ -166,8 +163,6 @@ urlpatterns += [
         login_required(service.enmasse_export), name='service-enmasse-export'),
     url(r'^zato/service/enmasse-import$',
         login_required(service.enmasse_import), name='service-enmasse-import'),
-    url(r'^zato/pubsub/download-openapi$',
-        login_required(service.download_openapi), name='pubsub-download-openapi'),
     ]
 
 # ################################################################################################################################
@@ -418,11 +413,6 @@ urlpatterns += [
         login_required(alerting.api_render), name='alert-rules-api-render'),
     url(r'^zato/alerting/api/save/$',
         login_required(alerting.api_save), name='alert-rules-api-save'),
-
-    # Mappings
-
-    url(r'^zato/mapping/$',
-        login_required(mapping.index), name='mapping'),
 
     # Message flow
 
@@ -679,19 +669,6 @@ urlpatterns += [
 
     url(r'^zato/gateway/mcp/export/(?P<id>.*)/$',
         login_required(gateway_mcp.export), name='gateway-mcp-export'),
-
-    # .. Rule engine API
-
-    url(r'^zato/rule-engine/api/$',
-        login_required(gateway_rule_engine.Index()), name=gateway_rule_engine.Index.url_name),
-    url(r'^zato/rule-engine/api/create/$',
-        login_required(gateway_rule_engine.Create()), name=gateway_rule_engine.Create.url_name),
-    url(r'^zato/rule-engine/api/edit/$',
-        login_required(gateway_rule_engine.Edit()), name=gateway_rule_engine.Edit.url_name),
-    url(r'^zato/rule-engine/api/delete/(?P<id>.*)/$',
-        login_required(gateway_rule_engine.Delete()), name=gateway_rule_engine.Delete.url_name),
-    url(r'^zato/rule-engine/api/get-security-list/$',
-        login_required(gateway_rule_engine.get_security_list), name='rule-engine-api-get-security-list'),
     ]
 
 # ################################################################################################################################
@@ -1461,10 +1438,6 @@ urlpatterns += [
 
 urlpatterns += [
 
-    # Monitoring - configuration
-    url(r'^zato/monitoring/config/$',
-        login_required(monitoring_config.config), name='monitoring-config'),
-
     # Monitoring - alert templates
     url(r'^zato/monitoring/alert-templates/$',
         login_required(monitoring_alert_templates.index), name='alert-templates'),
@@ -1646,36 +1619,9 @@ urlpatterns += [
         login_required(updates.updates_view.delete_schedule), name='updates-delete-schedule'),
     url(r'^zato/updates/download-logs$',
         login_required(updates.download_logs), name='updates-download-logs'),
-
-    # GitHub repository
-
-    url(r'^zato/env-repo/$',
-        login_required(env_repo.env_repo_view.index), name='env-repo'),
-    url(r'^zato/env-repo/status$',
-        login_required(env_repo.env_repo_view.get_status), name='env-repo-status'),
-    url(r'^zato/env-repo/check$',
-        login_required(env_repo.env_repo_view.check), name='env-repo-check'),
-    url(r'^zato/env-repo/switch$',
-        login_required(env_repo.env_repo_view.switch), name='env-repo-switch'),
-    url(r'^zato/env-repo/disconnect$',
-        login_required(env_repo.env_repo_view.disconnect), name='env-repo-disconnect'),
-    url(r'^zato/env-repo/pull$',
-        login_required(env_repo.env_repo_view.pull), name='env-repo-pull'),
 ]
 
 # ################################################################################################################################
-
-urlpatterns += [
-
-    # Log streaming
-
-    url(r'^zato/log-streaming/toggle$',
-        login_required(log_streaming.toggle_streaming), name='log-streaming-toggle'),
-    url(r'^zato/log-streaming/status$',
-        login_required(log_streaming.get_status), name='log-streaming-status'),
-    url(r'^zato/log-streaming/read$',
-        login_required(log_streaming.read_log_entries), name='log-streaming-read'),
-]
 
 urlpatterns += [
 
@@ -1790,30 +1736,6 @@ urlpatterns += [
         login_required(logging_.test), name='settings-logging-test'),
     url(r'^zato/logging/save$',
         login_required(logging_.save), name='settings-logging-save'),
-    url(r'^zato/logging/destination/save$',
-        login_required(logging_.destination_save), name='settings-logging-destination-save'),
-    url(r'^zato/logging/destination/delete$',
-        login_required(logging_.destination_delete), name='settings-logging-destination-delete'),
-    url(r'^zato/logging/destination/ping$',
-        login_required(logging_.destination_ping), name='settings-logging-destination-ping'),
-]
-# ################################################################################################################################
-# ################################################################################################################################
-
-urlpatterns += [
-
-    # Settings - SSL config
-
-    url(r'^zato/ssl-config/$',
-        login_required(ssl_config.index), name='settings-ssl-config'),
-    url(r'^zato/ssl-config/refresh/$',
-        login_required(ssl_config.refresh), name='settings-ssl-config-refresh'),
-    url(r'^zato/ssl-config/public-endpoint/$',
-        login_required(ssl_config.public_endpoint), name='settings-ssl-config-public-endpoint'),
-    url(r'^zato/ssl-config/lets-encrypt/$',
-        login_required(ssl_config.set_lets_encrypt), name='settings-ssl-config-lets-encrypt'),
-    url(r'^zato/ssl-config/check-port/$',
-        login_required(ssl_config.check_port), name='settings-ssl-config-check-port'),
 ]
 # ################################################################################################################################
 # ################################################################################################################################

@@ -16,10 +16,6 @@ let Copy_Tooltip_Timeout = 1000;
         'setPointerCapture'
     ];
 
-    var suppressedErrors = [
-        'log-streaming'
-    ];
-
     var originalWarn = console.warn;
     console.warn = function() {
         var args = Array.prototype.slice.call(arguments);
@@ -34,18 +30,6 @@ let Copy_Tooltip_Timeout = 1000;
             return;
         }
         originalWarn.apply(console, arguments);
-    };
-
-    var originalError = console.error;
-    console.error = function(message) {
-        if (typeof message === 'string') {
-            for (var i = 0; i < suppressedErrors.length; i++) {
-                if (message.includes(suppressedErrors[i])) {
-                    return;
-                }
-            }
-        }
-        originalError.apply(console, arguments);
     };
 })();
 

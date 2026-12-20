@@ -3,11 +3,7 @@
 $.fn.zato.logging.config = {
     testUrl: '/zato/logging/test',
     saveUrl: '/zato/logging/save',
-    destinationSaveUrl: '/zato/logging/destination/save',
-    destinationDeleteUrl: '/zato/logging/destination/delete',
-    destinationPingUrl: '/zato/logging/destination/ping',
-    statusClearMs: 4000,
-    vendors: ['splunk']
+    statusClearMs: 4000
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -65,9 +61,6 @@ $.fn.zato.logging.init = function(pageData) {
 
     // .. the logger levels editor ..
     logging.levels.init(pageData.logging_text);
-
-    // .. the per-vendor destination lists ..
-    logging.destinations.init(pageData.destinations);
 
     // .. fade in.
     kit.reveal();

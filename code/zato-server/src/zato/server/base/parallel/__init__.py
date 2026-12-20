@@ -43,7 +43,6 @@ from zato.common.db_env.outage import call_until_available
 from zato.common.exception import JobRunFailed, Reportable
 from zato.common.facade import SecurityFacade
 from zato.common.json_internal import loads
-from zato.common.log_streaming import LogStreamingManager
 from zato.common.marshal_.api import MarshalAPI
 from zato.common.odb.api import PoolStore
 from zato.common.odb.model import Job, PubSubPermission, PubSubSubscription, SecurityBase
@@ -66,8 +65,6 @@ from zato.common.util.file_system import get_file_digest, get_python_files
 from zato.common.util.gateway import ensure_mcp_gateway_exists, ensure_mcp_oauth_metadata_channel_exists
 from zato.common.util.hot_deploy_ import extract_pickup_from_items
 from zato.common.util.json_ import BasicParser
-from zato.common.util.log_destinations import delete_log_destination, get_log_destinations, ping_log_destination, \
-    set_log_destination
 from zato.common.util.logging_ import get_logging_levels, set_logging_levels, test_logging_levels
 from zato.common.util.platform_ import is_posix
 from zato.common.util.scheduler import ensure_alerting_job_exists, ensure_cert_check_job_exists, ensure_dlq_rule_job_exists, \
@@ -348,9 +345,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         # The main config store
         self.config = ConfigStore()
-
-        # Log streaming manager
-        self.log_streaming_manager = LogStreamingManager()
 
 # ################################################################################################################################
 
@@ -2374,52 +2368,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
-    def get_log_destinations(self) -> 'strdict':
-        out = get_log_destinations(self.repo_location)
-        return out
-
-# ################################################################################################################################
-
-    def set_log_destination(self, vendor:'str', destination:'strdict') -> 'strdict':
-        out = set_log_destination(self.repo_location, vendor, destination)
-        return out
-
-# ################################################################################################################################
-
-    def delete_log_destination(self, vendor:'str', destination_id:'int') -> 'strdict':
-        out = delete_log_destination(self.repo_location, vendor, destination_id)
-        return out
-
-# ################################################################################################################################
-
-    def ping_log_destination(self, vendor:'str', destination_id:'int') -> 'strdict':
-        out = ping_log_destination(self.repo_location, vendor, destination_id)
-        return out
-
-# ################################################################################################################################
-
-    def get_env_repo_dir(self) -> 'anydict':
-        """ Returns where the dashboard keeps checkouts of repositories for this server.
-        """
-        # Zato
-        from zato.server.env_repo import get_repo_dir
-
-        out = {'repo_dir': get_repo_dir(self)}
-        return out
-
-# ################################################################################################################################
-
-    def deploy_env_repo(self, path:'str', files:'strlist', is_full:'bool') -> 'anydict':
-        """ Deploys a checkout of a repository the dashboard pulled, see zato.server.env_repo.deploy.
-        """
-        # Zato
-        from zato.server.env_repo import deploy
-
-        out = deploy(self, path, files, is_full)
-        return out
-
-# ################################################################################################################################
-
     def import_enmasse(self, file_content:'str', file_name:'str') -> 'str':
 
         # stdlib
@@ -2706,20 +2654,6 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         result = facade.run_enmasse_sync_import(config_path)
         return result.is_ok
-
-# ################################################################################################################################
-
-    def download_pubsub_openapi(self):
-
-        # Zato
-        import zato.server.service.internal.pubsub
-
-        openapi_path = os.path.join(os.path.dirname(zato.server.service.internal.pubsub.__file__), 'openapi.yaml')
-
-        with open(openapi_path) as f:
-            data = f.read()
-
-        return data
 
 # ################################################################################################################################
 

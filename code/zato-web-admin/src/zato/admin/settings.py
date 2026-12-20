@@ -15,7 +15,6 @@ import os
 from django.utils.csp import CSP
 
 # Zato
-from zato.common.lets_encrypt.config import get_dashboard_host_names
 from zato.common.util.open_ import open_r
 
 # SQLAlchemy
@@ -171,10 +170,6 @@ else:
     _csrf_trusted_origins.append(f'https://{common_name}:{dashboard_ssl_port}')
 
 CSRF_TRUSTED_ORIGINS = _csrf_trusted_origins
-
-# The host names under which the shared HTTPS port serves the Dashboard are trusted as well
-for dashboard_host_name in get_dashboard_host_names(dict(os.environ)):
-    CSRF_TRUSTED_ORIGINS.append(f'https://{dashboard_host_name}')
 
 APPEND_SLASH = True
 

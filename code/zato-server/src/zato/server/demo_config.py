@@ -206,7 +206,6 @@ _marker_name = 'default'
 _baseline_security_names = [
     'admin.invoke',
     'ide_publisher',
-    'zato.log.streaming',
     'django',
     'metrics',
 ]

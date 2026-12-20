@@ -187,8 +187,7 @@ dashboard:
 
 server:
 	clear
-	cd ~/env/qs-1/ && Zato_SSL_Dir=$(HAPROXY_DEV_DIR) Zato_Lets_Encrypt_HAProxy_Config=$(HAPROXY_DEV_DIR)/haproxy.cfg \
-		zato start server1/ --fg --verbose
+	cd ~/env/qs-1/ && zato start server1/ --fg --verbose
 
 scheduler:
 	clear

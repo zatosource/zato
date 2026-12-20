@@ -79,16 +79,8 @@ class Create(ZatoCommand):
             ide_publisher_sec = HTTPBasicAuth(
                 None, IDEDeploy.Username, True, IDEDeploy.Username, 'IDE Publishers', self.generate_password())
 
-            streaming_password = os.environ.get('Zato_Log_Streaming_Password')
-            if not streaming_password:
-                streaming_password = self.generate_password()
-
-            streaming_sec = HTTPBasicAuth(
-                None, 'zato.log.streaming', True, 'zato.log.streaming', 'Log streaming API', streaming_password)
-
             session.add(admin_invoke_sec)
             session.add(ide_publisher_sec)
-            session.add(streaming_sec)
 
             session.flush()
 
@@ -105,7 +97,7 @@ class Create(ZatoCommand):
             openapi_handler_service = Service(None, openapi_service_name, True, openapi_service_name, True)
             session.add(openapi_handler_service)
 
-            ping_service = self.add_ping_service(session)
+            self.add_ping_service(session)
             self.add_mcp_oauth_metadata_channel(session)
 
             # Create Django security definition
@@ -118,7 +110,6 @@ class Create(ZatoCommand):
             self.add_django_channel(session, admin_invoke_sec, django_sec)
             self.add_ide_publisher_channel(session, ide_publisher_service, ide_publisher_sec)
             self.add_metrics_channel(session, metrics_service)
-            self.add_streaming_channels(session, ping_service, streaming_sec)
             create_openapi_channel(session, openapi_handler_service)
             self.add_pubsub_rest_channels(session)
 
@@ -188,8 +179,6 @@ class Create(ZatoCommand):
             None, 'zato.ping', True, True, 'channel',
             'plain_http', None, '/zato/ping', None, '', None, IO.FORMAT.JSON, service=ping_service)
         session.add(ping_no_sec_channel)
-
-        return ping_service
 
 # ################################################################################################################################
 
@@ -268,30 +257,6 @@ class Create(ZatoCommand):
             IO.FORMAT.JSON, service=service,
             security=security)
         session.add(channel)
-
-# ################################################################################################################################
-
-    def add_streaming_channels(self, session, service, security):
-        """ Adds channels for log streaming API.
-        """
-
-        # Zato
-        from zato.common.api import DATA_FORMAT
-        from zato.common.odb.model import HTTPSOAP
-
-        # Toggle log streaming on/off
-        toggle_channel = HTTPSOAP(
-            None, 'zato.log.streaming.toggle', True, True, 'channel',
-            'plain_http', None, '/api/log/streaming/toggle', None, '', None, DATA_FORMAT.JSON,
-            service=service, security=security)
-        session.add(toggle_channel)
-
-        # Get log streaming status
-        status_channel = HTTPSOAP(
-            None, 'zato.log.streaming.status', True, True, 'channel',
-            'plain_http', None, '/api/log/streaming/status', None, '', None, DATA_FORMAT.JSON,
-            service=service, security=security)
-        session.add(status_channel)
 
 # ################################################################################################################################
 

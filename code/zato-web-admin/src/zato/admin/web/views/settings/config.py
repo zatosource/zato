@@ -110,23 +110,6 @@ env_variables_page_config['textarea_label'] = 'Variables'
 env_variables_page_config['textarea_placeholder'] = 'KEY=value, one per line, e.g.:\nMY_API_KEY=abc123\nDEBUG=1'
 env_variables_page_config['content_rows'] = []
 
-env_repo_page_config = {}
-env_repo_page_config['title'] = 'GitHub repository'
-env_repo_page_config['api_prefix'] = '/zato/env-repo/'
-env_repo_page_config['connect_label'] = 'Connect'
-env_repo_page_config['allow_label'] = 'Allow access'
-env_repo_page_config['disconnect_label'] = 'Disconnect'
-env_repo_page_config['address_label'] = 'Address'
-env_repo_page_config['branch_label'] = 'Branch'
-env_repo_page_config['pull_label'] = 'Pull'
-env_repo_page_config['push_label'] = 'Push'
-env_repo_page_config['not_connected_label'] = 'Not connected'
-env_repo_page_config['connected_label'] = 'Connected'
-env_repo_page_config['new_repo_label'] = 'Click to create'
-env_repo_page_config['new_repo_hint'] = 'No repo yet?'
-env_repo_page_config['key_help_text'] = 'Copy this key, paste it into the Key field on GitHub and click Add key.'
-env_repo_page_config['key_help_label'] = 'Open the deploy keys page'
-
 sbom_page_config = {}
 sbom_page_config['title'] = 'CycloneDX SBOM'
 sbom_page_config['api_prefix'] = '/zato/sbom/'

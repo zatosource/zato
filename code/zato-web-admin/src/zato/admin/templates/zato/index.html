@@ -42,7 +42,6 @@
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/native-select-chips.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/dashboard-kit/native-select.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/form-highlight.js"></script>
-    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/log_streaming.js"></script>
 
 
     <link rel="stylesheet" media="screen" href="/static/css/navigation/pure-css-navigation.css" />
@@ -252,19 +251,11 @@
                 <nav class="menu">
                     <div class="nav-container">
                         <ul class="first-level left">
-                            {% if 0 %}
-                            <li class="first-level" style="padding-left: 0.3rem">
-                                <a class="menu-link" href="{% url "mapping" %}">Mappings</a>
-                            </li>
-                            {% endif %}
                             <li class="first-level" >
                                 <a class="menu-link"  style="padding-left: 0.3rem" href="#">Services &darr;</a>
                                 <ul>
                                     <li class="child"><a class="menu-link" href="{% url "service-ide" "service" "demo.my-service" %}">IDE</a></li>
                                     <li class="child"><a class="menu-link" href="{% url "service" %}">List services</a></li>
-                                    {% if 0 %}
-                                    <li class="child"><a class="menu-link" href="{% url "rule-engine-api" %}?type_=gateway-rule-engine">Rule engine API</a></li>
-                                    {% endif %}
                                     <li class="child"><a class="menu-link" href="{% url "service-config-tables" %}">Config tables</a></li>
                                 </ul>
                             </li>
@@ -295,7 +286,6 @@
                                     <li class="child"><a class="menu-link" href="{% url "security-spnego" %}">Kerberos</a></li>
                                     <li class="child"><a class="menu-link" href="{% url "security-mtls" %}">mTLS</a></li>
                                     <li class="child"><a class="menu-link" href="{% url "security-ntlm" %}">NTLM</a></li>
-                                    {% if 0 %}<li class="child"><a class="menu-link" href="/zato/ssl-config/">Let's Encrypt</a></li>{% endif %}
                                     <li class="child"><a class="menu-link" href="{% url "security-wss" %}">WS-Security</a></li>
                                     <li class="child"><a class="menu-link" href="{% url "security-tier" %}">Quota tiers</a></li>
                                     {% if 0 %}
@@ -520,9 +510,6 @@
                                     <li class="child"><a class="menu-link" href="{% url "pubsub-subscription" %}">Subscriptions</a></li>
 
 
-                                    {% if 0 %}
-                                    <li class="child" style="border-top: 1px solid #246291"><a class="menu-link" href="javascript:$.fn.zato.pubsub.download_openapi()">Download OpenAPI</a></li>
-                                    {% endif %}
                                 </ul>
                             </li>
 
@@ -572,20 +559,10 @@
                                         </ul>
                                     </li>
                                     <li class="child"><a class="menu-link" href="/zato/updates/">Install updates</a></li>
-                                    {% if 0 %}<li class="child"><a class="menu-link" href="/zato/env-repo/">GitHub repository</a></li>{% endif %}
                                     <li class="child"><a class="menu-link" href="/zato/python-packages/">Python packages</a></li>
                                     <li class="child"><a class="menu-link" href="/zato/env-variables/">Env. variables</a></li>
                                     <li class="child"><a class="menu-link" href="{% url "on-prem-gateway" %}">On-prem gateways</a></li>
                                     <li class="child"><a class="menu-link" href="/zato/sbom/">SBOM</a></li>
-                                    {% if 0 %}
-                                    <li class="child">
-                                        <a class="menu-link" href="#">Log streaming &rarr;</a>
-                                        <ul>
-                                            <li class="child"><a class="menu-link" href="javascript:$.fn.zato.log_streaming.get_status()">Show status</a></li>
-                                            <li class="child"><a class="menu-link" href="javascript:$.fn.zato.log_streaming.toggle()">Toggle streaming</a></li>
-                                        </ul>
-                                    </li>
-                                    {% endif %}
                                 </ul>
                             </li>
 
