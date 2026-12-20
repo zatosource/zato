@@ -52,9 +52,14 @@ class ModuleCtx:
 
 # ################################################################################################################################
 
+def _redirect_to_index() -> 'any_':
+    return HttpResponseRedirect('/zato')
+
+# ################################################################################################################################
+
 @method_allowed('GET')
 def index_redirect(req:'any_') -> 'any_':
-    return HttpResponseRedirect('/zato')
+    return _redirect_to_index()
 
 # ################################################################################################################################
 
@@ -185,6 +190,6 @@ def session_keepalive(req:'any_') -> 'any_':
 @method_allowed('POST')
 def logout(req:'any_') -> 'any_':
     django_logout(req)
-    return index_redirect(req)
+    return _redirect_to_index()
 
 # ################################################################################################################################

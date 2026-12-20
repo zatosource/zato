@@ -38,8 +38,12 @@ class ChatSlackWrapper(Wrapper):
 
         # A single client shared by all the services that access this connection directly,
         # e.g. through self.slack. This is safe because requests sessions maintain
-        # their own HTTP connection pools.
-        self.shared_client = SlackClient(config)
+        # their own HTTP connection pools. An inactive connection may have no token yet,
+        # and it has no client, in the same way that build_wrapper skips it.
+        if config['is_active']:
+            self.shared_client = SlackClient(config)
+        else:
+            self.shared_client = None
 
 # ################################################################################################################################
 
