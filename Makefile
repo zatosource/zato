@@ -140,7 +140,7 @@ sftp: ## Three development OpenSSH SFTP servers in containers on ports 33101-331
 	$(CURDIR)/code/bin/py $(CURDIR)/code/zato-common/src/zato/common/sftp_dev/run.py
 
 api-portal:
-	$(ZATO_PY) -m zato.openapi.app.run
+	Zato_API_Portal_Port=$(Zato_Port_API_Portal) $(ZATO_PY) -m zato.openapi.app.run
 
 api-portal-demo: export Zato_API_Portal_Header_Title = Demo portal
 api-portal-demo: ## Healthcare demo for the API portal - services, security definitions, groups and REST channels, then the portal itself.
