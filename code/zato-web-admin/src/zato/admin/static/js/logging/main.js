@@ -6,9 +6,8 @@ $.fn.zato.logging.config = {
     destinationSaveUrl: '/zato/logging/destination/save',
     destinationDeleteUrl: '/zato/logging/destination/delete',
     destinationPingUrl: '/zato/logging/destination/ping',
-    datadogDefaultAddress: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
     statusClearMs: 4000,
-    vendors: ['splunk', 'datadog', 'grafana']
+    vendors: ['splunk']
 };
 
 // ////////////////////////////////////////////////////////////////////////

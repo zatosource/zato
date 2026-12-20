@@ -36,15 +36,13 @@ logger = getLogger(__name__)
 class ModuleCtx:
     File_Name      = 'log-destinations.json'
     Vendor_Splunk  = 'splunk'
-    Vendor_Datadog = 'datadog'
-    Vendor_Grafana = 'grafana'
     Ping_Timeout   = 10
     Ping_Message   = 'Zato test event'
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-_vendors = [ModuleCtx.Vendor_Splunk, ModuleCtx.Vendor_Datadog, ModuleCtx.Vendor_Grafana]
+_vendors = [ModuleCtx.Vendor_Splunk]
 
 # One lock guards all reads and writes of the destinations file in this process.
 _lock = RLock()
@@ -188,81 +186,10 @@ def _ping_splunk(destination:'stranydict') -> 'None':
         raise Exception(f'Splunk HEC returned {response.status_code}: {response.text}')
 
 # ################################################################################################################################
-
-def _ping_datadog(destination:'stranydict') -> 'None':
-    """ Sends a sample event to the Datadog logs intake API.
-    """
-    event = _get_sample_event()
-
-    entry:'stranydict' = {
-        'ddsource': destination['source'],
-        'service': destination['service'],
-        'message': event['message'],
-    }
-
-    # Tags are optional, include them only if configured.
-    if tags := destination['tags']:
-        entry['ddtags'] = tags
-
-    headers = {'DD-API-KEY': destination['api_key']}
-
-    response = requests_post(destination['address'], json=[entry], headers=headers, timeout=ModuleCtx.Ping_Timeout)
-
-    # Datadog replies with 202 Accepted on success.
-    if not response.ok:
-        raise Exception(f'Datadog intake returned {response.status_code}: {response.text}')
-
-# ################################################################################################################################
-
-def _ping_grafana(destination:'stranydict') -> 'None':
-    """ Sends a sample event to a Grafana Loki push endpoint.
-    """
-    event = _get_sample_event()
-
-    # Stream labels arrive as "name=value" pairs separated by commas ..
-    labels:'stranydict' = {}
-    for pair in destination['stream_labels'].split(','):
-        pair = pair.strip()
-        if pair:
-            name, _, value = pair.partition('=')
-            labels[name.strip()] = value.strip()
-
-    # .. Loki timestamps are nanoseconds since the Unix epoch, as strings ..
-    now = datetime.now(timezone.utc)
-    timestamp_ns = int(now.timestamp() * 1_000_000_000)
-
-    payload = {
-        'streams': [{
-            'stream': labels,
-            'values': [[f'{timestamp_ns}', dumps(event)]],
-        }]
-    }
-
-    headers:'stranydict' = {}
-
-    # The tenant header is only needed with multi-tenant Loki.
-    if tenant_id := destination['tenant_id']:
-        headers['X-Scope-OrgID'] = tenant_id
-
-    # Basic auth credentials are only needed with Grafana Cloud.
-    auth = None
-    if username := destination['username']:
-        auth = (username, destination['api_token'])
-
-    response = requests_post(
-        destination['address'], json=payload, headers=headers, auth=auth, timeout=ModuleCtx.Ping_Timeout)
-
-    # Loki replies with 204 No Content on success.
-    if not response.ok:
-        raise Exception(f'Loki push returned {response.status_code}: {response.text}')
-
-# ################################################################################################################################
 # ################################################################################################################################
 
 _ping_by_vendor = {
     ModuleCtx.Vendor_Splunk:  _ping_splunk,
-    ModuleCtx.Vendor_Datadog: _ping_datadog,
-    ModuleCtx.Vendor_Grafana: _ping_grafana,
 }
 
 # ################################################################################################################################

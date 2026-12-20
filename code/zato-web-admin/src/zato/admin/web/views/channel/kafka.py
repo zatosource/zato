@@ -72,8 +72,11 @@ class Index(_Index):
         if 'security_id' in item:
             item.sec_type = item.auth_type
 
-        # The channel is handled either by a service or by a workflow ..
-        item.handler, item.handler_type = get_listed_handler(item.service, item.workflow)
+        # The channel is handled either by a service or by a workflow, and the item has no attribute
+        # for the one that is not used, because the list keeps only the non-empty values ..
+        service_name = item.get('service')
+        workflow_name = item.get('workflow')
+        item.handler, item.handler_type = get_listed_handler(service_name, workflow_name)
 
         # .. the Consumer and Routing tabs' fields are opaque attributes ..
         kafka_consumer_tab.fill_row(item)

@@ -95,8 +95,6 @@ $.fn.zato.logging.destinations._renderList = function(vendor) {
 // ////////////////////////////////////////////////////////////////////////
 
 $.fn.zato.logging.destinations._showForm = function(vendor, item) {
-    var config = $.fn.zato.logging.config;
-
     var $form = $('#logging-form-' + vendor);
 
     // Fill in the fields, either from the destination being edited or with the defaults ..
@@ -111,11 +109,6 @@ $.fn.zato.logging.destinations._showForm = function(vendor, item) {
             $field.val(item ? item[fieldName] : '');
         }
     });
-
-    // .. a new Datadog destination starts with the public intake URL ..
-    if (!item && vendor === 'datadog') {
-        $form.find('[data-field="address"]').val(config.datadogDefaultAddress);
-    }
 
     // .. an empty list makes no sense next to an open form, hide it whole
     // .. so its padding does not leave a blank strip above the form ..

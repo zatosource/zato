@@ -13,8 +13,8 @@ from django.views.static import serve as static_serve
 
 # Zato
 from zato.admin import settings
-from zato.admin.web.views import account, datadog, demo_config, destinations, env_repo, env_variables, \
-    grafana_cloud, highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, log_streaming, logging_, \
+from zato.admin.web.views import account, demo_config, destinations, env_repo, env_variables, \
+    highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, log_streaming, logging_, \
     main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, ssl_config, updates, workflows
 from zato.admin.web.views.channel import amqp_ as channel_amqp
 from zato.admin.web.views.channel.hl7 import dashboard as channel_hl7_dashboard
@@ -1661,32 +1661,6 @@ urlpatterns += [
         login_required(env_repo.env_repo_view.disconnect), name='env-repo-disconnect'),
     url(r'^zato/env-repo/pull$',
         login_required(env_repo.env_repo_view.pull), name='env-repo-pull'),
-
-    # Monitoring - Grafana Cloud
-
-    url(r'^zato/monitoring/grafana-cloud/$',
-        login_required(grafana_cloud.index), name='monitoring-grafana-cloud'),
-    url(r'^zato/monitoring/grafana-cloud/test-connection$',
-        login_required(grafana_cloud.test_connection), name='monitoring-grafana-cloud-test-connection'),
-
-    # Monitoring - Datadog
-
-    url(r'^zato/monitoring/datadog/$',
-        login_required(datadog.index), name='monitoring-datadog'),
-    url(r'^zato/monitoring/datadog/test-connection$',
-        login_required(datadog.test_connection), name='monitoring-datadog-test-connection'),
-    url(r'^zato/monitoring/datadog/toggle-enabled$',
-        login_required(datadog.toggle_enabled), name='monitoring-datadog-toggle-enabled'),
-    url(r'^zato/monitoring/datadog/save-config$',
-        login_required(datadog.save_config), name='monitoring-datadog-save-config'),
-    url(r'^zato/monitoring/datadog/restart-scheduler$',
-        login_required(datadog.restart_scheduler), name='monitoring-datadog-restart-scheduler'),
-    url(r'^zato/monitoring/datadog/restart-server$',
-        login_required(datadog.restart_server), name='monitoring-datadog-restart-server'),
-    url(r'^zato/monitoring/datadog/restart-proxy$',
-        login_required(datadog.restart_proxy), name='monitoring-datadog-restart-proxy'),
-    url(r'^zato/monitoring/datadog/restart-dashboard$',
-        login_required(datadog.restart_dashboard), name='monitoring-datadog-restart-dashboard'),
 ]
 
 # ################################################################################################################################

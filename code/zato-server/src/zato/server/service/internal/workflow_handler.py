@@ -14,8 +14,10 @@ from zato.common.api import CONNECTION, FileTransfer, GENERIC, KAFKA, URL_TYPE, 
 from zato.common.odb.model import GenericConn, HTTPSOAP, Job
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.common.util.workflow_handler import validate_handler, validate_handler_keys
+from zato.common.worker_slot import is_config_process
 from zato.server.queue_bridge.recv import parse_routing
 from zato.server.service.internal import AdminService
+from zato.server.workflow_query import check_workflow_in_process, query_workflow_is_deployed
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,10 +40,15 @@ def ensure_workflow_is_deployed(service:'Service', workflow_name:'str') -> 'None
         msg = f'Workflow `{workflow_name}` cannot be a handler because the workflow engine is not installed'
         raise Exception(msg)
 
-    request = {'workflow_name': workflow_name}
-    response = service.invoke(Workflow_Handler.Service_Check, request, skip_response_elem=True)
+    # The engine runs in the worker only, so the config process asks the worker ..
+    if is_config_process():
+        is_deployed = query_workflow_is_deployed(service.server, workflow_name)
 
-    if not response['is_deployed']:
+    # .. and any other process checks it in its own engine.
+    else:
+        is_deployed = check_workflow_in_process(service.server, workflow_name)
+
+    if not is_deployed:
         msg = f'Workflow `{workflow_name}` is not deployed'
         raise Exception(msg)
 
