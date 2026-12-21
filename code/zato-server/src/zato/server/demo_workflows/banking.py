@@ -204,4 +204,60 @@ class ReserveFunds(Service):
         self.response.payload.available_balance = available_balance
 
 # ################################################################################################################################
+
+class CustomerScreened(Service):
+    """ Records that the screening of a customer completed with no match.
+    """
+    name = 'demo.banking.onboarding.customer-screened'
+
+    input = 'application_id'
+    output = 'application_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.application_id = self.request.input.application_id
+        self.response.payload.status = 'screened'
+
+# ################################################################################################################################
+
+class AmountConverted(Service):
+    """ Records the amount of a card payment converted into the currency of the card account.
+    """
+    name = 'demo.banking.cards.amount-converted'
+
+    input = 'payment_id'
+    output = 'payment_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.payment_id = self.request.input.payment_id
+        self.response.payload.status = 'converted'
+
+# ################################################################################################################################
+
+class AccountReady(Service):
+    """ Records that a new account is open and ready, for the system that sent the application to read its status.
+    """
+    name = 'demo.banking.onboarding.account-ready'
+
+    input = 'application_id'
+    output = 'application_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.application_id = self.request.input.application_id
+        self.response.payload.status = 'ready'
+
+# ################################################################################################################################
+
+class PaymentAuthorized(Service):
+    """ Records that a card payment is authorized, for the card processor that requested it to read its status.
+    """
+    name = 'demo.banking.cards.payment-authorized'
+
+    input = 'payment_id'
+    output = 'payment_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.payment_id = self.request.input.payment_id
+        self.response.payload.status = 'authorized'
+
+# ################################################################################################################################
 # ################################################################################################################################

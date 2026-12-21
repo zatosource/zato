@@ -13,49 +13,49 @@ security:
 
 groups:
 
-  - name: mcp.porting.fraud
+  - name: mcp.Port-out protection.Fraud agent
     members:
       - demo.workflows.mcp
 
-  - name: mcp.payment.processor
+  - name: mcp.Card payment.Card processor
     members:
       - demo.workflows.mcp
 
 channel_rest:
 
-  - name: broadband.orders
+  - name: Broadband order.Orders API
     service: demo.telco.crm.place-order
     security: demo.workflows.rest
-    url_path: /workflow/broadband
+    url_path: /workflow/broadband-order
     method: POST
     data_format: json
 
-  - name: onboarding.accounts
+  - name: Account opening.Accounts API
     service: demo.banking.onboarding.apply-for-account
     security: demo.workflows.rest
-    url_path: /workflow/onboarding
+    url_path: /workflow/account-opening
     method: POST
     data_format: json
 
 mcp_gateway:
 
-  - name: porting.fraud
-    public_name: porting
-    url_path: /mcp/porting
+  - name: Port-out protection.Fraud agent
+    public_name: port-out-protection
+    url_path: /mcp/port-out-protection
     services:
       - demo.telco.crm.sim-swapped
       - demo.telco.crm.port-out-requested
     security_groups:
-      - mcp.porting.fraud
+      - mcp.Port-out protection.Fraud agent
     validate_input: true
     is_audit_log_active: true
 
-  - name: payment.processor
-    public_name: payment
-    url_path: /mcp/payment
+  - name: Card payment.Card processor
+    public_name: card-payment
+    url_path: /mcp/card-payment
     services:
       - demo.banking.cards.authorization-requested
     security_groups:
-      - mcp.payment.processor
+      - mcp.Card payment.Card processor
     validate_input: true
     is_audit_log_active: true

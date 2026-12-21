@@ -56,27 +56,34 @@ _service_mark_pattern = re.compile(r'\|\s*service\s+(\S+)')
 
 # The workflows of the demo, each with its model as the Workflows screens read it - the participants and the rows of its
 # calls - its state, the people who changed it, its versions, its variables, the errors that its steps fail with,
-# the business key of its instances and the number of its instances. A workflow started from outside has the channel
-# that starts it, with the services behind the channel, and a called workflow has the name of the workflow that calls it.
+# the fields of the messages it receives, the business key of its instances and the number of its instances.
+# A workflow started from outside has the channel that starts it, with the services behind the channel, and a called
+# workflow has the name of the workflow that calls it. Every workflow ends by invoking a service of Zato with its result.
 Workflows:'strdictlist' = [
     {
-        'name': 'broadband',
+        'name': 'Broadband order',
         'domain': 'telco',
         'state': 'deployed',
         'changedBy': 'Maria Johnson',
         'versionBase': '',
         'instanceCount': 28,
         'businessKey': {'name': 'order', 'prefix': 'BBO-', 'start': 48100},
-        'participants': 'Zato\nbroadband | workflow\nInventory\nactivation | called\nBilling\nCustomer | actor',
+        'participants': 'Zato\nBroadband order | workflow\nInventory\nLine activation | called\nBilling\nCustomer | actor',
         'rows': (
             'Place order | 1 > 2 | async\n'
             'Reserve port | 2 > 3 | service demo.telco.inventory.reserve-port\n'
             'Port reserved | 3 > 2 | reply\n'
-            'activation | 2 > 4\n'
+            'Line activation | 2 > 4\n'
             'Line active | 4 > 2 | reply\n'
             'Start billing | 2 > 5 | async | service demo.telco.billing.start-billing\n'
-            'Send confirmation | 2 > 6 | async | service demo.telco.notifications.send-order-completed'
+            'Send confirmation | 2 > 6 | async | service demo.telco.notifications.send-order-completed\n'
+            'Order completed | 2 > 1 | async | message | service demo.telco.crm.order-completed'
         ),
+        'declarations': [
+            {'path': 'Place order.customer', 'type': 'text'},
+            {'path': 'Place order.address', 'type': 'text'},
+            {'path': 'Place order.plan', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Reserve port', 'code': 'inventory.no_free_port', 'message': 'No free port on the access node of the address'},
             {'step': 'Start billing', 'code': None, 'message': 'Connection to billing.internal:443 timed out after 30 s'},
@@ -84,7 +91,6 @@ Workflows:'strdictlist' = [
         'variables': [
             {'name': 'orders', 'scope': 'workflow', 'type': 'integer', 'initial': '0', 'value': 412, 'expiry': '24h',
                 'notify': False},
-            {'name': 'plan', 'scope': 'instance', 'type': 'text', 'initial': '', 'value': None, 'expiry': '', 'notify': False},
         ],
         'versions': [
             {'daysAgo': 2, 'state': 'current', 'changes': {'added': ['Send confirmation'], 'removed': [], 'renamed': []}},
@@ -93,10 +99,10 @@ Workflows:'strdictlist' = [
         'calledBy': None,
         'channel': {
             'type': Channel_Type_REST,
-            'name': 'orders',
+            'name': 'Orders API',
             'settings': {
                 'method': 'POST',
-                'path': '/workflow/broadband',
+                'path': '/workflow/broadband-order',
                 'security': REST_Security_Name,
                 'data_format': 'json',
                 'groups': '[]',
@@ -107,22 +113,27 @@ Workflows:'strdictlist' = [
         },
     },
     {
-        'name': 'activation',
+        'name': 'Line activation',
         'domain': 'telco',
         'state': 'deployed',
         'changedBy': 'Maria Johnson',
         'versionBase': '',
         'instanceCount': 24,
         'businessKey': {'name': 'order', 'prefix': 'BBO-', 'start': 48100},
-        'participants': 'Zato\nactivation | workflow\nProvisioning',
+        'participants': 'Zato\nLine activation | workflow\nProvisioning',
         'rows': (
             'Activate line | 1 > 2 | async\n'
             'Request activation | 2 > 3 | async | service demo.telco.provisioning.request-activation\n'
             "wait at most 2h until status == 'active' | 2 > 2 | async\n"
-            'Line activated | 3 > 2 | async | message\n'
+            'Line activated | 3 > 2 | async | message | bind status > status set\n'
             "Retry activation | 2 > 3 | opt [status != 'active'] | async | service demo.telco.provisioning.retry-activation "
-                '| end'
+                '| end\n'
+            'Line active | 2 > 1 | async | message | service demo.telco.crm.line-active'
         ),
+        'declarations': [
+            {'path': 'Activate line.order', 'type': 'text'},
+            {'path': 'Line activated.status', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Request activation', 'code': 'provisioning.port_in_use',
                 'message': 'The reserved port is in use by another line'},
@@ -137,26 +148,33 @@ Workflows:'strdictlist' = [
             {'daysAgo': 4, 'state': 'current', 'changes': {'added': ['Retry activation'], 'removed': [], 'renamed': []}},
             {'daysAgo': 21, 'state': 'running', 'changes': None},
         ],
-        'calledBy': 'broadband',
+        'calledBy': 'Broadband order',
         'channel': None,
     },
     {
-        'name': 'porting',
+        'name': 'Port-out protection',
         'domain': 'telco',
         'state': 'deployed',
         'changedBy': 'Robert Brown',
         'versionBase': '',
         'instanceCount': 24,
         'businessKey': {'name': 'phone', 'prefix': '+1215555', 'start': 1040},
-        'participants': 'Zato\nporting | workflow\nClearinghouse\ntakeover | called',
+        'participants': 'Zato\nPort-out protection | workflow\nClearinghouse\nAccount takeover | called',
         'rows': (
-            'SIM swapped | 1 > 2 | async\n'
-            'Port-out requested | 1 > 2 | async\n'
-            "takeover | 2 > 4 | alt [within(24h, sim == 'swapped' then port == 'requested')]\n"
+            'SIM swapped | 1 > 2 | async | bind sim > sim set\n'
+            'Port-out requested | 1 > 2 | async | bind port > port set\n'
+            "Account takeover | 2 > 4 | alt [within(24h, sim == 'swapped' then port == 'requested')]\n"
             'Takeover stopped | 4 > 2 | reply\n'
             'Approve port-out | 2 > 3 | else | service demo.telco.clearinghouse.approve-port-out\n'
-            'Port-out approved | 3 > 2 | reply | end'
+            'Port-out approved | 3 > 2 | reply | end\n'
+            'Request handled | 2 > 1 | async | message | service demo.telco.crm.port-out-request-handled'
         ),
+        'declarations': [
+            {'path': 'SIM swapped.phone', 'type': 'text'},
+            {'path': 'SIM swapped.sim', 'type': 'text'},
+            {'path': 'Port-out requested.phone', 'type': 'text'},
+            {'path': 'Port-out requested.port', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Approve port-out', 'code': 'clearinghouse.request_closed',
                 'message': 'The clearinghouse already completed the port-out request'},
@@ -168,18 +186,18 @@ Workflows:'strdictlist' = [
             {'name': 'port', 'scope': 'instance', 'type': 'text', 'initial': '', 'value': None, 'expiry': '', 'notify': False},
         ],
         'versions': [
-            {'daysAgo': 5, 'state': 'current', 'changes': {'added': ['takeover'], 'removed': ['Suspend port-out'],
+            {'daysAgo': 5, 'state': 'current', 'changes': {'added': ['Account takeover'], 'removed': ['Suspend port-out'],
                 'renamed': []}},
             {'daysAgo': 26, 'state': 'retired', 'changes': None},
         ],
         'calledBy': None,
         'channel': {
             'type': Channel_Type_MCP,
-            'name': 'fraud',
+            'name': 'Fraud agent',
             'settings': {
-                'path': '/mcp/porting',
+                'path': '/mcp/port-out-protection',
                 'security': MCP_Security_Name,
-                'tool': 'porting',
+                'tool': 'port-out-protection',
                 'description': 'Reports a SIM swap or a port-out request of a phone number',
                 'effect': 'read_write',
                 'responds': 'instance_id',
@@ -189,21 +207,25 @@ Workflows:'strdictlist' = [
         },
     },
     {
-        'name': 'takeover',
+        'name': 'Account takeover',
         'domain': 'telco',
         'state': 'deployed',
         'changedBy': 'Robert Brown',
         'versionBase': '',
         'instanceCount': 6,
         'businessKey': {'name': 'phone', 'prefix': '+1215555', 'start': 1040},
-        'participants': 'Zato\ntakeover | workflow\nClearinghouse\nFraud system\nSubscriber | actor',
+        'participants': 'Zato\nAccount takeover | workflow\nClearinghouse\nFraud system\nSubscriber | actor',
         'rows': (
             'Stop takeover | 1 > 2 | async\n'
             'Suspend port-out | 2 > 3 | service demo.telco.clearinghouse.suspend-port-out\n'
             'Port-out suspended | 3 > 2 | reply\n'
             'Report takeover | 2 > 4 | async | service demo.telco.fraud.report-suspected-takeover\n'
-            'Send security alert | 2 > 5 | async | service demo.telco.notifications.send-security-alert'
+            'Send security alert | 2 > 5 | async | service demo.telco.notifications.send-security-alert\n'
+            'Takeover stopped | 2 > 1 | async | message | service demo.telco.crm.takeover-stopped'
         ),
+        'declarations': [
+            {'path': 'Stop takeover.phone', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Suspend port-out', 'code': 'clearinghouse.request_closed',
                 'message': 'The clearinghouse already completed the port-out request'},
@@ -216,27 +238,32 @@ Workflows:'strdictlist' = [
         'versions': [
             {'daysAgo': 5, 'state': 'current', 'changes': None},
         ],
-        'calledBy': 'porting',
+        'calledBy': 'Port-out protection',
         'channel': None,
     },
     {
-        'name': 'onboarding',
+        'name': 'Account opening',
         'domain': 'banking',
         'state': 'deployed',
         'changedBy': 'Anna Miller',
         'versionBase': '',
         'instanceCount': 30,
         'businessKey': {'name': 'application', 'prefix': 'ACC-', 'start': 2210},
-        'participants': 'Zato\nonboarding | workflow\nscreening | called\nCore banking\nCustomer | actor',
+        'participants': 'Zato\nAccount opening | workflow\nCustomer screening | called\nCore banking\nCustomer | actor',
         'rows': (
             'Apply for account | 1 > 2 | async\n'
-            'screening | 2 > 3\n'
+            'Customer screening | 2 > 3\n'
             'Customer screened | 3 > 2 | reply\n'
             'Open account | 2 > 4 | service demo.banking.core.open-account\n'
             'Account opened | 4 > 2 | reply\n'
             'Pay welcome bonus | 2 > 4 | opt [budget >= bonus] | async | service demo.banking.core.pay-welcome-bonus | end\n'
-            'Send welcome pack | 2 > 5 | async | service demo.banking.notifications.send-welcome-pack'
+            'Send welcome pack | 2 > 5 | async | service demo.banking.notifications.send-welcome-pack\n'
+            'Account ready | 2 > 1 | async | message | service demo.banking.onboarding.account-ready'
         ),
+        'declarations': [
+            {'path': 'Apply for account.customer', 'type': 'text'},
+            {'path': 'Apply for account.product', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Open account', 'code': None, 'message': 'The core banking system returned HTTP 502 Bad Gateway'},
             {'step': 'Pay welcome bonus', 'code': 'core.budget_exhausted',
@@ -257,10 +284,10 @@ Workflows:'strdictlist' = [
         'calledBy': None,
         'channel': {
             'type': Channel_Type_REST,
-            'name': 'accounts',
+            'name': 'Accounts API',
             'settings': {
                 'method': 'POST',
-                'path': '/workflow/onboarding',
+                'path': '/workflow/account-opening',
                 'security': REST_Security_Name,
                 'data_format': 'json',
                 'groups': '[]',
@@ -271,21 +298,25 @@ Workflows:'strdictlist' = [
         },
     },
     {
-        'name': 'screening',
+        'name': 'Customer screening',
         'domain': 'banking',
         'state': 'deployed',
         'changedBy': 'Anna Miller',
         'versionBase': '',
         'instanceCount': 26,
         'businessKey': {'name': 'application', 'prefix': 'ACC-', 'start': 2210},
-        'participants': 'Zato\nscreening | workflow\nIdentity check\nSanctions list',
+        'participants': 'Zato\nCustomer screening | workflow\nIdentity check\nSanctions list',
         'rows': (
             'Screen customer | 1 > 2 | async\n'
             'Verify identity | 2 > 3 | service demo.banking.identity.verify-identity\n'
             'Identity verified | 3 > 2 | reply\n'
             'Check sanctions | 2 > 4 | service demo.banking.compliance.check-sanctions\n'
-            'No match found | 4 > 2 | reply'
+            'No match found | 4 > 2 | reply\n'
+            'Customer screened | 2 > 1 | async | message | service demo.banking.onboarding.customer-screened'
         ),
+        'declarations': [
+            {'path': 'Screen customer.customer', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Verify identity', 'code': 'identity.document_expired',
                 'message': 'The identity document of the customer has expired'},
@@ -298,27 +329,33 @@ Workflows:'strdictlist' = [
             {'daysAgo': 8, 'state': 'current', 'changes': {'added': ['Check sanctions'], 'removed': [], 'renamed': []}},
             {'daysAgo': 30, 'state': 'retired', 'changes': None},
         ],
-        'calledBy': 'onboarding',
+        'calledBy': 'Account opening',
         'channel': None,
     },
     {
-        'name': 'payment',
+        'name': 'Card payment',
         'domain': 'banking',
         'state': 'deployed',
         'changedBy': 'Jane Doe',
         'versionBase': '',
         'instanceCount': 22,
         'businessKey': {'name': 'payment', 'prefix': 'PAY-', 'start': 77300},
-        'participants': 'Zato\npayment | workflow\nFraud system\nconversion | called\nCard ledger',
+        'participants': 'Zato\nCard payment | workflow\nFraud system\nCurrency conversion | called\nCard ledger',
         'rows': (
-            'Authorization requested | 1 > 2 | async\n'
+            'Authorization requested | 1 > 2 | async | bind currency > currency set\n'
             'Score payment | 2 > 3 | service demo.banking.fraud.score-payment\n'
             'Payment scored | 3 > 2 | reply\n'
-            "conversion | 2 > 4 | opt [currency != 'EUR']\n"
+            "Currency conversion | 2 > 4 | opt [currency != 'EUR']\n"
             'Amount converted | 4 > 2 | reply | end\n'
             'Reserve funds | 2 > 5 | service demo.banking.ledger.reserve-funds\n'
-            'Funds reserved | 5 > 2 | reply'
+            'Funds reserved | 5 > 2 | reply\n'
+            'Payment authorized | 2 > 1 | async | message | service demo.banking.cards.payment-authorized'
         ),
+        'declarations': [
+            {'path': 'Authorization requested.card', 'type': 'text'},
+            {'path': 'Authorization requested.amount', 'type': 'float'},
+            {'path': 'Authorization requested.currency', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Reserve funds', 'code': 'ledger.insufficient_funds', 'message': 'The card account has insufficient funds'},
             {'step': 'Score payment', 'code': None, 'message': 'The fraud system returned HTTP 503 Service Unavailable'},
@@ -328,7 +365,6 @@ Workflows:'strdictlist' = [
                 'notify': False},
             {'name': 'currency', 'scope': 'instance', 'type': 'text', 'initial': 'EUR', 'value': None, 'expiry': '',
                 'notify': False},
-            {'name': 'amount', 'scope': 'instance', 'type': 'float', 'initial': '0', 'value': None, 'expiry': '', 'notify': False},
         ],
         'versions': [
             {'daysAgo': 1, 'state': 'current', 'changes': {'added': [], 'removed': [],
@@ -338,11 +374,11 @@ Workflows:'strdictlist' = [
         'calledBy': None,
         'channel': {
             'type': Channel_Type_MCP,
-            'name': 'processor',
+            'name': 'Card processor',
             'settings': {
-                'path': '/mcp/payment',
+                'path': '/mcp/card-payment',
                 'security': MCP_Security_Name,
-                'tool': 'payment',
+                'tool': 'card-payment',
                 'description': 'Authorizes a card payment',
                 'effect': 'read_write',
                 'responds': 'instance_id',
@@ -352,19 +388,24 @@ Workflows:'strdictlist' = [
         },
     },
     {
-        'name': 'conversion',
+        'name': 'Currency conversion',
         'domain': 'banking',
         'state': 'deployed',
         'changedBy': 'Jane Doe',
         'versionBase': '',
         'instanceCount': 9,
         'businessKey': {'name': 'payment', 'prefix': 'PAY-', 'start': 77300},
-        'participants': 'Zato\nconversion | workflow\nTreasury',
+        'participants': 'Zato\nCurrency conversion | workflow\nTreasury',
         'rows': (
             'Convert amount | 1 > 2 | async\n'
             'Get exchange rate | 2 > 3 | service demo.banking.treasury.get-exchange-rate\n'
-            'Rate returned | 3 > 2 | reply'
+            'Rate returned | 3 > 2 | reply\n'
+            'Amount converted | 2 > 1 | async | message | service demo.banking.cards.amount-converted'
         ),
+        'declarations': [
+            {'path': 'Convert amount.amount', 'type': 'float'},
+            {'path': 'Convert amount.currency', 'type': 'text'},
+        ],
         'errors': [
             {'step': 'Get exchange rate', 'code': 'treasury.rate_not_published',
                 'message': 'The treasury system has not published the rate of the day'},
@@ -376,7 +417,7 @@ Workflows:'strdictlist' = [
         'versions': [
             {'daysAgo': 6, 'state': 'current', 'changes': None},
         ],
-        'calledBy': 'payment',
+        'calledBy': 'Card payment',
         'channel': None,
     },
 ]

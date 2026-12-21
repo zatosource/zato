@@ -214,4 +214,60 @@ class SendSecurityAlert(Service):
         self.response.payload.channel = 'sms'
 
 # ################################################################################################################################
+
+class LineActive(Service):
+    """ Records that the line of a broadband order is active.
+    """
+    name = 'demo.telco.crm.line-active'
+
+    input = 'order_id'
+    output = 'order_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.order_id = self.request.input.order_id
+        self.response.payload.status = 'active'
+
+# ################################################################################################################################
+
+class TakeoverStopped(Service):
+    """ Records that a suspected takeover of a phone number was stopped.
+    """
+    name = 'demo.telco.crm.takeover-stopped'
+
+    input = 'msisdn'
+    output = 'msisdn', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.msisdn = self.request.input.msisdn
+        self.response.payload.status = 'stopped'
+
+# ################################################################################################################################
+
+class OrderCompleted(Service):
+    """ Records that a broadband order is complete, for the system that placed it to read the status of the order.
+    """
+    name = 'demo.telco.crm.order-completed'
+
+    input = 'order_id'
+    output = 'order_id', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.order_id = self.request.input.order_id
+        self.response.payload.status = 'completed'
+
+# ################################################################################################################################
+
+class PortOutRequestHandled(Service):
+    """ Records how a port-out request of a phone number was handled, for the system that reported it to read.
+    """
+    name = 'demo.telco.crm.port-out-request-handled'
+
+    input = 'msisdn'
+    output = 'msisdn', 'status'
+
+    def handle(self) -> 'None':
+        self.response.payload.msisdn = self.request.input.msisdn
+        self.response.payload.status = 'handled'
+
+# ################################################################################################################################
 # ################################################################################################################################
