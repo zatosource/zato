@@ -9,7 +9,6 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 # stdlib
 import argparse
 import fnmatch
-import glob
 import logging
 import os
 import sys
@@ -28,6 +27,7 @@ from watchdog.observers.polling import PollingObserver
 from watchdog.observers.inotify import InotifyObserver
 
 # Zato
+from zato.common.file_transfer.project import find_deepest_common_directory, find_matching_items, find_watch_directories
 from zato.common.typing_ import cast_
 
 # ################################################################################################################################
@@ -53,187 +53,6 @@ TLS_Material_Patterns = ['*.pem']
 # ################################################################################################################################
 # ################################################################################################################################
 
-pickup_order_patterns = [
-
-    'common*/**',
-    'util*/**',
-    'model*/**',
-    'core*/**',
-    'channel*/**',
-    'adapter*/**',
-    'api*/**',
-    'services*/**',
-    'user-conf/**',
-    '**/config.yaml',
-    '**/enmasse.yaml',
-    '**/config*.y*ml',
-    '**/enmasse*.y*ml',
-]
-
-# Names to ignore in paths
-ignored_names = [
-    '__pycache__',
-    '.git',
-]
-
-# File suffixes to ignore
-ignored_suffixes = [
-    '.pyc',
-    '.pyo',
-    '.so',
-    '.pyd',
-]
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def find_base_directories(directory_path:'str', pattern:'str') -> 'strlist':
-    """ Finds all directories matching the given pattern under directory_path.
-    """
-    out = []
-    full_pattern = os.path.join(directory_path, pattern)
-    directories = glob.glob(full_pattern, recursive=True)
-    for d in directories:
-        if os.path.isdir(d):
-            out.append(d)
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def find_matching_items(directory_path:'str') -> 'strlist':
-    """ Finds all files and directories matching pickup_order_patterns in the given directory.
-    For non-enmasse patterns, returns only the directories containing matches (under "src").
-    For enmasse patterns, returns the full paths to matching files (anywhere in the directory).
-    Returns a list of unique paths sorted alphabetically.
-    """
-    # Make sure we have the absolute path
-    directory_path = os.path.abspath(directory_path)
-
-    # Check if the directory exists
-    if not os.path.isdir(directory_path):
-        raise ValueError(f'Directory does not exist: {directory_path}')
-
-    # Determine the base directories for searching by looking for 'src' and 'config'
-    base_dirs = []
-
-    src_dirs = find_base_directories(directory_path, '**/src')
-    base_dirs.extend(src_dirs)
-
-    config_dirs = find_base_directories(directory_path, '**/config')
-    base_dirs.extend(config_dirs)
-
-    # Store enmasse matches (full paths) and non-enmasse matches (will be directories)
-    enmasse_matches = set()
-    other_dir_matches = set()
-
-    # Process any patterns containing "enmasse" - these can be anywhere in the input directory
-    for pattern in pickup_order_patterns:
-        if 'enmasse' in pattern:
-            # Get the full pattern path
-            if pattern.startswith('**/'):
-                full_pattern = os.path.join(directory_path, pattern)
-            else:
-                full_pattern = os.path.join(directory_path, '**/' + pattern)
-
-            # Find matching items
-            for match in glob.glob(full_pattern, recursive=True):
-                if os.path.isfile(match):
-                    enmasse_matches.add(match.rstrip(os.path.sep))
-
-    # Process non-enmasse patterns within each base directory
-    for base_dir in base_dirs:
-        for pattern in pickup_order_patterns:
-            if 'enmasse' not in pattern:
-                # Get the full pattern path
-                full_pattern = os.path.join(base_dir, '**/' + pattern)
-
-                # Find matching items
-                for match in glob.glob(full_pattern, recursive=True):
-                    directory = os.path.dirname(match) if os.path.isfile(match) else match
-                    other_dir_matches.add(directory.rstrip(os.path.sep))
-
-    # Combine enmasse full paths with unique directories from other matches
-    out = list(enmasse_matches.union(other_dir_matches))
-
-    # Sort the combined results
-    out = sorted(out)
-
-    # Filter out items based on ignored_names and ignored_suffixes
-    filtered_out = []
-    for item in out:
-        should_ignore = False
-
-        # Check if any ignored name is in the path
-        for name in ignored_names:
-            if name in item:
-                should_ignore = True
-                break
-
-        # If not already ignored, check for ignored suffixes
-        if not should_ignore:
-            for suffix in ignored_suffixes:
-                if item.endswith(suffix):
-                    should_ignore = True
-                    break
-
-        # Add to filtered list if not ignored
-        if not should_ignore:
-            filtered_out.append(item)
-
-    out = filtered_out
-
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def find_deepest_common_directory(directories:'list[str]') -> 'str':
-    """ Returns the deepest directory that is common to all input directories.
-
-    For instance, given directories:
-    /home/user/projects/app/src/module1
-    /home/user/projects/app/src/module2
-    /home/user/projects/app/src/lib/common
-
-    This will return '/home/user/projects/app/src'
-
-    If no common directory is found, returns an empty string.
-    """
-    if not directories:
-        return ''
-
-    # Split each path into components
-    paths_components = []
-    for path in directories:
-        components = path.split(os.path.sep)
-        paths_components.append(components)
-
-    # Find the minimum length to avoid index errors
-    min_length = min(len(components) for components in paths_components)
-
-    # Find the common prefix
-    common_components = []
-    for idx in range(min_length):
-        component = paths_components[0][idx]
-        if all(components[idx] == component for components in paths_components):
-            common_components.append(component)
-        else:
-            break
-
-    # Convert back to path
-    if common_components:
-        out = os.path.sep.join(common_components)
-        # Add leading path separator if it was there originally, but ensure only one
-        if directories[0].startswith(os.path.sep):
-            out = os.path.sep + out.lstrip(os.path.sep)
-        return out
-    else:
-        return ''
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 class ZatoFileSystemEventHandler(FileSystemEventHandler):
     """ Custom event handler that processes file system events.
     """
@@ -245,12 +64,17 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         event_types:'strlistnone',
         file_patterns:'strlistnone',
         observer_type:'str'='inotify',
+        project_root:'str'='',
     ) -> 'None':
         """ Initialize with matching directories and event types to track.
         """
         self.matching_dirs = matching_dirs
         self.session = session
         self.invoke_url = invoke_url
+
+        # The root of the project whose matching directories are found again when a file is outside of them,
+        # empty for a directory that is watched as a whole
+        self.project_root = project_root
 
         # The polling observer reports each change once instead of streaming events while a file is written,
         # so file-stability checks have to be performed inline rather than across events.
@@ -312,13 +136,34 @@ class ZatoFileSystemEventHandler(FileSystemEventHandler):
         if not matches_pattern:
             return False
 
-        # For file events, check if the path is in one of our matching directories
+        # For file events, check if the path is in one of our matching directories ..
+        if self._is_in_matching_dir(event_path):
+            return True
+
+        # .. a pickup directory created in the project after the matching directories were found is found now ..
+        if self.project_root:
+            self.matching_dirs = find_matching_items(self.project_root)
+            out = self._is_in_matching_dir(event_path)
+
+        # .. and a directory watched as a whole has no other matching directories.
+        else:
+            out = False
+
+        return out
+
+# ################################################################################################################################
+
+    def _is_in_matching_dir(self, event_path:'str') -> 'bool':
+        """ Returns whether a path is in one of the matching directories.
+        """
         for dir_path in self.matching_dirs:
             if event_path.startswith(dir_path):
-                return True
+                out = True
+                break
+        else:
+            out = False
 
-        # Event is not in any of the matching directories
-        return False
+        return out
 
 # ################################################################################################################################
 
@@ -549,8 +394,10 @@ def watch_directory(
     file_patterns:'strlistnone',
     observer_type:'str'='inotify',
     handler_class:'event_handler_class'=ZatoFileSystemEventHandler,
+    is_project:'bool'=False,
 ) -> 'BaseObserver':
-    """ Sets up a watchdog observer to monitor changes in the deepest common directory.
+    """ Sets up a watchdog observer to monitor changes in the directories of a project,
+    or in the deepest common directory of what matched.
     """
     # Create the appropriate watchdog observer based on type
     if observer_type == 'polling':
@@ -564,19 +411,26 @@ def watch_directory(
     else:
         observer = Observer()
 
-    # Find the deepest common directory to watch ..
-    watch_dir = find_deepest_common_directory(matching_items)
+    # A project is watched in each of its source and configuration directories and nowhere else ..
+    if is_project:
+        project_root = directory_path
+        watch_dirs = find_watch_directories(directory_path, matching_items)
 
-    # .. when everything that matched is a single file, the deepest common path is that file,
-    # so watch the directory that contains it ..
-    if not os.path.isdir(watch_dir):
-        watch_dir = os.path.dirname(watch_dir)
+    # .. anything else is watched in the deepest common directory of what matched, and when everything
+    # that matched is a single file, the deepest common path is that file, so its directory is watched ..
+    else:
+        project_root = ''
+        watch_dir = find_deepest_common_directory(matching_items)
+        if not os.path.isdir(watch_dir):
+            watch_dir = os.path.dirname(watch_dir)
+        watch_dirs = [watch_dir]
 
     # .. create the event handler ..
-    event_handler = handler_class(matching_items, session, invoke_url, event_types, file_patterns, observer_type)
+    event_handler = handler_class(matching_items, session, invoke_url, event_types, file_patterns, observer_type, project_root)
 
     # .. and schedule the observer.
-    _ = observer.schedule(event_handler, watch_dir, recursive=True)
+    for watch_dir in watch_dirs:
+        _ = observer.schedule(event_handler, watch_dir, recursive=True)
 
     return observer
 
@@ -664,26 +518,34 @@ if __name__ == '__main__':
 
     try:
         matching_items = []
+        watch_dirs = []
         pickup_suffixes = (os.path.join('incoming', 'services'), os.path.join('incoming', 'user-conf'))
         is_pickup_directory = base_dir.rstrip(os.path.sep).endswith(pickup_suffixes)
 
         # TLS material and the pickup directories of a server are watched as a whole, without looking for any source layout in them
-        if args.is_tls_material or is_pickup_directory:
-            matching_items = [base_dir]
-            logger.info('Watching for changes in %s', base_dir)
-        else:
+        is_project = True
+        if args.is_tls_material:
+            is_project = False
+        if is_pickup_directory:
+            is_project = False
+
+        if is_project:
             matching_items = find_matching_items(base_dir)
-            if not matching_items:
-                logger.info('No "src" directory found in %s, or no matching items within it. Nothing to watch.', base_dir)
+            watch_dirs = find_watch_directories(base_dir, matching_items)
+            if not watch_dirs:
+                logger.info('No "src" or "config" directory found in %s. Nothing to watch.', base_dir)
             else:
-                common_dir = find_deepest_common_directory(matching_items)
-                logger.info('Watching for changes in %s and subdirectories.', common_dir)
+                logger.info('Watching for changes in %s and subdirectories.', ', '.join(watch_dirs))
                 logger.info('Found %s matching items to process:', len(matching_items))
                 for item in matching_items:
                     logger.info('  %s', item)
+        else:
+            matching_items = [base_dir]
+            watch_dirs = [base_dir]
+            logger.info('Watching for changes in %s', base_dir)
 
         # Start the watcher if we have something to watch
-        if matching_items:
+        if watch_dirs:
 
             # Use the parsed arguments
             file_patterns = args.patterns
@@ -712,6 +574,7 @@ if __name__ == '__main__':
                     file_patterns=file_patterns,
                     observer_type=observer_type,
                     handler_class=handler_class,
+                    is_project=is_project,
                 )
                 observer.start()
                 logger.info('Watching for changes, press Ctrl+C to stop...')
