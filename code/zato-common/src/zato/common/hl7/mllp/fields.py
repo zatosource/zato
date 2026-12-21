@@ -7,7 +7,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # Zato
-from zato.common.api import HL7, HTTP_SOAP
+from zato.common.api import HL7, HTTP_SOAP, Workflow_Handler
 from zato.common.destination.constants import Default_Delivery_Mode, Respond_From_Service
 from zato.common.hl7.fields import ConnectionField, get_bool_names, get_column_defaults, get_defaults, get_int_names, \
     get_names, get_opaque_defaults
@@ -102,6 +102,11 @@ Channel_Fields:'mllp_field_list' = [
     MLLPField('is_active', True, is_column=True),
     MLLPField('hl7_version', HL7.Const.Version.v2.id),
     MLLPField('service', ''),
+
+    # The workflow that handles this channel in place of a service, and how the workflow is started.
+    MLLPField(Workflow_Handler.Key_Workflow, ''),
+    MLLPField(Workflow_Handler.Key_Ack, Workflow_Handler.Default_Ack),
+    MLLPField(Workflow_Handler.Key_Business_Key, Workflow_Handler.Default_Business_Key),
 
     # How this channel's own messages are framed and read.
     MLLPField('start_seq', HL7.Default.start_seq),

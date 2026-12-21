@@ -12,7 +12,7 @@ from json import dumps
 # Zato
 from zato.common.api import GENERIC, HTTP_SOAP, KAFKA, SEC_DEF_TYPE, Sec_Def_Type_Name, Workflow_Handler
 from zato.common.util.delivery_config import Delivery_Field_Defaults
-from zato.common.util.workflow_handler import validate_handler_keys
+from zato.common.util.workflow_handler import set_start_settings, Start_Settings_Kafka, validate_handler_keys
 from zato.cli.enmasse.importers.generic import GenericConnectionImporter
 from zato.cli.enmasse.util.delivery import prepare_delivery_fields
 from zato.cli.enmasse.util.invocation import Retry_Field_Defaults
@@ -59,6 +59,8 @@ Channel_Extra_Field_Defaults.update({
     'group_id': '',
     Workflow_Handler.Key_Service: '',
     Workflow_Handler.Key_Workflow: '',
+    Workflow_Handler.Key_Business_Key: Workflow_Handler.Default_Business_Key,
+    Workflow_Handler.Key_Offset_Commit: Workflow_Handler.Default_Offset_Commit,
 })
 Channel_Extra_Field_Defaults.update(_consumer.Defaults)
 Channel_Extra_Field_Defaults.update(Retry_Field_Defaults)
@@ -305,6 +307,7 @@ class ChannelKafkaImporter(_KafkaImporter):
             raise Exception(f'{self.label} `{name}` needs at least one topic')
 
         validate_handler_keys(connection_def, f'{self.label} `{name}`')
+        set_start_settings(connection_def, Start_Settings_Kafka, f'{self.label} `{name}`')
 
         validate_choice(connection_def, _consumer.Field_Auto_Offset_Reset, KAFKA.AUTO_OFFSET_RESET(), self.label)
         validate_int_fields(connection_def, Channel_Int_Fields, self.label)

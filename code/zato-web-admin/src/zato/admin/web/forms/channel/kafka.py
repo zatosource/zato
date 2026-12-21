@@ -13,8 +13,9 @@ from django import forms
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_security_select, add_select
 from zato.admin.web.forms.base import Form
-from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
+from zato.admin.web.handler import add_handlers, add_start_settings, new_handler_field, new_handler_type_field
 from zato.common.api import HTTP_SOAP, KAFKA
+from zato.common.util.workflow_handler import Start_Settings_Kafka
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -66,6 +67,7 @@ class CreateForm(Form):
         sasl_mechanisms = KAFKA.SASL_MECHANISM()
 
         _ = add_handlers(self, req)
+        add_start_settings(self, Start_Settings_Kafka)
         add_security_select(self, security_list, field_name='security_id')
         add_select(self, 'sasl_mechanism', sasl_mechanisms, needs_initial_select=True)
 

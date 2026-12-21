@@ -59,6 +59,11 @@
         // The type of the empty choice and of an option without one
         empty_type: '',
 
+        // A field that applies to one type of a tabbed select's options has the ID of the select
+        // in the first attribute and the type in the second, and it is disabled while another type is picked
+        dependent_select_attribute: 'data-type-of',
+        dependent_type_attribute: 'data-type-required',
+
         // The class of the text a row shows dimmed after its label, read from the option's attribute in the chips' config
         detail_class: 'zato-dropdown-item-detail'
     };
@@ -230,7 +235,8 @@
 
     // ////////////////////////////////////////////////////////////////////////
 
-    /* A tabbed select's type input has the type of the picked option */
+    /* A tabbed select's type input has the type of the picked option, and the fields that apply
+       to one type only are enabled while that type is picked */
     var refresh_type = function(element) {
         var config = select.native.config;
         var type_input = document.getElementById(element.id + config.type_input_suffix);
@@ -245,6 +251,15 @@
         }
 
         type_input.value = type;
+
+        var dependent_selector = '[' + config.dependent_select_attribute + '="' + element.id + '"]';
+        var dependent_list = document.querySelectorAll(dependent_selector);
+
+        for (var dependent_idx = 0; dependent_idx < dependent_list.length; dependent_idx++) {
+            var dependent = dependent_list[dependent_idx];
+            dependent.disabled = dependent.getAttribute(config.dependent_type_attribute) !== type;
+            $(dependent).trigger(config.updated_event);
+        }
     };
 
     // ////////////////////////////////////////////////////////////////////////

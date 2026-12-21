@@ -15,7 +15,7 @@ from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By,
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff
 from zato.common.odb.model import GenericConn
 from zato.common.util.api import new_cid
-from zato.common.util.workflow_handler import validate_handler_keys
+from zato.common.util.workflow_handler import get_start_attrs, Start_Settings_File_Transfer, validate_handler_keys
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -212,9 +212,15 @@ def export_schedule_list(schedules:'dictlist') -> 'dictlist':
             if name in _non_portable_fields:
                 continue
 
-            # .. and neither do options left at their defaults.
+            # .. and neither do options left at their defaults ..
             if name in _optional_field_defaults:
                 if value == _optional_field_defaults[name]:
+                    continue
+
+            # .. including the start settings of a workflow.
+            if name in Start_Settings_File_Transfer:
+                default, _ = Start_Settings_File_Transfer[name]
+                if value == default:
                     continue
 
             item[name] = value
@@ -260,6 +266,8 @@ def schedule_from_yaml(schedule_def:'stranydict', schedule_id:'str') -> 'stranyd
 
     if workflow_name := schedule_def.get(Workflow_Handler.Key_Workflow):
         out[Workflow_Handler.Key_Workflow] = workflow_name
+        start_attrs = get_start_attrs(schedule_def, workflow_name, Start_Settings_File_Transfer, f'Schedule `{name}`')
+        out.update(start_attrs)
     else:
         out[Workflow_Handler.Key_Service] = schedule_def[Workflow_Handler.Key_Service]
 

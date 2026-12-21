@@ -160,11 +160,13 @@ $.fn.zato.http_soap.data_table.new_row = function(item, data, include_tr) {
         row += String.format("<td class='ignore'>{0}</td>", item.use_mtom == true ? 'True' : 'False');
     }
 
-    /* 12, 13, 13a, 13b */
+    /* 12, 13, 13a, 13b, 13c, 13d */
     if(is_channel) {
         row += String.format("<td class='ignore'>{0}</td>", data.service);
         row += String.format("<td class='ignore'>{0}</td>", item.handler);
         row += String.format("<td class='ignore'>{0}</td>", item.handler_type);
+        row += String.format("<td class='ignore'>{0}</td>", data.workflow_responds);
+        row += String.format("<td class='ignore'>{0}</td>", data.workflow_business_key);
     }
 
     /* 14, 15, 15a, 16 */

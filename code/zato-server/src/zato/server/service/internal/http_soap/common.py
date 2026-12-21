@@ -21,6 +21,7 @@ from zato.common.util.gateway import mcp_service_name
 from zato.common.util.rest_invocation import parse_param_rows, validate_jsonata, validate_xpath
 from zato.common.util.sql import parse_instance_opaque_attr
 from zato.common.util.url_dispatcher import resolve_match_slash
+from zato.common.util.workflow_handler import set_start_settings, Start_Settings_HTTP
 from zato.server.connection.http_soap import BadRequest
 from zato.server.service import AsIs, Boolean, Int
 from zato.server.service.internal import AdminService
@@ -296,8 +297,8 @@ class _BaseGet(AdminService):
     """ Base class for services returning information about HTTP/SOAP objects.
     """
     output = 'id', 'name', 'is_active', 'is_internal', 'url_path', \
-        '-service_id', '-service_name', '-workflow_name', '-security_id', '-security_name', '-sec_type', \
-        '-method', '-soap_action', '-soap_version', '-data_format', '-host', '-ping_method', '-pool_size', \
+        '-service_id', '-service_name', '-workflow_name', '-workflow_responds', '-workflow_business_key', \
+        '-security_id', '-security_name', '-sec_type', '-method', '-soap_action', '-soap_version', '-data_format', '-host', '-ping_method', '-pool_size', \
         '-merge_url_params_req', '-url_params_pri', '-params_pri', '-timeout', \
         '-content_type', \
         Boolean('-match_slash'), '-http_accept', \
@@ -486,6 +487,7 @@ class _CreateEdit(AdminService, _HTTPSOAPService):
         if workflow_name := input.workflow:
             has_service = input.service or input.service_id
             ensure_handler(self, has_service, workflow_name, f'Channel `{input.name}`')
+            set_start_settings(input, Start_Settings_HTTP, f'Channel `{input.name}`')
 
             out = ChannelHandler(None, workflow_name, False)
 

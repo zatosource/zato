@@ -11,8 +11,9 @@ from logging import getLogger
 from threading import Lock
 
 # Zato
-from zato.common.api import CHANNEL
+from zato.common.api import CHANNEL, Workflow_Handler
 from zato.common.audit_log.api import AuditLog
+from zato.common.hl7.exception import HL7ApplicationError
 from zato.common.hl7.mllp.fields import Channel_Defaults, Channel_Int_Names, resolve_max_message_size
 from zato.common.hl7.mllp.haproxy import resolve_internal_port
 from zato.common.hl7.mllp.preprocess import build_channel_tolerance_config
@@ -22,6 +23,8 @@ from zato.common.hl7.mllp.settings import Default_Bind_Address, extract_common_n
 from zato.common.hl7.mllp.state import ChannelState
 from zato.common.typing_ import cast_
 from zato.common.util.api import asbool, hex_sequence_to_bytes, spawn_greenlet
+from zato.common.util.workflow_handler import get_hl7_business_key, WorkflowBusinessKeyMissing, \
+    WorkflowInstanceNotCompleted
 from zato.server.connection.wrapper import Wrapper
 from zato.server.destination.channel import new_channel_item, run_for_channel
 from zato.server.destination.hook import get_message_text
@@ -54,6 +57,9 @@ channel_config_defaults = Channel_Defaults
 
 # Config keys that must be integers but may arrive as strings from opaque storage
 channel_int_config_keys = Channel_Int_Names
+
+# The field of a message whose value is the key of a workflow start when the channel names no business key
+_control_id_field = 'MSH-10'
 
 # What a channel is left accepting when the security definition it names cannot be resolved.
 # No certificate has this, so the channel refuses everything rather than everything through.
@@ -249,6 +255,43 @@ class ChannelHL7MLLPWrapper(Wrapper):
 
 # ################################################################################################################################
 
+    def _start_workflow(self, data:'any_', cid:'str') -> 'any_':
+        """ Starts the workflow that handles this channel with the text of the message, under the business key
+        of the message or else under its control ID as the idempotency key, so that a message sent again starts
+        no second instance. A channel that acknowledges on completion waits until the instance ends,
+        and an instance that does not complete is acknowledged with AE.
+        """
+        message_text = get_message_text(data)
+        description = f'HL7 MLLP channel `{self.config.name}`'
+
+        if business_key := self.config[Workflow_Handler.Key_Business_Key]:
+            key = get_hl7_business_key(message_text, business_key, description)
+        else:
+            key = get_hl7_business_key(message_text, _control_id_field, description)
+
+        if self.config[Workflow_Handler.Key_Ack] == Workflow_Handler.Ack_On_Completion:
+            responds = Workflow_Handler.Responds_Result
+        else:
+            responds = Workflow_Handler.Responds_Instance_ID
+
+        request = {
+            Workflow_Handler.Start_Key_Workflow_Name: self.config[Workflow_Handler.Key_Workflow],
+            Workflow_Handler.Start_Key_Key: key,
+            Workflow_Handler.Start_Key_Input: message_text,
+            Workflow_Handler.Start_Key_Responds: responds,
+            Workflow_Handler.Start_Key_Open_Key_Prefix: '',
+        }
+
+        try:
+            _ = self.parallel_server.invoke(Workflow_Handler.Service_Start, request, cid=cid, channel=CHANNEL.HL7_MLLP)
+        except (WorkflowBusinessKeyMissing, WorkflowInstanceNotCompleted) as e:
+            raise HL7ApplicationError(str(e)) from e
+
+        # The acknowledgment is built from the outcome of the start, the workflow sends no message of its own.
+        return None
+
+# ################################################################################################################################
+
     def _deliver_to_destinations(self, data:'any_', cid:'str') -> 'any_':
         """ Delivers one message to this channel's destinations with nothing between the two, which
         is what a channel that names no service does with everything it accepts. Nothing here looks
@@ -272,11 +315,26 @@ class ChannelHL7MLLPWrapper(Wrapper):
 
 # ################################################################################################################################
 
+    def _get_service_name(self) -> 'str':
+        """ Returns the service that each message matching this channel is handed to, which for a channel
+        that a workflow handles is the service that starts the workflow.
+        """
+        if self.config[Workflow_Handler.Key_Workflow]:
+            out = Workflow_Handler.Service_Start
+        else:
+            out = self.config.service
+
+        return out
+
+# ################################################################################################################################
+
     def _get_callback(self) -> 'callable_':
         """ Returns what each message matching this channel is handed to - the channel's service
         when it names one, and its destinations directly when it does not.
         """
-        if self.config.service:
+        if self.config[Workflow_Handler.Key_Workflow]:
+            out = self._start_workflow
+        elif self.config.service:
             out = self._invoke_service
         else:
             out = self._deliver_to_destinations
@@ -367,6 +425,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
 
             security_common_name=self._get_security_common_name(),
             allowed_networks=self.config.allowed_networks,
+            should_send_ack=self.config[Workflow_Handler.Key_Ack] != Workflow_Handler.Ack_Disabled,
         )
 
         # A channel tunes underneath the listener rather than around it, so anything wider
@@ -464,7 +523,7 @@ class ChannelHL7MLLPWrapper(Wrapper):
                 _shared_state.router.add_route(
                     channel_name=self.config.name,
                     callback=self._get_callback(),
-                    service_name=self.config.service,
+                    service_name=self._get_service_name(),
                     has_destinations=bool(self.config.destinations),
                     msh3_sending_application=self.config.msh3_sending_app,
                     msh4_sending_facility=self.config.msh4_sending_facility,

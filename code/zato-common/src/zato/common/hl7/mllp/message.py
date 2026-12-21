@@ -100,12 +100,14 @@ def handle_duplicate(
             audit_log, channel_name, message_text,
             cid=audit_cid, msg_id=control_id, attrs=audit_attrs, endpoint=connection_context.endpoint,
             is_export_payload_active=is_export_payload_active)
-        _ = audit_ack_sent(
-            audit_log, channel_name, Accepted_Ack_Code, ack_string,
-            cid=audit_cid, msg_id=control_id, facility=audit_attrs['facility'],
-            is_export_payload_active=is_export_payload_active)
+        if settings.should_send_ack:
+            _ = audit_ack_sent(
+                audit_log, channel_name, Accepted_Ack_Code, ack_string,
+                cid=audit_cid, msg_id=control_id, facility=audit_attrs['facility'],
+                is_export_payload_active=is_export_payload_active)
 
-    server.send_framed(active_socket, ack_string, settings, connection_context)
+    if settings.should_send_ack:
+        server.send_framed(active_socket, ack_string, settings, connection_context)
 
 # ################################################################################################################################
 
@@ -410,8 +412,8 @@ def handle_message(
         # .. and everything else is acknowledged by an acknowledgment built here ..
         ack_string = resolve_reply(callback_response, msh_line, ack_code, error_text, error_condition)
 
-        # .. the acknowledgment lands on the same cid as the receipt it answers ..
-        if audit_log and audit_channel_name:
+        # .. the acknowledgment lands on the same cid as the receipt it answers, unless the channel sends none ..
+        if audit_log and audit_channel_name and settings.should_send_ack:
 
             # Trace point 5: how long the acknowledgment audit write took
             audit_ack_start = monotonic()
@@ -424,7 +426,8 @@ def handle_message(
             audit_ack_ms = (monotonic() - audit_ack_start) * Ms_Per_Second
             trace('audit ack done %.1fms (%s)', audit_ack_ms, audit_msg_id)
 
-        server.send_framed(active_socket, ack_string, settings, connection_context)
+        if settings.should_send_ack:
+            server.send_framed(active_socket, ack_string, settings, connection_context)
 
         # Trace point 6: the ACK left and the message is fully processed
         total_ms = (monotonic() - message_start) * Ms_Per_Second

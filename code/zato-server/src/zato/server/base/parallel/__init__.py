@@ -1460,11 +1460,26 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
         extra = parse_job_extra(ctx.get('extra'))
 
         # A job handled by a workflow invokes the service that starts it, with the ID of the job and the planned
-        # fire time as the idempotency key, so that a repeated delivery of the same firing starts no second instance ..
+        # fire time as the idempotency key, so that a repeated delivery of the same firing starts no second instance,
+        # and a job that skips a firing while an instance it started is open gives the start the prefix of its keys ..
         if workflow_name := ctx['workflow']:
             service_name = Workflow_Handler.Service_Start
-            idempotency_key = f'{job_id}{Workflow_Handler.Key_Separator}{planned_fire_time_iso}'
-            service_payload = {'workflow_name': workflow_name, 'key': idempotency_key, 'input': extra}
+            separator = Workflow_Handler.Key_Separator
+            key_prefix = f'{Workflow_Handler.Key_Prefix_Job}{separator}{job_id}{separator}'
+            idempotency_key = f'{key_prefix}{planned_fire_time_iso}'
+
+            if ctx['workflow_overlap'] == Workflow_Handler.Overlap_Skip:
+                open_key_prefix = key_prefix
+            else:
+                open_key_prefix = ''
+
+            service_payload = {
+                Workflow_Handler.Start_Key_Workflow_Name: workflow_name,
+                Workflow_Handler.Start_Key_Key: idempotency_key,
+                Workflow_Handler.Start_Key_Input: extra,
+                Workflow_Handler.Start_Key_Responds: Workflow_Handler.Responds_Instance_ID,
+                Workflow_Handler.Start_Key_Open_Key_Prefix: open_key_prefix,
+            }
 
         # .. and any other job invokes its own service with its extra data.
         else:

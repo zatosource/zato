@@ -16,10 +16,11 @@ from django.http import HttpResponse
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
-from zato.admin.web.handler import get_handler, get_listed_handler
+from zato.admin.web.handler import get_handler, get_listed_handler, get_listed_start_settings, get_start_settings
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
 from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.ext.bunch import Bunch
+from zato.common.util.workflow_handler import Start_Settings_Kafka
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -60,7 +61,7 @@ class Index(_Index):
     input_required = 'type_',
     output_required = 'id', 'name', 'is_active', 'address', 'group_id', 'service', 'workflow'
     output_optional = ('topic', 'security_name', 'auth_type') + _ssl_field_names + _security_field_names + \
-        _consumer.FieldList + _retry_field_names + _delivery_field_names
+        _consumer.FieldList + _retry_field_names + _delivery_field_names + tuple(Start_Settings_Kafka)
     output_repeated = True
 
 # ################################################################################################################################
@@ -77,6 +78,7 @@ class Index(_Index):
         service_name = item.get('service')
         workflow_name = item.get('workflow')
         item.handler, item.handler_type = get_listed_handler(service_name, workflow_name)
+        item.update(get_listed_start_settings(item, workflow_name, Start_Settings_Kafka))
 
         # .. the Consumer and Routing tabs' fields are opaque attributes ..
         kafka_consumer_tab.fill_row(item)
@@ -153,6 +155,7 @@ class _CreateEdit(CreateEdit):
         input_dict[Workflow_Handler.Key_Service] = ''
         input_dict[Workflow_Handler.Key_Workflow] = ''
         input_dict.update(get_handler(self.req.POST, self.form_prefix))
+        input_dict.update(get_start_settings(self.req.POST, self.form_prefix, Start_Settings_Kafka))
 
         # The Consumer and Routing tabs' fields
         input_dict.update(kafka_consumer_tab.get_consumer_fields(self.req.POST, self.form_prefix))
@@ -171,6 +174,16 @@ class _CreateEdit(CreateEdit):
         # The Delivery tab's fields, durations joined into seconds
         input_dict.update(delivery_tab.get_message_fields(self.req.POST, self.form_prefix))
         delivery_tab.join_unit_fields(self.req.POST, self.form_prefix, input_dict)
+
+# ################################################################################################################################
+
+    def post_process_return_data(self, return_data:'anydict') -> 'anydict':
+
+        # The row of the channel has its start settings, each at its default when a service handles the channel
+        workflow_name = self.input_dict[Workflow_Handler.Key_Workflow]
+        return_data.update(get_listed_start_settings(self.input_dict, workflow_name, Start_Settings_Kafka))
+
+        return return_data
 
 # ################################################################################################################################
 

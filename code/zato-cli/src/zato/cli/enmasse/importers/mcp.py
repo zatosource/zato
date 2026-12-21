@@ -15,12 +15,13 @@ from sqlalchemy import and_, select
 
 # Zato
 from zato.common.alerting.object_config import conn_type_to_alert_type
-from zato.common.api import GENERIC, Groups, MCP
+from zato.common.api import GENERIC, Groups, MCP, Workflow_Handler
 from zato.common.odb.model import GenericObject
 from zato.common.util.gateway import ensure_mcp_rest_channel, validate_oauth_security
 from zato.common.util.safeguards.common import Mode_Clean, Url_Mode_Remove
 from zato.common.util.safeguards.masking import Default_Masking_Custom_Enabled
 from zato.common.util.truncate.tokens import Default_Characters_Per_Token, Size_Cap_Mode_Truncate
+from zato.common.util.workflow_handler import prepare_workflow_tools
 from zato.cli.enmasse.importers.generic import GenericConnectionImporter
 
 # ################################################################################################################################
@@ -221,6 +222,19 @@ class GatewayMCPImporter(GenericConnectionImporter):
         its security groups as ids, which is what the dashboard stores too, and validated for OAuth.
         """
         self._normalize_services(connection_def)
+
+        # A gateway without workflow tools has none, and one without services has none either ..
+        workflow_tools = connection_def.get(Workflow_Handler.Key_Tools)
+        if workflow_tools is None:
+            workflow_tools = []
+            connection_def[Workflow_Handler.Key_Tools] = workflow_tools
+
+        services = connection_def.get('services')
+        if services is None:
+            services = []
+
+        # .. and each workflow tool it has is checked.
+        prepare_workflow_tools(workflow_tools, services, connection_def['name'])
 
         # The name the gateway introduces itself with to MCP clients is the gateway's own name unless the YAML states one
         if not connection_def.get('public_name'):

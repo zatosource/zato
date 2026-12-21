@@ -41,7 +41,8 @@ class Create(_CreateEdit):
     name = 'zato.http-soap.create'
 
     input = 'name', 'url_path', 'connection', \
-        '-service', Int('-service_id'), '-workflow', AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
+        '-service', Int('-service_id'), '-workflow', '-workflow_responds', '-workflow_business_key', \
+        AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
         '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', '-params_pri', \
         '-timeout', '-content_type', \
         Boolean('-match_slash'), '-http_accept', \

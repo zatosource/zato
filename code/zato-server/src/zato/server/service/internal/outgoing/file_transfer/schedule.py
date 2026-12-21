@@ -22,6 +22,7 @@ from zato.common.util.file_transfer_scheduler import build_job_extra, get_job_na
     new_schedule_id, set_schedule_list
 from zato.common.util.interval import interval_from_unit
 from zato.common.util.sql import parse_instance_opaque_attr
+from zato.common.util.workflow_handler import set_start_settings, Start_Settings_File_Transfer
 from zato.server.service import Boolean, Int
 from zato.server.service.internal import AdminService
 from zato.server.service.internal.workflow_handler import ensure_handler
@@ -42,7 +43,8 @@ _scheduler = FileTransfer.Scheduler
 # The switch is optional because an edit that says nothing about it keeps whatever the schedule
 # and its job already agree on, which is how a job switched off by hand stays off.
 _schedule_input = ('name', Boolean('-is_active'), 'directory', '-pattern', 'ready_how', Int('-stability_delay'),
-    '-marker_suffix', Boolean('-should_claim'), '-encoding', '-service', '-workflow', 'on_success', '-move_directory', Int('run_every'),
+    '-marker_suffix', Boolean('-should_claim'), '-encoding', '-service', '-workflow', '-workflow_unit', '-workflow_business_key',
+    'on_success', '-move_directory', Int('run_every'),
     'run_unit', 'start_date', Int('-arrival_window'), Int('-max_attempts'), Int('-retry_backoff'),
     '-quarantine_directory', Int('-expected_files'), '-expected_by', '-expected_days')
 
@@ -118,9 +120,12 @@ def _validate_schedule(service:'Service', input:'any_') -> 'None':
     if input.on_success not in _scheduler.OnSuccessList:
         raise BadRequest(service.cid, f'On-success `{input.on_success}` is not one of `{_scheduler.OnSuccessList}`')
 
-    # A schedule is handled by exactly one of a service and a deployed workflow ..
+    # A schedule is handled by exactly one of a service and a deployed workflow, started under the start settings
+    # of the schedule ..
     try:
         ensure_handler(service, input.service, input.workflow, f'Schedule `{input.name}`')
+        if input.workflow:
+            set_start_settings(input, Start_Settings_File_Transfer, f'Schedule `{input.name}`')
     except Exception as e:
         raise BadRequest(service.cid, str(e))
 
@@ -270,6 +275,8 @@ def _build_schedule_dict(input:'any_', schedule_id:'str', job_id:'int', is_activ
     # A schedule has the key of its workflow or the key of its service, never both
     if input.workflow:
         out[Workflow_Handler.Key_Workflow] = input.workflow
+        out[Workflow_Handler.Key_Unit] = input.workflow_unit
+        out[Workflow_Handler.Key_Business_Key] = input.workflow_business_key
     else:
         out[Workflow_Handler.Key_Service] = input.service
 

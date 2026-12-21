@@ -10,7 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from logging import getLogger
 
 # Zato
-from zato.common.api import HTTP_SOAP, KAFKA
+from zato.common.api import HTTP_SOAP, KAFKA, Workflow_Handler
 from zato.common.util.delivery_config import Delivery_Field_Defaults
 
 # ################################################################################################################################
@@ -39,6 +39,8 @@ channel_config_defaults:'anydict' = {
     'group_id': '',
     'service': '',
     'workflow': '',
+    Workflow_Handler.Key_Business_Key: Workflow_Handler.Default_Business_Key,
+    Workflow_Handler.Key_Offset_Commit: Workflow_Handler.Default_Offset_Commit,
     'sasl_mechanism': '',
     'ssl': False,
     'ssl_ca_file': '',

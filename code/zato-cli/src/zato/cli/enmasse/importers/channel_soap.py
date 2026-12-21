@@ -20,7 +20,7 @@ from zato.common.api import CONNECTION, URL_TYPE, Workflow_Handler
 from zato.common.odb.model import HTTPSOAP, Service, to_json
 from zato.common.util.channel import ensure_channel_definitions_are_unique
 from zato.common.util.sql import get_security_by_id, set_instance_opaque_attrs
-from zato.common.util.workflow_handler import get_handler_names
+from zato.common.util.workflow_handler import get_handler_names, get_start_attrs, Start_Settings_HTTP
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,7 +36,8 @@ if 0:
 logger = logging.getLogger(__name__)
 
 # Keys that never map to database columns directly - they are handled separately.
-_non_column_keys = ('id', 'service', Workflow_Handler.Key_Workflow, 'security', 'groups', 'rate_limiting', 'response_cache', 'use_mtom', 'is_audit_log_active',
+_non_column_keys = ('id', 'service', Workflow_Handler.Key_Workflow, Workflow_Handler.Key_Responds,
+    Workflow_Handler.Key_Business_Key, 'security', 'groups', 'rate_limiting', 'response_cache', 'use_mtom', 'is_audit_log_active',
     'is_audit_export_payload_active') + Channel_Delivery_Fields
 
 # What the alert settings name the object as in the errors they raise
@@ -361,6 +362,11 @@ class ChannelSOAPImporter:
         # Fields that are not columns go into the opaque attributes, the alert settings, every one of them, among them.
         opaque_attrs = self._build_opaque_attrs(channel_def)
         opaque_attrs.update(alert_attrs)
+
+        # How a workflow that handles the channel is started
+        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'SOAP channel `{channel_def["name"]}`')
+        opaque_attrs.update(start_attrs)
+
         set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)
@@ -399,6 +405,11 @@ class ChannelSOAPImporter:
         # merged with whatever the row already keeps there.
         opaque_attrs = self._build_opaque_attrs(channel_def)
         opaque_attrs.update(alert_attrs)
+
+        # How a workflow that handles the channel is started
+        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'SOAP channel `{channel_def["name"]}`')
+        opaque_attrs.update(start_attrs)
+
         set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)

@@ -21,7 +21,7 @@ from zato.common.odb.model import HTTPSOAP, Service, to_json
 from zato.common.util.api import utcnow
 from zato.common.util.channel import ensure_channel_definitions_are_unique
 from zato.common.util.sql import get_security_by_id, parse_instance_opaque_attr, set_instance_opaque_attrs
-from zato.common.util.workflow_handler import get_handler_names
+from zato.common.util.workflow_handler import get_handler_names, get_start_attrs, Start_Settings_HTTP
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,7 +43,8 @@ _connection_type = 'channel_rest'
 _non_column_keys = ('security', 'groups', 'gateway_service_list', 'rate_limiting', 'response_cache',
     'is_audit_log_active', 'is_audit_export_payload_active', Alerts_Key,
     'should_include_in_openapi', 'is_deprecated', 'deprecation_sunset', 'deprecation_successor',
-    'match_slash', 'http_accept', Workflow_Handler.Key_Workflow) + Channel_Delivery_Fields
+    'match_slash', 'http_accept', Workflow_Handler.Key_Workflow, Workflow_Handler.Key_Responds,
+    Workflow_Handler.Key_Business_Key) + Channel_Delivery_Fields
 
 # The URL matching options, stored as opaque attributes only when the YAML definition names them,
 # since the runtime applies its own defaults to a channel without them
@@ -531,6 +532,10 @@ class ChannelImporter:
         # The queue switch, the retry and DLQ settings and the static queue response
         opaque_attrs.update(delivery_attrs)
 
+        # How a workflow that handles the channel is started
+        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'REST channel `{channel_def["name"]}`')
+        opaque_attrs.update(start_attrs)
+
         set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)
@@ -638,6 +643,10 @@ class ChannelImporter:
 
         # The queue switch, the retry and DLQ settings and the static queue response
         opaque_attrs.update(delivery_attrs)
+
+        # How a workflow that handles the channel is started
+        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'REST channel `{channel_def["name"]}`')
+        opaque_attrs.update(start_attrs)
 
         set_instance_opaque_attrs(channel, opaque_attrs)
 

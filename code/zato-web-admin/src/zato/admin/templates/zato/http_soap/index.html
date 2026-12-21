@@ -157,11 +157,13 @@
                 'use_mtom',
             {% endif %}
 
-            // 12, 13, 13a, 13b
+            // 12, 13, 13a, 13b, 13c, 13d
             {% if connection == 'channel' %}
                 'service',
                 'handler',
                 'handler_type',
+                'workflow_responds',
+                'workflow_business_key',
             {% endif %}
 
             // 14, 15, 15a, 16
@@ -502,11 +504,13 @@
                             <td class='ignore'>{{ item.use_mtom }}</td>
                         {% endif %}
 
-                        <!-- 12, 13, 13a, 13b -->
+                        <!-- 12, 13, 13a, 13b, 13c, 13d -->
                         {% if connection == 'channel' %}
                             <td class='ignore'>{% if item.service_name %}{{ item.service_name }}{% endif %}</td>
                             <td class='ignore'>{{ item.handler }}</td>
                             <td class='ignore'>{{ item.handler_type }}</td>
+                            <td class='ignore'>{{ item.workflow_responds }}</td>
+                            <td class='ignore'>{{ item.workflow_business_key }}</td>
                         {% endif %}
 
                         <!-- 14, 15, 15a, 16 -->
@@ -735,6 +739,14 @@
                         <tr>
                             <td style="vertical-align:middle"><label for="id_handler">Handler</label></td>
                             <td>{{ create_form.handler }}{{ create_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_workflow_responds">Responds with</label></td>
+                            <td>{{ create_form.workflow_responds }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_workflow_business_key">Business key</label></td>
+                            <td>{{ create_form.workflow_business_key }}</td>
                         </tr>
 
                         {% if transport == 'plain_http' %}
@@ -1099,6 +1111,14 @@
                         <tr>
                             <td style="vertical-align:middle"><label for="id_edit-handler">Handler</label></td>
                             <td>{{ edit_form.handler }}{{ edit_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_edit-workflow_responds">Responds with</label></td>
+                            <td>{{ edit_form.workflow_responds }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle"><label for="id_edit-workflow_business_key">Business key</label></td>
+                            <td>{{ edit_form.workflow_business_key }}</td>
                         </tr>
 
                         {% if transport == 'plain_http' %}

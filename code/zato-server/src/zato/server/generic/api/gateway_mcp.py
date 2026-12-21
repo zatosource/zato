@@ -11,13 +11,14 @@ from functools import partial
 from logging import getLogger
 
 # Zato
-from zato.common.api import MCP
+from zato.common.api import MCP, Workflow_Handler
 from zato.common.audit_log.api import AuditLog
 from zato.common.typing_ import cast_
-from zato.common.util.api import new_cid
+from zato.common.util.api import new_cid, new_cid_server
 from zato.common.util.logging_ import count_text
 from zato.common.util.safeguards.config import build_safeguard_config
 from zato.common.util.truncate.tokens import build_token_cap_config
+from zato.common.util.workflow_handler import get_business_key
 from zato.server.connection.mcp.connection_tools.api import group_registry
 from zato.server.connection.mcp.handler import MCPHandler
 from zato.server.connection.mcp.prompts import SkillPrompts
@@ -29,7 +30,7 @@ from zato.server.connection.mcp.session import MCPSessionManager
 
 if 0:
     from zato.common.ext.bunch import Bunch
-    from zato.common.typing_ import any_, stranydict, strlist, strlistdict
+    from zato.common.typing_ import any_, stranydict, strdictlist, strlist, strlistdict
     from zato.server.base.parallel import ParallelServer
 
 # ################################################################################################################################
@@ -84,9 +85,15 @@ class GatewayMCPWrapper:
 
             connection_lists[definition.group] = connection_names
 
+        # .. the workflow tools - a config without the key has none ..
+        workflow_tools:'strdictlist | None' = self.config.get(Workflow_Handler.Key_Tools)
+        if workflow_tools is None:
+            workflow_tools = []
+
         # .. build the tool registry and populate it. This is safe because MCP gateways
         # are only created after all services are deployed ..
-        tool_registry = ToolRegistry(self.server.service_store, allowed_services, connection_lists, self.server.config_manager)
+        tool_registry = ToolRegistry(
+            self.server.service_store, allowed_services, connection_lists, self.server.config_manager, workflow_tools)
         tool_registry.rebuild()
         self.tool_registry = tool_registry
 
@@ -169,9 +176,37 @@ class GatewayMCPWrapper:
 
         if service_name in tool_registry.tool_targets:
             out = self.invoke_tool(service_name, payload)
+        elif service_name in tool_registry.workflow_targets:
+            workflow_tool = tool_registry.workflow_targets[service_name]
+            out = self._start_workflow(workflow_tool, payload)
         else:
             out = self.server.invoke(service_name, payload)
 
+        return out
+
+# ################################################################################################################################
+
+    def _start_workflow(self, workflow_tool:'stranydict', arguments:'any_') -> 'any_':
+        """ Starts the workflow of a workflow tool with the arguments of a call as its input, under the business key
+        of the arguments or else under a key of its own, and returns the ID of the instance or its declared outputs.
+        """
+        tool_name = workflow_tool[Workflow_Handler.Tool_Key_Name]
+        description = f'Workflow tool `{tool_name}` of MCP gateway `{self.config.name}`'
+
+        if business_key := workflow_tool[Workflow_Handler.Key_Business_Key]:
+            key = get_business_key(arguments, business_key, description)
+        else:
+            key = new_cid_server()
+
+        request = {
+            Workflow_Handler.Start_Key_Workflow_Name: workflow_tool[Workflow_Handler.Tool_Key_Workflow],
+            Workflow_Handler.Start_Key_Key: key,
+            Workflow_Handler.Start_Key_Input: arguments,
+            Workflow_Handler.Start_Key_Responds: workflow_tool[Workflow_Handler.Key_Responds],
+            Workflow_Handler.Start_Key_Open_Key_Prefix: '',
+        }
+
+        out = self.server.invoke(Workflow_Handler.Service_Start, request)
         return out
 
 # ################################################################################################################################

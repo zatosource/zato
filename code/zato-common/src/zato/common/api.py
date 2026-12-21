@@ -2300,6 +2300,79 @@ class Workflow_Handler:
     Ref_Scheduler_Job          = 'scheduler'
     Ref_Channel_Kafka          = 'channel_kafka'
     Ref_File_Transfer_Schedule = 'file_transfer_schedule'
+    Ref_Channel_HL7_MLLP       = 'channel_hl7_mllp'
+    Ref_MCP_Workflow_Tool      = 'mcp_workflow_tool'
+
+    # What a channel handled by a workflow responds with - the ID of the instance started, once the start is committed,
+    # or the declared outputs of the instance, once the instance ends
+    Key_Responds         = 'workflow_responds'
+    Responds_Instance_ID = 'instance_id'
+    Responds_Result      = 'result'
+    Responds_List        = [Responds_Instance_ID, Responds_Result]
+    Default_Responds     = Responds_Instance_ID
+
+    # The field of a request whose value is the key of the start, under which the instance is indexed,
+    # an empty one meaning the key of the type of the object that starts the workflow
+    Key_Business_Key     = 'workflow_business_key'
+    Default_Business_Key = ''
+
+    # When a Kafka channel commits the offset of a message that starts a workflow
+    Key_Offset_Commit           = 'workflow_offset_commit'
+    Offset_Commit_On_Start      = 'on_start'
+    Offset_Commit_On_Completion = 'on_completion'
+    Offset_Commit_List          = [Offset_Commit_On_Start, Offset_Commit_On_Completion]
+    Default_Offset_Commit       = Offset_Commit_On_Start
+
+    # Whether a scheduler job starts an instance while an instance it started before is open
+    Key_Overlap        = 'workflow_overlap'
+    Overlap_Concurrent = 'concurrent'
+    Overlap_Skip       = 'skip'
+    Overlap_List       = [Overlap_Concurrent, Overlap_Skip]
+    Default_Overlap    = Overlap_Concurrent
+
+    # What a file transfer schedule starts one instance for
+    Key_Unit     = 'workflow_unit'
+    Unit_File    = 'file'
+    Unit_Line    = 'line'
+    Unit_CSV_Row = 'csv_row'
+    Unit_List    = [Unit_File, Unit_Line, Unit_CSV_Row]
+    Default_Unit = Unit_File
+
+    # The keys of the input of an instance started for one line or one CSV row of a file - the file without its data,
+    # the text of the line and the number of the line or of the row, counted from one
+    Input_File_Key        = 'file'
+    Input_Line_Key        = 'line'
+    Input_Line_Number_Key = 'line_number'
+    Input_Row_Number_Key  = 'row_number'
+
+    # When an HL7 MLLP channel acknowledges a message that starts a workflow
+    Key_Ack           = 'workflow_ack'
+    Ack_On_Receipt    = 'on_receipt'
+    Ack_On_Completion = 'on_completion'
+    Ack_Disabled      = 'disabled'
+    Ack_List          = [Ack_On_Receipt, Ack_On_Completion, Ack_Disabled]
+    Default_Ack       = Ack_On_Receipt
+
+    # The workflow tools of an MCP gateway and the keys of each tool
+    Key_Tools              = 'workflow_tools'
+    Tool_Key_Workflow      = 'workflow'
+    Tool_Key_Name          = 'name'
+    Tool_Key_Description   = 'description'
+    Tool_Key_Data_Access   = 'data_access'
+    Data_Access_Read_Write = 'read_write'
+    Data_Access_Read_Only  = 'read_only'
+    Data_Access_List       = [Data_Access_Read_Write, Data_Access_Read_Only]
+    Default_Data_Access    = Data_Access_Read_Write
+
+    # The keys of a request to the start service from a caller other than a REST or SOAP channel
+    Start_Key_Workflow_Name   = 'workflow_name'
+    Start_Key_Key             = 'key'
+    Start_Key_Input           = 'input'
+    Start_Key_Responds        = 'responds'
+    Start_Key_Open_Key_Prefix = 'open_key_prefix'
+
+    # The first part of the key of a start by a scheduler job
+    Key_Prefix_Job = 'job'
 
     # The HTTP header with the idempotency key of a request to a channel handled by a workflow
     Header_Idempotency_Key = 'Idempotency-Key'

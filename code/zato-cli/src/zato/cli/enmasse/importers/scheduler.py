@@ -18,7 +18,7 @@ from zato.common.odb.model import Job, IntervalBasedJob, to_json
 from zato.common.odb.query import job_list
 from zato.common.util.api import parse_datetime
 from zato.common.util.sql import set_instance_opaque_attrs
-from zato.common.util.workflow_handler import get_handler_names
+from zato.common.util.workflow_handler import get_handler_names, set_start_settings, Start_Settings_Job
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -159,6 +159,10 @@ class SchedulerImporter:
         service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{job_def["name"]}`')
         service = get_handler_service(session, service_name)
 
+        # A workflow is started under the start settings of the job
+        if workflow_name:
+            set_start_settings(job_def, Start_Settings_Job, f'Scheduler job `{job_def["name"]}`')
+
         # Parse the start_date from string to datetime object, defaulting to now
         start_date_value = job_def.get('start_date')
         if not start_date_value:
@@ -221,6 +225,10 @@ class SchedulerImporter:
         service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{def_name}`')
         job.service = get_handler_service(session, service_name)
         job.workflow_name = workflow_name
+
+        # A workflow is started under the start settings of the job
+        if workflow_name:
+            set_start_settings(job_def, Start_Settings_Job, f'Scheduler job `{def_name}`')
 
         # Update all attributes provided in YAML
         for key, value in job_def.items():

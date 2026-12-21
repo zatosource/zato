@@ -112,8 +112,8 @@ def _new_reference(object_type:'str', name:'str', detail:'str') -> 'stranydict':
 # ################################################################################################################################
 
 class GetReferences(AdminService):
-    """ Returns the REST and SOAP channels, the scheduler jobs, the Kafka channels and the file transfer schedules
-    that name a workflow as their handler.
+    """ Returns the REST and SOAP channels, the scheduler jobs, the Kafka channels, the file transfer schedules
+    and the HL7 MLLP channels that name a workflow as their handler, and the workflow tools of MCP gateways that start it.
     """
     name = Workflow_Handler.Service_Get_References
 
@@ -202,6 +202,48 @@ class GetReferences(AdminService):
 
         return out
 
+    def _get_mllp_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the HL7 MLLP channels handled by the workflow.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(GenericConn.name, GenericConn.opaque1).\
+            filter(GenericConn.type_==GENERIC.CONNECTION.TYPE.CHANNEL_HL7_MLLP).\
+            order_by(GenericConn.name)
+
+        for item in query.all():
+            opaque = parse_instance_opaque_attr(item)
+
+            # A channel saved without a workflow has no key of one
+            if Workflow_Handler.Key_Workflow in opaque:
+                if opaque[Workflow_Handler.Key_Workflow] == workflow_name:
+                    reference = _new_reference(Workflow_Handler.Ref_Channel_HL7_MLLP, item.name, '')
+                    out.append(reference)
+
+        return out
+
+    def _get_mcp_references(self, session:'SASession', workflow_name:'str') -> 'strdictlist':
+        """ Returns the workflow tools that start the workflow, each with the name of its MCP gateway.
+        """
+        out:'strdictlist' = []
+
+        query = session.query(GenericConn.name, GenericConn.opaque1).\
+            filter(GenericConn.type_==GENERIC.CONNECTION.TYPE.GATEWAY_MCP).\
+            order_by(GenericConn.name)
+
+        for item in query.all():
+            opaque = parse_instance_opaque_attr(item)
+
+            # A gateway saved without workflow tools has no list of them
+            if Workflow_Handler.Key_Tools in opaque:
+                for workflow_tool in opaque[Workflow_Handler.Key_Tools]:
+                    if workflow_tool[Workflow_Handler.Tool_Key_Workflow] == workflow_name:
+                        tool_name = workflow_tool[Workflow_Handler.Tool_Key_Name]
+                        reference = _new_reference(Workflow_Handler.Ref_MCP_Workflow_Tool, tool_name, item.name)
+                        out.append(reference)
+
+        return out
+
     def handle(self) -> 'None':
 
         workflow_name = self.request.input.workflow_name
@@ -212,6 +254,8 @@ class GetReferences(AdminService):
             out.extend(self._get_job_references(session, workflow_name))
             out.extend(self._get_kafka_references(session, workflow_name))
             out.extend(self._get_file_transfer_references(session, workflow_name))
+            out.extend(self._get_mllp_references(session, workflow_name))
+            out.extend(self._get_mcp_references(session, workflow_name))
 
         self.response.payload = out
 

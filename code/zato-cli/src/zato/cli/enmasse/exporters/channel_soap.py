@@ -19,7 +19,7 @@ from zato.common.api import CONNECTION, Groups, MISC, URL_TYPE
 from zato.common.odb.model import GenericObject, to_json
 from zato.common.odb.query import http_soap_list
 from zato.common.util.sql import elems_with_opaque
-from zato.common.util.workflow_handler import get_handler_entry
+from zato.common.util.workflow_handler import get_handler_entry, get_start_entry, Start_Settings_HTTP
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -105,6 +105,7 @@ class ChannelSOAPExporter:
                 'name': channel_row.name,
             }
             exported_channel.update(get_handler_entry(channel_row.service_name, channel_row.workflow_name))
+            exported_channel.update(get_start_entry(channel_row, channel_row.workflow_name, Start_Settings_HTTP))
             exported_channel['url_path'] = channel_row.url_path
 
             # Add security definition if present

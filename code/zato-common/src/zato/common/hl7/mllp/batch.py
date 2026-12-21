@@ -195,8 +195,8 @@ def handle_batch_payload(
     # .. answered with a message of its own ..
     ack_string = resolve_reply(callback_response, msh_line, ack_code, error_text, error_condition)
 
-    # .. one acknowledgment covers the entire batch, on the same cid as its rows ..
-    if audit_log and audit_channel_name:
+    # .. one acknowledgment covers the entire batch, on the same cid as its rows, unless the channel sends none ..
+    if audit_log and audit_channel_name and settings.should_send_ack:
         control_id = extract_control_id(msh_line)
         wire_attrs = get_wire_attrs(msh_line)
 
@@ -205,7 +205,8 @@ def handle_batch_payload(
             cid=audit_cid, msg_id=control_id, facility=wire_attrs['facility'],
             is_export_payload_active=is_export_payload_active)
 
-    server.send_framed(active_socket, ack_string, settings, connection_context)
+    if settings.should_send_ack:
+        server.send_framed(active_socket, ack_string, settings, connection_context)
 
 # ################################################################################################################################
 # ################################################################################################################################

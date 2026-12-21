@@ -21,7 +21,7 @@ from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.delivery_tab import has_delivery_tab
 from zato.admin.web.forms import add_http_soap_select, add_select_from_service
 from zato.admin.web.forms.http_soap import SearchForm, CreateForm, EditForm
-from zato.admin.web.handler import get_listed_handler
+from zato.admin.web.handler import get_listed_handler, get_listed_start_settings
 from zato.admin.web.views import get_group_list as common_get_group_list, get_http_channel_security_id, \
     get_js_dt_format, get_security_id_from_select, id_only_service, method_allowed, ping_json_response, SecurityList
 from zato.admin.web.views.http_soap_message import fill_row_from_item, get_edit_create_message
@@ -167,6 +167,9 @@ def _edit_create_response(req, id, verb, transport, connection, name): # type: i
         'security_groups_info': _get_security_groups_info(req, id),
     }
 
+    if connection == 'channel':
+        return_data.update(get_listed_start_settings(updated, updated['workflow_name'], Start_Settings_HTTP))
+
     return HttpResponse(dumps(return_data), content_type='application/javascript')
 
 # ################################################################################################################################
@@ -280,6 +283,7 @@ def index(req): # type: ignore
             http_soap.service_id = item.service_id
             http_soap.service_name = item.service_name
             http_soap.handler, http_soap.handler_type = get_listed_handler(item.service_name, item.workflow_name)
+            http_soap.update(get_listed_start_settings(item, item.workflow_name, Start_Settings_HTTP))
             http_soap.merge_url_params_req = item.merge_url_params_req
             http_soap.url_params_pri = item.url_params_pri
             http_soap.params_pri = item.params_pri

@@ -23,7 +23,7 @@ except ImportError:
     from dateutil.parser import parse as parse_datetime
 
 # Zato
-from zato.common.api import EMAIL, FileTransfer, SCHEDULER, SchedulerLink, ZATO_NONE
+from zato.common.api import EMAIL, FileTransfer, SCHEDULER, SchedulerLink, Workflow_Handler, ZATO_NONE
 from zato.common.audit_log.scheduler_query import get_chart_data, get_history_page, get_history_since, get_job_aggregates, \
     get_log_entries, get_run_detail, get_timeline_events_since
 from zato.common.exception import ServiceMissingException, ZatoException
@@ -35,6 +35,7 @@ from zato.common.util.rest_invocation import clear_linked_job_fields, update_lin
 from zato.common.typing_ import any_, anydict, anylist, anytuple
 from zato.common.util.sql import elems_with_opaque, parse_instance_opaque_attr, set_instance_opaque_attrs
 from zato.common.util.time_ import parse_utc
+from zato.common.util.workflow_handler import set_start_settings, Start_Settings_Job
 from zato.server.scheduler_.adapter import No_Service_Name
 from zato.server.service import Int, Bool, List
 from zato.server.service.internal import AdminService
@@ -52,7 +53,7 @@ _service_name_prefix = 'zato.scheduler.job.'
 _entity_type = 'scheduler'
 _ib_params = ('weeks', 'days', 'hours', 'minutes', 'seconds')
 _new_params = ('jitter_ms', 'timezone', 'max_execution_time_ms',
-    'on_success_service', 'on_success_job', 'on_error_service', 'on_error_job')
+    'on_success_service', 'on_success_job', 'on_error_service', 'on_error_job', Workflow_Handler.Key_Overlap)
 
 # This one is stored in the job's opaque attributes only - it points back to the IMAP connection
 # that the job was auto-created for and it must never be sent to the scheduler process itself.
@@ -350,6 +351,10 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     # A job is handled by exactly one of a service and a workflow ..
     ensure_handler(self, service_name, workflow_name, f'Job `{name}`')
 
+    # .. a workflow is started under the start settings of the job ..
+    if workflow_name:
+        set_start_settings(input, Start_Settings_Job, f'Job `{name}`')
+
     # .. and a service that handles a job must exist.
     if service_name:
         if not self._service_by_name(service_name):
@@ -596,7 +601,7 @@ class _CreateEdit(_SchedulerAdmin):
         Int('-id'), '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', \
         '-cron_definition', '-should_ignore_existing', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
-        '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
+        '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', '-workflow_overlap', \
         Int('-imap_conn_id'), '-link_conn_type', Int('-link_conn_id'), '-link_kind'
     output = '-id', '-name', '-cron_definition'
 
@@ -610,7 +615,7 @@ class _Get(_SchedulerAdmin):
     """ Base class for services that return scheduler job data.
     """
     output = 'id', 'name', 'is_active', 'job_type', 'start_date', '-service_id', '-service_name', '-workflow_name', \
-        '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', '-cron_definition', \
+        '-workflow_overlap', '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', '-cron_definition', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
         '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
         '-imap_conn_id', '-link_conn_type', '-link_conn_id', '-link_kind', '-last_run_utc', Int('-last_duration_ms')

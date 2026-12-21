@@ -93,6 +93,8 @@
             {% comment %} 5a - the handler {% endcomment %}
             'handler',
             'handler_type',
+            'workflow_business_key',
+            'workflow_offset_commit',
 
             {% comment %} 6 - the Consumer and Routing tabs, then 7 - the Delivery tab {% endcomment %}
         ].concat($.fn.zato.channel.kafka.consumer_tab.columns()).concat($.fn.zato.delivery_tab.columns());
@@ -216,6 +218,8 @@
                         {% comment %} 5a - the handler {% endcomment %}
                         <td class='ignore'>{{ item.handler }}</td>
                         <td class='ignore'>{{ item.handler_type }}</td>
+                        <td class='ignore'>{{ item.workflow_business_key }}</td>
+                        <td class='ignore'>{{ item.workflow_offset_commit }}</td>
 
                         {% comment %} 6 - the Consumer and Routing tabs {% endcomment %}
                         {% for field_name in consumer_tab_config.field_names %}
@@ -280,6 +284,14 @@
                         <tr>
                             <td class="form-data-label"><label for="id_handler">Handler</label></td>
                             <td>{{ create_form.handler }}{{ create_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td class="form-data-label"><label for="id_workflow_business_key">Business key</label></td>
+                            <td>{{ create_form.workflow_business_key }}</td>
+                        </tr>
+                        <tr>
+                            <td class="form-data-label"><label for="id_workflow_offset_commit">Offset commit</label></td>
+                            <td>{{ create_form.workflow_offset_commit }}</td>
                         </tr>
 
                         <tr>
@@ -384,6 +396,14 @@
                         <tr>
                             <td class="form-data-label"><label for="id_edit-handler">Handler</label></td>
                             <td>{{ edit_form.handler }}{{ edit_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td class="form-data-label"><label for="id_edit-workflow_business_key">Business key</label></td>
+                            <td>{{ edit_form.workflow_business_key }}</td>
+                        </tr>
+                        <tr>
+                            <td class="form-data-label"><label for="id_edit-workflow_offset_commit">Offset commit</label></td>
+                            <td>{{ edit_form.workflow_offset_commit }}</td>
                         </tr>
 
                         <tr>

@@ -173,6 +173,7 @@ class RouteSettings:
         dedup_ttl_unit:'str' = '',
         security_common_name:'str' = '',
         allowed_networks:'str' = '',
+        should_send_ack:'bool' = True,
         ) -> 'None':
 
         self.start_sequence = start_sequence
@@ -214,6 +215,9 @@ class RouteSettings:
 
         # The networks a sender's address has to fall inside, empty when any address is allowed
         self.allowed_networks = parse_allowed_networks(allowed_networks)
+
+        # Whether a message is acknowledged at all, which a channel that starts a workflow may turn off
+        self.should_send_ack = should_send_ack
 
 # ################################################################################################################################
 

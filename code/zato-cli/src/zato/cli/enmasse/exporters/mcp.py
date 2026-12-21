@@ -16,7 +16,7 @@ from sqlalchemy import and_, select
 from zato.cli.enmasse.importers.mcp import GatewayMCPImporter
 from zato.cli.enmasse.util.alerts import group_alerts
 from zato.common.alerting.object_config import Alerts_Key, conn_type_to_alert_type
-from zato.common.api import GENERIC, Groups, MCP
+from zato.common.api import GENERIC, Groups, MCP, Workflow_Handler
 from zato.common.odb.model import GenericObject, to_json
 from zato.common.odb.query.generic import connection_list
 from zato.common.util.sql import parse_instance_opaque_attr
@@ -44,7 +44,7 @@ Gateway_Optional_Fields = [
     'public_name',
 
     # Routing and security
-    'url_path', 'services', 'security_groups', 'is_audit_log_active',
+    'url_path', 'services', Workflow_Handler.Key_Tools, 'security_groups', 'is_audit_log_active',
 
     # OAuth with the customer's own identity provider
     'oauth', 'oauth_scopes',

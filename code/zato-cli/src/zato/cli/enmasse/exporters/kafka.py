@@ -11,7 +11,7 @@ import logging
 from json import loads
 
 # Zato
-from zato.common.api import GENERIC, KAFKA
+from zato.common.api import GENERIC, KAFKA, Workflow_Handler
 from zato.common.odb.model import to_json
 from zato.common.odb.query.generic import connection_list
 from zato.common.util.sql import parse_instance_opaque_attr
@@ -59,6 +59,8 @@ Channel_Field_Defaults.update({
     'group_id': '',
     'service': '',
     'workflow': '',
+    Workflow_Handler.Key_Business_Key: Workflow_Handler.Default_Business_Key,
+    Workflow_Handler.Key_Offset_Commit: Workflow_Handler.Default_Offset_Commit,
     'is_audit_log_active': True,
     'is_audit_export_payload_active': False,
 })

@@ -11,7 +11,7 @@ import logging
 
 # Zato
 from zato.common.alerting.object_config import conn_type_to_alert_type
-from zato.common.api import GENERIC, HL7
+from zato.common.api import GENERIC, HL7, Workflow_Handler
 from zato.common.destination.constants import Default_Delivery_Mode, Respond_From_Service
 from zato.common.destination.model import count_entries, dump_entries, parse_config
 from zato.common.hl7.mllp.fields import Channel_Column_Defaults, Channel_Opaque_Defaults, Channel_Security_Id_Key, \
@@ -20,6 +20,7 @@ from zato.common.hl7.mllp.settings import describe_bounds_violations, listener_c
 from zato.common.odb.model import GenericConn
 from zato.common.util.api import asbool
 from zato.common.util.sql import parse_instance_opaque_attr, set_instance_opaque_attrs
+from zato.common.util.workflow_handler import parse_hl7_field_path, set_start_settings, Start_Settings_HL7, validate_handler
 from zato.cli.enmasse.client import get_mllp_listener_bounds
 from zato.cli.enmasse.importers.generic import GenericConnectionImporter
 from zato.cli.enmasse.util.secrets import get_server_dir
@@ -184,11 +185,21 @@ class ChannelMLLPImporter(GenericConnectionImporter):
         """
         service = connection_def.get('service')
         destinations = connection_def.get('destinations')
+        name = connection_def['name']
 
-        if not service:
+        # A channel that a workflow handles names no service, and its start settings are values that they accept ..
+        if workflow_name := connection_def.get(Workflow_Handler.Key_Workflow):
+            description = f'HL7 MLLP channel `{name}`'
+            validate_handler(service, workflow_name, description)
+            set_start_settings(connection_def, Start_Settings_HL7, description)
+
+            if business_key := connection_def[Workflow_Handler.Key_Business_Key]:
+                _ = parse_hl7_field_path(business_key, description)
+
+        # .. and any other channel needs a service or a destination.
+        elif not service:
             if not count_entries(destinations):
-                name = connection_def['name']
-                raise Exception(f'HL7 MLLP channel `{name}` needs a service or at least one destination')
+                raise Exception(f'HL7 MLLP channel `{name}` needs a service, a workflow or at least one destination')
 
         max_msg_size = connection_def.get('max_msg_size', HL7.Default.max_msg_size_value)
         max_msg_size_unit = connection_def.get('max_msg_size_unit', HL7.Default.max_msg_size_unit)

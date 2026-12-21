@@ -13,8 +13,9 @@ from django import forms
 from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.forms import add_health_check_fields, add_security_select, add_services, \
     SearchForm as _SearchForm, DataFormatForm
-from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
+from zato.admin.web.handler import add_handlers, add_start_settings, new_handler_field, new_handler_type_field
 from zato.common.api import HTTP_SOAP, MISC, PARAMS_PRIORITY, IO, SOAP_VERSIONS, URL_PARAMS_PRIORITY
+from zato.common.util.workflow_handler import Start_Settings_HTTP
 
 # ################################################################################################################################
 
@@ -204,6 +205,7 @@ class CreateForm(DataFormatForm):
 
         add_services(self, req)
         _ = add_handlers(self, req)
+        add_start_settings(self, Start_Settings_HTTP)
 
         if alert_type:
             alerts_tab.add_alerts_fields(self, alert_type, req)

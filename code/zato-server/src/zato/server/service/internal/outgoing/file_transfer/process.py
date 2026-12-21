@@ -7,7 +7,9 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
+from csv import DictReader
 from dataclasses import dataclass
+from io import StringIO
 from time import monotonic
 from traceback import format_exc
 
@@ -24,6 +26,7 @@ from zato.common.file_transfer.api import FileRejected, OutcomeUnknown
 from zato.common.model.file_transfer_ import FileTransferItem
 from zato.common.util.api import new_cid_server, utcnow
 from zato.common.util.file_transfer_scheduler import apply_schedule_defaults, get_schedule_service_name
+from zato.common.util.workflow_handler import get_business_key
 from zato.server.service.internal.outgoing.file_transfer.ack import ack_one_file, elapsed_ms, move_out_of_the_way, \
     note_failed_ack, record_acked, resolve_subdirectory, retry_failed_acks
 from zato.server.service.internal.outgoing.file_transfer.candidates import get_candidates, get_file_name, \
@@ -197,18 +200,83 @@ def _quarantine_one_file(
 
 # ################################################################################################################################
 
-def _workflow_request(workflow_name:'str', item:'FileTransferItem') -> 'stranydict':
-    """ Returns the request that starts a workflow with one file, under the connection, the schedule, the path,
-    the modification time and the size of the file as the idempotency key, so that the same file found again
-    starts no second instance.
+def _workflow_inputs(schedule:'stranydict', item:'FileTransferItem') -> 'anylist':
+    """ Returns the input of each instance that a file starts, with the number that follows the key of the file
+    in the key of the instance, or an empty number for an instance started for the whole file.
     """
+    out:'anylist' = []
+    file_data = item.to_dict()
+    unit = schedule[Workflow_Handler.Key_Unit]
+
+    # The whole file is the input of one instance ..
+    if unit == Workflow_Handler.Unit_File:
+        out.append(('', file_data))
+
+    # .. or each line or each CSV row is the input of an instance of its own, with the file without its data.
+    else:
+        text = file_data.pop('data')
+
+        if unit == Workflow_Handler.Unit_Line:
+            for line_number, line in enumerate(text.splitlines(), 1):
+                if line:
+                    line_input = {
+                        Workflow_Handler.Input_Line_Key: line,
+                        Workflow_Handler.Input_Line_Number_Key: line_number,
+                        Workflow_Handler.Input_File_Key: file_data,
+                    }
+                    out.append((str(line_number), line_input))
+
+        # .. a CSV row has its columns by the names that the header of the file gives them ..
+        elif unit == Workflow_Handler.Unit_CSV_Row:
+            reader = DictReader(StringIO(text))
+            for row_number, row in enumerate(reader, 1):
+                row_input = dict(row)
+                row_input[Workflow_Handler.Input_Row_Number_Key] = row_number
+                row_input[Workflow_Handler.Input_File_Key] = file_data
+                out.append((str(row_number), row_input))
+
+        # .. and no other unit exists.
+        else:
+            raise Exception(f'Unknown unit `{unit}` of schedule `{schedule["name"]}`')
+
+    return out
+
+# ################################################################################################################################
+
+def _workflow_requests(workflow_name:'str', schedule:'stranydict', item:'FileTransferItem') -> 'anylist':
+    """ Returns the requests that start a workflow with one file, one per file, line or CSV row, each under
+    the business key of its input or else under the connection, the schedule, the path, the modification time
+    and the size of the file, followed by the number of the line or of the row, as the idempotency key,
+    so that the same file found again starts no second instance.
+    """
+    out:'anylist' = []
+
+    separator = Workflow_Handler.Key_Separator
+    business_key = schedule[Workflow_Handler.Key_Business_Key]
+    description = f'File transfer schedule `{schedule["name"]}`'
+
     size = str(item.size)
     key_parts = (item.conn_name, item.schedule_name, item.full_path, item.last_modified, size)
-    key = Workflow_Handler.Key_Separator.join(key_parts)
+    file_key = separator.join(key_parts)
 
-    workflow_input = item.to_dict()
+    for number, workflow_input in _workflow_inputs(schedule, item):
 
-    out = {'workflow_name': workflow_name, 'key': key, 'input': workflow_input}
+        if business_key:
+            key = get_business_key(workflow_input, business_key, description)
+        elif number:
+            key = f'{file_key}{separator}{number}'
+        else:
+            key = file_key
+
+        request = {
+            Workflow_Handler.Start_Key_Workflow_Name: workflow_name,
+            Workflow_Handler.Start_Key_Key: key,
+            Workflow_Handler.Start_Key_Input: workflow_input,
+            Workflow_Handler.Start_Key_Responds: Workflow_Handler.Responds_Instance_ID,
+            Workflow_Handler.Start_Key_Open_Key_Prefix: '',
+        }
+        out.append(request)
+
     return out
 
 # ################################################################################################################################
@@ -338,8 +406,8 @@ def _process_one_file(
             service_start = monotonic()
 
             if workflow_name:
-                request = _workflow_request(workflow_name, item)
-                _ = service.invoke(service_name, request, cid=file_cid)
+                for request in _workflow_requests(workflow_name, schedule, item):
+                    _ = service.invoke(service_name, request, cid=file_cid)
             else:
                 _ = service.invoke(service_name, item, cid=file_cid)
 

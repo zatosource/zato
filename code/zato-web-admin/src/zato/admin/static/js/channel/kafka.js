@@ -272,6 +272,8 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     // 5a - the handler
     row += String.format("<td class='ignore'>{0}</td>", item.handler);
     row += String.format("<td class='ignore'>{0}</td>", item.handler_type);
+    row += String.format("<td class='ignore'>{0}</td>", data.workflow_business_key);
+    row += String.format("<td class='ignore'>{0}</td>", data.workflow_offset_commit);
 
     // 6
     row += $.fn.zato.channel.kafka.consumer_tab.row_cells(item);

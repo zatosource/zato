@@ -15,7 +15,7 @@ from zato.cli.enmasse.util.common import text_to_lines
 from zato.common.api import SchedulerLink
 from zato.common.odb.model import to_json
 from zato.common.odb.query import job_list
-from zato.common.util.workflow_handler import get_handler_entry
+from zato.common.util.workflow_handler import get_handler_entry, get_start_entry, Start_Settings_Job
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -105,6 +105,8 @@ class SchedulerExporter:
                 # attributes - outgoing REST, outgoing SOAP and health check jobs alike.
                 if opaque_data.get(SchedulerLink.Conn_ID):
                     continue
+
+                item.update(get_start_entry(opaque_data, row['workflow_name'], Start_Settings_Job))
 
                 for callback_field in ('on_success_service', 'on_success_job', 'on_error_service', 'on_error_job'):
                     value = opaque_data.get(callback_field)
