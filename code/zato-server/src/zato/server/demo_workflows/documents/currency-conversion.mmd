@@ -1,16 +1,27 @@
 sequenceDiagram
     title Currency conversion
+
+    %% declare: Convert amount.amount = float
+    %% declare: Convert amount.currency = text
+
+    %% variable: rate = float, scope workflow, expiry 24h, notify
+    %% variable: amount = float, initial_value 0.0
+    %% variable: currency = text
+
     actor Zato
     participant CurrencyConversion as Currency conversion
     participant Treasury
-    %% binding: { source = "Convert amount", field = "amount", variable = "amount", operation = "set" }
-    %% binding: { source = "Convert amount", field = "currency", variable = "currency", operation = "set" }
+
+    %% binding: amount = Convert amount.amount
+    %% binding: currency = Convert amount.currency
     Zato-)CurrencyConversion: Convert amount
+
     %% service: demo.banking.treasury.get-exchange-rate
-    %% binding: { source = "Get exchange rate", field = "rate", variable = "rate", operation = "set" }
+    %% binding: rate = Get exchange rate.rate
     %% input: currency = currency
     CurrencyConversion->>Treasury: Get exchange rate
     Treasury-->>CurrencyConversion: Rate returned
+
     %% service: demo.banking.cards.amount-converted
     %% input: amount = amount
     %% input: rate = rate

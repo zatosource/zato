@@ -1,26 +1,41 @@
 sequenceDiagram
     title Port-out protection
+
+    %% declare: SIM swapped.msisdn = text
+    %% declare: SIM swapped.sim = text
+    %% declare: Port-out requested.msisdn = text
+    %% declare: Port-out requested.port = text
+
+    %% variable: takeovers = int, scope workflow, initial_value 0, expiry 24h, notify
+    %% variable: sim = text
+    %% variable: port = text
+    %% variable: msisdn = text
+
     actor Zato
     participant PortOutProtection as Port-out protection
     participant Clearinghouse
     %% head workflow
     participant AccountTakeover as Account takeover
-    %% binding: { source = "SIM swapped", field = "msisdn", variable = "msisdn", operation = "set" }
-    %% binding: { source = "SIM swapped", field = "sim", variable = "sim", operation = "set" }
+
+    %% binding: msisdn = SIM swapped.msisdn
+    %% binding: sim = SIM swapped.sim
     Zato-)PortOutProtection: SIM swapped
-    %% binding: { source = "Port-out requested", field = "port", variable = "port", operation = "set" }
+
+    %% binding: port = Port-out requested.port
     %% match: msisdn = msisdn
     Zato-)PortOutProtection: Port-out requested
+
     alt within(24h, sim == 'swapped' then port == 'requested')
-    %% input: msisdn = msisdn
-    PortOutProtection->>AccountTakeover: Account takeover
-    AccountTakeover-->>PortOutProtection: Takeover stopped
+        %% input: msisdn = msisdn
+        PortOutProtection->>AccountTakeover: Account takeover
+        AccountTakeover-->>PortOutProtection: Takeover stopped
     else
-    %% service: demo.telco.clearinghouse.approve-port-out
-    %% input: msisdn = msisdn
-    PortOutProtection->>Clearinghouse: Approve port-out
-    Clearinghouse-->>PortOutProtection: Port-out approved
+        %% service: demo.telco.clearinghouse.approve-port-out
+        %% input: msisdn = msisdn
+        PortOutProtection->>Clearinghouse: Approve port-out
+        Clearinghouse-->>PortOutProtection: Port-out approved
     end
+
     %% service: demo.telco.crm.port-out-request-handled
     %% input: msisdn = msisdn
     PortOutProtection-)Zato: Request handled

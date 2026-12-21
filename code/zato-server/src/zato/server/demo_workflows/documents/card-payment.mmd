@@ -1,34 +1,51 @@
 sequenceDiagram
     title Card payment
+
+    %% declare: Authorization requested.payment_id = text
+    %% declare: Authorization requested.card_token = text
+    %% declare: Authorization requested.amount = float
+    %% declare: Authorization requested.currency = text
+
+    %% variable: payments = int, scope workflow, initial_value 0, expiry 24h
+    %% variable: currency = text, initial_value "EUR"
+    %% variable: payment_id = text
+    %% variable: card_token = text
+    %% variable: amount = float, initial_value 0.0
+
     actor Zato
     participant CardPayment as Card payment
     participant FraudSystem as Fraud system
     %% head workflow
     participant CurrencyConversion as Currency conversion
     participant CardLedger as Card ledger
-    %% binding: { source = "Authorization requested", field = "payment_id", variable = "payment_id", operation = "set" }
-    %% binding: { source = "Authorization requested", field = "card_token", variable = "card_token", operation = "set" }
-    %% binding: { source = "Authorization requested", field = "amount", variable = "amount", operation = "set" }
-    %% binding: { source = "Authorization requested", field = "currency", variable = "currency", operation = "set" }
+
+    %% binding: payment_id = Authorization requested.payment_id
+    %% binding: card_token = Authorization requested.card_token
+    %% binding: amount = Authorization requested.amount
+    %% binding: currency = Authorization requested.currency
     Zato-)CardPayment: Authorization requested
+
     %% service: demo.banking.fraud.score-payment
     %% input: payment_id = payment_id
     %% input: card_token = card_token
     %% input: amount = amount
     CardPayment->>FraudSystem: Score payment
     FraudSystem-->>CardPayment: Payment scored
+
     opt currency != 'EUR'
-    %% input: amount = amount
-    %% input: currency = currency
-    CardPayment->>CurrencyConversion: Currency conversion
-    CurrencyConversion-->>CardPayment: Amount converted
+        %% input: amount = amount
+        %% input: currency = currency
+        CardPayment->>CurrencyConversion: Currency conversion
+        CurrencyConversion-->>CardPayment: Amount converted
     end
+
     %% service: demo.banking.ledger.reserve-funds
     %% input: payment_id = payment_id
     %% input: card_token = card_token
     %% input: amount = amount
     CardPayment->>CardLedger: Reserve funds
     CardLedger-->>CardPayment: Funds reserved
+
     %% service: demo.banking.cards.payment-authorized
     %% input: payment_id = payment_id
     CardPayment-)Zato: Payment authorized

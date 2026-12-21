@@ -1,38 +1,61 @@
 sequenceDiagram
     title Account opening
+
+    %% declare: Apply for account.application_id = text
+    %% declare: Apply for account.customer_id = text
+    %% declare: Apply for account.product = text
+    %% declare: Apply for account.full_name = text
+    %% declare: Apply for account.document_number = text
+
+    %% variable: applications = int, scope workflow, initial_value 0, expiry 24h
+    %% variable: budget = float, scope workflow, initial_value 100000.0, notify
+    %% variable: bonus = float, initial_value 100.0
+    %% variable: application_id = text
+    %% variable: customer_id = text
+    %% variable: product = text
+    %% variable: full_name = text
+    %% variable: document_number = text
+    %% variable: account_number = text
+
     actor Zato
     participant AccountOpening as Account opening
     %% head workflow
     participant CustomerScreening as Customer screening
     participant CoreBanking as Core banking
     actor Customer
-    %% binding: { source = "Apply for account", field = "application_id", variable = "application_id", operation = "set" }
-    %% binding: { source = "Apply for account", field = "customer_id", variable = "customer_id", operation = "set" }
-    %% binding: { source = "Apply for account", field = "product", variable = "product", operation = "set" }
-    %% binding: { source = "Apply for account", field = "full_name", variable = "full_name", operation = "set" }
-    %% binding: { source = "Apply for account", field = "document_number", variable = "document_number", operation = "set" }
+
+    %% binding: application_id = Apply for account.application_id
+    %% binding: customer_id = Apply for account.customer_id
+    %% binding: product = Apply for account.product
+    %% binding: full_name = Apply for account.full_name
+    %% binding: document_number = Apply for account.document_number
     Zato-)AccountOpening: Apply for account
+
     %% input: customer_id = customer_id
     %% input: full_name = full_name
     %% input: document_number = document_number
     AccountOpening->>CustomerScreening: Customer screening
     CustomerScreening-->>AccountOpening: Customer screened
+
     %% service: demo.banking.core.open-account
-    %% binding: { source = "Open account", field = "account_number", variable = "account_number", operation = "set" }
+    %% binding: account_number = Open account.account_number
     %% input: application_id = application_id
     %% input: product = product
     AccountOpening->>CoreBanking: Open account
     CoreBanking-->>AccountOpening: Account opened
+
     opt budget >= bonus
-    %% service: demo.banking.core.pay-welcome-bonus
-    %% input: account_number = account_number
-    %% input: bonus = bonus
-    AccountOpening-)CoreBanking: Pay welcome bonus
+        %% service: demo.banking.core.pay-welcome-bonus
+        %% input: account_number = account_number
+        %% input: bonus = bonus
+        AccountOpening-)CoreBanking: Pay welcome bonus
     end
+
     %% service: demo.banking.notifications.send-welcome-pack
     %% input: application_id = application_id
     %% input: customer_id = customer_id
     AccountOpening-)Customer: Send welcome pack
+
     %% service: demo.banking.onboarding.account-ready
     %% input: application_id = application_id
     AccountOpening-)Zato: Account ready

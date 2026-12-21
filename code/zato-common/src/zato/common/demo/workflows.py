@@ -51,11 +51,10 @@ Banking_Services_File_Name = 'demo_workflows_banking.py'
 # The service that the mark of a step names in the rows of a workflow
 _service_mark_pattern = re.compile(r'\|\s*service\s+(\S+)')
 
-# The engine documents of each workflow, which the designer writes and the installer of the demo deploys - the Mermaid
-# diagram and the TOML document of the properties, both named after the workflow in lowercase with hyphens for spaces
-Documents_Directory_Name   = 'documents'
-Document_Diagram_Suffix    = '.mmd'
-Document_Properties_Suffix = '.toml'
+# The engine document of each workflow, which the designer writes and the installer of the demo deploys - the Mermaid
+# diagram, named after the workflow in lowercase with hyphens for spaces
+Documents_Directory_Name = 'documents'
+Document_Diagram_Suffix  = '.mmd'
 
 # ################################################################################################################################
 # ################################################################################################################################

@@ -1,23 +1,37 @@
 sequenceDiagram
     title Customer screening
+
+    %% declare: Screen customer.customer_id = text
+    %% declare: Screen customer.full_name = text
+    %% declare: Screen customer.document_number = text
+
+    %% variable: screenings = int, scope workflow, initial_value 0, expiry 24h
+    %% variable: customer_id = text
+    %% variable: full_name = text
+    %% variable: document_number = text
+
     actor Zato
     participant CustomerScreening as Customer screening
     participant IdentityCheck as Identity check
     participant SanctionsList as Sanctions list
-    %% binding: { source = "Screen customer", field = "customer_id", variable = "customer_id", operation = "set" }
-    %% binding: { source = "Screen customer", field = "full_name", variable = "full_name", operation = "set" }
-    %% binding: { source = "Screen customer", field = "document_number", variable = "document_number", operation = "set" }
+
+    %% binding: customer_id = Screen customer.customer_id
+    %% binding: full_name = Screen customer.full_name
+    %% binding: document_number = Screen customer.document_number
     Zato-)CustomerScreening: Screen customer
+
     %% service: demo.banking.identity.verify-identity
     %% input: customer_id = customer_id
     %% input: document_number = document_number
     CustomerScreening->>IdentityCheck: Verify identity
     IdentityCheck-->>CustomerScreening: Identity verified
+
     %% service: demo.banking.compliance.check-sanctions
     %% input: customer_id = customer_id
     %% input: full_name = full_name
     CustomerScreening->>SanctionsList: Check sanctions
     SanctionsList-->>CustomerScreening: No match found
+
     %% service: demo.banking.onboarding.customer-screened
     %% input: customer_id = customer_id
     CustomerScreening-)Zato: Customer screened

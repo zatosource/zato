@@ -20,7 +20,7 @@ from time import sleep
 # Zato
 from zato.common.api import CONNECTION, GENERIC, Groups, Workflow_Handler
 from zato.common.demo.workflows import Banking_Services_File_Name, Channel_Type_MCP, Channel_Type_REST, \
-    Document_Diagram_Suffix, Document_Properties_Suffix, Documents_Directory_Name, get_channel_object_name, \
+    Document_Diagram_Suffix, Documents_Directory_Name, get_channel_object_name, \
     get_channel_object_names, get_deployment_order, get_document_file_stem, get_mcp_group_names, get_service_names, \
     get_starting_workflow, MCP_Security_Name, REST_Security_Name, Telco_Services_File_Name, Workflows
 from zato.common.odb.model import GenericConn, GenericObject, HTTPSOAP, SecurityBase, Service
@@ -114,8 +114,8 @@ def _read_document(path:'str') -> 'str':
 # ################################################################################################################################
 
 def _deploy_workflows(server:'ParallelServer') -> 'None':
-    """ Deploys each workflow into the workflow engine as its Mermaid diagram with its properties, each called workflow
-    before the workflow that calls it. A workflow deployed before with the same documents keeps its version.
+    """ Deploys each workflow into the workflow engine as its Mermaid diagram, each called workflow before the workflow
+    that calls it. A workflow deployed before with the same diagram keeps its version.
     """
     documents_directory = os.path.join(os.path.dirname(__file__), Documents_Directory_Name)
 
@@ -125,11 +125,9 @@ def _deploy_workflows(server:'ParallelServer') -> 'None':
         stem = get_document_file_stem(name)
 
         diagram_path = os.path.join(documents_directory, stem + Document_Diagram_Suffix)
-        properties_path = os.path.join(documents_directory, stem + Document_Properties_Suffix)
 
         request = {
             'diagram': _read_document(diagram_path),
-            'properties': _read_document(properties_path),
         }
 
         response = server.invoke(Workflow_Handler.Service_Deploy, request)
