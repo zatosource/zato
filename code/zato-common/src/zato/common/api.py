@@ -1431,6 +1431,7 @@ class Audit_Config:
         Generic_Connection = 'generic-connection'
         Quota_Tier         = 'quota-tier'
         On_Prem_Gateway    = 'on-prem-gateway'
+        Workflow           = 'workflow'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -2258,6 +2259,37 @@ class Workflow_Handler:
     Service_Check    = 'zato.workflows.handler.check'
     Service_Get_List = 'zato.workflows.get-list'
     Service_Deploy   = 'zato.workflows.deploy'
+    Service_Rename   = 'zato.workflows.rename'
+    Service_Delete   = 'zato.workflows.delete'
+
+    # The internal services of the definitions of workflows, as the designer edits them
+    Service_Definition_Get_List = 'zato.workflows.definition.get-list'
+    Service_Definition_Get      = 'zato.workflows.definition.get'
+    Service_Definition_Create   = 'zato.workflows.definition.create'
+    Service_Definition_Save     = 'zato.workflows.definition.save'
+    Service_Definition_Deploy   = 'zato.workflows.definition.deploy'
+
+    # The internal services of the versions of a workflow
+    Service_Version_Get_List = 'zato.workflows.version.get-list'
+    Service_Version_Diff     = 'zato.workflows.version.diff'
+    Service_Version_Migrate  = 'zato.workflows.version.migrate'
+    Service_Version_Delete   = 'zato.workflows.version.delete'
+
+    # The internal services of the instances of workflows
+    Service_Instance_Get_List  = 'zato.workflows.instance.get-list'
+    Service_Instance_Get       = 'zato.workflows.instance.get'
+    Service_Instance_Retry     = 'zato.workflows.instance.retry'
+    Service_Instance_Terminate = 'zato.workflows.instance.terminate'
+
+    # The internal services of the workflow variables
+    Service_Variable_Get_List = 'zato.workflows.variable.get-list'
+    Service_Variable_Set      = 'zato.workflows.variable.set'
+
+    # The internal service of the figures of the engine
+    Service_Get_Statistics = 'zato.workflows.get-statistics'
+
+    # The type of the generic object that stores the definition of a workflow
+    Type_Definition = 'zato-workflow-definition'
 
     # The admin service that returns the objects that refer to a workflow
     Service_Get_References = 'zato.workflow.get-references'
