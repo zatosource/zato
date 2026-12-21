@@ -25,6 +25,8 @@ from sqlalchemy.exc import IntegrityError
 from zato.common.alerting.names import get_notification_conn_name
 from zato.common.api import GENERIC
 from zato.common.demo.seed import Channel_Clinic, Channel_Lab, Channel_Main, Outconn_FHIR, Outconn_Forward
+from zato.common.demo.workflows import Channel_Type_MCP, Channel_Type_REST, get_channel_object_names, get_service_names, \
+    get_workflow_names, MCP_Security_Name, REST_Security_Name
 from zato.common.json_internal import dumps
 from zato.common.odb.model import GenericConn, HTTPSOAP, Job, PubSubPermission, PubSubSubscription, PubSubTopic, \
     SecurityBase, SQLConnectionPool
@@ -37,6 +39,8 @@ from zato.server.demo_mcp.common import Gateway_Name as _mcp_gateway_name, Secur
 from zato.server.demo_mcp.install import import_demo_mcp, remove_demo_mcp
 from zato.server.demo_file_transfer.layout import Feeder_Name as _file_transfer_feeder_name, FTP_Connections, \
     get_connection_names, get_schedule_job_names, SFTP_Connections, SMB_Connections
+from zato.server.demo_workflows.install import get_existing_service_names, get_existing_workflow_names, \
+    import_demo_workflows, remove_demo_workflows
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -62,6 +66,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 
 # The names of the demo config sets, in the order the Demo config screen shows them
+Set_Workflows = 'workflows'
 Set_Scheduler = 'scheduler'
 Set_Tutorial  = 'tutorial'
 Set_HL7       = 'hl7'
@@ -72,10 +77,10 @@ Set_PubSub    = 'pubsub'
 Set_File_Transfer = 'file_transfer'
 
 # The order in which demo config sets are imported and shown
-Set_Names = [Set_Scheduler, Set_Tutorial, Set_HL7, Set_MCP, Set_IBM_MQ, Set_Kafka, Set_PubSub, Set_File_Transfer]
+Set_Names = [Set_Workflows, Set_Scheduler, Set_Tutorial, Set_HL7, Set_MCP, Set_IBM_MQ, Set_Kafka, Set_PubSub, Set_File_Transfer]
 
 # The demo config sets a fresh environment receives on its first start
-First_Start_Set_Names = [Set_Tutorial, Set_HL7]
+First_Start_Set_Names = [Set_Workflows, Set_Tutorial, Set_HL7]
 
 # The environment variable that names, comma-separated, the demo config sets a first start imports instead,
 # whatever user services or objects the environment already has
@@ -129,6 +134,14 @@ _file_transfer_job_names = [_file_transfer_feeder_name] + get_schedule_job_names
 # groups as pills and names, and the first name of the first group doubles as the
 # set's presence check.
 _manifests = {
+    Set_Workflows: [
+        {'kind': 'workflow', 'names': get_workflow_names()},
+        {'kind': 'channel-rest', 'names': get_channel_object_names(Channel_Type_REST)},
+        {'kind': 'gateway-mcp', 'names': get_channel_object_names(Channel_Type_MCP)},
+        {'kind': 'service', 'names': get_service_names()},
+        {'kind': 'security-apikey', 'names': [REST_Security_Name]},
+        {'kind': 'security-bearer', 'names': [MCP_Security_Name]},
+    ],
     Set_Scheduler: [
         {'kind': 'job', 'names': _scheduler_job_names},
     ],
@@ -341,10 +354,24 @@ def _existing_topic_names(server:'ParallelServer', kind:'str', names:'strlist') 
     return out
 
 # ################################################################################################################################
+
+def _existing_workflow_names(server:'ParallelServer', kind:'str', names:'strlist') -> 'strset':
+    out = get_existing_workflow_names(server, names)
+    return out
+
+# ################################################################################################################################
+
+def _existing_service_names(server:'ParallelServer', kind:'str', names:'strlist') -> 'strset':
+    out = get_existing_service_names(server, names)
+    return out
+
+# ################################################################################################################################
 # ################################################################################################################################
 
 # How each kind's names are looked up in the database
 _existing_names_funcs = {
+    'workflow':         _existing_workflow_names,
+    'service':          _existing_service_names,
     'job':              _existing_job_names,
     'channel-rest':     _existing_rest_names,
     'outconn-rest':     _existing_rest_names,
@@ -367,6 +394,12 @@ _existing_names_funcs = {
 }
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+def _import_workflows(server:'ParallelServer') -> 'any_':
+    out = import_demo_workflows(server)
+    return out
+
 # ################################################################################################################################
 
 def _import_scheduler(server:'ParallelServer') -> 'any_':
@@ -640,6 +673,12 @@ def _remove_mcp(server:'ParallelServer') -> 'stranydict':
 
 # ################################################################################################################################
 
+def _remove_workflows(server:'ParallelServer') -> 'stranydict':
+    out = remove_demo_workflows(server)
+    return out
+
+# ################################################################################################################################
+
 def _remove_hl7(server:'ParallelServer') -> 'stranydict':
 
     from zato.server.demo import remove_demo_data
@@ -651,6 +690,7 @@ def _remove_hl7(server:'ParallelServer') -> 'stranydict':
 # ################################################################################################################################
 
 _import_funcs = {
+    Set_Workflows: _import_workflows,
     Set_Scheduler: _import_scheduler,
     Set_Tutorial:  _import_tutorial,
     Set_HL7:       _import_hl7,
@@ -662,6 +702,7 @@ _import_funcs = {
 }
 
 _remove_funcs = {
+    Set_Workflows: _remove_workflows,
     Set_Scheduler: _remove_scheduler,
     Set_Tutorial:  _remove_tutorial,
     Set_HL7:       _remove_hl7,

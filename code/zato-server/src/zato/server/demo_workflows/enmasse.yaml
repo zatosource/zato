@@ -1,0 +1,61 @@
+security:
+
+  - name: demo.workflows.rest
+    type: apikey
+    username: X-API-Key
+    password: workflows-demo
+
+  - name: demo.workflows.mcp
+    type: bearer_token
+    static_token: workflows-demo
+    static_header: Authorization
+    static_prefix: Bearer
+
+groups:
+
+  - name: mcp.porting.fraud
+    members:
+      - demo.workflows.mcp
+
+  - name: mcp.payment.processor
+    members:
+      - demo.workflows.mcp
+
+channel_rest:
+
+  - name: broadband.orders
+    service: demo.telco.crm.place-order
+    security: demo.workflows.rest
+    url_path: /workflow/broadband
+    method: POST
+    data_format: json
+
+  - name: onboarding.accounts
+    service: demo.banking.onboarding.apply-for-account
+    security: demo.workflows.rest
+    url_path: /workflow/onboarding
+    method: POST
+    data_format: json
+
+mcp_gateway:
+
+  - name: porting.fraud
+    public_name: porting
+    url_path: /mcp/porting
+    services:
+      - demo.telco.crm.sim-swapped
+      - demo.telco.crm.port-out-requested
+    security_groups:
+      - mcp.porting.fraud
+    validate_input: true
+    is_audit_log_active: true
+
+  - name: payment.processor
+    public_name: payment
+    url_path: /mcp/payment
+    services:
+      - demo.banking.cards.authorization-requested
+    security_groups:
+      - mcp.payment.processor
+    validate_input: true
+    is_audit_log_active: true

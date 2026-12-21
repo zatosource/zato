@@ -2597,6 +2597,17 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
 # ################################################################################################################################
 
+    def get_demo_workflows(self) -> 'strdict':
+        """ Returns whether the Workflows demo is imported and the ids of its REST channels and MCP gateways.
+        Invoked by the Workflows screens of the Dashboard.
+        """
+        from zato.server.demo_workflows.install import get_demo_workflows_state
+
+        result = get_demo_workflows_state(self)
+        return result
+
+# ################################################################################################################################
+
     def get_sdk_secret_field_names(self, type_:'str') -> 'strdict':
         """ Returns the names of the Secret fields an SDK connector type declares - an empty list
         if the type is not a registered connector type. Invoked by enmasse, which has no access
