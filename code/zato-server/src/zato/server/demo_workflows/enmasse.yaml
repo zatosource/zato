@@ -24,14 +24,14 @@ groups:
 channel_rest:
 
   - name: Broadband order.Orders API
-    service: demo.telco.crm.place-order
+    workflow: Broadband order
     security: demo.workflows.rest
     url_path: /workflow/broadband-order
     method: POST
     data_format: json
 
   - name: Account opening.Accounts API
-    service: demo.banking.onboarding.apply-for-account
+    workflow: Account opening
     security: demo.workflows.rest
     url_path: /workflow/account-opening
     method: POST

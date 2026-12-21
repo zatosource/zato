@@ -1,0 +1,24 @@
+sequenceDiagram
+    title Line activation
+    actor Zato
+    participant LineActivation as Line activation
+    participant Provisioning
+    %% binding: { source = "Activate line", field = "order_id", variable = "order_id", operation = "set" }
+    %% binding: { source = "Activate line", field = "port_id", variable = "port_id", operation = "set" }
+    Zato-)LineActivation: Activate line
+    %% service: demo.telco.provisioning.request-activation
+    %% input: order_id = order_id
+    %% input: port_id = port_id
+    LineActivation-)Provisioning: Request activation
+    %% binding: { source = "Line activated", field = "status", variable = "status", operation = "set" }
+    %% match: order_id = order_id
+    Provisioning-)LineActivation: Line activated
+    opt status != 'active'
+    %% service: demo.telco.provisioning.retry-activation
+    %% input: order_id = order_id
+    %% input: port_id = port_id
+    LineActivation-)Provisioning: Retry activation
+    end
+    %% service: demo.telco.crm.line-active
+    %% input: order_id = order_id
+    LineActivation-)Zato: Line active

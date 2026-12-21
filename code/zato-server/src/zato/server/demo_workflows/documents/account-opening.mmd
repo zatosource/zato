@@ -1,0 +1,38 @@
+sequenceDiagram
+    title Account opening
+    actor Zato
+    participant AccountOpening as Account opening
+    %% head workflow
+    participant CustomerScreening as Customer screening
+    participant CoreBanking as Core banking
+    actor Customer
+    %% binding: { source = "Apply for account", field = "application_id", variable = "application_id", operation = "set" }
+    %% binding: { source = "Apply for account", field = "customer_id", variable = "customer_id", operation = "set" }
+    %% binding: { source = "Apply for account", field = "product", variable = "product", operation = "set" }
+    %% binding: { source = "Apply for account", field = "full_name", variable = "full_name", operation = "set" }
+    %% binding: { source = "Apply for account", field = "document_number", variable = "document_number", operation = "set" }
+    Zato-)AccountOpening: Apply for account
+    %% input: customer_id = customer_id
+    %% input: full_name = full_name
+    %% input: document_number = document_number
+    AccountOpening->>CustomerScreening: Customer screening
+    CustomerScreening-->>AccountOpening: Customer screened
+    %% service: demo.banking.core.open-account
+    %% binding: { source = "Open account", field = "account_number", variable = "account_number", operation = "set" }
+    %% input: application_id = application_id
+    %% input: product = product
+    AccountOpening->>CoreBanking: Open account
+    CoreBanking-->>AccountOpening: Account opened
+    opt budget >= bonus
+    %% service: demo.banking.core.pay-welcome-bonus
+    %% input: account_number = account_number
+    %% input: bonus = bonus
+    AccountOpening-)CoreBanking: Pay welcome bonus
+    end
+    %% service: demo.banking.notifications.send-welcome-pack
+    %% input: application_id = application_id
+    %% input: customer_id = customer_id
+    AccountOpening-)Customer: Send welcome pack
+    %% service: demo.banking.onboarding.account-ready
+    %% input: application_id = application_id
+    AccountOpening-)Zato: Account ready

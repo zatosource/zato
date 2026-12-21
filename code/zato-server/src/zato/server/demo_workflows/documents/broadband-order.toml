@@ -1,0 +1,55 @@
+name = "Broadband order"
+
+[[declarations]]
+path = "Place order.order_id"
+data_type = "text"
+
+[[declarations]]
+path = "Place order.customer_id"
+data_type = "text"
+
+[[declarations]]
+path = "Place order.address"
+data_type = "text"
+
+[[declarations]]
+path = "Place order.plan"
+data_type = "text"
+
+[[variables]]
+name = "orders"
+scope = "workflow"
+data_type = "int"
+notify = false
+initial_value = 0
+expiry = "24h"
+
+[[variables]]
+name = "order_id"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "customer_id"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "address"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "plan"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "port_id"
+scope = "execution"
+data_type = "text"
+notify = false

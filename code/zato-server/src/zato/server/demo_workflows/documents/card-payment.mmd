@@ -1,0 +1,34 @@
+sequenceDiagram
+    title Card payment
+    actor Zato
+    participant CardPayment as Card payment
+    participant FraudSystem as Fraud system
+    %% head workflow
+    participant CurrencyConversion as Currency conversion
+    participant CardLedger as Card ledger
+    %% binding: { source = "Authorization requested", field = "payment_id", variable = "payment_id", operation = "set" }
+    %% binding: { source = "Authorization requested", field = "card_token", variable = "card_token", operation = "set" }
+    %% binding: { source = "Authorization requested", field = "amount", variable = "amount", operation = "set" }
+    %% binding: { source = "Authorization requested", field = "currency", variable = "currency", operation = "set" }
+    Zato-)CardPayment: Authorization requested
+    %% service: demo.banking.fraud.score-payment
+    %% input: payment_id = payment_id
+    %% input: card_token = card_token
+    %% input: amount = amount
+    CardPayment->>FraudSystem: Score payment
+    FraudSystem-->>CardPayment: Payment scored
+    opt currency != 'EUR'
+    %% input: amount = amount
+    %% input: currency = currency
+    CardPayment->>CurrencyConversion: Currency conversion
+    CurrencyConversion-->>CardPayment: Amount converted
+    end
+    %% service: demo.banking.ledger.reserve-funds
+    %% input: payment_id = payment_id
+    %% input: card_token = card_token
+    %% input: amount = amount
+    CardPayment->>CardLedger: Reserve funds
+    CardLedger-->>CardPayment: Funds reserved
+    %% service: demo.banking.cards.payment-authorized
+    %% input: payment_id = payment_id
+    CardPayment-)Zato: Payment authorized

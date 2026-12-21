@@ -1,0 +1,19 @@
+name = "Account takeover"
+
+[[declarations]]
+path = "Stop takeover.msisdn"
+data_type = "text"
+
+[[variables]]
+name = "alerts"
+scope = "workflow"
+data_type = "int"
+notify = true
+initial_value = 0
+expiry = "24h"
+
+[[variables]]
+name = "msisdn"
+scope = "execution"
+data_type = "text"
+notify = false

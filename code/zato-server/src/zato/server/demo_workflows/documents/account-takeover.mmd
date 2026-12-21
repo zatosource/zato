@@ -1,0 +1,22 @@
+sequenceDiagram
+    title Account takeover
+    actor Zato
+    participant AccountTakeover as Account takeover
+    participant Clearinghouse
+    participant FraudSystem as Fraud system
+    actor Subscriber
+    %% binding: { source = "Stop takeover", field = "msisdn", variable = "msisdn", operation = "set" }
+    Zato-)AccountTakeover: Stop takeover
+    %% service: demo.telco.clearinghouse.suspend-port-out
+    %% input: msisdn = msisdn
+    AccountTakeover->>Clearinghouse: Suspend port-out
+    Clearinghouse-->>AccountTakeover: Port-out suspended
+    %% service: demo.telco.fraud.report-suspected-takeover
+    %% input: msisdn = msisdn
+    AccountTakeover-)FraudSystem: Report takeover
+    %% service: demo.telco.notifications.send-security-alert
+    %% input: msisdn = msisdn
+    AccountTakeover-)Subscriber: Send security alert
+    %% service: demo.telco.crm.takeover-stopped
+    %% input: msisdn = msisdn
+    AccountTakeover-)Zato: Takeover stopped

@@ -1,0 +1,29 @@
+name = "Currency conversion"
+
+[[declarations]]
+path = "Convert amount.amount"
+data_type = "float"
+
+[[declarations]]
+path = "Convert amount.currency"
+data_type = "text"
+
+[[variables]]
+name = "rate"
+scope = "workflow"
+data_type = "float"
+notify = true
+expiry = "24h"
+
+[[variables]]
+name = "amount"
+scope = "execution"
+data_type = "float"
+notify = false
+initial_value = 0.0
+
+[[variables]]
+name = "currency"
+scope = "execution"
+data_type = "text"
+notify = false

@@ -6,8 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The import and the removal of the Workflows demo - the services of its workflows, the REST channels and MCP gateways
-# that start them, and the API key, bearer token and security groups of those channels, imported through enmasse.
+# The import and the removal of the Workflows demo - the services of its workflows, the workflows themselves deployed
+# into the workflow engine, and the REST channels and MCP gateways that start them, with the API key, bearer token
+# and security groups of those channels, imported through enmasse.
 
 # stdlib
 import os
@@ -17,10 +18,11 @@ from shutil import copyfile
 from time import sleep
 
 # Zato
-from zato.common.api import CONNECTION, GENERIC, Groups
+from zato.common.api import CONNECTION, GENERIC, Groups, Workflow_Handler
 from zato.common.demo.workflows import Banking_Services_File_Name, Channel_Type_MCP, Channel_Type_REST, \
-    get_channel_object_name, get_channel_object_names, get_mcp_group_names, get_service_names, get_starting_workflow, \
-    MCP_Security_Name, REST_Security_Name, Telco_Services_File_Name, Workflows
+    Document_Diagram_Suffix, Document_Properties_Suffix, Documents_Directory_Name, get_channel_object_name, \
+    get_channel_object_names, get_deployment_order, get_document_file_stem, get_mcp_group_names, get_service_names, \
+    get_starting_workflow, MCP_Security_Name, REST_Security_Name, Telco_Services_File_Name, Workflows
 from zato.common.odb.model import GenericConn, GenericObject, HTTPSOAP, SecurityBase, Service
 from zato.common.typing_ import cast_
 from zato.server.commands import CommandsFacade
@@ -101,13 +103,51 @@ def _ensure_services(server:'ParallelServer') -> 'bool':
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _read_document(path:'str') -> 'str':
+    """ Returns the text of an engine document of a workflow.
+    """
+    with open(path) as document_file:
+        out = document_file.read()
+
+    return out
+
+# ################################################################################################################################
+
+def _deploy_workflows(server:'ParallelServer') -> 'None':
+    """ Deploys each workflow into the workflow engine as its Mermaid diagram with its properties, each called workflow
+    before the workflow that calls it. A workflow deployed before with the same documents keeps its version.
+    """
+    documents_directory = os.path.join(os.path.dirname(__file__), Documents_Directory_Name)
+
+    for workflow in get_deployment_order():
+
+        name = workflow['name']
+        stem = get_document_file_stem(name)
+
+        diagram_path = os.path.join(documents_directory, stem + Document_Diagram_Suffix)
+        properties_path = os.path.join(documents_directory, stem + Document_Properties_Suffix)
+
+        request = {
+            'diagram': _read_document(diagram_path),
+            'properties': _read_document(properties_path),
+        }
+
+        response = server.invoke(Workflow_Handler.Service_Deploy, request)
+        logger.info('Deployed workflow `%s` of the Workflows demo as version %s', name, response['version'])
+
+# ################################################################################################################################
+
 def import_demo_workflows(server:'ParallelServer') -> 'stranydict':
-    """ Sets up the Workflows demo - its services, then its security definitions, security groups,
-    REST channels and MCP gateways.
+    """ Sets up the Workflows demo - its services, then its workflows, then its security definitions,
+    security groups, REST channels and MCP gateways.
     """
 
-    # The channels and the gateways name the services, so the services are deployed first ..
+    # The steps of the workflows invoke the services, so the services are deployed first ..
     services_deployed = _ensure_services(server)
+
+    # .. the REST channels are handled by the workflows, so the workflows are deployed next ..
+    if services_deployed:
+        _deploy_workflows(server)
 
     # .. and everything else is imported through enmasse.
     config_path = os.path.join(os.path.dirname(__file__), _config_file_name)

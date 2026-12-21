@@ -2257,6 +2257,7 @@ class Workflow_Handler:
     Service_Start    = 'zato.workflows.handler.start'
     Service_Check    = 'zato.workflows.handler.check'
     Service_Get_List = 'zato.workflows.get-list'
+    Service_Deploy   = 'zato.workflows.deploy'
 
     # The admin service that returns the objects that refer to a workflow
     Service_Get_References = 'zato.workflow.get-references'

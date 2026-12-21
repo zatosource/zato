@@ -6,10 +6,10 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The telecommunications services of the Workflows demo - the intake of broadband orders, SIM swaps and port-out
-# requests, and the steps of the workflows that call inventory, provisioning, billing, the number portability
-# clearinghouse, the fraud system and the notifications to customers. The importer deploys this file through
-# the hot-deployment directory.
+# The telecommunications services of the Workflows demo - the intake of SIM swaps and port-out requests, the steps
+# of the workflows that call inventory, provisioning, billing, the number portability clearinghouse, the fraud system
+# and the notifications to customers, and the callback of the provisioning system. The importer deploys this file
+# through the hot-deployment directory.
 
 # stdlib
 from datetime import date, timedelta
@@ -29,21 +29,15 @@ _ports_per_card = 16
 # The number of days from the start of billing to the first invoice
 _first_invoice_days = 30
 
+# The workflow that a SIM swap starts, and the messages that the workflows of the demo receive from outside
+_port_out_protection = 'Port-out protection'
+_port_out_requested  = 'Port-out requested'
+_line_activated      = 'Line activated'
+
+# The status of a line that the provisioning system activated
+_status_active = 'active'
+
 # ################################################################################################################################
-# ################################################################################################################################
-
-class PlaceOrder(Service):
-    """ Accepts a broadband order of a customer for the address and the plan given.
-    """
-    name = 'demo.telco.crm.place-order'
-
-    input = 'customer_id', 'address', 'plan'
-    output = 'order_id', 'status'
-
-    def handle(self) -> 'None':
-        self.response.payload.order_id = new_id('BBO-')
-        self.response.payload.status = 'accepted'
-
 # ################################################################################################################################
 
 class ReservePort(Service):
@@ -71,8 +65,27 @@ class ReservePort(Service):
 
 # ################################################################################################################################
 
+class LineActivated(Service):
+    """ The callback of the provisioning system, which reports that it activated the line of an order.
+    """
+    name = 'demo.telco.provisioning.line-activated'
+
+    input = 'order_id', 'status'
+
+    def handle(self) -> 'None':
+
+        message = {
+            'order_id': self.request.input.order_id,
+            'status': self.request.input.status,
+        }
+
+        self.events.send(_line_activated, message)
+
+# ################################################################################################################################
+
 class RequestActivation(Service):
-    """ Requests the activation of the line of an order on its reserved port.
+    """ Requests the activation of the line of an order on its reserved port. The provisioning system activates
+    the line on its own and reports it through its callback.
     """
     name = 'demo.telco.provisioning.request-activation'
 
@@ -80,6 +93,15 @@ class RequestActivation(Service):
     output = 'activation_id', 'status'
 
     def handle(self) -> 'None':
+
+        # The provisioning system calls back once the line is active ..
+        callback = {
+            'order_id': self.request.input.order_id,
+            'status': _status_active,
+        }
+        _ = self.invoke_async(LineActivated.name, callback)
+
+        # .. and it accepts the request at once.
         self.response.payload.activation_id = new_id('ACT-')
         self.response.payload.status = 'requested'
 
@@ -132,30 +154,52 @@ class SendOrderCompleted(Service):
 # ################################################################################################################################
 
 class SIMSwapped(Service):
-    """ Records that the SIM card of a phone number was swapped.
+    """ Reports that the SIM card of a phone number was swapped, which starts the protection of the number
+    against a port-out, and returns the instance that protects it.
     """
     name = 'demo.telco.crm.sim-swapped'
 
     input = 'msisdn', 'iccid'
-    output = 'msisdn', 'sim'
+    output = 'msisdn', 'instance_id'
 
     def handle(self) -> 'None':
-        self.response.payload.msisdn = self.request.input.msisdn
-        self.response.payload.sim = 'swapped'
+
+        msisdn = self.request.input.msisdn
+
+        message = {
+            'msisdn': msisdn,
+            'sim': 'swapped',
+        }
+
+        instance_id = self.workflows[_port_out_protection].start(message)
+
+        self.response.payload.msisdn = msisdn
+        self.response.payload.instance_id = instance_id
 
 # ################################################################################################################################
 
 class PortOutRequested(Service):
-    """ Records that another operator requested a port-out of a phone number through the clearinghouse.
+    """ Reports that another operator requested a port-out of a phone number through the clearinghouse,
+    which the protection of the number decides on.
     """
     name = 'demo.telco.crm.port-out-requested'
 
     input = 'msisdn', 'recipient_operator'
-    output = 'msisdn', 'port'
+    output = 'msisdn', 'status'
 
     def handle(self) -> 'None':
-        self.response.payload.msisdn = self.request.input.msisdn
-        self.response.payload.port = 'requested'
+
+        msisdn = self.request.input.msisdn
+
+        message = {
+            'msisdn': msisdn,
+            'port': 'requested',
+        }
+
+        self.events.send(_port_out_requested, message)
+
+        self.response.payload.msisdn = msisdn
+        self.response.payload.status = 'received'
 
 # ################################################################################################################################
 

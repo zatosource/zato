@@ -1,0 +1,26 @@
+sequenceDiagram
+    title Port-out protection
+    actor Zato
+    participant PortOutProtection as Port-out protection
+    participant Clearinghouse
+    %% head workflow
+    participant AccountTakeover as Account takeover
+    %% binding: { source = "SIM swapped", field = "msisdn", variable = "msisdn", operation = "set" }
+    %% binding: { source = "SIM swapped", field = "sim", variable = "sim", operation = "set" }
+    Zato-)PortOutProtection: SIM swapped
+    %% binding: { source = "Port-out requested", field = "port", variable = "port", operation = "set" }
+    %% match: msisdn = msisdn
+    Zato-)PortOutProtection: Port-out requested
+    alt within(24h, sim == 'swapped' then port == 'requested')
+    %% input: msisdn = msisdn
+    PortOutProtection->>AccountTakeover: Account takeover
+    AccountTakeover-->>PortOutProtection: Takeover stopped
+    else
+    %% service: demo.telco.clearinghouse.approve-port-out
+    %% input: msisdn = msisdn
+    PortOutProtection->>Clearinghouse: Approve port-out
+    Clearinghouse-->>PortOutProtection: Port-out approved
+    end
+    %% service: demo.telco.crm.port-out-request-handled
+    %% input: msisdn = msisdn
+    PortOutProtection-)Zato: Request handled

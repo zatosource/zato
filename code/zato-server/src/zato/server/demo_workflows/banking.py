@@ -6,10 +6,9 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The banking services of the Workflows demo - the intake of account applications and card payments, and the steps
-# of the workflows that call the identity check, the sanctions list, core banking, the fraud system, the treasury
-# system, the card ledger and the notifications to customers. The importer deploys this file through
-# the hot-deployment directory.
+# The banking services of the Workflows demo - the intake of card payments, and the steps of the workflows that call
+# the identity check, the sanctions list, core banking, the fraud system, the treasury system, the card ledger
+# and the notifications to customers. The importer deploys this file through the hot-deployment directory.
 
 # stdlib
 from datetime import date
@@ -40,21 +39,13 @@ _rates = {
 # The balance of a card account before the payments of the day
 _opening_balance = 2500.0
 
+# The digits after the decimal point of an amount in euro
+_amount_digits = 2
+
+# The workflow that a request to authorize a card payment starts
+_card_payment = 'Card payment'
+
 # ################################################################################################################################
-# ################################################################################################################################
-
-class ApplyForAccount(Service):
-    """ Accepts the application of a customer for a current account of the product given.
-    """
-    name = 'demo.banking.onboarding.apply-for-account'
-
-    input = 'customer_id', 'product'
-    output = 'application_id', 'status'
-
-    def handle(self) -> 'None':
-        self.response.payload.application_id = new_id('ACC-')
-        self.response.payload.status = 'received'
-
 # ################################################################################################################################
 
 class VerifyIdentity(Service):
@@ -132,16 +123,30 @@ class SendWelcomePack(Service):
 # ################################################################################################################################
 
 class AuthorizationRequested(Service):
-    """ Accepts the request of the card processor to authorize a card payment.
+    """ Accepts the request of the card processor to authorize a card payment, which starts the authorization
+    of the payment, and returns the payment and the instance that authorizes it.
     """
     name = 'demo.banking.cards.authorization-requested'
 
     input = 'card_token', Float('amount'), 'currency', 'merchant'
-    output = 'payment_id', 'status'
+    output = 'payment_id', 'instance_id'
 
     def handle(self) -> 'None':
-        self.response.payload.payment_id = new_id('PAY-')
-        self.response.payload.status = 'received'
+
+        input = self.request.input
+        payment_id = new_id('PAY-')
+
+        message = {
+            'payment_id': payment_id,
+            'card_token': input.card_token,
+            'amount': input.amount,
+            'currency': input.currency,
+        }
+
+        instance_id = self.workflows[_card_payment].start(message)
+
+        self.response.payload.payment_id = payment_id
+        self.response.payload.instance_id = instance_id
 
 # ################################################################################################################################
 
@@ -210,26 +215,28 @@ class CustomerScreened(Service):
     """
     name = 'demo.banking.onboarding.customer-screened'
 
-    input = 'application_id'
-    output = 'application_id', 'status'
+    input = 'customer_id'
+    output = 'customer_id', 'status'
 
     def handle(self) -> 'None':
-        self.response.payload.application_id = self.request.input.application_id
+        self.response.payload.customer_id = self.request.input.customer_id
         self.response.payload.status = 'screened'
 
 # ################################################################################################################################
 
 class AmountConverted(Service):
-    """ Records the amount of a card payment converted into the currency of the card account.
+    """ Records the amount of a card payment converted into euro at the exchange rate given.
     """
     name = 'demo.banking.cards.amount-converted'
 
-    input = 'payment_id'
-    output = 'payment_id', 'status'
+    input = Float('amount'), Float('rate')
+    output = Float('converted_amount')
 
     def handle(self) -> 'None':
-        self.response.payload.payment_id = self.request.input.payment_id
-        self.response.payload.status = 'converted'
+
+        input = self.request.input
+
+        self.response.payload.converted_amount = round(input.amount / input.rate, _amount_digits)
 
 # ################################################################################################################################
 

@@ -1,0 +1,51 @@
+name = "Card payment"
+
+[[declarations]]
+path = "Authorization requested.payment_id"
+data_type = "text"
+
+[[declarations]]
+path = "Authorization requested.card_token"
+data_type = "text"
+
+[[declarations]]
+path = "Authorization requested.amount"
+data_type = "float"
+
+[[declarations]]
+path = "Authorization requested.currency"
+data_type = "text"
+
+[[variables]]
+name = "payments"
+scope = "workflow"
+data_type = "int"
+notify = false
+initial_value = 0
+expiry = "24h"
+
+[[variables]]
+name = "currency"
+scope = "execution"
+data_type = "text"
+notify = false
+initial_value = "EUR"
+
+[[variables]]
+name = "payment_id"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "card_token"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "amount"
+scope = "execution"
+data_type = "float"
+notify = false
+initial_value = 0.0

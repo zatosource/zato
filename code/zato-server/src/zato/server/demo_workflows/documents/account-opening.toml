@@ -1,0 +1,79 @@
+name = "Account opening"
+
+[[declarations]]
+path = "Apply for account.application_id"
+data_type = "text"
+
+[[declarations]]
+path = "Apply for account.customer_id"
+data_type = "text"
+
+[[declarations]]
+path = "Apply for account.product"
+data_type = "text"
+
+[[declarations]]
+path = "Apply for account.full_name"
+data_type = "text"
+
+[[declarations]]
+path = "Apply for account.document_number"
+data_type = "text"
+
+[[variables]]
+name = "applications"
+scope = "workflow"
+data_type = "int"
+notify = false
+initial_value = 0
+expiry = "24h"
+
+[[variables]]
+name = "budget"
+scope = "workflow"
+data_type = "float"
+notify = true
+initial_value = 100000.0
+
+[[variables]]
+name = "bonus"
+scope = "execution"
+data_type = "float"
+notify = false
+initial_value = 100.0
+
+[[variables]]
+name = "application_id"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "customer_id"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "product"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "full_name"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "document_number"
+scope = "execution"
+data_type = "text"
+notify = false
+
+[[variables]]
+name = "account_number"
+scope = "execution"
+data_type = "text"
+notify = false

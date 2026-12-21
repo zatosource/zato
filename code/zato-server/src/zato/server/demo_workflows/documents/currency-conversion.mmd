@@ -1,0 +1,17 @@
+sequenceDiagram
+    title Currency conversion
+    actor Zato
+    participant CurrencyConversion as Currency conversion
+    participant Treasury
+    %% binding: { source = "Convert amount", field = "amount", variable = "amount", operation = "set" }
+    %% binding: { source = "Convert amount", field = "currency", variable = "currency", operation = "set" }
+    Zato-)CurrencyConversion: Convert amount
+    %% service: demo.banking.treasury.get-exchange-rate
+    %% binding: { source = "Get exchange rate", field = "rate", variable = "rate", operation = "set" }
+    %% input: currency = currency
+    CurrencyConversion->>Treasury: Get exchange rate
+    Treasury-->>CurrencyConversion: Rate returned
+    %% service: demo.banking.cards.amount-converted
+    %% input: amount = amount
+    %% input: rate = rate
+    CurrencyConversion-)Zato: Amount converted

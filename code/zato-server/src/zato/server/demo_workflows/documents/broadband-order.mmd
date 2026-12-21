@@ -1,0 +1,35 @@
+sequenceDiagram
+    title Broadband order
+    actor Zato
+    participant BroadbandOrder as Broadband order
+    participant Inventory
+    %% head workflow
+    participant LineActivation as Line activation
+    participant Billing
+    actor Customer
+    %% binding: { source = "Place order", field = "order_id", variable = "order_id", operation = "set" }
+    %% binding: { source = "Place order", field = "customer_id", variable = "customer_id", operation = "set" }
+    %% binding: { source = "Place order", field = "address", variable = "address", operation = "set" }
+    %% binding: { source = "Place order", field = "plan", variable = "plan", operation = "set" }
+    Zato-)BroadbandOrder: Place order
+    %% service: demo.telco.inventory.reserve-port
+    %% binding: { source = "Reserve port", field = "port_id", variable = "port_id", operation = "set" }
+    %% input: order_id = order_id
+    %% input: address = address
+    BroadbandOrder->>Inventory: Reserve port
+    Inventory-->>BroadbandOrder: Port reserved
+    %% input: order_id = order_id
+    %% input: port_id = port_id
+    BroadbandOrder->>LineActivation: Line activation
+    LineActivation-->>BroadbandOrder: Line active
+    %% service: demo.telco.billing.start-billing
+    %% input: order_id = order_id
+    %% input: plan = plan
+    BroadbandOrder-)Billing: Start billing
+    %% service: demo.telco.notifications.send-order-completed
+    %% input: order_id = order_id
+    %% input: customer_id = customer_id
+    BroadbandOrder-)Customer: Send confirmation
+    %% service: demo.telco.crm.order-completed
+    %% input: order_id = order_id
+    BroadbandOrder-)Zato: Order completed
