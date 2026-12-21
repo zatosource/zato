@@ -49,7 +49,7 @@ destinations.config = {
     oneDestinationLabel: '1 destination',
     manyDestinationsLabel: ' destinations',
     pausedLabel: ' paused',
-    noServiceLabel: 'No service',
+    noServiceLabel: 'No handler',
     noReplyLabel: 'Nothing replies'
 };
 
@@ -151,6 +151,8 @@ destinations.render = function() {
     lines.setSegments(destinationsConfig.slots.delivery, destinationsConfig.deliveryModeList,
         wizard.state.delivery, destinations._pickDelivery);
 
+    destinations.refreshStartSettings();
+
     wizard.review.refreshSummaries();
 };
 
@@ -191,9 +193,35 @@ destinations._destinationChip = function() {
 
 // ////////////////////////////////////////////////////////////////////////
 
+// The name of the service or the workflow the channel hands each message to, empty for neither
+destinations.handlerName = function() {
+
+    var serviceName = wizard.field('service').val();
+
+    if(serviceName) {
+        return serviceName;
+    }
+
+    var out = wizard.field('workflow').val();
+    return out;
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+// The start settings apply only to a channel whose handler is a workflow
+destinations.refreshStartSettings = function() {
+
+    var isDisabled = !wizard.field('workflow').val();
+
+    wizard.field('workflow_ack').prop('disabled', isDisabled);
+    wizard.field('workflow_business_key').prop('disabled', isDisabled);
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
 destinations._serviceChip = function() {
 
-    var name = wizard.field('service').val();
+    var name = destinations.handlerName();
 
     var out = {
         text: name ? name : destinations.config.noServiceLabel,

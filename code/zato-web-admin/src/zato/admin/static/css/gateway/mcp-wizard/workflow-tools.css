@@ -1,0 +1,47 @@
+/* ------------------------------------------------------------ */
+/* MCP gateway wizard - workflow tools                          */
+/* ------------------------------------------------------------ */
+
+#mcp-wizard {
+    --workflow-tools-gap: 8px;
+    --workflow-tools-label-gap: 2px;
+    --workflow-tools-label-size: 11px;
+}
+
+.mcp-wizard-workflow-tools,
+.mcp-wizard-workflow-tools-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--workflow-tools-gap);
+}
+
+.mcp-wizard-workflow-tools {
+    flex: 1;
+    min-width: 0;
+}
+
+.mcp-wizard-workflow-tool {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: var(--workflow-tools-gap);
+    align-items: end;
+}
+
+.mcp-wizard-workflow-tool-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--workflow-tools-label-gap);
+    min-width: 0;
+}
+
+.mcp-wizard-workflow-tool-label {
+    font-size: var(--workflow-tools-label-size);
+    color: var(--ledger-tab-ink);
+}
+
+.mcp-wizard-workflow-tool-field input,
+.mcp-wizard-workflow-tool-field select {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--ledger-field-height);
+}

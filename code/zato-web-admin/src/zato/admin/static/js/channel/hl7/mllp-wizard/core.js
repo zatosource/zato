@@ -304,7 +304,7 @@ wizard._seedState = function(options) {
 // destination that receives messages, or both.
 wizard._has_target = function() {
 
-    if(wizard.field('service').val()) {
+    if(wizard.destinations.handlerName()) {
         return true;
     }
 

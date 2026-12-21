@@ -44,6 +44,9 @@ _service_input_prefix = 'mcp_service_'
 _security_input_prefix = 'mcp_security_'
 _skill_input_prefix = 'mcp_skill_'
 
+# The hidden input the wizard writes the workflow tools of a gateway to, as a JSON list
+_workflow_tools_input_name = 'mcp_workflow_tools'
+
 # Security definitions the security picker does not list - a save keeps them in the gateway's group as they are.
 _hidden_security_names = {'ide_publisher', 'pubapi'}
 _hidden_security_name_part = 'zato.'

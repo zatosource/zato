@@ -21,13 +21,13 @@ from django.urls import reverse
 from zato.admin.middleware import HeadersEnrichedException
 from zato.admin.web import from_user_to_utc, from_utc_to_user
 from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
-from zato.admin.web.handler import get_handler
+from zato.admin.web.handler import get_handler, get_listed_start_settings, get_start_settings
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
 from zato.admin.web.views.scheduler import default_last_duration_ms, default_last_run_utc, get_last_run_by_id
 from zato.common.api import FileTransfer, GENERIC, Workflow_Handler
 from zato.common.json_internal import dumps
 from zato.common.util.interval import interval_from_unit, interval_text
-from zato.common.util.workflow_handler import get_handler_keys
+from zato.common.util.workflow_handler import get_handler_keys, Start_Settings_File_Transfer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -106,6 +106,19 @@ def get_schedule_handler(schedule:'stranydict') -> 'strtuple':
     else:
         out = schedule[Workflow_Handler.Key_Service], Workflow_Handler.Type_Service
 
+    return out
+
+# ################################################################################################################################
+
+def get_schedule_start_settings(schedule:'stranydict') -> 'stranydict':
+    """ Returns the start settings of a schedule, each at its default when a service handles the schedule.
+    """
+    if Workflow_Handler.Key_Workflow in schedule:
+        workflow_name = schedule[Workflow_Handler.Key_Workflow]
+    else:
+        workflow_name = None
+
+    out = get_listed_start_settings(schedule, workflow_name, Start_Settings_File_Transfer)
     return out
 
 # ################################################################################################################################
@@ -496,6 +509,10 @@ def schedule_wizard_edit(req:'any_', transfer_type:'str', conn_id:'str', name_sl
     handler, handler_type = get_schedule_handler(schedule)
     form.fields['handler'].initial = handler
     form.fields['handler_type'].initial = handler_type
+
+    for key, value in get_schedule_start_settings(schedule).items():
+        form.fields[key].initial = value
+
     form.fields['on_success'].initial = schedule['on_success']
     form.fields['move_directory'].initial = schedule['move_directory']
     form.fields['run_every'].initial = schedule['run_every']
@@ -546,6 +563,7 @@ def _schedule_request_from_post(req:'any_') -> 'stranydict':
 
     # The schedule is handled either by a service or by a workflow
     out.update(get_handler(req.POST, ''))
+    out.update(get_start_settings(req.POST, '', Start_Settings_File_Transfer))
 
     return out
 
@@ -640,6 +658,7 @@ def schedule_edit_interval_action(req:'any_') -> 'HttpResponse':
 
     handler, handler_type = get_schedule_handler(schedule)
     request.update(get_handler_keys(handler, handler_type))
+    request.update(get_schedule_start_settings(schedule))
 
     response = _schedule_action(req, 'zato.outgoing.file-transfer.schedule.edit', request)
 

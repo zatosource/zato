@@ -418,6 +418,7 @@ $.fn.zato.channel.hl7.mllp.row_edit.read_target = function() {
 
     var out = {
         service: wizard.field('service').val(),
+        workflow: wizard.field('workflow').val(),
         destinations: wizard.field('destinations').val(),
         respond_from: wizard.field('respond_from').val(),
         delivery_mode: wizard.field('delivery_mode').val()
@@ -440,6 +441,7 @@ $.fn.zato.channel.hl7.mllp.row_edit.open = function(link, panel_spec, geometry_k
     var row = document.getElementById(mllp.config.row_id_prefix + link.dataset.id);
 
     wizard.field('service').val(row.dataset.service);
+    wizard.field('workflow').val(row.dataset.workflow);
     wizard.field('destinations').val(row.dataset.destinations);
     wizard.field('respond_from').val(row.dataset.respondFrom);
     wizard.field('delivery_mode').val(row.dataset.deliveryMode);
@@ -500,6 +502,7 @@ $.fn.zato.channel.hl7.mllp.row_edit.on_changed = function() {
     var data = row_edit.read_target();
 
     var is_same = data.service === baseline.service &&
+        data.workflow === baseline.workflow &&
         data.destinations === baseline.destinations &&
         data.respond_from === baseline.respond_from &&
         data.delivery_mode === baseline.delivery_mode;
@@ -532,12 +535,21 @@ $.fn.zato.channel.hl7.mllp.row_edit.update_row = function(link, row, data, saved
     var id = link.dataset.id;
 
     row.dataset.service = saved.service;
+    row.dataset.workflow = saved.workflow;
     row.dataset.destinations = data.destinations;
     row.dataset.respondFrom = data.respond_from;
     row.dataset.deliveryMode = data.delivery_mode;
 
     var service_link = document.getElementById(mllp.config.service_link_id_prefix + id);
-    service_link.textContent = saved.service ? saved.service : mllp.config.empty_cell_label;
+    if(saved.service) {
+        service_link.textContent = saved.service;
+    }
+    else if(saved.workflow) {
+        service_link.textContent = saved.workflow;
+    }
+    else {
+        service_link.textContent = mllp.config.empty_cell_label;
+    }
 
     // The save had its say on this very link, taking the cell's popup with it
     mllp.init_service_menu(service_link);

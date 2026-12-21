@@ -13,8 +13,10 @@ from django import forms
 from zato.admin.web import alerts_tab
 from zato.admin.web.forms import add_security_select, add_services
 from zato.admin.web.forms.base import Form
+from zato.admin.web.handler import add_start_settings, add_workflows
 from zato.common.alerting.object_config import alert_type_mllp_channel
 from zato.common.api import HL7
+from zato.common.util.workflow_handler import Start_Settings_HL7
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -79,9 +81,10 @@ class CreateForm(Form):
     should_log_messages = _new_checkbox_field()
     is_audit_log_active = _new_checkbox_field(is_checked=True)
 
-    # A channel hands each message to a service, to its destinations, or to both, so this
-    # is not required on its own - the page checks that at least one of the two is there.
+    # A channel hands each message to a service or a workflow, to its destinations, or to both, so neither
+    # is required on its own - the page checks that at least one of them is there.
     service = forms.ChoiceField(required=False, widget=forms.Select(attrs={'style':'width:100%'}))
+    workflow = forms.ChoiceField(required=False, widget=forms.Select(attrs={'style':'width:100%'}))
 
     max_msg_size = forms.CharField(initial=_default.max_msg_size_value, widget=forms.TextInput(attrs={'style':'width:8%'}))
     max_msg_size_unit = forms.ChoiceField(
@@ -182,6 +185,8 @@ class CreateForm(Form):
             mtls_security_list = []
 
         add_services(self, req)
+        add_workflows(self, req)
+        add_start_settings(self, Start_Settings_HL7, handler_field_name='workflow')
         add_security_select(self, security_list, field_name='rest_security_id')
         add_security_select(self, mtls_security_list, field_name='security_id')
         alerts_tab.add_alerts_fields(self, alert_type_mllp_channel, req)
@@ -193,6 +198,7 @@ class RowEditForm(Form):
     """ What the channel list edits one row's target through, the wizard's panels reading form fields.
     """
     service = forms.ChoiceField(required=False, widget=forms.Select())
+    workflow = forms.ChoiceField(required=False, widget=forms.Select())
 
     destinations  = forms.CharField(required=False, widget=forms.HiddenInput())
     respond_from  = forms.CharField(required=False, widget=forms.HiddenInput())
@@ -201,6 +207,7 @@ class RowEditForm(Form):
     def __init__(self, req:'any_', prefix:'str') -> 'None':
         super(RowEditForm, self).__init__(prefix=prefix)
         add_services(self, req)
+        add_workflows(self, req)
 
 # ################################################################################################################################
 # ################################################################################################################################

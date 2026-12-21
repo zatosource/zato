@@ -18,7 +18,7 @@ from zato.admin.web.views import method_allowed, get_http_channel_security_id, S
 from zato.admin.web.views.channel.hl7.mllp.common import _alert_type, _get_security_group_id, _Inline_Field_Names, \
     _Inline_Flag_Names, _MTLS_Select_Prefix, _No_Previous_Default, _REST_Channel_Name_Prefix, _Wizard_Template
 from zato.admin.web.views.channel.hl7.mllp.index import get_match_values
-from zato.common.api import GENERIC, Groups, SEC_DEF_TYPE
+from zato.common.api import GENERIC, Groups, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.hl7.mllp.fields import get_match_label
 from zato.common.util.api import asbool
 
@@ -245,8 +245,14 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
             item_dict[name] = value
 
     # A row may be left with neither a service nor a destination, one of the two being
-    # cleared before the other is picked in the panel that comes next
+    # cleared before the other is picked in the panel that comes next, and a channel saved
+    # before it could name a workflow has no key for one
     service = item_dict['service']
+
+    if Workflow_Handler.Key_Workflow in item_dict:
+        workflow = item_dict[Workflow_Handler.Key_Workflow]
+    else:
+        workflow = ''
 
     _save_channel(req, item_dict)
 
@@ -267,6 +273,7 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
         'match_label': get_match_label(get_match_values(lambda name: item_dict[name])),
         'default_cleared_id': default_cleared_id,
         'service': service,
+        'workflow': workflow,
     })
 
     return out

@@ -17,12 +17,15 @@ from django.template.response import TemplateResponse
 from zato.admin.web import alerts_tab
 from zato.admin.web.forms import populate_form_initial
 from zato.admin.web.forms.gateway.mcp import CreateForm, EditForm
+from zato.admin.web.handler import get_start_value_choices
 from zato.admin.web.views import method_allowed
 from zato.admin.web.views.gateway.mcp.common import _alert_type, _inline_field_names, _inline_flag_names, \
     _numeric_shaping_fields, _shaping_display_defaults, _shaping_int_fields, _wizard_template, add_group_id, \
     get_group_id_list, get_masking_state, get_size_cap_label, get_stored_group_list, numeric_from_bool, read_gateway, size_cap_for_display, \
     SecurityGroupChange
 from zato.admin.web.views.gateway.mcp_tool_sources import build_tool_sources, Tool_Source_List
+from zato.admin.web.views.workflows import get_workflow_list
+from zato.common.api import Workflow_Handler
 from zato.common.util.api import asbool
 from zato.common.util.safeguards.masking import get_masking_config
 from zato.common.util.truncate.tokens import Default_Characters_Per_Token
@@ -31,11 +34,37 @@ from zato.common.util.truncate.tokens import Default_Characters_Per_Token
 # ################################################################################################################################
 
 if 0:
-    from zato.common.typing_ import any_, strdict
+    from zato.common.typing_ import any_, anylist, strdict
     any_ = any_
+    anylist = anylist
     strdict = strdict
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+def _get_workflow_tools_data(req:'any_', workflow_tools:'anylist') -> 'strdict':
+    """ What the workflow tools of the wizard are built from - the deployed workflows, the values of each setting
+    with the defaults of a new tool, and the tools the gateway already has.
+    """
+    workflow_names = []
+
+    for workflow in get_workflow_list(req):
+        workflow_names.append(workflow.name)
+
+    out = {
+        'workflows': workflow_names,
+        'data_access': get_start_value_choices(Workflow_Handler.Data_Access_List),
+        'responds': get_start_value_choices(Workflow_Handler.Responds_List),
+        'defaults': {
+            Workflow_Handler.Tool_Key_Data_Access: Workflow_Handler.Default_Data_Access,
+            Workflow_Handler.Key_Responds: Workflow_Handler.Default_Responds,
+            Workflow_Handler.Key_Business_Key: Workflow_Handler.Default_Business_Key,
+        },
+        'tools': workflow_tools,
+    }
+
+    return out
+
 # ################################################################################################################################
 
 @method_allowed('GET')
@@ -49,6 +78,7 @@ def wizard_create(req:'any_') -> 'TemplateResponse':
         'is_edit': False,
         'item_id': '',
         'tool_sources': build_tool_sources(req, {}),
+        'workflow_tools': _get_workflow_tools_data(req, []),
         'alerts_tab': alerts_tab.get_alerts_tab_context(form, _alert_type),
         'alerts_tab_config': alerts_tab.get_alerts_tab_config(_alert_type),
         'masking_sets': get_masking_config(),
@@ -113,11 +143,18 @@ def wizard_edit(req:'any_', id:'str') -> 'TemplateResponse':
 
         assigned_by_key[source.key] = assigned
 
+    # A gateway saved without workflow tools has none
+    if Workflow_Handler.Key_Tools in item_dict:
+        workflow_tools = item_dict[Workflow_Handler.Key_Tools]
+    else:
+        workflow_tools = []
+
     return_data = {
         'form': form,
         'is_edit': True,
         'item_id': item_dict['id'],
         'tool_sources': build_tool_sources(req, assigned_by_key),
+        'workflow_tools': _get_workflow_tools_data(req, workflow_tools),
         'alerts_tab': alerts_tab.get_alerts_tab_context(form, _alert_type),
         'alerts_tab_config': alerts_tab.get_alerts_tab_config(_alert_type),
         'masking_sets': get_masking_config(),

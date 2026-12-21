@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from http.client import OK
+from json import loads
 
 # Zato
 from zato.admin.web import alerts_tab
@@ -16,11 +17,11 @@ from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index
 from zato.admin.web.views.gateway.mcp.common import _alert_field_names, _alert_type, _choice_field_defaults, \
     _numeric_shaping_fields, _row_edit_prefix, _security_input_prefix, _service_input_prefix, _shaping_checkbox_fields, \
     _shaping_choice_fields, _shaping_display_defaults, _shaping_fields, _shaping_int_fields, _shaping_list_fields, \
-    _skill_input_prefix, _wizard_kept_field_names, add_group_id, get_group_id_list, get_size_cap_label, \
+    _skill_input_prefix, _wizard_kept_field_names, _workflow_tools_input_name, add_group_id, get_group_id_list, get_size_cap_label, \
     get_stored_group_list, numeric_from_bool, read_gateway, read_masking_input, SecurityGroupChange, size_cap_for_display
 from zato.admin.web.views.gateway.mcp_tool_sources import Connection_Source_List
 from zato.common.alerting.object_config import Field_Prefix
-from zato.common.api import GENERIC, Groups
+from zato.common.api import GENERIC, Groups, Workflow_Handler
 from zato.common.typing_ import cast_
 from zato.common.util.safeguards.common import SafeguardConfig
 from zato.common.util.truncate.tokens import Default_Characters_Per_Token
@@ -159,6 +160,9 @@ class _CreateEdit(CreateEdit):
 
         # A duration is stored as seconds and a size as bytes, which is what each count and unit join into
         alerts_tab.join_unit_fields(_alert_type, input_dict)
+
+        # The workflow tools travel as one JSON list
+        input_dict[Workflow_Handler.Key_Tools] = loads(self.req.POST[_workflow_tools_input_name])
 
         # Checkboxes arrive as 'on' when ticked and are absent from POST otherwise, except that
         # names with a boolean prefix, e.g. is_audit_log_active, were already turned

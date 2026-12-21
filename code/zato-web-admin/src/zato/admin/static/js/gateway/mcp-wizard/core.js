@@ -32,6 +32,7 @@ wizard.config_own = {
     groups: {
         basics: 'Basics',
         tools: 'Tools',
+        workflowTools: 'Workflow tools',
         skills: 'Skills',
         security: 'Security',
         shaping: 'Response shaping',
@@ -168,6 +169,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
         // picks - plus the security definitions it authenticates with and
         // the skills it serves as prompts ..
         wizard.toolSources.init();
+        wizard.workflowTools.init();
         $.fn.zato.gateway.mcp.security_badge_picker.load(ownConfig.pickerAction, itemId);
         $.fn.zato.gateway.mcp.skills_badge_picker.load(ownConfig.pickerAction, itemId);
 
@@ -197,6 +199,9 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
         // The badge picks travel as the repeated hidden inputs the create
         // endpoint reads its services and security definitions from ..
         wizard._writeBadgeInputs(form);
+
+        // .. the workflow tools travel as one JSON list ..
+        wizard.workflowTools.write(form);
 
         // .. and the data masking answers and the hook services travel the same way.
         wizard._writeMaskingInputs(form);

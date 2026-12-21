@@ -209,12 +209,24 @@ def get_start_value_choices(values:'strlist') -> 'anylist':
 
 # ################################################################################################################################
 
-def add_start_settings(form:'any_', settings:'stranydict') -> 'None':
+def add_workflows(form:'any_', req:'any_') -> 'None':
+    """ Fills the select of the workflow of a form that picks its workflow apart from its services.
+    """
+    choices:'anylist' = [INITIAL_CHOICES]
+
+    for workflow in get_workflow_list(req):
+        choices.append([workflow.name, workflow.name])
+
+    form.fields[Workflow_Handler.Key_Workflow].choices = choices
+
+# ################################################################################################################################
+
+def add_start_settings(form:'any_', settings:'stranydict', handler_field_name:'str'='handler') -> 'None':
     """ Adds to a form a field for each start setting of its object, which is enabled only while the handler is a workflow.
     """
     attrs = {
         'style': 'width:100%',
-        _type_of_attribute: form['handler'].auto_id,
+        _type_of_attribute: form[handler_field_name].auto_id,
         _type_required_attribute: Handler_Type.Workflow,
     }
 

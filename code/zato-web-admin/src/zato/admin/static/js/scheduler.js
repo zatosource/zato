@@ -312,6 +312,7 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format("<td class='ignore'>{0}</td>", job.on_error_job);
     row += String.format("<td class='ignore'>{0}</td>", job.handler);
     row += String.format("<td class='ignore'>{0}</td>", job.handler_type);
+    row += String.format("<td class='ignore'>{0}</td>", data.workflow_overlap);
 
     if(include_tr) {
         row += '</tr>';

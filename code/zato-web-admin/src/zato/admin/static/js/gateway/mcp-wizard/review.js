@@ -634,6 +634,7 @@ review.render = function() {
         {label: groups.basics,         step: 0, rows: basicsRows},
         {label: groups.tools,          step: 0, listRows: toolListRows, rows: toolRows,
             edit: review._editTools},
+        {label: groups.workflowTools,  step: 0, rows: wizard.workflowTools.reviewRows()},
         {label: groups.skills,         step: 0, listRows: skillListRows, rows: skillRows,
             edit: review._editSkills},
         {label: groups.security,       step: 0, listRows: securityListRows, rows: securityRows,

@@ -70,7 +70,8 @@
             'on_error_service',
             'on_error_job',
             'handler',
-            'handler_type'
+            'handler_type',
+            'workflow_overlap'
         ]
     }
     </script>
@@ -166,6 +167,7 @@
                         <td class='ignore'>{{ job.on_error_job|default:"" }}</td>
                         <td class='ignore'>{{ job.handler }}</td>
                         <td class='ignore'>{{ job.handler_type }}</td>
+                        <td class='ignore'>{{ job.workflow_overlap }}</td>
                     </tr>
                 {% endfor %}
                 {% else %}
@@ -222,6 +224,14 @@
                                 </label>
                             </td>
                             <td>{{ create_one_time_form.handler }}{{ create_one_time_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_create-one_time-workflow_overlap">
+                                Overlap
+                                </label>
+                            </td>
+                            <td>{{ create_one_time_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -323,6 +333,14 @@
                                 </label>
                             </td>
                             <td>{{ edit_one_time_form.handler }}{{ edit_one_time_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_edit-one_time-workflow_overlap">
+                                Overlap
+                                </label>
+                            </td>
+                            <td>{{ edit_one_time_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -476,6 +494,14 @@
                                 </label>
                             </td>
                             <td>{{ create_interval_based_form.handler }}{{ create_interval_based_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_create-interval_based-workflow_overlap">
+                                Overlap
+                                </label>
+                            </td>
+                            <td>{{ create_interval_based_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -654,6 +680,14 @@
                                 </label>
                             </td>
                             <td>{{ edit_interval_based_form.handler }}{{ edit_interval_based_form.handler_type }}</td>
+                        </tr>
+                        <tr>
+                            <td style="vertical-align:middle">
+                                <label for="id_edit-interval_based-workflow_overlap">
+                                Overlap
+                                </label>
+                            </td>
+                            <td>{{ edit_interval_based_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">

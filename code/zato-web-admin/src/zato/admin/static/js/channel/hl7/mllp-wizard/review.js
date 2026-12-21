@@ -21,7 +21,7 @@ review.config = {
 
     // What the review says about a decision not made yet
     notSetLabel: 'Not set',
-    noServiceLabel: 'No service',
+    noServiceLabel: 'No handler',
 
     // What the tolerance review says when nothing differs from the defaults,
     // which on edit are the very values the channel was opened with
@@ -523,8 +523,16 @@ review.render = function() {
         serviceRows.push(['Destinations', config.notSetLabel]);
     }
 
-    var serviceName = wizard.field('service').val();
-    serviceRows.push(['Service', serviceName ? serviceName : config.noServiceLabel]);
+    var handlerName = wizard.destinations.handlerName();
+    serviceRows.push(['Handler', handlerName ? handlerName : config.noServiceLabel]);
+
+    if(wizard.field('workflow').val()) {
+
+        var businessKey = wizard.field('workflow_business_key').val();
+
+        serviceRows.push(['Acknowledgment', wizard.field('workflow_ack').find('option:selected').text()]);
+        serviceRows.push(['Business key', businessKey ? businessKey : config.notSetLabel]);
+    }
 
     serviceRows.push(['Delivery', wizard.destinations.deliveryLabel()]);
     serviceRows.push(['Reply from', wizard.destinations.replyLabel()]);

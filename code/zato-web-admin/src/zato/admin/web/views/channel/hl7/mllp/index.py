@@ -17,7 +17,7 @@ from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index,
 from zato.admin.web.views.channel.hl7.mllp.common import _alert_field_names, _alert_type, _get_security_group_id, \
     _REST_Channel_Name_Prefix, _Row_Edit_Prefix, logger
 from zato.common.alerting.object_config import Field_Prefix
-from zato.common.api import GENERIC, generic_attrs, Groups, HL7, ZATO_NONE
+from zato.common.api import GENERIC, generic_attrs, Groups, HL7, Workflow_Handler, ZATO_NONE
 from zato.common.destination.constants import Channel_Fan_Out_Fields
 from zato.common.destination.model import count_active_entries, count_entries
 from zato.common.hl7.mllp.fields import get_match_label, resolve_max_message_size, Channel_Defaults, Matcher_Labels
@@ -77,7 +77,7 @@ class Index(_Index):
         'normalize_invalid_escape_sequences', 'normalize_obx8_abnormal_flags',
         'normalize_quadruple_quoted_empty', 'allow_short_encoding_characters',
         'fix_off_by_one_field_index',
-        'destinations', 'respond_from', 'delivery_mode',
+        'destinations', 'respond_from', 'delivery_mode', 'workflow',
         'use_rest', 'rest_only', 'rest_channel_id',
     ) + generic_attrs
     output_repeated = True
@@ -127,7 +127,7 @@ class _CreateEdit(CreateEdit):
 
     input_required = 'name', 'is_internal'
     input_optional = (
-        'service',
+        'service', 'workflow', Workflow_Handler.Key_Ack, Workflow_Handler.Key_Business_Key,
         'is_active', 'should_parse_on_input', 'should_validate', 'should_return_errors',
         'should_log_messages', 'is_audit_log_active',
         'max_msg_size', 'max_msg_size_unit', 'recv_timeout', 'idle_timeout',
@@ -218,21 +218,22 @@ class _CreateEdit(CreateEdit):
         post_data = self.req.POST
 
         service = post_data[f'{prefix}service']
+        workflow = post_data[f'{prefix}workflow']
         destinations = post_data[f'{prefix}destinations']
 
-        if service:
+        if service or workflow:
             return
 
         if self.is_target_required:
             if not count_active_entries(destinations):
                 name = post_data[f'{prefix}name']
-                raise Exception(f'HL7 MLLP channel `{name}` needs a service or at least one active destination')
+                raise Exception(f'HL7 MLLP channel `{name}` needs a service, a workflow or at least one active destination')
 
-        # The backing REST channel hands each request to a service of its own, which is the
-        # channel's, so there is no bridge to build for a channel that names no service.
+        # The backing REST channel hands each request to the service or the workflow of the channel,
+        # so there is no bridge to build for a channel that names neither.
         if post_data.get(f'{prefix}use_rest'):
             name = post_data[f'{prefix}name']
-            raise Exception(f'HL7 MLLP channel `{name}` needs a service for its REST bridge')
+            raise Exception(f'HL7 MLLP channel `{name}` needs a service or a workflow for its REST bridge')
 
 # ################################################################################################################################
 
@@ -384,7 +385,6 @@ class _CreateEdit(CreateEdit):
             'transport': 'plain_http',
             'name': _REST_Channel_Name_Prefix + mllp_name,
             'url_path': self.req.POST[prefix + 'rest_url_path'],
-            'service': self.req.POST[prefix + 'service'],
             'security_id': security_id,
             'security_groups': security_groups,
             'data_format': 'hl7-v2',
@@ -393,7 +393,13 @@ class _CreateEdit(CreateEdit):
             'merge_url_params_req': True,
         }
 
-        # The backing channel is given the fan-out of the MLLP channel it backs, so a message
+        # The backing channel is handled by the service or the workflow of the MLLP channel it backs ..
+        if workflow_name := self.req.POST[prefix + Workflow_Handler.Key_Workflow]:
+            out[Workflow_Handler.Key_Workflow] = workflow_name
+        else:
+            out[Workflow_Handler.Key_Service] = self.req.POST[prefix + Workflow_Handler.Key_Service]
+
+        # .. and it is given the fan-out of the MLLP channel it backs, so a message
         # received over REST reaches the same destinations, in the same way, as one received over MLLP
         for name in Channel_Fan_Out_Fields:
             out[name] = self.req.POST[prefix + name]

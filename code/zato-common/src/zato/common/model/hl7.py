@@ -20,10 +20,11 @@ class HL7MLLPChannelConfigObject:
     is_internal: bool = False
     security_name: strnone = None
 
-    # What a message is handed to - a channel names a service, a list of destinations or both,
+    # What a message is handed to - a channel names a service or a workflow, a list of destinations or both,
     # and whichever of them it leaves out stays the empty string rather than nothing at all,
     # the list writing each of these out as it stands.
     service: str = ''
+    workflow: str = ''
     destinations: str = ''
     destination_count: int = 0
     respond_from: str = ''

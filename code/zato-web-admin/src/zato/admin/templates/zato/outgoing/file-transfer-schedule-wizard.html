@@ -166,6 +166,16 @@ $(document).ready(function() {
                             </div>
                         </div>
 
+                        <div class="wizard-field-row" id="file-transfer-wizard-row-workflow-unit">
+                            <label for="id_workflow_unit">Start per</label>
+                            {{ form.workflow_unit }}
+                        </div>
+
+                        <div class="wizard-field-row" id="file-transfer-wizard-row-workflow-business-key">
+                            <label for="id_workflow_business_key">Business key</label>
+                            {{ form.workflow_business_key }}
+                        </div>
+
                         <div class="decision-line" id="file-transfer-wizard-line-success">
                             <label class="decision-line-label" for="file-transfer-wizard-edit-success">Post-processing</label>
                             <span class="decision-line-slot" id="file-transfer-wizard-slot-success"></span>
