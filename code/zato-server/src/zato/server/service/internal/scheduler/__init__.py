@@ -35,6 +35,7 @@ from zato.common.util.rest_invocation import clear_linked_job_fields, update_lin
 from zato.common.typing_ import any_, anydict, anylist, anytuple
 from zato.common.util.sql import elems_with_opaque, parse_instance_opaque_attr, set_instance_opaque_attrs
 from zato.common.util.time_ import parse_utc
+from zato.server.scheduler_.adapter import No_Service_Name
 from zato.server.service import Int, Bool, List
 from zato.server.service.internal import AdminService
 from zato.server.service.internal.workflow_handler import ensure_handler
@@ -381,12 +382,18 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     else:
         data = {}
 
+    # The scheduler receives the service of a job that a workflow handles as an empty name
+    if service_name is None:
+        scheduler_service_name = No_Service_Name
+    else:
+        scheduler_service_name = service_name
+
     data.update({
         'name': name,
         'is_active': is_active,
         'job_type': job_type,
         'start_date': start_iso,
-        'service': service_name,
+        'service': scheduler_service_name,
         'workflow': workflow_name,
         'extra': extra if extra else None,
     })

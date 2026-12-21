@@ -13,6 +13,9 @@ logger = logging.getLogger(__name__)
 
 default_interval_value = 0
 
+# The name of the service of a job that a workflow handles, as the scheduler receives it
+No_Service_Name = ''
+
 class SchedulerODBAdapter:
 
     def __init__(self, odb):
@@ -31,7 +34,7 @@ class SchedulerODBAdapter:
                     'name': job.name,
                     'is_active': job.is_active,
                     'job_type': job.job_type,
-                    'service': job.service.name if job.service else '',
+                    'service': job.service.name if job.service else No_Service_Name,
                     'workflow': job.workflow_name,
                     'start_date': job.start_date.isoformat() if job.start_date else '',
                     'extra': job.extra or '',
