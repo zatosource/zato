@@ -518,7 +518,7 @@ $.fn.zato.pubsub.subscription.populateRestEndpoints = function(form_type, select
             $container.find('.loading-spinner').remove();
 
 
-            $endpointSelect.append('<option value="" hidden>' + $.fn.zato.dashboard_kit.select.native.config.empty_label + '</option>');
+            $endpointSelect.append('<option value="" hidden>Select an endpoint ...</option>');
 
             if (response.rest_endpoints.length > 0) {
                 $.each(response.rest_endpoints, function(index, endpoint) {
@@ -578,7 +578,7 @@ $.fn.zato.pubsub.subscription.populateServices = function(form_type, selectedId,
 
     // Clear existing options
     $serviceSelect.empty();
-    $serviceSelect.append('<option value="" hidden>' + $.fn.zato.dashboard_kit.select.native.config.empty_label + '</option>');
+    $serviceSelect.append('<option value="" hidden>Select a service</option>');
 
     $.get('/zato/pubsub/subscription/get-service-list/', {
         form_type: form_type

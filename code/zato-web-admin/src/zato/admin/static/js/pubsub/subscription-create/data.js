@@ -80,7 +80,7 @@ form.config = {
         service: 'Service',
         services: 'Services',
         manyServices: 'services',
-        notPicked: '---',
+        notPicked: '----------',
         client: 'API client',
         delivery: 'Delivery',
         pull: 'Pull',

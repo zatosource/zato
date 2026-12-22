@@ -11,7 +11,7 @@ from django import forms
 
 # Zato
 from zato.admin.web.common import tz_names
-from zato.admin.web.forms import add_services, INITIAL_CHOICES
+from zato.admin.web.forms import add_services
 from zato.admin.web.forms.base import Form
 from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 
@@ -37,7 +37,7 @@ class _Base(Form):
     def _populate_job_choices(self, req):
         """ Populates the on_success_job and on_error_job select fields with existing scheduler job names.
         """
-        job_choices = [INITIAL_CHOICES]
+        job_choices = [('', '------')]
 
         response = req.zato.client.invoke('zato.scheduler.job.get-list', {
             'paginate': False,
