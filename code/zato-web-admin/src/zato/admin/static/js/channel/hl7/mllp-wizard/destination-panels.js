@@ -29,7 +29,7 @@ panels.config = {
 
     titles: {
         destinations: 'Destinations',
-        service: 'Handler',
+        service: 'Service',
         reply: 'Reply'
     },
 
@@ -60,7 +60,6 @@ panels.config = {
         filterLabel: 'Filter',
         clear: 'Clear',
         services: 'Services',
-        workflows: 'Workflows',
         removeService: 'Remove',
         replyFrom: 'The reply comes from',
         nothingToReply: 'Pick a service or a destination first',
@@ -483,25 +482,14 @@ panels._buildService = function(body) {
     var lines = $.fn.zato.decision_lines;
     var labels = panels.config.labels;
 
-    var serviceNameList = panels._handlerNames('service');
-    var workflowNameList = panels._handlerNames('workflow');
+    var serviceNameList = panels._serviceNames();
 
     var serviceList = document.createElement('div');
     serviceList.className = 'decision-pick-panel-list';
 
-    var workflowList = document.createElement('div');
-    workflowList.className = 'decision-pick-panel-list';
-
     var fill = function(filterText) {
-
-        var pickedService = panels._fillServiceList(serviceList, 'service', 'workflow', serviceNameList, filterText);
-        var pickedWorkflow = panels._fillServiceList(workflowList, 'workflow', 'service', workflowNameList, filterText);
-
-        if(pickedService) {
-            return pickedService;
-        }
-
-        return pickedWorkflow;
+        var out = panels._fillServiceList(serviceList, serviceNameList, filterText);
+        return out;
     };
 
     var filter = lines.buildFilter(labels.filterLabel, labels.filterServices, fill);
@@ -515,14 +503,7 @@ panels._buildService = function(body) {
     var picked = fill('');
     body.appendChild(serviceList);
 
-    var workflowLabel = document.createElement('span');
-    workflowLabel.className = 'micro-form-label';
-    workflowLabel.textContent = labels.workflows;
-    body.appendChild(workflowLabel);
-
-    body.appendChild(workflowList);
-
-    // The list opens on the handler the channel already has, halfway down
+    // The list opens on the service the channel already has, halfway down
     // the view, so the ones around it are read as its neighbours. The panel
     // takes its place and its remembered size right after this build, hence
     // the wait for the frame that has the list at its final height.
@@ -539,12 +520,12 @@ panels._buildService = function(body) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The names of the services or the workflows a channel can hand its messages to
-panels._handlerNames = function(fieldName) {
+// The names of the services a channel can hand its messages to
+panels._serviceNames = function() {
 
     var out = [];
 
-    wizard.field(fieldName).find('option').each(function() {
+    wizard.field('service').find('option').each(function() {
         if(this.value) {
             out.push(this.value);
         }
@@ -555,12 +536,12 @@ panels._handlerNames = function(fieldName) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Returns the row of the service or the workflow the channel runs, when the filter
+// Returns the row of the service the channel runs, when the filter
 // leaves it in the list, so the caller can bring it into view.
-panels._fillServiceList = function(list, fieldName, otherFieldName, nameList, filterText) {
+panels._fillServiceList = function(list, nameList, filterText) {
 
     var lines = $.fn.zato.decision_lines;
-    var current = wizard.field(fieldName).val();
+    var current = wizard.field('service').val();
     var picked = null;
 
     list.textContent = '';
@@ -573,7 +554,7 @@ panels._fillServiceList = function(list, fieldName, otherFieldName, nameList, fi
             continue;
         }
 
-        var row = lines.buildPickRow(name, name === current, panels._pickService(fieldName, otherFieldName, name));
+        var row = lines.buildPickRow(name, name === current, panels._pickService(name));
         list.appendChild(row);
 
         if(name === current) {
@@ -595,21 +576,19 @@ panels._fillServiceList = function(list, fieldName, otherFieldName, nameList, fi
 
 // ////////////////////////////////////////////////////////////////////////
 
-// The row of one service or workflow knows the name it stands for. Picking the one
-// already picked is how the channel is left without a handler at all, and a channel
-// has a service or a workflow, never both.
-panels._pickService = function(fieldName, otherFieldName, name) {
+// The row of one service knows the name it stands for. Picking the one
+// already picked is how the channel is left without a service at all.
+panels._pickService = function(name) {
 
     var out = function() {
 
-        var field = wizard.field(fieldName);
+        var field = wizard.field('service');
 
         if(field.val() === name) {
             field.val('');
         }
         else {
             field.val(name);
-            wizard.field(otherFieldName).val('');
         }
 
         $.fn.zato.decision_lines.closePanel();

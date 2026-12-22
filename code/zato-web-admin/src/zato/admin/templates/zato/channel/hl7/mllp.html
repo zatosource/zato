@@ -141,7 +141,7 @@
                 {% if items %}
                 {% for item in items %}
                     {# What the row's editor opens on #}
-                    <tr id='tr_{{ item.id }}' data-service="{{ item.service }}" data-workflow="{{ item.workflow }}" data-destinations="{{ item.destinations }}"
+                    <tr id='tr_{{ item.id }}' data-service="{{ item.service }}" data-destinations="{{ item.destinations }}"
                         data-respond-from="{{ item.respond_from }}" data-delivery-mode="{{ item.delivery_mode }}">
                         <td class='numbering'>&nbsp;</td>
                         <td class="impexp"><input type="checkbox" /></td>
@@ -167,7 +167,7 @@
 
                         {# The service each message is handed to, what can be done with it opening on a click #}
                         <td><a href="javascript:void(0)" class="mllp-service-cell" id="mllp-service-{{ item.id }}"
-                            data-id="{{ item.id }}">{% if item.service %}{{ item.service }}{% elif item.workflow %}{{ item.workflow }}{% else %}Click to add{% endif %}</a></td>
+                            data-id="{{ item.id }}">{% if item.service %}{{ item.service }}{% else %}Click to add{% endif %}</a></td>
 
                         {# The outgoing connections each message is delivered to, written in by the page #}
                         <td id="mllp-destinations-cell-{{ item.id }}"></td>
@@ -213,7 +213,6 @@ serves the whole table - the row clicked fills them in before the popover opens.
 {# The fields and slots the wizard's panels edit a row's target through #}
 <div id="mllp-row-fields" hidden>
     {{ row_form.service }}
-    {{ row_form.workflow }}
     {{ row_form.destinations }}
     {{ row_form.respond_from }}
     {{ row_form.delivery_mode }}

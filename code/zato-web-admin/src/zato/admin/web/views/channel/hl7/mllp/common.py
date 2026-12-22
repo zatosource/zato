@@ -45,7 +45,7 @@ _MTLS_Select_Prefix = SEC_DEF_TYPE.MTLS + '/'
 _Inline_Flag_Names = ['is_active', 'is_default']
 
 # .. what a message is handed to, which the list edits in the wizard's own panels ..
-_Inline_Target_Names = ['service', 'workflow', 'destinations', 'respond_from', 'delivery_mode']
+_Inline_Target_Names = ['service', 'destinations', 'respond_from', 'delivery_mode']
 
 # .. everything a row may change without the wizard being opened ..
 _Inline_Field_Names = [name for name, _ in Matcher_Labels] + _Inline_Flag_Names + _Inline_Target_Names

@@ -523,17 +523,8 @@ review.render = function() {
         serviceRows.push(['Destinations', config.notSetLabel]);
     }
 
-    var handlerName = wizard.destinations.handlerName();
-    serviceRows.push(['Handler', handlerName ? handlerName : config.noServiceLabel]);
-
-    if(wizard.field('workflow').val()) {
-
-        var businessKey = wizard.field('workflow_business_key').val();
-
-        serviceRows.push(['Acknowledgment', wizard.field('workflow_ack').find('option:selected').text()]);
-        serviceRows.push(['Business key', businessKey ? businessKey : config.notSetLabel]);
-    }
-
+    var serviceName = wizard.field('service').val();
+    serviceRows.push(['Service', serviceName ? serviceName : config.noServiceLabel]);
     serviceRows.push(['Delivery', wizard.destinations.deliveryLabel()]);
     serviceRows.push(['Reply from', wizard.destinations.replyLabel()]);
 

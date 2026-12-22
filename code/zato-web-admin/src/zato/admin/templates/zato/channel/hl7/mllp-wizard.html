@@ -180,18 +180,8 @@ $(document).ready(function() {
                             </div>
 
                             <div class="decision-line" id="mllp-wizard-line-service">
-                                <label class="decision-line-label" for="mllp-wizard-slot-service-chip">Handler</label>
+                                <label class="decision-line-label" for="mllp-wizard-slot-service-chip">Service</label>
                                 <span class="decision-line-slot" id="mllp-wizard-slot-service"></span>
-                            </div>
-
-                            <div class="decision-line" id="mllp-wizard-line-workflow-ack">
-                                <label class="decision-line-label" for="{{ form.workflow_ack.id_for_label }}">Acknowledgment</label>
-                                <span class="decision-line-slot">{{ form.workflow_ack }}</span>
-                            </div>
-
-                            <div class="decision-line" id="mllp-wizard-line-workflow-business-key">
-                                <label class="decision-line-label" for="{{ form.workflow_business_key.id_for_label }}">Business key</label>
-                                <span class="decision-line-slot">{{ form.workflow_business_key }}</span>
                             </div>
 
                             <div class="decision-line" id="mllp-wizard-line-delivery">
@@ -355,7 +345,6 @@ $(document).ready(function() {
                     {{ form.is_audit_log_active }}
 
                     {{ form.service }}
-                    {{ form.workflow }}
                     {{ form.destinations }}
                     {{ form.respond_from }}
                     {{ form.delivery_mode }}

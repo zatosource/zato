@@ -16,11 +16,10 @@ from django.http import HttpResponse
 from zato.admin.web import delivery_tab, kafka_consumer_tab
 from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
-from zato.admin.web.handler import get_handler, get_listed_handler, get_listed_start_settings, get_start_settings
+from zato.admin.web.handler import get_handler, get_listed_handler
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
 from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.ext.bunch import Bunch
-from zato.common.util.workflow_handler import Start_Settings_Kafka
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -59,9 +58,9 @@ class Index(_Index):
     paginate = True
 
     input_required = 'type_',
-    output_required = 'id', 'name', 'is_active', 'address', 'group_id', 'service', 'workflow'
+    output_required = 'id', 'name', 'is_active', 'address', 'group_id', 'service'
     output_optional = ('topic', 'security_name', 'auth_type') + _ssl_field_names + _security_field_names + \
-        _consumer.FieldList + _retry_field_names + _delivery_field_names + tuple(Start_Settings_Kafka)
+        _consumer.FieldList + _retry_field_names + _delivery_field_names
     output_repeated = True
 
 # ################################################################################################################################
@@ -73,12 +72,9 @@ class Index(_Index):
         if 'security_id' in item:
             item.sec_type = item.auth_type
 
-        # The channel is handled either by a service or by a workflow, and the item has no attribute
-        # for the one that is not used, because the list keeps only the non-empty values ..
+        # The list keeps only the non-empty values, so a channel without a service has no attribute for it ..
         service_name = item.get('service')
-        workflow_name = item.get('workflow')
-        item.handler, item.handler_type = get_listed_handler(service_name, workflow_name)
-        item.update(get_listed_start_settings(item, workflow_name, Start_Settings_Kafka))
+        item.handler, item.handler_type = get_listed_handler(service_name)
 
         # .. the Consumer and Routing tabs' fields are opaque attributes ..
         kafka_consumer_tab.fill_row(item)
@@ -151,11 +147,9 @@ class _CreateEdit(CreateEdit):
 
     def pre_process_input_dict(self, input_dict:'anydict') -> 'None':
 
-        # The channel invokes its handler, which is either a service or a workflow, and the other key is kept empty
-        input_dict[Workflow_Handler.Key_Service] = ''
+        # The channel invokes a service, and the other key of its handler is kept empty
         input_dict[Workflow_Handler.Key_Workflow] = ''
         input_dict.update(get_handler(self.req.POST, self.form_prefix))
-        input_dict.update(get_start_settings(self.req.POST, self.form_prefix, Start_Settings_Kafka))
 
         # The Consumer and Routing tabs' fields
         input_dict.update(kafka_consumer_tab.get_consumer_fields(self.req.POST, self.form_prefix))
@@ -174,16 +168,6 @@ class _CreateEdit(CreateEdit):
         # The Delivery tab's fields, durations joined into seconds
         input_dict.update(delivery_tab.get_message_fields(self.req.POST, self.form_prefix))
         delivery_tab.join_unit_fields(self.req.POST, self.form_prefix, input_dict)
-
-# ################################################################################################################################
-
-    def post_process_return_data(self, return_data:'anydict') -> 'anydict':
-
-        # The row of the channel has its start settings, each at its default when a service handles the channel
-        workflow_name = self.input_dict[Workflow_Handler.Key_Workflow]
-        return_data.update(get_listed_start_settings(self.input_dict, workflow_name, Start_Settings_Kafka))
-
-        return return_data
 
 # ################################################################################################################################
 

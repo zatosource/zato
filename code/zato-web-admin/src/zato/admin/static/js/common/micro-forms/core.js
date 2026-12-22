@@ -327,7 +327,7 @@ microForms.setup = function(host, config) {
             }
 
             // A select is a clone of its form field, so the same option is picked by its position,
-            // which tells apart two options of the same value, e.g. a service and a workflow of the same name
+            // which tells apart two options of the same value
             else if(fieldSpec.kind === 'select') {
                 formField.prop('selectedIndex', input.selectedIndex);
             }

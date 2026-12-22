@@ -272,7 +272,7 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format('<td class="zato-time-ago" data-time-ago-id="{0}" data-time-utc="{1}" data-duration-ms="{2}"></td>',
         job.id, last_run_utc, last_duration_ms);
 
-    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(job.handler, job.handler_type));
+    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(job.handler));
     row += String.format('<td><a href="' + $.fn.zato.scheduler.dashboard_base_url + 'job/{0}/?outcomes=all&range={1}">Audit log</a></td>', job.id, $.fn.zato.scheduler.default_time_range_minutes);
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:void(0)\" onclick=\"$.fn.zato.scheduler.execute('{0}', this)\">Execute</a>", job.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.scheduler.edit('{0}', {1})\">Edit</a>", job.job_type, job.id));
@@ -312,7 +312,6 @@ $.fn.zato.scheduler.data_table.new_row = function(job, data, include_tr) {
     row += String.format("<td class='ignore'>{0}</td>", job.on_error_job);
     row += String.format("<td class='ignore'>{0}</td>", job.handler);
     row += String.format("<td class='ignore'>{0}</td>", job.handler_type);
-    row += String.format("<td class='ignore'>{0}</td>", data.workflow_overlap);
 
     if(include_tr) {
         row += '</tr>';
@@ -355,7 +354,7 @@ $.fn.zato.scheduler.field_descriptions = {
             'An inactive job keeps its definition but never fires.',
         'start_date': 'The exact date and time the job runs. ' +
             'A one-time job fires once at this moment and never again.',
-        'handler': 'The service or workflow invoked when the job fires. ' +
+        'handler': 'The service invoked when the job fires. ' +
             'Data from the extra field is available to it as self.request.input.',
         'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
             'Use it to parameterize the service.',
@@ -388,7 +387,7 @@ $.fn.zato.scheduler.field_descriptions = {
             'Runs exceeding it count as timed out on the dashboard. Leave empty for no limit.',
         'start_date': 'When the first execution takes place. ' +
             'Later runs follow at each interval, counted from this moment.',
-        'handler': 'The service or workflow invoked each time the job fires. ' +
+        'handler': 'The service invoked each time the job fires. ' +
             'Data from the extra field is available to it as self.request.input.',
         'extra': 'Optional data passed to the service on each run, available as self.request.input. ' +
             'Use it to parameterize the service.',

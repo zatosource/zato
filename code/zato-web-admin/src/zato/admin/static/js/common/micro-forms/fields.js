@@ -233,7 +233,7 @@ microForms.installFields = function(host, forms) {
         else if(fieldSpec.kind === 'select') {
 
             // The choices are cloned from the Django select, the single source of options,
-            // each with the type of its handler and in the group it is in, e.g. the services and the workflows
+            // each with the type of its handler and in the group it is in
             input = document.createElement('select');
             input.id = inputId;
 

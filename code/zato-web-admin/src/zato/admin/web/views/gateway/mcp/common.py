@@ -14,7 +14,7 @@ import re
 # Zato
 from zato.admin.web import alerts_tab
 from zato.common.alerting.object_config import alert_type_mcp
-from zato.common.api import API_Key, CONNECTION, GENERIC, Groups, SEC_DEF_TYPE
+from zato.common.api import API_Key, CONNECTION, GENERIC, Groups, SEC_DEF_TYPE, Workflow_Handler
 from zato.common.util.api import asbool
 from zato.common.util.gateway import get_mcp_group_name
 from zato.common.util.safeguards.common import Mode_Clean, Url_Mode_Remove
@@ -44,15 +44,12 @@ _service_input_prefix = 'mcp_service_'
 _security_input_prefix = 'mcp_security_'
 _skill_input_prefix = 'mcp_skill_'
 
-# The hidden input the wizard writes the workflow tools of a gateway to, as a JSON list
-_workflow_tools_input_name = 'mcp_workflow_tools'
-
 # Security definitions the security picker does not list - a save keeps them in the gateway's group as they are.
 _hidden_security_names = {'ide_publisher', 'pubapi'}
 _hidden_security_name_part = 'zato.'
 
 # Fields the wizard does not edit, which a save of the wizard keeps as they are stored.
-_wizard_kept_field_names = ('session_ttl', 'invoke_timeout')
+_wizard_kept_field_names = ('session_ttl', 'invoke_timeout', Workflow_Handler.Key_Tools)
 
 # The multi-step wizard template, serving both the create and the edit page.
 _wizard_template = 'zato/gateway/mcp-wizard.html'

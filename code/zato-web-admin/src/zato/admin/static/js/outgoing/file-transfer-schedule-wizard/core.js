@@ -94,7 +94,7 @@ $.fn.zato.wizard_kit.core.setup(wizard, {
                             anchorSelector: '#file-transfer-wizard-line-ready'},
         marker_suffix:     {group: wizard.config_own.groups.source, label: 'Readiness check',
                             anchorSelector: '#file-transfer-wizard-line-ready'},
-        handler:           {group: wizard.config_own.groups.processing, label: 'Handler',
+        handler:           {group: wizard.config_own.groups.processing, label: 'Service',
                             anchorSelector: '#file-transfer-wizard-service-row'},
         move_directory:    {group: wizard.config_own.groups.processing, label: 'Post-processing',
                             anchorSelector: '#file-transfer-wizard-line-success'},

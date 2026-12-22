@@ -15,7 +15,7 @@ from django.views.static import serve as static_serve
 from zato.admin import settings
 from zato.admin.web.views import account, demo_config, destinations, env_variables, \
     highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, logging_, \
-    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, updates, workflows
+    main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, updates
 from zato.admin.web.views.channel import amqp_ as channel_amqp
 from zato.admin.web.views.channel.hl7 import dashboard as channel_hl7_dashboard
 from zato.admin.web.views.channel.hl7 import mllp as channel_hl7_mllp
@@ -1704,26 +1704,6 @@ urlpatterns += [
         login_required(demo_config.save), name='demo-config-save'),
 ]
 
-# ################################################################################################################################
-
-urlpatterns += [
-
-    # Workflows - Integrations
-
-    url(r'^zato/workflows/$',
-        login_required(workflows.screen), {'path': ''}, name='workflows-default'),
-    url(r'^zato/workflows/integrations/$',
-        login_required(workflows.screen), {'path': 'integrations/'}, name='workflows-integrations'),
-    url(r'^zato/workflows/(?P<path>designer/.+)$',
-        login_required(workflows.screen), name='workflows-designer'),
-    url(r'^zato/workflows/instances/$',
-        login_required(workflows.screen), {'path': 'instances/'}, name='workflows-instances'),
-    url(r'^zato/workflows/(?P<path>instance/.+)$',
-        login_required(workflows.screen), name='workflows-instance'),
-    url(r'^zato/extra-root/(?P<path>.+)$',
-        login_required(workflows.extra_root_file), name='extra-root-file'),
-]
-# ################################################################################################################################
 # ################################################################################################################################
 
 urlpatterns += [

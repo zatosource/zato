@@ -1841,23 +1841,14 @@ $.fn.zato.remove_elem_placeholder = function(elem) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// The types of a handler, as the options of its select have them, and the group of the select its services are in
+// The type of a handler, as the options of its select have it
 $.fn.zato.handler_type = {
-    service: 'service',
-    workflow: 'workflow'
+    service: 'service'
 };
 
-$.fn.zato.handler_services_group = 'Services';
-
-// The field of a form that has the handler, the chip of each type of a handler in a listing, and the address of a workflow
+// The field of a form that has the handler
 $.fn.zato.handler_config = {
-    field: 'handler',
-    chip_class: 'dashboard-select-chip dashboard-select-chip-handler dashboard-handler-chip',
-    chip_labels: {
-        service: 'Service',
-        workflow: 'Workflow'
-    },
-    workflow_href: '/zato/workflows/designer/{0}/'
+    field: 'handler'
 };
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1874,7 +1865,7 @@ $.fn.zato.handler_service_options = function(select_id) {
 $.fn.zato.handler_live_update_config = function(select_id) {
     var out = {
         object_type: 'service',
-        target_select: select_id + ' optgroup[label="' + $.fn.zato.handler_services_group + '"]',
+        target_select: select_id,
         option_attributes: {'data-type': $.fn.zato.handler_type.service}
     };
     return out;
@@ -1882,8 +1873,7 @@ $.fn.zato.handler_live_update_config = function(select_id) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// The option of the select of a handler that has the name and the type of the handler,
-// since a service and a workflow can have the same name
+// The option of the select of a handler that has the name and the type of the handler
 $.fn.zato.handler_option_selector = function(select_id, handler, handler_type) {
     var out = String.format("{0} option[value='{1}'][data-type='{2}']", select_id, handler, handler_type);
     return out;
@@ -1891,27 +1881,13 @@ $.fn.zato.handler_option_selector = function(select_id, handler, handler_type) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-// The chip of the type of a handler, as a listing shows it before the name of the handler
-$.fn.zato.data_table.handler_chip = function(handler_type) {
-    var config = $.fn.zato.handler_config;
-    var out = String.format('<span class="{0}">{1}</span>', config.chip_class, config.chip_labels[handler_type]);
-    return out;
-}
-
-// The handler of a listed object with its chip and the link to the service or the workflow
-$.fn.zato.data_table.handler_text = function(handler, handler_type) {
-    var chip = $.fn.zato.data_table.handler_chip(handler_type);
-    var link;
-
-    if(handler_type === $.fn.zato.handler_type.workflow) {
-        var href = String.format($.fn.zato.handler_config.workflow_href, encodeURIComponent(handler));
-        link = String.format('<a href="{0}">{1}</a>', href, handler);
-    }
-    else {
-        link = $.fn.zato.data_table.service_text(handler);
+// The link to the service of a listed object, empty for an object without one
+$.fn.zato.data_table.handler_text = function(handler) {
+    if(handler === '') {
+        return '';
     }
 
-    var out = chip + link;
+    var out = $.fn.zato.data_table.service_text(handler);
     return out;
 }
 
@@ -5031,7 +5007,7 @@ $.fn.zato.validate_unique_on_submit = function(form) {
 
                 var $new_opt = $('<option/>').val(item._id).text(item._label);
 
-                // The options of a group of a select may have attributes of their own, e.g. the type of a handler
+                // The options of a select may have attributes of their own, e.g. the type of a handler
                 if(config.option_attributes !== undefined) {
                     $new_opt.attr(config.option_attributes);
                 }

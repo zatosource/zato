@@ -11,11 +11,10 @@ from django import forms
 
 # Zato
 from zato.admin.web.forms.base import Form
-from zato.admin.web.handler import add_handlers, add_start_settings, new_handler_field, new_handler_type_field
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 from zato.common.api import FileTransfer
 from zato.common.file_transfer.api import Default_Encoding, Default_Expected_By, Default_Expected_Days, \
     Default_Expected_Files, Default_Max_Attempts, Default_Quarantine_Directory, Default_Retry_Backoff, Encoding_Human
-from zato.common.util.workflow_handler import Start_Settings_File_Transfer
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -88,7 +87,6 @@ class CreateForm(Form):
     def __init__(self, prefix:'strnone'=None, post_data:'anydictnone'=None, req:'any_'=None) -> 'None':
         super().__init__(post_data, prefix=prefix)
         _ = add_handlers(self, req)
-        add_start_settings(self, Start_Settings_File_Transfer)
 
         # One choice per interval unit the scheduler understands.
         choices = []

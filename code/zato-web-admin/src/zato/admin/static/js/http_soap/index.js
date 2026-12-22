@@ -199,7 +199,7 @@ $.fn.zato.http_soap.field_descriptions = {
     'id_deprecation_successor': 'URL path of the endpoint that replaces this deprecated one, ' +
         'e.g. /api/v2/example. Sent to callers in the Link header.',
     'id_url_path': 'URL path this endpoint listens on, e.g. /services/endpoint.',
-    'id_handler': 'The service or workflow invoked for each message this endpoint receives.',
+    'id_handler': 'The service invoked for each message this endpoint receives.',
     'id_security': 'Security definition each incoming message must satisfy, e.g. WS-Security or Basic Auth.',
 
     'id_soap_action': 'Value of the SOAPAction header expected with each request. ' +

@@ -51,7 +51,7 @@ Field_Routing_Header_Name = Routing_Field_Prefix + _routing.Key_Header_Name
 Field_Routing_Header_Value = Routing_Field_Prefix + _routing.Key_Header_Value
 Field_Routing_Service = Routing_Field_Prefix + _routing.Key_Service
 
-# The type of the handler picked in the select of a rule, which the select keeps up to date
+# The type of the handler picked in the select of a rule
 Field_Routing_Service_Type = Field_Routing_Service + '_type'
 
 Routing_Scratch_Fields = (
@@ -147,13 +147,12 @@ def add_consumer_fields(form:'any_', is_edit:'bool'=False) -> 'None':
 # ################################################################################################################################
 
 def add_routing_handler_choices(form:'any_') -> 'None':
-    """ A rule's handler is picked from the same services and workflows the channel's own handler is.
+    """ A rule's handler is picked from the same services the channel's own handler is.
     """
     handler_field = form.fields['handler']
     routing_field = form.fields[Field_Routing_Service]
 
     routing_field.choices = handler_field.choices
-    routing_field.widget.workflow_versions = handler_field.widget.workflow_versions
 
 # ################################################################################################################################
 # ################################################################################################################################

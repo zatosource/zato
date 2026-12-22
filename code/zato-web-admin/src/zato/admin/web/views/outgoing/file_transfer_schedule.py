@@ -21,7 +21,7 @@ from django.urls import reverse
 from zato.admin.middleware import HeadersEnrichedException
 from zato.admin.web import from_user_to_utc, from_utc_to_user
 from zato.admin.web.forms.outgoing.file_transfer_schedule import CreateForm
-from zato.admin.web.handler import get_handler, get_listed_start_settings, get_start_settings
+from zato.admin.web.handler import get_handler, get_listed_handler, get_listed_start_settings
 from zato.admin.web.views import get_js_dt_format, get_sample_dt, method_allowed, slugify
 from zato.admin.web.views.scheduler import default_last_duration_ms, default_last_run_utc, get_last_run_by_id
 from zato.common.api import FileTransfer, GENERIC, Workflow_Handler
@@ -338,7 +338,7 @@ def schedules(req:'any_', transfer_type:'str', conn_id:'str', name_slug:'str') -
 
         # The Last run cells are keyed by the scheduler job that runs the schedule.
         job_id = str(schedule['job_id'])
-        handler, handler_type = get_schedule_handler(schedule)
+        handler, handler_type = get_listed_handler(schedule.get(Workflow_Handler.Key_Service))
 
         item = {
             'id': schedule['id'],
@@ -506,12 +506,9 @@ def schedule_wizard_edit(req:'any_', transfer_type:'str', conn_id:'str', name_sl
     form.fields['stability_delay'].initial = schedule['stability_delay']
     form.fields['marker_suffix'].initial = schedule['marker_suffix']
     form.fields['should_claim'].initial = schedule['should_claim']
-    handler, handler_type = get_schedule_handler(schedule)
+    handler, handler_type = get_listed_handler(schedule.get(Workflow_Handler.Key_Service))
     form.fields['handler'].initial = handler
     form.fields['handler_type'].initial = handler_type
-
-    for key, value in get_schedule_start_settings(schedule).items():
-        form.fields[key].initial = value
 
     form.fields['on_success'].initial = schedule['on_success']
     form.fields['move_directory'].initial = schedule['move_directory']
@@ -561,9 +558,7 @@ def _schedule_request_from_post(req:'any_') -> 'stranydict':
         'expected_days': req.POST['expected_days'],
     }
 
-    # The schedule is handled either by a service or by a workflow
     out.update(get_handler(req.POST, ''))
-    out.update(get_start_settings(req.POST, '', Start_Settings_File_Transfer))
 
     return out
 

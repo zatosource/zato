@@ -318,7 +318,7 @@ review.render = function() {
             ['File locking', lockingText]
         ]},
         {label: groups.processing, step: 1, rows: [
-            ['Handler', wizard.field('handler').val()],
+            ['Service', wizard.field('handler').val()],
             ['Service input', labels.serviceInput],
             ['Post-processing', successText],
             ['Retry policy', review.retriesText()]

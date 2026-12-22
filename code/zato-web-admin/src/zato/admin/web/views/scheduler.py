@@ -30,12 +30,11 @@ from zato.admin.web import from_naive_to_user, from_user_to_naive, from_user_to_
 from zato.admin.web.views import get_js_dt_format, method_allowed, ping_json_response, Delete as _Delete
 from zato.admin.settings import job_type_friendly_names
 from zato.admin.web.forms.scheduler import IntervalBasedSchedulerJobForm, OneTimeSchedulerJobForm
-from zato.admin.web.handler import get_handler, get_listed_handler, get_listed_start_settings, get_start_settings
-from zato.common.api import SCHEDULER, TRACE1, Workflow_Handler
+from zato.admin.web.handler import get_handler, get_listed_handler
+from zato.common.api import SCHEDULER, TRACE1
 from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps
 from zato.common.util.interval import interval_text
-from zato.common.util.workflow_handler import Start_Settings_Job
 # Bunch
 from zato.common.ext.bunch import Bunch
 from zato.common.util.api import pprint
@@ -171,9 +170,7 @@ def _get_create_edit_message(user_profile, params, form_prefix=''):
         'start_date': start_date.isoformat(),
     }
 
-    # The job is handled either by a service or by a workflow
     message.update(get_handler(params, form_prefix))
-    message.update(get_start_settings(params, form_prefix, Start_Settings_Job))
 
     id = params.get(form_prefix + 'id', '')
     if id:
@@ -245,20 +242,6 @@ def _interval_fields_from_params(params:'any_', form_prefix:'str') -> 'intlist':
 # ################################################################################################################################
 # ################################################################################################################################
 
-def _get_saved_start_settings(input_dict:'stranydict') -> 'stranydict':
-    """ The start settings of a saved job as its row has them, each at its default when a service handles the job.
-    """
-    if Workflow_Handler.Key_Workflow in input_dict:
-        workflow_name = input_dict[Workflow_Handler.Key_Workflow]
-    else:
-        workflow_name = None
-
-    out = get_listed_start_settings(input_dict, workflow_name, Start_Settings_Job)
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
 def _create_one_time(client, user_profile, params):
     """ Creates a one_time scheduler job.
     """
@@ -270,7 +253,6 @@ def _create_one_time(client, user_profile, params):
     logger.debug('Successfully created a one_time job, params:[{0}]'.format(params))
 
     out = {'id': response.data.id, 'definition_text':_one_time_job_def(user_profile, input_dict['start_date'])}
-    out.update(_get_saved_start_settings(input_dict))
 
     return out
 
@@ -290,7 +272,6 @@ def _create_interval_based(client, user_profile, params):
     definition = interval_text(*interval_fields)
 
     out = {'id': response.data.id, 'definition_text':definition}
-    out.update(_get_saved_start_settings(input_dict))
 
     return out
 
@@ -307,7 +288,6 @@ def _edit_one_time(client, user_profile, params):
     logger.debug('Successfully updated a one_time job, params:`%s`', params)
 
     out = {'definition_text':_one_time_job_def(user_profile, input_dict['start_date']), 'id':params['edit-one_time-id']}
-    out.update(_get_saved_start_settings(input_dict))
 
     return out
 
@@ -327,7 +307,6 @@ def _edit_interval_based(client, user_profile, params):
     definition = interval_text(*interval_fields)
 
     out = {'definition_text':definition, 'id':params['edit-interval_based-id']}
-    out.update(_get_saved_start_settings(input_dict))
 
     return out
 
@@ -359,7 +338,6 @@ def index(req):
                 job_type = job_elem.job_type
                 start_date = job_elem.start_date
                 service_name = job_elem.service_name
-                workflow_name = job_elem.workflow_name
                 extra = job_elem.extra
                 job_type_friendly = job_type_friendly_names[job_type]
                 timezone = getattr(job_elem, 'timezone', default_timezone)
@@ -377,8 +355,7 @@ def index(req):
                     job.start_date = from_utc_to_user(start_date+'+00:00', req.zato.user_profile)
                 job.extra = extra
                 job.service_name = service_name
-                job.handler, job.handler_type = get_listed_handler(service_name, workflow_name)
-                job.update(get_listed_start_settings(job_elem, workflow_name, Start_Settings_Job))
+                job.handler, job.handler_type = get_listed_handler(service_name)
                 job.job_type_friendly = job_type_friendly
 
                 if job_type == SCHEDULER.JOB_TYPE.ONE_TIME:

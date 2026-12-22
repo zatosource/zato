@@ -13,8 +13,7 @@ from django import forms
 from zato.admin.web.common import tz_names
 from zato.admin.web.forms import add_services
 from zato.admin.web.forms.base import Form
-from zato.admin.web.handler import add_handlers, add_start_settings, new_handler_field, new_handler_type_field
-from zato.common.util.workflow_handler import Start_Settings_Job
+from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 
 class _Base(Form):
     id = forms.CharField(widget=forms.HiddenInput())
@@ -33,7 +32,6 @@ class _Base(Form):
         super(_Base, self).__init__(prefix=prefix)
         add_services(self, req, should_include_scheduler=True)
         _ = add_handlers(self, req, should_include_scheduler=True)
-        add_start_settings(self, Start_Settings_Job)
         self._populate_job_choices(req)
 
     def _populate_job_choices(self, req):

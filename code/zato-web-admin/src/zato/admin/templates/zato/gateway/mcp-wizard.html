@@ -51,8 +51,7 @@ a failed one opens when its details are asked for {% endcomment %}
 <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-content-safety.css">
 <link rel="stylesheet" type="text/css" href="/static/css/shared/wizard-surface.css">
 <link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-search-box.css">
-<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-ledger.css">
-<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard/workflow-tools.css">{% endblock %}
+<link rel="stylesheet" type="text/css" href="/static/css/gateway/mcp-wizard-ledger.css">{% endblock %}
 
 {% block dashboard_domain_js %}
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
@@ -80,7 +79,6 @@ a failed one opens when its details are asked for {% endcomment %}
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/forms.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/search-box.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/tool-sources.js"></script>
-<script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/workflow-tools.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/hooks.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/content-safety.js"></script>
 <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/gateway/mcp-wizard/masking-sets.js"></script>
@@ -111,7 +109,6 @@ $(document).ready(function() {
 {% block dashboard_grid %}
 
         {{ tool_sources|json_script:"mcp-wizard-tool-sources" }}
-        {{ workflow_tools|json_script:"mcp-wizard-workflow-tools-data" }}
         {{ alerts_tab_config|json_script:"mcp-wizard-alerts-tab-config" }}
         {{ masking_sets|json_script:"mcp-wizard-masking-sets" }}
         {{ masking_state|json_script:"mcp-wizard-masking-state" }}
@@ -195,14 +192,6 @@ $(document).ready(function() {
                                 </div>
                             </div>
                         </div>
-                        </div>
-                    </div>
-
-                    <div class="wizard-field-row mcp-wizard-workflow-tools-row" id="mcp-wizard-row-workflow-tools">
-                        <label for="mcp-wizard-workflow-tools-add">Workflow tools</label>
-                        <div class="mcp-wizard-workflow-tools">
-                            <div class="mcp-wizard-workflow-tools-list" id="mcp-wizard-workflow-tools-list"></div>
-                            <a href="javascript:void(0)" class="zato-link-face" id="mcp-wizard-workflow-tools-add">Add workflow tool</a>
                         </div>
                     </div>
 

@@ -65,7 +65,7 @@ $.fn.zato.channel.kafka.field_descriptions = {
     'id_address': 'Where Kafka is, as host:port, e.g. localhost:9092. Any one address of the Kafka cluster.',
     'id_group_id': 'The consumer group this channel joins. Kafka shares a topic\'s partitions among the consumers ' +
         'of one group and remembers how far each group has read.',
-    'id_handler': 'The service or workflow invoked for each message, unless a rule of the Routing tab picks another one. ' +
+    'id_handler': 'The service invoked for each message, unless a rule of the Routing tab picks another one. ' +
         'The message is in self.request.payload, the topic, key, partition, offset, timestamp and each header ' +
         'of the message are in self.request.headers.',
     'id_sasl_mechanism': 'SASL mechanism the connection authenticates with.',
@@ -246,7 +246,7 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     row += String.format('<td>{0}</td>', item.address);
     row += String.format('<td>{0}</td>', $.fn.zato.channel.kafka.topicsText(item));
     row += String.format('<td>{0}</td>', item.group_id);
-    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(item.handler, item.handler_type));
+    row += String.format('<td>{0}</td>', $.fn.zato.data_table.handler_text(item.handler));
     row += String.format('<td>{0}</td>', security.cell);
 
     // 2
@@ -272,8 +272,6 @@ $.fn.zato.channel.kafka.data_table.new_row = function(item, data, include_tr) {
     // 5a - the handler
     row += String.format("<td class='ignore'>{0}</td>", item.handler);
     row += String.format("<td class='ignore'>{0}</td>", item.handler_type);
-    row += String.format("<td class='ignore'>{0}</td>", data.workflow_business_key);
-    row += String.format("<td class='ignore'>{0}</td>", data.workflow_offset_commit);
 
     // 6
     row += $.fn.zato.channel.kafka.consumer_tab.row_cells(item);

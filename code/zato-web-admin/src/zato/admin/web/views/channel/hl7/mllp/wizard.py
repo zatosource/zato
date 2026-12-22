@@ -245,14 +245,12 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
             item_dict[name] = value
 
     # A row may be left with neither a service nor a destination, one of the two being
-    # cleared before the other is picked in the panel that comes next, and a channel saved
-    # before it could name a workflow has no key for one
+    # cleared before the other is picked in the panel that comes next
     service = item_dict['service']
 
-    if Workflow_Handler.Key_Workflow in item_dict:
-        workflow = item_dict[Workflow_Handler.Key_Workflow]
-    else:
-        workflow = ''
+    # A channel has one handler, so the service it names is the only one it has
+    if service:
+        item_dict[Workflow_Handler.Key_Workflow] = ''
 
     _save_channel(req, item_dict)
 
@@ -273,7 +271,6 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
         'match_label': get_match_label(get_match_values(lambda name: item_dict[name])),
         'default_cleared_id': default_cleared_id,
         'service': service,
-        'workflow': workflow,
     })
 
     return out

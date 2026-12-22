@@ -70,8 +70,7 @@
             'on_error_service',
             'on_error_job',
             'handler',
-            'handler_type',
-            'workflow_overlap'
+            'handler_type'
         ]
     }
     </script>
@@ -112,7 +111,7 @@
                         <th class="text-center"><a href="#">Active</a></th>
                         <th>Interval</th>
                         <th class="zato-time-ago-header"><a href="#">Last run</a></th>
-                        <th><a href="#">Handler</a></th>
+                        <th><a href="#">Service</a></th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
@@ -142,7 +141,7 @@
                         <td class="text-center"><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.toggle_active('{{ job.job_type }}', '{{ job.id }}', this)">{{ job.is_active|yesno:"Yes,No" }}</a></td>
                         <td>{% if job.job_type == 'interval_based' %}<a href="javascript:void(0)" onclick="$.fn.zato.scheduler.edit_interval('{{ job.id }}', this)">{{ job.definition_text|safe }}</a>{% else %}{{ job.definition_text|safe }}{% endif %}</td>
                         <td class="zato-time-ago" data-time-ago-id="{{ job.id }}" data-time-utc="{{ job.last_run_utc }}" data-duration-ms="{{ job.last_duration_ms }}"></td>
-                        <td>{% include "zato/include/handler-cell.html" with handler=job.handler handler_type=job.handler_type %}</td>
+                        <td>{% include "zato/include/handler-cell.html" with handler=job.handler %}</td>
                         <td><a href="{% url "scheduler-job-detail" job.id %}?range={{ default_time_range_minutes }}&outcomes=all">Audit log</a></td>
                         <td><a href="javascript:void(0)" onclick="$.fn.zato.scheduler.execute('{{ job.id }}', this)">Execute</a></td>
                         <td><a href="javascript:$.fn.zato.scheduler.edit('{{ job.job_type }}', '{{ job.id }}')">Edit</a></td>
@@ -167,7 +166,6 @@
                         <td class='ignore'>{{ job.on_error_job|default:"" }}</td>
                         <td class='ignore'>{{ job.handler }}</td>
                         <td class='ignore'>{{ job.handler_type }}</td>
-                        <td class='ignore'>{{ job.workflow_overlap }}</td>
                     </tr>
                 {% endfor %}
                 {% else %}
@@ -220,18 +218,10 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_create-one_time-handler">
-                                Handler
+                                Service
                                 </label>
                             </td>
                             <td>{{ create_one_time_form.handler }}{{ create_one_time_form.handler_type }}</td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_create-one_time-workflow_overlap">
-                                Overlap
-                                </label>
-                            </td>
-                            <td>{{ create_one_time_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -329,18 +319,10 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_edit-one_time-handler">
-                                Handler
+                                Service
                                 </label>
                             </td>
                             <td>{{ edit_one_time_form.handler }}{{ edit_one_time_form.handler_type }}</td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_edit-one_time-workflow_overlap">
-                                Overlap
-                                </label>
-                            </td>
-                            <td>{{ edit_one_time_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -490,18 +472,10 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_create-interval_based-handler">
-                                Handler
+                                Service
                                 </label>
                             </td>
                             <td>{{ create_interval_based_form.handler }}{{ create_interval_based_form.handler_type }}</td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_create-interval_based-workflow_overlap">
-                                Overlap
-                                </label>
-                            </td>
-                            <td>{{ create_interval_based_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">
@@ -676,18 +650,10 @@
                         <tr>
                             <td style="vertical-align:middle">
                                 <label for="id_edit-interval_based-handler">
-                                Handler
+                                Service
                                 </label>
                             </td>
                             <td>{{ edit_interval_based_form.handler }}{{ edit_interval_based_form.handler_type }}</td>
-                        </tr>
-                        <tr>
-                            <td style="vertical-align:middle">
-                                <label for="id_edit-interval_based-workflow_overlap">
-                                Overlap
-                                </label>
-                            </td>
-                            <td>{{ edit_interval_based_form.workflow_overlap }}</td>
                         </tr>
                         <tr>
                             <td style="vertical-align:middle">

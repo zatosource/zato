@@ -30,13 +30,9 @@ $.fn.zato.channel.kafka.routing_tab.config = {
     keyHeaderName: 'header_name',
     keyHeaderValue: 'header_value',
     keyService: 'service',
+
+    // The key of the other type of handler, which a stored rule always has and which is empty in a rule with a service
     keyWorkflow: 'workflow',
-
-    // What a stored rule has under the key of the type of handler it does not use
-    noHandler: '',
-
-    // The attribute an option of the select of a handler keeps the type of the handler in
-    typeAttribute: 'data-type',
 
     ruleLine: 'rule',
     ruleTitle: 'Routing rule',
@@ -44,7 +40,7 @@ $.fn.zato.channel.kafka.routing_tab.config = {
     labelTopic: 'Topic',
     labelHeaderName: 'Header',
     labelHeaderValue: 'Header value',
-    labelService: 'Handler',
+    labelService: 'Service',
 
     summaryAnyTopic: 'Any topic',
     summaryTopic: 'Topic {topic}',
@@ -55,12 +51,12 @@ $.fn.zato.channel.kafka.routing_tab.config = {
     emptyText: 'No rules',
     deleteLabel: 'Delete',
 
-    helpRouting: 'Which service or workflow a message goes to. The first rule a message matches, from the top down, ' +
-        'names its handler. A message no rule matches goes to the channel\'s own handler.',
+    helpRouting: 'Which service a message goes to. The first rule a message matches, from the top down, ' +
+        'names its service. A message no rule matches goes to the channel\'s own service.',
     helpTopic: 'The topic the message has to come from, any topic when empty.',
     helpHeaderName: 'The name of a header the message must have, any header when empty.',
     helpHeaderValue: 'The value the header must have, any value when empty.',
-    helpService: 'The service or the workflow a matching message goes to.'
+    helpService: 'The service a matching message goes to.'
 };
 
 // A rule with no values
@@ -237,21 +233,6 @@ $.fn.zato.channel.kafka.routing_tab.arrow = function() {
     return out;
 }
 
-// The name of the service or the workflow that a rule names
-$.fn.zato.channel.kafka.routing_tab.ruleHandler = function(rule) {
-    var config = $.fn.zato.channel.kafka.routing_tab.config;
-    var out;
-
-    if(rule[config.keyWorkflow]) {
-        out = rule[config.keyWorkflow];
-    }
-    else {
-        out = rule[config.keyService];
-    }
-
-    return out;
-}
-
 // The summary of a rule, as the elements of its line
 $.fn.zato.channel.kafka.routing_tab.formatRule = function(rule) {
 
@@ -262,7 +243,7 @@ $.fn.zato.channel.kafka.routing_tab.formatRule = function(rule) {
     match.text(tab.formatMatch(rule));
 
     var service = $('<span class="kafka-routing-tab-service"></span>');
-    service.text(tab.ruleHandler(rule));
+    service.text(rule[config.keyService]);
 
     var out = $('<span class="zato-link-face summary-link-text"></span>');
     out.append(match);
@@ -350,16 +331,12 @@ $.fn.zato.channel.kafka.routing_tab.openRule = function(idx, anchor) {
     tab.field(config.fieldHeaderName).val(rule[config.keyHeaderName]);
     tab.field(config.fieldHeaderValue).val(rule[config.keyHeaderValue]);
 
-    // A rule has its workflow or its service picked, each among the options of its own type,
-    // and a new rule has the first option listed.
+    // A rule has its service picked and a new rule has the first option listed
     var serviceField = tab.field(config.fieldService);
     var selectId = '#' + tab.fieldId(config.fieldService);
     var option;
 
-    if(rule[config.keyWorkflow]) {
-        option = $($.fn.zato.handler_option_selector(selectId, rule[config.keyWorkflow], $.fn.zato.handler_type.workflow));
-    }
-    else if(rule[config.keyService]) {
+    if(rule[config.keyService]) {
         option = $($.fn.zato.handler_option_selector(selectId, rule[config.keyService], $.fn.zato.handler_type.service));
     }
     else {
@@ -382,17 +359,8 @@ $.fn.zato.channel.kafka.routing_tab.onRuleDone = function() {
     rule[config.keyHeaderName] = tab.field(config.fieldHeaderName).val().trim();
     rule[config.keyHeaderValue] = tab.field(config.fieldHeaderValue).val().trim();
 
-    // The picked handler is stored under the key of its type, and the other key is empty
-    var picked = tab.field(config.fieldService).find('option:selected');
-    rule[config.keyService] = config.noHandler;
-    rule[config.keyWorkflow] = config.noHandler;
-
-    if(picked.attr(config.typeAttribute) === $.fn.zato.handler_type.workflow) {
-        rule[config.keyWorkflow] = picked.val();
-    }
-    else {
-        rule[config.keyService] = picked.val();
-    }
+    rule[config.keyService] = tab.field(config.fieldService).val();
+    rule[config.keyWorkflow] = config.emptyRule[config.keyWorkflow];
 
     if(tab.state.editIndex >= 0) {
         tab.state.rules[tab.state.editIndex] = rule;

@@ -21,7 +21,7 @@ from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.delivery_tab import has_delivery_tab
 from zato.admin.web.forms import add_http_soap_select, add_select_from_service
 from zato.admin.web.forms.http_soap import SearchForm, CreateForm, EditForm
-from zato.admin.web.handler import get_listed_handler, get_listed_start_settings
+from zato.admin.web.handler import get_listed_handler
 from zato.admin.web.views import get_group_list as common_get_group_list, get_http_channel_security_id, \
     get_js_dt_format, get_security_id_from_select, id_only_service, method_allowed, ping_json_response, SecurityList
 from zato.admin.web.views.http_soap_message import fill_row_from_item, get_edit_create_message
@@ -32,7 +32,6 @@ from zato.common.exception import ZatoException
 from zato.common.json_internal import dumps, loads
 from zato.common.typing_ import any_
 from zato.common.util.api import asbool
-from zato.common.util.workflow_handler import Start_Settings_HTTP
 # Bunch
 from zato.common.ext.bunch import Bunch
 from zato.common.util import openapi_ as openapi_module
@@ -168,9 +167,6 @@ def _edit_create_response(req, id, verb, transport, connection, name): # type: i
         'security_groups_info': _get_security_groups_info(req, id),
     }
 
-    if connection == 'channel':
-        return_data.update(get_listed_start_settings(updated, updated['workflow_name'], Start_Settings_HTTP))
-
     return HttpResponse(dumps(return_data), content_type='application/javascript')
 
 # ################################################################################################################################
@@ -283,8 +279,7 @@ def index(req): # type: ignore
         if connection == 'channel':
             http_soap.service_id = item.service_id
             http_soap.service_name = item.service_name
-            http_soap.handler, http_soap.handler_type = get_listed_handler(item.service_name, item.workflow_name)
-            http_soap.update(get_listed_start_settings(item, item.workflow_name, Start_Settings_HTTP))
+            http_soap.handler, http_soap.handler_type = get_listed_handler(item.service_name)
             http_soap.merge_url_params_req = item.merge_url_params_req
             http_soap.url_params_pri = item.url_params_pri
             http_soap.params_pri = item.params_pri
@@ -463,7 +458,7 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
     if service_name := item_dict.get('service_name'):
         item_dict['service'] = service_name
 
-    # .. and a channel handled by a workflow under this one ..
+    # .. and the other handler a channel may have under this one ..
     if workflow_name := item_dict.get('workflow_name'):
         item_dict['workflow'] = workflow_name
 
@@ -476,6 +471,10 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
                 value = asbool(value)
 
             item_dict[name] = value
+
+    # .. a channel has one handler, so a service posted for it is the only one it has ..
+    if 'service' in req.POST:
+        item_dict['workflow'] = ''
 
     # .. the security definition arrives as the composite value the security select uses ..
     if 'security' in req.POST:
