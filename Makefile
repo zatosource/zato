@@ -41,16 +41,19 @@ Zato_Libs   := $(CURDIR)/code/zato-libs
 
 Zato_Rust_Prebuilt := $(CURDIR)/code/support-linux/zato-rust
 
+# The prebuilt executables of each architecture are in a directory named after it
+Zato_Arch := $(shell uname -m)
+
 # Installs the prebuilt Python extension module $(1) into the site-packages directory, in place of any earlier copy of it
 define Zato_Rust_Install_Extension
 	rm -rf $(SITE_PACKAGES)/$(1) $(SITE_PACKAGES)/$(1)-*.dist-info
 	cp -r $(Zato_Rust_Prebuilt)/$(1) $(SITE_PACKAGES)/$(1)
 endef
 
-# Installs the prebuilt executable $(1) into code/bin
+# Installs the prebuilt executable $(1) of the architecture of this machine into code/bin
 define Zato_Rust_Install_Executable
 	rm -f $(CURDIR)/code/bin/$(1)
-	cp $(Zato_Rust_Prebuilt)/bin/$(1) $(CURDIR)/code/bin/$(1)
+	cp $(Zato_Rust_Prebuilt)/bin/$(Zato_Arch)/$(1) $(CURDIR)/code/bin/$(1)
 endef
 
 # ############################################################################

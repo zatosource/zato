@@ -21,13 +21,13 @@ from requests import get as requests_get
 from requests.exceptions import ConnectionError
 
 # Zato
-from zato.common.version import get_version
 from zato.common.json_internal import loads
+from zato.common.management.node import get_version
 from zato.server.service import Service
 
 # ################################################################################################################################
 
-# Current Zato version
+# Current Zato version, followed by the operating system of the node and its version
 version = get_version()
 
 # Download and info URLs

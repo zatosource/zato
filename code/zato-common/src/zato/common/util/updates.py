@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timezone
 from importlib import import_module
 from logging import getLogger
+from platform import machine as platform_machine
 from traceback import format_exc
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -1579,8 +1580,10 @@ class Updater:
         exclude_components = exclude_components or []
         changed_files = changed_files or []
 
+        architecture = platform_machine()
+
         component_dirs = {
-            'scheduler': 'code/support-linux/zato-rust/bin/_zato_scheduler',
+            'scheduler': f'code/support-linux/zato-rust/bin/{architecture}/_zato_scheduler',
             'server': 'code/zato-server/',
             'dashboard': 'code/zato-web-admin/'
         }

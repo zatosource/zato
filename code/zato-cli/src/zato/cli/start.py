@@ -8,6 +8,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 import os
+from platform import machine as platform_machine
 from shutil import copy as shutil_copy
 from zipfile import ZipFile
 
@@ -510,17 +511,18 @@ Examples:
 
     def _find_scheduler_binary(self) -> 'str':
         """ Locates the Rust scheduler binary relative to sys.executable (the "py" script).
-        The Makefile installs the binary into code/bin, which is the only copy a Docker image retains,
-        and a source checkout also has it among the prebuilt artifacts in code/support-linux/zato-rust.
+        The Makefile installs the binary into code/bin, which is the only copy a Docker image retains, and a source
+        checkout also has it among the prebuilt artifacts of its architecture in code/support-linux/zato-rust.
         """
         import sys
 
         bin_dir = os.path.dirname(sys.executable)
         zato_code_dir = os.path.dirname(bin_dir)
+        architecture = platform_machine()
 
         candidates = [
             os.path.join(bin_dir, '_zato_scheduler'),
-            os.path.join(zato_code_dir, 'support-linux', 'zato-rust', 'bin', '_zato_scheduler'),
+            os.path.join(zato_code_dir, 'support-linux', 'zato-rust', 'bin', architecture, '_zato_scheduler'),
         ]
 
         for path in candidates:
