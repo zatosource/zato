@@ -86,7 +86,7 @@ form.buildServicesField = function() {
         groups: [{group: '', items: items}],
         multi: true,
         values: form.state.services.slice(),
-        empty_label: '',
+        empty_label: labels.notPicked,
         many_label: labels.manyServices,
         on_change: onChange
     });

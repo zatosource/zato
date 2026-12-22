@@ -266,6 +266,12 @@ microForms.installFields = function(host, forms) {
                 }
             });
             input.selectedIndex = formField.prop('selectedIndex');
+
+            // The empty choice of a required select and of a select of security definitions is shown
+            // until an option is picked and it is not in the list of options
+            if(fieldSpec.required || $.fn.zato.dashboard_kit.select.native.is_security_select(input)) {
+                $(input).children($.fn.zato.empty_option_selector).prop('hidden', true);
+            }
         }
         else {
             input = document.createElement('input');

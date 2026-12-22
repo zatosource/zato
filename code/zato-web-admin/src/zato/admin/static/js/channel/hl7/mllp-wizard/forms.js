@@ -140,6 +140,9 @@ forms._fillSecuritySelect = function(select, value, pickedValues, optionList) {
         var option = document.createElement('option');
         option.value = entry.value;
         option.textContent = entry.label;
+
+        // The empty choice is shown until a definition is picked and it is not in the list of options
+        option.hidden = entry.value === '';
         select.appendChild(option);
     }
 

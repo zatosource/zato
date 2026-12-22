@@ -127,7 +127,7 @@
     // ////////////////////////////////////////////////////////////////////////
 
     /* A select of security definitions has an option of at least one of them, or of no security definition */
-    var is_security_select = function(element) {
+    select.native.is_security_select = function(element) {
         for (var option_idx = 0; option_idx < element.options.length; option_idx++) {
             if (chips.security_of(element.options[option_idx]) !== null) {
                 return true;
@@ -141,14 +141,15 @@
 
     /* The element's options as the menu's groups. An optgroup is a group named by its
        label, and the options outside of any optgroup form unnamed groups in the order
-       they appear in. A disabled option is not offered. */
+       they appear in. A disabled or hidden option is not offered, and the empty choice
+       of a required select is hidden. */
     var groups_of = function(element) {
         var config = select.native.config;
         var out = [];
         var loose_group = null;
 
         // A select of security definitions does not offer the empty choice
-        var skips_empty = is_security_select(element);
+        var skips_empty = select.native.is_security_select(element);
 
         for (var child_idx = 0; child_idx < element.children.length; child_idx++) {
             var child = element.children[child_idx];
@@ -169,7 +170,7 @@
                 continue;
             }
 
-            if (child.disabled) {
+            if (child.disabled || child.hidden) {
                 continue;
             }
 
@@ -308,11 +309,6 @@
             input.placeholder = label;
             chips.show_chip(input, null);
             chips.show_detail(input, null);
-        }
-
-        // A select of security definitions shows nothing while its empty choice is picked
-        if (!is_picked && is_security_select(element)) {
-            input.placeholder = '';
         }
 
         input.disabled = element.disabled;

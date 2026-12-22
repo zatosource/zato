@@ -63,7 +63,8 @@ $.fn.zato.common.security.populateSecurityDefinitions = function(formType, selec
                             var placeholderOption = $('<option></option>')
                                 .attr('value', '')
                                 .attr('selected', 'selected')
-                                .text('Select a security definition');
+                                .prop('hidden', true)
+                                .text($.fn.zato.dashboard_kit.select.native.config.empty_label);
                             select.append(placeholderOption);
                         }
 

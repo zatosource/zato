@@ -12,7 +12,7 @@ from django import forms
 # Zato
 from zato.admin.web import alerts_tab, delivery_tab
 from zato.admin.web.forms import add_health_check_fields, add_security_select, add_services, \
-    SearchForm as _SearchForm, DataFormatForm
+    SearchForm as _SearchForm, DataFormatForm, INITIAL_CHOICES
 from zato.admin.web.handler import add_handlers, new_handler_field, new_handler_type_field
 from zato.common.api import HTTP_SOAP, MISC, PARAMS_PRIORITY, IO, SOAP_VERSIONS, URL_PARAMS_PRIORITY
 
@@ -52,7 +52,7 @@ scheduler_run_unit_choices = (
 
 # The empty first choice means no callback is configured at all
 callback_type_choices = (
-    ('', '----------'),
+    INITIAL_CHOICES,
     ('service', 'Service'),
     ('topic', 'Pub/sub topic'),
     ('rest', 'REST connection'),

@@ -425,12 +425,24 @@ $(document).ready(function() {
             }
         }
 
-        // Clear conflicting fields based on push type
+        // Clear conflicting fields based on push type ..
         if (deliveryType === 'push') {
+            var pushTargetId = restEndpointId;
+
             if (pushType === 'rest') {
                 $(serviceId).val('');
             } else if (pushType === 'service') {
                 $(restEndpointId).val('');
+                pushTargetId = serviceId;
+            }
+
+            // .. and require the field that the push type uses.
+            var pushTargetTrigger = $.fn.zato.get_select_trigger_by_elem(pushTargetId);
+            $.fn.zato.remove_css_attention(pushTargetTrigger);
+
+            if (!$(pushTargetId).val()) {
+                $.fn.zato.draw_attention_to(pushTargetTrigger);
+                return false;
             }
         }
 
@@ -506,7 +518,7 @@ $.fn.zato.pubsub.subscription.populateRestEndpoints = function(form_type, select
             $container.find('.loading-spinner').remove();
 
 
-            $endpointSelect.append('<option value="">Select an endpoint ...</option>');
+            $endpointSelect.append('<option value="" hidden>' + $.fn.zato.dashboard_kit.select.native.config.empty_label + '</option>');
 
             if (response.rest_endpoints.length > 0) {
                 $.each(response.rest_endpoints, function(index, endpoint) {
@@ -566,7 +578,7 @@ $.fn.zato.pubsub.subscription.populateServices = function(form_type, selectedId,
 
     // Clear existing options
     $serviceSelect.empty();
-    $serviceSelect.append('<option value="">Select a service</option>');
+    $serviceSelect.append('<option value="" hidden>' + $.fn.zato.dashboard_kit.select.native.config.empty_label + '</option>');
 
     $.get('/zato/pubsub/subscription/get-service-list/', {
         form_type: form_type

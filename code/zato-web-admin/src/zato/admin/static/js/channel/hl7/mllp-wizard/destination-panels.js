@@ -54,7 +54,7 @@ panels.config = {
     labels: {
         available: 'Available',
         assigned: 'Messages go to',
-        anyType: '----------',
+        anyType: '---',
         filterDestinations: 'Filter destinations',
         filterServices: 'Filter services',
         filterLabel: 'Filter',

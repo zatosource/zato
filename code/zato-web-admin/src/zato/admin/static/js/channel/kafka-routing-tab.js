@@ -117,7 +117,7 @@ $.fn.zato.channel.kafka.routing_tab.buildDescriptors = function() {
                 {field: config.fieldHeaderName, label: config.labelHeaderName, kind: 'text'},
                 {field: config.fieldHeaderValue, label: config.labelHeaderValue, kind: 'text'}
             ],
-            {field: config.fieldService, label: config.labelService, kind: 'select'}
+            {field: config.fieldService, label: config.labelService, kind: 'select', required: true}
         ]]
     };
 

@@ -35,6 +35,9 @@ form.buildSelectField = function(stateKey, labelText, options) {
         option.value = options[optionIdx].value;
         option.textContent = options[optionIdx].label;
 
+        // The empty choice is shown until an option is picked and it is not in the list of options
+        option.hidden = options[optionIdx].value === '';
+
         select.appendChild(option);
     }
 
@@ -82,7 +85,7 @@ form.buildNumberField = function(stateKey, labelText, minValue, maxValue) {
 
 form.itemsToOptions = function(itemList) {
 
-    var out = [{value: '', label: ''}];
+    var out = [{value: '', label: labels.notPicked}];
 
     for(var itemIdx = 0; itemIdx < itemList.length; itemIdx++) {
         out.push({value: itemList[itemIdx].id, label: itemList[itemIdx].name});

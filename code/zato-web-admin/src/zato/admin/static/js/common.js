@@ -1159,6 +1159,9 @@ $.fn.zato.data_table.add_row = function(data, action, new_row_func, include_tr) 
 $.fn.zato.data_table.set_field_required = function(field_id) {
     $(field_id).attr($.fn.zato.validate_required_attr, 'required');
     $(field_id).attr($.fn.zato.validate_required_msg_attr, $.fn.zato.validate_required_msg);
+
+    // The empty choice of a required select is shown until an option is picked and it is not in the list of options
+    $(field_id).children($.fn.zato.empty_option_selector).prop('hidden', true);
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -1166,6 +1169,8 @@ $.fn.zato.data_table.set_field_required = function(field_id) {
 $.fn.zato.data_table.remove_field_required = function(field_id) {
     $(field_id).removeAttr($.fn.zato.validate_required_attr);
     $(field_id).removeAttr($.fn.zato.validate_required_msg_attr, $.fn.zato.validate_required_msg);
+
+    $(field_id).children($.fn.zato.empty_option_selector).prop('hidden', false);
 }
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
@@ -2125,6 +2130,9 @@ $.fn.zato.set_select_values_on_source_change = function(source_id, target_id, ta
 $.fn.zato.validate_required_attr     = "data-zato-validator-required";
 $.fn.zato.validate_required_msg_attr = "data-zato-validator-required-msg";
 $.fn.zato.validate_required_msg      = "This is a required field";
+
+// The empty choice of a select
+$.fn.zato.empty_option_selector      = "option[value='']";
 
 // Where a field's own placeholder waits while it says what it is waiting for instead
 $.fn.zato.own_placeholder_data_key   = "zato-own-placeholder";

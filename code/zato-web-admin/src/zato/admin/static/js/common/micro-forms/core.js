@@ -303,6 +303,33 @@ microForms.setup = function(host, config) {
 
 // ////////////////////////////////////////////////////////////////////////
 
+    // Marks each required field of one rendered page that is empty. Returns whether all of them have a value.
+    forms._checkRequired = function(popper, page) {
+
+        var pageFields = forms._pageFieldList(page);
+        var out = true;
+
+        for(var fieldIdx = 0; fieldIdx < pageFields.length; fieldIdx++) {
+            var fieldSpec = pageFields[fieldIdx];
+
+            if(!fieldSpec.required) {
+                continue;
+            }
+
+            var input = popper.querySelector('#' + forms.inputId(fieldSpec.field));
+            $.fn.zato.remove_css_attention(input);
+
+            if(input.value === '') {
+                $.fn.zato.draw_attention_to(input);
+                out = false;
+            }
+        }
+
+        return out;
+    };
+
+// ////////////////////////////////////////////////////////////////////////
+
     // Writes the answers of one rendered page back into the Django form.
     forms._savePage = function(popper, page) {
 
@@ -495,6 +522,12 @@ microForms.setup = function(host, config) {
             forwardButton.textContent = hasMorePages ? formsConfig.nextLabel : formsConfig.doneLabel;
 
             forwardButton.addEventListener('click', function() {
+
+                // A page with a required field left empty stays open
+                if(!forms._checkRequired(pageContainer, descriptor.pages[pageIndex])) {
+                    return;
+                }
+
                 forms._savePage(pageContainer, descriptor.pages[pageIndex]);
 
                 if(hasMorePages) {

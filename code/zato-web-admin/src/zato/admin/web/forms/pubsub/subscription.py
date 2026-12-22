@@ -13,6 +13,7 @@ import logging
 from django import forms
 
 # Zato
+from zato.admin.web.forms import INITIAL_CHOICES
 from zato.admin.web.forms.base import Form
 from zato.admin.web.util import get_pubsub_security_choices
 from zato.common.api import PubSub
@@ -99,14 +100,14 @@ class CreateForm(Form):
         self.fields['topic_id'].choices = []
 
         # Use filtered security definitions for PubSub clients with empty first option
-        choices = [('', 'Select a security definition')] + get_pubsub_security_choices(req, 'create', 'subscription')
+        choices = [INITIAL_CHOICES] + get_pubsub_security_choices(req, 'create', 'subscription')
         self.fields['sec_base_id'].choices = choices
 
         # Set default option for REST endpoints
-        self.fields['rest_push_endpoint_id'].choices = [('', 'Select a REST endpoint')]
+        self.fields['rest_push_endpoint_id'].choices = [INITIAL_CHOICES]
 
         # Set default option for service select
-        self.fields['push_service_name'].choices = [('', 'Select a service')]
+        self.fields['push_service_name'].choices = [INITIAL_CHOICES]
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -124,12 +125,12 @@ class EditForm(CreateForm):
         self.fields['topic_id'].choices = []
 
         # Use filtered security definitions for edit (allows all available ones) with empty first option
-        choices = [('', 'Select a security definition')] + get_pubsub_security_choices(req, 'edit', 'subscription')
+        choices = [INITIAL_CHOICES] + get_pubsub_security_choices(req, 'edit', 'subscription')
 
         self.fields['sec_base_id'].choices = choices
 
         # Set default option for REST endpoints (will be populated via AJAX)
-        self.fields['rest_push_endpoint_id'].choices = [('', 'Select a REST endpoint')]
+        self.fields['rest_push_endpoint_id'].choices = [INITIAL_CHOICES]
 
 # ################################################################################################################################
 # ################################################################################################################################
