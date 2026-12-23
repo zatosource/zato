@@ -671,7 +671,11 @@ a.top.header-link-styled,
 
 #logout-form .header-link-styled {
     margin: 0;
+    border-color: rgba(255, 255, 255, 0.2);
+    text-shadow: none;
     cursor: pointer;
+    background-image: none;
+    box-shadow: none;
 }
 
 a.hint {
