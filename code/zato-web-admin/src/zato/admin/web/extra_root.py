@@ -45,8 +45,9 @@ Extra_Root = os.environ.get(Extra_Root_Env_Key)
 # The directory under the root whose files are served
 _served_directory = 'dist/dashboard/'
 
-# The module under the root that lists the screens
-_screens_module = 'dashboard.screens'
+# The modules under the root with the URL patterns and with the screens of the menu
+_urls_module = 'dashboard.urls'
+_menu_module = 'dashboard.menu'
 
 if Extra_Root is not None:
     sys.path.append(Extra_Root)
@@ -55,12 +56,12 @@ if Extra_Root is not None:
 # ################################################################################################################################
 
 def get_screens() -> 'anylist':
-    """ The screens that the extra root adds, each with the name and pattern of its URL, its view, its menu and its label in that menu.
+    """ The screens that the extra root adds to the menu, each with the name of its URL, its menu and its label in that menu.
     """
     if Extra_Root is None:
         out = []
     else:
-        module = import_module(_screens_module)
+        module = import_module(_menu_module)
         out = module.screens
 
     return out
@@ -68,7 +69,7 @@ def get_screens() -> 'anylist':
 # ################################################################################################################################
 
 def get_url_patterns() -> 'anylist':
-    """ The URL patterns of the files and of the screens of the extra root.
+    """ The URL patterns of the files of the extra root and those that it defines itself.
     """
 
     # Our response to produce
@@ -77,15 +78,13 @@ def get_url_patterns() -> 'anylist':
     if Extra_Root is None:
         return out
 
-    # The files that the screens use ..
+    # The files that the pages use ..
     file_pattern = url(r'^zato/extra-root/(?P<path>.+)$', login_required(extra_root_file), name='extra-root-file')
     out.append(file_pattern)
 
-    # .. and the screens themselves.
-    for screen in get_screens():
-        view = login_required(screen.view)
-        screen_pattern = url(screen.pattern, view, name=screen.name)
-        out.append(screen_pattern)
+    # .. and the pages themselves.
+    module = import_module(_urls_module)
+    out.extend(module.urlpatterns)
 
     return out
 
