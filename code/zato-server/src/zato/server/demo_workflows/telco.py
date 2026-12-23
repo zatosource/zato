@@ -79,7 +79,7 @@ class LineActivated(Service):
             'status': self.request.input.status,
         }
 
-        self.events.send(_line_activated, message)
+        self.workflows.send(_line_activated, message)
 
 # ################################################################################################################################
 
@@ -196,7 +196,7 @@ class PortOutRequested(Service):
             'port': 'requested',
         }
 
-        self.events.send(_port_out_requested, message)
+        self.workflows.send(_port_out_requested, message)
 
         self.response.payload.msisdn = msisdn
         self.response.payload.status = 'received'
