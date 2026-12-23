@@ -16,6 +16,7 @@ from zato.admin import settings
 from zato.admin.web.views import account, demo_config, destinations, env_variables, \
     highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, logging_, \
     main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, updates
+from zato.admin.web.views import command_palette
 from zato.admin.web.views.channel import amqp_ as channel_amqp
 from zato.admin.web.views.channel.hl7 import dashboard as channel_hl7_dashboard
 from zato.admin.web.views.channel.hl7 import mllp as channel_hl7_mllp
@@ -111,6 +112,16 @@ urlpatterns += [
         login_required(account.settings_basic), name='account-settings-basic'),
     url(r'^account/settings/basic/save/$',
         login_required(account.settings_basic_save), name='account-settings-basic-save'),
+    ]
+
+# ################################################################################################################################
+
+urlpatterns += [
+
+    # Command palette
+
+    url(r'^zato/command-palette/objects/$',
+        login_required(command_palette.objects), name='command-palette-objects'),
     ]
 
 # ################################################################################################################################

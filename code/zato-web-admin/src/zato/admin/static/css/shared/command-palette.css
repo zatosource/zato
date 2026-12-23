@@ -1,0 +1,168 @@
+/* ------------------------------------------------------------ */
+/* Command palette - the surface over the page                   */
+/* ------------------------------------------------------------ */
+
+.command-palette-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--zato-dropdown-z-index);
+}
+
+/* The surface, its edge and its corners are those of .zato-dropdown-menu */
+
+.zato-dropdown-menu.command-palette {
+    --dashboard-select-chip-width: 104px;
+
+    display: flex;
+    flex-direction: column;
+    top: 48px;
+    left: 50%;
+    width: 640px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 96px);
+    overflow: hidden;
+    padding: 6px;
+    transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------ */
+/* Command palette - the input                                   */
+/* ------------------------------------------------------------ */
+
+.command-palette input.command-palette-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    margin: 0 0 4px;
+    padding: 7px 9px;
+    border: 1px solid var(--zato-seablue-light2);
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--zato-ui-text);
+    background: #ffffff;
+    box-shadow: none;
+    outline: none;
+}
+
+/* ------------------------------------------------------------ */
+/* Command palette - the results                                 */
+/* ------------------------------------------------------------ */
+
+.command-palette-results {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 420px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.command-palette-row,
+.command-palette-message {
+    padding: 5px 8px;
+    border-radius: 3px;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: left;
+}
+
+.command-palette-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--zato-ui-text);
+    cursor: pointer;
+}
+
+.command-palette-row:hover {
+    background: rgba(26, 32, 44, 0.04);
+    transition: background 0.1s ease 0.12s;
+}
+
+.command-palette-row.command-palette-row-selected {
+    background: rgba(26, 32, 44, 0.08);
+}
+
+.command-palette-name {
+    min-width: 0;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.command-palette-match {
+    font-weight: 600;
+    color: var(--zato-seablue-light3);
+}
+
+.command-palette-message {
+    color: var(--zato-ui-text-muted);
+}
+
+/* ------------------------------------------------------------ */
+/* Command palette - one chip tone per family of objects         */
+/* ------------------------------------------------------------ */
+
+.command-palette .dashboard-select-chip {
+    background: color-mix(in srgb, var(--dashboard-select-chip-tone) 18%, transparent);
+}
+
+.command-palette-chip-service {
+    --dashboard-select-chip-tone: #15803d;
+}
+
+.command-palette-chip-ai {
+    --dashboard-select-chip-tone: #0891b2;
+}
+
+.command-palette-chip-security {
+    --dashboard-select-chip-tone: #c026d3;
+}
+
+.command-palette-chip-channel {
+    --dashboard-select-chip-tone: #1d4ed8;
+}
+
+.command-palette-chip-outgoing {
+    --dashboard-select-chip-tone: #c2500a;
+}
+
+.command-palette-chip-data {
+    --dashboard-select-chip-tone: #7c4a1e;
+}
+
+.command-palette-chip-file {
+    --dashboard-select-chip-tone: #5c7a00;
+}
+
+.command-palette-chip-messaging {
+    --dashboard-select-chip-tone: #db2777;
+}
+
+.command-palette-chip-cloud {
+    --dashboard-select-chip-tone: #0f766e;
+}
+
+.command-palette-chip-vendor {
+    --dashboard-select-chip-tone: #7c3aed;
+}
+
+.command-palette-chip-pubsub {
+    --dashboard-select-chip-tone: #a16207;
+}
+
+.command-palette-chip-scheduler {
+    --dashboard-select-chip-tone: #312e81;
+}
+
+.command-palette-chip-monitoring {
+    --dashboard-select-chip-tone: #047857;
+}
+
+.command-palette-chip-system {
+    --dashboard-select-chip-tone: #86198f;
+}
+
+.command-palette-chip-links {
+    --dashboard-select-chip-tone: #0369a1;
+}
