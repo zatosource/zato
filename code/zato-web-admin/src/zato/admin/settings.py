@@ -238,6 +238,7 @@ TEMPLATES = [{
             'django.template.context_processors.tz',
             'django.contrib.messages.context_processors.messages',
             'django.template.context_processors.csp',
+            'zato.admin.web.extra_root.menu_context',
         ],
         'loaders': ['django.template.loaders.filesystem.Loader']
     },

@@ -13,6 +13,7 @@ from django.views.static import serve as static_serve
 
 # Zato
 from zato.admin import settings
+from zato.admin.web.extra_root import get_url_patterns as get_extra_url_patterns
 from zato.admin.web.views import account, demo_config, destinations, env_variables, \
     highlight as highlight_view, http_soap, http_soap_limits, live_form_updates, logging_, \
     main, news, on_prem_gateway, openapi_, python_packages, redis_, sbom, scheduler, service, updates
@@ -1751,6 +1752,12 @@ urlpatterns += [
     url(r'^favicon\.ico$', static_serve,
         {'document_root': settings.MEDIA_ROOT, 'path': 'favicon/favicon.ico'}, name='favicon'),
 ]
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+# The screens of the extra root
+urlpatterns += get_extra_url_patterns()
 
 # ################################################################################################################################
 # ################################################################################################################################

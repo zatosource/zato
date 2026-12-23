@@ -270,6 +270,11 @@
                                     <li class="child"><a class="menu-link" data-command="AI: LLM connections" href="{% url "out-llm" %}?type_=outconn-llm">LLM connections</a></li>
                                 </ul>
                             </li>
+                            {% for screen in extra_screens %}
+                            <li class="first-level" style="padding-left: 0.3rem">
+                                <a class="menu-link" data-command="{{ screen.label }}" href="{% url screen.name %}">{{ screen.label }}</a>
+                            </li>
+                            {% endfor %}
                             <li class="first-level" style="padding-left: 0.3rem">
                                 <a class="menu-link" href="#">Security &darr;</a>
                                 <ul>
