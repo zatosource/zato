@@ -55,7 +55,7 @@ if Extra_Root is not None:
 # ################################################################################################################################
 
 def get_screens() -> 'anylist':
-    """ The screens that the extra root adds, each with the name and pattern of its URL, its view and its label in the menu.
+    """ The screens that the extra root adds, each with the name and pattern of its URL, its view, its menu and its label in that menu.
     """
     if Extra_Root is None:
         out = []
@@ -92,9 +92,15 @@ def get_url_patterns() -> 'anylist':
 # ################################################################################################################################
 
 def menu_context(req:'any_') -> 'stranydict':
-    """ The screens of the extra root that the menu links to.
+    """ The menus of the extra root, each with the screens that it links to.
     """
-    out = {'extra_screens': get_screens()}
+    menus:'stranydict' = {}
+
+    for screen in get_screens():
+        screens = menus.setdefault(screen.menu, [])
+        screens.append(screen)
+
+    out = {'extra_menus': menus}
     return out
 
 # ################################################################################################################################

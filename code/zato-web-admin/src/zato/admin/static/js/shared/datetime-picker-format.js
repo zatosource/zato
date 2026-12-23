@@ -69,7 +69,11 @@ picker.formatTime = function(date, format, ampm) {
 // ////////////////////////////////////////////////////////////////////////
 
 picker.format = function(date, options) {
-    return picker.formatDate(date, options.dateFormat) + ' ' + picker.formatTime(date, options.timeFormat, options.ampm);
+    var out = picker.formatDate(date, options.dateFormat);
+    if(options.hasTime) {
+        out += ' ' + picker.formatTime(date, options.timeFormat, options.ampm);
+    }
+    return out;
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -84,7 +88,7 @@ picker.parse = function(text, options) {
     }
 
     var dateOrder = options.dateFormat.match(/d+|m+|y+/g);
-    var timeOrder = options.timeFormat.match(/h+|m+|s+/g);
+    var timeOrder = options.hasTime ? options.timeFormat.match(/h+|m+|s+/g) : [];
     var now = new Date();
 
     var parts = {

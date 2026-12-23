@@ -43,6 +43,7 @@ picker.config = {
         second: 'Second',
         meridiem: 'AM/PM',
         now: 'Now',
+        today: 'Today',
         cancel: 'Cancel',
         ok: 'OK'
     }
@@ -300,7 +301,8 @@ picker.renderButtons = function(api) {
     var labels = picker.config.labels;
     var buttons = picker.element('div', 'zato-datetime-picker-buttons');
 
-    var nowButton = picker.element('button', 'zato-datetime-picker-button', labels.now);
+    var nowLabel = api.options.hasTime ? labels.now : labels.today;
+    var nowButton = picker.element('button', 'zato-datetime-picker-button', nowLabel);
     var cancelButton = picker.element('button', 'zato-datetime-picker-button', labels.cancel);
     var okButton = picker.element('button', 'zato-datetime-picker-button zato-datetime-picker-button-primary', labels.ok);
 
@@ -371,7 +373,9 @@ picker.render = function(popup, api) {
     }, {passive: false});
 
     // .. the time and the buttons.
-    body.appendChild(picker.renderTime(api));
+    if(api.options.hasTime) {
+        body.appendChild(picker.renderTime(api));
+    }
     body.appendChild(picker.renderButtons(api));
 
     var draw = function() {
@@ -384,8 +388,11 @@ picker.render = function(popup, api) {
 
         var value = api.state.value;
         var weekday = picker.config.dayNamesLong[(value.getDay() + 6) % 7];
-        title.textContent = weekday + ', ' + value.getDate() + ' ' + picker.config.monthNames[value.getMonth()] + ' ' +
-            value.getFullYear() + ', ' + picker.formatTime(value, api.options.timeFormat, api.options.ampm);
+        var titleText = weekday + ', ' + value.getDate() + ' ' + picker.config.monthNames[value.getMonth()] + ' ' + value.getFullYear();
+        if(api.options.hasTime) {
+            titleText += ', ' + picker.formatTime(value, api.options.timeFormat, api.options.ampm);
+        }
+        title.textContent = titleText;
     };
 
     draw();
@@ -556,8 +563,13 @@ picker.attach = function(input, options) {
 // ////////////////////////////////////////////////////////////////////////
 
 // The entry point every page calls, with the options the timepicker addon took and the theme of the popup,
-// which is one of the themes in css/shared/datetime-picker.css
+// which is one of the themes in css/shared/datetime-picker.css. With hasTime set to false, the popup and the value
+// have a date only.
 $.fn.datetimepicker = function(options) {
+    var hasTime = options.hasTime;
+    if(hasTime === undefined) {
+        hasTime = true;
+    }
     var theme = options.theme;
     if(theme === undefined) {
         theme = picker.config.defaultTheme;
@@ -570,6 +582,7 @@ $.fn.datetimepicker = function(options) {
             dateFormat: options.dateFormat,
             timeFormat: options.timeFormat,
             ampm: options.ampm,
+            hasTime: hasTime,
             theme: theme
         });
     });
