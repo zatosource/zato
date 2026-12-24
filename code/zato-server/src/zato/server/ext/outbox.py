@@ -263,9 +263,11 @@ class Outbox:
         if isinstance(bcc, basestring):
             bcc = [elem.strip() for elem in bcc.split(',')]
 
-        recipients = email.recipients
-        recipients.extend(cc)
-        recipients.extend(bcc)
+        # The server receives every recipient while the message itself names no recipient of a blind copy
+        del msg['BCC']
+
+        # The list of the caller has only the recipients that the message is addressed to
+        recipients = [*email.recipients, *cc, *bcc]
 
         if self._conn:
             self._conn.sendmail(from_ or self.sender_address(), recipients,

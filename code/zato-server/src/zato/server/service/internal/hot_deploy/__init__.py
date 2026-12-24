@@ -670,9 +670,10 @@ class Create(AdminService):
         elif self._is_enmasse_file(payload_name):
             self._deploy_enmasse(payload_name)
 
-        # The config process checks the sentences of the file and the worker, to which the file is relayed, deploys it
+        # The config process has the worker deploy the file, so a relay is needed only if no worker is ready
         elif self._is_event_rules_file(payload_name):
-            self.invoke(Event_Rules.Service_Deploy_File, {'file_path': payload_name})
+            response = self.invoke(Event_Rules.Service_Deploy_File, {'file_path': payload_name})
+            self.is_relay_needed = response['is_relay_needed']
 
         elif payload_name.endswith('.ini') or payload_name.endswith('.zrules'):
             self._deploy_user_conf(payload, payload_name)
@@ -692,6 +693,9 @@ class Create(AdminService):
 
         # A file deployed again because it imports a module that was just deployed
         is_importer = self.request.input.is_importer
+
+        # The other processes deploy the file as well, unless its deployment determines otherwise
+        self.is_relay_needed = True
 
         # A request with nothing to deploy is a connection test from an IDE plugin,
         # so we confirm that we are reachable and return early.
@@ -797,7 +801,7 @@ class Create(AdminService):
 
                 # One enmasse import writes the ODB for every process and the reload that follows it brings the result
                 # to each of them, while every other file is deployed by each process from its path.
-                if not is_relayed and not self._is_enmasse_file(payload_name):
+                if self.is_relay_needed and not is_relayed and not self._is_enmasse_file(payload_name):
                     self._relay_deployment(payload_name)
 
                 # An IDE plugin reads a confirmation rather than the list of what was deployed
