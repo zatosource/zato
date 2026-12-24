@@ -1,0 +1,13 @@
+scheduler:
+
+  - name: demo.events.logistics
+    service: demo.events.logistics.report-traffic
+    job_type: interval_based
+    minutes: 1
+    is_active: true
+
+  - name: demo.events.wellness
+    service: demo.events.wellness.report-traffic
+    job_type: interval_based
+    minutes: 1
+    is_active: true

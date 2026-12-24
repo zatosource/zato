@@ -2252,6 +2252,10 @@ class Event_Rules:
     # The internal service that deploys a file of rules, available only when the engine is linked to the server
     Service_Deploy_File = 'zato.events.rule.deploy-file'
 
+    # The internal services that list and delete the names of events and values, available in the same case
+    Service_Name_Get_List = 'zato.events.name.get-list'
+    Service_Name_Delete   = 'zato.events.name.delete'
+
     # The types of the generic objects that store rules and definitions of names
     Type_Rule = 'zato-event-rule'
     Type_Name = 'zato-event-name'

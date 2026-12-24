@@ -53,6 +53,17 @@ its final state and nothing visibly slides at load.
 
             <div class="demo-config-grid">
 
+                <div class="dashboard-card demo-config-set-card" id="demo-config-card-events">
+                    <div class="demo-config-set-header">
+                        <label class="demo-config-set-title" for="id_demo_config_events">Events</label>
+                        <span class="dashboard-outcome-badge dashboard-outcome-running demo-config-running"><span class="badge-running-spinner"></span><span id="demo-config-running-label-events">Importing</span></span>
+                        <span class="demo-config-ok" id="demo-config-ok-events"></span>
+                        <input type="checkbox" id="id_demo_config_events"{% if demo_config_sets.events.is_present %} checked{% endif %}>
+                    </div>
+                    <div class="demo-config-set-status" id="demo-config-status-events"></div>
+                    <div class="demo-config-set-body" id="demo-config-body-events"></div>
+                </div>
+
                 <div class="dashboard-card demo-config-set-card" id="demo-config-card-tutorial">
                     <div class="demo-config-set-header">
                         <label class="demo-config-set-title" for="id_demo_config_tutorial">Tutorial</label>

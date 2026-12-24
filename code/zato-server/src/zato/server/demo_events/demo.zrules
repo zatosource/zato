@@ -1,0 +1,64 @@
+event: demo_deliveries
+    fields: company text, region text, status text
+    keep_records: 2 days
+
+value: demo_delay_announced
+    type: boolean
+    keep_records: 2 days
+
+value: demo_shipment
+    type: text
+    keep_records: 2 days
+
+value: demo_warehouse_link
+    type: text
+    keep_records: 2 days
+
+event: demo_portal_calls
+    fields: location text, member text, duration number
+    keep_records: 2 days
+
+value: demo_portal_release
+    type: text
+    keep_records: 2 days
+
+event: demo_bookings
+    fields: class_id text, status text
+    keep_records: 2 days
+
+value: demo_members_waiting
+    type: number
+    keep_records: 2 days
+
+value: demo_place_offer
+    type: text
+    keep_records: 2 days
+
+value: demo_minutes
+    type: number
+    keep_records: never
+
+Deliveries late in several regions
+    When the number of different region of demo_deliveries with status late in the last 10 minutes is at least 3
+    and the number of demo_deliveries in the last 10 minutes is at least 30
+    and the share of demo_deliveries with status late in the last 10 minutes is over 4 times the daily average
+    and demo_delay_announced is not true
+    then invoke demo.events.logistics.report-delays for each company
+
+Shipment lost
+    When demo_shipment set to sent is not followed by demo_shipment set to confirmed within 10 minutes
+    and demo_warehouse_link has been up for 10 minutes
+    then invoke demo.events.logistics.find-shipment for each shipment
+
+Portal slow for many members
+    When the average duration of demo_portal_calls in the last 5 minutes is over 1.5 times the daily average
+    and the number of different member of demo_portal_calls in the last 5 minutes is at least 10
+    and the number of different member of demo_portal_calls with duration above 2 in the last 5 minutes is at least 5
+    and demo_portal_release is not "in progress"
+    then invoke demo.events.wellness.check-portal for each location
+
+Free places that nobody takes
+    When the number of demo_bookings with status canceled in the last 15 minutes is at least 3
+    and demo_members_waiting is above 0
+    and demo_place_offer set to sent is not followed by demo_place_offer set to accepted within 5 minutes
+    then invoke demo.events.wellness.offer-places for each class_id

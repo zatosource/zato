@@ -34,6 +34,9 @@ from zato.common.odb.query.generic import GenericObjectWrapper
 from zato.common.typing_ import cast_
 from zato.common.util.file_system import get_python_files
 from zato.server.demo import _archive_intake_channel, _archive_outconn
+from zato.server.demo_events.common import Job_Names as _events_job_names, Rule_Names as _events_rule_names, \
+    Service_Names as _events_service_names
+from zato.server.demo_events.install import get_existing_event_rule_names, import_demo_events, remove_demo_events
 from zato.server.demo_mcp.common import Gateway_Name as _mcp_gateway_name, Security_Name as _mcp_security_name, \
     SQL_Connections as _mcp_sql_connections
 from zato.server.demo_mcp.install import import_demo_mcp, remove_demo_mcp
@@ -66,6 +69,7 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 
 # The names of the demo config sets, in the order the Demo config screen shows them
+Set_Events    = 'events'
 Set_Workflows = 'workflows'
 Set_Scheduler = 'scheduler'
 Set_Tutorial  = 'tutorial'
@@ -77,7 +81,7 @@ Set_PubSub    = 'pubsub'
 Set_File_Transfer = 'file_transfer'
 
 # The order in which demo config sets are imported and shown
-Set_Names = [Set_Scheduler, Set_Tutorial, Set_HL7, Set_MCP, Set_IBM_MQ, Set_Kafka, Set_PubSub, Set_File_Transfer]
+Set_Names = [Set_Events, Set_Scheduler, Set_Tutorial, Set_HL7, Set_MCP, Set_IBM_MQ, Set_Kafka, Set_PubSub, Set_File_Transfer]
 
 # The demo config sets a fresh environment receives on its first start
 First_Start_Set_Names = [Set_Tutorial, Set_HL7]
@@ -134,6 +138,11 @@ _file_transfer_job_names = [_file_transfer_feeder_name] + get_schedule_job_names
 # groups as pills and names, and the first name of the first group doubles as the
 # set's presence check.
 _manifests = {
+    Set_Events: [
+        {'kind': 'event-rule', 'names': _events_rule_names},
+        {'kind': 'service', 'names': _events_service_names},
+        {'kind': 'job', 'names': _events_job_names},
+    ],
     Set_Workflows: [
         {'kind': 'workflow', 'names': get_workflow_names()},
         {'kind': 'channel-rest', 'names': get_channel_object_names(Channel_Type_REST)},
@@ -368,8 +377,15 @@ def _existing_service_names(server:'ParallelServer', kind:'str', names:'strlist'
 # ################################################################################################################################
 # ################################################################################################################################
 
+def _existing_event_rule_names(server:'ParallelServer', kind:'str', names:'strlist') -> 'strset':
+    out = get_existing_event_rule_names(server, names)
+    return out
+
+# ################################################################################################################################
+
 # How each kind's names are looked up in the database
 _existing_names_funcs = {
+    'event-rule':       _existing_event_rule_names,
     'workflow':         _existing_workflow_names,
     'service':          _existing_service_names,
     'job':              _existing_job_names,
@@ -394,6 +410,12 @@ _existing_names_funcs = {
 }
 
 # ################################################################################################################################
+# ################################################################################################################################
+
+def _import_events(server:'ParallelServer') -> 'any_':
+    out = import_demo_events(server)
+    return out
+
 # ################################################################################################################################
 
 def _import_workflows(server:'ParallelServer') -> 'any_':
@@ -673,6 +695,12 @@ def _remove_mcp(server:'ParallelServer') -> 'stranydict':
 
 # ################################################################################################################################
 
+def _remove_events(server:'ParallelServer') -> 'stranydict':
+    out = remove_demo_events(server)
+    return out
+
+# ################################################################################################################################
+
 def _remove_workflows(server:'ParallelServer') -> 'stranydict':
     out = remove_demo_workflows(server)
     return out
@@ -690,6 +718,7 @@ def _remove_hl7(server:'ParallelServer') -> 'stranydict':
 # ################################################################################################################################
 
 _import_funcs = {
+    Set_Events:    _import_events,
     Set_Workflows: _import_workflows,
     Set_Scheduler: _import_scheduler,
     Set_Tutorial:  _import_tutorial,
@@ -702,6 +731,7 @@ _import_funcs = {
 }
 
 _remove_funcs = {
+    Set_Events:    _remove_events,
     Set_Workflows: _remove_workflows,
     Set_Scheduler: _remove_scheduler,
     Set_Tutorial:  _remove_tutorial,

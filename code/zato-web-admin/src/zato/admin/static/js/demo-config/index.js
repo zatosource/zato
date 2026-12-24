@@ -39,7 +39,7 @@ config.okRemovedLabel = 'OK, removed';
 config.okVisibleMs = 1000;
 
 // One card per demo config set, in the order they are rendered
-config.sets = ['tutorial', 'mcp', 'hl7', 'scheduler', 'pubsub', 'kafka', 'ibm_mq', 'file_transfer'];
+config.sets = ['events', 'tutorial', 'mcp', 'hl7', 'scheduler', 'pubsub', 'kafka', 'ibm_mq', 'file_transfer'];
 
 // The sets each set builds on, imported together with it when they are not imported yet
 config.requiredSets = {};
@@ -50,6 +50,7 @@ config.howItWorksText = 'Slide "Everything" to import or remove all demo config,
 
 // How each kind of object is called on a pill and where the pill points to
 config.kinds = {
+    'event-rule':          {one: 'event rule', many: 'event rules', url: '/zato/demo-config/', params: ''},
     'service':             {one: 'service', many: 'services', url: '/zato/service/', params: ''},
     'job':                 {one: 'job', many: 'jobs', url: '/zato/scheduler/', params: ''},
     'channel-rest':        {one: 'REST channel', many: 'REST channels', url: '/zato/http-soap/', params: '?connection=channel&transport=plain_http'},
