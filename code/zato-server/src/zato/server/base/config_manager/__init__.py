@@ -102,6 +102,10 @@ _action_create = 'create'
 _action_edit   = 'edit'
 _action_delete = 'delete'
 
+# What the subscriber keys of the topics of services and of the queues of outgoing connections begin with.
+# They are created upon the first publication and exist in the pub/sub database only.
+_implicit_sub_key_prefixes = (_service_sub_key_prefix, PubSub.Outgoing.Sub_Key_Prefix)
+
 # ################################################################################################################################
 # ################################################################################################################################
 
@@ -1229,7 +1233,8 @@ class ConfigManager(_ConfigManagerBase):
     def init_pubsub(self) -> 'None':
         """ Replaces the subscription list from the configuration database, writes the difference to the pub/sub database,
         rebuilds push delivery for the push subscriptions with active delivery, and stops push delivery
-        for the subscriptions that are no longer among them.
+        for the subscriptions that are no longer among them. The topics of services and the queues of outgoing
+        connections are not in the configuration database, so their delivery continues unchanged.
         """
         from contextlib import closing
         from zato.common.odb.query.pubsub import pubsub_subscription_topic_pairs
@@ -1263,17 +1268,29 @@ class ConfigManager(_ConfigManagerBase):
 
                 push_subs[sub_key].append(self._build_push_sub_config(session, row))
 
-        # Stop greenlets of subscriptions that are no longer push with active delivery ..
-        for sub_key in list(self._push_subs):
-            if sub_key not in push_subs:
-                self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+        pair_count = sum(len(config_list) for config_list in push_subs.values())
+
+        # The list is replaced in one step, before any greenlet stops, so that a topic or a queue
+        # that is created in the meantime is added to the new list ..
+        configured = list(push_subs)
+        previous = self._push_subs
+
+        for sub_key, config_list in previous.items():
+            if sub_key.startswith(_implicit_sub_key_prefixes):
+                push_subs[sub_key] = config_list
 
         self._push_subs = push_subs
 
-        for sub_key in self._push_subs:
+        # .. the greenlets of subscriptions that are no longer push with active delivery stop ..
+        for sub_key in previous:
+            if sub_key not in push_subs:
+                self.server.pubsub_push_delivery.stop_sub_key(sub_key)
+
+        # .. and each configured subscription has one. The topics of services and the queues of outgoing connections
+        # .. have theirs already, except for a queue that is paused, which starts again when it is resumed.
+        for sub_key in configured:
             self.server.pubsub_push_delivery.start_sub_key(sub_key)
 
-        pair_count = sum(len(config_list) for config_list in push_subs.values())
         noun = 'pair' if pair_count == 1 else 'pairs'
         logger.info('Reloaded the subscription list (%d push %s)', pair_count, noun)
 
