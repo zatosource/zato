@@ -229,21 +229,18 @@ class SMTPConnection(BaseConnection):
             'from_address': from_address,
         }
 
-        if config.username or config.password:
+        # A connection logs in only if it has a username. A password alone does not identify any account,
+        # and enmasse generates one for each definition that gives none.
+        if config.username:
 
-            # Either credential may be None when only the other one was configured
             password = self.config.password
             if password is None:
                 password = ''
 
-            username = self.config.username
-            if username is None:
-                username = ''
-
             self.conn_class = Outbox
 
             self.conn_args.insert(0, password)
-            self.conn_args.insert(0, username)
+            self.conn_args.insert(0, self.config.username)
 
         else:
             self.conn_class = AnonymousOutbox
