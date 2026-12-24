@@ -37,7 +37,7 @@ if 0:
     from O365.mailbox import MailBox
     from O365.message import Message as MS365Message
     from zato.common.api import SMTPMessage
-    from zato.common.typing_ import any_, anylist, anylistnone, strnone
+    from zato.common.typing_ import any_, anylist, anylistnone, strlist, strnone
     anylistnone = anylistnone
     MailBox = MailBox
     MS365Message = MS365Message
@@ -671,17 +671,26 @@ class Microsoft365IMAPConnection(_IMAPConnection):
 
 # ################################################################################################################################
 
-    def send(self, msg:'SMTPMessage') -> 'None':
+    def send(self, msg:'SMTPMessage', cid:'str'='') -> 'bool':
         """ Sends one message through the mailbox over Graph - what an alert about an object
         that names this connection as its email connection leaves through. The message is the
         same object the SMTP connections send, so a caller does not care which kind it has.
+        Returns True for a message that was sent and raises an exception for one that was not.
         """
-        cid = new_cid_server()
+        if not cid:
+            cid = new_cid_server()
 
         mailbox = self._get_mailbox()
 
         native_message = mailbox.new_message()
         native_message.to.add(msg.to)
+
+        if msg.cc:
+            native_message.cc.add(msg.cc)
+
+        if msg.bcc:
+            native_message.bcc.add(msg.bcc)
+
         native_message.subject = msg.subject
         native_message.body = msg.body
 
@@ -693,7 +702,12 @@ class Microsoft365IMAPConnection(_IMAPConnection):
 
         # A failed send is recorded too, before the caller learns about it
         try:
-            _ = native_message.send()
+            is_sent = native_message.send()
+
+            # An account configured not to raise reports a refusal as False
+            if not is_sent:
+                raise Exception(f'Message could not be sent through `{self.config.name}`')
+
         except Exception:
             if self.needs_audit:
                 error = format_exc()
@@ -704,6 +718,8 @@ class Microsoft365IMAPConnection(_IMAPConnection):
         if self.needs_audit:
             _insert_imap_audit_event(self.audit_log, self.is_export_payload_active, AuditEvent.Request_Sent, self.config.name,
                 cid=cid, outcome=AuditOutcome.OK, data=join_addresses(msg.to))
+
+        return True
 
 # ################################################################################################################################
 
@@ -762,6 +778,17 @@ class IMAPConnStore(BaseStore):
 class IMAPAPI(BaseAPI):
     """ API to obtain IMAP connections through.
     """
+    def get_active_sender_names(self) -> 'strlist':
+        """ Returns the names of the active connections that also send emails, which only the Microsoft 365 ones do, sorted.
+        """
+        out:'strlist' = []
+
+        for name in self.get_active_names():
+            item = self[name]
+            if item.config.server_type == EMAIL.IMAP.ServerType.Microsoft365:
+                out.append(name)
+
+        return out
 
 # ################################################################################################################################
 # ################################################################################################################################
