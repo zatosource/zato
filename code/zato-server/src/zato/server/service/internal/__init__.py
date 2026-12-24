@@ -73,6 +73,10 @@ class AdminService(Service):
     """
     skip_before_handle = False
 
+    # Whether the admin log includes the data of the response. A service whose responses are large sets it to False,
+    # because the log formats the whole response, twice for a log that rotates.
+    needs_response_data_log = True
+
     def __init__(self):
         super(AdminService, self).__init__()
 
@@ -131,8 +135,11 @@ class AdminService(Service):
     def after_handle(self):
 
         if self.server.is_admin_enabled_for_info:
-            logger.info('Response; service:`%s`, data:`%s` cid:`%s`, ',
-                self.name, get_response_value(self.response), self.cid)
+            if self.needs_response_data_log:
+                logger.info('Response; service:`%s`, data:`%s` cid:`%s`, ',
+                    self.name, get_response_value(self.response), self.cid)
+            else:
+                logger.info('Response; service:`%s`, cid:`%s`', self.name, self.cid)
 
         if hasattr(self, '_search_tool'):
             search_meta = self._search_tool.output_meta['search']
