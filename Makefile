@@ -204,7 +204,7 @@ Zato_Server_Dir ?= $(HOME)/env/qs-1/server1
 Zato_File_Listener_Observer ?= inotify
 
 listener:
-	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_Server_Dir)/pickup/incoming/services/ --observer $(Zato_File_Listener_Observer)
+	$(ZATO_PY) $(CURDIR)/code/zato-common/src/zato/common/file_transfer/listener.py $(Zato_Server_Dir)/pickup/incoming/services/ $(Zato_Server_Dir)/pickup/incoming/events/rules/ --observer $(Zato_File_Listener_Observer)
 
 # The name the Docker image's entrypoint invokes
 file-pickup-listener: listener

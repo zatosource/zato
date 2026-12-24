@@ -21,6 +21,9 @@ from zato.common.ext.bunch import Bunch
 from zato.common.api import SECRET_SHADOW
 from zato.common.exception import Inactive
 
+if 0:
+    from zato.common.typing_ import strlist
+
 logger = getLogger(__name__)
 
 class BaseAPI:
@@ -45,6 +48,18 @@ class BaseAPI:
 
     def __getitem__(self, name):
         return self.get(name, False)
+
+    def get_active_names(self) -> 'strlist':
+        """ Returns the names of the active connections, sorted.
+        """
+        out:'strlist' = []
+
+        for name, item in self._conn_store.items.items():
+            if item.config.is_active:
+                out.append(name)
+
+        out.sort()
+        return out
 
     def create(self, name, msg, *args, **extra):
         return self._conn_store.create(name, msg, **extra)

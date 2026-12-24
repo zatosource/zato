@@ -236,6 +236,8 @@ directories = (
     'pickup',
     'pickup/incoming',
     'pickup/processed',
+    'pickup/incoming/events',
+    'pickup/incoming/events/rules',
     'pickup/incoming/services',
     'pickup/incoming/user',
     'pickup/incoming/user-conf',

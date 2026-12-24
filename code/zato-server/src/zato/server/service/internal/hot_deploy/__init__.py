@@ -22,6 +22,7 @@ from zato.common.ext.bunch import Bunch
 
 # Zato
 from zato.common.typing_ import cast_
+from zato.common.api import Event_Rules
 from zato.common.broker_message import HOT_DEPLOY
 from zato.common.exception import BadRequest
 from zato.common.util.api import import_module_from_path, is_python_file, is_archive_file
@@ -601,6 +602,13 @@ class Create(AdminService):
 
 # ################################################################################################################################
 
+    def _is_event_rules_file(self, payload_name:'str') -> 'bool':
+        directory = os.path.dirname(payload_name)
+        out = directory.endswith(Event_Rules.Directory) and payload_name.endswith(Event_Rules.Suffix)
+        return out
+
+# ################################################################################################################################
+
     def _is_enmasse_file(self, payload_name:'str') -> 'bool':
         return 'enmasse' in payload_name and (payload_name.endswith('.yml') or payload_name.endswith('.yaml'))
 
@@ -661,6 +669,10 @@ class Create(AdminService):
 
         elif self._is_enmasse_file(payload_name):
             self._deploy_enmasse(payload_name)
+
+        # The config process checks the sentences of the file and the worker, to which the file is relayed, deploys it
+        elif self._is_event_rules_file(payload_name):
+            self.invoke(Event_Rules.Service_Deploy_File, {'file_path': payload_name})
 
         elif payload_name.endswith('.ini') or payload_name.endswith('.zrules'):
             self._deploy_user_conf(payload, payload_name)

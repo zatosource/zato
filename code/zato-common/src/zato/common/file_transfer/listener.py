@@ -482,7 +482,12 @@ if __name__ == '__main__':
     # Configure argument parser
     parser = argparse.ArgumentParser(description='Zato file event monitoring system')
 
-    _ = parser.add_argument('directory', nargs='?', default=os.getcwd(), help='Directory to monitor (default: current working directory)')
+    _ = parser.add_argument(
+        'directories',
+        nargs='*',
+        default=[os.getcwd()],
+        help='Directories to monitor (default: current working directory)'
+    )
 
     _ = parser.add_argument(
         '--observer',
@@ -511,41 +516,51 @@ if __name__ == '__main__':
     # Parse arguments
     args = parser.parse_args()
 
-    # Get absolute path for the directory
-    base_dir = os.path.abspath(args.directory)
-
-    logger.info('Using current directory: %s', base_dir)
-
     try:
-        matching_items = []
-        watch_dirs = []
-        pickup_suffixes = (os.path.join('incoming', 'services'), os.path.join('incoming', 'user-conf'))
-        is_pickup_directory = base_dir.rstrip(os.path.sep).endswith(pickup_suffixes)
+        # Each directory with its matching items and whether it is a project
+        watched = []
 
-        # TLS material and the pickup directories of a server are watched as a whole, without looking for any source layout in them
-        is_project = True
-        if args.is_tls_material:
-            is_project = False
-        if is_pickup_directory:
-            is_project = False
+        pickup_suffixes = (
+            os.path.join('incoming', 'services'),
+            os.path.join('incoming', 'user-conf'),
+            os.path.join('incoming', 'events', 'rules'),
+        )
 
-        if is_project:
-            matching_items = find_matching_items(base_dir)
-            watch_dirs = find_watch_directories(base_dir, matching_items)
-            if not watch_dirs:
-                logger.info('No "src" or "config" directory found in %s. Nothing to watch.', base_dir)
-            else:
+        for directory in args.directories:
+
+            # Get absolute path for the directory
+            base_dir = os.path.abspath(directory)
+            logger.info('Using directory: %s', base_dir)
+
+            is_pickup_directory = base_dir.endswith(pickup_suffixes)
+
+            # TLS material and the pickup directories of a server are watched as a whole,
+            # without looking for any source layout in them
+            is_project = True
+            if args.is_tls_material:
+                is_project = False
+            if is_pickup_directory:
+                is_project = False
+
+            if is_project:
+                matching_items = find_matching_items(base_dir)
+                watch_dirs = find_watch_directories(base_dir, matching_items)
+                if not watch_dirs:
+                    logger.info('No "src" or "config" directory found in %s. Nothing to watch.', base_dir)
+                    continue
+
                 logger.info('Watching for changes in %s and subdirectories.', ', '.join(watch_dirs))
                 logger.info('Found %s matching items to process:', len(matching_items))
                 for item in matching_items:
                     logger.info('  %s', item)
-        else:
-            matching_items = [base_dir]
-            watch_dirs = [base_dir]
-            logger.info('Watching for changes in %s', base_dir)
+            else:
+                matching_items = [base_dir]
+                logger.info('Watching for changes in %s', base_dir)
 
-        # Start the watcher if we have something to watch
-        if watch_dirs:
+            watched.append((base_dir, matching_items, is_project))
+
+        # Start the watchers if we have something to watch
+        if watched:
 
             # Use the parsed arguments
             file_patterns = args.patterns
@@ -563,29 +578,36 @@ if __name__ == '__main__':
             # Build the authenticated session for the server's REST API
             session, invoke_url = _build_session()
 
-            # Automatically watch for changes
+            # Automatically watch for changes, each directory with an observer of its own
             try:
-                observer = watch_directory(
-                    base_dir,
-                    matching_items,
-                    session=session,
-                    invoke_url=invoke_url,
-                    event_types=None,
-                    file_patterns=file_patterns,
-                    observer_type=observer_type,
-                    handler_class=handler_class,
-                    is_project=is_project,
-                )
-                observer.start()
+                observers = []
+
+                for base_dir, matching_items, is_project in watched:
+                    observer = watch_directory(
+                        base_dir,
+                        matching_items,
+                        session=session,
+                        invoke_url=invoke_url,
+                        event_types=None,
+                        file_patterns=file_patterns,
+                        observer_type=observer_type,
+                        handler_class=handler_class,
+                        is_project=is_project,
+                    )
+                    observer.start()
+                    observers.append(observer)
+
                 logger.info('Watching for changes, press Ctrl+C to stop...')
 
                 try:
                     while True:
                         time.sleep(1)
                 except KeyboardInterrupt:
-                    observer.stop()
+                    for observer in observers:
+                        observer.stop()
 
-                observer.join()
+                for observer in observers:
+                    observer.join()
                 logger.info('\nWatching stopped.')
             except Exception:
                 logger.info(f'\nListener error: While setting up file watching: {format_exc()}')

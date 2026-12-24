@@ -1432,6 +1432,8 @@ class Audit_Config:
         Quota_Tier         = 'quota-tier'
         On_Prem_Gateway    = 'on-prem-gateway'
         Workflow           = 'workflow'
+        Event_Rule         = 'event-rule'
+        Event_Name         = 'event-name'
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -2237,6 +2239,22 @@ Wrapper_Name_Prefix_List = {
 class Wrapper_Type:
     Keysight_Hawkeye = 'KeysightHawkeye'
     Keysight_Vision  = 'KeysightVision'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class Event_Rules:
+
+    # The directory of the files of rules, relative to the pickup directory, and the suffix of the files
+    Directory = 'events/rules'
+    Suffix    = '.zrules'
+
+    # The internal service that deploys a file of rules, available only when the engine is linked to the server
+    Service_Deploy_File = 'zato.events.rule.deploy-file'
+
+    # The types of the generic objects that store rules and definitions of names
+    Type_Rule = 'zato-event-rule'
+    Type_Name = 'zato-event-name'
 
 # ################################################################################################################################
 # ################################################################################################################################
