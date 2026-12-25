@@ -63,6 +63,10 @@ Event_Names = [
     'demo_members_waiting',
     'demo_place_offer',
     'demo_minutes',
+    'demo_delay_inquiries',
+    'demo_shipment_searches',
+    'demo_portal_checks',
+    'demo_places_offered',
 ]
 
 # ################################################################################################################################

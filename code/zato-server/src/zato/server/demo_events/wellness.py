@@ -96,6 +96,7 @@ class CheckPortal(Service):
 
     def handle(self) -> 'None':
         location = self.request.input.key or 'Riverside'
+        self.events.incr('demo_portal_checks', location=location)
         self.logger.info('Asked the administrators to check the portal in `%s`', location)
 
 # ################################################################################################################################
@@ -111,6 +112,7 @@ class OfferPlaces(Service):
 
     def handle(self) -> 'None':
         class_id = self.request.input.key or 'yoga-monday'
+        self.events.incr('demo_places_offered', class_id=class_id)
         self.logger.info('Offered the free places in `%s` to the other waiting members', class_id)
 
 # ################################################################################################################################

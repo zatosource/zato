@@ -38,6 +38,22 @@ value: demo_minutes
     type: number
     keep_records: never
 
+value: demo_delay_inquiries
+    type: number
+    keep_records: 2 days
+
+value: demo_shipment_searches
+    type: number
+    keep_records: 2 days
+
+value: demo_portal_checks
+    type: number
+    keep_records: 2 days
+
+value: demo_places_offered
+    type: number
+    keep_records: 2 days
+
 Deliveries late in several regions
     When the number of different region of demo_deliveries with status late in the last 10 minutes is at least 3
     and the number of demo_deliveries in the last 10 minutes is at least 30

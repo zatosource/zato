@@ -90,6 +90,7 @@ class ReportDelays(Service):
 
     def handle(self) -> 'None':
         company = self.request.input.key or 'Northern Parcels'
+        self.events.incr('demo_delay_inquiries', company=company)
         self.logger.info('Asked `%s` about its delays', company)
 
 # ################################################################################################################################
@@ -105,6 +106,7 @@ class FindShipment(Service):
 
     def handle(self) -> 'None':
         shipment = self.request.input.key or 'SH-06'
+        self.events.incr('demo_shipment_searches', shipment=shipment)
         self.logger.info('Asked the warehouse to find shipment `%s`', shipment)
 
 # ################################################################################################################################
