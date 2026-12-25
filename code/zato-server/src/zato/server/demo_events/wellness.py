@@ -6,175 +6,112 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The wellness services of the Events demo - the traffic of a member portal and of the bookings of classes,
-# and the services that the rules over that traffic invoke. The importer deploys this file
-# through the hot-deployment directory.
+# The wellness services of the Events demo. The same 20 minutes of traffic repeat, and each rule fires once in them.
 
 # Zato
-from zato.server.demo_events.common import Company_Wellness, complete_minute, get_minute, log_firing, Name_Bookings, \
-    Name_Members_Waiting, Name_Place_Offer, Name_Portal_Calls, Name_Portal_Release
 from zato.server.service import Service
 
 # ################################################################################################################################
 # ################################################################################################################################
 
-if 0:
-    from zato.common.typing_ import any_, strdictlist
-
-    any_ = any_
-    strdictlist = strdictlist
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# The locations of the company, the second of which has a release of the portal in progress while the portal is slow
-_location_riverside = 'Riverside'
-_location_hillside  = 'Hillside'
-
-_locations = [_location_riverside, _location_hillside]
-
-# The members that call the portal in each minute, in each location
-_members_per_location = 12
-
-# How long a call takes, in seconds - usually, over a poor connection and while the portal is slow
-_duration_usual           = 0.4
-_duration_poor_connection = 5.0
-_duration_slow            = 3.0
-
-# The minute in which one member has a poor connection, and the minutes in which the portal is slow
-_poor_connection_minute = 4
-_slow_minutes           = [10, 11, 12]
-
-# The states of a release of the portal and the minutes in which they change
-_release_in_progress    = 'in progress'
-_release_done           = 'done'
-_release_started_minute = 9
-_release_done_minute    = 18
-
-# The classes, each with the minute in which a member accepts the offer of a free place - within the time
-# that the rule gives to the second class only
-_acceptance_minutes = {
-    'yoga-monday': 16,
-    'pilates-friday': 10,
-}
-
-_status_booked   = 'booked'
-_status_canceled = 'canceled'
-
-_offer_sent     = 'sent'
-_offer_accepted = 'accepted'
-
-# How many members wait for a place, the minutes between which they do, the minutes of the cancellations
-# and the minute of the offer
-_waiting_members        = 3
-_waiting_started_minute = 3
-_waiting_ended_minute   = 19
-_cancellation_minutes   = [5, 6, 7]
-_offer_minute           = 8
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def _get_portal_calls(location:'str', minute:'int') -> 'strdictlist':
-    """ Returns the calls to the portal that the members of a location make in a minute.
-    """
-    # Our response to produce
-    out:'strdictlist' = []
-
-    if minute in _slow_minutes:
-        duration = _duration_slow
-    else:
-        duration = _duration_usual
-
-    for idx in range(_members_per_location):
-        member = f'{location}-{idx + 1}'
-        out.append({'location': location, 'member': member, 'duration': duration})
-
-    if minute == _poor_connection_minute:
-        out[0]['duration'] = _duration_poor_connection
-
-    return out
-
-# ################################################################################################################################
-
-def _report_class(batch:'any_', class_id:'str', acceptance_minute:'int', minute:'int') -> 'None':
-    """ Reports the bookings, the waiting members and the offers of one class in a minute.
-    """
-    batch.push(Name_Bookings, class_id=class_id, status=_status_booked)
-
-    if minute in _cancellation_minutes:
-        batch.push(Name_Bookings, class_id=class_id, status=_status_canceled)
-
-    if minute == _waiting_started_minute:
-        batch.incr(Name_Members_Waiting, _waiting_members, class_id=class_id)
-
-    elif minute == _waiting_ended_minute:
-        batch.decr(Name_Members_Waiting, _waiting_members, class_id=class_id)
-
-    if minute == _offer_minute:
-        batch.set(Name_Place_Offer, _offer_sent, class_id=class_id)
-
-    elif minute == acceptance_minute:
-        batch.set(Name_Place_Offer, _offer_accepted, class_id=class_id)
+# The minute in which a member accepts the offer of a free place in each class
+Accepted_In = {'yoga-monday': 16, 'pilates-friday': 10}
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class ReportTraffic(Service):
-    """ Reports one minute of the traffic of the wellness company, invoked by a scheduler job.
+    """ Reports one minute of the traffic of a member portal and of the bookings of classes, invoked by a scheduler job.
     """
     name = 'demo.events.wellness.report-traffic'
 
     def handle(self) -> 'None':
 
-        minute = get_minute(self.events, Company_Wellness)
+        minutes = self.events.get('demo_minutes', company='wellness')
+
+        if minutes is None:
+            minutes = 0
+
+        minute = minutes % 20
 
         with self.events.batch() as batch:
 
-            # Only one location receives a release while the portal is slow ..
-            if minute == _release_started_minute:
-                batch.set(Name_Portal_Release, _release_in_progress, location=_location_hillside)
+            # Only one location receives a release of the portal while the portal is slow ..
+            if minute == 0:
+                batch.set('demo_portal_release', 'done', location='Riverside')
+                batch.set('demo_portal_release', 'done', location='Hillside')
 
-            elif minute == _release_done_minute:
-                batch.set(Name_Portal_Release, _release_done, location=_location_hillside)
+            if minute == 9:
+                batch.set('demo_portal_release', 'in progress', location='Hillside')
 
-            for location in _locations:
+            if minute == 18:
+                batch.set('demo_portal_release', 'done', location='Hillside')
 
-                # .. although each has a state of its releases from the beginning ..
-                if minute == 0:
-                    batch.set(Name_Portal_Release, _release_done, location=location)
+            # .. twelve members of each location call the portal, one of whom has a poor connection once ..
+            for location in ('Riverside', 'Hillside'):
+                for idx in range(12):
 
-                portal_calls = _get_portal_calls(location, minute)
-                batch.push(Name_Portal_Calls, portal_calls)
+                    member = f'{location}-{idx + 1}'
+                    duration = 3.0 if minute in (10, 11, 12) else 0.4
 
-            # .. the classes differ only in how soon the offer is accepted ..
-            for class_id, acceptance_minute in _acceptance_minutes.items():
-                _report_class(batch, class_id, acceptance_minute, minute)
+                    if minute == 4:
+                        if idx == 0:
+                            duration = 5.0
+
+                    batch.push('demo_portal_calls', location=location, member=member, duration=duration)
+
+            # .. the classes differ only in how soon the offer of a free place is accepted ..
+            for class_id, accepted_in in Accepted_In.items():
+
+                batch.push('demo_bookings', class_id=class_id, status='booked')
+
+                if minute in (5, 6, 7):
+                    batch.push('demo_bookings', class_id=class_id, status='canceled')
+
+                if minute == 3:
+                    batch.incr('demo_members_waiting', 3, class_id=class_id)
+
+                elif minute == 19:
+                    batch.decr('demo_members_waiting', 3, class_id=class_id)
+
+                if minute == 8:
+                    batch.set('demo_place_offer', 'sent', class_id=class_id)
+
+                elif minute == accepted_in:
+                    batch.set('demo_place_offer', 'accepted', class_id=class_id)
 
             # .. and the next invocation reports the next minute.
-            complete_minute(batch, Company_Wellness)
+            batch.incr('demo_minutes', company='wellness')
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class CheckPortal(Service):
-    """ Invoked when the portal is slow for many members of one location.
+    """ Invoked by a rule when the portal is slow for many members of one location.
     """
     name = 'demo.events.wellness.check-portal'
 
+    # The key of the rule is the location
+    input = '-key'
+
     def handle(self) -> 'None':
-        log_firing(self, 'Asked the administrators to check the portal')
+        location = self.request.input.key or 'Riverside'
+        self.logger.info('Asked the administrators to check the portal in `%s`', location)
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class OfferPlaces(Service):
-    """ Invoked when a class has free places that nobody takes while other members wait.
+    """ Invoked by a rule when a class has free places that nobody takes while other members wait.
     """
     name = 'demo.events.wellness.offer-places'
 
+    # The key of the rule is the class
+    input = '-key'
+
     def handle(self) -> 'None':
-        log_firing(self, 'Offered the free places to the other waiting members')
+        class_id = self.request.input.key or 'yoga-monday'
+        self.logger.info('Offered the free places in `%s` to the other waiting members', class_id)
 
 # ################################################################################################################################
 # ################################################################################################################################

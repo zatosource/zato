@@ -21,8 +21,15 @@ from zato.common.api import GENERIC, Groups
 from zato.common.odb.model import GenericConn, GenericObject, SecurityBase, SQLConnectionPool
 from zato.common.typing_ import cast_
 from zato.server.commands import CommandsFacade
-from zato.server.demo_mcp.common import Database_Directory, Gateway_Name, Group_Name, Security_Name, Service_Names, \
-    Services_File_Name, SQL_Connections
+from zato.server.demo_mcp.common import (
+    Database_Directory,
+    Gateway_Name,
+    Group_Name,
+    Security_Name,
+    Service_Names,
+    Services_File_Name,
+    SQL_Connections,
+)
 from zato.server.demo_mcp.warehouse import build_databases, get_database_paths
 
 # ################################################################################################################################

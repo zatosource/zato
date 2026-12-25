@@ -17,8 +17,16 @@ from logging import getLogger
 
 # Zato
 from zato.common.demo.file_transfer_server import Module_Name
-from zato.common.util.local_server import is_accepting_connections, is_expected_process, Local_Host, read_pid_file, \
-    start_logged_process, stop_pid, stop_popen, wait_until_accepting_connections
+from zato.common.util.local_server import (
+    is_accepting_connections,
+    is_expected_process,
+    Local_Host,
+    read_pid_file,
+    start_logged_process,
+    stop_pid,
+    stop_popen,
+    wait_until_accepting_connections,
+)
 from zato.common.util.open_ import open_w
 
 # ################################################################################################################################
@@ -26,6 +34,7 @@ from zato.common.util.open_ import open_w
 
 if 0:
     from subprocess import Popen
+
     from zato.common.typing_ import dictlist, intlist, stranydict
     from zato.server.demo_file_transfer.common import DemoPaths
 

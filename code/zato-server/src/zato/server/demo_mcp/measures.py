@@ -16,8 +16,13 @@ from typing import NamedTuple
 
 # Zato
 from zato.common.typing_ import dict_, list_
-from zato.server.demo_mcp.common import Service_Care_Flow, Service_Daily_Care_Flow, Service_Finance, Service_Quality, \
-    Service_Workforce
+from zato.server.demo_mcp.common import (
+    Service_Care_Flow,
+    Service_Daily_Care_Flow,
+    Service_Finance,
+    Service_Quality,
+    Service_Workforce,
+)
 
 # ################################################################################################################################
 # ################################################################################################################################

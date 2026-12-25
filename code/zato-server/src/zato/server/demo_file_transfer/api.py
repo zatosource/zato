@@ -17,11 +17,30 @@ from zato.common.demo.file_transfer_server import write_self_signed_certificate
 from zato.common.sftp_local import has_sshd
 from zato.common.util.local_server import reuse_or_pick_port
 from zato.server.demo_file_transfer import demo_server, ftp, sftp, smb
-from zato.server.demo_file_transfer.common import change_password, delete_connections, delete_jobs, deploy_services, \
-    get_paths, get_stored_connections, has_job, import_yaml, make_directory, make_root, remove_root, \
-    remove_services_file, seed_files
-from zato.server.demo_file_transfer.layout import All_Connections, Feeder_Name, FTP_Connections, get_connection_names, \
-    get_schedule_job_names, SFTP_Connections, SMB_Connections
+from zato.server.demo_file_transfer.common import (
+    change_password,
+    delete_connections,
+    delete_jobs,
+    deploy_services,
+    get_paths,
+    get_stored_connections,
+    has_job,
+    import_yaml,
+    make_directory,
+    make_root,
+    remove_root,
+    remove_services_file,
+    seed_files,
+)
+from zato.server.demo_file_transfer.layout import (
+    All_Connections,
+    Feeder_Name,
+    FTP_Connections,
+    get_connection_names,
+    get_schedule_job_names,
+    SFTP_Connections,
+    SMB_Connections,
+)
 
 # ################################################################################################################################
 # ################################################################################################################################

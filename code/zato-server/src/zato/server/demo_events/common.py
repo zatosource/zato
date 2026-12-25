@@ -6,16 +6,7 @@ Copyright (C) 2026, Zato Source s.r.o. https://zato.io
 Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
-# The names of the objects that the Events demo consists of and the cycle in which its services report traffic.
-# The importer, the remover and the deployed services all refer to the objects through these names.
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-if 0:
-    from zato.common.typing_ import any_
-
-    any_ = any_
+# The names of the objects that the Events demo consists of, which the importer and the remover refer to them through.
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -60,71 +51,19 @@ Service_Names = [
     Service_Offer_Places,
 ]
 
-# The events and the values of the logistics company
-Name_Deliveries      = 'demo_deliveries'
-Name_Delay_Announced = 'demo_delay_announced'
-Name_Shipment        = 'demo_shipment'
-Name_Warehouse_Link  = 'demo_warehouse_link'
-
-# The events and the values of the wellness company
-Name_Portal_Calls    = 'demo_portal_calls'
-Name_Portal_Release  = 'demo_portal_release'
-Name_Bookings        = 'demo_bookings'
-Name_Members_Waiting = 'demo_members_waiting'
-Name_Place_Offer     = 'demo_place_offer'
-
-# The number of minutes that a company has reported so far
-Name_Minutes = 'demo_minutes'
-
+# The events and the values that the services report
 Event_Names = [
-    Name_Deliveries,
-    Name_Delay_Announced,
-    Name_Shipment,
-    Name_Warehouse_Link,
-    Name_Portal_Calls,
-    Name_Portal_Release,
-    Name_Bookings,
-    Name_Members_Waiting,
-    Name_Place_Offer,
-    Name_Minutes,
+    'demo_deliveries',
+    'demo_delay_announced',
+    'demo_shipment',
+    'demo_warehouse_link',
+    'demo_portal_calls',
+    'demo_portal_release',
+    'demo_bookings',
+    'demo_members_waiting',
+    'demo_place_offer',
+    'demo_minutes',
 ]
-
-# The companies, as the keys of the numbers of their minutes
-Company_Logistics = 'logistics'
-Company_Wellness  = 'wellness'
-
-# The length of the cycle. Each invocation of a service that reports traffic reports one minute of it.
-Cycle_Minutes = 20
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def get_minute(events:'any_', company:'str') -> 'int':
-    """ Returns the minute of the cycle that a company reports now, from 0 to 19.
-    """
-    minutes = events.get(Name_Minutes, company=company)
-
-    # A company that has not reported anything is at the beginning of the cycle
-    if minutes is None:
-        minutes = 0
-
-    out = minutes % Cycle_Minutes
-    return out
-
-# ################################################################################################################################
-
-def complete_minute(batch:'any_', company:'str') -> 'None':
-    """ Counts a minute as reported, in the same call that reports its traffic.
-    """
-    batch.incr(Name_Minutes, company=company)
-
-# ################################################################################################################################
-
-def log_firing(service:'any_', text:'str') -> 'None':
-    """ Writes to the log what a service did about a firing that a rule invoked it with.
-    """
-    firing = service.request.payload
-    service.logger.info('%s -> rule `%s`, key `%s`, values %s', text, firing['rule'], firing['key'], firing['values'])
 
 # ################################################################################################################################
 # ################################################################################################################################

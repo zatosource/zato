@@ -21,8 +21,15 @@ from zato.common.api import Event_Rules
 from zato.common.odb.model import GenericObject, Job, Service
 from zato.common.typing_ import cast_
 from zato.server.commands import CommandsFacade
-from zato.server.demo_events.common import Event_Names, Job_Names, Logistics_Services_File_Name, Rule_Names, \
-    Rules_File_Name, Service_Names, Wellness_Services_File_Name
+from zato.server.demo_events.common import (
+    Event_Names,
+    Job_Names,
+    Logistics_Services_File_Name,
+    Rule_Names,
+    Rules_File_Name,
+    Service_Names,
+    Wellness_Services_File_Name,
+)
 
 # ################################################################################################################################
 # ################################################################################################################################

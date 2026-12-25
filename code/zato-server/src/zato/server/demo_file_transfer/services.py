@@ -13,8 +13,14 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from pprint import pformat
 
 # Zato
-from zato.server.demo_file_transfer.layout import Feeder_Name, Shape_Invoices, Shape_Orders, Shape_Reports, \
-    Shape_Shipments, Target_Services
+from zato.server.demo_file_transfer.layout import (
+    Feeder_Name,
+    Shape_Invoices,
+    Shape_Orders,
+    Shape_Reports,
+    Shape_Shipments,
+    Target_Services,
+)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -44,39 +50,23 @@ from zato.server.service import Service
 
 # ##############################################################################
 
-# Each demo connection the feeder uploads to, with the directory each of its schedules polls
-Targets = {targets}
-
-# One in this many feeds adds a malformed invoice to each invoices directory
-Malformed_Every = {malformed_every}
-
-# What each connection type is called in the log
-Protocols = {{
-    'outconn-sftp': 'SFTP',
-    'outconn-ftp': 'FTP',
-    'outconn-smb': 'SMB',
-}}
-
-# ##############################################################################
-
 class DemoInvoices(Service):
     """ Receives each invoice a demo schedule picks up and rejects the malformed ones.
     """
     name = '{invoices_service}'
+    input = '-file_name', '-conn_name', '-text'
 
     def handle(self):
 
-        item = self.request.input
-        protocol = Protocols[item.conn_type]
+        file_name = self.request.input.file_name or 'invoice-1.csv'
+        conn_name = self.request.input.conn_name or 'demo.sftp.acme'
+        text = self.request.input.text or Invoice_Header
 
-        # A well-formed invoice starts with the expected header ..
-        header, _, _ = item.text.partition('\\n')
+        # An invoice without the expected header fails, which makes the schedule retry the file and then quarantine it
+        if not text.startswith(Invoice_Header):
+            raise Exception('Invoice `%s` from `%s` has an unexpected header' % (file_name, conn_name))
 
-        # .. anything else fails, which makes the schedule retry the file and then quarantine it.
-        if header != Invoice_Header:
-            raise Exception('Invoice `%s` from `%s` has an unexpected header `%s`' % (item.file_name, item.conn_name, header))
-
-        self.logger.info('Invoice `%s` received over %s from `%s`', item.file_name, protocol, item.conn_name)
+        self.logger.info('Invoice `%s` received from `%s`', file_name, conn_name)
 
 # ##############################################################################
 
@@ -84,13 +74,12 @@ class DemoOrders(Service):
     """ Receives each order a demo schedule picks up once its marker file appears.
     """
     name = '{orders_service}'
+    input = '-file_name', '-conn_name'
 
     def handle(self):
-
-        item = self.request.input
-        protocol = Protocols[item.conn_type]
-
-        self.logger.info('Order `%s` received over %s from `%s`', item.file_name, protocol, item.conn_name)
+        file_name = self.request.input.file_name or 'order-1.json'
+        conn_name = self.request.input.conn_name or 'demo.sftp.acme'
+        self.logger.info('Order `%s` received from `%s`', file_name, conn_name)
 
 # ##############################################################################
 
@@ -98,13 +87,12 @@ class DemoShipments(Service):
     """ Receives each shipment a demo schedule claims and picks up.
     """
     name = '{shipments_service}'
+    input = '-file_name', '-conn_name'
 
     def handle(self):
-
-        item = self.request.input
-        protocol = Protocols[item.conn_type]
-
-        self.logger.info('Shipment `%s` received over %s from `%s`', item.file_name, protocol, item.conn_name)
+        file_name = self.request.input.file_name or 'shipment-1.xml'
+        conn_name = self.request.input.conn_name or 'demo.sftp.acme'
+        self.logger.info('Shipment `%s` received from `%s`', file_name, conn_name)
 
 # ##############################################################################
 
@@ -112,13 +100,20 @@ class DemoReports(Service):
     """ Receives each report a demo schedule picks up.
     """
     name = '{reports_service}'
+    input = '-file_name', '-conn_name'
 
     def handle(self):
+        file_name = self.request.input.file_name or 'report-1.txt'
+        conn_name = self.request.input.conn_name or 'demo.sftp.acme'
+        self.logger.info('Report `%s` received from `%s`', file_name, conn_name)
 
-        item = self.request.input
-        protocol = Protocols[item.conn_type]
+# ##############################################################################
 
-        self.logger.info('Report `%s` received over %s from `%s`', item.file_name, protocol, item.conn_name)
+# Each demo connection the feeder uploads to, with the directory each of its schedules polls
+Targets = {targets}
+
+# One in this many feeds adds a malformed invoice to each invoices directory
+Malformed_Every = {malformed_every}
 
 # ##############################################################################
 
