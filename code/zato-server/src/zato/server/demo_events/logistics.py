@@ -30,7 +30,7 @@ class ReportTraffic(Service):
 
     def handle(self) -> 'None':
 
-        minutes = self.events.get('demo_minutes', company='logistics')
+        minutes = self.events.get('logistics.minutes')
 
         if minutes is None:
             minutes = 0
@@ -41,26 +41,26 @@ class ReportTraffic(Service):
 
             # The connection to the warehouse does not work for two minutes ..
             if minute in (0, 5):
-                batch.set('demo_warehouse_link', 'up')
+                batch.set('logistics.warehouse.link', 'up')
 
             elif minute == 3:
-                batch.set('demo_warehouse_link', 'down')
+                batch.set('logistics.warehouse.link', 'down')
 
             # .. during which no shipment is sent ..
             if minute not in (3, 4):
-                batch.set('demo_shipment', 'sent', shipment=f'SH-{minute:02}')
+                batch.set('logistics.shipment', 'sent', shipment=f'SH-{minute:02}')
 
             if minute not in Not_Confirmed:
                 previous_minute = (minute - 1) % 20
-                batch.set('demo_shipment', 'confirmed', shipment=f'SH-{previous_minute:02}')
+                batch.set('logistics.shipment', 'confirmed', shipment=f'SH-{previous_minute:02}')
 
             if minute in Confirmed_Later:
-                batch.set('demo_shipment', 'confirmed', shipment=Confirmed_Later[minute])
+                batch.set('logistics.shipment', 'confirmed', shipment=Confirmed_Later[minute])
 
             # .. only one of the parcel companies announces its delays ..
             if minute == 0:
-                batch.set('demo_delay_announced', False, company='Northern Parcels')
-                batch.set('demo_delay_announced', True, company='Coastal Express')
+                batch.set('logistics.delay.announced', False, company='Northern Parcels')
+                batch.set('logistics.delay.announced', True, company='Coastal Express')
 
             # .. most deliveries take place early, and the last ones are late ..
             count = 30 if minute < 9 else 4
@@ -72,10 +72,10 @@ class ReportTraffic(Service):
                     is_late = minute >= 17 or (minute == 4 and idx == 0)
                     status = 'late' if is_late else 'on time'
 
-                    batch.push('demo_deliveries', company=company, region=region, status=status)
+                    batch.push('logistics.deliveries', company=company, region=region, status=status)
 
             # .. and the next invocation reports the next minute.
-            batch.incr('demo_minutes', company='logistics')
+            batch.incr('logistics.minutes')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -90,7 +90,7 @@ class ReportDelays(Service):
 
     def handle(self) -> 'None':
         company = self.request.input.key or 'Northern Parcels'
-        self.events.incr('demo_delay_inquiries', company=company)
+        self.events.incr('logistics.delay.inquiries', company=company)
         self.logger.info('Asked `%s` about its delays', company)
 
 # ################################################################################################################################
@@ -106,7 +106,7 @@ class FindShipment(Service):
 
     def handle(self) -> 'None':
         shipment = self.request.input.key or 'SH-06'
-        self.events.incr('demo_shipment_searches', shipment=shipment)
+        self.events.incr('logistics.shipment.searches', shipment=shipment)
         self.logger.info('Asked the warehouse to find shipment `%s`', shipment)
 
 # ################################################################################################################################

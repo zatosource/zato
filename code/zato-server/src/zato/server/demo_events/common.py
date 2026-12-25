@@ -53,20 +53,21 @@ Service_Names = [
 
 # The events and the values that the services report
 Event_Names = [
-    'demo_deliveries',
-    'demo_delay_announced',
-    'demo_shipment',
-    'demo_warehouse_link',
-    'demo_portal_calls',
-    'demo_portal_release',
-    'demo_bookings',
-    'demo_members_waiting',
-    'demo_place_offer',
-    'demo_minutes',
-    'demo_delay_inquiries',
-    'demo_shipment_searches',
-    'demo_portal_checks',
-    'demo_places_offered',
+    'logistics.deliveries',
+    'logistics.delay.announced',
+    'logistics.shipment',
+    'logistics.warehouse.link',
+    'wellness.portal.calls',
+    'wellness.portal.release',
+    'wellness.bookings',
+    'wellness.members.waiting',
+    'wellness.place.offer',
+    'logistics.minutes',
+    'wellness.minutes',
+    'logistics.delay.inquiries',
+    'logistics.shipment.searches',
+    'wellness.portal.checks',
+    'wellness.places.offered',
 ]
 
 # ################################################################################################################################

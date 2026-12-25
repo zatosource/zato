@@ -27,7 +27,7 @@ class ReportTraffic(Service):
 
     def handle(self) -> 'None':
 
-        minutes = self.events.get('demo_minutes', company='wellness')
+        minutes = self.events.get('wellness.minutes')
 
         if minutes is None:
             minutes = 0
@@ -38,14 +38,14 @@ class ReportTraffic(Service):
 
             # Only one location receives a release of the portal while the portal is slow ..
             if minute == 0:
-                batch.set('demo_portal_release', 'done', location='Riverside')
-                batch.set('demo_portal_release', 'done', location='Hillside')
+                batch.set('wellness.portal.release', 'done', location='Riverside')
+                batch.set('wellness.portal.release', 'done', location='Hillside')
 
             if minute == 9:
-                batch.set('demo_portal_release', 'in progress', location='Hillside')
+                batch.set('wellness.portal.release', 'in progress', location='Hillside')
 
             if minute == 18:
-                batch.set('demo_portal_release', 'done', location='Hillside')
+                batch.set('wellness.portal.release', 'done', location='Hillside')
 
             # .. twelve members of each location call the portal, one of whom has a poor connection once ..
             for location in ('Riverside', 'Hillside'):
@@ -58,30 +58,30 @@ class ReportTraffic(Service):
                         if idx == 0:
                             duration = 5.0
 
-                    batch.push('demo_portal_calls', location=location, member=member, duration=duration)
+                    batch.push('wellness.portal.calls', location=location, member=member, duration=duration)
 
             # .. the classes differ only in how soon the offer of a free place is accepted ..
-            for class_id, accepted_in in Accepted_In.items():
+            for course, accepted_in in Accepted_In.items():
 
-                batch.push('demo_bookings', class_id=class_id, status='booked')
+                batch.push('wellness.bookings', course=course, status='booked')
 
                 if minute in (5, 6, 7):
-                    batch.push('demo_bookings', class_id=class_id, status='canceled')
+                    batch.push('wellness.bookings', course=course, status='canceled')
 
                 if minute == 3:
-                    batch.incr('demo_members_waiting', 3, class_id=class_id)
+                    batch.incr('wellness.members.waiting', 3, course=course)
 
                 elif minute == 19:
-                    batch.decr('demo_members_waiting', 3, class_id=class_id)
+                    batch.decr('wellness.members.waiting', 3, course=course)
 
                 if minute == 8:
-                    batch.set('demo_place_offer', 'sent', class_id=class_id)
+                    batch.set('wellness.place.offer', 'sent', course=course)
 
                 elif minute == accepted_in:
-                    batch.set('demo_place_offer', 'accepted', class_id=class_id)
+                    batch.set('wellness.place.offer', 'accepted', course=course)
 
             # .. and the next invocation reports the next minute.
-            batch.incr('demo_minutes', company='wellness')
+            batch.incr('wellness.minutes')
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -96,7 +96,7 @@ class CheckPortal(Service):
 
     def handle(self) -> 'None':
         location = self.request.input.key or 'Riverside'
-        self.events.incr('demo_portal_checks', location=location)
+        self.events.incr('wellness.portal.checks', location=location)
         self.logger.info('Asked the administrators to check the portal in `%s`', location)
 
 # ################################################################################################################################
@@ -111,9 +111,9 @@ class OfferPlaces(Service):
     input = '-key'
 
     def handle(self) -> 'None':
-        class_id = self.request.input.key or 'yoga-monday'
-        self.events.incr('demo_places_offered', class_id=class_id)
-        self.logger.info('Offered the free places in `%s` to the other waiting members', class_id)
+        course = self.request.input.key or 'yoga-monday'
+        self.events.incr('wellness.places.offered', course=course)
+        self.logger.info('Offered the free places in `%s` to the other waiting members', course)
 
 # ################################################################################################################################
 # ################################################################################################################################
