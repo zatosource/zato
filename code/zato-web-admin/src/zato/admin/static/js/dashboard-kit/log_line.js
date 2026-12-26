@@ -77,7 +77,7 @@
     };
 
     /* The shell one line opens into - a grid of a single row, collapsed by taking that row down
-       to nothing, so opening and closing is one transition and nothing is ever measured.
+       to nothing. It opens at its full height with its content fading in, and it closes at once.
        config:
          tag:        what the shell is, 'tr' for a panel under a table row and 'div' otherwise
          colspan:    how many cells it spans, for a shell that is a table row

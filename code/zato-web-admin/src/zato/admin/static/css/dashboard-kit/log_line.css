@@ -4,8 +4,8 @@
 
 /* One record on one line inside a dark frame - a stripe in the colour of how it turned out,
    something to read it by on the left, a badge, the record itself and whatever can be done
-   with it on the right. The frame collapses to nothing by animating the one row of its grid,
-   so a panel opens and closes without anything being measured in script. */
+   with it on the right. The frame collapses to nothing through the one row of its grid. A panel
+   takes its full height at once and only its content fades in, so nothing on the page slides. */
 
 tbody tr[data-run]:not(.detail-panel-row) {
     cursor: pointer;
@@ -23,7 +23,6 @@ tbody tr[data-run]:not(.detail-panel-row) {
 .detail-panel-grid {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows 0.15s ease-out;
 }
 
 .detail-panel-row:not(.expanded) .detail-panel-grid {
@@ -32,6 +31,19 @@ tbody tr[data-run]:not(.detail-panel-row) {
 
 .detail-panel-inner {
     overflow: hidden;
+    transition: opacity 0.12s ease-out;
+}
+
+/* A closed panel disappears at once, so only the opening is a transition */
+.detail-panel-row:not(.expanded) .detail-panel-inner {
+    opacity: 0;
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detail-panel-inner {
+        transition: none;
+    }
 }
 
 .detail-panel-log {
