@@ -2,8 +2,8 @@ event: logistics.deliveries
     fields: company text, region text, status text
     keep_records: 2 days
 
-value: logistics.delay.announced
-    type: boolean
+value: logistics.delay.announcement
+    type: text
     keep_records: 2 days
 
 value: logistics.shipment
@@ -62,7 +62,7 @@ Deliveries late in several regions
     When the number of different region of logistics.deliveries with status late in the last 10 minutes is at least 3
     and the number of logistics.deliveries in the last 10 minutes is at least 30
     and the share of logistics.deliveries with status late in the last 10 minutes is over 4 times the daily average
-    and logistics.delay.announced is not true
+    and logistics.delay.announcement is not published
     then invoke demo.events.logistics.report-delays for each company
 
 Shipment lost

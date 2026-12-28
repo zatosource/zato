@@ -54,7 +54,7 @@ Service_Names = [
 # The events and the values that the services report
 Event_Names = [
     'logistics.deliveries',
-    'logistics.delay.announced',
+    'logistics.delay.announcement',
     'logistics.shipment',
     'logistics.warehouse.link',
     'wellness.portal.calls',

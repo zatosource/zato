@@ -14,11 +14,22 @@ from zato.server.service import Service
 # ################################################################################################################################
 # ################################################################################################################################
 
-# One shipment is sent each minute and confirmed in the next one, except for these, which are confirmed later
-Confirmed_Later = {5: 'SH-02', 12: 'SH-00', 18: 'SH-06'}
+# The connection to the warehouse does not work for two minutes, during which no shipment is sent
+Warehouse_Link = {0: 'up', 2: 'slow', 3: 'down', 4: 'reconnecting', 5: 'up', 18: 'busy', 19: 'maintenance'}
+Not_Sent = [3, 4]
 
-# The minutes in which the shipment of the previous minute is not confirmed
-Not_Confirmed = [1, 3, 4, 5, 7]
+# The states of a shipment, one in each minute, until the warehouse receives it and since the warehouse confirmed it
+Until_Sent      = ['picked', 'packed', 'sent']
+Since_Confirmed = ['confirmed', 'in transit', 'at depot', 'out for delivery', 'delivered']
+
+# One shipment is sent each minute and confirmed in the next one, except for these, which are confirmed later
+Confirmed_Later = {'SH-00': 12, 'SH-02': 5, 'SH-06': 18}
+
+# Only one of the parcel companies publishes the announcement of its delays
+Announcements = {
+    'Northern Parcels': {2: 'drafted', 6: 'reviewed', 11: 'rejected', 14: 'postponed'},
+    'Coastal Express':  {5: 'withdrawn', 8: 'drafted', 10: 'reviewed', 12: 'approved', 14: 'published'},
+}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -39,28 +50,34 @@ class ReportTraffic(Service):
 
         with self.events.batch() as batch:
 
-            # The connection to the warehouse does not work for two minutes ..
-            if minute in (0, 5):
-                batch.set('logistics.warehouse.link', 'up')
+            # The connection to the warehouse changes its state ..
+            if minute in Warehouse_Link:
+                batch.set('logistics.warehouse.link', Warehouse_Link[minute])
 
-            elif minute == 3:
-                batch.set('logistics.warehouse.link', 'down')
+            # .. each shipment moves on to its next state ..
+            for sent_in in range(20):
 
-            # .. during which no shipment is sent ..
-            if minute not in (3, 4):
-                batch.set('logistics.shipment', 'sent', shipment=f'SH-{minute:02}')
+                if sent_in in Not_Sent:
+                    continue
 
-            if minute not in Not_Confirmed:
-                previous_minute = (minute - 1) % 20
-                batch.set('logistics.shipment', 'confirmed', shipment=f'SH-{previous_minute:02}')
+                shipment = f'SH-{sent_in:02}'
+                confirmed_in = sent_in + 1
 
-            if minute in Confirmed_Later:
-                batch.set('logistics.shipment', 'confirmed', shipment=Confirmed_Later[minute])
+                if shipment in Confirmed_Later:
+                    confirmed_in = Confirmed_Later[shipment]
 
-            # .. only one of the parcel companies announces its delays ..
-            if minute == 0:
-                batch.set('logistics.delay.announced', False, company='Northern Parcels')
-                batch.set('logistics.delay.announced', True, company='Coastal Express')
+                for idx, state in enumerate(Until_Sent, sent_in - 2):
+                    if minute == idx % 20:
+                        batch.set('logistics.shipment', state, shipment=shipment)
+
+                for idx, state in enumerate(Since_Confirmed, confirmed_in):
+                    if minute == idx % 20:
+                        batch.set('logistics.shipment', state, shipment=shipment)
+
+            # .. the parcel companies work on the announcements of their delays ..
+            for company, states in Announcements.items():
+                if minute in states:
+                    batch.set('logistics.delay.announcement', states[minute], company=company)
 
             # .. most deliveries take place early, and the last ones are late ..
             count = 30 if minute < 9 else 4

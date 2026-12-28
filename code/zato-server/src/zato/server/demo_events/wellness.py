@@ -14,8 +14,26 @@ from zato.server.service import Service
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The minute in which a member accepts the offer of a free place in each class
-Accepted_In = {'yoga-monday': 16, 'pilates-friday': 10}
+# Only one location receives a release of the portal while the portal is slow
+Releases = {
+    'Riverside': {0: 'done', 2: 'planned', 4: 'approved', 6: 'built', 8: 'postponed', 18: 'in progress'},
+    'Hillside':  {0: 'done', 3: 'planned', 5: 'approved', 7: 'built', 9: 'in progress', 18: 'verified'},
+}
+
+# The classes differ in how soon a member accepts the offer of a free place
+Offers = {
+    'yoga-monday': {
+        5: 'drafted', 7: 'approved', 8: 'sent', 9: 'delivered', 11: 'opened', 14: 'reminded', 16: 'accepted',
+        17: 'confirmed', 19: 'closed',
+    },
+    'pilates-friday': {
+        5: 'drafted', 7: 'approved', 8: 'sent', 9: 'delivered', 10: 'accepted', 12: 'confirmed', 15: 'closed',
+    },
+}
+
+# How many members begin to wait for a place in each class, and how many stop waiting
+Joined = {3: 2, 5: 1, 9: 3}
+Left   = {12: 1, 16: 2, 19: 3}
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -36,19 +54,13 @@ class ReportTraffic(Service):
 
         with self.events.batch() as batch:
 
-            # Only one location receives a release of the portal while the portal is slow ..
-            if minute == 0:
-                batch.set('wellness.portal.release', 'done', location='Riverside')
-                batch.set('wellness.portal.release', 'done', location='Hillside')
+            # The release of the portal moves on to its next state in each location ..
+            for location, states in Releases.items():
 
-            if minute == 9:
-                batch.set('wellness.portal.release', 'in progress', location='Hillside')
+                if minute in states:
+                    batch.set('wellness.portal.release', states[minute], location=location)
 
-            if minute == 18:
-                batch.set('wellness.portal.release', 'done', location='Hillside')
-
-            # .. twelve members of each location call the portal, one of whom has a poor connection once ..
-            for location in ('Riverside', 'Hillside'):
+                # .. twelve members of each location call the portal, one of whom has a poor connection once ..
                 for idx in range(12):
 
                     member = f'{location}-{idx + 1}'
@@ -60,25 +72,23 @@ class ReportTraffic(Service):
 
                     batch.push('wellness.portal.calls', location=location, member=member, duration=duration)
 
-            # .. the classes differ only in how soon the offer of a free place is accepted ..
-            for course, accepted_in in Accepted_In.items():
+            # .. members book the classes, cancel them and wait for places in them ..
+            for course, states in Offers.items():
 
                 batch.push('wellness.bookings', course=course, status='booked')
 
                 if minute in (5, 6, 7):
                     batch.push('wellness.bookings', course=course, status='canceled')
 
-                if minute == 3:
-                    batch.incr('wellness.members.waiting', 3, course=course)
+                if minute in Joined:
+                    batch.incr('wellness.members.waiting', Joined[minute], course=course)
 
-                elif minute == 19:
-                    batch.decr('wellness.members.waiting', 3, course=course)
+                if minute in Left:
+                    batch.decr('wellness.members.waiting', Left[minute], course=course)
 
-                if minute == 8:
-                    batch.set('wellness.place.offer', 'sent', course=course)
-
-                elif minute == accepted_in:
-                    batch.set('wellness.place.offer', 'accepted', course=course)
+                # .. the offer of a free place moves on to its next state ..
+                if minute in states:
+                    batch.set('wellness.place.offer', states[minute], course=course)
 
             # .. and the next invocation reports the next minute.
             batch.incr('wellness.minutes')
