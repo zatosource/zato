@@ -1,8 +1,16 @@
-event: logistics.deliveries
-    fields: company text, region text, status text
+event: logistics.labels
+    fields: courier text, status text
     keep_records: 2 days
 
-value: logistics.delay.announcement
+event: logistics.deliveries
+    fields: courier text, region text, status text, hours number
+    keep_records: 2 days
+
+event: logistics.invoices.sent
+    fields: invoice text
+    keep_records: 2 days
+
+value: logistics.invoice
     type: text
     keep_records: 2 days
 
@@ -14,35 +22,7 @@ value: logistics.warehouse.link
     type: text
     keep_records: 2 days
 
-event: wellness.portal.calls
-    fields: location text, member text, duration number
-    keep_records: 2 days
-
-value: wellness.portal.release
-    type: text
-    keep_records: 2 days
-
-event: wellness.bookings
-    fields: course text, status text
-    keep_records: 2 days
-
-value: wellness.members.waiting
-    type: number
-    keep_records: 2 days
-
-value: wellness.place.offer
-    type: text
-    keep_records: 2 days
-
-value: logistics.minutes
-    type: number
-    keep_records: never
-
-value: wellness.minutes
-    type: number
-    keep_records: never
-
-value: logistics.delay.inquiries
+value: logistics.invoice.escalations
     type: number
     keep_records: 2 days
 
@@ -50,35 +30,28 @@ value: logistics.shipment.searches
     type: number
     keep_records: 2 days
 
-value: wellness.portal.checks
+value: logistics.label.reports
     type: number
     keep_records: 2 days
 
-value: wellness.places.offered
+value: logistics.delay.inquiries
     type: number
     keep_records: 2 days
 
-Deliveries late in several regions
-    When the number of different region of logistics.deliveries with status late in the last 10 minutes is at least 3
-    and the number of logistics.deliveries in the last 10 minutes is at least 30
-    and the share of logistics.deliveries with status late in the last 10 minutes is over 4 times the daily average
-    and logistics.delay.announcement is not published
-    then invoke demo.events.logistics.report-delays for each company
+Peppol invoice left unresolved
+    When the number of logistics.invoice that have been unresolved for 1 second is above 0
+    and the number of logistics.invoices.sent in the last hour is above 0
+    then invoke demo.events.logistics.escalate-invoice
 
 Shipment lost
-    When logistics.shipment set to sent is not followed by logistics.shipment set to confirmed within 10 minutes
-    and logistics.warehouse.link has been up for 10 minutes
+    When logistics.shipment set to sent is not followed by logistics.shipment set to confirmed within 1 second
     then invoke demo.events.logistics.find-shipment for each shipment
 
-Portal slow for many members
-    When the average duration of wellness.portal.calls in the last 5 minutes is over 1.5 times the daily average
-    and the number of different member of wellness.portal.calls in the last 5 minutes is at least 10
-    and the number of different member of wellness.portal.calls with duration above 2 in the last 5 minutes is at least 5
-    and wellness.portal.release is not "in progress"
-    then invoke demo.events.wellness.check-portal for each location
+Labels of a courier fail
+    When the share of logistics.labels with status failed in the last 30 seconds is above 20%
+    and the number of logistics.labels in the last 30 seconds is at least 5
+    then invoke demo.events.logistics.report-labels for each courier
 
-Free places that nobody takes
-    When the number of wellness.bookings with status canceled in the last 15 minutes is at least 3
-    and wellness.members.waiting is above 0
-    and wellness.place.offer set to sent is not followed by wellness.place.offer set to accepted within 5 minutes
-    then invoke demo.events.wellness.offer-places for each course
+Late deliveries of a courier
+    When the number of logistics.deliveries with status late in the last 30 seconds is at least 3
+    then invoke demo.events.logistics.report-delays for each courier

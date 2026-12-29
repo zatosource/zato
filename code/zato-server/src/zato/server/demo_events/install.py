@@ -24,11 +24,11 @@ from zato.server.commands import CommandsFacade
 from zato.server.demo_events.common import (
     Event_Names,
     Job_Names,
-    Logistics_Services_File_Name,
     Rule_Names,
     Rules_File_Name,
     Service_Names,
-    Wellness_Services_File_Name,
+    Service_Report_Traffic,
+    Services_File_Name,
 )
 
 # ################################################################################################################################
@@ -53,15 +53,10 @@ logger = getLogger(__name__)
 # ################################################################################################################################
 # ################################################################################################################################
 
-# The enmasse file with the scheduler jobs, and the source file of the rules
-_config_file_name = 'enmasse.yaml'
-_rules_file_name  = 'demo.zrules'
-
-# The source file of the services of each company and the file in the hot-deployment directory it is deployed as
-_services_files = {
-    'logistics.py': Logistics_Services_File_Name,
-    'wellness.py':  Wellness_Services_File_Name,
-}
+# The enmasse file with the scheduler job, and the source files of the services and of the rules
+_config_file_name   = 'enmasse.yaml'
+_services_file_name = 'logistics.py'
+_rules_file_name    = 'demo.zrules'
 
 # Services and rules are deployed by the listener of the pickup directories, and the import waits for them this long
 _wait_steps = 400
@@ -131,7 +126,7 @@ def get_existing_event_rule_names(server:'ParallelServer', names:'strlist') -> '
 # ################################################################################################################################
 
 def _deploy_services(server:'ParallelServer') -> 'None':
-    """ Deploys the services and waits for all of them. The files are always written, so a rerun replaces
+    """ Deploys the services and waits for all of them. The file is always written, so a rerun replaces
     an earlier version in place.
     """
     def _get_missing() -> 'strlist':
@@ -145,10 +140,9 @@ def _deploy_services(server:'ParallelServer') -> 'None':
 
     pickup_directory = server.hot_deploy_config.pickup_dir
 
-    for source_name, target_name in _services_files.items():
-        source_path = _get_source_path(source_name)
-        target_path = os.path.join(pickup_directory, target_name)
-        _ = copyfile(source_path, target_path)
+    source_path = _get_source_path(_services_file_name)
+    target_path = os.path.join(pickup_directory, Services_File_Name)
+    _ = copyfile(source_path, target_path)
 
     if missing := _wait_until_empty(_get_missing):
         raise EventsDemoError(f'The services of the Events demo were not deployed from {pickup_directory} -> {missing}')
@@ -198,12 +192,15 @@ def _deploy_rules(server:'ParallelServer') -> 'None':
 # ################################################################################################################################
 
 def import_demo_events(server:'ParallelServer') -> 'stranydict':
-    """ Sets up the Events demo - its services, then the scheduler jobs that invoke them, then its rules,
-    whose presence is therefore that of the whole demo.
+    """ Sets up the Events demo - its services, then the scheduler job that invokes them, then its rules,
+    whose presence is therefore that of the whole demo, and reports the traffic for the first time.
     """
     _deploy_services(server)
     _import_jobs(server)
     _deploy_rules(server)
+
+    # The rules are deployed by now, so they are evaluated from the first event on
+    _ = server.invoke(Service_Report_Traffic, {})
 
     out = {'is_ok': True}
     return out
@@ -237,14 +234,12 @@ def _remove_rules(server:'ParallelServer') -> 'strlist':
 # ################################################################################################################################
 
 def _remove_services(server:'ParallelServer') -> 'strlist':
-    """ Deletes the services along with the files they were deployed from.
+    """ Deletes the services along with the file they were deployed from.
     """
-    pickup_directory = server.hot_deploy_config.pickup_dir
+    file_path = os.path.join(server.hot_deploy_config.pickup_dir, Services_File_Name)
 
-    for file_name in _services_files.values():
-        file_path = os.path.join(pickup_directory, file_name)
-        if os.path.exists(file_path):
-            os.remove(file_path)
+    if os.path.exists(file_path):
+        os.remove(file_path)
 
     service_name_column = cast_('any_', Service.name)
 
