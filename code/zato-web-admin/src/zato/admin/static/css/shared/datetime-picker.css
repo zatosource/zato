@@ -206,26 +206,6 @@
 }
 
 /* ------------------------------------------------------------ */
-/* Datetime picker - a range of days                             */
-/* ------------------------------------------------------------ */
-
-/* The popup is in grayscale and only the chosen days have a tint */
-.zato-datetime-picker.zato-datetime-picker-range {
-    --zato-datetime-picker-in-range: rgba(255, 220, 100, 0.15);
-    --zato-datetime-picker-today: var(--zato-ui-text-muted);
-}
-
-.zato-datetime-picker-range .zato-popup-header {
-    background: var(--zato-popup-sand-line);
-}
-
-.zato-datetime-picker-range .zato-datetime-picker-day-in-range,
-.zato-datetime-picker-range .zato-datetime-picker-day-in-range:hover {
-    color: var(--zato-ui-text);
-    background: var(--zato-datetime-picker-in-range);
-}
-
-/* ------------------------------------------------------------ */
 /* Datetime picker - the time                                    */
 /* ------------------------------------------------------------ */
 
@@ -347,4 +327,26 @@
     color: var(--zato-ui-text);
     background: var(--zato-popup-sand);
     color-scheme: dark;
+}
+
+/* ------------------------------------------------------------ */
+/* Datetime picker - a range of days                             */
+/* ------------------------------------------------------------ */
+
+/* The popup is in grayscale and only the chosen days have a tint */
+.zato-datetime-picker.zato-datetime-picker-range {
+    --zato-datetime-picker-in-range: rgba(255, 220, 100, 0.15);
+    --zato-datetime-picker-today: var(--zato-ui-text-muted);
+    --zato-ui-accent: var(--zato-ui-border-strong);
+    --zato-ui-accent-soft: var(--zato-ui-text-muted);
+}
+
+.zato-datetime-picker-range .zato-popup-header {
+    background: var(--zato-popup-sand-line);
+}
+
+.zato-datetime-picker-range .zato-datetime-picker-day-in-range,
+.zato-datetime-picker-range .zato-datetime-picker-day-in-range:hover {
+    color: var(--zato-ui-text);
+    background: var(--zato-datetime-picker-in-range);
 }
