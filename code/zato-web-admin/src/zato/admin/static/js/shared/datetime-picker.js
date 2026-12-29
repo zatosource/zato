@@ -18,6 +18,7 @@ var picker = $.fn.zato.datetime_picker;
 picker.config = {
     popupClass: 'zato-popup zato-datetime-picker',
     themeClassPrefix: 'zato-datetime-picker-theme-',
+    rangeClass: 'zato-datetime-picker-range',
     defaultTheme: 'light',
     changeEvent: 'change',
     stateKey: 'zato-datetime-picker',
@@ -223,16 +224,62 @@ picker.renderDay = function(api, cell, today) {
     if(picker.sameDay(cell.date, today)) {
         className += ' zato-datetime-picker-day-today';
     }
-    if(picker.sameDay(cell.date, api.state.value)) {
+    if(api.options.isRange) {
+        if(picker.isInRange(cell.date, api.state.range)) {
+            className += ' zato-datetime-picker-day-in-range';
+        }
+    }
+    else if(picker.sameDay(cell.date, api.state.value)) {
         className += ' zato-datetime-picker-day-selected';
     }
 
     var day = picker.element('button', className, cell.date.getDate());
     day.type = 'button';
     day.onclick = function() {
+        if(api.options.isRange) {
+            api.pickRange(cell.date);
+            return;
+        }
         api.setDate(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate());
     };
     return day;
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+// A range without its last day has its first day only
+picker.isInRange = function(date, range) {
+    if(range === null) {
+        return false;
+    }
+    if(range.to === null) {
+        return picker.sameDay(date, range.from);
+    }
+    return date >= range.from && date <= range.to;
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+picker.dayText = function(date) {
+    var weekday = picker.config.dayNamesLong[(date.getDay() + 6) % 7];
+    return weekday + ', ' + date.getDate() + ' ' + picker.config.monthNames[date.getMonth()] + ' ' + date.getFullYear();
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+picker.titleText = function(api) {
+    var range = api.state.range;
+
+    if(api.options.isRange && range !== null) {
+        var isOneDay = range.to === null || picker.sameDay(range.from, range.to);
+        return isOneDay ? picker.dayText(range.from) : picker.dayText(range.from) + ' - ' + picker.dayText(range.to);
+    }
+
+    var out = picker.dayText(api.state.value);
+    if(api.options.hasTime) {
+        out += ', ' + picker.formatTime(api.state.value, api.options.timeFormat, api.options.ampm);
+    }
+    return out;
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -376,7 +423,11 @@ picker.render = function(popup, api) {
     if(api.options.hasTime) {
         body.appendChild(picker.renderTime(api));
     }
-    body.appendChild(picker.renderButtons(api));
+
+    // The second click on a day completes a range, which is why it has no buttons
+    if(!api.options.isRange) {
+        body.appendChild(picker.renderButtons(api));
+    }
 
     var draw = function() {
         pages.innerHTML = '';
@@ -386,13 +437,7 @@ picker.render = function(popup, api) {
             pages.appendChild(picker.renderMonth(api, shifted.getFullYear(), shifted.getMonth()));
         }
 
-        var value = api.state.value;
-        var weekday = picker.config.dayNamesLong[(value.getDay() + 6) % 7];
-        var titleText = weekday + ', ' + value.getDate() + ' ' + picker.config.monthNames[value.getMonth()] + ' ' + value.getFullYear();
-        if(api.options.hasTime) {
-            titleText += ', ' + picker.formatTime(value, api.options.timeFormat, api.options.ampm);
-        }
-        title.textContent = titleText;
+        title.textContent = picker.titleText(api);
     };
 
     draw();
@@ -406,6 +451,9 @@ picker.attach = function(input, options) {
     // The popup is on the page only while it is open, so a field that is drawn again leaves nothing behind
     var popup = picker.element('div', picker.config.popupClass + ' ' + picker.config.themeClassPrefix + options.theme);
     popup.hidden = true;
+    if(options.isRange) {
+        popup.classList.add(picker.config.rangeClass);
+    }
 
     var listeners = [];
 
@@ -417,6 +465,7 @@ picker.attach = function(input, options) {
         isWriting: false,
         state: {
             value: null,
+            range: null,
             viewYear: 0,
             viewMonth: 0
         },
@@ -457,6 +506,22 @@ picker.attach = function(input, options) {
         api.state.value = new Date(year, month, day, value.getHours(), value.getMinutes(), value.getSeconds());
         api.write();
         api.notify();
+    };
+
+    // The first click begins a new range and the second one completes it, in whichever order the two days are
+    api.pickRange = function(date) {
+        var range = api.state.range;
+
+        if(range === null || range.to !== null) {
+            api.state.range = {from: date, to: null};
+            api.notify();
+            return;
+        }
+
+        var isEarlier = date < range.from;
+        api.state.range = {from: isEarlier ? date : range.from, to: isEarlier ? range.from : date};
+        api.state.value = api.state.range.to;
+        api.commit();
     };
 
     api.setTime = function(hours, minutes, seconds) {
@@ -564,7 +629,8 @@ picker.attach = function(input, options) {
 
 // The entry point every page calls, with the options the timepicker addon took and the theme of the popup,
 // which is one of the themes in css/shared/datetime-picker.css. With hasTime set to false, the popup and the value
-// have a date only.
+// have a date only. With isRange set to true, two clicks choose the first and the last day of a range, which is in
+// the state of the picker once the field changes.
 $.fn.datetimepicker = function(options) {
     var hasTime = options.hasTime;
     if(hasTime === undefined) {
@@ -573,6 +639,10 @@ $.fn.datetimepicker = function(options) {
     var theme = options.theme;
     if(theme === undefined) {
         theme = picker.config.defaultTheme;
+    }
+    var isRange = options.isRange;
+    if(isRange === undefined) {
+        isRange = false;
     }
     return this.each(function() {
         if($(this).data(picker.config.stateKey)) {
@@ -583,6 +653,7 @@ $.fn.datetimepicker = function(options) {
             timeFormat: options.timeFormat,
             ampm: options.ampm,
             hasTime: hasTime,
+            isRange: isRange,
             theme: theme
         });
     });
