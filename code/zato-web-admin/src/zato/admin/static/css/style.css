@@ -2,10 +2,6 @@
 @import url("shared/chips.css");
 @import url("zato_action_button.css");
 
-@keyframes zato-spin {
-    to { transform: rotate(360deg); }
-}
-
 html,
 body,
 applet,

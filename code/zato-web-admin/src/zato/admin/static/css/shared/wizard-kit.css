@@ -909,7 +909,7 @@ a.wizard-cancel {
    spinner on the updates page. It is taken out of the flow and hung off the right
    edge of the footer's middle, so showing it moves none of the buttons. The kit
    inserts it hidden and shows it only while a save is running, the keyframes
-   being the global zato-spin of style.css. */
+   being the global zato-spin of shared/tokens.css. */
 .wizard-save-spinner {
     display: none;
     position: absolute;

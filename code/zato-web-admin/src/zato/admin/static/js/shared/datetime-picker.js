@@ -32,6 +32,8 @@ picker.config = {
     holdDelay: 400,
     holdInterval: 70,
     wheelCooldown: 120,
+    fadeTime: 100,
+    inRangeClass: 'zato-datetime-picker-day-in-range',
     svgNamespace: 'http://www.w3.org/2000/svg',
     iconPaths: {
         'chevron-left': 'm15 18-6-6 6-6',
@@ -224,17 +226,22 @@ picker.renderDay = function(api, cell, today) {
     if(picker.sameDay(cell.date, today)) {
         className += ' zato-datetime-picker-day-today';
     }
-    if(api.options.isRange) {
-        if(picker.isInRange(cell.date, api.state.range)) {
-            className += ' zato-datetime-picker-day-in-range';
-        }
-    }
-    else if(picker.sameDay(cell.date, api.state.value)) {
+    if(!api.options.isRange && picker.sameDay(cell.date, api.state.value)) {
         className += ' zato-datetime-picker-day-selected';
     }
 
     var day = picker.element('button', className, cell.date.getDate());
     day.type = 'button';
+
+    // The days of a range are painted in place, because they change with each day the pointer is over
+    if(api.options.isRange) {
+        api.days.push({date: cell.date, element: day});
+        day.onmouseenter = function() {
+            api.extendRange(cell.date);
+        };
+        day.onfocus = day.onmouseenter;
+    }
+
     day.onclick = function() {
         if(api.options.isRange) {
             api.pickRange(cell.date);
@@ -247,15 +254,32 @@ picker.renderDay = function(api, cell, today) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// A range without its last day has its first day only
-picker.isInRange = function(date, range) {
-    if(range === null) {
-        return false;
+// Two days as a range, in whichever order they are
+picker.orderedRange = function(first, second) {
+    var isEarlier = second < first;
+    return {from: isEarlier ? second : first, to: isEarlier ? first : second};
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+// The range to display, which extends to the day under the pointer until its other day is chosen
+picker.shownRange = function(state) {
+    if(state.range === null || state.range.to !== null) {
+        return state.range;
     }
-    if(range.to === null) {
-        return picker.sameDay(date, range.from);
-    }
-    return date >= range.from && date <= range.to;
+    var other = state.hovered === null ? state.range.from : state.hovered;
+    return picker.orderedRange(state.range.from, other);
+};
+
+// ////////////////////////////////////////////////////////////////////////
+
+picker.paintRange = function(api) {
+    var range = picker.shownRange(api.state);
+
+    api.days.forEach(function(day) {
+        var isInRange = range !== null && day.date >= range.from && day.date <= range.to;
+        day.element.classList.toggle(picker.config.inRangeClass, isInRange);
+    });
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -268,10 +292,10 @@ picker.dayText = function(date) {
 // ////////////////////////////////////////////////////////////////////////
 
 picker.titleText = function(api) {
-    var range = api.state.range;
+    var range = picker.shownRange(api.state);
 
     if(api.options.isRange && range !== null) {
-        var isOneDay = range.to === null || picker.sameDay(range.from, range.to);
+        var isOneDay = picker.sameDay(range.from, range.to);
         return isOneDay ? picker.dayText(range.from) : picker.dayText(range.from) + ' - ' + picker.dayText(range.to);
     }
 
@@ -429,19 +453,26 @@ picker.render = function(popup, api) {
         body.appendChild(picker.renderButtons(api));
     }
 
+    var paintRange = function() {
+        picker.paintRange(api);
+        title.textContent = picker.titleText(api);
+    };
+
     var draw = function() {
         pages.innerHTML = '';
+        api.days = [];
         var sideMonths = Math.floor(picker.config.monthsShown / 2);
         for(var offset = -sideMonths; offset <= sideMonths; offset++) {
             var shifted = new Date(api.state.viewYear, api.state.viewMonth + offset, 1);
             pages.appendChild(picker.renderMonth(api, shifted.getFullYear(), shifted.getMonth()));
         }
 
-        title.textContent = picker.titleText(api);
+        paintRange();
     };
 
     draw();
     api.onChange(draw);
+    api.paintRange = paintRange;
 };
 
 // ////////////////////////////////////////////////////////////////////////
@@ -463,9 +494,21 @@ picker.attach = function(input, options) {
         options: options,
         pinned: false,
         isWriting: false,
+        isOpen: false,
+
+        // The animation that the popup closes with, null without one
+        fade: null,
+
+        // The days of the months shown, with their elements, for a range only
+        days: [],
+
         state: {
             value: null,
             range: null,
+
+            // The day under the pointer, null without one
+            hovered: null,
+
             viewYear: 0,
             viewMonth: 0
         },
@@ -514,14 +557,23 @@ picker.attach = function(input, options) {
 
         if(range === null || range.to !== null) {
             api.state.range = {from: date, to: null};
-            api.notify();
+            api.state.hovered = date;
+            api.paintRange();
             return;
         }
 
-        var isEarlier = date < range.from;
-        api.state.range = {from: isEarlier ? date : range.from, to: isEarlier ? range.from : date};
+        api.state.range = picker.orderedRange(range.from, date);
         api.state.value = api.state.range.to;
+        api.paintRange();
         api.commit();
+    };
+
+    // A range that has both of its days does not follow the pointer
+    api.extendRange = function(date) {
+        api.state.hovered = date;
+        if(api.state.range !== null && api.state.range.to === null) {
+            api.paintRange();
+        }
     };
 
     api.setTime = function(hours, minutes, seconds) {
@@ -575,9 +627,18 @@ picker.attach = function(input, options) {
     };
 
     api.open = function() {
-        if(!popup.hidden) {
+        if(api.isOpen) {
             return;
         }
+
+        // The popup can be opened again before it fades out
+        if(api.fade !== null) {
+            api.fade.cancel();
+            api.fade = null;
+        }
+
+        api.isOpen = true;
+        api.state.hovered = null;
         readInput();
         listeners = [];
         api.pinned = false;
@@ -585,6 +646,7 @@ picker.attach = function(input, options) {
         picker.render(popup, api);
         document.body.appendChild(popup);
         popup.hidden = false;
+        popup.style.pointerEvents = '';
         picker.position(popup, input);
         document.addEventListener('mousedown', onOutside, true);
         document.addEventListener('keydown', onKey, true);
@@ -593,11 +655,20 @@ picker.attach = function(input, options) {
     };
 
     api.close = function() {
-        if(popup.hidden) {
+        if(!api.isOpen) {
             return;
         }
-        popup.hidden = true;
-        popup.remove();
+        api.isOpen = false;
+
+        // What fades out does not react to the pointer
+        popup.style.pointerEvents = 'none';
+        api.fade = popup.animate([{opacity: 1}, {opacity: 0}], {duration: picker.config.fadeTime, easing: 'ease-out'});
+        api.fade.onfinish = function() {
+            api.fade = null;
+            popup.hidden = true;
+            popup.remove();
+        };
+
         document.removeEventListener('mousedown', onOutside, true);
         document.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', reposition);
@@ -607,14 +678,14 @@ picker.attach = function(input, options) {
     input.addEventListener('focus', api.open);
     input.addEventListener('click', api.open);
     input.addEventListener('keydown', function(event) {
-        if(event.key === 'ArrowDown' && popup.hidden) {
+        if(event.key === 'ArrowDown' && !api.isOpen) {
             api.open();
         }
     });
 
     // A value typed straight into the field while the popup is open moves the popup to it
     input.addEventListener(picker.config.changeEvent, function() {
-        if(popup.hidden || api.isWriting) {
+        if(!api.isOpen || api.isWriting) {
             return;
         }
         readInput();

@@ -58,3 +58,8 @@
        and Cancel, a wizard's footer - reads at this one size */
     --zato-ui-button-font-size: 11px;
 }
+
+/* The turn of every spinner, on the pages with and without the rest of the web admin CSS */
+@keyframes zato-spin {
+    to { transform: rotate(360deg); }
+}

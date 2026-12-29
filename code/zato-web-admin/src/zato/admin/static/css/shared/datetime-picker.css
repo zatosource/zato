@@ -333,9 +333,10 @@
 /* Datetime picker - a range of days                             */
 /* ------------------------------------------------------------ */
 
-/* The popup is in grayscale and only the chosen days have a tint */
+/* The popup is in grayscale and only the chosen days have a color */
 .zato-datetime-picker.zato-datetime-picker-range {
-    --zato-datetime-picker-in-range: rgba(255, 220, 100, 0.15);
+    --zato-datetime-picker-in-range: #ffd84a;
+    --zato-datetime-picker-on-range: #232336;
     --zato-datetime-picker-today: var(--zato-ui-text-muted);
     --zato-ui-accent: var(--zato-ui-border-strong);
     --zato-ui-accent-soft: var(--zato-ui-text-muted);
@@ -347,6 +348,8 @@
 
 .zato-datetime-picker-range .zato-datetime-picker-day-in-range,
 .zato-datetime-picker-range .zato-datetime-picker-day-in-range:hover {
-    color: var(--zato-ui-text);
+    --zato-datetime-picker-today: var(--zato-datetime-picker-on-range);
+    font-weight: 600;
+    color: var(--zato-datetime-picker-on-range);
     background: var(--zato-datetime-picker-in-range);
 }

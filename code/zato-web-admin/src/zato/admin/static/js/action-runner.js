@@ -41,6 +41,11 @@
  *   own spinner has it on screen for at least that long rather than flashing it.
  *
  *   $.fn.zato.action_runner.close_all();
+ *
+ * An action that sends its request on its own shows the same spinner and label with:
+ *
+ *   var instance = $.fn.zato.action_runner.show_busy(<element>, 'Saving', 'bottom');
+ *   instance.destroy();
  */
 
 (function() {
@@ -307,7 +312,35 @@ function _render_error(instance, label, details_id) {
     instance.setContent(html);
 }
 
+// The tooltip with a spinner and a label, which is not shown until its caller says so
+function _new_busy(elem, label, placement) {
+
+    var html = '<div style="display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:13px;color:#fff;margin:-5px -9px;padding:5px 9px">' +
+        _spinner_svg + '<span style="margin-left:5px">' + _escape_html(label) + '</span></div>';
+
+    var out = tippy(elem, {
+        content: html,
+        allowHTML: true,
+        placement: placement,
+        trigger: 'manual',
+        arrow: true,
+        animation: 'fade',
+        duration: [50, 50],
+        hideOnClick: false,
+        interactive: true,
+        appendTo: document.body,
+        zIndex: 100001,
+    });
+    return out;
+}
+
 $.fn.zato.action_runner = {
+
+    show_busy: function(elem, label, placement) {
+        var out = _new_busy(elem, label, placement);
+        out.show();
+        return out;
+    },
 
     run: function(opts) {
 
@@ -379,22 +412,7 @@ $.fn.zato.action_runner = {
 
         $.fn.zato.action_runner.close_details();
 
-        var _spinner_html = '<div style="display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:13px;color:#fff;margin:-5px -9px;padding:5px 9px">' +
-            _spinner_svg + '<span style="margin-left:5px">' + _escape_html(spinner_label) + '</span></div>';
-
-        var instance = tippy(link_elem, {
-            content: _spinner_html,
-            allowHTML: true,
-            placement: placement,
-            trigger: 'manual',
-            arrow: true,
-            animation: 'fade',
-            duration: [50, 50],
-            hideOnClick: false,
-            interactive: true,
-            appendTo: document.body,
-            zIndex: 100001,
-        });
+        var instance = _new_busy(link_elem, spinner_label, placement);
 
         _active_instance = instance;
 

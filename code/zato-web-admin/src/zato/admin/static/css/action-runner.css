@@ -4,7 +4,7 @@
  *
  * Styles for the reusable action-runner tippy tooltip.
  *
- * The spinner keyframes (zato-spin) live in style.css globally, and the
+ * The spinner keyframes (zato-spin) are in shared/tokens.css, and the
  * "Show details" modal reuses the existing .invoker-modal-* classes from
  * invoker.css, so this file contains only action-runner-specific rules.
  */
