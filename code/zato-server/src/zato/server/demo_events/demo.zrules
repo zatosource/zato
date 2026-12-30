@@ -43,7 +43,7 @@ value: logistics.delay.inquiries
     keep_records: 2 days
 
 Unresolved Peppol invoices
-    When the number of logistics.invoice that have been unresolved for 1 second is above 0
+    When the number of logistics.invoice that have been unresolved for 3 seconds is above 0
     and the number of logistics.invoices.sent in the last hour is above 0
     then invoke demo.events.logistics.escalate-invoice
 
@@ -52,10 +52,10 @@ Unconfirmed shipments
     then invoke demo.events.logistics.find-shipment for each shipment
 
 Courier label failures
-    When the share of logistics.labels with status failed in the last 30 seconds is above 20%
-    and the number of logistics.labels in the last 30 seconds is at least 10
+    When the share of logistics.labels with status failed in the last 15 seconds is above 25%
+    and the number of logistics.labels in the last 15 seconds is at least 4
     then invoke demo.events.logistics.report-labels for each courier
 
 Courier delivery delays
-    When the number of logistics.deliveries with status late in the last minute is at least 12
+    When the number of logistics.deliveries with status late in the last 20 seconds is at least 3
     then invoke demo.events.logistics.report-delays for each courier

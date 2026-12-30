@@ -34,9 +34,8 @@ class ReportTraffic(Service):
         batch += 1
         self.events.set('logistics.production.batch', batch)
 
-        # .. its invoices and shipments are new, while the ones of earlier batches are archived ..
+        # .. its invoices and shipments are new, while the ones of earlier batches expire on their own ..
         warehouse = spawn(self.invoke, 'demo.events.logistics.report-warehouse')
-        archive = spawn(self.invoke, 'demo.events.logistics.archive-batches', {'batch': batch - traffic.Batches_Kept})
 
         invoices = []
         shipments = []
@@ -52,13 +51,12 @@ class ReportTraffic(Service):
             couriers.append(spawn(self.invoke, 'demo.events.logistics.report-courier', courier))
 
         # .. everything is reported at the same time ..
-        _ = joinall([warehouse, archive, *invoices, *shipments, *couriers], raise_error=True)
+        _ = joinall([warehouse, *invoices, *shipments, *couriers], raise_error=True)
 
         # .. and the response has the outcome of each invocation.
         self.response.payload = {
             'batch': batch,
             'warehouse': warehouse.value,
-            'archive': archive.value,
             'invoices': [task.value for task in invoices],
             'shipments': [task.value for task in shipments],
             'couriers': [task.value for task in couriers],
@@ -78,7 +76,7 @@ class ReportWarehouse(Service):
 
         for step in range(traffic.Steps):
             if step in states:
-                self.events.set('logistics.warehouse.link', states[step])
+                self.events.set('logistics.warehouse.link', states[step], expiry=traffic.Link_Expiry)
 
             sleep(traffic.Step_Seconds)
 
@@ -105,7 +103,7 @@ class ReportInvoice(Service):
 
         for step in range(traffic.Steps):
             if step in states:
-                self.events.set('logistics.invoice', states[step], invoice=invoice)
+                self.events.set('logistics.invoice', states[step], invoice=invoice, expiry=traffic.Order_Expiry)
 
                 if states[step] == 'sent':
                     self.events.push('logistics.invoices.sent', invoice=invoice)
@@ -138,7 +136,7 @@ class ReportShipment(Service):
 
         for step in range(traffic.Steps):
             if step in states:
-                self.events.set('logistics.shipment', states[step], shipment=shipment)
+                self.events.set('logistics.shipment', states[step], shipment=shipment, expiry=traffic.Order_Expiry)
 
             sleep(traffic.Step_Seconds)
 
@@ -190,48 +188,6 @@ class ReportCourier(Service):
             'courier': courier,
             'labels': labels,
             'deliveries': deliveries,
-        }
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class ArchiveBatches(Service):
-    """ Removes the invoices and the shipments of a past production batch and of the ones before it.
-    """
-    name = 'demo.events.logistics.archive-batches'
-    input = Int('-batch')
-
-    def handle(self) -> 'None':
-
-        batch = self.request.input.batch or 0
-
-        invoices = []
-        shipments = []
-
-        while batch > 0:
-            has_orders = False
-
-            for invoice in traffic.get_numbers('INV', batch, traffic.Numbers_Per_Batch):
-                if self.events.get('logistics.invoice', invoice=invoice):
-                    self.events.set('logistics.invoice', None, invoice=invoice)
-                    invoices.append(invoice)
-                    has_orders = True
-
-            for shipment in traffic.get_numbers('SH', batch, traffic.Numbers_Per_Batch):
-                if self.events.get('logistics.shipment', shipment=shipment):
-                    self.events.set('logistics.shipment', None, shipment=shipment)
-                    shipments.append(shipment)
-                    has_orders = True
-
-            # Each batch has orders, so one without any was archived along with all the earlier ones
-            if not has_orders:
-                break
-
-            batch -= 1
-
-        self.response.payload = {
-            'archived_invoices': invoices,
-            'archived_shipments': shipments,
         }
 
 # ################################################################################################################################

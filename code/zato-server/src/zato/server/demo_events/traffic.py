@@ -38,16 +38,18 @@ Step_Seconds = 0.3
 First_Number      = 100_000
 Numbers_Per_Batch = 10
 
-# How many batches remain before their invoices and shipments are archived, so all of them are on one page of the live stream
-Batches_Kept = 2
+# How long an invoice or a shipment exists after its last change, so all of them are on one page of the live stream,
+# and how long the state of the connection to the warehouse is valid unless it is reported again
+Order_Expiry = '12s'
+Link_Expiry  = '30s'
 
 # How many invoices and shipments one batch has during working hours, the lowest and the highest number
 Invoices_Per_Batch  = (2, 5)
 Shipments_Per_Batch = (3, 8)
 
 # The shares of invoices that customers question and of shipments that the warehouse confirms too late
-Unresolved_Share  = 0.08
-Unconfirmed_Share = 0.04
+Unresolved_Share  = 0.15
+Unconfirmed_Share = 0.15
 
 # What happens to an invoice after it is sent, each course of events with its share of the invoices
 Invoice_Courses = [
@@ -71,10 +73,10 @@ Regions  = ['North', 'East', 'South', 'West']
 Usual_Label_Failures  = 2
 Usual_Late_Deliveries = 2
 
-# An incident affects one courier for this long, and this is the share of such periods that have one
-Incident_Seconds = 300
-Incident_Share   = 0.4
-Incident_Percent = (40, 60)
+# Each period of this length has an incident of one courier, with either its labels or its deliveries
+Incident_Seconds = 30
+Incident_Percent = (50, 70)
+Incident_Fields  = ['label_failures', 'late_deliveries']
 
 # The states of the connection to the warehouse that interrupt its usual one, with their weights
 Link_Usual  = 'up'
@@ -169,13 +171,15 @@ def get_couriers(now:'float') -> 'dictlist':
     # Our response to produce
     out:'dictlist' = []
 
-    period = Random(int(now // Incident_Seconds))
+    number = int(now // Incident_Seconds)
+    period = Random(number)
     names = list(Couriers)
 
-    has_incident = period.random() < Incident_Share
     affected = period.choice(names)
-    affected_field = period.choice(['label_failures', 'late_deliveries'])
     percent = period.randint(*Incident_Percent)
+
+    # Incidents with labels and with deliveries alternate
+    affected_field = Incident_Fields[number % len(Incident_Fields)]
 
     for courier in names:
         item:'stranydict' = {
@@ -184,9 +188,8 @@ def get_couriers(now:'float') -> 'dictlist':
             'late_deliveries': Usual_Late_Deliveries,
         }
 
-        if has_incident:
-            if courier == affected:
-                item[affected_field] = percent
+        if courier == affected:
+            item[affected_field] = percent
 
         out.append(item)
 
@@ -209,13 +212,10 @@ def get_invoice_states(is_unresolved:'bool') -> 'intstrdict':
     sent = randint(1, 3)
     out = {0: 'issued', sent: 'sent'}
 
-    # The finance department has to look into this invoice, which takes longer than a moment ..
+    # The finance department has to look into this invoice, which stays unresolved until it expires ..
     if is_unresolved:
         questioned = sent + 1
-        resolved = questioned + randint(4, 5)
-
         out[questioned] = 'unresolved'
-        out[resolved] = 'resolved'
 
         return out
 
