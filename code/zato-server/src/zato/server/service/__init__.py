@@ -108,6 +108,7 @@ if 0:
         listnone, modelnone, stranydict, strdict, strdictnone, strstrdict, strnone, strlist
     from zato.common.pubsub.sql.backend import PublishResult
     from zato.common.util.time_ import TimeUtil
+    from zato.common.workflows.service_api import Events, Workflows
     from zato.distlock import Lock
     from zato.server.connection.http_soap.outgoing import RESTWrapper
     from zato.server.base.config_manager import ConfigManager
@@ -463,6 +464,10 @@ class Service:
 
     # Rule engine
     rules: 'RulesManager'
+
+    # Workflows and events of the engine
+    workflows: 'Workflows'
+    events: 'Events'
 
     component_enabled_odoo: 'bool'
     component_enabled_email: 'bool'
@@ -1191,7 +1196,7 @@ class Service:
     def invoke_async(
         self,
         name:'str',
-        payload:'str' = '',
+        payload:'any_' = '',
         channel:'str' = CHANNEL.INVOKE_ASYNC,
         data_format:'str' = DATA_FORMAT.DICT,
         transport:'str' = '',
