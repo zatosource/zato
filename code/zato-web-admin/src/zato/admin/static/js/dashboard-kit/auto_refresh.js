@@ -29,7 +29,8 @@
        config:
          pill:         selector for the toggle badge
          menu:         selector for the dropdown menu container
-         storage_key:  localStorage key for persistence
+         storage_key:  localStorage key for persistence (optional, the choice is not stored without it)
+         on_change:    callback(seconds) invoked after each choice (optional)
          url_param:    query-string key (optional, e.g. 'refresh')
          on_tick:      callback() invoked every interval
          default_seconds: fallback if nothing stored (default 0 = off)
@@ -102,7 +103,7 @@
         };
 
         var persist = function() {
-            ns.storage_set(config.storage_key, String(current_seconds));
+            if (config.storage_key) ns.storage_set(config.storage_key, String(current_seconds));
             if (url_param && ns.url_state) {
                 var updates = {};
                 updates[url_param] = current_seconds > 0 ? current_seconds : null;
@@ -117,6 +118,7 @@
             build_menu();
             update_pill();
             start_timer();
+            if (config.on_change) config.on_change(seconds);
         };
 
         var lock_width = function() {

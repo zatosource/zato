@@ -36,7 +36,6 @@ Service_Report_Warehouse = 'demo.events.logistics.report-warehouse'
 Service_Report_Invoice   = 'demo.events.logistics.report-invoice'
 Service_Report_Shipment  = 'demo.events.logistics.report-shipment'
 Service_Report_Courier   = 'demo.events.logistics.report-courier'
-Service_Archive_Batches  = 'demo.events.logistics.archive-batches'
 
 # The services that the rules invoke
 Service_Escalate_Invoice = 'demo.events.logistics.escalate-invoice'
@@ -50,7 +49,6 @@ Service_Names = [
     Service_Report_Invoice,
     Service_Report_Shipment,
     Service_Report_Courier,
-    Service_Archive_Batches,
     Service_Escalate_Invoice,
     Service_Find_Shipment,
     Service_Report_Labels,
