@@ -38,8 +38,8 @@ Step_Seconds = 0.3
 First_Number      = 100_000
 Numbers_Per_Batch = 10
 
-# How many batches remain before their invoices and shipments are archived, which is one hour of batches
-Batches_Kept = 720
+# How many batches remain before their invoices and shipments are archived, so all of them are on one page of the live stream
+Batches_Kept = 2
 
 # How many invoices and shipments one batch has during working hours, the lowest and the highest number
 Invoices_Per_Batch  = (2, 5)
@@ -48,6 +48,20 @@ Shipments_Per_Batch = (3, 8)
 # The shares of invoices that customers question and of shipments that the warehouse confirms too late
 Unresolved_Share  = 0.08
 Unconfirmed_Share = 0.04
+
+# What happens to an invoice after it is sent, each course of events with its share of the invoices
+Invoice_Courses = [
+    [],
+    ['delivered'],
+    ['delivered', 'accepted'],
+    ['delivered', 'accepted', 'paid'],
+    ['delivered', 'rejected'],
+    ['unresolved', 'resolved'],
+]
+Invoice_Course_Shares = [10, 20, 25, 25, 8, 12]
+
+# Where a shipment travels after it is confirmed
+Journey = ['in transit', 'at depot', 'delivered']
 
 # The couriers, each with its share of the parcels
 Couriers = {'DHX': 0.9, 'DPX': 0.7, 'GLX': 0.6, 'UPX': 0.5}
@@ -192,16 +206,26 @@ def get_current_couriers() -> 'dictlist':
 def get_invoice_states(is_unresolved:'bool') -> 'intstrdict':
     """ Returns the states of an invoice by the step in which each of them begins.
     """
-    sent = randint(1, 2)
-    questioned = sent + 1
+    sent = randint(1, 3)
+    out = {0: 'issued', sent: 'sent'}
 
-    # A questioned invoice is resolved within a moment unless it is one that the finance department has to look into
+    # The finance department has to look into this invoice, which takes longer than a moment ..
     if is_unresolved:
-        resolved = questioned + randint(5, 6)
-    else:
-        resolved = questioned + 1
+        questioned = sent + 1
+        resolved = questioned + randint(4, 5)
 
-    out = {0: 'issued', sent: 'sent', questioned: 'unresolved', resolved: 'resolved'}
+        out[questioned] = 'unresolved'
+        out[resolved] = 'resolved'
+
+        return out
+
+    # .. and any other one takes one of the usual courses, in which a questioned invoice is resolved at once.
+    course, = choices(Invoice_Courses, Invoice_Course_Shares)
+
+    for index, state in enumerate(course, 1):
+        step = sent + index
+        out[step] = state
+
     return out
 
 # ################################################################################################################################
@@ -221,12 +245,11 @@ def get_shipment_states(is_unconfirmed:'bool') -> 'intstrdict':
 
     # The parcels that are confirmed in time travel as far as their distance lets them
     if not is_unconfirmed:
-        journey = ['in transit', 'at depot', 'delivered']
-        length = randint(1, len(journey))
+        length = randint(0, len(Journey))
 
         for index in range(length):
             step = confirmed + 2 * (index + 1)
-            out[step] = journey[index]
+            out[step] = Journey[index]
 
     return out
 

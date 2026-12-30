@@ -34,10 +34,10 @@ class ReportTraffic(Service):
         batch += 1
         self.events.set('logistics.production.batch', batch)
 
-        # .. its invoices and shipments are new, while the ones from an hour ago are archived ..
+        # .. its invoices and shipments are new, while the ones of earlier batches are archived ..
         tasks = [
             spawn(self.invoke, 'demo.events.logistics.report-warehouse'),
-            spawn(self.invoke, 'demo.events.logistics.archive-batch', {'batch': batch - traffic.Batches_Kept}),
+            spawn(self.invoke, 'demo.events.logistics.archive-batches', {'batch': batch - traffic.Batches_Kept}),
         ]
 
         for invoice in traffic.new_invoices(batch):
@@ -147,23 +147,34 @@ class ReportCourier(Service):
 # ################################################################################################################################
 # ################################################################################################################################
 
-class ArchiveBatch(Service):
-    """ Removes the invoices and the shipments of a past production batch.
+class ArchiveBatches(Service):
+    """ Removes the invoices and the shipments of a past production batch and of the ones before it.
     """
-    name = 'demo.events.logistics.archive-batch'
+    name = 'demo.events.logistics.archive-batches'
     input = Int('-batch')
 
     def handle(self) -> 'None':
 
         batch = self.request.input.batch or 0
 
-        for invoice in traffic.get_numbers('INV', batch, traffic.Numbers_Per_Batch):
-            if self.events.get('logistics.invoice', invoice=invoice):
-                self.events.set('logistics.invoice', None, invoice=invoice)
+        while batch > 0:
+            has_orders = False
 
-        for shipment in traffic.get_numbers('SH', batch, traffic.Numbers_Per_Batch):
-            if self.events.get('logistics.shipment', shipment=shipment):
-                self.events.set('logistics.shipment', None, shipment=shipment)
+            for invoice in traffic.get_numbers('INV', batch, traffic.Numbers_Per_Batch):
+                if self.events.get('logistics.invoice', invoice=invoice):
+                    self.events.set('logistics.invoice', None, invoice=invoice)
+                    has_orders = True
+
+            for shipment in traffic.get_numbers('SH', batch, traffic.Numbers_Per_Batch):
+                if self.events.get('logistics.shipment', shipment=shipment):
+                    self.events.set('logistics.shipment', None, shipment=shipment)
+                    has_orders = True
+
+            # Each batch has orders, so one without any was archived along with all the earlier ones
+            if not has_orders:
+                break
+
+            batch -= 1
 
 # ################################################################################################################################
 # ################################################################################################################################
