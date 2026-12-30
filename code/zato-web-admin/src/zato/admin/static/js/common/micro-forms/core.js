@@ -77,7 +77,9 @@
 // says otherwise, a review to refresh - so any page with a few hidden inputs
 // can host one of these popovers. A page that is not a wizard hands over
 // onDone, what accepting the last page comes to, and turns on showCancel
-// when its popover is the whole of the save:
+// when its popover is the whole of the save. A page whose save can be refused
+// hands over onAccept instead of onDone - it receives the button that accepts
+// the last page and the popover stays open until the page closes it:
 //
 //      $.fn.zato.micro_forms.setup(host, {
 //          descriptors: {'routing': sharedDescriptor},
@@ -192,6 +194,9 @@ microForms.setup = function(host, config) {
     forms.onDone = config.onDone ? config.onDone : function() {
         host.review.refreshSummaries();
     };
+
+    // What accepting the last page comes to when the host closes the popover by itself, if it does
+    forms.onAccept = config.onAccept ? config.onAccept : null;
 
     // The currently open popover, if any
     forms._instance = null;
@@ -533,6 +538,11 @@ microForms.setup = function(host, config) {
                 if(hasMorePages) {
                     pageIndex++;
                     renderPage();
+                }
+
+                // .. a host that saves by itself closes the popover once its save is confirmed ..
+                else if(forms.onAccept !== null) {
+                    forms.onAccept(forwardButton);
                 }
 
                 // .. and the last button writes everything back and closes the popover.
