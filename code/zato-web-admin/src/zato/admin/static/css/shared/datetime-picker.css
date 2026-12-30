@@ -32,6 +32,7 @@
     position: absolute;
     z-index: var(--zato-datetime-picker-z-index);
     width: var(--zato-datetime-picker-width);
+    max-width: calc(100vw - 32px);
     box-sizing: border-box;
     font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: var(--zato-ui-text);
@@ -343,6 +344,7 @@
 }
 
 .zato-datetime-picker-range .zato-popup-header {
+    color: var(--zato-ui-text);
     background: var(--zato-popup-sand-line);
 }
 

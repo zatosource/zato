@@ -23,6 +23,7 @@ picker.config = {
     changeEvent: 'change',
     stateKey: 'zato-datetime-picker',
     popupOffset: 4,
+    popupEdge: 8,
     monthNames: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
         'October', 'November', 'December'],
     dayNames: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
@@ -128,20 +129,23 @@ picker.holdable = function(button, action) {
 
 // ////////////////////////////////////////////////////////////////////////
 
-// Under the field, or above it when there is no room below, never off the right edge
+// Under the field, or above it when there is no room below, and always between both sides of the window. What the popup is
+// positioned against can begin elsewhere than the page, which is why it is moved by the distance from where it is now.
 picker.position = function(popup, input) {
     var box = input.getBoundingClientRect();
-    var top = box.bottom + window.scrollY + picker.config.popupOffset;
-    var left = box.left + window.scrollX;
     var popupBox = popup.getBoundingClientRect();
-    if(box.bottom + popupBox.height + picker.config.popupOffset > window.innerHeight && box.top > popupBox.height) {
-        top = box.top + window.scrollY - popupBox.height - picker.config.popupOffset;
+    var page = document.documentElement;
+    var top = box.bottom + picker.config.popupOffset;
+    if(top + popupBox.height > page.clientHeight && box.top > popupBox.height) {
+        top = box.top - popupBox.height - picker.config.popupOffset;
     }
-    if(left + popupBox.width > window.scrollX + window.innerWidth) {
-        left = Math.max(window.scrollX, box.right + window.scrollX - popupBox.width);
-    }
-    popup.style.top = top + 'px';
-    popup.style.left = left + 'px';
+
+    // The width of the window without its scrollbar
+    var last = page.clientWidth - popupBox.width - picker.config.popupEdge;
+    var left = Math.max(picker.config.popupEdge, Math.min(box.left, last));
+
+    popup.style.top = popup.offsetTop + top - popupBox.top + 'px';
+    popup.style.left = popup.offsetLeft + left - popupBox.left + 'px';
 };
 
 // ////////////////////////////////////////////////////////////////////////
