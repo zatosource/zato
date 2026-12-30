@@ -18,6 +18,10 @@ value: logistics.shipment
     type: text
     keep_records: 2 days
 
+value: logistics.production.batch
+    type: number
+    keep_records: 2 days
+
 value: logistics.warehouse.link
     type: text
     keep_records: 2 days
@@ -38,20 +42,20 @@ value: logistics.delay.inquiries
     type: number
     keep_records: 2 days
 
-Peppol invoice left unresolved
+Unresolved Peppol invoices
     When the number of logistics.invoice that have been unresolved for 1 second is above 0
     and the number of logistics.invoices.sent in the last hour is above 0
     then invoke demo.events.logistics.escalate-invoice
 
-Shipment lost
+Unconfirmed shipments
     When logistics.shipment set to sent is not followed by logistics.shipment set to confirmed within 1 second
     then invoke demo.events.logistics.find-shipment for each shipment
 
-Labels of a courier fail
+Courier label failures
     When the share of logistics.labels with status failed in the last 30 seconds is above 20%
-    and the number of logistics.labels in the last 30 seconds is at least 5
+    and the number of logistics.labels in the last 30 seconds is at least 10
     then invoke demo.events.logistics.report-labels for each courier
 
-Late deliveries of a courier
-    When the number of logistics.deliveries with status late in the last 30 seconds is at least 3
+Courier delivery delays
+    When the number of logistics.deliveries with status late in the last minute is at least 12
     then invoke demo.events.logistics.report-delays for each courier

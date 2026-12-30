@@ -3,5 +3,6 @@ scheduler:
   - name: demo.events.logistics
     service: demo.events.logistics.report-traffic
     job_type: interval_based
-    minutes: 1
+    minutes: 0
+    seconds: 5
     is_active: true

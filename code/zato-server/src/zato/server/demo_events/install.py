@@ -27,7 +27,6 @@ from zato.server.demo_events.common import (
     Rule_Names,
     Rules_File_Name,
     Service_Names,
-    Service_Report_Traffic,
     Services_File_Name,
 )
 
@@ -193,14 +192,11 @@ def _deploy_rules(server:'ParallelServer') -> 'None':
 
 def import_demo_events(server:'ParallelServer') -> 'stranydict':
     """ Sets up the Events demo - its services, then the scheduler job that invokes them, then its rules,
-    whose presence is therefore that of the whole demo, and reports the traffic for the first time.
+    whose presence is therefore that of the whole demo. The job reports the traffic from then on.
     """
     _deploy_services(server)
     _import_jobs(server)
     _deploy_rules(server)
-
-    # The rules are deployed by now, so they are evaluated from the first event on
-    _ = server.invoke(Service_Report_Traffic, {})
 
     out = {'is_ok': True}
     return out

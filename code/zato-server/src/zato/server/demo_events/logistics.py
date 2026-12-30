@@ -13,50 +13,43 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from gevent import joinall, sleep, spawn
 
 # Zato
-from zato.server.service import Service
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# Each invocation makes this many steps with a delay after each one, which is 3 seconds in total
-Steps = 10
-Step_Seconds = 0.3
-
-# What changes in which step
-Warehouse_Link = {0: 'up', 1: 'slow', 2: 'busy', 3: 'up', 9: 'maintenance'}
-Resolved       = {0: 'issued', 1: 'sent', 2: 'unresolved', 4: 'resolved'}
-Unresolved     = {0: 'issued', 1: 'sent', 3: 'unresolved'}
-Confirmed      = {0: 'picked', 1: 'packed', 2: 'sent', 3: 'confirmed', 5: 'in transit', 7: 'at depot', 9: 'delivered'}
-Lost           = {0: 'picked', 1: 'packed', 3: 'sent', 9: 'confirmed'}
-
-Invoices  = {'INV-2041': Resolved, 'INV-2042': Unresolved, 'INV-2043': Resolved, 'INV-2044': Resolved, 'INV-2045': Resolved}
-Shipments = {'SH-0417': Confirmed, 'SH-0418': Confirmed, 'SH-0419': Lost, 'SH-0420': Confirmed, 'SH-0421': Confirmed}
-
-# The step from which the labels of a courier fail, if they do
-Couriers = {'DHX': None, 'DPX': None, 'GLX': 4, 'UPX': None}
-Regions  = ['North', 'East', 'South', 'West']
+from zato.server.demo_events import traffic
+from zato.server.service import Bool, Int, Service
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 class ReportTraffic(Service):
-    """ Reports everything that happens in the company, invoked by a scheduler job.
+    """ Reports everything that happens in the company with a new production batch, invoked by a scheduler job.
     """
     name = 'demo.events.logistics.report-traffic'
 
     def handle(self) -> 'None':
 
-        tasks = [spawn(self.invoke, 'demo.events.logistics.report-warehouse')]
+        # Each batch has the number after the previous one ..
+        batch = self.events.get('logistics.production.batch')
+        if batch is None:
+            batch = 0
 
-        for invoice in Invoices:
-            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-invoice', {'invoice': invoice}))
+        batch += 1
+        self.events.set('logistics.production.batch', batch)
 
-        for shipment in Shipments:
-            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-shipment', {'shipment': shipment}))
+        # .. its invoices and shipments are new, while the ones from an hour ago are archived ..
+        tasks = [
+            spawn(self.invoke, 'demo.events.logistics.report-warehouse'),
+            spawn(self.invoke, 'demo.events.logistics.archive-batch', {'batch': batch - traffic.Batches_Kept}),
+        ]
 
-        for courier in Couriers:
-            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-courier', {'courier': courier}))
+        for invoice in traffic.new_invoices(batch):
+            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-invoice', invoice))
 
+        for shipment in traffic.new_shipments(batch):
+            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-shipment', shipment))
+
+        for courier in traffic.get_current_couriers():
+            tasks.append(spawn(self.invoke, 'demo.events.logistics.report-courier', courier))
+
+        # .. and everything is reported at the same time.
         _ = joinall(tasks, raise_error=True)
 
 # ################################################################################################################################
@@ -69,11 +62,13 @@ class ReportWarehouse(Service):
 
     def handle(self) -> 'None':
 
-        for step in range(Steps):
-            if step in Warehouse_Link:
-                self.events.set('logistics.warehouse.link', Warehouse_Link[step])
+        states = traffic.get_link_states()
 
-            sleep(Step_Seconds)
+        for step in range(traffic.Steps):
+            if step in states:
+                self.events.set('logistics.warehouse.link', states[step])
+
+            sleep(traffic.Step_Seconds)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -82,21 +77,22 @@ class ReportInvoice(Service):
     """ Reports the states of one Peppol invoice.
     """
     name = 'demo.events.logistics.report-invoice'
-    input = '-invoice'
+    input = '-invoice', Bool('-is_unresolved')
 
     def handle(self) -> 'None':
 
-        invoice = self.request.input.invoice or 'INV-2042'
-        states = Invoices[invoice]
+        invoice = self.request.input.invoice or 'INV-100001'
+        is_unresolved = self.request.input.is_unresolved or False
+        states = traffic.get_invoice_states(is_unresolved)
 
-        for step in range(Steps):
+        for step in range(traffic.Steps):
             if step in states:
                 self.events.set('logistics.invoice', states[step], invoice=invoice)
 
                 if states[step] == 'sent':
                     self.events.push('logistics.invoices.sent', invoice=invoice)
 
-            sleep(Step_Seconds)
+            sleep(traffic.Step_Seconds)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -105,18 +101,19 @@ class ReportShipment(Service):
     """ Reports the states of one shipment.
     """
     name = 'demo.events.logistics.report-shipment'
-    input = '-shipment'
+    input = '-shipment', Bool('-is_unconfirmed')
 
     def handle(self) -> 'None':
 
-        shipment = self.request.input.shipment or 'SH-0419'
-        states = Shipments[shipment]
+        shipment = self.request.input.shipment or 'SH-100001'
+        is_unconfirmed = self.request.input.is_unconfirmed or False
+        states = traffic.get_shipment_states(is_unconfirmed)
 
-        for step in range(Steps):
+        for step in range(traffic.Steps):
             if step in states:
                 self.events.set('logistics.shipment', states[step], shipment=shipment)
 
-            sleep(Step_Seconds)
+            sleep(traffic.Step_Seconds)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -125,24 +122,48 @@ class ReportCourier(Service):
     """ Reports the labels and the deliveries of one courier.
     """
     name = 'demo.events.logistics.report-courier'
-    input = '-courier'
+    input = '-courier', Int('-label_failures'), Int('-late_deliveries')
 
     def handle(self) -> 'None':
 
         courier = self.request.input.courier or 'GLX'
-        fails_from = Couriers[courier]
+        label_failures = self.request.input.label_failures or traffic.Usual_Label_Failures
+        late_deliveries = self.request.input.late_deliveries or traffic.Usual_Late_Deliveries
 
-        for step in range(Steps):
-            region = Regions[step % 4]
-            is_failing = fails_from is not None and step >= fails_from
+        for _ in range(traffic.Steps):
+            if traffic.has_parcel(courier):
+                is_late = traffic.is_affected(late_deliveries)
+                region = traffic.new_region()
+                hours = traffic.new_delivery_hours(is_late)
 
-            label = 'failed' if is_failing else 'printed'
-            delivery = 'late' if is_failing else 'on time'
+                label = 'failed' if traffic.is_affected(label_failures) else 'printed'
+                delivery = 'late' if is_late else 'on time'
 
-            self.events.push('logistics.labels', courier=courier, status=label)
-            self.events.push('logistics.deliveries', courier=courier, region=region, status=delivery, hours=20 + step)
+                self.events.push('logistics.labels', courier=courier, status=label)
+                self.events.push('logistics.deliveries', courier=courier, region=region, status=delivery, hours=hours)
 
-            sleep(Step_Seconds)
+            sleep(traffic.Step_Seconds)
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class ArchiveBatch(Service):
+    """ Removes the invoices and the shipments of a past production batch.
+    """
+    name = 'demo.events.logistics.archive-batch'
+    input = Int('-batch')
+
+    def handle(self) -> 'None':
+
+        batch = self.request.input.batch or 0
+
+        for invoice in traffic.get_numbers('INV', batch, traffic.Numbers_Per_Batch):
+            if self.events.get('logistics.invoice', invoice=invoice):
+                self.events.set('logistics.invoice', None, invoice=invoice)
+
+        for shipment in traffic.get_numbers('SH', batch, traffic.Numbers_Per_Batch):
+            if self.events.get('logistics.shipment', shipment=shipment):
+                self.events.set('logistics.shipment', None, shipment=shipment)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -168,8 +189,8 @@ class FindShipment(Service):
     input = '-key'
 
     def handle(self) -> 'None':
-        shipment = self.request.input.key or 'SH-0419'
-        self.events.incr('logistics.shipment.searches', shipment=shipment)
+        shipment = self.request.input.key or 'SH-100001'
+        self.events.incr('logistics.shipment.searches')
         self.logger.info('Asked the warehouse to find shipment `%s`', shipment)
 
 # ################################################################################################################################

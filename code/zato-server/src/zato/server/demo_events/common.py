@@ -23,10 +23,10 @@ Job_Logistics = 'demo.events.logistics'
 Job_Names = [Job_Logistics]
 
 # The rules, as the file of rules names them
-Rule_Invoice_Unresolved = 'Peppol invoice left unresolved'
-Rule_Shipment_Lost      = 'Shipment lost'
-Rule_Labels_Fail        = 'Labels of a courier fail'
-Rule_Late_Deliveries    = 'Late deliveries of a courier'
+Rule_Invoice_Unresolved = 'Unresolved Peppol invoices'
+Rule_Shipment_Lost      = 'Unconfirmed shipments'
+Rule_Labels_Fail        = 'Courier label failures'
+Rule_Late_Deliveries    = 'Courier delivery delays'
 
 Rule_Names = [Rule_Invoice_Unresolved, Rule_Shipment_Lost, Rule_Labels_Fail, Rule_Late_Deliveries]
 
@@ -36,6 +36,7 @@ Service_Report_Warehouse = 'demo.events.logistics.report-warehouse'
 Service_Report_Invoice   = 'demo.events.logistics.report-invoice'
 Service_Report_Shipment  = 'demo.events.logistics.report-shipment'
 Service_Report_Courier   = 'demo.events.logistics.report-courier'
+Service_Archive_Batch    = 'demo.events.logistics.archive-batch'
 
 # The services that the rules invoke
 Service_Escalate_Invoice = 'demo.events.logistics.escalate-invoice'
@@ -49,6 +50,7 @@ Service_Names = [
     Service_Report_Invoice,
     Service_Report_Shipment,
     Service_Report_Courier,
+    Service_Archive_Batch,
     Service_Escalate_Invoice,
     Service_Find_Shipment,
     Service_Report_Labels,
@@ -62,6 +64,7 @@ Event_Names = [
     'logistics.invoices.sent',
     'logistics.invoice',
     'logistics.shipment',
+    'logistics.production.batch',
     'logistics.warehouse.link',
     'logistics.invoice.escalations',
     'logistics.shipment.searches',
