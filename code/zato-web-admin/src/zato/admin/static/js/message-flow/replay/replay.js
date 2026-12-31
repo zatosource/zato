@@ -46,7 +46,6 @@ replay.config = {
     actualTimeLabel: 'Actual time',
     speedLabel: 'Speed',
     speedUnit: 'x',
-    shortcutsLabel: 'Keyboard shortcuts',
     moveLabel: 'Move',
     minimizeLabel: 'Minimize',
 
@@ -56,35 +55,39 @@ replay.config = {
     speedStep: 25,
     speedPlain: 100,
 
-    // What the keys do, read under the keyboard control - one group for a node
-    // picked by hand, whose keys walk the drawing, one for the pass, whose keys
-    // drive the clock
+    // What the list of keyboard shortcuts has about the page - the keys that walk the
+    // drawing with a node picked, the ones that pick a node, and the ones that drive the clock
     shortcutGroups: [
         {
             title: 'With a node picked',
             shortcuts: [
-                {keys: 'Left / Right', label: 'Previous / next node'},
-                {keys: 'Up / Down', label: 'Previous / next row, on past the node\'s ends'},
-                {keys: 'Home / End', label: 'First / last node'},
-                {keys: 'Esc', label: 'Let the node go'}
+                {keys: ['Left'], label: 'Previous node'},
+                {keys: ['Right'], label: 'Next node'},
+                {keys: ['Up'], label: 'Previous row, on past the node\'s start'},
+                {keys: ['Down'], label: 'Next row, on past the node\'s end'},
+                {keys: ['Home'], label: 'First node'},
+                {keys: ['End'], label: 'Last node'},
+                {keys: ['Esc'], label: 'Let the node go'}
             ]
         },
         {
             title: 'With nothing picked',
             shortcuts: [
-                {keys: 'Right / Down / Home', label: 'Pick the first node'},
-                {keys: 'Left / Up / End', label: 'Pick the last node\'s last row'},
-                {keys: 'Up / Down', label: 'During a pass - take over the event it stands on'}
+                {keys: ['Right', 'Down', 'Home'], label: 'Pick the first node'},
+                {keys: ['Left', 'Up', 'End'], label: 'Pick the last node\'s last row'},
+                {keys: ['Up', 'Down'], label: 'During a pass - take over the event it stands on'}
             ]
         },
         {
             title: 'During a pass',
             shortcuts: [
-                {keys: 'Space', label: 'Play and pause'},
-                {keys: 'Left / Right', label: 'Previous / next event'},
-                {keys: 'Home / End', label: 'Start / end'},
-                {keys: 'T', label: 'Actual time on / off'},
-                {keys: 'Esc', label: 'End the pass'}
+                {keys: ['Space'], label: 'Play and pause'},
+                {keys: ['Left'], label: 'Previous event'},
+                {keys: ['Right'], label: 'Next event'},
+                {keys: ['Home'], label: 'Start'},
+                {keys: ['End'], label: 'End'},
+                {keys: ['T'], label: 'Actual time on / off'},
+                {keys: ['Esc'], label: 'End the pass'}
             ]
         }
     ],
@@ -299,6 +302,7 @@ replay.init = function() {
     replay.initCamera();
 
     document.addEventListener('keydown', replay.onKeyDown);
+    $.fn.zato.shortcuts.add(replay.config.shortcutGroups);
 };
 
 // /////////////////////////////////////////////////////////////////////////////

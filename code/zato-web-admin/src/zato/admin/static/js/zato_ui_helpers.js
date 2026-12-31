@@ -14,6 +14,10 @@
         // Which side of the element a flash appears on when the caller names none
         flashPlacement: 'top',
 
+        // The compact look of a flash, and its distance from the element, in pixels
+        flashTheme: 'flash',
+        flashOffset: [0, 6],
+
         // Above jQuery UI dialogs, so that a flash for a button in a dialog is not covered by it
         flashZIndex: 100001
     };
@@ -51,9 +55,19 @@
             placement = _config.flashPlacement;
         }
 
+        // An element whose text wraps has one box per line, and the text ends in the last one
+        var boxes = element.getClientRects();
+        var box = boxes.length === 0 ? element.getBoundingClientRect() : boxes[boxes.length - 1];
+
         var tip = tippy(element, {
             content: message,
             trigger: 'manual',
+            theme: _config.flashTheme,
+            arrow: false,
+            offset: _config.flashOffset,
+            getReferenceClientRect: function() {
+                return box;
+            },
             placement: placement,
             zIndex: _config.flashZIndex,
             duration: [100, 100],

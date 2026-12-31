@@ -1870,8 +1870,8 @@ $.fn.zato.scheduler.dashboard.outcome_palette = $.fn.zato.dashboard_kit.palette.
                 content: 'Copied to clipboard',
                 placement: 'top',
                 trigger: 'manual',
-                theme: 'dark',
-                arrow: true
+                theme: 'flash',
+                arrow: false
             });
             btn._tippy.show();
             setTimeout(function() {

@@ -1,0 +1,131 @@
+/* ------------------------------------------------------------ */
+/* Keyboard shortcuts - tokens                                   */
+/* ------------------------------------------------------------ */
+
+:root {
+    --shortcuts-text: #eef3f8;
+    --shortcuts-text-secondary: #a9b8c6;
+    --shortcuts-background: #0a2136;
+    --shortcuts-edge: rgba(255, 255, 255, 0.14);
+    --shortcuts-hover: rgba(255, 255, 255, 0.09);
+    --shortcuts-key-background: rgba(255, 255, 255, 0.08);
+    --shortcuts-key-edge: rgba(255, 255, 255, 0.22);
+    --shortcuts-key-width: 46px;
+    --shortcuts-hover-delay: 60ms;
+}
+
+/* ------------------------------------------------------------ */
+/* Keyboard shortcuts - button in the header                     */
+/* ------------------------------------------------------------ */
+
+#logout .shortcuts-button,
+#logout .shortcuts-button:hover,
+#logout .shortcuts-button:focus,
+#logout .shortcuts-button:active {
+    display: inline-block;
+    margin: 0 6px 0 4px;
+    padding: 0;
+    border: 0;
+    vertical-align: middle;
+    color: var(--shortcuts-text);
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+#logout .shortcuts-button:focus-visible {
+    outline: 1px solid var(--shortcuts-text);
+    outline-offset: 2px;
+}
+
+.shortcuts-button svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    opacity: 0.75;
+    transition: opacity 120ms ease;
+}
+
+.shortcuts-button:hover svg {
+    opacity: 1;
+    transition-delay: var(--shortcuts-hover-delay);
+}
+
+/* ------------------------------------------------------------ */
+/* Keyboard shortcuts - list                                     */
+/* ------------------------------------------------------------ */
+
+.tippy-box[data-theme~='shortcuts'] {
+    border: 1px solid var(--shortcuts-edge);
+    color: var(--shortcuts-text);
+    background: var(--shortcuts-background);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+.tippy-box[data-theme~='shortcuts'] > .tippy-content {
+    padding: 6px;
+}
+
+.shortcuts-list {
+    display: grid;
+    grid-template-columns: auto auto;
+    font-size: 11px;
+    line-height: 16px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.shortcuts-title {
+    grid-column: 1 / -1;
+    padding: 8px 8px 3px;
+    font-weight: 700;
+}
+
+/* The rows share the columns of the list, so the labels begin at the same place */
+.shortcuts-list .shortcuts-row,
+.shortcuts-list .shortcuts-row:hover,
+.shortcuts-list .shortcuts-row:focus,
+.shortcuts-list .shortcuts-row:active {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: 14px;
+    align-items: center;
+    margin: 0;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 3px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.shortcuts-list .shortcuts-row:hover,
+.shortcuts-list .shortcuts-row:focus-visible {
+    outline: none;
+    background: var(--shortcuts-hover);
+}
+
+.shortcuts-keys {
+    display: flex;
+    gap: 4px;
+}
+
+.shortcuts-key {
+    box-sizing: border-box;
+    width: var(--shortcuts-key-width);
+    border: 1px solid var(--shortcuts-key-edge);
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    background: var(--shortcuts-key-background);
+}
+
+.shortcuts-label {
+    color: var(--shortcuts-text-secondary);
+}

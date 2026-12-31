@@ -57,7 +57,7 @@ $.fn.zato.copy.confirm = function(elem, placement, offset, message) {
 
     // How far it stands from the element is the caller's to say, and common.js shows it
     // at tippy's own distance, so that is set on the tooltip it has just made
-    elem._tippy.setProps({offset: offset});
+    elem._tippy.setProps({offset: offset, theme: 'flash', arrow: false});
 
     setTimeout(function() {
 

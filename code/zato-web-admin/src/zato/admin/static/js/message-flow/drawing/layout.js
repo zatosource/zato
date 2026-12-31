@@ -180,7 +180,8 @@ drawing.config = {
 
     // Where a click does not let a held selection go - the pane the selection
     // is being read in, the bar over it, and the replay's own bar
-    deselectExemptSelector: '#message-flow-detail, #message-flow-resize, #message-flow-replay-bar, .message-flow-replay-dock'
+    deselectExemptSelector: '#message-flow-detail, #message-flow-resize, #message-flow-replay-bar, .message-flow-replay-dock, ' +
+        '#shortcuts-button, .shortcuts-list'
 };
 
 // /////////////////////////////////////////////////////////////////////////////

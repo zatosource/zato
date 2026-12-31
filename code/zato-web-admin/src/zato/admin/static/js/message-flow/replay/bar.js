@@ -3,9 +3,8 @@
 
 // Message flow replay - the bar under the canvas and the keys. Play with the
 // speed beside it, the three clocks, the track the playhead walks with one
-// tick per event, the clock face, a failure's freeze note, and the keyboard
-// control whose overlay reads the keys out. Every control wears an icon and
-// says its own name natively.
+// tick per event, the clock face and a failure's freeze note. Every control
+// wears an icon and says its own name natively.
 
 // /////////////////////////////////////////////////////////////////////////////
 
@@ -32,17 +31,6 @@ replay.icons = {
     clock: [
         {d: 'M12 3a9 9 0 1 1-0.01 0'},
         {d: 'M12 7v5l3.5 2'}
-    ],
-
-    keyboard: [
-        {d: 'M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z'},
-        {d: 'M6 10h0.01'},
-        {d: 'M10 10h0.01'},
-        {d: 'M14 10h0.01'},
-        {d: 'M18 10h0.01'},
-        {d: 'M6 13.5h0.01'},
-        {d: 'M18 13.5h0.01'},
-        {d: 'M9 13.5h6'}
     ]
 };
 
@@ -124,21 +112,6 @@ replay.setNote = function(text) {
 
     note.textContent = text;
     note.classList.toggle('message-flow-replay-note-bad', text !== '');
-};
-
-// /////////////////////////////////////////////////////////////////////////////
-
-// Whether the keys' overlay is on screen
-replay.isShortcutsOpen = function() {
-    var overlay = replay.bar().querySelector('.message-flow-replay-shortcuts');
-    return overlay.classList.contains('message-flow-replay-shortcuts-open');
-};
-
-// /////////////////////////////////////////////////////////////////////////////
-
-replay.setShortcutsOpen = function(isOpen) {
-    var overlay = replay.bar().querySelector('.message-flow-replay-shortcuts');
-    overlay.classList.toggle('message-flow-replay-shortcuts-open', isOpen);
 };
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -274,68 +247,6 @@ replay.buildBar = function() {
     var note = document.createElement('span');
     note.className = 'message-flow-replay-note';
     bar.appendChild(note);
-
-    // The keyboard control and the overlay that reads its keys out
-    var keyboardButton = document.createElement('button');
-    keyboardButton.type = 'button';
-    keyboardButton.className = 'message-flow-replay-button message-flow-replay-keyboard';
-    keyboardButton.title = config.shortcutsLabel;
-    keyboardButton.appendChild(replay.newIcon('keyboard', 'message-flow-replay-icon'));
-    bar.appendChild(keyboardButton);
-
-    var shortcuts = document.createElement('div');
-    shortcuts.className = 'message-flow-replay-shortcuts';
-    bar.appendChild(shortcuts);
-
-    for (var groupIndex = 0; groupIndex < config.shortcutGroups.length; groupIndex++) {
-        var group = config.shortcutGroups[groupIndex];
-
-        var groupTitle = document.createElement('div');
-        groupTitle.className = 'message-flow-replay-shortcut-group';
-        groupTitle.textContent = group.title;
-        shortcuts.appendChild(groupTitle);
-
-        for (var shortcutIndex = 0; shortcutIndex < group.shortcuts.length; shortcutIndex++) {
-            var shortcut = group.shortcuts[shortcutIndex];
-
-            var shortcutRow = document.createElement('div');
-            shortcutRow.className = 'message-flow-replay-shortcut';
-            shortcuts.appendChild(shortcutRow);
-
-            var shortcutKeys = document.createElement('span');
-            shortcutKeys.className = 'message-flow-replay-shortcut-keys';
-            shortcutKeys.textContent = shortcut.keys;
-            shortcutRow.appendChild(shortcutKeys);
-
-            var shortcutLabel = document.createElement('span');
-            shortcutLabel.className = 'message-flow-replay-shortcut-label';
-            shortcutLabel.textContent = shortcut.label;
-            shortcutRow.appendChild(shortcutLabel);
-        }
-    }
-
-    keyboardButton.addEventListener('click', function(event) {
-        replay.setShortcutsOpen(!replay.isShortcutsOpen());
-        event.currentTarget.blur();
-    });
-
-    // A click anywhere off the overlay and its control folds the overlay away
-    document.addEventListener('click', function(event) {
-        if (!replay.isShortcutsOpen()) {
-            return;
-        }
-
-        // The click a drag of the bar ends in reaches for nothing
-        if (replay.floatState.isDragClick) {
-            return;
-        }
-
-        if (event.target.closest('.message-flow-replay-shortcuts, .message-flow-replay-keyboard') !== null) {
-            return;
-        }
-
-        replay.setShortcutsOpen(false);
-    });
 };
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -420,12 +331,8 @@ replay.onKeyDown = function(event) {
     }
     else if (event.key === 'Escape') {
 
-        // The overlay folds away first, then the pass, and with neither on
-        // Esc stays the page's own - it is what lets a held selection go
-        if (replay.isShortcutsOpen()) {
-            replay.setShortcutsOpen(false);
-        }
-        else if (replay.state.isActive) {
+        // Without a pass Esc stays the page's own - it clears the selection
+        if (replay.state.isActive) {
             replay.disarm();
         }
         else {

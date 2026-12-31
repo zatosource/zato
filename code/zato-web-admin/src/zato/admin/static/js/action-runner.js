@@ -555,6 +555,8 @@ $.fn.zato.action_runner = {
                 if(typeof tippy !== 'undefined') {
                     var t = tippy(copy_button, {
                         content: 'Copied to clipboard',
+                        theme: 'flash',
+                        arrow: false,
                         trigger: 'manual',
                         placement: 'top',
                         animation: 'fade',

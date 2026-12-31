@@ -984,8 +984,8 @@ $.fn.zato.ide.copy_node_to_clipboard = function(elem, action, node, full_path) {
         content: "Copied to clipboard",
         trigger: "manual",
         placement: "top",
-        theme: "dark",
-        arrow: true,
+        theme: "flash",
+        arrow: false,
         appendTo: document.body,
         zIndex: 10001,
     });

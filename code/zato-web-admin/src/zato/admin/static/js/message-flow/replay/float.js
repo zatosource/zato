@@ -32,7 +32,7 @@ replay.floatConfig = {
 
     // What on the bar a drag can never start from - every working control
     // keeps answering to its own presses
-    dragExemptSelector: 'button, input, .message-flow-replay-track, .message-flow-replay-shortcuts',
+    dragExemptSelector: 'button, input, .message-flow-replay-track',
 
     // What the docked tab says
     dockLabel: 'Replay'
@@ -50,11 +50,7 @@ replay.floatState = {
 
     isMinimized: false,
 
-    dock: null,
-
-    // A drag of the bar ends in a click the page also hears - this says the
-    // very next click is the drag's own and reaches for nothing
-    isDragClick: false
+    dock: null
 };
 
 // /////////////////////////////////////////////////////////////////////////////
@@ -367,15 +363,6 @@ replay.buildFloat = function() {
 
         isDragging = false;
         bar.classList.remove('message-flow-replay-bar-dragging');
-
-        // The click the browser fires right after this mouseup is the drag's
-        // own - it reaches for nothing and must close nothing. The flag is
-        // let go on its own in case that click never arrives.
-        state.isDragClick = true;
-
-        setTimeout(function() {
-            state.isDragClick = false;
-        }, 0);
 
         replay.saveFloatState();
     });

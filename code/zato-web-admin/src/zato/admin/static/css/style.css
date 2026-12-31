@@ -614,6 +614,16 @@ a:where(:not(.menu-link)):hover .zato-link-face {
     --zato-link-dash: rgba(255, 255, 255, 0.38);
 }
 
+/* A flash, e.g. the confirmation of a copy, is smaller than the other tooltips */
+.tippy-box[data-theme~='flash'] {
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.tippy-box[data-theme~='flash'] > .tippy-content {
+    padding: 3px 7px;
+}
+
 .tippy-box .tippy-content a:not(.menu-link) {
     color: #e8e8e8;
 }

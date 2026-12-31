@@ -311,69 +311,6 @@
     font-weight: 700;
 }
 
-/* The keyboard control and the overlay over the bar that reads its keys out */
-
-.message-flow-replay-keyboard {
-    color: var(--message-flow-muted);
-}
-
-.message-flow-replay-shortcuts {
-    position: absolute;
-    right: 10px;
-    bottom: calc(100% + 10px);
-    display: none;
-    flex-direction: column;
-    gap: 7px;
-    padding: 10px 12px;
-    border: 1px solid var(--message-flow-glass-border);
-    border-radius: 4px;
-    background: var(--message-flow-glass-fill-solid);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    z-index: 1;
-}
-
-.message-flow-replay-shortcuts-open {
-    display: flex;
-}
-
-/* The heading of one group of keys - a group after the first stands off from
-   the keys before it */
-
-.message-flow-replay-shortcut-group {
-    color: var(--message-flow-text);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-}
-
-.message-flow-replay-shortcut + .message-flow-replay-shortcut-group {
-    margin-top: 6px;
-}
-
-.message-flow-replay-shortcut {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 11px;
-}
-
-.message-flow-replay-shortcut-keys {
-    flex: 0 0 auto;
-    min-width: 74px;
-    padding: 1px 7px;
-    border: 1px solid var(--message-flow-glass-border);
-    border-radius: 2px;
-    background: var(--message-flow-glass-button-fill);
-    color: var(--message-flow-text);
-    font-size: 10px;
-    text-align: center;
-}
-
-.message-flow-replay-shortcut-label {
-    color: var(--message-flow-muted);
-}
-
 /* ------------------------------------------------------------ */
 /* The bar as a movable instrument - the grip, the fold-away     */
 /* control and the docked tab                                    */
