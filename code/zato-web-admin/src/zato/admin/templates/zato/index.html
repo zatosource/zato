@@ -248,11 +248,7 @@
                     </a>
                     {% if 0 %}<a class="top header-link-styled" href="{% url "account-settings-basic" %}">My settings</a>{% endif %}
                     <button type="button" class="shortcuts-button" id="shortcuts-button" aria-label="Keyboard shortcuts">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8"/>
-                            <path d="M6 10l0 .01"/><path d="M10 10l0 .01"/><path d="M14 10l0 .01"/><path d="M18 10l0 .01"/>
-                            <path d="M6 14l0 .01"/><path d="M18 14l0 .01"/><path d="M10 14l4 .01"/>
-                        </svg>
+                        <img src="/static/gfx/wasd.svg" alt="">
                     </button>
                     <form id="logout-form" method="post" action="{% url "logout" %}">{% csrf_token %}<button type="submit" class="header-link-styled"><span id="session-timer">00:00:00</span> (log out)</button></form>
                 </span>

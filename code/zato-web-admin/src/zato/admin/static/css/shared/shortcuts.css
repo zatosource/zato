@@ -8,9 +8,12 @@
     --shortcuts-background: #0a2136;
     --shortcuts-edge: rgba(255, 255, 255, 0.14);
     --shortcuts-hover: rgba(255, 255, 255, 0.09);
-    --shortcuts-key-background: rgba(255, 255, 255, 0.08);
-    --shortcuts-key-edge: rgba(255, 255, 255, 0.22);
-    --shortcuts-key-width: 46px;
+    --shortcuts-key-face: #ffffff;
+    --shortcuts-key-side: rgba(255, 255, 255, 0.45);
+    --shortcuts-key-opacity: 0.8;
+
+    /* One unit of the icon, in which a key is 10 units wide and has a face of 9.4 units above a side of 1.6 units */
+    --shortcuts-key-unit: 1.7px;
     --shortcuts-hover-delay: 60ms;
 }
 
@@ -38,15 +41,15 @@
     outline-offset: 2px;
 }
 
-.shortcuts-button svg {
+.shortcuts-button img {
     display: block;
-    width: 20px;
-    height: 20px;
-    opacity: 0.75;
+    width: 34px;
+    height: 24px;
+    opacity: var(--shortcuts-key-opacity);
     transition: opacity 120ms ease;
 }
 
-.shortcuts-button:hover svg {
+.shortcuts-button:hover img {
     opacity: 1;
     transition-delay: var(--shortcuts-hover-delay);
 }
@@ -100,6 +103,7 @@
     color: inherit;
     background: none;
     box-shadow: none;
+    text-shadow: none;
     cursor: pointer;
 }
 
@@ -114,16 +118,29 @@
     gap: 4px;
 }
 
+/* The letters have the color of the list, as if they were cut out of the key, which is how the icon has them */
 .shortcuts-key {
     box-sizing: border-box;
-    width: var(--shortcuts-key-width);
-    border: 1px solid var(--shortcuts-key-edge);
-    border-radius: 3px;
+    min-width: calc(10 * var(--shortcuts-key-unit));
+    margin-bottom: calc(1.6 * var(--shortcuts-key-unit));
+    padding: 0 5px;
+    border: 0;
+    border-radius: calc(2 * var(--shortcuts-key-unit));
     font-family: inherit;
     font-size: 10px;
-    line-height: 16px;
+    font-weight: 700;
+    line-height: calc(9.4 * var(--shortcuts-key-unit));
     text-align: center;
-    background: var(--shortcuts-key-background);
+    color: var(--shortcuts-background);
+    background: var(--shortcuts-key-face);
+    box-shadow: 0 calc(1.6 * var(--shortcuts-key-unit)) 0 var(--shortcuts-key-side);
+    opacity: var(--shortcuts-key-opacity);
+    transition: opacity 120ms ease;
+}
+
+.shortcuts-row:hover .shortcuts-key {
+    opacity: 1;
+    transition-delay: var(--shortcuts-hover-delay);
 }
 
 .shortcuts-label {
