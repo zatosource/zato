@@ -46,7 +46,19 @@ Listing_Secret_Keys = ('password', 'secret', 'static_token', 'private_key', GENE
 Secret_Prefixes = (SECRETS.PREFIX, SECRETS.Encrypted_Indicator)
 
 # The functions of zato.server.invoker that change the configuration of the server
-_config_change_funcs = {'reload_config'}
+_config_change_funcs = {'reload_config', 'create_event_permission', 'edit_event_permission', 'delete_event_permission'}
+
+# The functions of event permissions, each of which receives the request as its only argument
+_event_access_funcs = {
+    'create_event_permission',
+    'delete_event_permission',
+    'edit_event_permission',
+    'get_event_permission_activity',
+    'get_event_permission_breakdown',
+    'get_event_permission_history',
+    'get_event_permission_list',
+    'get_event_permission_usage',
+}
 
 # ################################################################################################################################
 
@@ -273,6 +285,8 @@ class ServerFunctionInvoker(AdminService):
         elif func_name == 'save_demo_config':
             states = self.request.raw['states']
             response = func(states)
+        elif func_name in _event_access_funcs:
+            response = func(self.request.raw)
         elif func_name == 'get_sdk_secret_field_names':
             type_ = self.request.raw['type_']
             response = func(type_)

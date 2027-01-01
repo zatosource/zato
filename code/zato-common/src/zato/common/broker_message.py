@@ -207,6 +207,10 @@ class PUBSUB(Constants):
     SUBSCRIPTION_EDIT = ValueConstant('')
     SUBSCRIPTION_DELETE = ValueConstant('')
 
+class EVENT_PERMISSION(Constants):
+
+    CHANGED = ValueConstant('')
+
 code_to_name = {}
 
 # To prevent 'RuntimeError: dictionary changed size during iteration'
