@@ -244,7 +244,7 @@
                         <span id="update-status-text"></span>
                     </a>
                     <button type="button" class="shortcuts-button" id="shortcuts-button" aria-label="Keyboard shortcuts">
-                        <img src="/static/gfx/wasd.svg" alt="">
+                        {% include "zato/shortcuts-icon.html" %}
                     </button>
                     {% if 0 %}<a class="top header-link-styled" href="{% url "account-settings-basic" %}">My settings</a>{% endif %}
                     <form id="logout-form" method="post" action="{% url "logout" %}">{% csrf_token %}<button type="submit" class="header-link-styled"><span id="session-timer">00:00:00</span> (log out)</button></form>
