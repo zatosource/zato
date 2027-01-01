@@ -10,6 +10,7 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 import logging
 
 # Zato
+from zato.common.api import Event_Permission
 from zato.common.odb.model import SecurityBase
 from zato.common.odb.query.generic import EventPermissionWrapper
 
@@ -75,6 +76,9 @@ class EventPermissionExporter:
 
             if names:
                 permission_def['security'] = sorted(names)
+
+            if row['usage_retention'] != Event_Permission.Default_Usage_Retention_Days:
+                permission_def['usage_retention'] = row['usage_retention']
 
             out.append(permission_def)
 

@@ -2282,6 +2282,9 @@ class Event_Permission:
     Kind_Basic_Auth = 'basic_auth'
     Kind_API_Key    = 'apikey'
 
+    # For how many days the usage of a permission is kept unless the permission states otherwise
+    Default_Usage_Retention_Days = 90
+
 # ################################################################################################################################
 # ################################################################################################################################
 

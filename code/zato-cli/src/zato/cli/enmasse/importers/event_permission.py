@@ -11,7 +11,7 @@ import logging
 
 # Zato
 from zato.common.api import Event_Permission
-from zato.common.event_permission import validate_pattern
+from zato.common.event_permission import deactivation_time, resolve_definitions, validate_pattern, validate_retention
 from zato.common.json_internal import dumps
 from zato.common.odb.query.generic import EventPermissionWrapper
 
@@ -35,9 +35,6 @@ _Section = 'event_permission'
 
 # Whether a permission is active when the declaration does not state otherwise.
 _Default_Is_Active = True
-
-# The types of security definitions that may push events.
-_Allowed_Types = (Event_Permission.Kind_Basic_Auth, Event_Permission.Kind_API_Key)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -69,8 +66,6 @@ class EventPermissionImporter:
     def _get_security_ids(self, pattern:'str', item:'stranydict') -> 'intlist':
         """ Resolves the names of the security definitions of one permission to their IDs.
         """
-        out:'intlist' = []
-
         names = item.get('security')
 
         if names is None:
@@ -80,24 +75,25 @@ class EventPermissionImporter:
         if isinstance(names, str):
             names = [names]
 
-        for name in names:
-
-            if name not in self.importer.sec_defs:
-                raise ValueError(f'Event permission `{pattern}` refers to an unknown security definition `{name}`')
-
-            definition = self.importer.sec_defs[name]
-            definition_type = definition['type']
-
-            if definition_type not in _Allowed_Types:
-                raise ValueError(
-                    f'Event permission `{pattern}` refers to the security definition `{name}` of type `{definition_type}`, ' + \
-                    'only Basic Auth and API key definitions can push events')
-
-            out.append(definition['id'])
-
-        out = sorted(set(out))
-
+        out = resolve_definitions(pattern, names, self.importer.sec_defs)
         return out
+
+# ################################################################################################################################
+
+    def _get_retention(self, pattern:'str', item:'stranydict') -> 'int':
+        """ Returns the usage retention of one permission.
+        """
+        retention = item.get('usage_retention')
+
+        if retention is None:
+            retention = Event_Permission.Default_Usage_Retention_Days
+
+        try:
+            validate_retention(retention)
+        except ValueError as e:
+            raise ValueError(f'Event permission `{pattern}` has an invalid usage retention -> {e}')
+
+        return retention
 
 # ################################################################################################################################
 
@@ -130,9 +126,13 @@ class EventPermissionImporter:
             if is_active is None:
                 is_active = _Default_Is_Active
 
+            security = self._get_security_ids(pattern, item)
+            usage_retention = self._get_retention(pattern, item)
+
             data = {
                 'is_active': is_active,
-                'security': self._get_security_ids(pattern, item),
+                'security': security,
+                'usage_retention': usage_retention,
             }
 
             out.append((pattern, data, item))
@@ -156,18 +156,24 @@ class EventPermissionImporter:
 
         for pattern, data, item in prepared:
 
-            opaque = dumps(data)
+            is_active = data['is_active']
 
             if pattern in db_permissions:
 
                 row = db_permissions[pattern]
 
                 # An unchanged permission is not written again.
-                is_same_state = row['is_active'] == data['is_active']
+                is_same_state = row['is_active'] == is_active
                 is_same_security = row['security'] == data['security']
+                is_same_retention = row['usage_retention'] == data['usage_retention']
 
-                if is_same_state and is_same_security:
-                    continue
+                if is_same_state:
+                    if is_same_security:
+                        if is_same_retention:
+                            continue
+
+                data['deactivated_at'] = deactivation_time(is_active, row['deactivated_at'])
+                opaque = dumps(data)
 
                 update = wrapper.update(pattern, opaque, id=row['id'])
                 _ = session.execute(update)
@@ -176,6 +182,9 @@ class EventPermissionImporter:
                 logger.info('Updated event permission %s', pattern)
 
             else:
+
+                data['deactivated_at'] = deactivation_time(is_active, None)
+                opaque = dumps(data)
 
                 insert = wrapper.create(pattern, opaque)
                 _ = session.execute(insert)
