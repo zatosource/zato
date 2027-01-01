@@ -189,7 +189,6 @@
     width: var(--search-box-clear-size);
     height: var(--search-box-clear-size);
     padding: 0;
-    text-shadow: none;
     border: none;
     border-radius: var(--search-box-clear-radius);
     box-shadow: none;

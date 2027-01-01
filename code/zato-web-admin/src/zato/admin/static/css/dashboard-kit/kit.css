@@ -133,12 +133,6 @@
     animation: kit-fade-in 0.35s ease-out;
 }
 
-/* Hide the top nav border-bottom on pages that host a dashboard */
-
-.pure-css-nav {
-    border-bottom: none;
-}
-
 /* Hero metrics strip */
 
 .dashboard-hero {

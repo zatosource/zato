@@ -21,7 +21,7 @@ body:has(.message-flow-page) .pure-css-nav > nav ul ul {
 .message-flow-page {
 
     /* The room under the top menu bar and the environment color strip */
-    --message-flow-top-offset: 81px;
+    --message-flow-top-offset: 84px;
 
     /* The dark room and its inks - the same family the flow tab speaks */
     --message-flow-surface: #1c1c28;
@@ -167,8 +167,8 @@ body:has(.message-flow-page) .pure-css-nav > nav ul ul {
 
 /* Search and the two tabs are the same badges Clear and every dark-panel action
    already wear - the only styling of their own is undoing what the base
-   stylesheets force on a button element: the white gradient, the light
-   text-shadow, the Helvetica and the grey focus glow */
+   stylesheets force on a button element: the gradient, the typeface and the
+   focus glow */
 
 .message-flow-search-button,
 .message-flow-tab {
@@ -178,7 +178,6 @@ body:has(.message-flow-page) .pure-css-nav > nav ul ul {
     border: none;
     font-family: inherit;
     line-height: inherit;
-    text-shadow: none;
 }
 
 .message-flow-search-button:focus,
@@ -267,7 +266,6 @@ body:has(.message-flow-page) .pure-css-nav > nav ul ul {
     color: var(--message-flow-text);
     background: var(--dashboard-unchosen-badge-fill);
     box-shadow: none;
-    text-shadow: none;
     cursor: pointer;
     transition: background-color 0.15s;
 }

@@ -541,7 +541,6 @@
     font-size: var(--zato-ui-button-font-size);
     font-weight: 400;
     color: var(--wizard-surface-text-muted);
-    text-shadow: none;
     background-color: var(--wizard-surface-raised);
     background-image: none;
     box-shadow: var(--wizard-surface-rim);

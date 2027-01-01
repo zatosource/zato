@@ -2,8 +2,8 @@
 
 {% comment %} One tab of the delivery page {% endcomment %}
 
-<div class="search-bar" style="overflow:hidden">
-    <div class="prompt" style="float:left; width:60%">
+<div class="search-bar">
+    <div class="prompt">
         <form novalidate action="." method="get">
             <input type="hidden" name="tab" value="{{ tab.kind }}" />
             <input type="text" name="query" value="{{ tab.query }}" style="width:40%" class="required" placeholder="Enter search terms" />

@@ -890,7 +890,6 @@ a.wizard-select-delete:hover::before {
 
 .wizard-footer .secondary-button {
     box-shadow: none !important;
-    text-shadow: none !important;
 }
 
 /* Leaving is not an action the page pushes, so it is a link like every other

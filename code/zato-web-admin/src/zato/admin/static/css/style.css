@@ -555,6 +555,7 @@ select {
 
 h2.zato {
     font-size: 80%;
+    line-height: var(--zato-page-heading-content-height);
     padding: var(--zato-page-heading-padding-block) var(--zato-page-heading-padding-inline-end) var(--zato-page-heading-padding-block) var(--zato-page-heading-padding-inline-start);
     margin-left: var(--zato-page-heading-margin-inline);
     margin-right: var(--zato-page-heading-margin-inline);
@@ -570,6 +571,34 @@ div.prompt {
 
 div.prompt form {
     padding-top: 4px
+}
+
+/* ------------------------------------------------------------ */
+/* Listing pages - search bar                                    */
+/* ------------------------------------------------------------ */
+
+:root {
+    --search-bar-height: 51px;
+    --page-prompt-height: 32px;
+}
+
+/* The bar has one height with the pages of the results and without them */
+.search-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    box-sizing: border-box;
+    min-height: var(--search-bar-height);
+}
+
+.search-bar > .prompt {
+    flex: 0 1 60%;
+    min-width: 0;
+}
+
+.search-bar > .action-panel {
+    flex: none;
+    white-space: nowrap;
 }
 
 /* The standard link face - also available as .zato-link-face for a span
@@ -678,7 +707,6 @@ a.top.header-link-styled,
 #logout-form .header-link-styled {
     margin: 0;
     border-color: rgba(255, 255, 255, 0.2);
-    text-shadow: none;
     cursor: pointer;
     background-image: none;
     box-shadow: none;
@@ -890,6 +918,8 @@ div.ignore {
 }
 
 div.page_prompt {
+    box-sizing: border-box;
+    min-height: var(--page-prompt-height);
     padding: 4px;
     padding-left: 2%;
     font-size: 12px;

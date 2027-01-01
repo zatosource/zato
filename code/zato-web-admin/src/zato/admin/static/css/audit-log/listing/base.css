@@ -124,13 +124,6 @@
 /* The page around the listing                                   */
 /* ------------------------------------------------------------ */
 
-/* The dashboard kit removes the rule under the navigation bar for the band a dashboard draws
-   beneath it. This page draws no such band, so it keeps the rule of the listing pages. */
-
-body:has(.detail-page-audit-log) .pure-css-nav {
-    border-bottom: 3px solid #aaa;
-}
-
 /* The page stands at the width and offset of the data table of a listing page,
    in the typeface the dashboard kit is drawn in */
 

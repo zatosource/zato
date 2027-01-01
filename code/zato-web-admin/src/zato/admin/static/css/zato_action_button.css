@@ -41,7 +41,6 @@ div.page_prompt a:not(.common):active {
     letter-spacing: 0.5px;
     text-transform: uppercase;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-    text-shadow: none;
     outline: none !important;
     transition: box-shadow 0.15s, background 0.15s;
 }

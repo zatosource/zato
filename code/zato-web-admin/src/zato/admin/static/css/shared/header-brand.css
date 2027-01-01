@@ -2,7 +2,7 @@
    logo on the outgoing MongoDB connections page. Loaded globally from index.html. */
 
 .header-logo {
-    height: 22px;
+    height: var(--zato-page-heading-content-height);
     width: auto;
     vertical-align: middle;
     margin-right: 8px;

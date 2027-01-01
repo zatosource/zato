@@ -171,7 +171,6 @@
     border: none;
     border-radius: 0;
     box-shadow: none !important;
-    text-shadow: none !important;
 }
 .alerting-editor-card .button-primary:hover {
     background: var(--primary-dark);

@@ -667,7 +667,6 @@ input[type="text"].config-files-file-rename {
     outline: none;
     background-image: none;
     background-color: var(--zato-badge-blue-background);
-    text-shadow: none;
     box-shadow: none;
     cursor: pointer;
 }

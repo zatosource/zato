@@ -138,7 +138,6 @@
 .decision-chip:active {
     background-image: none;
     box-shadow: none;
-    text-shadow: none;
     font-weight: 400;
     outline: none;
 }
@@ -422,7 +421,6 @@
     border: 1px solid var(--zato-ui-border-strong);
     border-radius: 3px;
     box-shadow: none;
-    text-shadow: none;
     outline: none;
 }
 

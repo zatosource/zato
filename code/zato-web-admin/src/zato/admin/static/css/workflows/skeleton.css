@@ -29,7 +29,6 @@
     border-color: transparent;
     border-radius: var(--skeleton-radius);
     color: transparent;
-    text-shadow: none;
     background-color: var(--skeleton-fill);
     background-repeat: no-repeat;
     background-size: var(--skeleton-band-size) 100%;

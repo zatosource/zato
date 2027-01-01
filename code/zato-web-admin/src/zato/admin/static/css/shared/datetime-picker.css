@@ -48,7 +48,6 @@
     border-color: var(--zato-datetime-picker-edge);
     background-image: none;
     box-shadow: none;
-    text-shadow: none;
     outline: 0;
 }
 
@@ -278,7 +277,6 @@
     border: 1px solid var(--zato-datetime-picker-edge);
     border-radius: 0;
     box-shadow: none;
-    text-shadow: none;
     cursor: pointer;
 }
 

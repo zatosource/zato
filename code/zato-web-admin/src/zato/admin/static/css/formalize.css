@@ -131,7 +131,6 @@ input[type="button"] {
   outline: 0;
   overflow: visible;
   padding: 3px 10px;
-  text-shadow: white 0 1px 1px;
   width: auto;
   *padding-top: 2px;
   *padding-bottom: 0;
@@ -167,7 +166,6 @@ input[type="button"] {
   outline: 0;
   overflow: visible;
   padding: 3px 10px;
-  text-shadow: white 0 1px 1px;
   *padding-top: 2px;
   *padding-bottom: 0;
 }
