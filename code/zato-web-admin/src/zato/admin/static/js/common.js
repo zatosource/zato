@@ -223,7 +223,6 @@ $.namespace('zato.settings');
 $.namespace('zato.stats');
 $.namespace('zato.stats.custom');
 $.namespace('zato.system');
-$.namespace('zato.updates');
 $.namespace('zato.vendors');
 $.namespace('zato.vendors.keysight');
 $.namespace('zato.vendors.keysight.vision');

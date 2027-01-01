@@ -155,14 +155,13 @@ kit.core.defaults = {
     // Which row that is, for a field whose target names no anchor of its own
     missingRowSelector: '.wizard-name-row, .wizard-field-row, .decision-line, .wizard-toggle-row',
 
-    // The spinner turning beside the button while a save runs - the very image
-    // the Check for updates button on the updates page spins
+    // The spinner turning beside the button while a save runs
     spinnerSrc: '/static/gfx/spinner.svg',
     spinnerClass: 'wizard-save-spinner',
     spinnerActiveClass: 'active',
 
     // How long that spinner stays on screen at a minimum, so a fast save does not
-    // make it a barely visible blip - the same lead the updates page's own save has
+    // make it a barely visible blip
     saveSpinnerMinMs: 500,
 
     // The query parameter the list page highlights the saved row through

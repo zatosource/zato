@@ -903,9 +903,8 @@ a.wizard-cancel {
     cursor: not-allowed;
 }
 
-/* The spinner turning to the right of the button a save was asked for through -
-   the same image, size, turn and dark-blue tint as the Check for updates button's
-   spinner on the updates page. It is taken out of the flow and hung off the right
+/* The spinner turning to the right of the button a save was asked for through.
+   It is taken out of the flow and hung off the right
    edge of the footer's middle, so showing it moves none of the buttons. The kit
    inserts it hidden and shows it only while a save is running, the keyframes
    being the global zato-spin of shared/tokens.css. */

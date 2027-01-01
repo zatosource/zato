@@ -151,16 +151,13 @@
                 }
             }, {passive: true});
 
-            const isUpdatesPage = window.location.pathname === '/zato/updates/';
-            if (!isUpdatesPage) {
-                setTimeout(function() {
-                    checkUpdateAvailability();
-                }, 2000);
+            setTimeout(function() {
+                checkUpdateAvailability();
+            }, 2000);
 
-                setInterval(function() {
-                    checkUpdateAvailability();
-                }, 3600000);
-            }
+            setInterval(function() {
+                checkUpdateAvailability();
+            }, 3600000);
 
             if (0) {
                 const isMainPage = window.location.pathname === '/zato/';
@@ -224,7 +221,7 @@
 
         function checkUpdateAvailability() {
             $.ajax({
-                url: '/zato/updates/check-availability',
+                url: '{% url "updates-check-availability" %}',
                 type: 'GET',
                 success: function(response) {
                     applyUpdateStatus(response.updates_available);
@@ -243,12 +240,12 @@
             <div id="console-header">&nbsp;<a href="https://zato.io/{% if user.is_authenticated %}?v={{ zato_version|cut:"Zato " }} {% endif %}" id="logo-link"><img src="/static/gfx/logo.svg" alt="Zato logo" style="width:60px;margin-left:-0.25rem"/></a>
             {% if user.is_authenticated %}
                 <span id="logout">
+                    <a class="status-badge header-badge" href="https://zato.io/docs/admin/guide/install/update.html" id="update-status-badge">
+                        <span id="update-status-text"></span>
+                    </a>
                     <button type="button" class="shortcuts-button" id="shortcuts-button" aria-label="Keyboard shortcuts">
                         <img src="/static/gfx/wasd.svg" alt="">
                     </button>
-                    <a class="status-badge header-badge" href="{% url 'updates' %}" id="update-status-badge">
-                        <span id="update-status-text"></span>
-                    </a>
                     {% if 0 %}<a class="top header-link-styled" href="{% url "account-settings-basic" %}">My settings</a>{% endif %}
                     <form id="logout-form" method="post" action="{% url "logout" %}">{% csrf_token %}<button type="submit" class="header-link-styled"><span id="session-timer">00:00:00</span> (log out)</button></form>
                 </span>
@@ -569,7 +566,6 @@
                                             <li class="child"><a class="menu-link" data-command="System: Logging config" href="/zato/logging/?tab=logging">Config</a></li>
                                         </ul>
                                     </li>
-                                    <li class="child"><a class="menu-link" data-command="System: Install updates" href="/zato/updates/">Install updates</a></li>
                                     <li class="child"><a class="menu-link" data-command="System: Python packages" href="/zato/python-packages/">Python packages</a></li>
                                     <li class="child"><a class="menu-link" data-command="System: Env. variables" href="/zato/env-variables/">Env. variables</a></li>
                                     <li class="child"><a class="menu-link" data-command="System: On-prem gateways" href="{% url "on-prem-gateway" %}">On-prem gateways</a></li>

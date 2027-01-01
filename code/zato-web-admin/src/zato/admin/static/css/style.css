@@ -1060,9 +1060,8 @@ input[data-zato-validator-required="required"]::placeholder {
     }
 }
 
-/* The honey pulse that asks the reader to look here - the version the updates
-   page has just found, the answer a refused save is waiting for. It lives here
-   rather than next to either of them so that both wear the very same pulse.
+/* The honey pulse that asks the reader to look here, e.g. at the answer a refused
+   save is waiting for.
    It fits the words it is put on, never the box around them, which is what
    the inline-block is for - a transform passes an inline element by. */
 @keyframes pulsate {
