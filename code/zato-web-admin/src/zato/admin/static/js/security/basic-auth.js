@@ -73,12 +73,17 @@ $.fn.zato.security.basic_auth.data_table.new_row = function(item, data, include_
 
     var is_active = item.is_active == true
 
+    var passwordCell = '<span class="form_hint">Change | Reset</span>';
+    if(item.username !== $.fn.zato.security.basic_auth.admin_invoke_username) {
+        passwordCell = String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}')\">Change</a> | <a href=\"javascript:void(0)\" onclick=\"$.fn.zato.data_table.reset_secret('{0}', this)\">Reset</a>", item.id);
+    }
+
     row += "<td class='numbering'>&nbsp;</td>";
     row += "<td class='impexp'><input type='checkbox' /></td>";
     row += String.format('<td>{0}</td>', item.name);
     row += String.format('<td>{0}</td>', item.username);
     row += String.format('<td>{0}</td>', item.realm);
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}')\">Change</a> | <a href=\"javascript:void(0)\" onclick=\"$.fn.zato.data_table.reset_secret('{0}', this)\">Reset</a>", item.id));
+    row += String.format('<td>{0}</td>', passwordCell);
     row += String.format('<td><a href="/zato/security/basic-auth/rate-limiting/{0}/?name={1}">Rate limiting</a></td>', item.id, encodeURIComponent(item.name));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.edit('{0}')\">Edit</a>", item.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.delete_('{0}');\">Delete</a>", item.id));

@@ -29,6 +29,10 @@
 
 
     <script nonce="{{ csp_nonce }}">
+
+    // The password of this user cannot be changed in the dashboard
+    $.fn.zato.security.basic_auth.admin_invoke_username = '{{ admin_invoke_username }}';
+
     $.fn.zato.data_table.get_columns = function() {
         return [
             '_numbering',
@@ -95,7 +99,7 @@
                         <td>{{ item.name }}</td>
                         <td>{{ item.username }}</td>
                         <td>{{ item.realm }}</td>
-                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}')">Change</a> | <a href="javascript:void(0)" onclick="$.fn.zato.data_table.reset_secret('{{ item.id }}', this)">Reset</a></td>
+                        <td>{% if item.username == admin_invoke_username %}<span class="form_hint">Change | Reset</span>{% else %}<a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}')">Change</a> | <a href="javascript:void(0)" onclick="$.fn.zato.data_table.reset_secret('{{ item.id }}', this)">Reset</a>{% endif %}</td>
                         <td><a href="/zato/security/basic-auth/rate-limiting/{{ item.id }}/?name={{ item.name|urlencode }}">Rate limiting</a></td>
                         <td><a href="javascript:$.fn.zato.security.basic_auth.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.security.basic_auth.delete_('{{ item.id }}')">Delete</a></td>

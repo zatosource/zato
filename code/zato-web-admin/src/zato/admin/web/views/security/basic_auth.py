@@ -24,6 +24,7 @@ from zato.admin.web.forms.security.basic_auth import CreateForm, EditForm
 from zato.admin.web.views import change_password as _change_password, CreateEdit, Delete as _Delete, Index as _Index, \
      method_allowed, reset_secret
 from zato.admin.web.views.security.tier import get_tier_list
+from zato.common.const import ServiceConst
 from zato.common.json_internal import dumps
 
 # Bunch
@@ -51,6 +52,7 @@ class Index(_Index):
             'edit_form': EditForm(prefix='edit'),
             'change_password_form': ChangePasswordForm(),
             'show_search_form': True,
+            'admin_invoke_username': ServiceConst.API_Admin_Invoke_Username,
         }
 
 class _CreateEdit(CreateEdit):
