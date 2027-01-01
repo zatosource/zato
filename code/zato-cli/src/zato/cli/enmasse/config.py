@@ -30,6 +30,7 @@ class _object_type:
 
     Groups = 'groups'                             #
     Quota_Tier = 'quota_tier'                     #
+    Event_Permission = 'event_permission'         #
 
     On_Prem_Gateway = 'on_prem_gateway'           #
 

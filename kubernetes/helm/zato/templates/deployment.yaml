@@ -33,6 +33,10 @@ spec:
               containerPort: 11223
             - name: lb-ssl
               containerPort: 11224
+            - name: events
+              containerPort: 11333
+            - name: events-ssl
+              containerPort: 11334
             {{- if .Values.service.ssh.enabled }}
             - name: ssh
               containerPort: 22

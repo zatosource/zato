@@ -13,6 +13,7 @@ from zato.cli.enmasse.exporters.email_imap import IMAPExporter
 from zato.cli.enmasse.exporters.email_smtp import SMTPExporter
 from zato.cli.enmasse.exporters.group import GroupExporter
 from zato.cli.enmasse.exporters.odoo import OdooExporter
+from zato.cli.enmasse.exporters.event_permission import EventPermissionExporter
 from zato.cli.enmasse.exporters.on_prem_gateway import OnPremGatewayExporter
 from zato.cli.enmasse.exporters.quota_tier import QuotaTierExporter
 from zato.cli.enmasse.exporters.alert_config import AlertConfigExporter
@@ -85,6 +86,7 @@ class EnmasseYAMLExporter:
         self.odoo_exporter = OdooExporter(self)
         self.quota_tier_exporter = QuotaTierExporter(self)
         self.on_prem_gateway_exporter = OnPremGatewayExporter(self)
+        self.event_permission_exporter = EventPermissionExporter(self)
         self.audit_retention_exporter = AuditRetentionExporter(self)
         self.alert_config_exporter = AlertConfigExporter(self)
         self.audit_extraction_exporter = AuditExtractionExporter(self)
@@ -164,6 +166,14 @@ class EnmasseYAMLExporter:
         """
         quota_tier_list = self.quota_tier_exporter.export(session)
         return quota_tier_list
+
+# ################################################################################################################################
+
+    def export_event_permission(self, session:'SASession') -> 'list':
+        """ Exports event permissions.
+        """
+        event_permission_list = self.event_permission_exporter.export(session)
+        return event_permission_list
 
 # ################################################################################################################################
 
@@ -641,6 +651,11 @@ class EnmasseYAMLExporter:
         group_defs = self.export_groups(session)
         if group_defs:
             output_dict['groups'] = group_defs
+
+        # Export event permissions
+        event_permission_defs = self.export_event_permission(session)
+        if event_permission_defs:
+            output_dict['event_permission'] = event_permission_defs
 
         # Export REST Channel definitions
         channel_rest_defs = self.export_channel_rest(session)

@@ -30,6 +30,12 @@ spec:
     - name: lb-ssl
       port: {{ .Values.service.ports.loadBalancerSSL }}
       targetPort: lb-ssl
+    - name: events
+      port: {{ .Values.service.ports.events }}
+      targetPort: events
+    - name: events-ssl
+      port: {{ .Values.service.ports.eventsSSL }}
+      targetPort: events-ssl
     {{- if .Values.service.ssh.enabled }}
     - name: ssh
       port: {{ .Values.service.ssh.port }}

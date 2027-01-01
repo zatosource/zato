@@ -291,6 +291,14 @@ class ConfigSync:
         if sec_updated:
             self.updated_objects['security'] = sec_updated
 
+        # Process event permissions (depend on security definitions)
+        permissions_created, permissions_updated = importer.sync_event_permissions(
+            yaml_config.get('event_permission', []), session)
+        if permissions_created:
+            self.created_objects['event_permission'] = permissions_created
+        if permissions_updated:
+            self.updated_objects['event_permission'] = permissions_updated
+
         # Process security groups (depends on security definitions)
         groups_created, groups_updated = importer.sync_groups(yaml_config.get('groups', []), session)
         if groups_created:

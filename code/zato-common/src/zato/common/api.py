@@ -2263,6 +2263,28 @@ class Event_Rules:
 # ################################################################################################################################
 # ################################################################################################################################
 
+class Event_Permission:
+
+    # The type of the generic objects that store event permissions, whose name is the pattern
+    Type = 'event-permission'
+
+    # The longest pattern, the length of the name column of its object
+    Max_Pattern_Length = 191
+
+    # The parts of a pattern that match exactly one part and one or more parts of a name
+    One_Part   = '*'
+    Many_Parts = '**'
+
+    # The separator of the parts of a name
+    Part_Separator = '.'
+
+    # The kinds of the security definitions of a permission, as the engine receives them
+    Kind_Basic_Auth = 'basic_auth'
+    Kind_API_Key    = 'apikey'
+
+# ################################################################################################################################
+# ################################################################################################################################
+
 class Workflow_Handler:
 
     # The keys that name the handler of a channel, a job or a schedule, exactly one of which is given

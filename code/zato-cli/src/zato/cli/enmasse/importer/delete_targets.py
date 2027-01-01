@@ -17,8 +17,8 @@ from dataclasses import dataclass
 # Zato
 from zato.cli.enmasse.config import ModuleCtx
 from zato.cli.enmasse.importers.custom import custom_key_to_connection_type
-from zato.common.api import AMQP_Subtype_Azure_Service_Bus, AMQP_Subtype_Plain, Audit_Config, CONNECTION, GENERIC, Groups, \
-    On_Prem_Gateway, Quota_Tiers, SEC_DEF_TYPE, URL_TYPE
+from zato.common.api import AMQP_Subtype_Azure_Service_Bus, AMQP_Subtype_Plain, Audit_Config, CONNECTION, Event_Permission, \
+    GENERIC, Groups, On_Prem_Gateway, Quota_Tiers, SEC_DEF_TYPE, URL_TYPE
 from zato.common.odb.model import ChannelAMQP, GenericConn, GenericObject, HTTPSOAP, IMAP, Job, OutgoingAMQP, OutgoingOdoo, \
     PubSubPermission, PubSubSubscription, PubSubSubscriptionTopic, PubSubTopic, SecurityBase, SMTP, SQLConnectionPool
 from zato.common.odb.query import channel_amqp_list, out_amqp_list
@@ -43,12 +43,17 @@ logger = logging.getLogger(__name__)
 Should_Delete_Key = 'should_delete'
 
 # The fields that identify an item - every section uses the name, except the two pub/sub sections keyed by security
+# and event permissions keyed by pattern
 Key_Field_Name     = 'name'
+Key_Field_Pattern  = 'pattern'
 Key_Field_Security = 'security'
 
 # The sections whose items are configuration of objects that cannot be deleted
 Section_Alert_Rules         = 'alert_rules'
 Section_Alert_Notifications = 'alert_notifications'
+
+# The section whose items are identified by a pattern
+Section_Event_Permission = 'event_permission'
 
 # The section whose items name their own section through a type field
 Section_Generic_Connection = 'zato_generic_connection'
@@ -160,6 +165,7 @@ generic_object_sections = {
     'on_prem_gateway':  (On_Prem_Gateway.Type.On_Prem_Gateway,     None,                    Service_On_Prem),
     'audit_retention':  (Audit_Config.Type.Retention_Policy,       None,                    No_Service),
     'audit_extraction': (Audit_Config.Type.Extraction_Rules,       None,                    No_Service),
+    'event_permission': (Event_Permission.Type,                    None,                    No_Service),
 }
 
 # The sections stored in a model of their own, each row found by name
@@ -195,6 +201,7 @@ delete_order = [
     'pubsub_subscription',
     'pubsub_permission',
     'pubsub_topic',
+    'event_permission',
     'scheduler',
     'mcp_gateway',
     'rule_engine_api',
@@ -275,6 +282,8 @@ def get_key_field(section:'str') -> 'str':
     """
     if section in security_keyed_sections:
         out = Key_Field_Security
+    elif section == Section_Event_Permission:
+        out = Key_Field_Pattern
     else:
         out = Key_Field_Name
 
@@ -504,6 +513,14 @@ def _log_security_dependents(target:'DeleteTarget', session:'SASession') -> 'Non
     for row in session.query(PubSubSubscription).filter_by(sec_base_id=target.id).all():
         sub_key = row.sub_key
         _log_dependent(target, 'pub/sub subscription', sub_key)
+
+    # Event permissions that list the definition no longer allow it.
+    for row in session.query(GenericObject).filter_by(type_=Event_Permission.Type).all():
+        opaque = parse_instance_opaque_attr(row)
+
+        if target.id in opaque['security']:
+            pattern = row.name
+            _log_dependent(target, 'event permission', pattern)
 
 # ################################################################################################################################
 

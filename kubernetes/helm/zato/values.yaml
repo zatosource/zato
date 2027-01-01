@@ -30,6 +30,9 @@ service:
     # Load balancer for external REST and HL7 MLLP clients, plain and SSL
     loadBalancer: 11223
     loadBalancerSSL: 11224
+    # Events that REST clients push, plain and SSL
+    events: 11333
+    eventsSSL: 11334
   ssh:
     # kubectl exec covers this role on Kubernetes, hence off by default
     enabled: false

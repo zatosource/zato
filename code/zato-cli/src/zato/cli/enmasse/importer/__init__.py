@@ -16,6 +16,7 @@ from zato.cli.enmasse.importers.security import SecurityImporter
 from zato.cli.enmasse.importers.channel_rest import ChannelImporter
 from zato.cli.enmasse.importers.channel_soap import ChannelSOAPImporter
 from zato.cli.enmasse.importers.group import GroupImporter
+from zato.cli.enmasse.importers.event_permission import EventPermissionImporter
 from zato.cli.enmasse.importers.on_prem_gateway import OnPremGatewayImporter
 from zato.cli.enmasse.importers.quota_tier import QuotaTierImporter
 from zato.cli.enmasse.importers.alert_config import AlertConfigImporter
@@ -109,7 +110,8 @@ for importer_module in ['zato.cli.enmasse.importers.security', 'zato.cli.enmasse
                         'zato.cli.enmasse.importers.sftp', 'zato.cli.enmasse.importers.smb',
                         'zato.cli.enmasse.importers.outgoing_rest', 'zato.cli.enmasse.importers.outgoing_soap',
                         'zato.cli.enmasse.importers.pubsub_topic', 'zato.cli.enmasse.importers.pubsub_permission',
-                        'zato.cli.enmasse.importers.pubsub_subscription', 'zato.cli.enmasse.util']:
+                        'zato.cli.enmasse.importers.pubsub_subscription', 'zato.cli.enmasse.importers.event_permission',
+                        'zato.cli.enmasse.util']:
     importer_logger = logging.getLogger(importer_module)
     importer_logger.setLevel(logging.INFO)
     importer_logger.addHandler(handler)
@@ -184,6 +186,7 @@ class EnmasseYAMLImporter(ConfigSync, DeleteSync, OutgoingSync):
         self.channel_importer = ChannelImporter(self)
         self.channel_soap_importer = ChannelSOAPImporter(self)
         self.group_importer = GroupImporter(self)
+        self.event_permission_importer = EventPermissionImporter(self)
         self.quota_tier_importer = QuotaTierImporter(self)
         self.on_prem_gateway_importer = OnPremGatewayImporter(self)
         self.audit_retention_importer = AuditRetentionImporter(self)
@@ -383,6 +386,27 @@ class EnmasseYAMLImporter(ConfigSync, DeleteSync, OutgoingSync):
         logger.info(f'Processed security definitions: created={created_count} updated={updated_count}')
 
         return security_created, security_updated
+
+# ################################################################################################################################
+
+    def sync_event_permissions(self, permission_list:'list', session:'SASession') -> 'tuple':
+        """ Synchronizes event permissions from a YAML configuration with the database.
+        """
+        if not permission_list:
+            return [], []
+
+        count = len(permission_list)
+        noun = 'permission' if count == 1 else 'permissions'
+        logger.info(f'Processing {count} event {noun}')
+
+        permissions_created, permissions_updated = \
+            self.event_permission_importer.sync_event_permissions(permission_list, session)
+
+        created_count = len(permissions_created)
+        updated_count = len(permissions_updated)
+        logger.info(f'Processed event permissions: created={created_count} updated={updated_count}')
+
+        return permissions_created, permissions_updated
 
 # ################################################################################################################################
 

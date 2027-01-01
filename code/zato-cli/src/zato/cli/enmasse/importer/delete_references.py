@@ -179,6 +179,9 @@ class ReferenceChecker:
         if section == 'groups':
             self._check_list(section, item, 'members', 'security')
 
+        if section == 'event_permission':
+            self._check_list(section, item, 'security', 'security')
+
         if section in group_referencing_fields:
             self._check_list(section, item, group_referencing_fields[section], 'groups')
 

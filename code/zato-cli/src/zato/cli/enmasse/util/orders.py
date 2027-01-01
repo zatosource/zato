@@ -33,6 +33,7 @@ _top_level_order = [
     'quota_tier',
     'security',
     'groups',
+    'event_permission',
     'channel_rest',
     'channel_soap',
     'outgoing_rest',
@@ -103,6 +104,8 @@ _object_order['on_prem_gateway'] = 'name', 'is_active', 'hosts:list',
 
 _object_order['quota_tier'] = 'name', 'description', 'rules:list',
 _object_order['groups']     = 'name', 'quota_tier', 'members:list',
+
+_object_order['event_permission'] = 'pattern', 'is_active', 'security:list',
 
 _object_order['channel_rest'] = ('name', 'is_active', 'service', 'workflow', 'workflow_responds', 'workflow_business_key', \
     'url_path', 'security', 'data_format', 'method', \

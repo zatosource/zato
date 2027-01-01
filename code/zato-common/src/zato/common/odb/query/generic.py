@@ -13,7 +13,7 @@ from logging import getLogger
 from sqlalchemy import and_, delete, exists, insert, update
 
 # Zato
-from zato.common.api import GENERIC, NotGiven, On_Prem_Gateway
+from zato.common.api import Event_Permission, GENERIC, NotGiven, On_Prem_Gateway
 from zato.common.odb.model import GenericConn as ModelGenericConn, GenericObject as ModelGenericObject
 from zato.common.odb.query import query_wrapper
 from zato.common.typing_ import cast_
@@ -283,6 +283,14 @@ class OnPremGatewayWrapper(GenericObjectWrapper):
         out['is_key_reset_required'] = row.get('is_key_reset_required', On_Prem_Gateway.Default.Is_Key_Reset_Required)
 
         return out
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+class EventPermissionWrapper(GenericObjectWrapper):
+    """ Wraps access to event permissions. The name of a row is the pattern of the permission.
+    """
+    type_ = Event_Permission.Type
 
 # ################################################################################################################################
 # ################################################################################################################################

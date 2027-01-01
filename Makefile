@@ -242,6 +242,7 @@ haproxy:
 	@sed \
 		-e 's|/opt/zato/env/qs-1/blocked-paths.txt|$(HOME)/env/qs-1/blocked-paths.txt|g' \
 		-e 's|bind 0.0.0.0:$${Zato_Port_MLLP}$$|&\n    bind 0.0.0.0:$${Zato_Port_MLLP_SSL} ssl crt $(HAPROXY_DEV_DIR)/user.pem|' \
+		-e 's|bind 0.0.0.0:$${Zato_Port_Events}$$|&\n    bind 0.0.0.0:$${Zato_Port_Events_SSL} ssl crt $(HAPROXY_DEV_DIR)/user.pem|' \
 		$(HAPROXY_CFG) > $(HAPROXY_DEV_DIR)/haproxy.cfg
 	Zato_Port_Server=$(Zato_Port_Server) \
 	Zato_Server_Backend_Address=127.0.0.1:$(Zato_Port_Server) \
@@ -251,6 +252,9 @@ haproxy:
 	Zato_Port_MLLP=$(Zato_Port_MLLP) \
 	Zato_Port_MLLP_SSL=$(Zato_Port_MLLP_SSL) \
 	Zato_HL7_MLLP_Port=$(Zato_HL7_MLLP_Port) \
+	Zato_Port_Events=$(Zato_Port_Events) \
+	Zato_Port_Events_SSL=$(Zato_Port_Events_SSL) \
+	Zato_Events_Backend_Address=unix@$(Zato_Events_Unix_Socket) \
 	Zato_Load_Balancer_Stats_Password=dev \
 	Zato_Load_Balancer_Metrics_Password=dev \
 	haproxy -W -d -f $(HAPROXY_DEV_DIR)/haproxy.cfg
@@ -390,6 +394,7 @@ HL7_DEV_MLLP_PORT     := 21312
 HL7_DEV_DASH_PORT     := 28183
 HL7_DEV_PORTAL_PORT   := 28185
 HL7_DEV_STATS_PORT    := 28404
+HL7_DEV_EVENTS_PORT   := 21333
 
 # The configuration file the container ships with reads every port from the environment,
 # so a dev run supplies the same values the image's own defaults use
@@ -399,6 +404,11 @@ Zato_Port_API_Portal ?= 8185
 Zato_Port_Load_Balancer ?= 11223
 Zato_Port_MLLP ?= 11553
 Zato_Port_MLLP_SSL ?= 11554
+Zato_Port_Events ?= 11333
+Zato_Port_Events_SSL ?= 11334
+
+# The Unix socket of the events endpoint of the development server
+Zato_Events_Unix_Socket ?= $(HOME)/env/qs-1/server1/events.sock
 
 # The same variables and defaults the containers read, per /docs/admin/security/ssl
 Zato_SSL_Subject ?= /C=US/ST=State/L=City/O=Organization/CN=localhost
@@ -426,6 +436,8 @@ hl7-haproxy: ## Start HAProxy in full debug mode on dev ports.
 	Zato_Port_API_Portal=$(HL7_DEV_PORTAL_PORT) \
 	Zato_Port_Load_Balancer=$(HL7_DEV_FRONTEND_PORT) \
 	Zato_Port_MLLP=$(HL7_DEV_MLLP_PORT) \
+	Zato_Port_Events=$(HL7_DEV_EVENTS_PORT) \
+	Zato_Events_Backend_Address=unix@$(Zato_Events_Unix_Socket) \
 	Zato_Load_Balancer_Stats_Password=dev \
 	Zato_Load_Balancer_Metrics_Password=dev \
 	haproxy -d -f $(HL7_DEV_DIR)/haproxy.cfg

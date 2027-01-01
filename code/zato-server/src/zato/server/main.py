@@ -91,7 +91,7 @@ from zato.common.repo import RepoManager
 from zato.common.typing_ import cast_
 from zato.common.ext.bunch import Bunch
 from zato.common.db_env.management import set_environment_generation_file
-from zato.common.defaults import secret_fields_exact, secret_fields_prefix, secret_fields_suffix
+from zato.common.defaults import get_max_msg_size, secret_fields_exact, secret_fields_prefix, secret_fields_suffix
 from zato.common.management.node import ActivationError, ModuleCtx as HACtx, wait_for_activation
 from zato.common.util.api import asbool, get_config, is_encrypted, new_cid_server, parse_cmd_line_options, \
      register_diag_handlers, store_pidfile
@@ -156,15 +156,6 @@ class ModuleCtx:
     # The size limit of those files in a process that rotates them itself, and in a worker, whose arbiter rotates them
     Log_Max_Bytes   = 10 * 1024 * 1024
     Log_No_Rotation = 0
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-# The default upper bound on the size of a single incoming message, in megabytes
-_default_max_msg_size_mb = 8
-
-# How many bytes there are in one megabyte
-_megabyte = 1024 * 1024
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -302,14 +293,8 @@ class ZatoApplication:
         host = str(self.zato_host)
         port = int(self.zato_port)
 
-        # The maximum size of a single incoming message, given in megabytes ..
-        if max_msg_size := os.environ.get('Zato_TCP_Max_Msg_Size'):
-            max_msg_size = int(max_msg_size)
-        else:
-            max_msg_size = _default_max_msg_size_mb
-
-        # .. which we convert to bytes for the HTTP server.
-        max_msg_size = max_msg_size * _megabyte
+        # The maximum size of a single incoming message, in bytes, for the HTTP server
+        max_msg_size = get_max_msg_size()
 
         # The Unix domain socket is configured only in containers, other installations listen on TCP only.
         unix_socket_path = os.environ.get(ModuleCtx.Env_Unix_Socket)
