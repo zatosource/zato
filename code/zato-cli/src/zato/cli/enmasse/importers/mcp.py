@@ -70,6 +70,7 @@ class GatewayMCPImporter(GenericConnectionImporter):
         # Routing and security
         'url_path': '/mcp',
         'services': [],
+        Workflow_Handler.Key_Tools: [],
         'security_groups': [],
         'is_audit_log_active': False,
 
