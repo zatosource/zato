@@ -22,7 +22,7 @@ $.fn.zato.outgoing.llm.config = {
 
 $(document).ready(function() {
     $.fn.zato.alerts_tab.init({config_id: 'out-llm-alerts-tab-config'});
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.LLM;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.llm.data_table.new_row;

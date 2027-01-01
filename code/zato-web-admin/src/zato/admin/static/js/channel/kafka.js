@@ -34,7 +34,7 @@ $(document).ready(function() {
     $.fn.zato.channel.kafka.routing_tab.init();
     $.fn.zato.delivery_tab.init();
 
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.KafkaChannel;
     $.fn.zato.data_table.new_row_func = $.fn.zato.channel.kafka.data_table.new_row;
     $.fn.zato.data_table.parse();

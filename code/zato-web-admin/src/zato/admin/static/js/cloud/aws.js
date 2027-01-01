@@ -13,7 +13,7 @@ $.fn.zato.data_table.AWSConnection = new Class({
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.AWSConnection;
     $.fn.zato.data_table.new_row_func = $.fn.zato.cloud.aws.data_table.new_row;
     $.fn.zato.data_table.parse();

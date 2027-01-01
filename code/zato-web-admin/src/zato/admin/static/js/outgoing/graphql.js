@@ -17,7 +17,7 @@ $.fn.zato.data_table.GraphQLOutconn = new Class({
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.GraphQLOutconn;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.graphql.data_table.new_row;
     $.fn.zato.data_table.parse();

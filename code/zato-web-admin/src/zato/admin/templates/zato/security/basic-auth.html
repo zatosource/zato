@@ -6,6 +6,7 @@
 
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -19,6 +20,7 @@
 
     {% comment %} Common JS {% endcomment %}
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
 
     {% comment %} Basic Auth {% endcomment %}
@@ -69,7 +71,7 @@
                         <th><a href="#">Name</a></th>
                         <th><a href="#">Username</a></th>
                         <th><a href="#">Realm</a></th>
-                        <th>&nbsp;</th>
+                        <th class="zato-action-column">Password</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
@@ -92,7 +94,7 @@
                         <td>{{ item.name }}</td>
                         <td>{{ item.username }}</td>
                         <td>{{ item.realm }}</td>
-                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}')">Change password</a></td>
+                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}')">Change</a> | <a href="javascript:void(0)" onclick="$.fn.zato.data_table.reset_secret('{{ item.id }}', this)">Reset</a></td>
                         <td><a href="/zato/security/basic-auth/rate-limiting/{{ item.id }}/?name={{ item.name|urlencode }}">Rate limiting</a></td>
                         <td><a href="javascript:$.fn.zato.security.basic_auth.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.security.basic_auth.delete_('{{ item.id }}')">Delete</a></td>

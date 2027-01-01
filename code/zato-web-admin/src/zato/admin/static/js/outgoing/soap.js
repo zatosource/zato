@@ -497,7 +497,7 @@
 
         // $.fn.zato.http_soap.ebxml.init({panel_id: 'out-soap-create-tab-panel-ebxml'});
 
-        $('#data-table').tablesorter();
+        $.fn.zato.data_table.init_sorting('#data-table');
         $.fn.zato.data_table.class_ = $.fn.zato.data_table.OutgoingSOAP;
         $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.soap.data_table.new_row;
         $.fn.zato.data_table.parse();

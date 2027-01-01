@@ -13,7 +13,7 @@ $.fn.zato.data_table.MongoDB = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.MongoDB;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.mongodb.data_table.new_row;

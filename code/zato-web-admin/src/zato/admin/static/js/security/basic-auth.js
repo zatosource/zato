@@ -14,7 +14,7 @@ $.fn.zato.data_table.BasicAuth = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.BasicAuth;
     $.fn.zato.data_table.new_row_func = $.fn.zato.security.basic_auth.data_table.new_row;
@@ -78,7 +78,7 @@ $.fn.zato.security.basic_auth.data_table.new_row = function(item, data, include_
     row += String.format('<td>{0}</td>', item.name);
     row += String.format('<td>{0}</td>', item.username);
     row += String.format('<td>{0}</td>', item.realm);
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}')\">Change password</a>", item.id));
+    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}')\">Change</a> | <a href=\"javascript:void(0)\" onclick=\"$.fn.zato.data_table.reset_secret('{0}', this)\">Reset</a>", item.id));
     row += String.format('<td><a href="/zato/security/basic-auth/rate-limiting/{0}/?name={1}">Rate limiting</a></td>', item.id, encodeURIComponent(item.name));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.edit('{0}')\">Edit</a>", item.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.basic_auth.delete_('{0}');\">Delete</a>", item.id));

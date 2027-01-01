@@ -13,7 +13,7 @@ $.fn.zato.data_table.IBMMQOutconn = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.IBMMQOutconn;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.ibm_mq.data_table.new_row;

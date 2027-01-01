@@ -22,12 +22,15 @@ from django.template.response import TemplateResponse
 from zato.admin.web.forms import ChangePasswordForm
 from zato.admin.web.forms.security.basic_auth import CreateForm, EditForm
 from zato.admin.web.views import change_password as _change_password, CreateEdit, Delete as _Delete, Index as _Index, \
-     method_allowed
+     method_allowed, reset_secret
 from zato.admin.web.views.security.tier import get_tier_list
 from zato.common.json_internal import dumps
 
 # Bunch
 from zato.common.ext.bunch import Bunch
+
+if 0:
+    from zato.common.typing_ import any_
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +94,14 @@ class Delete(_Delete):
 @method_allowed('POST')
 def change_password(req):
     return _change_password(req, 'zato.security.basic-auth.change-password')
+
+# ################################################################################################################################
+# ################################################################################################################################
+
+@method_allowed('POST')
+def reset_password(req:'any_') -> 'JsonResponse':
+    out = reset_secret(req, 'zato.security.basic-auth.change-password')
+    return out
 
 # ################################################################################################################################
 # ################################################################################################################################

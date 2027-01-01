@@ -12,7 +12,7 @@ $.fn.zato.data_table.MTLS = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.MTLS;
     $.fn.zato.data_table.new_row_func = $.fn.zato.security.mtls.data_table.new_row;

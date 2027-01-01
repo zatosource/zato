@@ -13,7 +13,7 @@ $.fn.zato.data_table.APIKey = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.APIKey;
     $.fn.zato.data_table.new_row_func = $.fn.zato.security.apikey.data_table.new_row;
@@ -72,7 +72,7 @@ $.fn.zato.security.apikey.data_table.new_row = function(item, data, include_tr) 
     row += "<td class='impexp'><input type='checkbox' /></td>";
     row += String.format('<td>{0}</td>', item.name);
     row += String.format('<td id="item_header_{0}">{1}</td>', item.id, item.header);
-    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}', 'Change API key', 'API key', 'API key')\">Change API key</a>", item.id));
+    row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.data_table.change_password('{0}', 'Change API key', 'API key', 'API key')\">Change</a> | <a href=\"javascript:void(0)\" onclick=\"$.fn.zato.data_table.reset_secret('{0}', this)\">Reset</a>", item.id));
     row += String.format('<td><a href="/zato/security/apikey/rate-limiting/{0}/?name={1}">Rate limiting</a></td>', item.id, encodeURIComponent(item.name));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.apikey.edit('{0}')\">Edit</a>", item.id));
     row += String.format('<td>{0}</td>', String.format("<a href=\"javascript:$.fn.zato.security.apikey.delete_('{0}');\">Delete</a>", item.id));

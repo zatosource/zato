@@ -32,7 +32,7 @@ $(document).ready(function() {
     $.fn.zato.outgoing.kafka.producer_tab.init();
     $.fn.zato.delivery_tab.init();
 
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.KafkaOutgoing;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.kafka.data_table.new_row;
     $.fn.zato.data_table.parse();

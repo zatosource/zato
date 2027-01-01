@@ -13,7 +13,7 @@ $.fn.zato.data_table.MCPGateway = new Class({
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.MCPGateway;
     $.fn.zato.data_table.parse();
 })

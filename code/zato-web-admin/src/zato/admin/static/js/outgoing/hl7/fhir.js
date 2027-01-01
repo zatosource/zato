@@ -34,7 +34,7 @@ $(document).ready(function() {
     // The Delivery tab's popover is set up once for both popups
     $.fn.zato.delivery_tab.init();
 
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.HL7FHIROutconn;
     $.fn.zato.data_table.new_row_func = $.fn.zato.outgoing.hl7.fhir.data_table.new_row;
     $.fn.zato.data_table.parse();

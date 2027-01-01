@@ -13,7 +13,7 @@ $.fn.zato.data_table.HL7MLLPChannel = new Class({
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.HL7MLLPChannel;
     $.fn.zato.data_table.parse();
     $.fn.zato.channel.hl7.mllp.init_copy_address_link();

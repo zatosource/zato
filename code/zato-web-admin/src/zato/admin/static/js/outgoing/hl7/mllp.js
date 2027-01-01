@@ -19,7 +19,7 @@ $.fn.zato.data_table.HL7MLLPOutconn = new Class({
 // ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.HL7MLLPOutconn;
     $.fn.zato.data_table.parse();
 })

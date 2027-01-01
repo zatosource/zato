@@ -5,6 +5,7 @@
 {% block "extra_css" %}
     <link rel="stylesheet" type="text/css" href="/static/css/jquery.alerts.css">
     <link rel="stylesheet" type="text/css" href="/static/css/shared/how-it-works.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/action-runner.css">
 {% endblock %}
 
 {% block "extra_js" %}
@@ -17,6 +18,7 @@
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/tippy/tippy.js"></script>
 
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/common.js"></script>
+    <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/action-runner.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/shared/how-it-works.js"></script>
     <script nonce="{{ csp_nonce }}" type="text/javascript" src="/static/js/security/apikey.js"></script>
 
@@ -61,7 +63,7 @@
                         <th>&nbsp;</th>
                         <th><a href="#">Name</a></th>
                         <th><a href="#">Header</a></th>
-                        <th>&nbsp;</th>
+                        <th class="zato-action-column">API Key</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
                         <th>&nbsp;</th>
@@ -83,7 +85,7 @@
                         <td class="impexp"><input type="checkbox" /></td>
                         <td>{{ item.name }}</td>
                         <td id="item_header_{{ item.id }}">{{ item.header|default:"X-API-Key" }}</td>
-                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}', 'Change API key', 'API key', 'API key')">Change API key</a></td>
+                        <td><a href="javascript:$.fn.zato.data_table.change_password('{{ item.id }}', 'Change API key', 'API key', 'API key')">Change</a> | <a href="javascript:void(0)" onclick="$.fn.zato.data_table.reset_secret('{{ item.id }}', this)">Reset</a></td>
                         <td><a href="/zato/security/apikey/rate-limiting/{{ item.id }}/?name={{ item.name|urlencode }}">Rate limiting</a></td>
                         <td><a href="javascript:$.fn.zato.security.apikey.edit('{{ item.id }}')">Edit</a></td>
                         <td><a href="javascript:$.fn.zato.security.apikey.delete_('{{ item.id }}')">Delete</a></td>

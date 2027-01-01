@@ -42,6 +42,12 @@
  *
  *   $.fn.zato.action_runner.close_all();
  *
+ * An on_success callback with work of its own to complete first, e.g. a copy to the clipboard,
+ * reports the outcome of that work in the same tooltip with:
+ *
+ *   $.fn.zato.action_runner.show_success(instance, 'Done', 2000);
+ *   $.fn.zato.action_runner.show_error(instance, result, 'Response');
+ *
  * An action that sends its request on its own shows the same spinner and label with:
  *
  *   var instance = $.fn.zato.action_runner.show_busy(<element>, 'Saving', 'bottom');
@@ -342,6 +348,27 @@ $.fn.zato.action_runner = {
         return out;
     },
 
+    // Replaces what the tooltip shows with the label and hides the tooltip after hide_ms
+    show_success: function(instance, label, hide_ms) {
+        instance.show();
+        _render_success(instance, label, hide_ms);
+    },
+
+    // Replaces what the tooltip shows with the error of the result and its Show details link
+    show_error: function(instance, result, details_modal_title) {
+        instance.show();
+        _details_seq += 1;
+        var details_id = 'action-details-' + _details_seq + '-' + Date.now();
+        _details_store[details_id] = {
+            title: details_modal_title,
+            body: result.details_body,
+            lexer: result.details_lexer,
+            status_code: result.status_code,
+            instance: instance
+        };
+        _render_error(instance, result.label, details_id);
+    },
+
     run: function(opts) {
 
         var link_elem = opts.link_elem;
@@ -434,7 +461,6 @@ $.fn.zato.action_runner = {
 
         var callback = function(jqXHR, textStatus) {
             console.log('[action_runner] callback: status=' + jqXHR.status + ' textStatus=' + textStatus);
-            console.log('[action_runner] callback: responseText=' + String(jqXHR.responseText).substring(0, 300));
 
             // The response beat the lead-in - the spinner is no longer needed.
             if(show_timer) {
@@ -455,24 +481,13 @@ $.fn.zato.action_runner = {
                     if(on_success) {
                         on_success(instance, r);
                     } else {
-                        instance.show();
-                        _render_success(instance, r.label, success_hide_ms);
+                        $.fn.zato.action_runner.show_success(instance, r.label, success_hide_ms);
                     }
                 } else {
                     if(on_error) {
                         on_error(instance, r);
                     }
-                    instance.show();
-                    _details_seq += 1;
-                    var details_id = 'action-details-' + _details_seq + '-' + Date.now();
-                    _details_store[details_id] = {
-                        title: details_modal_title,
-                        body: r.details_body,
-                        lexer: r.details_lexer,
-                        status_code: r.status_code,
-                        instance: instance
-                    };
-                    _render_error(instance, r.label, details_id);
+                    $.fn.zato.action_runner.show_error(instance, r, details_modal_title);
                 }
             };
 

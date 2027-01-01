@@ -575,6 +575,37 @@ $.fn.zato.data_table.text_extraction = function(node) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
+// The class of a header whose column contains actions, e.g. Change or Download, rather than data
+$.fn.zato.data_table.action_column_class = 'zato-action-column';
+
+// Makes a data table sortable by its data columns. A column is not sortable if its header
+// has no text, e.g. Edit or Delete, or if the header has the class of an action column.
+$.fn.zato.data_table.init_sorting = function(container_selector) {
+
+    $(container_selector).each(function() {
+
+        var table = $(this);
+        var headers = {};
+
+        table.find('thead th').each(function(headerIndex) {
+            var header = $(this);
+            var hasText = $.trim(header.text()) !== '';
+            var isActionColumn = header.hasClass($.fn.zato.data_table.action_column_class);
+
+            if(!hasText || isActionColumn) {
+                headers[headerIndex] = {sorter: false};
+            }
+        });
+
+        table.tablesorter({
+            headers: headers,
+            textExtraction: $.fn.zato.data_table.text_extraction
+        });
+    });
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
 $.fn.zato.data_table.reset_form = function(form_id) {
     var form = $(form_id);
 
@@ -1516,6 +1547,110 @@ $.fn.zato.data_table.ping = function(id, link_elem) {
         url: url,
         details_modal_title: 'Ping response',
         success_hide_ms: 2000
+    });
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+$.fn.zato.data_table.reset_secret_config = {
+    url: './reset-password/',
+    placement: 'bottom',
+    workingLabel: 'Working ..',
+    workingMinMS: 600,
+    doneLabel: 'Done and copied to clipboard',
+    doneShownMS: 2000,
+    errorLabel: 'Reset failed',
+    copyErrorLabel: 'Reset but not copied to clipboard',
+    detailsTitle: 'Reset response',
+    noResponseDetails: 'No response from the server'
+};
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+$.fn.zato.data_table._parse_reset_secret = function(jqXHR) {
+
+    var config = $.fn.zato.data_table.reset_secret_config;
+
+    var out = {
+        is_success: false,
+        label: config.errorLabel,
+        details_title: config.errorLabel,
+        details_body: jqXHR.responseText,
+        details_lexer: '',
+        status_code: jqXHR.status
+    };
+
+    // A request that never reached the server has no response text at all
+    if(jqXHR.responseText === undefined) {
+        out.details_body = config.noResponseDetails;
+        return out;
+    }
+
+    // An error page, unlike a response of the reset view, is not JSON
+    var response = null;
+    try {
+        response = JSON.parse(jqXHR.responseText);
+    } catch(error) {
+        return out;
+    }
+
+    if(response.is_success) {
+        out.is_success = true;
+        out.label = config.doneLabel;
+        out.details_body = '';
+        out.secret = response.secret;
+    }
+    else {
+        out.details_body = response.details;
+    }
+
+    return out;
+}
+
+/* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+// Has the server generate and set a new secret of a row's definition, then copies the secret to the clipboard.
+$.fn.zato.data_table.reset_secret = function(id, link) {
+
+    var config = $.fn.zato.data_table.reset_secret_config;
+    var resetLink = $(link);
+
+    // One reset at a time, so the secret in the clipboard is always the one that was set last
+    if(resetLink.data('is-resetting')) {
+        return;
+    }
+    resetLink.data('is-resetting', true);
+
+    $.fn.zato.action_runner.run({
+        link_elem: link,
+        url: config.url,
+        data: $.param({id: id}),
+        placement: config.placement,
+        spinner_label: config.workingLabel,
+        min_wait_ms: config.workingMinMS,
+        details_modal_title: config.detailsTitle,
+        parse: $.fn.zato.data_table._parse_reset_secret,
+
+        on_complete: function() {
+            resetLink.data('is-resetting', false);
+        },
+
+        on_success: function(instance, result) {
+
+            // The clipboard is accessed inside of the promise, so its absence is reported like any other copy error ..
+            var copied = Promise.resolve().then(function() {
+                return navigator.clipboard.writeText(result.secret);
+            });
+
+            // .. and the tooltip says that the secret was copied only once it was.
+            copied.then(function() {
+                $.fn.zato.action_runner.show_success(instance, result.label, config.doneShownMS);
+            }, function(error) {
+                result.label = config.copyErrorLabel;
+                result.details_body = String(error);
+                $.fn.zato.action_runner.show_error(instance, result, config.detailsTitle);
+            });
+        }
     });
 }
 
@@ -3173,7 +3308,7 @@ $.fn.zato.time_ago.init_table = function(container_selector) {
     var config = $.fn.zato.time_ago.config;
 
     $.fn.zato.time_ago.init(container_selector);
-    $(container_selector).tablesorter({textExtraction: $.fn.zato.data_table.text_extraction});
+    $.fn.zato.data_table.init_sorting(container_selector);
     $.fn.zato.time_ago.start_auto_refresh(container_selector, config.refresh_url);
 }
 

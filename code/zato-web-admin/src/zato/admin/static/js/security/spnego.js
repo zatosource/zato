@@ -12,7 +12,7 @@ $.fn.zato.data_table.SPNEGO = new Class({
 // /////////////////////////////////////////////////////////////////////////////
 
 $(document).ready(function() {
-    $('#data-table').tablesorter();
+    $.fn.zato.data_table.init_sorting('#data-table');
     $.fn.zato.data_table.password_required = false;
     $.fn.zato.data_table.class_ = $.fn.zato.data_table.SPNEGO;
     $.fn.zato.data_table.new_row_func = $.fn.zato.security.spnego.data_table.new_row;
