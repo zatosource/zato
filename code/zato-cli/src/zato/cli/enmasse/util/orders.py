@@ -107,14 +107,14 @@ _object_order['groups']     = 'name', 'quota_tier', 'members:list',
 
 _object_order['event_permission'] = 'pattern', 'is_active', 'security:list', 'usage_retention',
 
-_object_order['channel_rest'] = ('name', 'is_active', 'service', 'workflow', 'workflow_responds', 'workflow_business_key', \
+_object_order['channel_rest'] = ('name', 'is_active', 'service', \
     'url_path', 'security', 'data_format', 'method', \
     'content_type', 'timeout', 'is_audit_log_active', 'is_audit_export_payload_active', 'should_include_in_openapi', \
     'gateway_service_list:list', \
     'groups:list', \
     'rate_limiting:list', 'response_cache:dict', 'is_deprecated', 'deprecation_sunset', 'deprecation_successor') + \
     Channel_Delivery_Fields + ('alerts:dict',)
-_object_order['channel_soap'] = ('name', 'is_active', 'service', 'workflow', 'workflow_responds', 'workflow_business_key', \
+_object_order['channel_soap'] = ('name', 'is_active', 'service', \
     'url_path', 'security', 'soap_action', 'soap_version', \
     'use_mtom', 'method', 'content_type', 'timeout', 'is_audit_log_active', 'is_audit_export_payload_active', \
     'groups:list', 'rate_limiting:list', 'response_cache:dict') + Channel_Delivery_Fields + ('alerts:dict',)
@@ -128,7 +128,7 @@ _object_order['outgoing_soap'] = ('name', 'is_active', 'host', 'port', 'url_path
     'tls_client_cert', 'tls_client_key', 'body_credentials') + Retry_Fields + Delivery_Fields + Invocation_Order_Fields_SOAP + \
     ('alerts:dict',)
 
-_object_order['scheduler'] = 'name', 'is_active', 'service', 'workflow', 'workflow_overlap', 'job_type', 'start_date', 'seconds', 'minutes', 'hours', \
+_object_order['scheduler'] = 'name', 'is_active', 'service', 'job_type', 'start_date', 'seconds', 'minutes', 'hours', \
     'days', 'extra:list',
 _object_order['ldap']  = 'name', 'is_active', 'username', 'auth_type', 'server_list:list',
 _object_order['llm']   = 'name', 'is_active', 'model', 'address', 'pool_size', 'timeout', 'max_tokens', \
@@ -170,8 +170,7 @@ _object_order['outgoing_amqp'] = 'name', 'is_active', 'address', 'username', 'co
 _object_order['channel_azure_service_bus']  = _object_order['channel_amqp']
 _object_order['outgoing_azure_service_bus'] = _object_order['outgoing_amqp']
 
-_object_order['channel_kafka'] = ('name', 'is_active', 'address', 'topics:list', 'group_id', 'service', 'workflow', \
-    'workflow_business_key', 'workflow_offset_commit', \
+_object_order['channel_kafka'] = ('name', 'is_active', 'address', 'topics:list', 'group_id', 'service', \
     'security', 'sasl_mechanism', 'ssl', 'ssl_ca_file', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', \
     'auto_offset_reset', 'max_message_size', 'max_in_flight', 'should_deliver_tombstones', 'dedup_header', 'dedup_ttl', \
     'routing:list', 'is_audit_log_active', 'is_audit_export_payload_active') + Retry_Fields + Delivery_Fields
@@ -179,7 +178,7 @@ _object_order['channel_kafka'] = ('name', 'is_active', 'address', 'topics:list',
 # The connections a gateway exposes as tools - each allow list is a YAML list.
 _mcp_connection_list_fields = tuple(f'{key}:list' for key in MCP.Connection_List_Keys)
 
-_object_order['mcp_gateway']   = ('name', 'public_name', 'is_active', 'url_path', 'services:list', 'workflow_tools:list', \
+_object_order['mcp_gateway']   = ('name', 'public_name', 'is_active', 'url_path', 'services:list', \
     'security_groups:list', \
     'is_audit_log_active', 'skills:list', 'session_ttl', 'invoke_timeout', 'validate_input', 'allow_agent_filters', \
     'max_response_size', 'size_cap_mode', 'min_size_threshold', 'characters_per_token', \

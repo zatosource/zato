@@ -1,7 +1,7 @@
 
 // Dashboard kit - the chips of a form's select. A security definition has the chip of its type
 // before its name, in the rows of the menu and in the input, and a picked handler has the chip
-// of its type in the input, with the version of a workflow dimmed after the workflow's name.
+// of its type in the input.
 // Loaded after dashboard-kit/select.js and before dashboard-kit/native-select.js.
 
 (function() {
@@ -51,8 +51,7 @@
         // and the chip of each type of handler
         type_attribute: 'data-type',
         handler_types: {
-            service:  {chip: 'Service',  tone: 'handler'},
-            workflow: {chip: 'Workflow', tone: 'handler'}
+            service: {chip: 'Service', tone: 'handler'}
         }
     };
 

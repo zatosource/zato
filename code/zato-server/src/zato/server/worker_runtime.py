@@ -34,7 +34,6 @@ from zato.server.event_rules_query import handle_event_rules_query, is_event_rul
 from zato.server.outgoing_region import bind_outgoing_control, handle_outgoing_query
 from zato.server.reload_retry import next_reload_retry_delay, Reload_Retry_Initial_Seconds
 from zato.server.worker_liveness import reopen_worker_logs, write_heartbeat
-from zato.server.workflow_query import handle_workflow_query, is_workflow_query
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -213,12 +212,9 @@ class WorkerRuntime:
 # ################################################################################################################################
 
     def on_query(self, body:'anydict') -> 'anydict | None':
-        """ Answers a query of the config process, which is a check of a workflow, a deployment of a file of rules
-        or an action on the delivery of an outgoing queue.
+        """ Answers a query of the config process, which is a deployment of a file of rules or an action on the delivery of an outgoing queue.
         """
-        if is_workflow_query(body):
-            out = handle_workflow_query(self.server, body)
-        elif is_event_rules_query(body):
+        if is_event_rules_query(body):
             out = handle_event_rules_query(self.server, body)
         else:
             handle_outgoing_query(self.server.pubsub_push_delivery, body)

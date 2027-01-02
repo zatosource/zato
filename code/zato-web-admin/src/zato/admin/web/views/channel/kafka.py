@@ -18,7 +18,7 @@ from zato.admin.web.forms import add_select_from_service
 from zato.admin.web.forms.channel.kafka import CreateForm, EditForm
 from zato.admin.web.handler import get_handler, get_listed_handler
 from zato.admin.web.views import CreateEdit, Delete as _Delete, Index as _Index, method_allowed, SecurityList, SKIP_VALUE
-from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE, Workflow_Handler
+from zato.common.api import GENERIC, KAFKA, SEC_DEF_TYPE
 from zato.common.ext.bunch import Bunch
 
 # ################################################################################################################################
@@ -147,8 +147,7 @@ class _CreateEdit(CreateEdit):
 
     def pre_process_input_dict(self, input_dict:'anydict') -> 'None':
 
-        # The channel invokes a service, and the other key of its handler is kept empty
-        input_dict[Workflow_Handler.Key_Workflow] = ''
+        # The service that the channel invokes
         input_dict.update(get_handler(self.req.POST, self.form_prefix))
 
         # The Consumer and Routing tabs' fields

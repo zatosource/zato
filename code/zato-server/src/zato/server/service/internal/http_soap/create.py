@@ -41,7 +41,7 @@ class Create(_CreateEdit):
     name = 'zato.http-soap.create'
 
     input = 'name', 'url_path', 'connection', \
-        '-service', Int('-service_id'), '-workflow', '-workflow_responds', '-workflow_business_key', \
+        '-service', Int('-service_id'), \
         AsIs('-security_id'), '-method', '-soap_action', '-soap_version', '-data_format', \
         '-host', '-ping_method', '-pool_size', Boolean('-merge_url_params_req'), '-url_params_pri', '-params_pri', \
         '-timeout', '-content_type', \
@@ -150,7 +150,7 @@ class Create(_CreateEdit):
             if input.connection == CONNECTION.CHANNEL:
                 handler = self._get_channel_handler(session, input)
             else:
-                handler = ChannelHandler(None, None, False)
+                handler = ChannelHandler(None, False)
 
             # Will raise exception if the security type doesn't match connection
             # type and transport
@@ -185,7 +185,6 @@ class Create(_CreateEdit):
                 item.soap_version = input.soap_version or None
                 item.data_format = input.data_format
                 item.service = handler.service
-                item.workflow_name = handler.workflow_name
                 item.ping_method = input.ping_method
                 item.pool_size = input.get('pool_size') or MISC.DEFAULT_HTTP_POOL_SIZE
                 item.merge_url_params_req = input.merge_url_params_req

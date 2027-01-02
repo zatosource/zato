@@ -11,18 +11,16 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 
 # stdlib
 from dataclasses import dataclass
-from json import loads
 from logging import getLogger
 from time import monotonic
 from traceback import format_exc
-from typing import NamedTuple
 
 # gevent
 from gevent import sleep, spawn
 from gevent.queue import Queue
 
 # Zato
-from zato.common.api import HTTP_SOAP, KAFKA, PubSub, Workflow_Handler
+from zato.common.api import HTTP_SOAP, KAFKA, PubSub
 from zato.common.audit_log.common import AuditBody, AuditEvent, AuditOutcome, AuditSource
 from zato.common.pubsub.delivery import deliver_with_policy, DeliveryExhausted, DeliveryInterrupted, wait_between_rounds
 from zato.common.pubsub.dlq import move_to_dlq
@@ -30,8 +28,7 @@ from zato.common.pubsub.outgoing import Attempts_None, build_envelope, decode_pa
     Key_Service
 from zato.common.util.api import new_cid_server
 from zato.common.util.retry import RetryPolicy
-from zato.common.util.workflow_handler import get_business_key
-from zato.server.queue_bridge.recv import build_channel_request, invoke_channel_service, parse_routing, Route, route_message
+from zato.server.queue_bridge.recv import build_channel_request, invoke_channel_service, parse_routing, route_message
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -72,16 +69,6 @@ _dedup_value = '1'
 lane_dict      = dict['anytuple', Queue]
 greenlet_list  = list['Greenlet']
 channel_dict   = dict[int, 'KafkaChannel']
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-class WorkflowStart(NamedTuple):
-    """ How a Kafka channel starts a workflow - the field of a message whose value is the key of the start,
-    or no field for the place of the message in its topic, and when the offset of the message is committed.
-    """
-    business_key: str
-    offset_commit: str
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -143,100 +130,20 @@ def _audit_kafka_attempt(
 
 # ################################################################################################################################
 
-def _workflow_input(payload:'bytes') -> 'any_':
-    """ The input of a workflow started by a Kafka message - the parsed JSON of the message, or its text
-    when the message is not JSON.
-    """
-    data, _ = decode_payload(payload)
-
-    try:
-        out = loads(data)
-    except ValueError:
-        out = data
-
-    return out
-
-# ################################################################################################################################
-
-def get_workflow_start(config:'anydict') -> 'WorkflowStart':
-    """ Returns how a Kafka channel starts the workflows that its messages are routed to.
-    """
-    out = WorkflowStart(config[Workflow_Handler.Key_Business_Key], config[Workflow_Handler.Key_Offset_Commit])
-    return out
-
-# ################################################################################################################################
-
-def start_kafka_workflow(
-    server:'ParallelServer',
-    cid:'str',
-    workflow:'str',
-    payload:'bytes',
-    headers:'strdict',
-    start:'WorkflowStart',
-    ) -> 'any_':
-    """ Starts a workflow with a Kafka message, under the business key of the message or else under the topic,
-    the partition and the offset of the message as the idempotency key, so that a repeated delivery of the message
-    starts no second instance. A channel that commits the offset on completion waits until the instance ends,
-    and an instance that does not complete fails the delivery.
-    """
-    workflow_input = _workflow_input(payload)
-
-    # The key is the value of a field of the message ..
-    if start.business_key:
-        description = f'Kafka channel `{headers[_header.Channel]}`'
-        key = get_business_key(workflow_input, start.business_key, description)
-
-    # .. or the place of the message in its topic.
-    else:
-        topic = headers[_header.Topic]
-        partition = headers[_header.Partition]
-        offset = headers[_header.Offset]
-
-        separator = Workflow_Handler.Key_Separator
-        key = f'{topic}{separator}{partition}{separator}{offset}'
-
-    if start.offset_commit == Workflow_Handler.Offset_Commit_On_Completion:
-        responds = Workflow_Handler.Responds_Result
-    else:
-        responds = Workflow_Handler.Responds_Instance_ID
-
-    request = {
-        Workflow_Handler.Start_Key_Workflow_Name: workflow,
-        Workflow_Handler.Start_Key_Key: key,
-        Workflow_Handler.Start_Key_Input: workflow_input,
-        Workflow_Handler.Start_Key_Responds: responds,
-        Workflow_Handler.Start_Key_Open_Key_Prefix: '',
-    }
-
-    out = server.invoke(Workflow_Handler.Service_Start, request, cid=cid)
-    return out
-
-# ################################################################################################################################
-
 def invoke_kafka_service(
     server:'ParallelServer',
     cid:'str',
-    route:'Route',
+    service:'str',
     payload:'bytes',
     headers:'strdict',
-    start_settings:'WorkflowStart',
     ) -> 'any_':
-    """ One attempt at the service or the workflow a Kafka channel's message was routed to, recorded in the audit log
+    """ One attempt at the service a Kafka channel's message was routed to, recorded in the audit log
     under the message's cid, so that a replay from the DLQ lines up with the first attempts.
     """
     start = monotonic()
 
-    # A message routed to a workflow is recorded under the service that starts it
-    if route.workflow:
-        service = Workflow_Handler.Service_Start
-    else:
-        service = route.service
-
     try:
-        if route.workflow:
-            out = start_kafka_workflow(server, cid, route.workflow, payload, headers, start_settings)
-        else:
-            out = invoke_channel_service(server, cid, service, payload, headers)
+        out = invoke_channel_service(server, cid, service, payload, headers)
     except Exception as e:
         _audit_kafka_attempt(server, cid, service, payload, headers, start, AuditOutcome.Error, str(e))
         raise
@@ -251,10 +158,7 @@ def invoke_channel_request(server:'ParallelServer', cid:'str', request:'stranydi
     """
     payload = encode_payload(request)
 
-    route = Route(request[Key_Service], request[Workflow_Handler.Key_Workflow])
-    start = WorkflowStart(request[Workflow_Handler.Key_Business_Key], request[Workflow_Handler.Key_Offset_Commit])
-
-    out = invoke_kafka_service(server, cid, route, payload, request[Key_Headers], start)
+    out = invoke_kafka_service(server, cid, request[Key_Service], payload, request[Key_Headers])
     return out
 
 # ################################################################################################################################
@@ -401,10 +305,10 @@ class KafkaChannel:
                 return
 
         # .. a message no rule and no service takes goes nowhere ..
-        route = route_message(self.routing, config['service'], config['workflow'], topic, headers)
+        service = route_message(self.routing, config['service'], topic, headers)
 
-        if not route.has_handler():
-            logger.info('Skipping message from `%s` at %s/%s, channel `%s` has no service or workflow for it',
+        if not service:
+            logger.info('Skipping message from `%s` at %s/%s, channel `%s` has no service for it',
                 topic, partition, offset, channel_name)
             self._resolve(message)
             return
@@ -422,15 +326,10 @@ class KafkaChannel:
         # Each message has a correlation id of its own.
         cid = new_cid_server()
 
-        # How a workflow is started goes with the message, so that a replay from the DLQ starts it the same way.
-        start = get_workflow_start(config)
-
-        request = build_channel_request(route, payload, headers)
-        request[Workflow_Handler.Key_Business_Key] = start.business_key
-        request[Workflow_Handler.Key_Offset_Commit] = start.offset_commit
+        request = build_channel_request(service, payload, headers)
 
         def attempt() -> 'None':
-            _ = invoke_kafka_service(self.server, cid, route, payload, headers, start)
+            _ = invoke_kafka_service(self.server, cid, service, payload, headers)
 
         # The rounds go on until the message is delivered or moved to the DLQ.
         while not self._is_stopped:

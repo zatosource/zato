@@ -31,9 +31,6 @@ $.fn.zato.channel.kafka.routing_tab.config = {
     keyHeaderValue: 'header_value',
     keyService: 'service',
 
-    // The key of the other type of handler, which a stored rule always has and which is empty in a rule with a service
-    keyWorkflow: 'workflow',
-
     ruleLine: 'rule',
     ruleTitle: 'Routing rule',
 
@@ -64,8 +61,7 @@ $.fn.zato.channel.kafka.routing_tab.config.emptyRule = {
     topic: '',
     header_name: '',
     header_value: '',
-    service: '',
-    workflow: ''
+    service: ''
 };
 
 $.fn.zato.channel.kafka.routing_tab.state = {
@@ -360,7 +356,6 @@ $.fn.zato.channel.kafka.routing_tab.onRuleDone = function() {
     rule[config.keyHeaderValue] = tab.field(config.fieldHeaderValue).val().trim();
 
     rule[config.keyService] = tab.field(config.fieldService).val();
-    rule[config.keyWorkflow] = config.emptyRule[config.keyWorkflow];
 
     if(tab.state.editIndex >= 0) {
         tab.state.rules[tab.state.editIndex] = rule;

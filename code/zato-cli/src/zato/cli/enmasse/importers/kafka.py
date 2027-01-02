@@ -10,10 +10,10 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 from json import dumps
 
 # Zato
-from zato.common.api import GENERIC, HTTP_SOAP, KAFKA, SEC_DEF_TYPE, Sec_Def_Type_Name, Workflow_Handler
+from zato.common.api import GENERIC, HTTP_SOAP, KAFKA, SEC_DEF_TYPE, Sec_Def_Type_Name
 from zato.common.util.delivery_config import Delivery_Field_Defaults
-from zato.common.util.workflow_handler import set_start_settings, Start_Settings_Kafka, validate_handler_keys
 from zato.cli.enmasse.importers.generic import GenericConnectionImporter
+from zato.cli.enmasse.util.common import get_service_name
 from zato.cli.enmasse.util.delivery import prepare_delivery_fields
 from zato.cli.enmasse.util.invocation import Retry_Field_Defaults
 
@@ -57,10 +57,7 @@ Channel_Extra_Field_Defaults = dict(_common_extra_field_defaults)
 Channel_Extra_Field_Defaults.update({
     'topic': '',
     'group_id': '',
-    Workflow_Handler.Key_Service: '',
-    Workflow_Handler.Key_Workflow: '',
-    Workflow_Handler.Key_Business_Key: Workflow_Handler.Default_Business_Key,
-    Workflow_Handler.Key_Offset_Commit: Workflow_Handler.Default_Offset_Commit,
+    'service': '',
 })
 Channel_Extra_Field_Defaults.update(_consumer.Defaults)
 Channel_Extra_Field_Defaults.update(Retry_Field_Defaults)
@@ -127,7 +124,7 @@ def routing_to_text(value:'any_', conn_name:'str') -> 'str':
             if key not in _routing.KeyList:
                 raise Exception(f'Routing rule #{idx} of Kafka channel `{conn_name}` has an unknown key `{key}`')
 
-        validate_handler_keys(rule, f'Routing rule #{idx} of Kafka channel `{conn_name}`')
+        _ = get_service_name(rule, f'Routing rule #{idx} of Kafka channel `{conn_name}`')
 
         stored = {}
 
@@ -298,7 +295,7 @@ class ChannelKafkaImporter(_KafkaImporter):
 # ################################################################################################################################
 
     def validate_definition(self, connection_def:'anydict') -> 'None':
-        """ A channel needs at least one topic and exactly one of a service and a workflow, and what it includes
+        """ A channel needs at least one topic and a service, and what it includes
         of the consumer's settings and the delivery fields has to be what each field takes.
         """
         name = connection_def['name']
@@ -306,8 +303,7 @@ class ChannelKafkaImporter(_KafkaImporter):
         if not connection_def.get(_consumer.Field_Topics):
             raise Exception(f'{self.label} `{name}` needs at least one topic')
 
-        validate_handler_keys(connection_def, f'{self.label} `{name}`')
-        set_start_settings(connection_def, Start_Settings_Kafka, f'{self.label} `{name}`')
+        _ = get_service_name(connection_def, f'{self.label} `{name}`')
 
         validate_choice(connection_def, _consumer.Field_Auto_Offset_Reset, KAFKA.AUTO_OFFSET_RESET(), self.label)
         validate_int_fields(connection_def, Channel_Int_Fields, self.label)

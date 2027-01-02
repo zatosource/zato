@@ -13,7 +13,7 @@ from uuid import uuid4
 
 # Zato
 from zato.common.api import Audit_Config, FileTransfer, GENERIC as COMMON_GENERIC, HTTP_SOAP, KAFKA, \
-    SchedulerLink, SEC_DEF_TYPE, Sec_Def_Type_Name, Workflow_Handler, ZATO_NONE
+    SchedulerLink, SEC_DEF_TYPE, Sec_Def_Type_Name, ZATO_NONE
 from zato.common.alerting import config_map
 from zato.common.alerting.object_config import conn_type_to_alert_type, get_field_kinds as get_alert_field_kinds, \
     storage_name as alert_storage_name
@@ -37,8 +37,6 @@ from zato.common.util.sql import parse_instance_opaque_attr
 from zato.common.util.tcp import parse_address
 from zato.common.util.gateway import on_mcp_gateway_create_edit, on_mcp_gateway_delete
 from zato.common.util.rule_engine_api import on_rule_engine_api_create_edit, on_rule_engine_api_delete
-from zato.common.util.workflow_handler import parse_hl7_field_path, set_start_settings, Start_Settings_HL7, Start_Settings_Kafka, \
-    prepare_workflow_tools, validate_handler
 from zato.server.config_audit import get_model_snapshot, record_service_config_change
 from zato.server.generic.api.channel_hl7_mllp import clear_other_default_channels as clear_other_mllp_default_channels, \
     delete_rest_channel as delete_mllp_rest_channel
@@ -51,7 +49,6 @@ from zato.server.service.internal.generic.alert_settings import prepare_generic_
 from zato.server.service.internal.health_check import delete_health_check_job, has_health_check_config, sync_health_check_job, \
     validate_run_every
 from zato.server.service.internal.outgoing.file_transfer.schedule import delete_connection_jobs, resync_connection_jobs
-from zato.server.service.internal.workflow_handler import ensure_handler_list, ensure_workflow_is_deployed
 from zato.server.service.meta import DeleteMeta
 
 # Python 2/3 compatibility
@@ -119,32 +116,17 @@ def on_kafka_create_edit(service:'Service', data:'Bunch', model:'any_', old_name
 # ################################################################################################################################
 
 def on_kafka_channel_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
-    """ Checks a Kafka channel the way any Kafka connection is checked, and that the channel and each of its
-    routing rules name a service or a deployed workflow. A channel may name neither when its routing rules
-    take its messages, whereas each rule names exactly one.
+    """ Checks a Kafka channel the way any Kafka connection is checked, and that each of its routing rules
+    names a service. A channel may name no service of its own when its routing rules take its messages.
     """
     on_kafka_create_edit(service, data, model, old_name)
 
     name = data['name']
-    service_name = data.get(Workflow_Handler.Key_Service)
-    workflow_name = data.get(Workflow_Handler.Key_Workflow)
+    rules = parse_routing(data.get(KAFKA.Consumer.Field_Routing))
 
-    try:
-        if service_name:
-            if workflow_name:
-                validate_handler(service_name, workflow_name, f'Kafka channel `{name}`')
-
-        if workflow_name:
-            ensure_workflow_is_deployed(service, workflow_name)
-
-        rules = parse_routing(data.get(KAFKA.Consumer.Field_Routing))
-        ensure_handler_list(service, rules, f'A routing rule of Kafka channel `{name}`')
-
-        # A workflow that the channel or any of its rules names is started under the start settings of the channel.
-        set_start_settings(data, Start_Settings_Kafka, f'Kafka channel `{name}`')
-
-    except Exception as e:
-        raise BadRequest(service.cid, str(e))
+    for rule in rules:
+        if not rule.get(KAFKA.Routing.Key_Service):
+            raise BadRequest(service.cid, f'A routing rule of Kafka channel `{name}` names no service')
 
 # ################################################################################################################################
 
@@ -163,54 +145,6 @@ def on_mllp_outgoing_create_edit(service:'Service', data:'Bunch', model:'any_', 
         validate_mllp_client_paths(data)
     except HL7Exception as e:
         raise BadRequest(service.cid, str(e))
-
-# ################################################################################################################################
-
-def on_mllp_channel_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
-    """ Checks that an HL7 MLLP channel that names a workflow names no service, that the workflow is deployed,
-    and that the start settings of the channel are values that they accept.
-    """
-    name = data['name']
-
-    if workflow_name := data.get(Workflow_Handler.Key_Workflow):
-        try:
-            validate_handler(data.get(Workflow_Handler.Key_Service), workflow_name, f'HL7 MLLP channel `{name}`')
-            ensure_workflow_is_deployed(service, workflow_name)
-            set_start_settings(data, Start_Settings_HL7, f'HL7 MLLP channel `{name}`')
-
-            if business_key := data[Workflow_Handler.Key_Business_Key]:
-                _ = parse_hl7_field_path(business_key, f'HL7 MLLP channel `{name}`')
-
-        except Exception as e:
-            raise BadRequest(service.cid, str(e))
-
-# ################################################################################################################################
-
-def on_mcp_gateway_workflows_create_edit(service:'Service', data:'Bunch', model:'any_', old_name:'any_') -> 'None':
-    """ Checks that each workflow tool of an MCP gateway names a deployed workflow and a tool name that no other tool
-    of the gateway has, and that its start settings are values that they accept, then saves the gateway's channel.
-    """
-
-    # A gateway saved without workflow tools has none, and one saved without services has none either ..
-    workflow_tools = data.get(Workflow_Handler.Key_Tools)
-    if workflow_tools is None:
-        workflow_tools = []
-        data[Workflow_Handler.Key_Tools] = workflow_tools
-
-    services = data.get('services')
-    if services is None:
-        services = []
-
-    # .. each workflow tool it has is checked ..
-    try:
-        prepare_workflow_tools(workflow_tools, services, data['name'])
-        for workflow_tool in workflow_tools:
-            ensure_workflow_is_deployed(service, workflow_tool[Workflow_Handler.Tool_Key_Workflow])
-    except Exception as e:
-        raise BadRequest(service.cid, str(e))
-
-    # .. and the gateway's channel follows the gateway.
-    on_mcp_gateway_create_edit(service, data, model, old_name)
 
 # ################################################################################################################################
 
@@ -239,8 +173,7 @@ def prepare_delivery_settings(service:'Service', data:'Bunch') -> 'None':
 
 hook = {
     COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_KAFKA: on_kafka_channel_create_edit,
-    COMMON_GENERIC.CONNECTION.TYPE.CHANNEL_HL7_MLLP: on_mllp_channel_create_edit,
-    COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP: on_mcp_gateway_workflows_create_edit,
+    COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_MCP: on_mcp_gateway_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.GATEWAY_RULE_ENGINE: on_rule_engine_api_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_HL7_MLLP: on_mllp_outgoing_create_edit,
     COMMON_GENERIC.CONNECTION.TYPE.OUTCONN_KAFKA: on_kafka_create_edit,

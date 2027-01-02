@@ -153,7 +153,7 @@
     background: rgba(84, 105, 212, 0.08);
 }
 
-/* What a row shows dimmed after its text, e.g. the version of a workflow */
+/* What a row shows dimmed after its text */
 
 .zato-dropdown-item-detail {
     margin-left: 6px;

@@ -14,7 +14,7 @@ import re
 # Zato
 from zato.admin.web import alerts_tab
 from zato.common.alerting.object_config import alert_type_mcp
-from zato.common.api import API_Key, CONNECTION, GENERIC, Groups, SEC_DEF_TYPE, Workflow_Handler
+from zato.common.api import API_Key, CONNECTION, GENERIC, Groups, SEC_DEF_TYPE
 from zato.common.util.api import asbool
 from zato.common.util.gateway import get_mcp_group_name
 from zato.common.util.safeguards.common import Mode_Clean, Url_Mode_Remove
@@ -49,7 +49,7 @@ _hidden_security_names = {'ide_publisher', 'pubapi'}
 _hidden_security_name_part = 'zato.'
 
 # Fields the wizard does not edit, which a save of the wizard keeps as they are stored.
-_wizard_kept_field_names = ('session_ttl', 'invoke_timeout', Workflow_Handler.Key_Tools)
+_wizard_kept_field_names = ('session_ttl', 'invoke_timeout')
 
 # The multi-step wizard template, serving both the create and the edit page.
 _wizard_template = 'zato/gateway/mcp-wizard.html'

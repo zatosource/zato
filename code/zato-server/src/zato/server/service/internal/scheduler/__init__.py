@@ -23,7 +23,7 @@ except ImportError:
     from dateutil.parser import parse as parse_datetime
 
 # Zato
-from zato.common.api import EMAIL, FileTransfer, SCHEDULER, SchedulerLink, Workflow_Handler, ZATO_NONE
+from zato.common.api import EMAIL, FileTransfer, SCHEDULER, SchedulerLink, ZATO_NONE
 from zato.common.audit_log.scheduler_query import get_chart_data, get_history_page, get_history_since, get_job_aggregates, \
     get_log_entries, get_run_detail, get_timeline_events_since
 from zato.common.exception import ServiceMissingException, ZatoException
@@ -35,11 +35,8 @@ from zato.common.util.rest_invocation import clear_linked_job_fields, update_lin
 from zato.common.typing_ import any_, anydict, anylist, anytuple
 from zato.common.util.sql import elems_with_opaque, parse_instance_opaque_attr, set_instance_opaque_attrs
 from zato.common.util.time_ import parse_utc
-from zato.common.util.workflow_handler import set_start_settings, Start_Settings_Job
-from zato.server.scheduler_.adapter import No_Service_Name
 from zato.server.service import Int, Bool, List
 from zato.server.service.internal import AdminService
-from zato.server.service.internal.workflow_handler import ensure_handler
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -53,7 +50,7 @@ _service_name_prefix = 'zato.scheduler.job.'
 _entity_type = 'scheduler'
 _ib_params = ('weeks', 'days', 'hours', 'minutes', 'seconds')
 _new_params = ('jitter_ms', 'timezone', 'max_execution_time_ms',
-    'on_success_service', 'on_success_job', 'on_error_service', 'on_error_job', Workflow_Handler.Key_Overlap)
+    'on_success_service', 'on_success_job', 'on_error_service', 'on_error_job')
 
 # This one is stored in the job's opaque attributes only - it points back to the IMAP connection
 # that the job was auto-created for and it must never be sent to the scheduler process itself.
@@ -89,18 +86,6 @@ default_page = 1
 default_page_size = 50
 
 # ################################################################################################################################
-# ################################################################################################################################
-
-def _job_service_name(job:'any_') -> 'any_':
-    """ Returns the name of the service of a job, or None for a job handled by a workflow.
-    """
-    if job.service:
-        out = job.service.name
-    else:
-        out = None
-
-    return out
-
 # ################################################################################################################################
 
 def _item_by_id(items:'anylist', id_:'int') -> 'anydict | None':
@@ -283,13 +268,12 @@ class _SchedulerAdmin(AdminService):
         return out
 
     def _enrich_job(self, item:'anydict') -> 'anydict':
-        """ Adds resolved service_name and service_id to a job dict, both of which are None for a job
-        handled by a workflow.
+        """ Adds resolved service_name and service_id to a job dict.
         """
         out = dict(item)
         service_name = item['service']
         out['service_name'] = service_name
-        if service_name and self._service_by_name(service_name):
+        if self._service_by_name(service_name):
             out['service_id'] = self.server.service_store.get_service_id_by_name(service_name)
         else:
             out['service_id'] = None
@@ -311,7 +295,6 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     job_type = input.job_type
     name = input.name
     service_name = input.service
-    workflow_name = input.workflow
     logger = self.logger
     cid = self.cid
 
@@ -348,19 +331,11 @@ def _create_edit(self:'any_', action:'str') -> 'None':
             return
         raise ZatoException(cid, f'Job `{name}` already exists')
 
-    # A job is handled by exactly one of a service and a workflow ..
-    ensure_handler(self, service_name, workflow_name, f'Job `{name}`')
-
-    # .. a workflow is started under the start settings of the job ..
-    if workflow_name:
-        set_start_settings(input, Start_Settings_Job, f'Job `{name}`')
-
-    # .. and a service that handles a job must exist.
-    if service_name:
-        if not self._service_by_name(service_name):
-            msg = f'Service `{service_name}` does not exist'
-            logger.info(msg)
-            raise ServiceMissingException(cid, msg)
+    # The service that handles a job must exist.
+    if not self._service_by_name(service_name):
+        msg = f'Service `{service_name}` does not exist'
+        logger.info(msg)
+        raise ServiceMissingException(cid, msg)
 
     # An edit only ever changes what it names - everything the caller left out is read back
     # from the job before anything else looks at the input.
@@ -387,19 +362,12 @@ def _create_edit(self:'any_', action:'str') -> 'None':
     else:
         data = {}
 
-    # The scheduler receives the service of a job that a workflow handles as an empty name
-    if service_name is None:
-        scheduler_service_name = No_Service_Name
-    else:
-        scheduler_service_name = service_name
-
     data.update({
         'name': name,
         'is_active': is_active,
         'job_type': job_type,
         'start_date': start_iso,
-        'service': scheduler_service_name,
-        'workflow': workflow_name,
+        'service': service_name,
         'extra': extra if extra else None,
     })
 
@@ -438,13 +406,9 @@ def _create_edit(self:'any_', action:'str') -> 'None':
 
     try:
         with closing(self.odb.session()) as session:
-            # A job handled by a workflow has no service row
-            if service_name:
-                service_row = session.query(ServiceModel).filter_by(name=service_name).first()
-                if not service_row:
-                    raise ZatoException(cid, f'Service `{service_name}` not found in ODB')
-            else:
-                service_row = None
+            service_row = session.query(ServiceModel).filter_by(name=service_name).first()
+            if not service_row:
+                raise ZatoException(cid, f'Service `{service_name}` not found in ODB')
 
             if action == 'edit':
                 job_row:'any_' = session.query(Job).filter_by(id=input.id).first()
@@ -456,7 +420,6 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                 job_row.job_type = job_type
                 job_row.start_date = start_date
                 job_row.service = service_row
-                job_row.workflow_name = workflow_name
                 job_row.extra = extra if extra else None
             else:
                 previous_name = name
@@ -466,7 +429,6 @@ def _create_edit(self:'any_', action:'str') -> 'None':
                 job_row.job_type = job_type
                 job_row.start_date = start_date
                 job_row.service = service_row
-                job_row.workflow_name = workflow_name
                 job_row.extra = extra if extra else None
                 session.add(job_row)
                 session.flush()
@@ -597,11 +559,11 @@ def _create_edit(self:'any_', action:'str') -> 'None':
 class _CreateEdit(_SchedulerAdmin):
     """ A base class for both creating and editing scheduler jobs.
     """
-    input = 'name', '-is_active', 'job_type', '-service', '-workflow', 'start_date', \
+    input = 'name', '-is_active', 'job_type', 'service', 'start_date', \
         Int('-id'), '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', \
         '-cron_definition', '-should_ignore_existing', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
-        '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', '-workflow_overlap', \
+        '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
         Int('-imap_conn_id'), '-link_conn_type', Int('-link_conn_id'), '-link_kind'
     output = '-id', '-name', '-cron_definition'
 
@@ -614,8 +576,8 @@ class _CreateEdit(_SchedulerAdmin):
 class _Get(_SchedulerAdmin):
     """ Base class for services that return scheduler job data.
     """
-    output = 'id', 'name', 'is_active', 'job_type', 'start_date', '-service_id', '-service_name', '-workflow_name', \
-        '-workflow_overlap', '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', '-cron_definition', \
+    output = 'id', 'name', 'is_active', 'job_type', 'start_date', '-service_id', '-service_name', \
+        '-extra', '-weeks', '-days', '-hours', '-minutes', '-seconds', '-repeats', '-cron_definition', \
         '-jitter_ms', '-timezone', '-max_execution_time_ms', \
         '-on_success_service', '-on_success_job', '-on_error_service', '-on_error_job', \
         '-imap_conn_id', '-link_conn_type', '-link_conn_id', '-link_kind', '-last_run_utc', Int('-last_duration_ms')
@@ -692,8 +654,8 @@ class GetByID(_Get):
             job = session.query(Job).filter_by(id=job_id).first()
             if job:
                 item = {'id': job.id, 'name': job.name, 'is_active': job.is_active, 'job_type': job.job_type,
-                        'start_date': job.start_date.isoformat(), 'service': _job_service_name(job),
-                        'workflow_name': job.workflow_name, 'extra': job.extra}
+                        'start_date': job.start_date.isoformat(), 'service': job.service.name,
+                        'extra': job.extra}
                 item.update(parse_instance_opaque_attr(job))
                 ib = session.query(IntervalBasedJob).filter_by(job_id=job.id).first()
                 if ib:
@@ -753,8 +715,8 @@ class GetByName(_Get):
             job = session.query(Job).filter_by(name=self.request.input.name).first()
             if job:
                 item = {'id': job.id, 'name': job.name, 'is_active': job.is_active, 'job_type': job.job_type,
-                        'start_date': job.start_date.isoformat(), 'service': _job_service_name(job),
-                        'workflow_name': job.workflow_name, 'extra': job.extra}
+                        'start_date': job.start_date.isoformat(), 'service': job.service.name,
+                        'extra': job.extra}
                 item.update(parse_instance_opaque_attr(job))
                 ib = session.query(IntervalBasedJob).filter_by(job_id=job.id).first()
                 if ib:

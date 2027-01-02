@@ -12,13 +12,11 @@ from datetime import datetime, timedelta, timezone
 
 # Zato
 from zato.cli.enmasse.util import preprocess_item
-from zato.cli.enmasse.util.common import get_handler_service
-from zato.common.api import Workflow_Handler
+from zato.cli.enmasse.util.common import get_handler_service, get_service_name
 from zato.common.odb.model import Job, IntervalBasedJob, to_json
 from zato.common.odb.query import job_list
 from zato.common.util.api import parse_datetime
 from zato.common.util.sql import set_instance_opaque_attrs
-from zato.common.util.workflow_handler import get_handler_names, set_start_settings, Start_Settings_Job
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -38,8 +36,8 @@ logger = logging.getLogger(__name__)
 
 _interval_based_job_attrs = {'weeks', 'days', 'hours', 'minutes', 'seconds', 'repeats'}
 
-# The keys of the service or the workflow that handles a job, set as the relationship and the column of the job
-_handler_keys = (Workflow_Handler.Key_Service, Workflow_Handler.Key_Workflow)
+# The key of the service that handles a job, set as the relationship of the job
+_handler_keys = ('service',)
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -134,8 +132,8 @@ class SchedulerImporter:
             yaml_def = preprocess_item(yaml_def)
             name = yaml_def['name']
 
-            # A job is handled by exactly one of a service and a workflow
-            _ = get_handler_names(yaml_def, f'Scheduler job `{name}`')
+            # A job is handled by a service, which is required
+            _ = get_service_name(yaml_def, f'Scheduler job `{name}`')
 
             # Update existing definition
             if name in db_defs:
@@ -155,13 +153,9 @@ class SchedulerImporter:
 
     def create_job_definition(self, job_def:'anydict', session:'SASession') -> 'any_':
 
-        # Get the service instance, there is none for a job that a workflow handles
-        service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{job_def["name"]}`')
+        # Get the service instance
+        service_name = get_service_name(job_def, f'Scheduler job `{job_def["name"]}`')
         service = get_handler_service(session, service_name)
-
-        # A workflow is started under the start settings of the job
-        if workflow_name:
-            set_start_settings(job_def, Start_Settings_Job, f'Scheduler job `{job_def["name"]}`')
 
         # Parse the start_date from string to datetime object, defaulting to now
         start_date_value = job_def.get('start_date')
@@ -186,7 +180,6 @@ class SchedulerImporter:
 
         # Create a new job instance
         job = Job(job_id, job_name, job_is_active, job_type, start_date, job_extra, service=service)
-        job.workflow_name = workflow_name
 
         # Add to session and flush to get ID
         session.add(job)
@@ -221,14 +214,9 @@ class SchedulerImporter:
         # Get the job instance
         job = session.query(Job).filter_by(id=job_id).one()
 
-        # The service or the workflow that handles the job, exactly one of them
-        service_name, workflow_name = get_handler_names(job_def, f'Scheduler job `{def_name}`')
+        # The service that handles the job
+        service_name = get_service_name(job_def, f'Scheduler job `{def_name}`')
         job.service = get_handler_service(session, service_name)
-        job.workflow_name = workflow_name
-
-        # A workflow is started under the start settings of the job
-        if workflow_name:
-            set_start_settings(job_def, Start_Settings_Job, f'Scheduler job `{def_name}`')
 
         # Update all attributes provided in YAML
         for key, value in job_def.items():
@@ -248,7 +236,7 @@ class SchedulerImporter:
 
                 setattr(job, key, next_start_date)
 
-            # The service and the workflow are set above
+            # The service is set above
             elif key in _handler_keys:
                 continue
 

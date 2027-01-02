@@ -14,14 +14,13 @@ import logging
 from zato.cli.enmasse.util import Channel_Delivery_Fields, channel_delivery_needs_update, prepare_channel_delivery_fields, \
     preprocess_item, security_needs_update, take_channel_delivery_attrs
 from zato.cli.enmasse.util.alerts import alerts_need_update, take_alert_attrs
-from zato.cli.enmasse.util.common import get_handler_service, lines_to_text
+from zato.cli.enmasse.util.common import get_handler_service, get_service_name, lines_to_text
 from zato.common.alerting.object_config import Alerts_Key, alert_type_channels
-from zato.common.api import CONNECTION, URL_TYPE, Workflow_Handler
+from zato.common.api import CONNECTION, URL_TYPE
 from zato.common.odb.model import HTTPSOAP, Service, to_json
 from zato.common.util.api import utcnow
 from zato.common.util.channel import ensure_channel_definitions_are_unique
 from zato.common.util.sql import get_security_by_id, parse_instance_opaque_attr, set_instance_opaque_attrs
-from zato.common.util.workflow_handler import get_handler_names, get_start_attrs, Start_Settings_HTTP
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -43,8 +42,7 @@ _connection_type = 'channel_rest'
 _non_column_keys = ('security', 'groups', 'gateway_service_list', 'rate_limiting', 'response_cache',
     'is_audit_log_active', 'is_audit_export_payload_active', Alerts_Key,
     'should_include_in_openapi', 'is_deprecated', 'deprecation_sunset', 'deprecation_successor',
-    'match_slash', 'http_accept', Workflow_Handler.Key_Workflow, Workflow_Handler.Key_Responds,
-    Workflow_Handler.Key_Business_Key) + Channel_Delivery_Fields
+    'match_slash', 'http_accept') + Channel_Delivery_Fields
 
 # The URL matching options, stored as opaque attributes only when the YAML definition names them,
 # since the runtime applies its own defaults to a channel without them
@@ -79,12 +77,7 @@ class ChannelImporter:
             item = item['fields']
             name = item['name']
 
-            # A channel that a workflow handles has no service
-            service_id = item['service_id']
-            if service_id is None:
-                item['service_name'] = None
-            else:
-                item['service_name'] = service_names[service_id]
+            item['service_name'] = service_names[item['service_id']]
 
             logger.info('Processing channel: %s (id=%s)', name, item['id'])
             out[name] = item
@@ -110,7 +103,7 @@ class ChannelImporter:
 
             if not db_def:
                 logger.info('Channel %s not found in DB, will create new', name)
-                _ = get_handler_names(item, f'REST channel `{name}`')
+                _ = get_service_name(item, f'REST channel `{name}`')
                 to_create.append(item)
             else:
                 logger.info('Channel %s exists in DB with id=%s', name, db_def['id'])
@@ -124,11 +117,10 @@ class ChannelImporter:
                         needs_update = True
                         break
 
-                # Check the service or the workflow that handles the channel
-                service_name, workflow_name = get_handler_names(item, f'REST channel `{name}`')
-                if service_name != db_def['service_name'] or workflow_name != db_def['workflow_name']:
-                    logger.info('Handler changed for channel %s: yaml=%s/%s db=%s/%s', name,
-                        service_name, workflow_name, db_def['service_name'], db_def['workflow_name'])
+                # Check the service that handles the channel
+                service_name = get_service_name(item, f'REST channel `{name}`')
+                if service_name != db_def['service_name']:
+                    logger.info('Service changed for REST channel %s: yaml=%s db=%s', name, service_name, db_def['service_name'])
                     needs_update = True
 
                 # Check security definition
@@ -443,7 +435,7 @@ class ChannelImporter:
         prepare_channel_delivery_fields(channel_def, _connection_type)
         delivery_attrs = take_channel_delivery_attrs(channel_def)
 
-        service_name, workflow_name = get_handler_names(channel_def, f'REST channel `{name}`')
+        service_name = get_service_name(channel_def, f'REST channel `{name}`')
         service = get_handler_service(session, service_name)
 
         security_item = None
@@ -460,7 +452,6 @@ class ChannelImporter:
             logger.info('No security definition specified for channel %s', name)
 
         channel = HTTPSOAP(service=service)
-        channel.workflow_name = workflow_name
         channel.name = name
         channel.connection = CONNECTION.CHANNEL
         channel.transport = URL_TYPE.PLAIN_HTTP
@@ -532,10 +523,6 @@ class ChannelImporter:
         # The queue switch, the retry and DLQ settings and the static queue response
         opaque_attrs.update(delivery_attrs)
 
-        # How a workflow that handles the channel is started
-        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'REST channel `{channel_def["name"]}`')
-        opaque_attrs.update(start_attrs)
-
         set_instance_opaque_attrs(channel, opaque_attrs)
 
         session.add(channel)
@@ -560,9 +547,8 @@ class ChannelImporter:
 
         channel.url_path = channel_def['url_path']
 
-        service_name, workflow_name = get_handler_names(channel_def, f'REST channel `{channel_def["name"]}`')
+        service_name = get_service_name(channel_def, f'REST channel `{channel_def["name"]}`')
         channel.service = get_handler_service(session, service_name)
-        channel.workflow_name = workflow_name
 
         # Process standard attributes
         for key, value in channel_def.items():
@@ -643,10 +629,6 @@ class ChannelImporter:
 
         # The queue switch, the retry and DLQ settings and the static queue response
         opaque_attrs.update(delivery_attrs)
-
-        # How a workflow that handles the channel is started
-        start_attrs = get_start_attrs(channel_def, workflow_name, Start_Settings_HTTP, f'REST channel `{channel_def["name"]}`')
-        opaque_attrs.update(start_attrs)
 
         set_instance_opaque_attrs(channel, opaque_attrs)
 

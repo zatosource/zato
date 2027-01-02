@@ -458,10 +458,6 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
     if service_name := item_dict.get('service_name'):
         item_dict['service'] = service_name
 
-    # .. and the other handler a channel may have under this one ..
-    if workflow_name := item_dict.get('workflow_name'):
-        item_dict['workflow'] = workflow_name
-
     # .. a flag travels as the word it is written with, a text line as itself ..
     for name in _inline_field_names:
         if name in req.POST:
@@ -471,10 +467,6 @@ def inline_edit(req:'any_', id:'str') -> 'JsonResponse':
                 value = asbool(value)
 
             item_dict[name] = value
-
-    # .. a channel has one handler, so a service posted for it is the only one it has ..
-    if 'service' in req.POST:
-        item_dict['workflow'] = ''
 
     # .. the security definition arrives as the composite value the security select uses ..
     if 'security' in req.POST:

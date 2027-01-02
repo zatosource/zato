@@ -24,7 +24,7 @@ if 0:
     from sqlalchemy.orm.session import Session as SASession
     from zato.cli.enmasse.importer import EnmasseYAMLImporter
     from zato.common.odb.model import HTTPSOAP
-    from zato.common.typing_ import any_, anydict, anylist, strdict, strlist, strnone
+    from zato.common.typing_ import any_, anydict, anylist, strdict, strlist
 
     # Add dummy assignments to satisfy type checkers
     SASession = SASession
@@ -294,12 +294,21 @@ def assign_security(item:'HTTPSOAP', item_def:'anydict', importer:'EnmasseYAMLIm
 # ################################################################################################################################
 # ################################################################################################################################
 
-def get_handler_service(session:'SASession', service_name:'strnone') -> 'Service | None':
-    """ Returns the service that handles an object, or None for an object that a workflow handles.
+def get_service_name(item:'anydict', description:'str') -> 'str':
+    """ Returns the name of the service that a YAML definition names as its handler, rejecting a definition without one.
     """
-    if service_name is None:
-        return None
+    out = item.get('service')
 
+    if not out:
+        raise Exception(f'{description} names no service')
+
+    return out
+
+# ################################################################################################################################
+
+def get_handler_service(session:'SASession', service_name:'str') -> 'Service':
+    """ Returns the service that handles an object.
+    """
     out = session.query(Service).filter_by(name=service_name).first()
 
     if not out:

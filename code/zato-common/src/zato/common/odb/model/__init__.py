@@ -373,11 +373,10 @@ class WSSecurity(SecurityBase):
 # ################################################################################################################################
 # ################################################################################################################################
 
-# A channel is handled by exactly one of a service and a workflow, and an outgoing connection by neither
+# A channel is handled by a service and an outgoing connection is not
 _http_soap_handler_check = ' OR '.join((
-    "(connection = 'channel' AND service_id IS NOT NULL AND workflow_name IS NULL)",
-    "(connection = 'channel' AND service_id IS NULL AND workflow_name IS NOT NULL)",
-    "(connection <> 'channel' AND service_id IS NULL AND workflow_name IS NULL)",
+    "(connection = 'channel' AND service_id IS NOT NULL)",
+    "(connection <> 'channel' AND service_id IS NULL)",
 ))
 
 class HTTPSOAP(Base):
@@ -424,16 +423,13 @@ class HTTPSOAP(Base):
     service_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=True)
     service = relationship('Service', backref=backref('http_soap', order_by=name, cascade='all, delete, delete-orphan'))
 
-    # The workflow that handles a channel in place of a service, always started in its latest version
-    workflow_name: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
-
     def __init__(self, id=None, name=None, is_active=None, is_internal=None, connection=None, transport=None, host=None,
             url_path=None, method=None, soap_action=None, soap_version=None, data_format=None, ping_method=None,
             pool_size=None, merge_url_params_req=None, url_params_pri=None, params_pri=None,
             timeout=None, service_id=None, service=None, security=None,
             service_name=None, security_id=None, security_name=None, content_type=None,
             match_slash=None,
-            http_accept=None, validate_tls=None, opaque=None, workflow_name=None, **kwargs):
+            http_accept=None, validate_tls=None, opaque=None, **kwargs):
         super(HTTPSOAP, self).__init__(**kwargs)
         self.id = id
         self.name = name
@@ -455,7 +451,6 @@ class HTTPSOAP(Base):
         self.timeout = timeout
         self.service_id = service_id
         self.service = service
-        self.workflow_name = workflow_name
         self.security = security
         self.service_name = service_name # Not used by the DB
         self.security_id = security_id
@@ -590,13 +585,7 @@ class Job(Base):
     if it's a one-time job, otherwise the information is kept in related tables.
     """
     __tablename__ = 'job'
-    __table_args__ = (
-        UniqueConstraint('name'),
-
-        # A job is handled by exactly one of a service and a workflow
-        CheckConstraint(
-            '(service_id IS NOT NULL AND workflow_name IS NULL) OR (service_id IS NULL AND workflow_name IS NOT NULL)',
-            name='job_handler_check'), {})
+    __table_args__ = (UniqueConstraint('name'), {})
 
     id: 'Mapped[int]' = mapped_column(Integer, Sequence('job_id_seq'), primary_key=True)
     name: 'Mapped[str]' = mapped_column(String(200), nullable=False)
@@ -608,15 +597,12 @@ class Job(Base):
     # JSON data is here
     opaque1: 'Mapped[any_]' = mapped_column(_JSON(), nullable=True)
 
-    service_id: 'Mapped[intnone]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=True)
+    service_id: 'Mapped[int]' = mapped_column(Integer, ForeignKey('service.id', ondelete='CASCADE'), nullable=False)
     service = relationship(Service, backref=backref('jobs', order_by=name, cascade='all, delete, delete-orphan'))
-
-    # The workflow that handles a job in place of a service, always started in its latest version
-    workflow_name: 'Mapped[strnone]' = mapped_column(String(200), nullable=True)
 
     def __init__(self, id=None, name=None, is_active=None, job_type=None, start_date=None, extra=None,
             service=None, service_id=None, service_name=None, interval_based=None,
-            definition_text=None, job_type_friendly=None, workflow_name=None):
+            definition_text=None, job_type_friendly=None):
         self.id = id
         self.name = name
         self.is_active = is_active
@@ -626,7 +612,6 @@ class Job(Base):
         self.service = service
         self.service_id = service_id
         self.service_name = service_name # Not used by the database
-        self.workflow_name = workflow_name
         self.interval_based = interval_based
         self.definition_text = definition_text # Not used by the database
         self.job_type_friendly = job_type_friendly # Not used by the database

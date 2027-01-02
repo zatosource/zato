@@ -192,7 +192,7 @@ input[type="text"].dashboard-native-select-chipped {
     padding-left: calc(var(--dashboard-select-chip-width) + 10px);
 }
 
-/* The text shown dimmed after the picked option, e.g. the version of a workflow, placed
+/* The text shown dimmed after the picked option, placed
    after the option's text by the script, in the font of the input */
 
 .dashboard-native-select-host > .dashboard-native-select-detail {
@@ -267,12 +267,6 @@ input[type="text"].dashboard-native-select-chipped {
 
 .dashboard-select-chip-handler {
     --dashboard-select-chip-tone: var(--dashboard-chip-blue);
-}
-
-/* The chip of a handler in a listing stands before the name of the handler */
-
-.dashboard-handler-chip {
-    margin-right: 6px;
 }
 
 /* The select element remains in the form for the value it submits, and it stays

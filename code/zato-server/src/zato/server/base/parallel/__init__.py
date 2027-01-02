@@ -32,7 +32,7 @@ from redis.exceptions import RedisError
 from zato.common.config_dispatcher import ConfigDispatchReceiver, ConfigDispatcher
 from zato.common.ext.bunch import Bunch, bunchify
 from zato.common.api import API_Key, DATA_FORMAT, EnvFile, EnvVariable, GENERIC, Groups, HotDeploy, On_Prem_Gateway, \
-    PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, Workflow_Handler, ZATO_ODB_POOL_NAME
+    PubSub, SCHEDULER, SEC_DEF_TYPE, SERVER_STARTUP, ZATO_ODB_POOL_NAME
 from zato.common.audit_log.api import AuditLog
 from zato.common.audit_log.scheduler import record_job_complete, record_job_start, record_job_timeout
 from zato.common.bearer_token import BearerTokenManager
@@ -1457,34 +1457,8 @@ class ParallelServer(ConfigDispatchReceiver, ConfigLoader):
 
         logger.debug('Invoking service for job: id=%s name=%s run=%s', job_id, job_name, current_run)
 
-        extra = parse_job_extra(ctx.get('extra'))
-
-        # A job handled by a workflow invokes the service that starts it, with the ID of the job and the planned
-        # fire time as the idempotency key, so that a repeated delivery of the same firing starts no second instance,
-        # and a job that skips a firing while an instance it started is open gives the start the prefix of its keys ..
-        if workflow_name := ctx['workflow']:
-            service_name = Workflow_Handler.Service_Start
-            separator = Workflow_Handler.Key_Separator
-            key_prefix = f'{Workflow_Handler.Key_Prefix_Job}{separator}{job_id}{separator}'
-            idempotency_key = f'{key_prefix}{planned_fire_time_iso}'
-
-            if ctx['workflow_overlap'] == Workflow_Handler.Overlap_Skip:
-                open_key_prefix = key_prefix
-            else:
-                open_key_prefix = ''
-
-            service_payload = {
-                Workflow_Handler.Start_Key_Workflow_Name: workflow_name,
-                Workflow_Handler.Start_Key_Key: idempotency_key,
-                Workflow_Handler.Start_Key_Input: extra,
-                Workflow_Handler.Start_Key_Responds: Workflow_Handler.Responds_Instance_ID,
-                Workflow_Handler.Start_Key_Open_Key_Prefix: open_key_prefix,
-            }
-
-        # .. and any other job invokes its own service with its extra data.
-        else:
-            service_name = ctx['service']
-            service_payload = extra
+        service_payload = parse_job_extra(ctx.get('extra'))
+        service_name = ctx['service']
 
         # Another worker that completed a reload first sends the scheduler the jobs that the reload read,
         # so a job may fire here before this worker reads the connections that the job uses ..
