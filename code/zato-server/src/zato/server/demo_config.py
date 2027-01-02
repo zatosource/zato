@@ -25,11 +25,9 @@ from sqlalchemy.exc import IntegrityError
 from zato.common.alerting.names import get_notification_conn_name
 from zato.common.api import GENERIC
 from zato.common.demo.seed import Channel_Clinic, Channel_Lab, Channel_Main, Outconn_FHIR, Outconn_Forward
-from zato.common.demo.workflows import Channel_Type_MCP, Channel_Type_REST, get_channel_object_names, get_service_names, \
-    get_workflow_names, MCP_Security_Name, REST_Security_Name
 from zato.common.json_internal import dumps
 from zato.common.odb.model import GenericConn, HTTPSOAP, Job, PubSubPermission, PubSubSubscription, PubSubTopic, \
-    SecurityBase, SQLConnectionPool
+    SecurityBase, Service, SQLConnectionPool
 from zato.common.odb.query.generic import GenericObjectWrapper
 from zato.common.typing_ import cast_
 from zato.common.util.file_system import get_python_files
@@ -42,8 +40,6 @@ from zato.server.demo_mcp.common import Gateway_Name as _mcp_gateway_name, Secur
 from zato.server.demo_mcp.install import import_demo_mcp, remove_demo_mcp
 from zato.server.demo_file_transfer.layout import Feeder_Name as _file_transfer_feeder_name, FTP_Connections, \
     get_connection_names, get_schedule_job_names, SFTP_Connections, SMB_Connections
-from zato.server.demo_workflows.install import get_existing_service_names, get_existing_workflow_names, \
-    import_demo_workflows, remove_demo_workflows
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -70,7 +66,6 @@ logger = getLogger(__name__)
 
 # The names of the demo config sets, in the order the Demo config screen shows them
 Set_Events    = 'events'
-Set_Workflows = 'workflows'
 Set_Scheduler = 'scheduler'
 Set_Tutorial  = 'tutorial'
 Set_HL7       = 'hl7'
@@ -142,14 +137,6 @@ _manifests = {
         {'kind': 'event-rule', 'names': _events_rule_names},
         {'kind': 'service', 'names': _events_service_names},
         {'kind': 'job', 'names': _events_job_names},
-    ],
-    Set_Workflows: [
-        {'kind': 'workflow', 'names': get_workflow_names()},
-        {'kind': 'channel-rest', 'names': get_channel_object_names(Channel_Type_REST)},
-        {'kind': 'gateway-mcp', 'names': get_channel_object_names(Channel_Type_MCP)},
-        {'kind': 'service', 'names': get_service_names()},
-        {'kind': 'security-apikey', 'names': [REST_Security_Name]},
-        {'kind': 'security-bearer', 'names': [MCP_Security_Name]},
     ],
     Set_Scheduler: [
         {'kind': 'job', 'names': _scheduler_job_names},
@@ -364,14 +351,21 @@ def _existing_topic_names(server:'ParallelServer', kind:'str', names:'strlist') 
 
 # ################################################################################################################################
 
-def _existing_workflow_names(server:'ParallelServer', kind:'str', names:'strlist') -> 'strset':
-    out = get_existing_workflow_names(server, names)
-    return out
-
-# ################################################################################################################################
-
 def _existing_service_names(server:'ParallelServer', kind:'str', names:'strlist') -> 'strset':
-    out = get_existing_service_names(server, names)
+
+    service_name_column = cast_('any_', Service.name)
+
+    with closing(server.odb.session()) as session:
+        rows = session.query(Service.name).\
+            filter(service_name_column.in_(names)).\
+            all()
+
+    # Our response to produce
+    out:'strset' = set()
+
+    for (name,) in rows:
+        out.add(name)
+
     return out
 
 # ################################################################################################################################
@@ -386,7 +380,6 @@ def _existing_event_rule_names(server:'ParallelServer', kind:'str', names:'strli
 # How each kind's names are looked up in the database
 _existing_names_funcs = {
     'event-rule':       _existing_event_rule_names,
-    'workflow':         _existing_workflow_names,
     'service':          _existing_service_names,
     'job':              _existing_job_names,
     'channel-rest':     _existing_rest_names,
@@ -414,12 +407,6 @@ _existing_names_funcs = {
 
 def _import_events(server:'ParallelServer') -> 'any_':
     out = import_demo_events(server)
-    return out
-
-# ################################################################################################################################
-
-def _import_workflows(server:'ParallelServer') -> 'any_':
-    out = import_demo_workflows(server)
     return out
 
 # ################################################################################################################################
@@ -701,12 +688,6 @@ def _remove_events(server:'ParallelServer') -> 'stranydict':
 
 # ################################################################################################################################
 
-def _remove_workflows(server:'ParallelServer') -> 'stranydict':
-    out = remove_demo_workflows(server)
-    return out
-
-# ################################################################################################################################
-
 def _remove_hl7(server:'ParallelServer') -> 'stranydict':
 
     from zato.server.demo import remove_demo_data
@@ -719,7 +700,6 @@ def _remove_hl7(server:'ParallelServer') -> 'stranydict':
 
 _import_funcs = {
     Set_Events:    _import_events,
-    Set_Workflows: _import_workflows,
     Set_Scheduler: _import_scheduler,
     Set_Tutorial:  _import_tutorial,
     Set_HL7:       _import_hl7,
@@ -732,7 +712,6 @@ _import_funcs = {
 
 _remove_funcs = {
     Set_Events:    _remove_events,
-    Set_Workflows: _remove_workflows,
     Set_Scheduler: _remove_scheduler,
     Set_Tutorial:  _remove_tutorial,
     Set_HL7:       _remove_hl7,

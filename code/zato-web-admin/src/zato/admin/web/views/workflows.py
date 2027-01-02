@@ -7,28 +7,20 @@ Licensed under AGPLv3, see LICENSE.txt for terms and conditions.
 """
 
 # stdlib
-from importlib import import_module
 from typing import NamedTuple
-
-# Django
-from django.http import Http404
 
 # Zato
 from zato.admin.web.extra_root import Extra_Root
-from zato.admin.web.views import method_allowed
 from zato.common.api import Workflow_Handler
 
 # ################################################################################################################################
 # ################################################################################################################################
 
 if 0:
-    from django.http import HttpResponse
-    from zato.common.typing_ import any_, stranydict
+    from zato.common.typing_ import any_
 
     # Dummy assignments to satisfy type checkers
     any_ = any_
-    HttpResponse = HttpResponse
-    stranydict = stranydict
 
 # ################################################################################################################################
 # ################################################################################################################################
@@ -63,26 +55,6 @@ def get_workflow_list(req:'any_') -> 'workflow_item_list':
         out.append(item)
 
     return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-def menu_context(req:'any_') -> 'stranydict':
-    out = {'is_workflows_enabled': Extra_Root is not None}
-    return out
-
-# ################################################################################################################################
-# ################################################################################################################################
-
-@method_allowed('GET', 'POST')
-def screen(req:'any_', path:'str') -> 'HttpResponse':
-
-    if Extra_Root is None:
-        raise Http404()
-
-    screens = import_module('workflows.views')
-    response = screens.dispatch(req, path)
-    return response
 
 # ################################################################################################################################
 # ################################################################################################################################
